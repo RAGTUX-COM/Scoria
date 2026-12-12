@@ -16131,7 +16131,7 @@ impl Workspace {
                     // under it, whole or in part depending on where the
                     // edge falls between device pixels.
                     .when(divider, |d| {
-                        d.child(deferred(
+                        d.child(clipped_deferred(
                             div()
                                 .absolute()
                                 .right(px(-0.5))
@@ -16143,10 +16143,12 @@ impl Workspace {
                     })
                     // The active tab's feet: the concave curves that carry
                     // its bottom corners out into the view header. Painted
-                    // late so a neighbour's hover wash stays underneath.
+                    // late so a neighbour's hover wash stays underneath --
+                    // and clipped as the tab is, or a tab the strip has no
+                    // room for leaves its feet out on the pane beside it.
                     .when(active, |d| {
-                        d.child(deferred(tab_foot(true, theme)))
-                            .child(deferred(tab_foot(false, theme)))
+                        d.child(clipped_deferred(tab_foot(true, theme)))
+                            .child(clipped_deferred(tab_foot(false, theme)))
                     })
                     .cursor_pointer()
                     .text_size(px(FONT_UI_SMALL))
@@ -20780,7 +20782,12 @@ impl Workspace {
             .relative()
             .flex()
             .flex_col()
-            .flex_shrink_0()
+            // The dock gives way when the window is too narrow for it: it
+            // is the last thing in the row, so held at its width it ran on
+            // past the window's edge, and the window buttons -- which sit
+            // at that edge, over the room the header pads out for them --
+            // were drawn over its tab icons instead.
+            .min_w_0()
             .w(px(self.right_width as f32))
             .h_full()
             // `.workspace-split.mod-sidedock`: `--tab-container-background`;
@@ -20800,68 +20807,95 @@ impl Workspace {
                     } else {
                         px(8.)
                     })
-                    .gap(px(3.))
                     .bg(theme.tokens.sidebar_tab_container_background)
                     .border_b_1()
                     .border_color(theme.tokens.tab_outline_color)
-                    .children(tab_button(
-                        self,
-                        "Backlinks",
-                        "links-coming-in",
-                        RightTab::Backlinks,
-                        cx,
-                    ))
-                    .children(tab_button(
-                        self,
-                        "Outgoing links",
-                        "links-going-out",
-                        RightTab::Outgoing,
-                        cx,
-                    ))
-                    .children(tab_button(self, "Tags", "tags", RightTab::Tags, cx))
-                    .children(tab_button(
-                        self,
-                        "All properties",
-                        "archive",
-                        RightTab::Properties,
-                        cx,
-                    ))
-                    .children(tab_button(self, "Outline", "list", RightTab::Outline, cx))
-                    .children(tab_button(
-                        self,
-                        "File properties",
-                        "info",
-                        RightTab::FileProperties,
-                        cx,
-                    ))
-                    // `lucide-file-signature` is Lucide's older name for
-                    // `file-pen-line`, the drawing bundled.
-                    .children(tab_button(
-                        self,
-                        "Footnotes",
-                        "file-pen-line",
-                        RightTab::Footnotes,
-                        cx,
-                    ))
-                    // Last, where the dragged leaf landed after Outline;
-                    // its icon is the graph's `lucide-git-fork`.
-                    .children(tab_button(
-                        self,
-                        "Local graph",
-                        "git-fork",
-                        RightTab::LocalGraph,
-                        cx,
-                    ))
-                    .child(window_handle(
-                        div().id("right-dock-space").flex_1().h_full(),
-                        frameless,
-                    ))
+                    .child(self.right_dock_tabs(tab_button, frameless, cx))
                     // The window's top-right corner on macOS: the right
                     // sidebar's toggle, which Obsidian fixes there.
                     .when(mac, |d| d.child(self.sidebar_toggle(false, theme, cx))),
             )
             .child(div().flex_1().overflow_hidden().child(body))
             .child(self.dock_handle(false, theme))
+    }
+
+    /// The right dock's tab icons and the stretch of header after them that
+    /// drags the window, in a box of their own that clips: a dock dragged
+    /// narrower than its icons would otherwise run them on under the window
+    /// buttons the header's padding keeps clear, one drawn over the other.
+    fn right_dock_tabs(
+        &mut self,
+        tab_button: impl Fn(
+            &mut Self,
+            &'static str,
+            &'static str,
+            RightTab,
+            &mut Context<Self>,
+        ) -> Option<gpui::AnyElement>,
+        frameless: bool,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .overflow_hidden()
+            .gap(px(3.))
+            .children(tab_button(
+                self,
+                "Backlinks",
+                "links-coming-in",
+                RightTab::Backlinks,
+                cx,
+            ))
+            .children(tab_button(
+                self,
+                "Outgoing links",
+                "links-going-out",
+                RightTab::Outgoing,
+                cx,
+            ))
+            .children(tab_button(self, "Tags", "tags", RightTab::Tags, cx))
+            .children(tab_button(
+                self,
+                "All properties",
+                "archive",
+                RightTab::Properties,
+                cx,
+            ))
+            .children(tab_button(self, "Outline", "list", RightTab::Outline, cx))
+            .children(tab_button(
+                self,
+                "File properties",
+                "info",
+                RightTab::FileProperties,
+                cx,
+            ))
+            // `lucide-file-signature` is Lucide's older name for
+            // `file-pen-line`, the drawing bundled.
+            .children(tab_button(
+                self,
+                "Footnotes",
+                "file-pen-line",
+                RightTab::Footnotes,
+                cx,
+            ))
+            // Last, where the dragged leaf landed after Outline;
+            // its icon is the graph's `lucide-git-fork`.
+            .children(tab_button(
+                self,
+                "Local graph",
+                "git-fork",
+                RightTab::LocalGraph,
+                cx,
+            ))
+            .child(window_handle(
+                div().id("right-dock-space").flex_1().h_full(),
+                frameless,
+            ))
     }
 }
 
@@ -21867,6 +21901,70 @@ fn leaf_icon(path: &str) -> &'static str {
 /// source to edit.
 fn shown_as_embed(kind: FileKind) -> bool {
     matches!(kind, FileKind::Image | FileKind::Audio | FileKind::Video)
+}
+
+/// `deferred`, kept inside the clip in force where the element stands.
+/// gpui's own paints a deferred child with no content mask at all, so one
+/// whose parent is scrolled or squeezed out of its strip still shows.
+fn clipped_deferred(child: impl IntoElement) -> ClippedDeferred {
+    ClippedDeferred {
+        child: Some(child.into_any_element()),
+    }
+}
+
+struct ClippedDeferred {
+    child: Option<gpui::AnyElement>,
+}
+
+impl Element for ClippedDeferred {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<gpui::ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _id: Option<&gpui::GlobalElementId>,
+        _inspector_id: Option<&gpui::InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (gpui::LayoutId, ()) {
+        let child = self.child.as_mut().expect("laid out once");
+        (child.request_layout(window, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _id: Option<&gpui::GlobalElementId>,
+        _inspector_id: Option<&gpui::InspectorElementId>,
+        _bounds: Bounds<Pixels>,
+        _request_layout: &mut (),
+        window: &mut Window,
+        _cx: &mut App,
+    ) {
+        let child = self.child.take().expect("prepainted once");
+        let offset = window.element_offset();
+        let mask = window.content_mask();
+        window.defer_draw(child, offset, 0, Some(mask));
+    }
+
+    fn paint(
+        &mut self,
+        _id: Option<&gpui::GlobalElementId>,
+        _inspector_id: Option<&gpui::InspectorElementId>,
+        _bounds: Bounds<Pixels>,
+        _request_layout: &mut (),
+        _prepaint: &mut (),
+        _window: &mut Window,
+        _cx: &mut App,
+    ) {
+    }
 }
 
 /// One foot of the active tab: the region just outside its bottom corner

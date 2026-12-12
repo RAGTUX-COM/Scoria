@@ -147,6 +147,11 @@ impl VaultRegistry {
     /// (made if it is new) gets the time and `open`, and every other entry
     /// loses `open`, since Scoria shows one vault per process. Returns the
     /// vault's id.
+    ///
+    /// An entry that is already there keeps its path as it is spelled. If
+    /// the folder is on the list more than once -- a list written before
+    /// `docs/scoria` and `docs\scoria` were known to be one folder on
+    /// Windows -- the first entry is the vault's and the rest are dropped.
     pub fn record_open(&mut self, root: &Path, now_ms: i64) -> String {
         let root = absolute(root);
         for entry in self.doc.vaults.values_mut() {
@@ -168,8 +173,10 @@ impl VaultRegistry {
                 id
             }
         };
+        self.doc
+            .vaults
+            .retain(|other, e| *other == id || !same_folder(&e.path, &root));
         let entry = self.doc.vaults.get_mut(&id).expect("just inserted");
-        entry.path = root;
         entry.ts = now_ms;
         entry.open = true;
         id
@@ -305,22 +312,33 @@ pub fn config_dir() -> Option<PathBuf> {
     }
 }
 
-/// `root` as an absolute path, so the same folder opened from two working
-/// directories is one entry. A relative path that cannot be resolved
-/// stays as given.
+/// `root` as an absolute path in the platform's own spelling, so the same
+/// folder opened from two working directories, or typed with either
+/// separator on Windows, is one entry. A relative path that cannot be
+/// resolved stays as given.
 fn absolute(root: &Path) -> PathBuf {
-    if root.is_absolute() {
+    let root = if root.is_absolute() {
         root.to_path_buf()
     } else {
         std::env::current_dir()
             .map(|cwd| cwd.join(root))
             .unwrap_or_else(|_| root.to_path_buf())
-    }
+    };
+    spelled(&root)
 }
 
-/// Whether two entries name one folder: by path, case-insensitively on
-/// Windows where the file system is.
+/// `path` rebuilt from its components: on Windows `/` becomes `\`, and
+/// everywhere a doubled or trailing separator and a `.` go. `Z:\a/b`,
+/// which is what a working directory joined to `a/b` gives, is `Z:\a\b`.
+fn spelled(path: &Path) -> PathBuf {
+    path.components().collect()
+}
+
+/// Whether two entries name one folder: by path, whichever separators it
+/// is written with, and case-insensitively on Windows where the file
+/// system is.
 fn same_folder(a: &Path, b: &Path) -> bool {
+    let (a, b) = (spelled(a), spelled(b));
     if cfg!(target_os = "windows") {
         a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
     } else {
@@ -422,6 +440,35 @@ mod tests {
             !text.contains(&format!(r#""{one}","ts":1792091578741,"open""#)),
             "one lost open: {text}"
         );
+    }
+
+    /// A relative `docs/scoria` joined to a Windows working directory is
+    /// `Z:\repo\docs/scoria`, which used to be a second entry beside
+    /// `Z:\repo\docs\scoria`.
+    #[cfg(windows)]
+    #[test]
+    fn either_separator_names_one_vault_and_old_duplicates_are_dropped() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("scoria.json");
+        let mut reg = VaultRegistry::load(&path).unwrap();
+        let a = reg.record_open(Path::new(r"C:\v\docs/scoria"), 1);
+        assert_eq!(reg.vaults()[0].1.path, Path::new(r"C:\v\docs\scoria"));
+        assert_eq!(reg.record_open(Path::new(r"c:/v/docs\scoria\"), 2), a);
+        assert_eq!(reg.vaults().len(), 1);
+
+        // A list that already has the folder twice keeps the first entry.
+        std::fs::write(
+            &path,
+            r#"{"vaults":{"1111111111111111":{"path":"C:\\v\\docs/scoria","ts":1},"2222222222222222":{"path":"C:\\other","ts":2},"3333333333333333":{"path":"C:\\v\\docs\\scoria","ts":3}}}"#,
+        )
+        .unwrap();
+        let mut reg = VaultRegistry::load(&path).unwrap();
+        assert_eq!(
+            reg.record_open(Path::new(r"C:\v\docs\scoria"), 4),
+            "1111111111111111"
+        );
+        let ids: Vec<&str> = reg.vaults().into_iter().map(|(id, _)| id).collect();
+        assert_eq!(ids, vec!["1111111111111111", "2222222222222222"]);
     }
 
     #[test]

@@ -902,6 +902,20 @@ pub struct Editor {
     scroll_px: Pixels,
     /// Reveal the cursor in the next frame (set when no window was at hand).
     pending_reveal: bool,
+    /// The view was last moved by a scroll of the user's own (the wheel, the
+    /// scrollbar, a page key) rather than by a reveal of the cursor. A widget
+    /// that turns out taller than its estimate, or a parse that changes the
+    /// widgets, re-reveals the cursor only while this is off: the correction
+    /// is for a view that was following the cursor, and a view scrolled away
+    /// from it would be thrown back to it as each unmeasured widget came in.
+    scrolled_away: bool,
+    /// The line that was at the top of the view before a scroll upwards the
+    /// next frame has yet to draw. The scroll walked up over the widgets
+    /// above it at `height_of`'s word, which for one never painted is a row
+    /// per source line; the frame that measures them moves the view by what
+    /// that was out (`scroll_fix`), so the wheel moves the text by the
+    /// distance it asked for whatever came in at the top.
+    entered_above: Option<usize>,
     /// The pending reveal puts the cursor's row at the vertical centre of
     /// the view rather than scrolling the least that shows it: what an
     /// Outline row's click does in Obsidian.
@@ -1146,6 +1160,8 @@ impl Editor {
             scroll_line: 0,
             scroll_px: px(0.),
             pending_reveal: false,
+            scrolled_away: false,
+            entered_above: None,
             pending_center: false,
             vim: None,
             dragging: false,
@@ -1251,10 +1267,17 @@ impl Editor {
         self.widgets = Arc::new(Vec::new());
         self.pictures = Arc::new(HashMap::new());
         self.flairs = Arc::new(Vec::new());
+        // The spans are byte ranges in the lines of the note that was open:
+        // until this one's parse lands its lines are drawn plain rather
+        // than in another note's styles.
+        self.highlights = Arc::new(vec![Vec::new()]);
+        self.code_runs = Arc::new(vec![Vec::new()]);
         self.widget_heights.clear();
         self.sync_embed_views(cx);
         self.scroll_line = 0;
         self.scroll_px = px(0.);
+        self.scrolled_away = false;
+        self.entered_above = None;
         self.frame_samples = Sample::default();
         self.parse_samples = Sample::default();
         self.spell_samples = Sample::default();
@@ -2902,6 +2925,14 @@ impl Editor {
 
     /// Scrolls the view down by `dy` (up when negative).
     fn scroll_by(&mut self, dy: Pixels, window: &mut Window, cx: &mut Context<Self>) {
+        self.scrolled_away = true;
+        if dy < px(0.) {
+            // Several scrolls can land before a frame: the first one's top
+            // is the lowest, and covers what the rest brought in.
+            self.entered_above.get_or_insert(self.scroll_line);
+        } else {
+            self.entered_above = None;
+        }
         self.scroll_px += dy;
         self.normalize_scroll(window);
         if dy > px(0.) {
@@ -2913,6 +2944,8 @@ impl Editor {
     /// Puts `line` at the top of the view (clamped so the note's end stays
     /// at the bottom), from the scrollbar and from the control socket.
     pub fn scroll_to_line(&mut self, line: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.scrolled_away = true;
+        self.entered_above = None;
         self.scroll_line = line.min(self.line_count() - 1);
         self.scroll_px = px(0.);
         self.clamp_scroll_end(window);
@@ -2972,6 +3005,9 @@ impl Editor {
             self.pending_reveal = true;
             return;
         };
+        // From here the view follows the cursor again.
+        self.scrolled_away = false;
+        self.entered_above = None;
         let (row, _) = shaped.row_and_x(c.col);
         let rh = shaped.row_height;
         // The row's top in its line's scroll space; line 0's first row
@@ -3245,15 +3281,16 @@ impl Editor {
                         .iter()
                         .zip(&widgets)
                         .all(|((a, _), (b, _))| a == b);
-                if !same_widgets {
+                if !same_widgets && !editor.scrolled_away {
                     editor.pending_reveal = true;
                 }
                 editor.widgets = Arc::new(widgets);
                 // A picture that comes or goes changes its line's height
                 // as a widget does.
                 let pictures = result.11;
-                if pictures.len() != editor.pictures.len()
-                    || pictures.keys().any(|k| !editor.pictures.contains_key(k))
+                if !editor.scrolled_away
+                    && (pictures.len() != editor.pictures.len()
+                        || pictures.keys().any(|k| !editor.pictures.contains_key(k)))
                 {
                     editor.pending_reveal = true;
                 }
@@ -7691,6 +7728,37 @@ fn runs_for_display(
     runs
 }
 
+/// Moves every run's end back onto a character boundary of `text`, and
+/// inside it. The spans a line is styled with are the last parse's, and
+/// between a change of text and the parse that follows it -- another note
+/// loaded into the editor, a key typed -- they are another text's: a span
+/// can then end inside a character of this one. The text system on Windows
+/// slices the line at each run's end and panics on such a cut (a click on a
+/// tab took the app down that way); the frame after the parse draws the
+/// line with its own spans.
+fn fit_runs(runs: &mut Vec<TextRun>, text: &str) {
+    let mut built = 0;
+    let mut kept = 0;
+    let mut first = runs.first().cloned();
+    runs.retain_mut(|run| {
+        built += run.len;
+        let mut end = built.min(text.len());
+        while !text.is_char_boundary(end) {
+            end -= 1;
+        }
+        let end = end.max(kept);
+        run.len = end - kept;
+        kept = end;
+        run.len > 0
+    });
+    if runs.is_empty() {
+        if let Some(mut run) = first.take() {
+            run.len = 0;
+            runs.push(run);
+        }
+    }
+}
+
 /// Clears the strikethrough of the display bytes `range` in `runs`,
 /// splitting a run that straddles either end.
 fn unstrike(runs: &mut Vec<TextRun>, range: Range<usize>) {
@@ -7895,7 +7963,8 @@ fn shape_display(
     // A code block's lines run left to right whatever their text (Obsidian
     // 1.15.0 kept them `direction: ltr` under a right-to-left `dir`).
     let rtl = rtl && !display.decor.code_block;
-    let runs = runs_for_display(&display, spans, code, style, p);
+    let mut runs = runs_for_display(&display, spans, code, style, p);
+    fit_runs(&mut runs, &display.text);
     let size = font_size * display.scale;
     // Headings keep Obsidian's tighter line height, never below the body's.
     let row_height = if display.scale > 1.0 {
@@ -8015,6 +8084,9 @@ struct Prepaint {
     cursor_top: Pixels,
     /// `scroll_px` was past the anchor line's rows; the clamped value.
     scroll_px: Pixels,
+    /// How far the view is from where an upward scroll meant to leave it:
+    /// what the widgets it passed over measured beyond their estimates.
+    scroll_fix: Pixels,
     scrollbar: Option<Scrollbar>,
     thumb_dragging: bool,
     prepaint_ms: f64,
@@ -8088,6 +8160,10 @@ impl Element for EditorElement {
             let count = editor.line_count();
             let scroll_line = editor.scroll_line.min(count - 1);
             let mut scroll_px = editor.scroll_px;
+            // What an upward scroll brought in at the top, and how far the
+            // widgets among it were from their estimates.
+            let entered_above = editor.entered_above.take();
+            let mut scroll_fix = px(0.);
             let cursors = editor.buf.cursors();
             let head = editor.buf.head;
             let focused = editor.focus_handle.is_focused(window);
@@ -8474,6 +8550,19 @@ impl Element for EditorElement {
                     } else {
                         px(0.)
                     };
+                    // Scrolled up into this widget from under it: the scroll
+                    // stopped so far above its estimated foot, and the view
+                    // stays that far above the foot it turns out to have.
+                    if line == scroll_line && entered_above.is_some_and(|top| line < top) {
+                        let estimate = editor
+                            .widget_heights
+                            .get(&wlines.start)
+                            .copied()
+                            .unwrap_or(editor.layout.line_height * wlines.len() as f32);
+                        let fixed = (scroll_px + height - estimate).max(px(0.));
+                        y -= fixed - scroll_px;
+                        scroll_px = fixed;
+                    }
                     if line == scroll_line && scroll_px - lead >= height + trail {
                         scroll_px = lead;
                         y = bounds.origin.y;
@@ -8886,8 +8975,16 @@ impl Element for EditorElement {
                 // image that has just loaded -- is the same case with a real
                 // previous height.
                 let estimate = previous.unwrap_or(editor.layout.line_height * w.lines.len() as f32);
-                if estimate != height {
+                if estimate != height && !editor.scrolled_away {
                     editor.pending_reveal = true;
+                }
+                // One the scroll went right over, on its way to a line
+                // above it: the view is out by the whole difference, and is
+                // put right once this frame's scroll is written back.
+                if w.lines.start != scroll_line
+                    && entered_above.is_some_and(|top| w.lines.start < top)
+                {
+                    scroll_fix += height - estimate;
                 }
             }
             // The remote pictures this frame's lines had no size for, asked
@@ -9037,6 +9134,7 @@ impl Element for EditorElement {
                 cursor_line,
                 cursor_top,
                 scroll_px,
+                scroll_fix,
                 scrollbar,
                 thumb_dragging,
                 prepaint_ms: started.elapsed().as_secs_f64() * 1000.0,
@@ -9406,10 +9504,17 @@ impl Element for EditorElement {
             prepaint_ms: prepaint.prepaint_ms,
         };
         let scroll_px = prepaint.scroll_px;
+        let scroll_fix = prepaint.scroll_fix;
         self.editor.update(cx, |editor, cx| {
             editor.frame_samples.add(layout.prepaint_ms);
             editor.layout = layout;
             editor.scroll_px = scroll_px;
+            if scroll_fix != px(0.) {
+                editor.scroll_px += scroll_fix;
+                editor.normalize_scroll(window);
+                let id = cx.entity_id();
+                window.on_next_frame(move |_, cx| cx.notify(id));
+            }
             if editor.pending_reveal {
                 editor.pending_reveal = false;
                 editor.reveal_cursor(window);
@@ -9445,6 +9550,34 @@ fn caret_menu_point(left: f32, top: f32, bottom: f32) -> (f32, f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Another text's spans can end inside a character of this line's; the
+    /// runs given to the text system never do.
+    #[test]
+    fn runs_end_on_character_boundaries_inside_the_text() {
+        let style = TextStyle::default();
+        let text = "a \u{2014} b";
+        // The dash is bytes 2..5: one run ends inside it, the last overruns.
+        let mut runs = vec![style.to_run(3), style.to_run(1), style.to_run(9)];
+        fit_runs(&mut runs, text);
+        let lens: Vec<usize> = runs.iter().map(|r| r.len).collect();
+        assert_eq!(lens, vec![2, 5]);
+        let mut at = 0;
+        for len in lens {
+            at += len;
+            assert!(text.is_char_boundary(at));
+        }
+        // Runs that fit are left alone, and a line is never left without one.
+        let mut runs = vec![style.to_run(2), style.to_run(3), style.to_run(2)];
+        fit_runs(&mut runs, text);
+        assert_eq!(
+            runs.iter().map(|r| r.len).collect::<Vec<_>>(),
+            vec![2, 3, 2]
+        );
+        let mut runs = vec![style.to_run(4)];
+        fit_runs(&mut runs, "");
+        assert_eq!(runs.iter().map(|r| r.len).collect::<Vec<_>>(), vec![0]);
+    }
 
     /// The probe's five carets (`coordsAtPos` left, top and bottom) and the
     /// menu corner each gave, Live Preview and Source mode alike.

@@ -6,8 +6,8 @@ this is the cut each desktop reads: `crates/scoria/resources/windows/scoria.ico`
 `build.rs` embeds as resource 1 of `scoria.exe`; `crates/scoria/resources/macos/scoria.icns`,
 which `tools/macos-app/bundle.sh` puts in `Scoria.app`; and the hicolor theme under
 `crates/scoria/resources/linux/icons`, which `tools/linux-desktop/install.sh` copies into the
-XDG data directory beside `scoria.desktop`. It also writes `site/sites/scoria/assets/favicon.svg`,
-which is the same tile the small icons are. Run it after changing the master, the way the two
+XDG data directory beside `scoria.desktop`. It also writes `docs/img/marks/favicon.svg`, which is
+the same tile the small icons are and which the scoria-site repository's `just marks` copies. Run it after changing the master, the way the two
 SVG copies are re-cut:
 
     nix-shell -p imagemagick --run tools/app-icons/cut.py
@@ -44,7 +44,7 @@ SMALL = ROOT / "docs/img/marks/clast-small-orange.svg"
 ICO = ROOT / "crates/scoria/resources/windows/scoria.ico"
 ICNS = ROOT / "crates/scoria/resources/macos/scoria.icns"
 HICOLOR = ROOT / "crates/scoria/resources/linux/icons/hicolor"
-FAVICON = ROOT / "site/sites/scoria/assets/favicon.svg"
+FAVICON = ROOT / "docs/img/marks/favicon.svg"
 
 # The plate behind the mark: paper, with a 7/32 corner radius, on a 1024 grid.
 PLATE_COLOUR = "#faf9f7"

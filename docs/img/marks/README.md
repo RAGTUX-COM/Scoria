@@ -14,7 +14,7 @@ sheet's two studies with gradient-shaded vesicles, kept for the record and not u
 
 | file | shape | inks |
 | --- | --- | --- |
-| `clast-orange.svg` | clast, three-tone | `#ee3300` `#ff5721` `#ff6f21` - **the logo**; `crates/scoria/assets/logo.svg` and `site/sites/scoria/assets/logo.svg` are byte copies |
+| `clast-orange.svg` | clast, three-tone | `#ee3300` `#ff5721` `#ff6f21` - **the logo**; `crates/scoria/assets/logo.svg` and scoria-site's `sites/scoria/assets/logo.svg` are byte copies |
 | `clast-red.svg` | clast, three-tone | `#861e1a` `#a82223` `#ca2b27` |
 | `clast-brown.svg` | clast, three-tone | `#6f290e` `#86361e` `#a6462c` |
 | `clast-flat-orange.svg` | clast, one ink | `#ee3300` |

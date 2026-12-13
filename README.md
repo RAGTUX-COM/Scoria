@@ -163,7 +163,8 @@ background is the desktop wallpaper, captures each step, and assembles the GIFs.
 
 The full functional specification this project implements, derived from observing Obsidian 1.12.7's
 behavior, file formats, and public documentation, lives in the `docs/scoria` vault and is published
-at [scoria.cc](https://scoria.cc), whose site is built from `site/` in this repository.
+at [scoria.cc](https://scoria.cc), whose site is built from its own repository,
+[scoria-site](https://github.com/RAGTUX-COM/scoria-site).
 
 ## Crates
 

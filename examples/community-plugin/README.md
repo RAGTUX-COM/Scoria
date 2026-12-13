@@ -1,7 +1,7 @@
 # Scoria community plugins (experimental API 1)
 
 The sample plugin, and the place to start one of your own. The manual's page on Scoria
-plugins (`site/sites/scoria/content/docs/plugins.md`, scoria.cc/docs/plugins/) says what a
+plugins (`sites/scoria/content/docs/plugins.md` in the scoria-site repository, scoria.cc/docs/plugins/) says what a
 plugin may do; the interface is `crates/scoria-plugin/wit/plugin.wit` (WIT package
 `scoria:plugin@0.1.0`). The desktop build enables the `plugins` feature by default; build
 without it with `--no-default-features`.

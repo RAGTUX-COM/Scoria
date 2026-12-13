@@ -56,7 +56,7 @@ tools/plugin-spike      phase 5's runtime spike: WIT components on wasmtime agai
 tools/writer-gate       the Writer gate's baselines and diffs: `just gate-check`, `gate-baseline`, `gate-status` (the sheet and log are docs/scoria/Writer gate run.md)
 docs/img                brand art; docs/img/marks holds Anya's marks, and marks/clast-orange.svg is the logo every other copy is cut from
 docs/img/app            README screenshots and recordings, made by tools/readme-recording over the control socket
-site                    scoria.cc: the informational site and the manual (static, node)
+docs/releases.html      the release notes: scoria.cc's releases page, compiled into the app for "Show release notes"
 ```
 
 ## Commands
@@ -90,9 +90,6 @@ just clippy-ci                            # clippy as CI runs it: current stable
 cd docs/anya_scoria_gen && cargo test     # the logo generator: standalone, not in the workspace
 cd docs/anya_scoria_gen && cargo run --release -- --seed 7 --out rock.svg   # one scoria
 cd docs/anya_scoria_gen && cargo run --release -- --count 500 --out ./batch # a sheet
-
-cd site && npm install && npm run build   # scoria.cc -> site/dist/scoria (exits 1 on a dead link)
-cd site && npm run serve                  # the same, served on http://localhost:4321/
 ```
 
 ## Conventions
@@ -110,10 +107,9 @@ cd site && npm run serve                  # the same, served on http://localhost
   there is cut from her sheet `docs/img/marks/Scoria_draft3.pdf` by `just marks`
   (`tools/marks/cut.py`), never edited by hand. The one exception is
   `clast-small-orange.svg`, the logo for small sizes, which `tools/marks/small.py` (also run by
-  `just marks`) derives from the master, along with the site's copy,
-  `site/sites/scoria/assets/logo-small.svg`. The logo is `docs/img/marks/clast-orange.svg`,
-  the master; the app's `crates/scoria/assets/logo.svg` and the site's
-  `site/sites/scoria/assets/logo.svg` are byte-identical copies of it. Change the sheet, re-cut
+  `just marks`) derives from the master. The logo is `docs/img/marks/clast-orange.svg`,
+  the master; the app's `crates/scoria/assets/logo.svg` is a byte-identical copy of it, and so
+  are the site's (see scoria-site below). Change the sheet, re-cut
   the marks, re-copy; never edit a copy on its own. The marks are flat: filled paths only, no
   gradients and no strokes (the two `-shaded` studies excepted), and the outline (`#221f1f`)
   and the vesicles (`#231f20`) are near-black rather than black — which is why anything that
@@ -126,11 +122,16 @@ cd site && npm run serve                  # the same, served on http://localhost
   resource 1 of `scoria.exe`; `crates/scoria/resources/macos/scoria.icns`, which
   `tools/macos-app/bundle.sh` puts in `Scoria.app`; `crates/scoria/resources/linux/icons`, the
   hicolor theme `tools/linux-desktop/install.sh` installs beside `scoria.desktop`; and
-  `site/sites/scoria/assets/favicon.svg`. Re-cut them when the master changes. The entry's
+  `docs/img/marks/favicon.svg`. Re-cut them when the master changes. The entry's
   `StartupWMClass` must stay equal to the `app_id` in `WindowOptions`, or the Linux task bar
   loses the icon.
-- `site/` vendors the builder from the `ragtux.com` repository byte for byte, bar the two
-  differences `site/README.md` records. Port fixes across whole rather than merging.
+- scoria.cc, the site and the manual, is its own repository, `scoria-site`
+  (github.com/RAGTUX-COM/scoria-site), checked out beside this one. It holds copies of four
+  things mastered here, which its `just media`, `just marks` and `just releases` (or `just sync`)
+  re-copy: the recordings in `docs/img/app`, the logo and the small logo, the favicon, and
+  `docs/releases.html`. Write a version's release notes in `docs/releases.html`, which the app
+  compiles in, and run the site's `just releases` afterwards; a change to the manual is a commit
+  there, not here.
 - `docs/anya_scoria_gen` generates scoria marks from Anya's `docs/img/anya_v0_base.svg`. It has
   its own empty `[workspace]` table so the root `cargo test --workspace` never builds it, and it
   has no dependencies on purpose: the PRNG, the Perlin noise, `sin`/`cos` and the SVG writer are

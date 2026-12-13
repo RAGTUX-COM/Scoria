@@ -6,7 +6,7 @@
 //! The version is Scoria's and so are the notes. Obsidian fetches its
 //! changelog from obsidian.md each time the view opens; Scoria fetches
 //! nothing. Its notes are the ones on the site's releases page
-//! (`site/sites/scoria/content/releases.html`), compiled in, so the view
+//! (`docs/releases.html`, which the scoria-site repository copies), compiled in, so the view
 //! says what scoria.cc says about the build that shows it and works
 //! offline. The page's section for the version is turned into Markdown
 //! here — headings and paragraphs, the inline `code`, links and emphasis —
@@ -28,7 +28,7 @@ const ICON: &str = "lucide-book-up";
 pub(super) const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// The site's releases page, which the notes are cut from.
-const RELEASES_PAGE: &str = include_str!("../../../../site/sites/scoria/content/releases.html");
+const RELEASES_PAGE: &str = include_str!("../../../../docs/releases.html");
 
 /// Where the releases page is published.
 const RELEASES_URL: &str = "https://scoria.cc/releases/";

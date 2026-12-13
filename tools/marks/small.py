@@ -12,8 +12,8 @@ dirt. This keeps the master's silhouette and inks and simplifies the rest:
     read as two eyes and a mouth;
   * the chip, the crack and the two smallest vesicles are left out.
 
-It also writes the site's copy, `site/sites/scoria/assets/logo-small.svg`. Run by `just marks`,
-after cut.py, or on its own:
+The site's `logo-small.svg` is a copy of it, made by the scoria-site repository's `just marks`.
+Run by `just marks`, after cut.py, or on its own:
 
     nix-shell -p 'python3.withPackages (ps: [ ps.shapely ])' --run tools/marks/small.py
 """
@@ -32,7 +32,7 @@ import cut  # noqa: E402
 
 NAME = "clast-small-orange"
 MASTER = cut.OUT / "clast-orange.svg"
-COPIES = [cut.OUT / f"{NAME}.svg", cut.ROOT / "site/sites/scoria/assets/logo-small.svg"]
+COPIES = [cut.OUT / f"{NAME}.svg"]
 
 # Indices into the master's paths, in drawing order. They hold for this master only.
 PATHS = 25

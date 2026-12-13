@@ -14,7 +14,7 @@ r.keys("ctrl-a", "backspace"); r.idle(0.3); r.frame(0.7)   # the pane keeps its 
 r.type("vesi", per_char=True, dur=0.3)
 r.type("cularity"); r.idle(0.8); r.frame(2.2, name="search")
 st = r.state(rows=10); print("search:", st["docks"]["left"]["search"]["count"], [x.get("path") for x in st["docks"]["left"]["search"]["results"]][:6])
-r.click(180, 190); r.frame(1.8)       # pass 1 guess
+r.click(214, 224); r.frame(1.8)       # the first match under the first note
 r.command("tag-pane:open"); r.idle(0.4); r.frame(1.8)
 r.open("Scoria", mode="reading"); r.command("backlink:open"); r.idle(0.4); r.frame(2.2)
 r.done()

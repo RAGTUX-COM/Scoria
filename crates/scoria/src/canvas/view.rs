@@ -207,13 +207,29 @@ pub enum CanvasEvent {
     /// "Add web page": the workspace asks for the address ("Enter URL")
     /// and hands it back to [`CanvasView::add_link_card`].
     AddWebPage,
+    /// A link card's "Change URL...": the workspace asks for the address
+    /// ("Enter URL", holding this one) and hands it back to
+    /// [`CanvasView::change_link_url`].
+    ChangeUrl(String),
 }
 
-/// Which files a vault pick offers.
+/// Which files a vault pick offers. `Note` and `Media` make a card and go
+/// back through [`CanvasView::add_file_card_at_center`]; the rest act on
+/// the card or group the menu was opened on and go back through
+/// [`CanvasView::target_picked`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FilePick {
     Note,
     Media,
+    /// *Set background* and *Replace background*: the vault's images.
+    Background,
+    /// *Swap file...*.
+    Swap,
+    /// *Narrow to heading...*: the card's note's headings
+    /// ([`CanvasView::narrow_rows`]).
+    Heading,
+    /// *Narrow to block...*: the card's note's blocks.
+    Block,
 }
 
 /// A mouse interaction in progress, from a press to its release.
@@ -343,6 +359,10 @@ pub struct CanvasView {
     /// `pending_connect_pick` it waits for the note picker.
     pending_connect: Option<(String, Side, CPoint)>,
     pending_connect_pick: Option<(String, Side, CPoint)>,
+    /// The card or group a *Set background*, *Swap file...*, *Narrow
+    /// to...* or *Change URL...* is for, while the workspace's suggester or
+    /// prompt is up.
+    pending_target: Option<(FilePick, String)>,
     /// The press now down landed on a card that was already the one
     /// selected: only then is a link in it followed (a click on any other
     /// card selects it and nothing more).
@@ -379,6 +399,8 @@ enum Popup {
     Align,
     QuickSettings,
     CopyPath,
+    /// *Edit background* on a group that has one.
+    Background,
 }
 
 /// The label an "Edit label" is typing into.
@@ -413,7 +435,7 @@ impl CanvasView {
         let weak = cx.weak_entity();
         cards.set_on_link(std::rc::Rc::new(move |_, target, window, cx| {
             let modifiers = window.modifiers();
-            let new_tab = modifiers.control || modifiers.platform;
+            let new_tab = crate::keys::mod_held(&modifiers);
             weak.update(cx, |this, cx| this.follow_card_link(target, new_tab, cx))
                 .ok();
         }));
@@ -461,6 +483,7 @@ impl CanvasView {
             pending_point: None,
             pending_connect: None,
             pending_connect_pick: None,
+            pending_target: None,
             link_armed: false,
             link_fired: false,
         }
@@ -1090,6 +1113,170 @@ impl CanvasView {
         self.edited(cx);
     }
 
+    /// A row that needs something from the vault for the one selected node
+    /// of `kind`: the node is remembered and the workspace opens its
+    /// suggester, whose pick comes back through [`Self::target_picked`].
+    fn ask_for_target(&mut self, pick: FilePick, kind: NodeType, cx: &mut Context<Self>) {
+        let Some(id) = self
+            .selected_target()
+            .filter(|n| n.kind == kind)
+            .map(|n| n.id.clone())
+        else {
+            return;
+        };
+        self.pending_target = Some((pick, id));
+        cx.emit(CanvasEvent::PickFile(pick));
+    }
+
+    /// The note of the card a *Narrow to...* is for.
+    fn pending_note(&self) -> Option<String> {
+        let (_, id) = self.pending_target.as_ref()?;
+        self.scene.node(id)?.file.clone()
+    }
+
+    /// *Narrow to heading...*'s and *Narrow to block...*'s rows (1.15.1):
+    /// *Show entire file* first, its note the card's path, then the note's
+    /// headings with their level (`H2`) or its blocks in document order,
+    /// a block's own id beside it. A row's value is the subpath it writes
+    /// (empty for *Show entire file*), or for a block with no id where the
+    /// id goes, `new:<end>:<inline|own>` ([`Self::target_picked`] writes
+    /// one).
+    pub fn narrow_rows(&self, blocks: bool) -> Vec<crate::chooser::Row> {
+        let Some(path) = self.pending_note() else {
+            return Vec::new();
+        };
+        let mut rows = vec![crate::chooser::Row {
+            label: "Show entire file".into(),
+            value: String::new(),
+            flair: Some(path.clone()),
+        }];
+        let Some(state) = self.state.as_ref() else {
+            return rows;
+        };
+        let cache = state.cache();
+        let Some(meta) = cache.file(&path) else {
+            return rows;
+        };
+        if blocks {
+            let text = state
+                .texts()
+                .get(&path)
+                .map(|t| t.to_string())
+                .unwrap_or_default();
+            for (label, id) in scoria_suggest::note_blocks(meta, &text) {
+                let (value, flair) = match id {
+                    scoria_suggest::BlockId::Existing(id) => (format!("#^{id}"), Some(id)),
+                    scoria_suggest::BlockId::New { end, placement } => {
+                        let at = match placement {
+                            scoria_suggest::blocks::Placement::Inline => "inline",
+                            scoria_suggest::blocks::Placement::OwnLine => "own",
+                        };
+                        (format!("new:{end}:{at}"), None)
+                    }
+                };
+                rows.push(crate::chooser::Row {
+                    label,
+                    value,
+                    flair,
+                });
+            }
+        } else {
+            for h in &meta.headings {
+                rows.push(crate::chooser::Row {
+                    label: h.heading.clone(),
+                    value: format!("#{}", h.heading),
+                    flair: Some(format!("H{}", h.level)),
+                });
+            }
+        }
+        rows
+    }
+
+    /// The pick of a suggester [`Self::ask_for_target`] opened, as one undo
+    /// step: a group's background, a file card's new file, or its subpath.
+    /// A block with no id gets one first, written into the note the way a
+    /// block link writes it (1.15.1: `A paragraph without one. ^89c59f`);
+    /// when that cannot be done the card is left as it was.
+    pub fn target_picked(&mut self, value: &str, cx: &mut Context<Self>) {
+        let Some((pick, id)) = self.pending_target.take() else {
+            return;
+        };
+        if !self.editable() {
+            return;
+        }
+        let subpath = match pick {
+            FilePick::Heading | FilePick::Block => match value.strip_prefix("new:") {
+                Some(spec) => match self.write_block_id(&id, spec, cx) {
+                    Some(block) => Some(format!("#^{block}")),
+                    None => return,
+                },
+                None => (!value.is_empty()).then(|| value.to_string()),
+            },
+            _ => None,
+        };
+        self.scene.begin();
+        match pick {
+            FilePick::Background => self.scene.set_group_background(&id, Some(value)),
+            FilePick::Swap => self.scene.swap_file(&id, value),
+            FilePick::Heading | FilePick::Block => self.scene.set_subpath(&id, subpath.as_deref()),
+            FilePick::Note | FilePick::Media => {}
+        }
+        self.scene.commit();
+        self.edited(cx);
+    }
+
+    /// Writes an id onto the block `spec` (`<end>:<inline|own>`) of the
+    /// note card `id` shows, and returns it.
+    fn write_block_id(&self, id: &str, spec: &str, cx: &mut Context<Self>) -> Option<String> {
+        use scoria_suggest::blocks::{self, Placement};
+        let path = self.scene.node(id)?.file.clone()?;
+        let state = self.state.as_ref()?;
+        let (end, at) = spec.split_once(':')?;
+        let end: usize = end.parse().ok()?;
+        let placement = if at == "own" {
+            Placement::OwnLine
+        } else {
+            Placement::Inline
+        };
+        let text = state.texts().get(&path)?.to_string();
+        let taken = state.cache().file(&path).map(|m| m.blocks.clone())?;
+        let seed = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos() as u64)
+            .unwrap_or(0);
+        let block = blocks::new_id(seed, &taken);
+        let nl = crate::editor::newline_of(&text);
+        let Some(insertion) = blocks::plan_id(&text, end, placement, &block, nl) else {
+            let _ = cx;
+            eprintln!("canvas: no id can be written onto that block in {path}");
+            return None;
+        };
+        match state.write_block_id(&path, &text, &insertion) {
+            Ok(()) => Some(block),
+            Err(err) => {
+                eprintln!("canvas: {err}");
+                None
+            }
+        }
+    }
+
+    /// "Change URL..."'s Save: the link card takes the address. One with no
+    /// scheme (`example.net/x`) writes nothing, as observed, and nor does an
+    /// empty one.
+    pub fn change_link_url(&mut self, url: &str, cx: &mut Context<Self>) {
+        let Some((_, id)) = self.pending_target.take() else {
+            return;
+        };
+        let url = url.trim();
+        if !self.editable() || !scoria_canvas::url_has_scheme(url) {
+            return;
+        }
+        self.scene.begin();
+        self.scene.set_link_url(&id, url);
+        self.scene.commit();
+        self.edited(cx);
+    }
+
     /// Whether the canvas may be edited: not while "Read-only" is on.
     fn editable(&self) -> bool {
         !self.read_only
@@ -1209,6 +1396,9 @@ impl CanvasView {
             Popup::Align => menu_lists::align_list(&self.scene),
             Popup::QuickSettings => menu_lists::quick_settings(self.menu_state()),
             Popup::CopyPath => menu_lists::copy_path_list(),
+            Popup::Background => {
+                menu_lists::background_list(self.selected_target().and_then(|n| n.background_style))
+            }
         }
     }
 
@@ -1303,7 +1493,9 @@ impl CanvasView {
         if let Some(how) = menu_lists::align_of(id) {
             self.popup = None;
             self.scene.begin();
-            self.scene.align_selection(how);
+            // The arrange gap follows the zoom the view is at.
+            let scale = self.scale();
+            self.scene.align_selection(how, scale);
             self.scene.commit();
             self.edited(cx);
             return;
@@ -1457,6 +1649,61 @@ impl CanvasView {
             "add-media" => {
                 self.pending_point = self.menu_point.take();
                 cx.emit(CanvasEvent::PickFile(FilePick::Media))
+            }
+            // The rows that ask the vault for something on behalf of the one
+            // selected card or group (2026-12-12).
+            "set-background" | menu_lists::REPLACE_BACKGROUND => {
+                self.popup = None;
+                self.ask_for_target(FilePick::Background, NodeType::Group, cx)
+            }
+            "swap-file" => self.ask_for_target(FilePick::Swap, NodeType::File, cx),
+            "narrow-heading" => self.ask_for_target(FilePick::Heading, NodeType::File, cx),
+            "narrow-block" => self.ask_for_target(FilePick::Block, NodeType::File, cx),
+            "change-url" => {
+                if let Some(n) = self.selected_target().filter(|n| n.kind == NodeType::Link) {
+                    let url = n.url.clone().unwrap_or_default();
+                    // The prompt's answer goes back through `change_link_url`;
+                    // the kind is never read for it.
+                    self.pending_target = Some((FilePick::Swap, n.id.clone()));
+                    cx.emit(CanvasEvent::ChangeUrl(url));
+                }
+            }
+            "edit-background" => self.open_row_popup(id, Popup::Background, cx),
+            menu_lists::REMOVE_BACKGROUND => {
+                self.popup = None;
+                if let Some(id) = self.selected_target().map(|n| n.id.clone()) {
+                    self.scene.begin();
+                    self.scene.set_group_background(&id, None);
+                    self.scene.commit();
+                    self.edited(cx);
+                }
+            }
+            other if menu_lists::background_style_of(other).is_some() => {
+                self.popup = None;
+                let style = menu_lists::background_style_of(other).flatten();
+                let Some(node) = self.selected_target() else {
+                    return;
+                };
+                let id = node.id.clone();
+                // Keep aspect ratio also gives the group its image's
+                // proportions, read from the image's header.
+                let image = match (style, &self.state, node.background.as_deref()) {
+                    (
+                        Some(scoria_formats::canvas::BackgroundStyle::Ratio),
+                        Some(state),
+                        Some(bg),
+                    ) => image::image_dimensions(state.vault().absolute(bg)).ok(),
+                    _ => None,
+                };
+                self.scene.begin();
+                match style {
+                    Some(scoria_formats::canvas::BackgroundStyle::Ratio) => {
+                        self.scene.keep_group_background_ratio(&id, image)
+                    }
+                    _ => self.scene.set_group_background_style(&id, style),
+                }
+                self.scene.commit();
+                self.edited(cx);
             }
             "follow" => {
                 let target = self
@@ -1645,7 +1892,13 @@ impl CanvasView {
                                 == scoria_formats::FileKind::Markdown
                         }) =>
                     {
-                        ContextTarget::Note
+                        // Narrowed to a heading or a block, its list is
+                        // shorter (2026-12-12).
+                        if node.subpath.as_deref().is_some_and(|s| !s.is_empty()) {
+                            ContextTarget::NoteSection
+                        } else {
+                            ContextTarget::Note
+                        }
                     }
                     _ => ContextTarget::File,
                 }
@@ -1993,7 +2246,7 @@ impl CanvasView {
                 // On the card that was already selected, a click on a link
                 // follows it: in this tab, or a new one with Ctrl held.
                 if let Some(target) = self.cards.hovered_link() {
-                    let new_tab = event.modifiers.control || event.modifiers.platform;
+                    let new_tab = crate::keys::mod_held(&event.modifiers);
                     self.follow_card_link(target, new_tab, cx);
                 }
             }

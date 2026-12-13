@@ -1736,8 +1736,8 @@ impl FileExplorer {
                         .when(!renaming, |d| {
                             d.on_click(cx.listener(
                                 move |this, event: &gpui::ClickEvent, window, cx| {
-                                    let modifiers = event.modifiers();
-                                    let new_tab = modifiers.control || modifiers.platform;
+                                    // Mod+click: Cmd on macOS, Ctrl elsewhere.
+                                    let new_tab = crate::keys::mod_held(&event.modifiers());
                                     this.click(ix, new_tab, window, cx)
                                 },
                             ))

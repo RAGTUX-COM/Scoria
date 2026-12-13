@@ -92,7 +92,7 @@ clean:
 
 # ---- Packaging -----------------------------------------------------------
 
-# Re-cut the app icons and the site's favicon from the logo master (docs/img/marks/clast-orange.svg)
+# Re-cut the app icons and the favicon (docs/img/marks/favicon.svg) from the logo master (docs/img/marks/clast-orange.svg)
 icons:
     nix-shell -p imagemagick --run tools/app-icons/cut.py
 
@@ -198,24 +198,3 @@ ci:
     cargo test --workspace --exclude scoria
     cargo clippy --workspace --exclude scoria --all-targets
 
-# ---- Site ----------------------------------------------------------------
-
-# Build scoria.cc into site/dist/scoria (exits 1 on a dead link)
-site:
-    cd site && npm install && npm run build
-
-# Build scoria.cc and serve it on http://localhost:4321/
-site-serve:
-    cd site && npm install && npm run serve
-
-# Serve scoria.cc and rebuild on change
-site-watch:
-    cd site && npm install && npm run watch
-
-# Re-cut the site's copy of the README recordings from docs/img/app.
-# The builder only publishes what is under sites/scoria/assets, so the GIFs and
-# screenshots live there as well as in docs/img/app; this is the copy step, the
-# way the logo's three copies are re-cut from the master.
-site-media:
-    cp -f docs/img/app/*.gif docs/img/app/*.png site/sites/scoria/assets/img/app/
-    @echo "site/sites/scoria/assets/img/app refreshed from docs/img/app"

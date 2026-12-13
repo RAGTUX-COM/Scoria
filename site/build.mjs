@@ -200,7 +200,7 @@ function serve(siteName, port = 4321) {
     // Resolve against the site root and refuse anything that lands outside it
     // (a bare startsWith(root) would also let /../scoria-x/ reach a sibling folder).
     let file = path.resolve(root, '.' + p);
-    if (file !== root && !file.startsWith(root + path.sep)) { res.writeHead(403).end(); return; }
+    if (!file.startsWith(root + path.sep)) { res.writeHead(403).end(); return; }
     try {
       if ((await stat(file)).isDirectory()) file = path.join(file, 'index.html');
     } catch {

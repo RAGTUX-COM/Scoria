@@ -164,7 +164,7 @@ krilla = { version = "0.8", default-features = false, features = ["raster-images
 # tiny-skia, draws the mark with resvg and writes the PNG with png.
 tiny-skia = "0.12"
 resvg = { version = "0.49", default-features = false }
-png = "0.17"
+png = "0.18"
 # The Audio recorder. Capture is cpal (Apache-2.0): ALSA on Linux (alsa-lib at
 # build and run time, PipeWire and PulseAudio reached through their ALSA
 # plugins), CoreAudio on macOS, WASAPI on Windows. The encoder is oxideav-aac

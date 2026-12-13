@@ -193,7 +193,9 @@ jobs:
 
       # Provenance for every archive, signed by GitHub's Sigstore instance and
       # tied to this workflow run and commit. Needs no secret. Verify with
-      #   gh attestation verify <archive> --repo ragtux/scoria
+      #   gh attestation verify <archive> --repo RAGTUX-COM/Scoria
+      # Releases up to v0.8.0 were built before the move to the organization: their
+      # attestations sit with the user account, so check those with --owner ragtux.
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v2
         with:

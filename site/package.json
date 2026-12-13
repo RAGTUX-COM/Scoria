@@ -10,6 +10,6 @@
     "watch": "node build.mjs scoria --serve --watch"
   },
   "dependencies": {
-    "marked": "^18.0.0"
+    "marked": "^18.4.0"
   }
 }

@@ -471,6 +471,37 @@ mod tests {
         assert_eq!(ids, vec!["1111111111111111", "2222222222222222"]);
     }
 
+    /// What the components leave out on every platform -- a doubled or
+    /// trailing separator, a `.` -- is no second vault either, and the
+    /// entry opened keeps the path it was written with.
+    #[test]
+    fn a_path_spelled_another_way_is_one_vault_and_old_duplicates_are_dropped() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("scoria.json");
+        let mut reg = VaultRegistry::load(&path).unwrap();
+        let a = reg.record_open(&dir.path().join("docs").join("scoria"), 1);
+        let spelled = format!("{}/./docs//scoria/", dir.path().display());
+        assert_eq!(reg.record_open(Path::new(&spelled), 2), a);
+        assert_eq!(reg.vaults().len(), 1);
+
+        std::fs::write(
+            &path,
+            format!(
+                r#"{{"vaults":{{"1111111111111111":{{"path":"{V}/docs//scoria/","ts":1}},"2222222222222222":{{"path":"{V}/other","ts":2}},"3333333333333333":{{"path":"{V}/./docs/scoria","ts":3}}}}}}"#
+            ),
+        )
+        .unwrap();
+        let mut reg = VaultRegistry::load(&path).unwrap();
+        let docs = format!("{V}/docs/scoria");
+        assert_eq!(reg.record_open(Path::new(&docs), 4), "1111111111111111");
+        let listed = reg.vaults();
+        let ids: Vec<&str> = listed.iter().map(|(id, _)| *id).collect();
+        assert_eq!(ids, vec!["1111111111111111", "2222222222222222"]);
+        let kept = format!("{V}/docs//scoria/");
+        assert_eq!(listed[0].1.path.to_str(), Some(kept.as_str()));
+        assert!(listed[0].1.open);
+    }
+
     #[test]
     fn a_new_vault_goes_last_and_an_old_one_stays_where_it_is() {
         let dir = tempfile::tempdir().unwrap();

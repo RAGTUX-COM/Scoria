@@ -197,8 +197,10 @@ function serve(siteName, port = 4321) {
   http.createServer(async (req, res) => {
     let p = decodeURIComponent(req.url.split('?')[0]);
     if (p.endsWith('/')) p += 'index.html';
-    let file = path.join(root, p);
-    if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
+    // Resolve against the site root and refuse anything that lands outside it
+    // (a bare startsWith(root) would also let /../scoria-x/ reach a sibling folder).
+    let file = path.resolve(root, '.' + p);
+    if (file !== root && !file.startsWith(root + path.sep)) { res.writeHead(403).end(); return; }
     try {
       if ((await stat(file)).isDirectory()) file = path.join(file, 'index.html');
     } catch {

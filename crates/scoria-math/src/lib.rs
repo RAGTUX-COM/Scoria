@@ -318,9 +318,11 @@ pub const FONT_FILES: [&str; 20] = [
     "KaTeX_Typewriter-Regular.ttf",
 ];
 
-/// The fonts' licence notice, for an About box or a bundle.
-pub fn font_notice() -> Option<std::borrow::Cow<'static, [u8]>> {
-    ratex_katex_fonts::ttf_bytes("OFL.txt")
+/// The fonts' licence notice, for an About box or a bundle. Carried here
+/// rather than read from `ratex-katex-fonts`: from 0.1.16 that crate embeds
+/// only the `.ttf` files, and `ttf_bytes("OFL.txt")` finds nothing.
+pub fn font_notice() -> &'static str {
+    include_str!("../LICENSE-KaTeX-fonts.txt")
 }
 
 impl Face {
@@ -553,7 +555,7 @@ mod tests {
         for f in fonts {
             assert_eq!(&f[..4], &[0, 1, 0, 0]);
         }
-        assert!(font_notice().is_some());
+        assert!(font_notice().starts_with("SIL OPEN FONT LICENSE Version 1.1"));
     }
 
     #[test]

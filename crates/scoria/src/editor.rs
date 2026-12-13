@@ -307,7 +307,7 @@ pub fn pane_field_keys<E: InteractiveElement>(
 }
 
 /// The dominant line ending of `text`, which is what a write into it uses.
-fn newline_of(text: &str) -> &'static str {
+pub(crate) fn newline_of(text: &str) -> &'static str {
     let crlf = text.matches("\r\n").count();
     if crlf > 0 && crlf * 2 >= text.matches('\n').count() {
         "\r\n"

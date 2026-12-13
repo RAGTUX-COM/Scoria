@@ -1,0 +1,519 @@
+//! The ribbon's buttons, and the one place a vault says which of them are
+//! off it: `workspace.json`'s `left-ribbon.hiddenItems`, a map from
+//! `"<plugin>:<name>"` to `true` (hidden) or `false` (shown). On a fresh
+//! vault Obsidian 1.15.1 lists every button there as `false`, in ribbon
+//! order, and the Ribbon menu configuration page's Delete turns one entry
+//! to `true` and changes nothing else
+//! (`tools/obsidian-probe/results/2026-12-12-interface-tab.json`, `s04`).
+//!
+//! The main window's ribbon draws from [`ITEMS`] and [`is_hidden`]; the
+//! Settings page lists from [`page`] and writes through [`set_hidden`].
+
+use serde_json::{Map, Value};
+
+/// One ribbon button: the element id Scoria draws it under, its icon, what
+/// a click runs, the core plugin it belongs to and the name Obsidian gives
+/// it, which is its tooltip, its row on the Settings page and the second
+/// half of its `hiddenItems` key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Item {
+    pub id: &'static str,
+    pub icon: &'static str,
+    pub command: &'static str,
+    pub plugin: &'static str,
+    pub label: &'static str,
+}
+
+impl Item {
+    /// The key `hiddenItems` files the button under: `switcher:Open quick
+    /// switcher`.
+    pub fn key(&self) -> String {
+        format!("{}:{}", self.plugin, self.label)
+    }
+
+    /// Whether a `hiddenItems` key is this button's. Read by the plugin id
+    /// alone, so an entry a later Obsidian renamed still counts.
+    fn owns(&self, key: &str) -> bool {
+        key.split(':').next() == Some(self.plugin)
+    }
+}
+
+const fn item(
+    id: &'static str,
+    icon: &'static str,
+    command: &'static str,
+    plugin: &'static str,
+    label: &'static str,
+) -> Item {
+    Item {
+        id,
+        icon,
+        command,
+        plugin,
+        label,
+    }
+}
+
+/// The buttons in ribbon order, each drawn while its plugin is on.
+///
+/// The icons are the ones Obsidian's ribbon names: `lucide-file-search`
+/// for the switcher, `git-fork` for the graph, `layout-dashboard` for a new
+/// canvas, `calendar`, `files` for a template, `terminal` for the palette
+/// and `layout-list` for a new base -- in that order, which is the order the
+/// DOM was read in. The labels are each button's `aria-label`, its tooltip,
+/// read off the same ribbon (`2026-11-01-bases-ui.json`, `s01` `ribbon`),
+/// and every key they make is one Obsidian wrote in `hiddenItems`
+/// (`2026-11-09-note-composer-unique.json`). Unique note creator's and
+/// Random note's buttons sit between the palette and the base when their
+/// plugins are on (`2026-11-09-note-composer-unique.json`, `s00-context`
+/// `ribbon`); both icons are Obsidian's own drawings, `sheets-in-box` and
+/// `dice`, so Scoria draws its own under those names. The Workspaces
+/// plugin's "Manage workspace layouts" was seen between the palette and a
+/// new base too (`2026-11-09-panes-workspaces-headings.json`, `ws`
+/// `s00-context`), in a vault without the other two; with all three on it
+/// goes after them, the order Obsidian lists the plugins in
+/// `core-plugins.json`, which both observations fit. Its `lucide-layout` is
+/// Lucide's old name for `panels-top-left`. The Audio recorder's sat
+/// between the palette and a new base in the 2026-11-10 probe's vault;
+/// after Random note by the order of the plugins, as the Workspaces button
+/// is placed.
+pub static ITEMS: [Item; 11] = [
+    item(
+        "ribbon-switcher",
+        "file-search",
+        "switcher:open",
+        "switcher",
+        "Open quick switcher",
+    ),
+    item(
+        "ribbon-graph",
+        "git-fork",
+        "graph:open",
+        "graph",
+        "Open graph view",
+    ),
+    item(
+        "ribbon-canvas",
+        "layout-dashboard",
+        "canvas:new-file",
+        "canvas",
+        "Create new canvas",
+    ),
+    item(
+        "ribbon-daily",
+        "calendar",
+        "daily-notes",
+        "daily-notes",
+        "Open today's daily note",
+    ),
+    item(
+        "ribbon-template",
+        "files",
+        "insert-template",
+        "templates",
+        "Insert template",
+    ),
+    item(
+        "ribbon-palette",
+        "terminal",
+        "command-palette:open",
+        "command-palette",
+        "Open command palette",
+    ),
+    item(
+        "ribbon-unique-note",
+        "sheets-in-box",
+        "zk-prefixer",
+        "zk-prefixer",
+        "Create new unique note",
+    ),
+    item(
+        "ribbon-random-note",
+        "dice",
+        "random-note",
+        "random-note",
+        "Open random note",
+    ),
+    item(
+        "ribbon-audio-recorder",
+        "mic",
+        "audio-recorder:start",
+        "audio-recorder",
+        "Start/stop recording",
+    ),
+    item(
+        "ribbon-workspaces",
+        "panels-top-left",
+        "workspaces:open-modal",
+        "workspaces",
+        "Manage workspace layouts",
+    ),
+    item(
+        "ribbon-base",
+        "layout-list",
+        "bases:new-file",
+        "bases",
+        "Create new base",
+    ),
+];
+
+/// The button `plugin` draws, if it draws one.
+pub fn by_plugin(plugin: &str) -> Option<&'static Item> {
+    ITEMS.iter().find(|i| i.plugin == plugin)
+}
+
+/// `left-ribbon.hiddenItems` of a `workspace.json`, when it has one.
+pub fn hidden_items(layout: Option<&Value>) -> Option<&Map<String, Value>> {
+    layout?.get("left-ribbon")?.get("hiddenItems")?.as_object()
+}
+
+/// Whether `hiddenItems` takes `plugin`'s button off the ribbon: an entry
+/// of the plugin's holding `true`. No entry, or no map, is shown.
+pub fn is_hidden(items: Option<&Map<String, Value>>, plugin: &str) -> bool {
+    items.is_some_and(|items| {
+        items.iter().any(|(key, hidden)| {
+            key.split(':').next() == Some(plugin) && hidden.as_bool() == Some(true)
+        })
+    })
+}
+
+/// The Ribbon menu configuration page's two lists, in ribbon order: the
+/// buttons on the ribbon, each with Delete and a drag handle, and under
+/// "Other ribbon items" the ones Delete took off. A button whose plugin
+/// is off is on neither, as it is not on the ribbon.
+pub fn page(
+    items: Option<&Map<String, Value>>,
+    enabled: impl Fn(&str) -> bool,
+) -> (Vec<Item>, Vec<Item>) {
+    ITEMS
+        .iter()
+        .filter(|i| enabled(i.plugin))
+        .partition(|i| !is_hidden(items, i.plugin))
+}
+
+/// Sets `item`'s entry in `layout`'s `hiddenItems` to `hidden`, returning
+/// whether anything changed (nothing is then to be written).
+///
+/// An entry already there keeps its key and its place and only its value
+/// changes, which is all Delete changed in the probe. A file with no
+/// `hiddenItems` gets the map Obsidian writes on a fresh vault, one `false`
+/// per button on the ribbon (`ribbon`, in ribbon order), before the entry
+/// is set; a map without the button's entry gets it at the end. A
+/// `left-ribbon` the file lacks goes in after `main`, `left` and `right`,
+/// where Obsidian keeps it. Every other key, and every entry of a button
+/// Scoria does not draw, stays as it was.
+pub fn set_hidden(layout: &mut Value, item: &Item, ribbon: &[Item], hidden: bool) -> bool {
+    let Some(object) = layout.as_object_mut() else {
+        return false;
+    };
+    if !object.get("left-ribbon").is_some_and(Value::is_object) {
+        let at = ["main", "left", "right"]
+            .iter()
+            .filter_map(|k| object.keys().position(|key| key == k))
+            .max()
+            .map_or(object.len(), |ix| ix + 1);
+        let mut rebuilt = Map::new();
+        let mut pending = Some(serde_json::json!({}));
+        for (ix, (key, value)) in std::mem::take(object).into_iter().enumerate() {
+            if ix == at {
+                if let Some(v) = pending.take() {
+                    rebuilt.insert("left-ribbon".into(), v);
+                }
+            }
+            if key != "left-ribbon" {
+                rebuilt.insert(key, value);
+            }
+        }
+        if let Some(v) = pending {
+            rebuilt.insert("left-ribbon".into(), v);
+        }
+        *object = rebuilt;
+    }
+    let ribbon_object = object
+        .get_mut("left-ribbon")
+        .and_then(Value::as_object_mut)
+        .expect("made an object above");
+    if !ribbon_object
+        .get("hiddenItems")
+        .is_some_and(Value::is_object)
+    {
+        let fresh: Map<String, Value> = ribbon
+            .iter()
+            .map(|i| (i.key(), Value::Bool(false)))
+            .collect();
+        ribbon_object.insert("hiddenItems".into(), Value::Object(fresh));
+    }
+    let items = ribbon_object
+        .get_mut("hiddenItems")
+        .and_then(Value::as_object_mut)
+        .expect("made an object above");
+    let mut changed = false;
+    let mut found = false;
+    for (key, value) in items.iter_mut() {
+        if item.owns(key) {
+            found = true;
+            if value.as_bool() != Some(hidden) {
+                *value = Value::Bool(hidden);
+                changed = true;
+            }
+        }
+    }
+    if !found {
+        items.insert(item.key(), Value::Bool(hidden));
+        changed = true;
+    }
+    changed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The `workspace.json` the 2026-12-12 probe's fresh vault held, cut
+    /// to its keys and its `left-ribbon`, in the file's own layout.
+    const FRESH: &str = r#"{
+  "main": {},
+  "left": {},
+  "right": {},
+  "left-ribbon": {
+    "hiddenItems": {
+      "switcher:Open quick switcher": false,
+      "graph:Open graph view": false,
+      "canvas:Create new canvas": false,
+      "daily-notes:Open today's daily note": false,
+      "templates:Insert template": false,
+      "command-palette:Open command palette": false,
+      "bases:Create new base": false
+    }
+  },
+  "active": "3506d06c1566aa54",
+  "lastOpenFiles": []
+}"#;
+
+    /// The plugins on in the probe's vault: the seven buttons it listed.
+    fn probe_plugins(plugin: &str) -> bool {
+        [
+            "switcher",
+            "graph",
+            "canvas",
+            "daily-notes",
+            "templates",
+            "command-palette",
+            "bases",
+        ]
+        .contains(&plugin)
+    }
+
+    fn shown() -> Vec<Item> {
+        page(None, probe_plugins).0
+    }
+
+    fn pretty(value: &Value) -> String {
+        serde_json::to_string_pretty(value).unwrap()
+    }
+
+    /// Delete on "Open quick switcher": its entry turns `true` and nothing
+    /// else in the file moves, byte for byte what `s04.afterDelete` read.
+    #[test]
+    fn delete_turns_the_entry_true_and_changes_nothing_else() {
+        let mut layout: Value = serde_json::from_str(FRESH).unwrap();
+        let switcher = by_plugin("switcher").unwrap();
+        assert!(set_hidden(&mut layout, switcher, &shown(), true));
+        let expected = FRESH.replace(
+            "\"switcher:Open quick switcher\": false",
+            "\"switcher:Open quick switcher\": true",
+        );
+        assert_eq!(pretty(&layout), expected);
+        // A second Delete has nothing to write.
+        assert!(!set_hidden(&mut layout, switcher, &shown(), true));
+    }
+
+    /// The same through the vault's own writer, on disk: the file after
+    /// Delete is the probe's file with the one value changed, byte for byte.
+    #[test]
+    fn delete_writes_workspace_json_as_obsidian_did() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = dir.path().join(".obsidian");
+        std::fs::create_dir_all(&config).unwrap();
+        std::fs::write(config.join("workspace.json"), FRESH).unwrap();
+        let vault = scoria_vault::Vault::open(dir.path()).unwrap();
+        let mut layout: Value =
+            serde_json::from_str(&std::fs::read_to_string(config.join("workspace.json")).unwrap())
+                .unwrap();
+        set_hidden(&mut layout, by_plugin("switcher").unwrap(), &shown(), true);
+        vault.replace_config("workspace.json", &layout).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(config.join("workspace.json")).unwrap(),
+            FRESH.replace(
+                "\"switcher:Open quick switcher\": false",
+                "\"switcher:Open quick switcher\": true",
+            )
+        );
+    }
+
+    /// The page after that Delete: the six buttons left, and the switcher
+    /// alone under Other ribbon items, as `s04.afterDelete.page` read; the
+    /// ribbon itself no longer draws it.
+    #[test]
+    fn a_deleted_button_moves_to_other_ribbon_items() {
+        let mut layout: Value = serde_json::from_str(FRESH).unwrap();
+        let (on, off) = page(hidden_items(Some(&layout)), probe_plugins);
+        let names = |v: &[Item]| v.iter().map(|i| i.label).collect::<Vec<_>>();
+        assert_eq!(
+            names(&on),
+            [
+                "Open quick switcher",
+                "Open graph view",
+                "Create new canvas",
+                "Open today's daily note",
+                "Insert template",
+                "Open command palette",
+                "Create new base",
+            ]
+        );
+        assert!(off.is_empty());
+        set_hidden(&mut layout, by_plugin("switcher").unwrap(), &shown(), true);
+        let hidden = hidden_items(Some(&layout));
+        assert!(is_hidden(hidden, "switcher"));
+        assert!(!is_hidden(hidden, "graph"));
+        let (on, off) = page(hidden, probe_plugins);
+        assert_eq!(names(&on)[0], "Open graph view");
+        assert_eq!(on.len(), 6);
+        assert_eq!(names(&off), ["Open quick switcher"]);
+    }
+
+    /// Putting a button back from Other ribbon items turns its entry back
+    /// to `false`, in its own place, and the file reads as it did before
+    /// the Delete.
+    #[test]
+    fn putting_a_button_back_restores_the_file() {
+        let mut layout: Value = serde_json::from_str(FRESH).unwrap();
+        let switcher = by_plugin("switcher").unwrap();
+        set_hidden(&mut layout, switcher, &shown(), true);
+        assert!(set_hidden(&mut layout, switcher, &shown(), false));
+        assert_eq!(pretty(&layout), FRESH);
+    }
+
+    /// Keys Scoria does not know -- a community plugin's button, another
+    /// key beside `hiddenItems`, a top-level key -- survive a write.
+    #[test]
+    fn unknown_entries_and_keys_survive() {
+        let mut layout = serde_json::json!({
+            "main": {},
+            "left-ribbon": {
+                "hiddenItems": {
+                    "obsidian-git:Open Git source control": true,
+                    "graph:Open graph view": false
+                },
+                "someFutureKey": 3
+            },
+            "x-unknown": [1, 2]
+        });
+        assert!(set_hidden(
+            &mut layout,
+            by_plugin("graph").unwrap(),
+            &shown(),
+            true
+        ));
+        assert_eq!(
+            layout,
+            serde_json::json!({
+                "main": {},
+                "left-ribbon": {
+                    "hiddenItems": {
+                        "obsidian-git:Open Git source control": true,
+                        "graph:Open graph view": true
+                    },
+                    "someFutureKey": 3
+                },
+                "x-unknown": [1, 2]
+            })
+        );
+        let keys: Vec<_> = layout["left-ribbon"]["hiddenItems"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect();
+        assert_eq!(
+            keys,
+            [
+                "obsidian-git:Open Git source control",
+                "graph:Open graph view"
+            ]
+        );
+    }
+
+    /// A file with no `left-ribbon` gets the fresh vault's map, every
+    /// button on the ribbon `false` in ribbon order, placed after the
+    /// docks and before `active`; the deleted button's entry is `true`.
+    #[test]
+    fn a_file_without_hidden_items_gets_the_fresh_vaults_map() {
+        let mut layout = serde_json::json!({
+            "main": {},
+            "left": {},
+            "right": {},
+            "active": "a",
+            "lastOpenFiles": []
+        });
+        assert!(set_hidden(
+            &mut layout,
+            by_plugin("switcher").unwrap(),
+            &shown(),
+            true
+        ));
+        let expected: Value = serde_json::from_str(&FRESH.replace(
+            "\"switcher:Open quick switcher\": false",
+            "\"switcher:Open quick switcher\": true",
+        ))
+        .unwrap();
+        let mut expected = expected;
+        expected["active"] = "a".into();
+        assert_eq!(pretty(&layout), pretty(&expected));
+    }
+
+    /// An entry under an older name still answers for its plugin, both
+    /// ways: Obsidian files the button by plugin and name, and only the
+    /// plugin is matched.
+    #[test]
+    fn an_entry_is_matched_by_its_plugin() {
+        let mut layout = serde_json::json!({
+            "left-ribbon": { "hiddenItems": { "daily-notes:Open today’s note": true } }
+        });
+        assert!(is_hidden(hidden_items(Some(&layout)), "daily-notes"));
+        assert!(set_hidden(
+            &mut layout,
+            by_plugin("daily-notes").unwrap(),
+            &shown(),
+            false
+        ));
+        assert_eq!(
+            layout,
+            serde_json::json!({
+                "left-ribbon": { "hiddenItems": { "daily-notes:Open today’s note": false } }
+            })
+        );
+    }
+
+    /// Every key the table makes is one Obsidian wrote.
+    #[test]
+    fn the_keys_are_the_ones_obsidian_writes() {
+        let keys: Vec<String> = ITEMS.iter().map(Item::key).collect();
+        assert_eq!(
+            keys,
+            [
+                "switcher:Open quick switcher",
+                "graph:Open graph view",
+                "canvas:Create new canvas",
+                "daily-notes:Open today's daily note",
+                "templates:Insert template",
+                "command-palette:Open command palette",
+                "zk-prefixer:Create new unique note",
+                "random-note:Open random note",
+                "audio-recorder:Start/stop recording",
+                "workspaces:Manage workspace layouts",
+                "bases:Create new base",
+            ]
+        );
+    }
+}

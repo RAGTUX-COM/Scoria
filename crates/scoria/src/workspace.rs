@@ -36,6 +36,7 @@ use crate::prompt::{Prompt, PromptAction, PromptButton, PromptEvent, PromptRow, 
 use crate::reading::{
     self, LinkTarget, PropertyItemRemoved, ReadingEvent, ReadingView, TaskMarker, TaskToggled,
 };
+use crate::ribbon;
 use crate::search::{CopyEntry, SearchEvent, SearchPane};
 use crate::settings::{self, SettingChange, SettingsEvent, SettingsView, SettingsWindow};
 use crate::switcher::{QuickSwitcher, SwitcherEvent};
@@ -2162,6 +2163,9 @@ enum Modal {
     PdfExport,
     /// "Export as image" (`canvas:export-as-image`).
     ImageExport,
+    /// Settings embedded in the vault window, `settingsPopoutWindow` off
+    /// (`.modal.mod-settings`); on, Settings is a window of its own.
+    Settings,
 }
 
 /// The file operation the open prompt will finish.
@@ -2198,6 +2202,8 @@ enum PendingOp {
     },
     /// A canvas's "Add web page": the address for its link card.
     CanvasWebPage,
+    /// A link card's "Change URL...": its new address.
+    CanvasChangeUrl,
 }
 
 /// One tab of the main area: what it shows and where it has been. The
@@ -2337,6 +2343,9 @@ enum ChooserPurpose {
     #[default]
     Template,
     CanvasFile,
+    /// A pick for the card or group a canvas row was opened on: a
+    /// background, a file to swap in, a heading or a block to narrow to.
+    CanvasTarget,
     CanvasGroup,
     /// `bases:change-view`: the showing base's views, by index.
     BasesView,
@@ -3897,6 +3906,9 @@ pub struct Workspace {
     pending_canvas_convert: bool,
     /// The canvas asked for "Add web page"'s address; the next render asks.
     pending_canvas_webpage: bool,
+    /// A link card's "Change URL...", with the address it holds; the next
+    /// render asks.
+    pending_canvas_url: Option<String>,
     pending_canvas_file: Option<(String, Pick)>,
     palette: Entity<CommandPalette>,
     settings: Entity<SettingsView>,
@@ -4276,6 +4288,10 @@ fn view_subscriptions(
                 }
                 CanvasEvent::AddWebPage => {
                     this.pending_canvas_webpage = true;
+                    cx.notify();
+                }
+                CanvasEvent::ChangeUrl(url) => {
+                    this.pending_canvas_url = Some(url.clone());
                     cx.notify();
                 }
                 CanvasEvent::FileAction(path, pick) => {
@@ -4825,6 +4841,12 @@ impl Workspace {
                 &settings,
                 window,
                 |this, _, event: &SettingsEvent, window, cx| match event {
+                    // The modal goes the way the other modals go, the
+                    // keyboard back to the note; the window is taken down.
+                    SettingsEvent::Close if this.modal == Modal::Settings => {
+                        this.close_modal(window, cx);
+                        cx.notify();
+                    }
                     SettingsEvent::Close => this.close_settings(cx),
                     SettingsEvent::Changed(change) => {
                         this.change_setting(change.as_ref().clone(), cx)
@@ -4832,6 +4854,9 @@ impl Workspace {
                     SettingsEvent::Report(message) => this.report(message.clone(), cx),
                     SettingsEvent::ViewSnapshots => this.view_snapshots(window, cx),
                     SettingsEvent::ClearSnapshots => this.clear_snapshots(cx),
+                    SettingsEvent::Ribbon { plugin, hidden } => {
+                        this.set_ribbon_hidden(plugin, *hidden, cx)
+                    }
                 },
             ),
             cx.subscribe_in(
@@ -4844,6 +4869,12 @@ impl Workspace {
                             this.modal = Modal::None;
                             this.canvas
                                 .update(cx, |c, cx| c.add_file_card_at_center(value, cx));
+                            this.focus_main(window, cx);
+                            cx.notify();
+                        }
+                        ChooserPurpose::CanvasTarget => {
+                            this.modal = Modal::None;
+                            this.canvas.update(cx, |c, cx| c.target_picked(value, cx));
                             this.focus_main(window, cx);
                             cx.notify();
                         }
@@ -4974,6 +5005,7 @@ impl Workspace {
             pending_canvas_pick: None,
             pending_canvas_convert: false,
             pending_canvas_webpage: false,
+            pending_canvas_url: None,
             pending_canvas_file: None,
             palette,
             settings,
@@ -5943,43 +5975,77 @@ impl Workspace {
 
     /// "Add note from vault" and "Add media from vault": the chooser over
     /// the vault's notes, or its images, PDFs, audio and video; the pick
-    /// becomes a file card at the middle of the canvas.
+    /// becomes a file card at the middle of the canvas. The rows that act
+    /// on a card or group take theirs back to it: *Set background* the
+    /// vault's images (1.15.1 offered `pic.png`, `img/bg.png` and
+    /// `img/second.jpg` for `p`, and not `Plan.md`), *Swap file...* every
+    /// file a card can show, and the two *Narrow to...* the card's note's
+    /// own headings or blocks ([`crate::canvas::CanvasView::narrow_rows`]).
     fn open_canvas_file_chooser(
         &mut self,
         kind: crate::canvas::FilePick,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        use crate::canvas::FilePick;
         let Some(state) = self.state.clone() else {
             return;
         };
         let wanted = |k: FileKind| match kind {
-            crate::canvas::FilePick::Note => k == FileKind::Markdown,
-            crate::canvas::FilePick::Media => matches!(
+            FilePick::Note => k == FileKind::Markdown,
+            FilePick::Media => matches!(
                 k,
                 FileKind::Image | FileKind::Pdf | FileKind::Audio | FileKind::Video
             ),
+            FilePick::Background => k == FileKind::Image,
+            FilePick::Swap => matches!(
+                k,
+                FileKind::Markdown
+                    | FileKind::Image
+                    | FileKind::Pdf
+                    | FileKind::Audio
+                    | FileKind::Video
+            ),
+            FilePick::Heading | FilePick::Block => false,
         };
-        let mut rows: Vec<ChooserRow> = state
-            .vault()
-            .files()
-            .iter()
-            .filter(|f| wanted(f.kind))
-            .map(|f| ChooserRow {
-                label: match kind {
-                    crate::canvas::FilePick::Note => basename(&f.path).to_string(),
-                    crate::canvas::FilePick::Media => f.path.clone(),
-                },
-                value: f.path.clone(),
-                flair: None,
-            })
-            .collect();
-        rows.sort_by(|a, b| a.label.cmp(&b.label));
+        let rows: Vec<ChooserRow> = match kind {
+            FilePick::Heading | FilePick::Block => {
+                self.canvas.read(cx).narrow_rows(kind == FilePick::Block)
+            }
+            _ => {
+                let mut rows: Vec<ChooserRow> = state
+                    .vault()
+                    .files()
+                    .iter()
+                    .filter(|f| wanted(f.kind))
+                    .map(|f| ChooserRow {
+                        label: match kind {
+                            FilePick::Note => basename(&f.path).to_string(),
+                            _ => f.path.clone(),
+                        },
+                        value: f.path.clone(),
+                        flair: None,
+                    })
+                    .collect();
+                rows.sort_by(|a, b| a.label.cmp(&b.label));
+                rows
+            }
+        };
+        if rows.is_empty() && matches!(kind, FilePick::Heading | FilePick::Block) {
+            return;
+        }
         let (placeholder, empty) = match kind {
-            crate::canvas::FilePick::Note => ("Type name of a note...", "No notes in the vault"),
-            crate::canvas::FilePick::Media => ("Type name of a file...", "No media in the vault"),
+            FilePick::Note => ("Type name of a note...", "No notes in the vault"),
+            FilePick::Media => ("Type name of a file...", "No media in the vault"),
+            FilePick::Background | FilePick::Swap => ("Type to search...", "No files found."),
+            FilePick::Heading | FilePick::Block => {
+                ("Type to find file, heading, or block", "No match found.")
+            }
         };
-        self.chooser_purpose = ChooserPurpose::CanvasFile;
+        self.chooser_purpose = match kind {
+            FilePick::Note | FilePick::Media => ChooserPurpose::CanvasFile,
+            _ => ChooserPurpose::CanvasTarget,
+        };
         self.modal = Modal::Chooser;
         self.chooser
             .update(cx, |c, cx| c.open(rows, placeholder, empty, window, cx));
@@ -6077,6 +6143,31 @@ impl Workspace {
                 title: "Enter URL".into(),
                 input: Some(String::new()),
                 confirm: "Save".into(),
+                ..PromptSpec::default()
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// A link card's "Change URL...": the same "Enter URL" modal as "Add web
+    /// page" (`mod-confirmation`, a `rename-textarea` holding the address,
+    /// all of it selected), *Save* and *Cancel*; Enter does not submit it
+    /// (1.14.5 and 1.15.1, 2026-12-12).
+    fn ask_canvas_change_url(&mut self, url: String, window: &mut Window, cx: &mut Context<Self>) {
+        if self.state.is_none() || self.main_view(cx) != MainView::Canvas {
+            return;
+        }
+        self.open_prompt(
+            PendingOp::CanvasChangeUrl,
+            PromptSpec {
+                title: "Enter URL".into(),
+                input: Some(url),
+                buttons: vec![
+                    PromptButton::new("Save", PromptAction::Submit).cta(),
+                    PromptButton::new("Cancel", PromptAction::Cancel),
+                ],
+                no_enter: true,
                 ..PromptSpec::default()
             },
             window,
@@ -6712,20 +6803,25 @@ impl Workspace {
         self.settings.update(cx, |s, cx| s.open_menu(key, cx));
     }
 
-    /// Opens the Settings window, on `tab` when given (`--settings` on the
-    /// command line), and brings it forward if it is already up.
+    /// Opens Settings, on `tab` when given (`--settings` on the command
+    /// line), and brings it forward if it is already up.
     ///
-    /// Obsidian's Settings is a modal; Scoria's is a window of its own, so
-    /// this takes nothing away from the workspace: the vault behind it
-    /// keeps its keys and its focus.
+    /// "Open settings in new window" (`settingsPopoutWindow`, on while
+    /// absent) decides how, each time Settings opens, as Obsidian's did
+    /// (2026-12-12, `s03`): on, a window of its own, which takes nothing
+    /// away from the workspace -- the vault behind it keeps its keys and its
+    /// focus; off, the modal in the vault window, which owns the keyboard
+    /// until it closes. A Settings window still up from before the setting
+    /// changed is brought forward rather than replaced.
     pub fn open_settings(
         &mut self,
         tab: Option<settings::Tab>,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         self.close_editor_suggest(cx);
         self.vault_menu_open = false;
+        self.push_ribbon_to_settings(cx);
         let view = self.settings.clone();
         if let Some(handle) = self.settings_window {
             let raised = handle
@@ -6739,9 +6835,34 @@ impl Workspace {
                 return;
             }
         }
+        let embedded = self
+            .state
+            .as_ref()
+            .is_some_and(|s| !settings::settings_in_own_window(s));
+        if embedded {
+            self.modal = Modal::Settings;
+            view.update(cx, |s, _| s.set_embedded(true));
+            // The modal is drawn in the vault window, so that is where the
+            // keyboard has to go, even when the command came from a popout.
+            let main = crate::main_window::handle(cx);
+            if main.is_none_or(|h| h.window_id() == window.window_handle().window_id()) {
+                view.update(cx, |s, cx| s.open(tab, window, cx));
+            } else if let Some(main) = main {
+                cx.defer(move |cx| {
+                    main.update(cx, |_, window, cx| {
+                        view.update(cx, |s, cx| s.open(tab, window, cx));
+                        window.activate_window();
+                    })
+                    .ok();
+                });
+            }
+            cx.notify();
+            return;
+        }
         if self.settings_opening.is_some() {
             return;
         }
+        view.update(cx, |s, _| s.set_embedded(false));
         let opening = SettingsWindow::open(view, tab, cx.weak_entity(), cx);
         self.settings_opening = Some(cx.spawn(async move |this, cx| {
             let opened = opening.await;
@@ -6767,20 +6888,23 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Whether the Settings window is up. A handle left behind by a window
-    /// the desktop closed reads as gone, which is what makes this the test
-    /// rather than `settings_window.is_some()`.
+    /// Whether Settings is up: the modal, or the window. A handle left
+    /// behind by a window the desktop closed reads as gone, which is what
+    /// makes this the test rather than `settings_window.is_some()`.
     pub fn settings_up(&self, cx: &App) -> bool {
-        self.settings_window
-            .is_some_and(|handle| handle.read(cx).is_ok())
+        self.modal == Modal::Settings
+            || self
+                .settings_window
+                .is_some_and(|handle| handle.read(cx).is_ok())
     }
 
     /// The Settings window, for the control socket: input goes there while
-    /// it is up, since that is the window a caller is looking at.
+    /// it is up, since that is the window a caller is looking at. The
+    /// modal is in the vault window, so it has none.
     pub fn settings_window(&self, cx: &App) -> Option<gpui::AnyWindowHandle> {
-        self.settings_up(cx)
-            .then(|| self.settings_window.map(Into::into))
-            .flatten()
+        self.settings_window
+            .filter(|handle| handle.read(cx).is_ok())
+            .map(Into::into)
     }
 
     /// A modal going up takes the autocompletion popup down with it: the
@@ -11541,6 +11665,13 @@ impl Workspace {
                 self.close_modal(window, cx);
                 self.canvas.update(cx, |c, cx| c.add_link_card(value, cx));
             }
+            // Save closes the modal whatever was typed; the canvas decides
+            // whether the address is one it writes.
+            PendingOp::CanvasChangeUrl => {
+                self.pending = None;
+                self.close_modal(window, cx);
+                self.canvas.update(cx, |c, cx| c.change_link_url(value, cx));
+            }
             PendingOp::Rename(from) => {
                 // The box holds the stem, which is what `renamed_path`
                 // takes -- the same path and the same validator the view
@@ -15475,21 +15606,15 @@ impl Workspace {
 
     /// The ribbon down the left edge: the quick switcher, the graph, a new
     /// canvas, today's daily note, a template, the palette, a unique note, a
-    /// random note and a new base, each while its plugin is on. `workspace.json`'s
-    /// `left-ribbon.hiddenItems` hides an entry by the plugin id its key starts
-    /// with. Settings is not here: Obsidian 1.14 leaves `.side-dock-settings`
-    /// empty and puts the gear in the sidebar's footer, the vault profile.
+    /// random note and a new base, each while its plugin is on ([`ribbon::ITEMS`]).
+    /// `workspace.json`'s `left-ribbon.hiddenItems` hides an entry by the plugin
+    /// id its key starts with, which Settings' Ribbon menu configuration page
+    /// writes through [`Self::set_ribbon_hidden`]. Settings is not here:
+    /// Obsidian 1.14 leaves `.side-dock-settings` empty and puts the gear in
+    /// the sidebar's footer, the vault profile.
     fn render_ribbon(&self, theme: &Theme, cx: &mut Context<Self>) -> gpui::Div {
-        let hidden = |plugin: &str| -> bool {
-            self.layout
-                .as_ref()
-                .and_then(|l| l.get("left-ribbon")?.get("hiddenItems")?.as_object())
-                .is_some_and(|items| {
-                    items.iter().any(|(key, hidden)| {
-                        key.split(':').next() == Some(plugin) && hidden.as_bool() == Some(true)
-                    })
-                })
-        };
+        let hidden_items = ribbon::hidden_items(self.layout.as_ref());
+        let hidden = |plugin: &str| -> bool { ribbon::is_hidden(hidden_items, plugin) };
         let enabled = |plugin: &str| -> bool {
             self.state
                 .as_ref()
@@ -15542,8 +15667,8 @@ impl Workspace {
                 .tooltip(tooltip(label))
                 .on_click(
                     cx.listener(move |this, event: &gpui::ClickEvent, window, cx| {
-                        let m = event.modifiers();
-                        this.open_random_note(m.control || m.platform, window, cx);
+                        let new_tab = crate::keys::mod_held(&event.modifiers());
+                        this.open_random_note(new_tab, window, cx);
                     }),
                 )
         };
@@ -15577,119 +15702,14 @@ impl Workspace {
                     this.run_command(id, window, cx);
                 }))
         };
-        // The icons are the ones Obsidian's ribbon names: `lucide-file-search`
-        // for the switcher, `git-fork` for the graph, `layout-dashboard` for
-        // a new canvas, `calendar`, `files` for a template, `terminal` for
-        // the palette and `layout-list` for a new base -- in that order,
-        // which is the order the DOM was read in. The labels are each
-        // button's `aria-label`, its tooltip, read off the same ribbon
-        // (`tools/obsidian-probe/results/2026-11-01-bases-ui.json`, `s01`
-        // `ribbon`). Unique note creator's and Random note's buttons sit
-        // between the palette and the base when their plugins are on
-        // (`2026-11-09-note-composer-unique.json`, `s00-context` `ribbon`);
-        // both icons are Obsidian's own drawings, `sheets-in-box` and
-        // `dice`, so Scoria draws its own under those names. The Workspaces
-        // plugin's "Manage workspace layouts" was seen between the palette
-        // and a new base too (`2026-11-09-panes-workspaces-headings.json`,
-        // `ws` `s00-context`), in a vault without the other two; with all
-        // three on it goes after them, the order Obsidian lists the plugins
-        // in `core-plugins.json`, which both observations fit. Its
-        // `lucide-layout` is Lucide's old name for `panels-top-left`.
-        let items: [(
-            &'static str,
-            &'static str,
-            &'static str,
-            &'static str,
-            &'static str,
-        ); 11] = [
-            (
-                "ribbon-switcher",
-                "file-search",
-                "switcher:open",
-                "switcher",
-                "Open quick switcher",
-            ),
-            (
-                "ribbon-graph",
-                "git-fork",
-                "graph:open",
-                "graph",
-                "Open graph view",
-            ),
-            (
-                "ribbon-canvas",
-                "layout-dashboard",
-                "canvas:new-file",
-                "canvas",
-                "Create new canvas",
-            ),
-            (
-                "ribbon-daily",
-                "calendar",
-                "daily-notes",
-                "daily-notes",
-                "Open today's daily note",
-            ),
-            (
-                "ribbon-template",
-                "files",
-                "insert-template",
-                "templates",
-                "Insert template",
-            ),
-            (
-                "ribbon-palette",
-                "terminal",
-                "command-palette:open",
-                "command-palette",
-                "Open command palette",
-            ),
-            (
-                "ribbon-unique-note",
-                "sheets-in-box",
-                "zk-prefixer",
-                "zk-prefixer",
-                "Create new unique note",
-            ),
-            (
-                "ribbon-random-note",
-                "dice",
-                "random-note",
-                "random-note",
-                "Open random note",
-            ),
-            // The Audio recorder's, between the palette and a new base in
-            // the 2026-11-10 probe's vault; after Random note by the order
-            // of the plugins, as the Workspaces button is placed.
-            (
-                "ribbon-audio-recorder",
-                "mic",
-                "audio-recorder:start",
-                "audio-recorder",
-                "Start/stop recording",
-            ),
-            (
-                "ribbon-workspaces",
-                "panels-top-left",
-                "workspaces:open-modal",
-                "workspaces",
-                "Manage workspace layouts",
-            ),
-            (
-                "ribbon-base",
-                "layout-list",
-                "bases:new-file",
-                "bases",
-                "Create new base",
-            ),
-        ];
-        let buttons: Vec<_> = items
-            .into_iter()
-            .filter(|(_, _, _, plugin, _)| enabled(plugin) && !hidden(plugin))
-            .map(|(id, name, command, _, label)| match command {
-                "random-note" => random_button(id, name, label),
-                "audio-recorder:start" => record_button(id, name, label),
-                _ => button(id, name, command, label),
+        // The buttons, their icons and their names are `ribbon::ITEMS`'s.
+        let buttons: Vec<_> = ribbon::ITEMS
+            .iter()
+            .filter(|i| enabled(i.plugin) && !hidden(i.plugin))
+            .map(|i| match i.command {
+                "random-note" => random_button(i.id, i.icon, i.label),
+                "audio-recorder:start" => record_button(i.id, i.icon, i.label),
+                _ => button(i.id, i.icon, i.command, i.label),
             })
             .collect();
         div()
@@ -17135,6 +17155,40 @@ impl Workspace {
         self.layout = Some(fresh);
     }
 
+    /// Settings' Ribbon menu configuration page: `plugin`'s button taken off
+    /// the ribbon (`hidden`) or put back, in `left-ribbon.hiddenItems`.
+    /// Obsidian wrote `workspace.json` at once (2026-12-12, `s04`), so this
+    /// writes it now rather than on the way out, with the rest of the layout
+    /// as this session would leave it; the ribbon redraws from it.
+    fn set_ribbon_hidden(&mut self, plugin: &str, hidden: bool, cx: &mut Context<Self>) {
+        let (Some(state), Some(item)) = (self.state.clone(), ribbon::by_plugin(plugin)) else {
+            return;
+        };
+        self.sync_linked_tabs(cx);
+        self.sync_local_graph_tabs(cx);
+        self.sync_linked_views(cx);
+        let mut fresh = self.layout_json(cx);
+        let (on_ribbon, _) = ribbon::page(ribbon::hidden_items(Some(&fresh)), |p| {
+            settings::plugin_enabled(&state, p)
+        });
+        if ribbon::set_hidden(&mut fresh, item, &on_ribbon, hidden) {
+            if let Err(err) = state.vault().replace_config("workspace.json", &fresh) {
+                self.report(format!("workspace.json could not be written: {err}"), cx);
+                return;
+            }
+            self.layout = Some(fresh);
+        }
+        self.push_ribbon_to_settings(cx);
+        cx.notify();
+    }
+
+    /// Hands Settings the `hiddenItems` the layout holds now.
+    fn push_ribbon_to_settings(&mut self, cx: &mut Context<Self>) {
+        let items = ribbon::hidden_items(self.layout.as_ref()).cloned();
+        self.settings
+            .update(cx, |s, cx| s.set_ribbon_hidden(items, cx));
+    }
+
     /// Everything that has to reach the disk before the app goes away: the
     /// note's unsaved edits and the layout.
     pub fn on_quit(&mut self, cx: &mut Context<Self>) {
@@ -17687,6 +17741,7 @@ impl Workspace {
                 Modal::FileRecovery => "file-recovery",
                 Modal::PdfExport => "export-pdf",
                 Modal::ImageExport => "export-image",
+                Modal::Settings => "settings",
             }),
         );
         // The popout it draws in, by id, or null for the vault window (and
@@ -17703,6 +17758,7 @@ impl Workspace {
         modal.insert("rows".into(), Value::Array(Vec::new()));
         let view = match self.modal {
             _ if settings_up => Some(self.settings.read(cx).describe(rows, cx)),
+            Modal::Settings => Some(self.settings.read(cx).describe(rows, cx)),
             Modal::Switcher => Some(self.switcher.read(cx).describe(rows, cx)),
             Modal::Palette => Some(self.palette.read(cx).describe(rows, cx)),
             Modal::Prompt => Some(self.prompt.read(cx).describe(rows, cx)),
@@ -17755,6 +17811,7 @@ impl Workspace {
                     json!({"op": "canvas-convert", "card": id, "folder": folder})
                 }
                 Some(PendingOp::CanvasWebPage) => json!({"op": "canvas-web-page"}),
+                Some(PendingOp::CanvasChangeUrl) => json!({"op": "canvas-change-url"}),
             },
         );
         Value::Object(modal)
@@ -18845,7 +18902,9 @@ impl Workspace {
             return None;
         }
         match self.modal {
-            Modal::None => None,
+            // Always in the vault window, where Obsidian put it: drawn by
+            // `render_settings_modal`, never in a popout.
+            Modal::None | Modal::Settings => None,
             Modal::Switcher
             | Modal::Palette
             | Modal::Prompt
@@ -18889,6 +18948,41 @@ impl Workspace {
                 )
             }
         }
+    }
+
+    /// Settings as the vault window's modal, `settingsPopoutWindow` off:
+    /// the panel `min(90vw, 1100px)` by `80vh` ([`settings::WINDOW_SIZE`]),
+    /// centered, with the radius and shadow of Obsidian's modals but no
+    /// dimmed backdrop, since `.mod-settings` has no `.modal-bg`. It
+    /// occludes the vault behind it, as every modal here does.
+    fn render_settings_modal(&self, theme: &Theme, window: &Window) -> Option<gpui::AnyElement> {
+        if self.modal != Modal::Settings {
+            return None;
+        }
+        let viewport = window.viewport_size();
+        let width = (f32::from(viewport.width) * 0.9).min(settings::WINDOW_SIZE.0);
+        let height = f32::from(viewport.height) * 0.8;
+        Some(
+            div()
+                .occlude()
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(
+                    div()
+                        .w(px(width))
+                        .h(px(height))
+                        .rounded(px(12.))
+                        .overflow_hidden()
+                        .border_1()
+                        .border_color(theme.tokens.background_modifier_border)
+                        .shadow_lg()
+                        .child(self.settings.clone()),
+                )
+                .into_any_element(),
+        )
     }
 
     /// "Change sort order" for the Backlinks pane: the six orders in three
@@ -22311,6 +22405,9 @@ impl Render for Workspace {
         if std::mem::take(&mut self.pending_canvas_webpage) {
             self.ask_canvas_web_page(window, cx);
         }
+        if let Some(url) = self.pending_canvas_url.take() {
+            self.ask_canvas_change_url(url, window, cx);
+        }
         if let Some((path, pick)) = self.pending_canvas_file.take() {
             self.file_menu_pick(pick, &file_menu::Target::File(path), window, cx);
         }
@@ -22617,6 +22714,7 @@ impl Render for Workspace {
             .child(status_bar)
             .children(controls)
             .children(overlay)
+            .children(self.render_settings_modal(&theme, window))
             // One file menu for every view that raises it -- the Backlinks
             // and Outgoing links rows, the editor's text, a link in the
             // reading view -- positioned at the click and drawn over

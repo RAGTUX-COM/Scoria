@@ -35,13 +35,13 @@ same Markdown dialect, same `.canvas` and `.base` files. There is no import step
 and no second copy of anything. It is an independent implementation and is not affiliated with
 Obsidian.
 
-<img src="docs/img/app/workspace.png" alt="The Scoria window on the scoria-demo vault, on macOS: the Files pane on the left, two notes split side by side in the middle — one with a callout and a typeset equation, the other with an embedded glossary block and a table — and the Backlinks pane on the right, all inside a frameless window on a desktop wallpaper.">
+<img src="docs/img/app/hero.gif" alt="Half a minute of Scoria in real time on the scoria-demo vault, with the keys pressed shown under the window: Ctrl+T and Ctrl+O open two notes in new tabs from the quick switcher, Ctrl+Tab flicks through the tabs, a tab is dragged to the front of the strip, Split right is run from the command palette and a third note opened beside the first, a link is completed in Live Preview, the divider and then the whole window are dragged smaller and back, Ctrl+Shift+F searches the vault as the query is typed and a match is opened, the note is scrolled, and Ctrl+G opens the graph.">
 
-*The shell on `docs/scoria-demo`, a small field guide to scoria and the volcanic rocks around it
-that ships with the repository for exactly this purpose: two notes split side by side, a callout,
-an equation typeset from TeX, a block embedded from another note, a table, and the note's
-backlinks. Obsidian's hidden window frame, its palette, its type scale and its Lucide icons, all
-read off a running copy rather than guessed at.*
+*Scoria on `docs/scoria-demo`, the small field guide to scoria and the volcanic rocks around it
+that ships with the repository for exactly this purpose. The clip is not sped up or cut: it is one
+take, filmed in real time on Linux while a script pressed the keys over the control socket, so
+every note, split, search result and reflow appears as fast as it did. The keycaps under the
+window and the pointer are drawn on afterwards from the script's own log.*
 
 ## Status
 
@@ -84,6 +84,12 @@ frame instead. The palette, the type scale, the 40 px headers, the 44 px ribbon 
 sidebars are the values Obsidian computes for its own shell, read over CDP from a running copy and
 written down in the specification; the icons are Lucide's own drawings, which is what Obsidian names
 in its DOM.
+
+<img src="docs/img/app/workspace.png" alt="The Scoria window on the scoria-demo vault: the Files pane on the left, two notes split side by side in the middle — one with a callout and a typeset equation, the other with an embedded glossary block — and the Backlinks pane on the right, all inside a frameless window.">
+
+*The shell: two notes split side by side, a callout, an equation typeset from TeX, a block embedded
+from another note, and the note's backlinks. Obsidian's hidden window frame, its palette, its type
+scale and its Lucide icons, all read off a running copy rather than guessed at.*
 
 ## Reading a vault
 

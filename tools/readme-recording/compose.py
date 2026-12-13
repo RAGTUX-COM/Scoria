@@ -9,6 +9,7 @@ frames = json.load(open(os.path.join(d, "durations.json")))
 comp = os.path.join(d, "comp"); os.makedirs(comp, exist_ok=True)
 concat = []
 for f in frames:
+    if f.get("still"): continue
     src = os.path.join(d, f["file"]); dst = os.path.join(comp, f["file"])
     subprocess.run(["magick", src, "-filter", "Lanczos", "-resize", f"{width}x", dst], check=True)
     concat.append(f"file '{dst}'\nduration {f['dur']}")
@@ -20,4 +21,4 @@ for f in frames:
         subprocess.run(["magick", os.path.join(d, f["file"]), "-filter", "Lanczos", "-resize", "1600x", "-colors", "256", still], check=True)
 filt = "split[a][b];[a]palettegen=max_colors=256:stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle"
 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-vf", filt, "-loop", "0", out], check=True)
-print(out, os.path.getsize(out) // 1024, "KB,", len(frames), "frames")
+print(out, os.path.getsize(out) // 1024, "KB,", len(concat) - 1, "frames")

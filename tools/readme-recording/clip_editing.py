@@ -12,7 +12,7 @@ r.open("2026-06-02 Etna lapilli sampling", mode="live"); r.call("focus", set="ed
 # the cursor goes after the first To do item, so the new line stays clear of the status bar
 text = r.state(text=True)["editor"]["text"]; anchor = "fraction for density"
 r.call("set_selection", start=len(text[:text.index(anchor) + len(anchor)].encode("utf-8"))); r.idle(0.3)
-line = r.state()["editor"]["cursor"]["line"]; r.call("scroll_to", line=max(0, line - 16)); r.idle(0.3); r.frame(1.4)
+line = r.state()["editor"]["cursor"]["line"]; r.call("scroll_to", line=max(0, line - 12)); r.idle(0.3); r.frame(1.4)
 r.type("\n- [ ] Compare ET-01 with the "); r.frame(0.9)
 r.type("[", per_char=True, dur=0.5); r.type("["); r.frame(0.6, name="autocomplete")
 r.type("Teph", per_char=True, dur=0.4)

@@ -12,7 +12,10 @@ r.click_row("Media"); r.frame(0.9)
 r.click_row("stromboli-night"); r.frame(2.0)
 # The canvas: fit the whole diagram, then zoom in far enough to read a card
 # and pan along the chain to the note and image nodes.
-r.click_row("Rock cycle"); r.idle(0.8)
+# Opened by path: with Media expanded its row is below the fold. The canvas takes the focus
+# first, or ctrl-= would zoom the whole app instead.
+r.call("open_path", path="Rock cycle.canvas"); r.idle(0.8); r.call("focus", set="canvas"); r.idle(0.2)
+assert r.call("focus")["name"] == "canvas", r.call("focus")
 r.keys("shift-1"); r.idle(0.6); r.frame(2.0)
 r.keys("ctrl-=", "ctrl-="); r.idle(0.5); r.frame(1.8)
 r.scroll(0, dx=380); r.frame(1.8)

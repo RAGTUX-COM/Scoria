@@ -61,6 +61,9 @@ class Rec:
         assert size == "3072x2048", f"unexpected capture {size}: not the headless output"
         self.frames.append({"file": os.path.basename(path), "dur": dur, "name": name})
         return path
+    def still(self, name):
+        """A named PNG still that is not a frame of the GIF."""
+        self.frame(0, name=name); self.frames[-1]["still"] = True
     def done(self):
         json.dump(self.frames, open(os.path.join(self.dir, "durations.json"), "w"), indent=1)
         print(f"{len(self.frames)} frames in {self.dir}")

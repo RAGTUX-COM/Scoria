@@ -12,6 +12,7 @@
   <img alt="MIT licensed" src="https://img.shields.io/badge/license-MIT-2b2b2b?style=flat-square">
   <img alt="Early alpha, v0.8.0" src="https://img.shields.io/badge/status-early%20alpha%20·%20v0.8.0-f2545b?style=flat-square">
   <a href="https://github.com/ragtux/scoria/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/ragtux/Scoria/ci.yml?branch=main&style=flat-square&label=CI"></a>
+  <a href="https://discord.gg/TeaYB7ArbJ"><img alt="Join the Discord" src="https://img.shields.io/badge/Discord-join-5865F2?style=flat-square&logo=discord&logoColor=white"></a>
 </p>
 
 <p align="center">
@@ -24,7 +25,8 @@
   <a href="#compatibility-tiers">Compatibility</a> ·
   <a href="#roadmap">Roadmap</a> ·
   <a href="#releases">Releases</a> ·
-  <a href="https://scoria.cc">Manual</a>
+  <a href="https://scoria.cc">Manual</a> ·
+  <a href="https://discord.gg/TeaYB7ArbJ">Discord</a>
 </p>
 
 Scoria is a native knowledge base written in Rust on [GPUI](https://gpui.rs), built to open

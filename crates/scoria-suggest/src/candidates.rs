@@ -276,29 +276,8 @@ fn block_suggestions(path: &str, query: &str, v: &Vault<'_>) -> Vec<Suggestion> 
     } else {
         target.clone()
     };
-    // Every block of the note in document order: the sections Obsidian
-    // writes an id onto, and a list's items rather than the list itself.
-    let sections = meta.sections.iter().filter_map(|s| {
-        let placement = Placement::of(s.kind)?;
-        Some((s.position, s.id.clone(), placement))
-    });
-    let items = meta
-        .list_items
-        .iter()
-        .map(|i| (i.position, i.id.clone(), Placement::Inline));
-    let mut rows: Vec<(usize, Suggestion)> = Vec::new();
-    for (position, carried, placement) in sections.chain(items) {
-        let label = block_label(&text, position.start.offset..position.end.offset);
-        if label.is_empty() {
-            continue;
-        }
-        let id = match carried {
-            Some(id) => BlockId::Existing(id),
-            None => BlockId::New {
-                end: position.end.offset,
-                placement,
-            },
-        };
+    let mut out = Vec::new();
+    for (label, id) in note_blocks(meta, &text) {
         let detail = match &id {
             BlockId::Existing(id) => Some(format!("^{id}")),
             BlockId::New { .. } => None,
@@ -324,13 +303,44 @@ fn block_suggestions(path: &str, query: &str, v: &Vault<'_>) -> Vec<Suggestion> 
                 None => continue,
             }
         }
-        rows.push((position.start.offset, s));
+        out.push(s);
+    }
+    out
+}
+
+/// Every block of a note in document order, each with what it reads and
+/// the id it links by: the sections Obsidian writes an id onto, and a
+/// list's items rather than the list itself. The link suggester's `#^`
+/// rows and the canvas's *Narrow to block...* rows are both this list.
+pub fn note_blocks(meta: &scoria_cache::CachedMetadata, text: &str) -> Vec<(String, BlockId)> {
+    let sections = meta.sections.iter().filter_map(|s| {
+        let placement = Placement::of(s.kind)?;
+        Some((s.position, s.id.clone(), placement))
+    });
+    let items = meta
+        .list_items
+        .iter()
+        .map(|i| (i.position, i.id.clone(), Placement::Inline));
+    let mut rows: Vec<(usize, String, BlockId)> = Vec::new();
+    for (position, carried, placement) in sections.chain(items) {
+        let label = block_label(text, position.start.offset..position.end.offset);
+        if label.is_empty() {
+            continue;
+        }
+        let id = match carried {
+            Some(id) => BlockId::Existing(id),
+            None => BlockId::New {
+                end: position.end.offset,
+                placement,
+            },
+        };
+        rows.push((position.start.offset, label, id));
     }
     // A list and its only item can start at the same byte; the item wins,
     // being the row Obsidian offers.
-    rows.sort_by_key(|(at, _)| *at);
+    rows.sort_by_key(|(at, _, _)| *at);
     rows.dedup_by(|a, b| a.0 == b.0);
-    rows.into_iter().map(|(_, s)| s).collect()
+    rows.into_iter().map(|(_, label, id)| (label, id)).collect()
 }
 
 /// Where `needle` sits in `hay`, ignoring case. ASCII-folded, which is

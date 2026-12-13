@@ -790,7 +790,7 @@ fn read_rows() -> Vec<Row> {
                     parent: e
                         .path
                         .parent()
-                        .map(|p| p.display().to_string())
+                        .map(|p| wrappable(&p.display().to_string()))
                         .unwrap_or_default()
                         .into(),
                     path: e.path.clone(),
@@ -811,6 +811,15 @@ fn forget(id: &str) -> std::io::Result<()> {
         registry.save()?;
     }
     Ok(())
+}
+
+/// A path as the list shows it, free to wrap after any separator. Line
+/// breaking allows a break after `/` but not after `\`, so a Windows path
+/// broke after its `C:` and then wherever the column ran out, in the middle
+/// of a folder's name; a zero-width space after each `\` gives it the
+/// breaks a `/` already has.
+fn wrappable(path: &str) -> String {
+    path.replace('\\', "\\\u{200B}")
 }
 
 /// "Create new vault": the folder and the `.obsidian` beside it, which is
@@ -886,6 +895,15 @@ mod tests {
         assert_eq!(row.name.as_ref(), "Field notes");
         assert_eq!(row.parent.as_ref(), dir.path().display().to_string());
         assert!(!row.parent.as_ref().ends_with("Field notes"));
+    }
+
+    #[test]
+    fn a_backslash_path_can_wrap_after_each_separator() {
+        assert_eq!(
+            wrappable(r"C:\Users\me\Notes"),
+            "C:\\\u{200B}Users\\\u{200B}me\\\u{200B}Notes"
+        );
+        assert_eq!(wrappable("/home/me/Notes"), "/home/me/Notes");
     }
 
     /// "Create new vault" makes the folder and the `.obsidian` in it.

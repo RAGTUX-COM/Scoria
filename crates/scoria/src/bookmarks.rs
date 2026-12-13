@@ -1027,10 +1027,10 @@ impl BookmarksPane {
             el = el
                 .on_click(
                     cx.listener(move |this, event: &gpui::ClickEvent, window, cx| {
-                        let m = event.modifiers();
+                        let new_tab = crate::keys::mod_held(&event.modifiers());
                         this.focused = Some(click_row.key.clone());
                         window.focus(&this.focus_handle, cx);
-                        this.activate(&click_row, m.control || m.platform, cx)
+                        this.activate(&click_row, new_tab, cx)
                     }),
                 )
                 .on_mouse_down(

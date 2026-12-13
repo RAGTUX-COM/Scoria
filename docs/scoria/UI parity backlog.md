@@ -1809,6 +1809,34 @@ Zoom level row's Restore default button, the graph's Copy screenshot, Settings e
 vault window (the toggle off), and the `separator-horizontal` icon Split down draws in every
 such menu, which is not cut yet.
 
+**Landed 2026-12-12, the ribbon page, Restore default and Settings as a modal** (issue #47),
+from the same probe. **Ribbon menu configuration** opens its page (`Page::RibbonMenu`,
+`SettingsView::render_ribbon_page`): the ribbon's buttons in ribbon order, each its icon, its
+name, Delete and the drag handle, and once one is deleted an **Other ribbon items** group under
+them. The buttons, the keys and the reading and writing of `left-ribbon.hiddenItems` are one
+module, `scoria::ribbon`, which the main window's ribbon now draws from too. Delete goes to the
+workspace (`SettingsEvent::Ribbon`, `Workspace::set_ribbon_hidden`), which holds the layout: the
+entry turns `true` in place, nothing else in the file moves, and `workspace.json` is written at
+once, as Obsidian wrote it, rather than on the way out; the ribbon loses the button on the same
+frame. A file with no `hiddenItems` gets the fresh vault's map, every button on the ribbon
+`false` in ribbon order, before the entry is set. **Restore default** on the Zoom level row is
+drawn before the range (`rotate-ccw`, faint and inert at 0) and sets 0 through the zoom setter.
+**Open settings in new window** is read now, each time Settings opens (`Workspace::open_settings`,
+`settings::settings_in_own_window`): off, the same panel is the vault window's modal
+(`Modal::Settings`, `render_settings_modal`) with no title row, no backdrop, and the modal's
+`lucide-x` close; it owns the keyboard as the other modals do, since the workspace's hotkeys
+stand down while `modal` is set, so the Hotkeys tab still captures a chord the vault binds. A
+Settings window still up when the toggle goes off is brought forward until it is closed. Still
+open: the ribbon page's **drag** (drawn, inert, its tooltip saying so; what a reorder writes was
+not read, nor whether the ribbon follows `hiddenItems`' key order, so Scoria's ribbon keeps its
+own order); **putting a button back** from Other ribbon items is built as the inverse of Delete
+(the entry back to `false` in place) but that click was not driven, so a probe should confirm
+the write and where the button returns; the modal's size on a narrow window (Scoria uses
+`min(90vw, 1100px)` by `80vh`, but a 2026-11-02 run measured the modal filling a 900-px window)
+and the close button's place, neither measured; whether a click outside the modal closes it
+(Scoria's does not); and the graph's Copy screenshot and the `separator-horizontal` icon as
+before.
+
 **Scoria.** Since [[Development#The frame, the type and the icons, 2026-10-20]] the window draws
 Obsidian's hidden frame by default and `--frame native` / `SCORIA_FRAME=native` asks for the
 desktop's; the Interface tab shows the row with that value but cannot change it, since Scoria has
@@ -2905,6 +2933,32 @@ selection. Driven on a scratch vault over the socket: a click just past the last
 with its first cell open, and typing there landed in the file. Seen in passing: typing into an empty
 cell inserts before its padding (`|xy     |`), because the parser's span for an empty cell is zero-width
 at the cell's start; what Obsidian writes there is not probed.
+
+## The canvas menus, against the probe of 2026-12-12
+
+Filed and closed from `tools/obsidian-probe/canvas-menus-2.mjs`
+([[Specification#Observed canvas menu behavior, second pass, Obsidian 1.14.5 and 1.15.1]]), the
+second pass over #48: the rows the first pass had drawn and marked not built because nobody had seen
+what they write.
+
+### Eight canvas menu rows were drawn and did nothing
+
+**Obsidian** (1.14.5 and 1.15.1 agree). *Set background* picks an image and writes `background`;
+*Edit background* then replaces, removes, or styles it (*Keep aspect ratio* also resizes the group).
+*Swap file...* rewrites `file` and drops `subpath`; the two *Narrow to...* write a `subpath`, giving
+a block an id in the note when it has none; *Change URL...* is "Enter URL", Save only. *Align* on a
+single group lays out its members inside it, inset 20; *Arrange* goes by the cards' tops, the grid in
+rows of overlapping cards, and its gap follows the zoom.
+
+**Scoria** drew every one of them with the not-built mark, and arranged by file order with a fixed
+gap, the grid as a column.
+
+**Landed 2026-12-12**: all of the above, each one undo step, byte-exact against the probe's files
+in `scoria-canvas`'s tests. Still drawn and marked: *Edit* on a Markdown card (Obsidian edits the
+note inside the card; Scoria's card is a reading view) and *Reload page* (Scoria draws no page). Not
+done: an image card fitting itself to a swapped image's proportions. Seen in passing: Obsidian's
+floating-row icons for Align and Edit label are `align-start-vertical` and `edit`, where Scoria draws
+`align-left` and `pencil`.
 
 ## Blocked by the harness, not by the code
 

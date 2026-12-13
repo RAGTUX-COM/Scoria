@@ -9,8 +9,8 @@ description: How Scoria applies your vault's hotkeys.json — rebinding, unbindi
 to your liking, Scoria opens with your keys, and you can change them in Settings' Hotkeys tab.
 
 Command shortcuts are Obsidian's commands, bound to Obsidian's default hotkeys until you
-change them. A few keys are fixed, and `hotkeys.json` does not change them: `Ctrl + Q`, which
-quits; the [zoom keys](/docs/app/window/); and the keys that work inside a view or a text
+change them. A few keys are fixed, and `hotkeys.json` does not change them: `Ctrl + Q`
+(`Cmd + Q` on macOS), which quits; the [zoom keys](/docs/app/window/); and the keys that work inside a view or a text
 field, such as the arrows, `Enter`, `Escape`, copy, paste and undo.
 
 ## How a binding is decided
@@ -53,7 +53,14 @@ The keys that are not commands — copy, paste, undo, select all, moving by word
 follow the platform too. On macOS they are Cmd+C, Cmd+V, Cmd+Z and Cmd+Shift+Z to redo,
 Cmd+A, Option+arrow for a word and Cmd+arrow for a line. The editor also takes the Mac's
 Emacs-style Ctrl keys (Ctrl+A and Ctrl+E for the line's ends, Ctrl+K to delete to its end,
-Ctrl+B, F, P, N, D and H), and a text field Ctrl+A, E, B, F, D and H.
+Ctrl+B, F, P, N, D and H), and a text field Ctrl+A, E, B, F, D and H. On Windows and Linux
+they are the Ctrl forms, and redo is Ctrl+Y or Ctrl+Shift+Z (a base's table takes only
+Ctrl+Shift+Z, as Obsidian's does).
+
+The click that opens something in a new tab follows the same rule: Ctrl+click on Windows and
+Linux, Cmd+click on macOS, where Ctrl+click is a right click. That goes for a link in the
+editor or the reading view, a row in Files or Bookmarks, a link in a canvas card, a node in
+the graph and the *Open random note* button.
 
 ## The Hotkeys tab
 

@@ -89,7 +89,7 @@ To unpack and start the Linux download in a terminal:
 
 ```shell
 tar xf scoria-linux-x86_64.tar.gz
-cd scoria-v0.8.0-x86_64-unknown-linux-gnu
+cd scoria-v0.8.1-x86_64-unknown-linux-gnu
 ./scoria ~/notes
 ```
 

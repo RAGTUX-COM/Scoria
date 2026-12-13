@@ -64,7 +64,7 @@ computer, and explains what they do and do not show.
 
 ## Who it is for, today
 
-At version 0.8.0:
+At version 0.8.1:
 
 - **Good fit now:** reading and searching a vault you keep in Obsidian, or helping to test a
   second app for it.

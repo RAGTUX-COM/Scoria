@@ -11,7 +11,7 @@
 //! (`docs/scoria/Specification.md`, "Observed canvas view behavior") pins
 //! them down; change the constant, not the call sites.
 
-use scoria_formats::canvas::{Canvas, Edge, EndStyle, Node, NodeType, Side};
+use scoria_formats::canvas::{BackgroundStyle, Canvas, Edge, EndStyle, Node, NodeType, Side};
 
 pub mod menus;
 pub mod minimap;
@@ -664,10 +664,10 @@ impl Direction {
 }
 
 /// The thirteen rows of the *Align* submenu, observed on three cards in
-/// 1.14.5 (2026-10-25, `align-geometry`). *Arrange in a grid* is carried
-/// out only as far as it was observed: with three cards (or fewer) it is the
-/// column; its shape rule for more cards is not known, and
-/// [`Scene::align_selection`] leaves such a selection where it is.
+/// 1.14.5 (2026-10-25, `align-geometry`), and on 4 to 9 cards, on a single
+/// group and with file order, `x` order and `y` order all different in
+/// 1.14.5 and 1.15.1 (2026-12-12, `canvas-menus-2.mjs`); see
+/// [`Scene::align_selection`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Align {
     Left,
@@ -685,12 +685,41 @@ pub enum Align {
     JustifyVertical,
 }
 
-/// The gap *Arrange in a row* and *in a column* leave between cards.
-pub const ARRANGE_GAP: f64 = 20.0;
+/// The gap *Arrange in a row*, *in a column* and *in a grid* leave between
+/// cards, which follows the zoom the view is at when the row is picked
+/// (1.15.1, 2026-12-12, the same with *Snap to grid* off): 20 at every
+/// scale from 2 down to 0.55, 40 at 0.5, 0.45, 0.3 and 0.25, 80 at 0.177
+/// and 160 at 0.1. Below 0.25 it doubles each time the scale halves;
+/// exactly where between the scales tried is a fit, not an observation.
+pub fn arrange_gap(scale: f64) -> f64 {
+    if scale > 0.5 {
+        return 20.0;
+    }
+    let (mut gap, mut floor) = (40.0, 0.25);
+    while scale < floor && floor > 1e-6 {
+        gap *= 2.0;
+        floor /= 2.0;
+    }
+    gap
+}
 
-/// The most nodes *Arrange in a grid* was observed on: three, laid out as
-/// the column. Beyond this its shape is not known.
-pub const GRID_OBSERVED_UP_TO: usize = 3;
+/// How far inside a single selected group's frame its members are aligned:
+/// *Align left* put them at the group's `x + 20`, *Justify horizontally*
+/// made them its width less 40 (2026-12-12).
+pub const GROUP_ALIGN_INSET: f64 = 20.0;
+
+/// Whether an address starts with a scheme (`https:`, `obsidian:`), which
+/// is what *Change URL...* writes: its Save wrote `https://example.org/page`
+/// and wrote nothing for `example.net/x`, in 1.14.5 and 1.15.1 alike
+/// (2026-12-12). The rule beyond those two is a reading, not an
+/// observation.
+pub fn url_has_scheme(url: &str) -> bool {
+    url.split_once(':').is_some_and(|(scheme, _)| {
+        let mut chars = scheme.chars();
+        chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+            && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
+    })
+}
 
 // ---- hit testing --------------------------------------------------------------
 
@@ -1323,38 +1352,75 @@ impl Scene {
         all.all(|d| d == Some(first)).then_some(first)
     }
 
-    /// An *Align* row over the selected nodes, as Obsidian 1.14.5 laid out
-    /// three cards (`docs/scoria/Specification.md`, "What Align and Arrange
-    /// do"). The box is the selection's bounding box; nothing is snapped.
+    /// An *Align* row, as Obsidian 1.14.5 and 1.15.1 lay cards out
+    /// (`docs/scoria/Specification.md`, "What Align and Arrange do" and
+    /// "Observed canvas menu behavior, second pass"). Nothing is snapped.
+    ///
+    /// What moves and the box it moves in: the selected nodes and their
+    /// bounding box; or, when the selection is **a single group**, the
+    /// group's members (what it encloses) inside its frame inset by
+    /// [`GROUP_ALIGN_INSET`], the group itself staying where it is. With
+    /// several nodes selected only they move, a selected group's members
+    /// staying put.
     ///
     /// - *Align left/right/top/bottom*: every card against that side of the
     ///   box; *center/middle*: every card centred on the box's centre line.
-    /// - *Arrange in a row/column*: from the box's top left corner, in the
-    ///   canvas file's node order (not by position), [`ARRANGE_GAP`] apart.
-    /// - *Arrange in a grid*: the column, for up to
-    ///   [`GRID_OBSERVED_UP_TO`] nodes; with more, nothing moves (its shape
-    ///   rule is unobserved, and the menu marks the row not built).
-    /// - *Distribute*: the cards in order of their left (top) side, the first
-    ///   at the box's left (top) and the last against its right (bottom),
-    ///   the gaps between them equal — negative when the cards are wider
-    ///   than the box, so they overlap.
+    /// - *Arrange in a row/column*: the cards in order of their top (`y`,
+    ///   not the file's order and not `x`), the first staying where it is
+    ///   and the rest after it at its `y` (row) or its `x` (column),
+    ///   [`arrange_gap`] apart at the view's `scale`.
+    /// - *Arrange in a grid*: the cards in order of their top, grouped into
+    ///   rows of cards that overlap vertically (a card starts a new row when
+    ///   its top is at or below the bottom of every card in the row so far);
+    ///   each row left to right in order of `x` from the box's left, the
+    ///   rows down from the box's top, each as tall as its tallest card, all
+    ///   [`arrange_gap`] apart.
+    /// - *Distribute*: the cards in order of their left (top) side, the
+    ///   first and the last left where they are and the gaps between all of
+    ///   them `(box span - their widths) / (n - 1)`, which goes negative,
+    ///   so they overlap, when the cards are wider than the box.
     /// - *Justify*: every card the box's left (top) and its width (height).
-    ///
-    /// Only the selected nodes move: a selected group's members stay.
-    pub fn align_selection(&mut self, how: Align) {
-        let ixs: Vec<usize> = (0..self.canvas.nodes.len())
-            .filter(|&i| self.selection.has_node(&self.canvas.nodes[i].id))
-            .collect();
-        let Some(b) = bounds(ixs.iter().map(|&i| &self.canvas.nodes[i])) else {
+    pub fn align_selection(&mut self, how: Align, scale: f64) {
+        let gap = arrange_gap(scale);
+        let single_group = match self.selection.nodes.as_slice() {
+            [id] => self
+                .node_index(id)
+                .filter(|&i| self.canvas.nodes[i].kind == NodeType::Group),
+            _ => None,
+        };
+        let (ixs, b) = match single_group {
+            Some(g) => {
+                let r = Rect::of(&self.canvas.nodes[g]);
+                let inset = GROUP_ALIGN_INSET;
+                let r = Rect::new(
+                    r.x + inset,
+                    r.y + inset,
+                    r.width - 2.0 * inset,
+                    r.height - 2.0 * inset,
+                );
+                (group_members(&self.canvas, g), r)
+            }
+            None => {
+                let ixs: Vec<usize> = (0..self.canvas.nodes.len())
+                    .filter(|&i| self.selection.has_node(&self.canvas.nodes[i].id))
+                    .collect();
+                let Some(b) = bounds(ixs.iter().map(|&i| &self.canvas.nodes[i])) else {
+                    return;
+                };
+                (ixs, b)
+            }
+        };
+        if ixs.is_empty() {
             return;
-        };
-        let how = match how {
-            Align::Grid if ixs.len() > GRID_OBSERVED_UP_TO => return,
-            Align::Grid => Align::Column,
-            how => how,
-        };
+        }
         let centre = b.center();
         let nodes = &mut self.canvas.nodes;
+        // Top to bottom; a tie keeps the file's order.
+        let by_top = |nodes: &[Node]| {
+            let mut order = ixs.clone();
+            order.sort_by(|&a, &c| nodes[a].y.total_cmp(&nodes[c].y));
+            order
+        };
         match how {
             Align::Left => ixs.iter().for_each(|&i| nodes[i].x = b.x),
             Align::Right => ixs
@@ -1371,35 +1437,67 @@ impl Scene {
                 .iter()
                 .for_each(|&i| nodes[i].y = centre.y - nodes[i].height / 2.0),
             Align::Row => {
-                let mut x = b.x;
-                for &i in &ixs {
+                let order = by_top(nodes);
+                let (mut x, y) = (nodes[order[0]].x, nodes[order[0]].y);
+                for i in order {
                     nodes[i].x = x;
-                    nodes[i].y = b.y;
-                    x += nodes[i].width + ARRANGE_GAP;
+                    nodes[i].y = y;
+                    x += nodes[i].width + gap;
                 }
             }
-            Align::Column | Align::Grid => {
-                let mut y = b.y;
-                for &i in &ixs {
-                    nodes[i].x = b.x;
+            Align::Column => {
+                let order = by_top(nodes);
+                let (x, mut y) = (nodes[order[0]].x, nodes[order[0]].y);
+                for i in order {
+                    nodes[i].x = x;
                     nodes[i].y = y;
-                    y += nodes[i].height + ARRANGE_GAP;
+                    y += nodes[i].height + gap;
+                }
+            }
+            Align::Grid => {
+                let mut rows: Vec<Vec<usize>> = Vec::new();
+                let mut row_bottom = f64::NEG_INFINITY;
+                for i in by_top(nodes) {
+                    let bottom = nodes[i].y + nodes[i].height;
+                    match rows.last_mut() {
+                        Some(row) if nodes[i].y < row_bottom => {
+                            row.push(i);
+                            row_bottom = row_bottom.max(bottom);
+                        }
+                        _ => {
+                            rows.push(vec![i]);
+                            row_bottom = bottom;
+                        }
+                    }
+                }
+                let mut y = b.y;
+                for mut row in rows {
+                    row.sort_by(|&a, &c| nodes[a].x.total_cmp(&nodes[c].x));
+                    let mut x = b.x;
+                    let mut tallest: f64 = 0.0;
+                    for i in row {
+                        nodes[i].x = x;
+                        nodes[i].y = y;
+                        x += nodes[i].width + gap;
+                        tallest = tallest.max(nodes[i].height);
+                    }
+                    y += tallest + gap;
                 }
             }
             Align::DistributeHorizontal | Align::DistributeVertical => {
-                if ixs.len() < 2 {
+                if ixs.len() < 3 {
                     return;
                 }
                 let across = how == Align::DistributeHorizontal;
                 let mut order = ixs.clone();
                 let start = |n: &Node| if across { n.x } else { n.y };
                 let extent = |n: &Node| if across { n.width } else { n.height };
-                order.sort_by(|&a, &b| start(&nodes[a]).total_cmp(&start(&nodes[b])));
+                order.sort_by(|&a, &c| start(&nodes[a]).total_cmp(&start(&nodes[c])));
                 let span = if across { b.width } else { b.height };
                 let used: f64 = order.iter().map(|&i| extent(&nodes[i])).sum();
                 let gap = (span - used) / (order.len() - 1) as f64;
-                let mut at = if across { b.x } else { b.y };
-                for i in order {
+                let mut at = start(&nodes[order[0]]);
+                for &i in &order[..order.len() - 1] {
                     if across {
                         nodes[i].x = at;
                     } else {
@@ -1454,6 +1552,68 @@ impl Scene {
         }
         self.selection = Selection::only_node(&new);
         Some(new)
+    }
+
+    /// *Set background*'s pick and *Replace background*: the group `id`
+    /// shows the image at the vault path `path`, written as `background`
+    /// after the label (1.15.1, 2026-12-12: `"label":"Bg group",
+    /// "background":"img/bg.png"`, no `backgroundStyle`). `None` is
+    /// *Remove background*. Nothing happens to a node that is not a group.
+    pub fn set_group_background(&mut self, id: &str, path: Option<&str>) {
+        if let Some(n) = self.node_mut(id).filter(|n| n.kind == NodeType::Group) {
+            n.background = path.map(str::to_string);
+        }
+    }
+
+    /// *Edit background*'s *Cover*, *Keep aspect ratio* and *Repeat*:
+    /// the group's `backgroundStyle` (see [`menus::BACKGROUND_STYLE_ROWS`]).
+    pub fn set_group_background_style(&mut self, id: &str, style: Option<BackgroundStyle>) {
+        if let Some(n) = self.node_mut(id).filter(|n| n.kind == NodeType::Group) {
+            n.background_style = style;
+        }
+    }
+
+    /// *Keep aspect ratio*: `backgroundStyle: ratio`, and the group takes
+    /// its image's proportions by its width, its height kept (1.15.1: a 520
+    /// by 360 group over an 80 by 60 image became 480 by 360). `image` is
+    /// the image's size in pixels; without it only the style is written.
+    pub fn keep_group_background_ratio(&mut self, id: &str, image: Option<(u32, u32)>) {
+        if let Some(n) = self.node_mut(id).filter(|n| n.kind == NodeType::Group) {
+            n.background_style = Some(BackgroundStyle::Ratio);
+            if let Some((w, h)) = image.filter(|&(w, h)| w > 0 && h > 0) {
+                n.width = n.height * f64::from(w) / f64::from(h);
+            }
+        }
+    }
+
+    /// *Swap file...*: the file card `id` shows `file` instead. Its id,
+    /// geometry, colour and edges stay, `file` is overwritten where it is,
+    /// and a `subpath` is dropped (1.15.1: `#Goals` on a card swapped to
+    /// another note went). Nothing happens to a card that is not a file
+    /// card.
+    pub fn swap_file(&mut self, id: &str, file: &str) {
+        if let Some(n) = self.node_mut(id).filter(|n| n.kind == NodeType::File) {
+            n.file = Some(file.to_string());
+            n.subpath = None;
+        }
+    }
+
+    /// *Narrow to heading...* and *Narrow to block...*: the file card
+    /// `id` shows `#Heading` or `#^id` of its note, written as `subpath`
+    /// after the geometry. `None` is the suggesters' *Show entire file*,
+    /// which removes the key.
+    pub fn set_subpath(&mut self, id: &str, subpath: Option<&str>) {
+        if let Some(n) = self.node_mut(id).filter(|n| n.kind == NodeType::File) {
+            n.subpath = subpath.map(str::to_string);
+        }
+    }
+
+    /// *Change URL...*: the link card `id` shows `url`, overwritten in
+    /// place.
+    pub fn set_link_url(&mut self, id: &str, url: &str) {
+        if let Some(n) = self.node_mut(id).filter(|n| n.kind == NodeType::Link) {
+            n.url = Some(url.to_string());
+        }
     }
 
     /// Reverses an edge's direction.

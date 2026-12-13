@@ -70,7 +70,7 @@ with the command inventory and bundle evidence.
 | Settings tabs, rows and defaults as Obsidian 1.14.4 shows them, and the Daily notes and Templates tabs as 1.14.5 does (see [[#Observed Daily notes and Templates tabs, Obsidian 1.14.5]]); `switcher.json`, `command-palette.json`, `daily-notes.json`, `templates.json` and plugin manifests round-trip | `scoria::settings`, `scoria-formats::config` |
 | Settings toggles write: a click sets the key Obsidian writes in `app.json`, `appearance.json`, `switcher.json`, `core-plugins.json` or `community-plugins.json`, changing nothing else in the file, and the running app follows what it can (readable line length, smart lists, indentation, properties in document, strict line breaks, show all file types); a vault with no `core-plugins.json` gets the whole default map rather than a one-key file | `scoria::settings`, `scoria::workspace::Workspace::change_setting` |
 | Each settings row says how far it gets in Scoria: untagged means the app follows it at once, "on restart" the theme and fonts, "not in Scoria yet" a value written only for Obsidian to read. A Scoria divergence: Obsidian has no such tags, and shows every setting as live | `scoria::settings::Honored` |
-| Settings opens in a window of its own, the way the vault manager and Help do, and the vault behind it stays live. A Scoria divergence: Obsidian draws Settings as a modal (`.modal.mod-settings`, no `.modal-bg`) that owns the keyboard until it closes | `scoria::settings::SettingsWindow` |
+| Settings opens as "Open settings in new window" (`settingsPopoutWindow` in `app.json`, on while absent) says, each time it opens: on, in a window of its own, the way the vault manager and Help do, with the vault behind it live; off, as the modal in the vault window (`.modal.mod-settings`, no `.modal-bg`) that owns the keyboard until it closes (see [[#Observed Interface tab and view header actions, Obsidian 1.15.1]]) | `scoria::settings::SettingsWindow`, `scoria::workspace::Workspace::open_settings` |
 
 ## Parser notes
 
@@ -1408,7 +1408,10 @@ center/middle* centre every card on the box's centre (`2830`, `230`).
 right with a **20 unit gap**, in the canvas file's node order rather than by
 position; *arrange in a column* is the same down the box's left edge; *arrange
 in a grid* with three cards is identical to the column, so its shape rule
-needs more cards to pin down. *Distribute horizontal spacing* keeps the
+needs more cards to pin down. (The second pass below corrected this: the
+order is the cards' top, not the file's, which these three cards could not
+tell apart; the first card stays where it is; and the gap follows the zoom,
+20 at the scale 1 this run was at.) *Distribute horizontal spacing* keeps the
 extreme cards and equalises the gaps between the rest, and the gap goes
 negative when the cards are wider than their span (here `(460 − 520)/2 =
 −30`, so the cards overlap); *distribute vertical spacing* likewise (`(460 −
@@ -1442,12 +1445,12 @@ matching `front|back|raise|lower|order|layer` are absent from the card, group
 and several-objects lists, so `Canvas::raise_selection` has no menu home in
 1.14.5.
 
-**Unprobed:** the *Copy path* submenu of a file card, what *Swap file...*,
-*Narrow to heading...*, *Narrow to block...*, *Merge entire file with...* and
-*Change URL...* write, *Set background*'s suggester beyond its empty state,
-whether *Edit label* on a group focuses the label the way an edge's does (the
-click left focus on the button), and *Arrange in a grid* with more than three
-cards.
+**Unprobed:** the *Copy path* submenu of a file card, *Merge entire file
+with...*, and whether *Edit label* on a group focuses the label the way an
+edge's does (the click left focus on the button). What *Swap file...*, the
+two *Narrow to...*, *Change URL...* and *Set background* write, and *Arrange
+in a grid* with more cards, were settled by the second pass:
+[[#Observed canvas menu behavior, second pass, Obsidian 1.14.5 and 1.15.1]].
 
 **Scoria, 2026-12-12 (#48).** The lists are data in `scoria_canvas::menus`
 (`floating_row`, `context_list`, `quick_settings`, `direction_list`,
@@ -1457,9 +1460,9 @@ observed, or that Scoria cannot carry out yet, is listed all the same and
 marked `not_yet`: drawn greyed with "not in Scoria yet" in its tooltip (the
 tag the Settings modal uses), and a click on it does nothing.
 
-Carried out: *Align* on several nodes, its thirteen rows as
-`Scene::align_selection` (the numbers above are its unit test), *Arrange in
-a grid* as the column for up to three nodes, which is all that was observed;
+Carried out: *Align*, its thirteen rows as `Scene::align_selection` on
+several nodes and on a single group (the numbers above and the second
+pass's are its unit tests), *Arrange in a grid* for any number of cards;
 *Line direction* as the three-row submenu with the shared direction checked;
 *Edit label* on an edge and a group as a field over the label (Enter or a
 press on the canvas writes it, one undo step, an emptied label removed;
@@ -1479,16 +1482,17 @@ file card with a fresh id in the text card's place, the edges rewired);
 behavior) as an "Enter URL" prompt whose address becomes a link card; and
 the background's *Create group* as an `Untitled group`.
 
-**Listed but not built**, each marked: *Swap file...* on a file card, and on
-a Markdown one *Edit* (here and on the floating row), *Narrow to
-heading...* and *Narrow to block...* — what each writes was not observed,
-and Scoria's file card is a reading view; *Change URL...* (not observed) and
-*Reload page* (Scoria draws the address, not the page) on a link card;
-*Set background* on a group (what a pick in its suggester writes was not
-observed); every *Align* row on a single group (what they do to a group
-alone was not observed); *Arrange in a grid* over more than three nodes;
-the custom colour swatch, the eighth of *Set color* (Scoria has no colour
-picker for it). `Canvas::raise_selection` has no menu row, as observed.
+*Set background*, *Edit background* and its five rows, *Swap file...*, the
+two *Narrow to...*, *Change URL...* and the narrowed card's shorter list
+followed on the same day, from the second pass.
+
+**Listed but not built**, each marked: on a Markdown file card *Edit*
+(here and on the floating row: Obsidian edits the note inside the card, in
+an `embed-iframe`, and Scoria's file card is a reading view with no editor
+in it); *Reload page* on a link card (Scoria draws the address, not the
+page); the custom colour swatch, the eighth of *Set color* (Scoria has no
+colour picker for it). `Canvas::raise_selection` has no menu row, as
+observed.
 
 **Inferred rather than observed:** the read-only lists other than a text
 card's (each drops its editing rows); the list of a PDF or audio card (the
@@ -1502,6 +1506,122 @@ opened, as the background's *Add card* and *Add note from vault* put theirs,
 link card last in the array and the group before the first card; Escape on
 an *Edit label* field; a converted card keeping its colour, the note going
 beside the canvas, and a taken name keeping the modal open.
+
+## Observed canvas menu behavior, second pass, Obsidian 1.14.5 and 1.15.1
+
+Observed on 2026-12-12 over CDP on Windows 11 —
+`tools/obsidian-probe/canvas-menus-2.mjs` through `run-block.ps1`, each run
+under a data directory of its own beside nothing else, raw results in
+`tools/obsidian-probe/results/2026-12-12-canvas-menus-2.json` — the rows the
+first pass listed but never carried out. Every row was picked with a real
+click and its bytes read back from disk after the save. The whole script ran
+on **1.15.1** and again on **1.14.5** (its asar copied into a data directory
+of its own); the two agree on everything below, byte for byte where bytes
+were written. Every edit was one undo step.
+
+**Set background** opens the vault's file suggester (`prompt`, "Type to
+search...", "No recent files found." until something is typed) over the
+vault's **images only**: `p` offered `pic.png`, `img/bg.png` and
+`img/second.jpg`, and not `Plan.md`. The pick writes `background` as the
+image's vault path, after the label, and no `backgroundStyle`:
+`{"id":"g1",…,"label":"Bg group","background":"img/bg.png"}`. The group draws
+it on its `.canvas-node-content` as a CSS background, `cover`, `no-repeat`,
+centred. Once a group has a background the row's last button is **Edit
+background** (`lucide-image`, like *Set background*), which opens a list:
+*Replace background* (`lucide-repeat`), *Remove background*
+(`lucide-image-off`) | *Cover* (`lucide-scaling`), *Keep aspect ratio*
+(Obsidian's own `aspect-ratio`), *Repeat* (`lucide-layout-grid`), the
+group's style checked and *Cover* checked when there is none. *Replace
+background* is the same suggester and overwrites `background`; *Remove
+background* removes the key and the button is *Set background* again.
+*Repeat* appends `"backgroundStyle":"repeat"` (drawn `auto`, `repeat`, from
+the top left); *Cover* removes the key again; ***Keep aspect ratio***
+appends `"backgroundStyle":"ratio"` **and resizes the group to the image's
+proportions by its width**: 520 by 360 over an 80 by 60 image became 480 by
+360, and stayed 480 when *Repeat* was picked after it. The first press of
+*Edit background* after *Set background* opened nothing, in every run.
+
+**Swap file...** opens the same suggester ("Type to search...") and
+rewrites `file` in place, the id, geometry, colour and edges kept:
+`"file":"Plan.md"` became `"file":"Other.md"`. A **`subpath` is dropped**
+(`#Goals` on the card went). An image card swapped to another image was
+also resized to the new image's proportions (260 by 195 to 195 by 195 for a
+square image) — the same fitting an image card gets when it loads, which
+Scoria does not do.
+
+**Narrow to heading...** opens a suggester with the placeholder "Type to
+find file, heading, or block" and no recent rows: *Show entire file* first
+(its note line the card's path), then the note's headings in order with
+their level as the flair (`H1`, `H2`). A heading appends `"subpath":
+"#Goals"` after the geometry. **Narrow to block...** is the same suggester
+over the note's blocks in document order: the headings as their source
+(`# Plan`), paragraphs, each list item, a block's own id beside it. A block
+with an id writes `"#^risk1"` and leaves the note alone; **a block without
+one is given one** — six hex characters written into the note as a block
+link writes them (`A paragraph without one. ^89c59f`, the list item `- two
+^bb0f61`), and the card gets `"#^89c59f"`. *Show entire file*, picked on a
+narrowed card, removes `subpath`. A Markdown card with a subpath has a
+**shorter right-click list**: *Zoom to selection*, *Swap file...*, *Edit*,
+*Narrow to heading...*, *Narrow to block...* | *Open in new tab* |
+*Remove*, none of the file rows.
+
+**Change URL...** opens the "Enter URL" modal (`mod-confirmation`, a
+`textarea.rename-textarea` holding the address with all of it selected,
+*Save* and *Cancel*). **Enter does not submit it.** *Save* rewrites `url` in
+place (`https://example.org/page`). An address with no scheme,
+`example.net/x`, closed the modal on *Save* and wrote nothing, with no
+notice. *Reload page* acts on the page in the card's `webview`, which
+Scoria does not draw.
+
+**Edit** on a Markdown file card puts the card in `is-editing` and focus in
+an `iframe.embed-iframe` inside it: the note is edited in place. Escape
+did not end it.
+
+**Align on a single group** lays out **the group's members**, the group
+itself staying put, in the group's frame **inset by 20** on every side (at
+scale 1, 0.5 and 0.25 alike): *Align left* put a member at the group's
+`x + 20`, *Justify horizontally* made each member the group's width less
+40. A group and a card selected together are two nodes like any other.
+
+**Arrange, corrected and completed.** Four cards whose file order, `x`
+order and top order all differ settle the order: *Arrange in a row* and *in
+a column* take the cards **by their top**; the first stays where it is and
+the rest follow at its `y` (row) or its `x` (column). *Arrange in a grid*
+takes the cards by their top and groups them into **rows of cards that
+overlap vertically**; each row is laid left to right by `x` from the box's
+left, the rows go down from the box's top, each as tall as its tallest
+card (on a single group, the inset frame is the box). Ragged and uniform
+clusters of 4, 5, 6, 7 and 9 cards all fit that rule to the unit. *Distribute*
+keeps the first and the last card where they are and spaces the rest by
+`(box span − the cards' extent) / (n − 1)`, which on a single group uses the
+inset frame (so the last card need not end at its edge). **The gap follows
+the zoom** the view is at, with *Snap to grid* on or off: 20 at scales 2,
+1.414, 1, 0.9, 0.75, 0.6 and 0.55; 40 at 0.5, 0.45, 0.3 and 0.25; 80 at
+0.177; 160 at 0.1 — which is why the first pass, at scale 1, saw 20.
+Arranging does not change the nodes' order in the file.
+
+**Scoria, 2026-12-12.** *Set background* and *Replace background* open the
+workspace's chooser over the vault's images and write `background`
+(`Scene::set_group_background`); *Edit background* takes *Set background*'s
+place once a group has one and opens `menus::background_list`; *Remove
+background*, the three styles and *Keep aspect ratio*'s resize (the image's
+size read from its header) are `set_group_background`,
+`set_group_background_style` and `keep_group_background_ratio`. *Swap
+file...* is the chooser over every file a card shows (`Scene::swap_file`);
+the two *Narrow to...* are the chooser over `CanvasView::narrow_rows`, the
+blocks from `scoria_suggest::note_blocks` (the link suggester's own list),
+an id written into the note by `VaultState::write_block_id` when the block
+has none (`Scene::set_subpath`); *Change URL...* is "Enter URL" holding the
+address, Save only (`Scene::set_link_url`, an address with no scheme
+dropped); the narrowed card's list is `menus::Target::NoteSection`;
+`Scene::align_selection(how, scale)` carries every rule above, the gap from
+`arrange_gap(scale)`. Each is one undo step, and the bytes above are its
+tests. **Inferred rather than observed:** the gap between the scales tried
+(it doubles each time the scale halves below 0.25), the scheme rule beyond
+its two cases, *Swap file...*'s list holding notes and media alike (only
+"Other" and "second" were typed), and *Remove background* leaving a
+`backgroundStyle` in place. **Not built:** *Edit* on a Markdown card,
+*Reload page*, and the swapped image card's resize to its new image.
 
 ## Observed editing command behavior, Obsidian 1.14.5 (installer build 1.13.7)
 
@@ -5724,8 +5844,13 @@ nothing else:
 ```
 
 The back button returns to the tab's rows. (Re-adding from Other ribbon items and the drag were
-not driven.) Scoria draws the row with its chevron but not the page, and marks it "not in Scoria
-yet"; its ribbon does hide the buttons `hiddenItems` marks `true`.
+not driven.) Scoria's row opens the page (`scoria::ribbon`, `SettingsView::render_ribbon_page`):
+the list in ribbon order, Delete writing the entry `true` at once and nothing else, and Other
+ribbon items. A click on an Other ribbon items row writes the entry back to `false` in its place,
+the inverse of Delete and the value a shown button holds, which is inferred, not observed. The drag
+handle is drawn and does nothing, since what a reorder writes was not read. A file with no
+`hiddenItems` gets the fresh vault's map (every button on the ribbon `false`, in ribbon order)
+before the entry is set. The ribbon hides the buttons `hiddenItems` marks `true`.
 
 **Zoom level** ("Controls the overall zoom level of the app.") is `input.slider[type=range]`
 `min="-2.5" max="3" step="0.5"` — the limits and step of Zoom in and Zoom out
@@ -5743,14 +5868,21 @@ A pick set the vault window's `webFrame` zoom level to it at once (`devicePixelR
 commands set, kept in the window file at quit ([[#Window zoom]]). Running `window:zoom-in` with
 the tab open left the range where it was; reopening the tab showed the new level. Restore
 default from 1 went back to 0 (100%) and disabled itself. Scoria's row is a range over the same
-twelve levels showing the same percentages, and a pick goes through the zoom commands' setter.
+twelve levels showing the same percentages, and a pick goes through the zoom commands' setter;
+its Restore default (`rotate-ccw`, before the range) sets 0 the same way and is faint and inert
+at 0.
 
 **Open settings in new window** ("Open settings in its own window instead of embedded in the
 app.") is on with no key. Turning it off wrote `app.json` `{"settingsPopoutWindow": false}`, and
 Settings then reopened as the modal in the vault window; turning it on again wrote
 `"settingsPopoutWindow": true` (the key stays) and Settings reopened in its own window. Scoria
-writes the key the same way and marks the row "not in Scoria yet": its Settings is always a
-window of its own, which is the setting on, and the embedded modal is not built.
+writes the key the same way and reads it each time Settings opens: off, the panel is the modal in
+the vault window (`Modal::Settings`), `min(90vw, 1100px)` by `80vh` as `settings::WINDOW_SIZE`
+records Obsidian's modal (though `2026-11-02-appearance-tab.json` measured it filling a 900-px
+window below the title bar, so a narrow-window rule is still unread), centered, no backdrop, with
+the close a 2026-11-15 run read on the modal (`modal-header-button mod-raised`, `lucide-x`) at the
+panel's top right, a place that run did not measure; a
+Settings window still up when the setting goes off is brought forward until it is closed.
 
 **More options on every leaf.** The view header's actions, on a leaf of each kind, are the
 Bookmark action (zero size, unbookmarked) and then, on a note only, the mode toggle
@@ -9688,7 +9820,11 @@ Ctrl elsewhere) and from CodeMirror's standard keymap, which is Obsidian's edito
   end). A text field takes the same moves; it swallows Cmd+E (Mod+E, see
   [[#Ctrl+E inside a text input does nothing]]) and Ctrl+E is its End. Vim's normal mode keeps
   Ctrl+V and Ctrl+A on a Mac, its clipboard and undo being Cmd's.
-- **Mod+click** on a link in the editor is Cmd+click on a Mac, where Ctrl+click is a right click.
+- **Mod+click** is Cmd+click on a Mac, where Ctrl+click is a right click, and Ctrl+click alone
+  elsewhere (the Windows or Super key no longer counts): a link in the editor, the reading view
+  or a canvas card, a row in Files or Bookmarks, a graph node and the Open random note button
+  all open a new tab on it. The wheel is not a click: Ctrl+wheel (and Cmd+wheel, and the
+  trackpad pinch Chromium reports as a Ctrl wheel) zooms a canvas or a PDF on every platform.
 - **Labels** on macOS are the Mac's notation, the modifiers as symbols in Apple's order and run
   together with the key: `⇧⌘F`, `⌥⌘←`, `⌃⇥`, `⌘↩`. Elsewhere they stay `Ctrl + Shift + F`.
 - OBSERVE: how Obsidian on a Mac draws a hotkey in the palette and the Hotkeys tab (symbols,

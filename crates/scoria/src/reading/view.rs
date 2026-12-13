@@ -1832,8 +1832,8 @@ impl ReadingView {
         let on_link: LinkHandler = Rc::new({
             let view = view.clone();
             move |target, window, cx| {
-                let modifiers = window.modifiers();
-                let new_tab = modifiers.control || modifiers.platform;
+                // Mod+click: Cmd on macOS, Ctrl elsewhere.
+                let new_tab = crate::keys::mod_held(&window.modifiers());
                 view.update(cx, |_, cx| {
                     cx.emit(if new_tab {
                         ReadingEvent::OpenLinkInNewTab(target)

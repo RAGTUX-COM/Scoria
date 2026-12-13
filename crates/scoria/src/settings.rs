@@ -659,6 +659,10 @@ struct Number {
     /// The stored value is the unit divided by this: 1 for whole numbers,
     /// 100 for the Canvas zoom threshold's hundredths.
     divisor: i64,
+    /// The value a "Restore default" button before the range puts back,
+    /// for the ranges Obsidian draws one on: a `lucide-rotate-ccw`
+    /// `extra-setting-button`, `aria-disabled` while the value is it.
+    restore: Option<i64>,
     read: fn(&VaultState) -> i64,
     write: fn(&VaultState, i64) -> SettingChange,
 }
@@ -907,6 +911,7 @@ const FONT_SIZE: Number = Number {
     max: 30,
     step: 1,
     divisor: 1,
+    restore: None,
     read: |state| {
         crate::theme::fonts::vault_font_size(&state.root, state.appearance().base_font_size, false)
             as i64
@@ -921,12 +926,15 @@ const FONT_SIZE: Number = Number {
 /// (`2026-12-12-interface-tab.json`, `s02`); the level is kept where the
 /// commands keep it, `zoom` in Scoria's `window/<vault id>.json`. Kept here
 /// in tenths. The row shows the factor as a percentage, not the level.
+/// Restore default goes back to 0 (100%) and is disabled there
+/// (`s02.restoreDefault`).
 const ZOOM_LEVEL: Number = Number {
     key: "zoom",
     min: -25,
     max: 30,
     step: 5,
     divisor: 10,
+    restore: Some(0),
     read: |state| (crate::zoom::load_level(&state.root) * 10.).round() as i64,
     write: |_, value| SettingChange::Zoom(value as f32 / 10.),
 };
@@ -945,6 +953,7 @@ const TAB_SIZE: Number = Number {
     max: 8,
     step: 1,
     divisor: 1,
+    restore: None,
     read: |state| state.app().tab_size.unwrap_or(4) as i64,
     write: |state, value| {
         let mut next = state.app().clone();
@@ -964,6 +973,7 @@ const CANVAS_ZOOM_BREAKPOINT: Number = Number {
     max: 239,
     step: 10,
     divisor: 100,
+    restore: None,
     read: |state| {
         state
             .canvas_options()
@@ -1808,6 +1818,13 @@ pub fn plugin_enabled(state: &VaultState, id: &str) -> bool {
         .is_some_and(|p| CorePlugins::is_enabled_or_default(state.core_plugins().as_ref(), p))
 }
 
+/// "Open settings in new window": `settingsPopoutWindow` in `app.json`,
+/// on while the key is absent (2026-12-12, `s03`). Off, Obsidian opened
+/// Settings as the modal in the vault window.
+pub fn settings_in_own_window(state: &VaultState) -> bool {
+    state.app().settings_popout_window.unwrap_or(true)
+}
+
 /// Whether `id` is on, with `default_on` for a vault that has no
 /// `core-plugins.json` and for an id the file does not list.
 fn core_plugin_enabled(config: Option<&CorePlugins>, id: &str, default_on: bool) -> bool {
@@ -2014,6 +2031,10 @@ pub enum Page {
     /// `userIgnoreFilters` rule with a Delete ×, and a + that opens the
     /// Add exclusion form (Obsidian 1.15.1, probed 2026-11-16).
     ExcludedFiles,
+    /// "Ribbon menu configuration", behind the Interface tab's row: one row
+    /// per ribbon button with Delete and a drag handle, then the deleted
+    /// ones under "Other ribbon items" (Obsidian 1.15.1, probed 2026-12-12).
+    RibbonMenu,
 }
 
 impl Page {
@@ -2023,6 +2044,7 @@ impl Page {
             Page::Font(slot) => slot.title(),
             Page::SpellcheckDictionary => "Spellcheck dictionary",
             Page::ExcludedFiles => "Excluded files",
+            Page::RibbonMenu => "Ribbon menu configuration",
         }
     }
 }
@@ -2535,6 +2557,15 @@ pub enum SettingsEvent {
     /// File recovery's **Clear**, its question answered Clear: every
     /// snapshot of the vault deleted.
     ClearSnapshots,
+    /// The Ribbon menu configuration page: `plugin`'s ribbon button taken
+    /// off the ribbon (Delete) or put back (a row of Other ribbon items).
+    /// The workspace holds the layout, so it writes `left-ribbon.hiddenItems`
+    /// in `workspace.json` and hands the map back through
+    /// [`SettingsView::set_ribbon_hidden`].
+    Ribbon {
+        plugin: &'static str,
+        hidden: bool,
+    },
 }
 
 /// What the vault holds under `themes/` and `snippets/`.
@@ -2633,6 +2664,14 @@ pub struct SettingsView {
     /// `confirming`: Obsidian asks it in a modal over the Settings window.
     confirm: Entity<Prompt>,
     confirming: bool,
+    /// `left-ribbon.hiddenItems` of the layout the workspace holds, which
+    /// the Ribbon menu configuration page lists from; the workspace hands
+    /// it over as Settings opens and after every write.
+    ribbon_hidden: Option<serde_json::Map<String, Value>>,
+    /// Drawn as the modal in the vault window (`settingsPopoutWindow`
+    /// off) rather than filling a window of its own: no title row and no
+    /// window corners, and the modal's own close button instead.
+    embedded: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -2767,6 +2806,8 @@ impl SettingsView {
             exclusion_input,
             adding_exclusion: false,
             exclusion_selected: 0,
+            ribbon_hidden: None,
+            embedded: false,
             _subscriptions: subscriptions,
         };
         view.load_commands(cx);
@@ -2790,6 +2831,31 @@ impl SettingsView {
         self.state = Some(state);
         self.load_commands(cx);
         cx.notify();
+    }
+
+    /// Whether the next [`Self::open`] draws the panel as the vault
+    /// window's modal or as the content of a Settings window.
+    pub fn set_embedded(&mut self, embedded: bool) {
+        self.embedded = embedded;
+    }
+
+    /// `left-ribbon.hiddenItems` as the workspace's layout now holds it.
+    pub fn set_ribbon_hidden(
+        &mut self,
+        items: Option<serde_json::Map<String, Value>>,
+        cx: &mut Context<Self>,
+    ) {
+        self.ribbon_hidden = items;
+        cx.notify();
+    }
+
+    /// The Ribbon menu configuration page's two lists: the buttons on the
+    /// ribbon and the "Other ribbon items", each in ribbon order.
+    fn ribbon_lists(&self) -> (Vec<crate::ribbon::Item>, Vec<crate::ribbon::Item>) {
+        let state = self.state.as_ref();
+        crate::ribbon::page(self.ribbon_hidden.as_ref(), |plugin| {
+            state.is_some_and(|s| plugin_enabled(s, plugin))
+        })
     }
 
     /// Re-reads `themes/` and `snippets/`, which the CSS snippets page's
@@ -2880,10 +2946,19 @@ impl SettingsView {
             }
             _ => Value::Null,
         };
+        // The ribbon page: its two lists by name.
+        let ribbon_page = if self.page == Some(Page::RibbonMenu) {
+            let (on, other) = self.ribbon_lists();
+            let names = |v: &[crate::ribbon::Item]| v.iter().map(|i| i.label).collect::<Vec<_>>();
+            json!({ "ribbon": names(&on), "other": names(&other) })
+        } else {
+            Value::Null
+        };
         json!({
             "tab": self.tab.id(),
             "page": self.page.map(Page::title),
             "font_page": font_page,
+            "ribbon_page": ribbon_page,
             "menu": self.menu,
             "editing": self.editing.map(|field| field.key),
             "hotkey_search": self.hotkey_search.read(cx).text(),
@@ -3719,13 +3794,13 @@ impl SettingsView {
             // chevron), whose page lists the ribbon's items with Delete and
             // a drag handle, the deleted ones under "Other ribbon items";
             // Delete writes `left-ribbon.hiddenItems` in `workspace.json`
-            // (2026-12-12, `s04`). The page is not drawn yet.
-            item(
+            // (2026-12-12, `s04`), which the ribbon reads as it draws.
+            navigable(
                 "Ribbon menu configuration",
                 "Configure what commands appear in the ribbon menu.",
-                Control::Navigable("".into()),
-            )
-            .not_yet(),
+                "",
+                Page::RibbonMenu,
+            ),
             heading("Advanced"),
             {
                 let level = ZOOM_LEVEL;
@@ -3760,16 +3835,16 @@ impl SettingsView {
             )
             .on_restart(),
             // `settingsPopoutWindow` in `app.json`, on while absent; both
-            // ways are written (2026-12-12, `s03`). Scoria's Settings is
-            // always a window of its own, which is the setting on; off,
-            // Obsidian's is a modal in the vault window, not built here.
+            // ways are written (2026-12-12, `s03`). On, Settings opens in a
+            // window of its own; off, as the modal in the vault window
+            // (`Workspace::open_settings`). Either takes effect the next
+            // time Settings opens, as Obsidian's did.
             app_toggle(
                 "Open settings in new window",
                 "Open settings in its own window instead of embedded in the app.",
                 &state.app(),
                 SETTINGS_POPOUT_WINDOW,
-            )
-            .not_yet(),
+            ),
         ]
     }
 
@@ -5095,11 +5170,49 @@ impl SettingsView {
                 // on a value without measuring the track.
                 let steps = number.cells();
                 let width = (120. / steps.len() as f32).max(3.);
+                // "Restore default" before the range, first in Obsidian's
+                // `.setting-item-control` too (`s01`); a click at the
+                // default does nothing, as the disabled button does.
+                let restore = number.restore.map(|default| {
+                    let at_default = now == default;
+                    div()
+                        .id(SharedString::from(format!(
+                            "settings-restore-{}",
+                            number.key
+                        )))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .size(px(24.))
+                        .rounded_sm()
+                        .tooltip(crate::canvas::menu::tooltip("Restore default"))
+                        .when(!at_default, |d| {
+                            d.cursor_pointer()
+                                .hover(|s| s.bg(theme.tokens.background_modifier_hover))
+                        })
+                        .child(crate::assets::icon(
+                            "rotate-ccw",
+                            16.,
+                            if at_default {
+                                theme.tokens.text_faint
+                            } else {
+                                theme.tokens.icon_color
+                            },
+                        ))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            cx.stop_propagation();
+                            if this.click_dismissed_a_popover(cx) || at_default {
+                                return;
+                            }
+                            this.set_number(number, default, window, cx)
+                        }))
+                });
                 div()
                     .flex()
                     .flex_row()
                     .items_center()
                     .gap_2()
+                    .children(restore)
                     .child(div().flex().flex_row().items_center().h(px(14.)).children(
                         steps.into_iter().map(|step| {
                             div()
@@ -6194,6 +6307,141 @@ impl SettingsView {
         page
     }
 
+    /// "Ribbon menu configuration", the page Obsidian 1.15.1's Interface
+    /// row opens (`2026-12-12-interface-tab.json`, `s04`): a
+    /// `setting-group mod-list` with one row per ribbon button in ribbon
+    /// order, its icon, its name, a `lucide-x` "Delete" and a `lucide-menu`
+    /// "Drag to rearrange" handle; once a button is deleted, a second group
+    /// headed "Other ribbon items" holds it as a tappable row of icon and
+    /// name. Delete writes at once and the ribbon loses the button; a click
+    /// on an Other ribbon items row puts it back (the inverse write: the
+    /// probe did not drive that click). The drag handle is drawn but does
+    /// nothing: what a reorder writes was not observed.
+    fn render_ribbon_page(
+        &self,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        let (on, other) = self.ribbon_lists();
+        let t = &theme.tokens;
+        let control = |id: SharedString, icon: &'static str, label: &'static str| {
+            div()
+                .id(id)
+                .flex()
+                .flex_shrink_0()
+                .items_center()
+                .justify_center()
+                .size(px(26.))
+                .rounded_sm()
+                .tooltip(crate::canvas::menu::tooltip(label))
+                .child(crate::assets::icon(icon, 16., t.icon_color))
+        };
+        let row = |item: &crate::ribbon::Item| {
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap_3()
+                .py(px(6.))
+                .border_t_1()
+                .border_color(t.background_modifier_border)
+                // `.setting-item-icon`, then `.setting-item-name`.
+                .child(crate::assets::icon(item.icon, 18., t.icon_color))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_size(px(14.))
+                        .text_color(t.text_normal)
+                        .whitespace_nowrap()
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .child(item.label),
+                )
+        };
+        let mut page = div()
+            .id("settings-ribbon")
+            .overflow_y_scroll()
+            .size_full()
+            .flex()
+            .flex_col();
+        for item in &on {
+            let plugin = item.plugin;
+            page = page.child(
+                row(item).child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap_1()
+                        .child(
+                            control(
+                                SharedString::from(format!("settings-ribbon-delete-{plugin}")),
+                                "x",
+                                "Delete",
+                            )
+                            .cursor_pointer()
+                            .hover(|s| s.bg(t.background_modifier_hover))
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    if this.click_dismissed_a_popover(cx) {
+                                        return;
+                                    }
+                                    cx.emit(SettingsEvent::Ribbon {
+                                        plugin,
+                                        hidden: true,
+                                    });
+                                },
+                            )),
+                        )
+                        // `mod-drag-handle`: drawn, inert.
+                        .child(control(
+                            SharedString::from(format!("settings-ribbon-drag-{plugin}")),
+                            "menu",
+                            "Drag to rearrange (not in Scoria yet)",
+                        )),
+                ),
+            );
+        }
+        if !other.is_empty() {
+            // `.setting-item-heading` of the second `setting-group`.
+            page = page.child(
+                div()
+                    .pt(px(18.))
+                    .pb(px(6.))
+                    .text_size(px(15.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(t.text_normal)
+                    .child("Other ribbon items"),
+            );
+            for item in &other {
+                let plugin = item.plugin;
+                page = page.child(
+                    // `setting-item mod-action tappable`: the row is the
+                    // control.
+                    row(item)
+                        .id(SharedString::from(format!(
+                            "settings-ribbon-other-{plugin}"
+                        )))
+                        .cursor_pointer()
+                        .hover(|s| s.bg(t.background_modifier_hover))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            if this.click_dismissed_a_popover(cx) {
+                                return;
+                            }
+                            cx.emit(SettingsEvent::Ribbon {
+                                plugin,
+                                hidden: false,
+                            });
+                        })),
+                );
+            }
+        }
+        page
+    }
+
     /// The Add exclusion form: Obsidian's `mod-form-sheet` modal's title,
     /// field, help line and two buttons, with the field's suggestions under
     /// it.
@@ -6990,7 +7238,13 @@ impl Render for SettingsView {
             self.focus_tab(window, cx);
         }
         let theme = cx.global::<Theme>().clone();
-        self.corners = WindowCorners::of(window);
+        // Embedded, the panel is a modal inside the vault window, whose
+        // corners are the window's business, not the panel's.
+        self.corners = if self.embedded {
+            WindowCorners::default()
+        } else {
+            WindowCorners::of(window)
+        };
         // A write that landed from the hex field or "Restore default"
         // moves the open accent picker; a drag's own write does not, since
         // the picker already shows it.
@@ -7015,6 +7269,7 @@ impl Render for SettingsView {
                 self.render_dictionary_page(&theme, cx).into_any_element()
             }
             Some(Page::ExcludedFiles) => self.render_excluded_page(&theme, cx).into_any_element(),
+            Some(Page::RibbonMenu) => self.render_ribbon_page(&theme, cx).into_any_element(),
             None if tab == Tab::Hotkeys => self.render_hotkeys(&theme, cx).into_any_element(),
             None => {
                 let items = self.items(tab);
@@ -7035,15 +7290,43 @@ impl Render for SettingsView {
         // ground rather than a bar, and its close goes through the panel,
         // so an open field is written first.
         let view = cx.entity().downgrade();
-        let title_row = window_title_row(
-            "Settings",
-            theme.tokens.modal_background,
-            &theme,
-            window,
-            move |_, cx| {
-                view.update(cx, |view, cx| view.close_from_frame(cx)).ok();
-            },
-        );
+        let embedded = self.embedded;
+        let title_row = if embedded {
+            None
+        } else {
+            window_title_row(
+                "Settings",
+                theme.tokens.modal_background,
+                &theme,
+                window,
+                move |_, cx| {
+                    view.update(cx, |view, cx| view.close_from_frame(cx)).ok();
+                },
+            )
+        };
+        // The modal's close, `.modal-header-button.mod-raised` with a
+        // `lucide-x` (`2026-11-15-spellcheck.json`), in the panel's top
+        // right corner: the vault window's frame is not the panel's.
+        let modal_close = embedded.then(|| {
+            div()
+                .id("settings-modal-close")
+                .absolute()
+                .top(px(12.))
+                .right(px(12.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .size(px(28.))
+                .rounded_md()
+                .cursor_pointer()
+                .bg(theme.tokens.interactive_normal)
+                .hover(|s| s.bg(theme.tokens.interactive_hover))
+                .child(crate::assets::icon("x", 18., theme.tokens.icon_color))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.close_from_frame(cx);
+                }))
+        });
         div()
             .id("settings")
             .key_context("Settings")
@@ -7077,7 +7360,7 @@ impl Render for SettingsView {
                     .flex_col()
                     .flex_shrink_0()
                     .h_full()
-                    .children(traffic_light_strip(window).map(|strip| {
+                    .children(traffic_light_strip(window).filter(|_| !embedded).map(|strip| {
                         strip
                             .bg(theme.tokens.modal_sidebar_background)
                             .border_r_1()
@@ -7172,6 +7455,7 @@ impl Render for SettingsView {
                     .child(div().flex_1().min_h_0().child(body)),
                     ),
             )
+            .children(modal_close)
             // A question over the panel (File recovery's "Clear history"):
             // the panel dimmed behind it and out of the pointer's reach.
             .when(self.confirming, |d| {
@@ -9427,13 +9711,56 @@ mod tests {
         );
         let row = |name: &str| rows.iter().find(|i| i.name.as_ref() == name).unwrap();
         assert!(row("Advanced").heading);
-        // The ribbon's page is not drawn: the chevron, inert and tagged.
+        // The ribbon's row opens its page, and the ribbon reads what the
+        // page writes.
         let ribbon = row("Ribbon menu configuration");
         assert_eq!(ribbon.control, Control::Navigable("".into()));
-        assert!(ribbon.page.is_none());
-        assert_eq!(ribbon.honored, Honored::No);
+        assert_eq!(ribbon.page, Some(Page::RibbonMenu));
+        assert_eq!(ribbon.honored, Honored::Live);
+        assert_eq!(
+            Page::RibbonMenu.title(),
+            "Ribbon menu configuration",
+            "the page's `setting-page-title`"
+        );
         assert_eq!(row("Zoom level").number.map(|n| n.key), Some("zoom"));
         assert_eq!(row("Zoom level").honored, Honored::Live);
+        // Restore default puts the level back to 0, 100%; the other ranges
+        // draw no such button.
+        assert_eq!(row("Zoom level").number.and_then(|n| n.restore), Some(0));
+        assert_eq!(FONT_SIZE.restore, None);
+        assert_eq!(TAB_SIZE.restore, None);
+        assert_eq!(CANVAS_ZOOM_BREAKPOINT.restore, None);
+    }
+
+    /// The Ribbon menu configuration page lists the buttons whose plugins
+    /// are on, in ribbon order, and a deleted one under Other ribbon items:
+    /// on a fresh vault with Obsidian's default core plugins, the seven the
+    /// probe listed (`s04.page`), then after Delete on the switcher, six and
+    /// one (`s04.afterDelete.page`).
+    #[test]
+    fn the_ribbon_page_lists_the_ribbon_and_the_other_items() {
+        let (_dir, state) = vault();
+        let enabled = |p: &str| plugin_enabled(&state, p);
+        let names = |v: &[crate::ribbon::Item]| v.iter().map(|i| i.label).collect::<Vec<_>>();
+        let (on, other) = crate::ribbon::page(None, enabled);
+        assert_eq!(
+            names(&on),
+            [
+                "Open quick switcher",
+                "Open graph view",
+                "Create new canvas",
+                "Open today's daily note",
+                "Insert template",
+                "Open command palette",
+                "Create new base",
+            ]
+        );
+        assert!(other.is_empty());
+        let hidden: serde_json::Map<String, Value> =
+            serde_json::from_value(json!({ "switcher:Open quick switcher": true })).unwrap();
+        let (on, other) = crate::ribbon::page(Some(&hidden), enabled);
+        assert_eq!(on.len(), 6);
+        assert_eq!(names(&other), ["Open quick switcher"]);
     }
 
     /// Zoom level: -2.5 to 3 in halves, the commands' range, a pick handed
@@ -9489,7 +9816,9 @@ mod tests {
             .find(|i| i.name.as_ref() == "Open settings in new window")
             .unwrap();
         assert_eq!(row.control, Control::Toggle(true));
-        assert_eq!(row.honored, Honored::No);
+        // Read by `Workspace::open_settings`: off, Settings is the modal.
+        assert_eq!(row.honored, Honored::Live);
+        assert!(settings_in_own_window(&state));
         let flag = row.flag.expect("the row writes");
         let app = dir.path().join(".obsidian/app.json");
         std::fs::write(&app, "{\n  \"tabSize\": 2\n}").unwrap();
@@ -9500,10 +9829,13 @@ mod tests {
         assert_eq!(json["settingsPopoutWindow"], serde_json::json!(false));
         assert_eq!(json["tabSize"], serde_json::json!(2));
         let state = VaultState::load(&state.root).unwrap();
+        assert!(!settings_in_own_window(&state), "off: the modal");
         state.apply_setting(&flag.toggled(&state)).unwrap();
         let json: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(&app).unwrap()).unwrap();
         assert_eq!(json["settingsPopoutWindow"], serde_json::json!(true));
+        let state = VaultState::load(&state.root).unwrap();
+        assert!(settings_in_own_window(&state), "on again: the window");
     }
 
     /// Every toggle in the modal, with how far Scoria gets with it.
@@ -9548,6 +9880,8 @@ mod tests {
                 // Read by `Workspace::show_view_header` as each group draws.
                 "Show tab title bar",
                 "Show ribbon",
+                // Read by `Workspace::open_settings` each time it opens.
+                "Open settings in new window",
                 "Inline title",
                 "Readable line length",
                 "Strict line breaks",

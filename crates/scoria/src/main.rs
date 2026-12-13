@@ -59,6 +59,7 @@ mod properties;
 mod reading;
 mod recovery_modal;
 mod remote;
+mod ribbon;
 mod rtl;
 mod search;
 mod settings;

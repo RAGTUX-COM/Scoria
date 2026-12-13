@@ -664,6 +664,61 @@ mod tests {
         assert_eq!(s("editor:toggle-italics", Os::Linux), ["ctrl-i", "cmd-j"]);
     }
 
+    /// Issue #84's rows that are commands: Find, Save, Close tab and New
+    /// tab are Cmd on macOS and Ctrl on Windows and Linux, and a
+    /// `hotkeys.json` entry for one of them replaces the default on every
+    /// platform, its `Mod` read per platform as well.
+    #[test]
+    fn the_issues_command_rows_and_a_users_override() {
+        let strokes = |reg: &CommandRegistry, id: &str, os: Os| -> Vec<String> {
+            reg.get(id)
+                .unwrap()
+                .hotkeys
+                .iter()
+                .filter_map(|h| keystroke_on(h, os))
+                .collect()
+        };
+        let reg = CommandRegistry::with_known_ids();
+        for (row, id, mac, pc) in [
+            ("Find", "editor:open-search", "cmd-f", "ctrl-f"),
+            ("Save", "editor:save-file", "cmd-s", "ctrl-s"),
+            ("Close tab", "workspace:close", "cmd-w", "ctrl-w"),
+            ("New tab", "workspace:new-tab", "cmd-t", "ctrl-t"),
+        ] {
+            assert_eq!(strokes(&reg, id, Os::Mac), [mac], "{row} on macOS");
+            for os in [Os::Windows, Os::Linux] {
+                assert_eq!(strokes(&reg, id, os), [pc], "{row} on {os:?}");
+            }
+        }
+        // The user's bindings win: Save moved to Mod+Shift+S, New tab to a
+        // literal Ctrl+T (Ctrl on a Mac too), Close tab unbound.
+        let mut reg = CommandRegistry::with_known_ids();
+        let text = r#"{
+            "editor:save-file": [{"modifiers": ["Mod", "Shift"], "key": "S"}],
+            "workspace:new-tab": [{"modifiers": ["Ctrl"], "key": "T"}],
+            "workspace:close": []
+        }"#;
+        reg.apply_overrides(&serde_json::from_str(text).unwrap());
+        assert_eq!(strokes(&reg, "editor:save-file", Os::Mac), ["cmd-shift-s"]);
+        assert_eq!(strokes(&reg, "workspace:new-tab", Os::Mac), ["ctrl-t"]);
+        assert!(strokes(&reg, "workspace:close", Os::Mac).is_empty());
+        for os in [Os::Windows, Os::Linux] {
+            assert_eq!(strokes(&reg, "editor:save-file", os), ["ctrl-shift-s"]);
+            assert_eq!(strokes(&reg, "workspace:new-tab", os), ["ctrl-t"]);
+            assert!(strokes(&reg, "workspace:close", os).is_empty());
+        }
+        // The defaults are kept beside the override, for the Hotkeys tab's
+        // restore, but are not what binds.
+        let save = reg.get("editor:save-file").unwrap();
+        assert!(save.custom);
+        assert_eq!(
+            keystroke_on(&save.default_hotkeys[0], Os::Mac).unwrap(),
+            "cmd-s"
+        );
+        // An untouched row keeps its default.
+        assert_eq!(strokes(&reg, "editor:open-search", Os::Mac), ["cmd-f"]);
+    }
+
     #[test]
     fn a_binding_spec_resolves_per_platform() {
         let r = resolve_binding;

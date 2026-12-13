@@ -4,7 +4,10 @@
 //!
 //! Every list here is Obsidian 1.14.5's as observed on 2026-10-25
 //! (`tools/obsidian-probe/canvas-menus.mjs`; `docs/scoria/Specification.md`,
-//! "Observed canvas menu behavior"), row for row and in its groups. A row
+//! "Observed canvas menu behavior"), row for row and in its groups, and what
+//! the rows that write do was observed on 2026-12-12 in 1.14.5 and 1.15.1
+//! (`canvas-menus-2.mjs`, "Observed canvas menu behavior, second pass"),
+//! which also found *Edit background* and its list. A row
 //! whose effect was never observed, or that Scoria cannot carry out yet, is
 //! listed all the same and marked `not_yet` ([`Entry::not_yet`],
 //! [`RowItem::not_yet`]): the view draws it greyed with "not in Scoria yet",
@@ -14,8 +17,8 @@
 //! separator each, and a group with nothing left in it takes its separator
 //! with it.
 
-use crate::{Align, Direction, Scene, GRID_OBSERVED_UP_TO};
-use scoria_formats::canvas::{Node, NodeType};
+use crate::{Align, Direction, Scene};
+use scoria_formats::canvas::{BackgroundStyle, Node, NodeType};
 use scoria_formats::FileKind;
 
 /// A button of the floating row: the id the view dispatches, the Lucide
@@ -108,10 +111,13 @@ pub const REMOVE_LABEL: RowItem = RowItem::new("remove-label", "type", "Remove l
 pub const EDIT_LABEL: RowItem = RowItem::new("edit-label", "pencil", "Edit label");
 pub const CREATE_GROUP: RowItem = RowItem::new("group", "layout-template", "Create group");
 pub const ALIGN: RowItem = RowItem::new("align", "align-left", "Align");
-/// *Set background* on a group: it opens the vault's file suggester, and
-/// what a pick writes was not observed (only the suggester's empty state).
-pub const SET_BACKGROUND: RowItem =
-    RowItem::new("set-background", "image", "Set background").not_built();
+/// *Set background* on a group with no background: the vault's images in a
+/// suggester, the pick written as `background`.
+pub const SET_BACKGROUND: RowItem = RowItem::new("set-background", "image", "Set background");
+/// *Set background*'s place once the group has one: it opens
+/// [`background_list`].
+pub const EDIT_BACKGROUND: RowItem =
+    RowItem::new("edit-background", EDIT_BACKGROUND_ICON, "Edit background");
 
 /// Whether a node is a file card over a Markdown note.
 fn is_note(node: &Node) -> bool {
@@ -123,10 +129,9 @@ fn is_note(node: &Node) -> bool {
 }
 
 /// The floating row for what is selected, empty when nothing is: the
-/// observed table, button for button. Not built: *Edit* on a Markdown file
-/// card ([`EDIT_NOTE`]) and *Set background* on a group
-/// ([`SET_BACKGROUND`]); a single group's *Align* opens its submenu with
-/// every row not built ([`align_list`]). Read-only collapses the row to
+/// observed table, button for button, a group's last button *Set
+/// background* or, once it has one, *Edit background*. Not built: *Edit*
+/// on a Markdown file card ([`EDIT_NOTE`]). Read-only collapses the row to
 /// *Zoom to selection* alone.
 pub fn floating_row(scene: &Scene, read_only: bool) -> Vec<RowItem> {
     let nodes = &scene.selection.nodes;
@@ -143,7 +148,9 @@ pub fn floating_row(scene: &Scene, read_only: bool) -> Vec<RowItem> {
             Some(n) if n.kind == NodeType::Text => row.push(EDIT),
             Some(n) if is_note(n) => row.push(EDIT_NOTE),
             Some(n) if n.kind == NodeType::Group => {
-                row.extend([ALIGN, EDIT_LABEL, SET_BACKGROUND]);
+                let has = n.background.as_deref().is_some_and(|b| !b.is_empty());
+                row.extend([ALIGN, EDIT_LABEL]);
+                row.push(if has { EDIT_BACKGROUND } else { SET_BACKGROUND });
             }
             // An image (or any other) file card, a link card.
             _ => {}
@@ -177,6 +184,9 @@ pub enum Target {
     Text,
     /// A file card over a Markdown note.
     Note,
+    /// A file card over a heading or a block of a note (a `subpath`): a
+    /// shorter list, observed on two such cards in 1.14.5 and 1.15.1.
+    NoteSection,
     /// A file card over anything else. Obsidian's image card was observed;
     /// a PDF's or an audio file's was not, and takes the image card's list.
     File,
@@ -240,11 +250,12 @@ const fn edit(id: &'static str, label: &'static str) -> Row {
 
 /// The right-click list for `target`, Obsidian's row for row.
 ///
-/// Not built, because what they do from a canvas card was not observed:
-/// on a file card *Swap file...*, and on a Markdown one *Edit* (as on the
-/// floating row), *Narrow to heading...* and *Narrow to block...*; on a link
-/// card *Change URL...* and *Reload page* (Scoria draws the address, not the
-/// page, so there is nothing to reload). The file card's file rows are the
+/// Not built: on a Markdown file card *Edit* (as on the floating row:
+/// Obsidian edits the note in the card, and Scoria's file card is a
+/// reading view), and on a link card *Reload page* (Scoria draws the
+/// address, not the page, so there is nothing to reload). *Swap file...*,
+/// the two *Narrow to...* and *Change URL...* ask the workspace for the
+/// file, the heading or block, or the address. The file card's file rows are the
 /// file menu's own and run as it runs them, *Merge entire file with...* and
 /// *Copy path*'s submenu included (that submenu was not opened on a canvas
 /// card; it is every other file menu's three rows).
@@ -266,7 +277,7 @@ pub fn context_list(target: Target, state: State) -> Vec<Entry> {
             let note = target == Target::Note;
             let mut canvas = vec![
                 view("zoom", "Zoom to selection"),
-                edit("swap-file", "Swap file...").not_built(),
+                edit("swap-file", "Swap file..."),
             ];
             let mut open = Vec::new();
             let mut action = vec![
@@ -277,8 +288,8 @@ pub fn context_list(target: Target, state: State) -> Vec<Entry> {
             if note {
                 canvas.extend([
                     edit("edit-note", "Edit").not_built(),
-                    edit("narrow-heading", "Narrow to heading...").not_built(),
-                    edit("narrow-block", "Narrow to block...").not_built(),
+                    edit("narrow-heading", "Narrow to heading..."),
+                    edit("narrow-block", "Narrow to block..."),
                 ]);
                 open.push(view("open-tab", "Open in new tab"));
                 action.push(view("merge", "Merge entire file with..."));
@@ -297,10 +308,23 @@ pub fn context_list(target: Target, state: State) -> Vec<Entry> {
                 vec![view("copy-path", "Copy path").opens_submenu()],
             ]
         }
+        // No file rows: the note's own list is not offered for a section
+        // of it.
+        Target::NoteSection => vec![
+            vec![
+                view("zoom", "Zoom to selection"),
+                edit("swap-file", "Swap file..."),
+                edit("edit-note", "Edit").not_built(),
+                edit("narrow-heading", "Narrow to heading..."),
+                edit("narrow-block", "Narrow to block..."),
+            ],
+            vec![view("open-tab", "Open in new tab")],
+            vec![edit("remove", "Remove")],
+        ],
         Target::Link => vec![
             vec![
                 view("zoom", "Zoom to selection"),
-                edit("change-url", "Change URL...").not_built(),
+                edit("change-url", "Change URL..."),
                 view("open-link", "Open external link"),
                 view("copy-url", "Copy URL"),
                 view("reload-page", "Reload page").not_built(),
@@ -442,25 +466,13 @@ const ALIGN_ROWS: [(&str, &str, Align); 13] = [
     ),
 ];
 
-/// *Align*'s submenu for what is selected: Obsidian's thirteen rows in
-/// their five groups, the same thirteen for a single group as for several
-/// nodes. Not built: every row on a single group (what they do to a group
-/// alone was not observed), and *Arrange in a grid* over more than
-/// [`GRID_OBSERVED_UP_TO`] nodes (its shape rule was not observed).
-pub fn align_list(scene: &Scene) -> Vec<Entry> {
-    let single_group = match scene.selection.nodes.as_slice() {
-        [id] => scene.node(id).is_some_and(|n| n.kind == NodeType::Group),
-        _ => false,
-    };
-    let many = scene.selection.nodes.len() > GRID_OBSERVED_UP_TO;
+/// *Align*'s submenu: Obsidian's thirteen rows in their five groups, the
+/// same thirteen for a single group (which lays out its members) as for
+/// several nodes ([`Scene::align_selection`]).
+pub fn align_list(_scene: &Scene) -> Vec<Entry> {
     let row = |i: usize| {
-        let (id, label, how) = ALIGN_ROWS[i];
-        let row = view(id, label);
-        if single_group || (how == Align::Grid && many) {
-            row.not_built()
-        } else {
-            row
-        }
+        let (id, label, _) = ALIGN_ROWS[i];
+        view(id, label)
     };
     join(
         vec![
@@ -480,6 +492,65 @@ pub fn align_of(id: &str) -> Option<Align> {
         .iter()
         .find(|(row, _, _)| *row == id)
         .map(|(_, _, how)| *how)
+}
+
+/// *Edit background*'s icon: `lucide-image`, *Set background*'s own
+/// (1.15.1, 2026-12-12).
+pub const EDIT_BACKGROUND_ICON: &str = "image";
+
+/// The ids of *Edit background*'s rows.
+pub const REPLACE_BACKGROUND: &str = "replace-background";
+pub const REMOVE_BACKGROUND: &str = "remove-background";
+
+/// *Edit background*'s three style rows: the id, the text, and the
+/// `backgroundStyle` each writes. *Cover* is the default and writes none:
+/// picked after *Repeat* it removed the key (2026-12-12). *Keep aspect
+/// ratio* also sizes the group to its image ([`Scene::keep_group_background_ratio`]).
+pub const BACKGROUND_STYLE_ROWS: [(&str, &str, Option<BackgroundStyle>); 3] = [
+    ("background-cover", "Cover", None),
+    (
+        "background-ratio",
+        "Keep aspect ratio",
+        Some(BackgroundStyle::Ratio),
+    ),
+    ("background-repeat", "Repeat", Some(BackgroundStyle::Repeat)),
+];
+
+/// *Edit background*'s list on a group with a background (1.14.5 and
+/// 1.15.1): *Replace background* (the image suggester again), *Remove
+/// background*, separator, then the three styles with the group's own
+/// checked, *Cover* when it has none.
+pub fn background_list(style: Option<BackgroundStyle>) -> Vec<Entry> {
+    let current = match style {
+        Some(BackgroundStyle::Cover) => None,
+        other => other,
+    };
+    let styles = BACKGROUND_STYLE_ROWS
+        .iter()
+        .map(|&(id, label, writes)| Row {
+            entry: Entry::check(id, label, writes == current),
+            edits: true,
+        })
+        .collect();
+    join(
+        vec![
+            vec![
+                edit(REPLACE_BACKGROUND, "Replace background"),
+                edit(REMOVE_BACKGROUND, "Remove background"),
+            ],
+            styles,
+        ],
+        false,
+    )
+}
+
+/// The `backgroundStyle` a style row's id writes (`Some(None)` for *Cover*,
+/// which removes it); `None` for any other id.
+pub fn background_style_of(id: &str) -> Option<Option<BackgroundStyle>> {
+    BACKGROUND_STYLE_ROWS
+        .iter()
+        .find(|(row, _, _)| *row == id)
+        .map(|(_, _, style)| *style)
 }
 
 /// *Copy path*'s submenu on a file card: the three rows every file menu's
@@ -611,7 +682,7 @@ mod tests {
         assert_eq!(row_for(&["l"], &[], false), with(&[]));
         assert_eq!(
             row_for(&["g"], &[], false),
-            with(&["Align", "Edit label", "Set background ~"])
+            with(&["Align", "Edit label", "Set background"])
         );
         assert_eq!(
             row_for(&[], &["e1"], false),
@@ -656,8 +727,8 @@ mod tests {
         );
         assert_eq!(
             list(Target::Note),
-            "Zoom to selection | Swap file... ~ | Edit ~ | Narrow to heading... ~ | \
-             Narrow to block... ~ | --- | Open in new tab | Open in new window | --- | \
+            "Zoom to selection | Swap file... | Edit ~ | Narrow to heading... | \
+             Narrow to block... | --- | Open in new tab | Open in new window | --- | \
              Rename... | Move file to... | Bookmark... | Merge entire file with... | --- | \
              Open in default app | Show in system explorer | Reveal file in navigation | --- | \
              Remove | --- | Copy path >"
@@ -666,14 +737,20 @@ mod tests {
         // to..., Open in new tab and Merge entire file with....
         assert_eq!(
             list(Target::File),
-            "Zoom to selection | Swap file... ~ | --- | Open in new window | --- | \
+            "Zoom to selection | Swap file... | --- | Open in new window | --- | \
              Rename... | Move file to... | Bookmark... | --- | Open in default app | \
              Show in system explorer | Reveal file in navigation | --- | Remove | --- | \
              Copy path >"
         );
+        // Narrowed to a heading or a block: no file rows.
+        assert_eq!(
+            list(Target::NoteSection),
+            "Zoom to selection | Swap file... | Edit ~ | Narrow to heading... | \
+             Narrow to block... | --- | Open in new tab | --- | Remove"
+        );
         assert_eq!(
             list(Target::Link),
-            "Zoom to selection | Change URL... ~ | Open external link | Copy URL | \
+            "Zoom to selection | Change URL... | Open external link | Copy URL | \
              Reload page ~ | --- | Remove"
         );
         assert_eq!(
@@ -811,24 +888,95 @@ mod tests {
         for e in align_list(&three).iter().filter(|e| !e.is_separator()) {
             assert!(align_of(e.id).is_some(), "{}", e.id);
         }
-        // Past three nodes the grid's shape is unobserved.
+        // Every row is built: the grid over any number of nodes, and a
+        // single group's thirteen, which lay out its members.
         let four = selecting(&["t", "f", "i", "l"], &[]);
-        let not_yet: Vec<&str> = align_list(&four)
-            .iter()
-            .filter(|e| e.not_yet)
-            .map(|e| e.label)
-            .collect();
-        assert_eq!(not_yet, vec!["Arrange in a grid"]);
-        // A single group lists the same thirteen, none of them built.
+        assert!(align_list(&four).iter().all(|e| !e.not_yet));
         let group = align_list(&selecting(&["g"], &[]));
+        assert_eq!(labels(&group), labels(&align_list(&three)));
+    }
+
+    #[test]
+    fn a_group_with_a_background_offers_edit_background_and_its_list() {
+        let mut s = selecting(&["g"], &[]);
+        s.node_mut("g").unwrap().background = Some("img/bg.png".into());
+        let row: Vec<&str> = floating_row(&s, false).iter().map(|r| r.label).collect();
         assert_eq!(
-            labels(&group).replace(" ~", ""),
-            labels(&align_list(&three))
+            row,
+            vec![
+                "Remove",
+                "Set color",
+                "Zoom to selection\n(Shift + 2)",
+                "Align",
+                "Edit label",
+                "Edit background"
+            ]
         );
-        assert!(group
+        assert!(floating_row(&s, false).iter().all(|r| !r.not_yet));
+        let list = |style| {
+            background_list(style)
+                .iter()
+                .map(|e| {
+                    if e.checked {
+                        format!("{} *", e.label)
+                    } else {
+                        e.label.to_string()
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join(" | ")
+        };
+        // No backgroundStyle checks Cover, as observed.
+        assert_eq!(
+            list(None),
+            "Replace background | Remove background | --- | Cover * | Keep aspect ratio | Repeat"
+        );
+        assert_eq!(
+            list(Some(BackgroundStyle::Repeat)),
+            "Replace background | Remove background | --- | Cover | Keep aspect ratio | Repeat *"
+        );
+        assert_eq!(list(Some(BackgroundStyle::Cover)), list(None));
+        assert_eq!(background_style_of("background-cover"), Some(None));
+        assert_eq!(
+            background_style_of("background-repeat"),
+            Some(Some(BackgroundStyle::Repeat))
+        );
+        assert_eq!(background_style_of("remove-background"), None);
+    }
+
+    #[test]
+    fn only_edit_on_a_note_card_and_reload_page_are_left_unbuilt() {
+        let mut not_yet = Vec::new();
+        for t in [
+            Target::Text,
+            Target::Note,
+            Target::NoteSection,
+            Target::File,
+            Target::Link,
+            Target::Group,
+            Target::Edge,
+            Target::Several,
+            Target::Background,
+            Target::Creation,
+            Target::Connection,
+        ] {
+            for e in context_list(t, STATE) {
+                if e.not_yet {
+                    not_yet.push(format!("{t:?}: {}", e.label));
+                }
+            }
+        }
+        assert_eq!(
+            not_yet,
+            vec!["Note: Edit", "NoteSection: Edit", "Link: Reload page"]
+        );
+        let floating: Vec<&str> = ["t", "f", "i", "l", "g"]
             .iter()
-            .filter(|e| !e.is_separator())
-            .all(|e| e.not_yet));
+            .flat_map(|id| floating_row(&selecting(&[id], &[]), false))
+            .filter(|r| r.not_yet)
+            .map(|r| r.id)
+            .collect();
+        assert_eq!(floating, vec!["edit-note"]);
     }
 
     #[test]

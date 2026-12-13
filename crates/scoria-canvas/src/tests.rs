@@ -2088,7 +2088,8 @@ fn a_card_sent_to_the_back_is_first_in_the_array() {
 // ---- the menus' operations (#48) -------------------------------------------------
 
 /// The probe's three cards (1.14.5, `align-geometry`): box x 2600..3060,
-/// y 0..460, all selected, in file order a1, a2, a3.
+/// y 0..460, all selected, in file order a1, a2, a3 (also their top
+/// order), at scale 1 (gap 20).
 fn align_fixture() -> Scene {
     let mut scene = Scene::new(canvas(
         vec![
@@ -2106,7 +2107,7 @@ fn aligned(how: Align) -> Vec<(f64, f64, f64, f64)> {
     let mut scene = align_fixture();
     let before = scene.canvas.clone();
     scene.begin();
-    scene.align_selection(how);
+    scene.align_selection(how, 1.0);
     scene.commit();
     let after = ["a1", "a2", "a3"]
         .iter()
@@ -2229,51 +2230,505 @@ fn align_matches_obsidians_numbers_for_the_probes_three_cards() {
     }
 }
 
-/// *Arrange in a grid* on the probe's three cards came out identical to
-/// the column, and was one undo step like the rest. With more cards its
-/// shape is unobserved, so nothing moves and nothing is recorded.
-#[test]
-fn arrange_in_a_grid_is_the_column_as_far_as_it_was_observed() {
-    assert_eq!(aligned(Align::Grid), aligned(Align::Column));
-    assert_eq!(
-        aligned(Align::Grid),
-        vec![
-            (2600., 0., 160., 80.),
-            (2600., 100., 240., 60.),
-            (2600., 180., 120., 140.),
-        ]
-    );
-    let mut scene = align_fixture();
-    scene
-        .canvas
-        .nodes
-        .push(card("a4", 3000.0, 600.0, 50.0, 50.0));
-    scene.selection.nodes.push("a4".into());
+/// Selects `ids` of a scene of cards `(id, x, y, w, h)` in file order,
+/// applies `how` as one undo step at scale 0.5 (where the probe's view
+/// was: gap 40), and hands back every card's `(x, y)` afterwards, undo
+/// having put the layout back exactly.
+fn arranged(cards: &[(&str, f64, f64, f64, f64)], how: Align) -> Vec<(f64, f64)> {
+    let mut scene = Scene::new(canvas(
+        cards
+            .iter()
+            .map(|&(id, x, y, w, h)| card(id, x, y, w, h))
+            .collect(),
+        vec![],
+    ));
+    scene.selection.nodes = cards.iter().map(|c| c.0.to_string()).collect();
     let before = scene.canvas.clone();
     scene.begin();
-    scene.align_selection(Align::Grid);
+    scene.align_selection(how, 0.5);
     scene.commit();
-    assert_eq!(scene.canvas, before);
-    assert!(!scene.can_undo());
+    let after = cards
+        .iter()
+        .map(|c| {
+            let r = rect_of(&scene, c.0);
+            (r.x, r.y)
+        })
+        .collect();
+    if scene.canvas != before {
+        assert_eq!(scene.undo_depth(), 1, "{how:?}");
+        assert!(scene.undo());
+        assert_eq!(scene.canvas, before, "{how:?}");
+    }
+    after
+}
+
+/// The 2026-12-12 probe's `p` cards: file order, `x` order (p2 p4 p1 p3)
+/// and top order (p3 p1 p4 p2) all differ.
+const P: [(&str, f64, f64, f64, f64); 4] = [
+    ("p1", 6300., 3200., 140., 90.),
+    ("p2", 6000., 3500., 180., 70.),
+    ("p3", 6600., 3000., 120., 110.),
+    ("p4", 6150., 3350., 160., 60.),
+];
+
+#[test]
+fn arranging_goes_by_the_cards_tops_from_the_first_one() {
+    // Observed in 1.14.5 and 1.15.1 alike: p3, the top card, stays; the
+    // rest follow in order of their top, 40 apart.
+    assert_eq!(
+        arranged(&P, Align::Row),
+        vec![
+            (6760., 3000.),
+            (7140., 3000.),
+            (6600., 3000.),
+            (6940., 3000.)
+        ]
+    );
+    assert_eq!(
+        arranged(&P, Align::Column),
+        vec![
+            (6600., 3150.),
+            (6600., 3380.),
+            (6600., 3000.),
+            (6600., 3280.)
+        ]
+    );
+    // No two overlap vertically, so the grid is one column at the box's
+    // left.
+    assert_eq!(
+        arranged(&P, Align::Grid),
+        vec![
+            (6000., 3150.),
+            (6000., 3380.),
+            (6000., 3000.),
+            (6000., 3280.)
+        ]
+    );
+    // Distribute keeps the first and last (by x) and spaces the rest.
+    assert_eq!(
+        arranged(&P, Align::DistributeHorizontal),
+        vec![
+            (6420., 3200.),
+            (6000., 3500.),
+            (6600., 3000.),
+            (6220., 3350.)
+        ]
+    );
+}
+
+/// The probe's `r9`: nine ragged cards, file order the reverse of their
+/// scatter. Rows are the cards that overlap vertically, each row left to
+/// right by `x`, as tall as its tallest card, 40 apart.
+#[test]
+fn arrange_in_a_grid_makes_rows_of_the_cards_that_overlap() {
+    let r9: Vec<(&str, f64, f64, f64, f64)> = vec![
+        ("r9_0", 396., 11788., 100., 60.),
+        ("r9_1", 259., 11577., 137., 113.),
+        ("r9_2", 122., 11366., 174., 66.),
+        ("r9_3", 685., 11155., 211., 119.),
+        ("r9_4", 548., 11844., 128., 72.),
+        ("r9_5", 411., 11633., 165., 125.),
+        ("r9_6", 274., 11422., 202., 78.),
+        ("r9_7", 137., 11211., 119., 131.),
+        ("r9_8", 0., 11000., 156., 84.),
+    ];
+    assert_eq!(
+        arranged(&r9, Align::Grid),
+        vec![
+            (0., 11578.),
+            (0., 11413.),
+            (0., 11295.),
+            (159., 11124.),
+            (140., 11578.),
+            (177., 11413.),
+            (214., 11295.),
+            (0., 11124.),
+            (0., 11000.),
+        ]
+    );
+    // `u7`: seven 200 by 100 cards; two pairs share a row.
+    let u7: Vec<(&str, f64, f64, f64, f64)> = vec![
+        ("u7_0", 3122., 9366., 200., 100.),
+        ("u7_1", 3685., 9155., 200., 100.),
+        ("u7_2", 3548., 9844., 200., 100.),
+        ("u7_3", 3411., 9633., 200., 100.),
+        ("u7_4", 3274., 9422., 200., 100.),
+        ("u7_5", 3137., 9211., 200., 100.),
+        ("u7_6", 3000., 9000., 200., 100.),
+    ];
+    assert_eq!(
+        arranged(&u7, Align::Grid),
+        vec![
+            (3000., 9280.),
+            (3240., 9140.),
+            (3000., 9560.),
+            (3000., 9420.),
+            (3240., 9280.),
+            (3000., 9140.),
+            (3000., 9000.),
+        ]
+    );
+}
+
+/// The probe's `g3`: a group at 2000,1200 900 by 700 with three cards in
+/// it, the group alone selected.
+fn group_fixture() -> Scene {
+    let mut scene = Scene::new(canvas(
+        vec![
+            group("g3", 2000., 1200., 900., 700.),
+            card("n1", 2300., 1500., 160., 80.),
+            card("n2", 2060., 1300., 200., 140.),
+            card("n3", 2600., 1700., 120., 60.),
+            card("out", 3000., 0., 50., 50.),
+        ],
+        vec![],
+    ));
+    scene.selection = Selection::only_node("g3");
+    scene
 }
 
 #[test]
-fn arranging_follows_the_files_order_not_the_selections() {
-    // The selection lists a3 first; the row still starts with a1.
-    let row = aligned(Align::Row);
-    assert!(row[0].0 < row[1].0 && row[1].0 < row[2].0);
+fn align_on_a_single_group_lays_out_its_members_inside_it() {
+    use Align::*;
+    type R = (f64, f64, f64, f64);
+    let table: [(Align, [R; 3]); 13] = [
+        (
+            Left,
+            [
+                (2020., 1500., 160., 80.),
+                (2020., 1300., 200., 140.),
+                (2020., 1700., 120., 60.),
+            ],
+        ),
+        (
+            Center,
+            [
+                (2370., 1500., 160., 80.),
+                (2350., 1300., 200., 140.),
+                (2390., 1700., 120., 60.),
+            ],
+        ),
+        (
+            Right,
+            [
+                (2720., 1500., 160., 80.),
+                (2680., 1300., 200., 140.),
+                (2760., 1700., 120., 60.),
+            ],
+        ),
+        (
+            Top,
+            [
+                (2300., 1220., 160., 80.),
+                (2060., 1220., 200., 140.),
+                (2600., 1220., 120., 60.),
+            ],
+        ),
+        (
+            Middle,
+            [
+                (2300., 1510., 160., 80.),
+                (2060., 1480., 200., 140.),
+                (2600., 1520., 120., 60.),
+            ],
+        ),
+        (
+            Bottom,
+            [
+                (2300., 1800., 160., 80.),
+                (2060., 1740., 200., 140.),
+                (2600., 1820., 120., 60.),
+            ],
+        ),
+        (
+            Row,
+            [
+                (2300., 1300., 160., 80.),
+                (2060., 1300., 200., 140.),
+                (2500., 1300., 120., 60.),
+            ],
+        ),
+        (
+            Column,
+            [
+                (2060., 1480., 160., 80.),
+                (2060., 1300., 200., 140.),
+                (2060., 1600., 120., 60.),
+            ],
+        ),
+        (
+            Grid,
+            [
+                (2020., 1400., 160., 80.),
+                (2020., 1220., 200., 140.),
+                (2020., 1520., 120., 60.),
+            ],
+        ),
+        (
+            DistributeHorizontal,
+            [
+                (2450., 1500., 160., 80.),
+                (2060., 1300., 200., 140.),
+                (2600., 1700., 120., 60.),
+            ],
+        ),
+        (
+            DistributeVertical,
+            [
+                (2300., 1630., 160., 80.),
+                (2060., 1300., 200., 140.),
+                (2600., 1700., 120., 60.),
+            ],
+        ),
+        (
+            JustifyHorizontal,
+            [
+                (2020., 1500., 860., 80.),
+                (2020., 1300., 860., 140.),
+                (2020., 1700., 860., 60.),
+            ],
+        ),
+        (
+            JustifyVertical,
+            [
+                (2300., 1220., 160., 660.),
+                (2060., 1220., 200., 660.),
+                (2600., 1220., 120., 660.),
+            ],
+        ),
+    ];
+    for (how, want) in table {
+        let mut scene = group_fixture();
+        let before = scene.canvas.clone();
+        scene.begin();
+        scene.align_selection(how, 0.5);
+        scene.commit();
+        let got: Vec<R> = ["n1", "n2", "n3"]
+            .iter()
+            .map(|id| {
+                let r = rect_of(&scene, id);
+                (r.x, r.y, r.width, r.height)
+            })
+            .collect();
+        assert_eq!(got, want.to_vec(), "{how:?}");
+        // The group stays, and so does a card outside it.
+        assert_eq!(rect_of(&scene, "g3"), Rect::new(2000., 1200., 900., 700.));
+        assert_eq!(rect_of(&scene, "out"), Rect::new(3000., 0., 50., 50.));
+        assert_eq!(scene.undo_depth(), 1, "{how:?}");
+        assert!(scene.undo());
+        assert_eq!(scene.canvas, before, "{how:?}");
+    }
+    // A group and a card selected together are two nodes like any other:
+    // the members stay (observed: g2 and m1, Align left moved m1 alone).
+    let mut scene = group_fixture();
+    scene.selection.nodes = vec!["g3".into(), "n1".into()];
+    scene.align_selection(Left, 0.5);
+    assert_eq!(rect_of(&scene, "n1").x, 2000.);
+    assert_eq!(rect_of(&scene, "n2").x, 2060.);
+    // An empty group has nothing to lay out.
+    let mut scene = Scene::new(canvas(vec![group("g", 0., 0., 400., 400.)], vec![]));
+    scene.selection = Selection::only_node("g");
+    let before = scene.canvas.clone();
+    scene.align_selection(Grid, 0.5);
+    assert_eq!(scene.canvas, before);
+}
+
+/// The gap the probe measured at each scale, *Arrange in a row* on the
+/// `p` cards; and the same row at scale 1 is 20 apart, which is what the
+/// 2026-10-25 run (at scale 1) saw.
+#[test]
+fn the_arrange_gap_follows_the_zoom() {
+    for (scale, gap) in [
+        (2.0, 20.),
+        (1.414, 20.),
+        (1.0, 20.),
+        (0.9, 20.),
+        (0.75, 20.),
+        (0.6, 20.),
+        (0.55, 20.),
+        (0.5, 40.),
+        (0.45, 40.),
+        (0.3, 40.),
+        (0.25, 40.),
+        (0.177, 80.),
+        (0.1, 160.),
+    ] {
+        assert_eq!(arrange_gap(scale), gap, "scale {scale}");
+    }
+    let mut scene = Scene::new(canvas(
+        P.iter()
+            .map(|&(id, x, y, w, h)| card(id, x, y, w, h))
+            .collect(),
+        vec![],
+    ));
+    scene.selection.nodes = P.iter().map(|c| c.0.to_string()).collect();
+    scene.align_selection(Align::Row, 1.0);
+    let xs: Vec<f64> = ["p3", "p1", "p4", "p2"]
+        .iter()
+        .map(|id| rect_of(&scene, id).x)
+        .collect();
+    assert_eq!(xs, vec![6600., 6740., 6900., 7080.]);
+}
+
+/// The lines the 2026-12-12 probe's canvas held after Obsidian's own
+/// first save, the nodes the menus' writing rows were tried on.
+const MENUS2: [&str; 6] = [
+    r##"{"id":"g1","type":"group","x":0,"y":1200,"width":520,"height":360,"label":"Bg group"}"##,
+    r##"{"id":"f1","type":"file","file":"Plan.md","x":0,"y":0,"width":360,"height":260}"##,
+    r##"{"id":"f3","type":"file","file":"Plan.md","x":600,"y":0,"width":360,"height":260}"##,
+    r##"{"id":"f6","type":"file","file":"Plan.md","subpath":"#Goals","x":2400,"y":0,"width":360,"height":260}"##,
+    r##"{"id":"f7","type":"file","file":"pic.png","x":3000,"y":0,"width":260,"height":195}"##,
+    r##"{"id":"l1","type":"link","url":"https://example.com","x":0,"y":600,"width":360,"height":260}"##,
+];
+
+fn menus2_text(lines: &[&str]) -> String {
+    format!(
+        "{{\n\t\"nodes\":[\n\t\t{}\n\t],\n\t\"edges\":[\n\t\t{}\n\t]\n}}",
+        lines.join(",\n\t\t"),
+        r##"{"id":"e1","fromNode":"f1","fromSide":"bottom","toNode":"l1","toSide":"top","label":"kept?"}"##
+    )
+}
+
+/// Runs `edit` as one undo step on the probe's canvas and checks the
+/// whole file against Obsidian's, node `i` replaced by `line`; undo gives
+/// the file back byte for byte.
+fn writes(i: usize, line: &str, edit: impl FnOnce(&mut Scene)) {
+    let text = menus2_text(&MENUS2);
+    let mut scene = Scene::new(Canvas::from_json(&text).expect("the fixture parses"));
+    assert_eq!(scene.to_json(), text, "an unedited save is the file");
+    scene.begin();
+    edit(&mut scene);
+    scene.commit();
+    let mut want = MENUS2.to_vec();
+    want[i] = line;
+    assert_eq!(scene.to_json(), menus2_text(&want));
+    assert_eq!(scene.undo_depth(), 1);
+    assert!(scene.undo());
+    assert_eq!(scene.to_json(), text);
+}
+
+#[test]
+fn set_background_writes_the_images_vault_path_after_the_label() {
+    writes(
+        0,
+        r##"{"id":"g1","type":"group","x":0,"y":1200,"width":520,"height":360,"label":"Bg group","background":"img/bg.png"}"##,
+        |s| s.set_group_background("g1", Some("img/bg.png")),
+    );
+    // Repeat appends the style after it; Cover removes it again; Remove
+    // background removes the image.
+    let mut scene = Scene::new(Canvas::from_json(&menus2_text(&MENUS2)).unwrap());
+    scene.edit(|_| {});
+    scene.begin();
+    scene.set_group_background("g1", Some("img/bg.png"));
+    scene.commit();
+    scene.begin();
+    scene.set_group_background_style("g1", Some(BackgroundStyle::Repeat));
+    scene.commit();
+    let mut want = MENUS2.to_vec();
+    want[0] = r##"{"id":"g1","type":"group","x":0,"y":1200,"width":520,"height":360,"label":"Bg group","background":"img/bg.png","backgroundStyle":"repeat"}"##;
+    assert_eq!(scene.to_json(), menus2_text(&want));
+    scene.begin();
+    scene.set_group_background_style("g1", None);
+    scene.commit();
+    want[0] = r##"{"id":"g1","type":"group","x":0,"y":1200,"width":520,"height":360,"label":"Bg group","background":"img/bg.png"}"##;
+    assert_eq!(scene.to_json(), menus2_text(&want));
+    scene.begin();
+    scene.set_group_background("g1", None);
+    scene.commit();
+    assert_eq!(scene.to_json(), menus2_text(&MENUS2));
+    assert_eq!(scene.undo_depth(), 4);
+    // Only a group takes one.
+    let before = scene.canvas.clone();
+    scene.set_group_background("f1", Some("img/bg.png"));
+    assert_eq!(scene.canvas, before);
+}
+
+#[test]
+fn keep_aspect_ratio_writes_ratio_and_fits_the_groups_width_to_the_image() {
+    let mut lines = MENUS2.to_vec();
+    lines[0] = r##"{"id":"g1","type":"group","x":0,"y":1200,"width":520,"height":360,"label":"Bg group","background":"img/bg.png"}"##;
+    let mut scene = Scene::new(Canvas::from_json(&menus2_text(&lines)).unwrap());
+    scene.begin();
+    scene.keep_group_background_ratio("g1", Some((80, 60)));
+    scene.commit();
+    lines[0] = r##"{"id":"g1","type":"group","x":0,"y":1200,"width":480,"height":360,"label":"Bg group","background":"img/bg.png","backgroundStyle":"ratio"}"##;
+    assert_eq!(scene.to_json(), menus2_text(&lines));
+    assert_eq!(scene.undo_depth(), 1);
+    // The width stays when another style is picked after it (observed).
+    scene.begin();
+    scene.set_group_background_style("g1", Some(BackgroundStyle::Repeat));
+    scene.commit();
+    assert_eq!(rect_of(&scene, "g1").width, 480.0);
+}
+
+#[test]
+fn swap_file_rewrites_the_file_in_place_and_drops_the_subpath() {
+    writes(
+        1,
+        r##"{"id":"f1","type":"file","file":"Other.md","x":0,"y":0,"width":360,"height":260}"##,
+        |s| s.swap_file("f1", "Other.md"),
+    );
+    writes(
+        3,
+        r##"{"id":"f6","type":"file","file":"Other.md","x":2400,"y":0,"width":360,"height":260}"##,
+        |s| s.swap_file("f6", "Other.md"),
+    );
+    // Its edge keeps naming it: the id does not change.
+    let mut scene = Scene::new(Canvas::from_json(&menus2_text(&MENUS2)).unwrap());
+    scene.swap_file("f1", "Other.md");
+    assert_eq!(scene.edge("e1").unwrap().from_node, "f1");
+}
+
+#[test]
+fn narrowing_appends_the_subpath_and_show_entire_file_removes_it() {
+    writes(
+        2,
+        r##"{"id":"f3","type":"file","file":"Plan.md","x":600,"y":0,"width":360,"height":260,"subpath":"#Goals"}"##,
+        |s| s.set_subpath("f3", Some("#Goals")),
+    );
+    writes(
+        2,
+        r##"{"id":"f3","type":"file","file":"Plan.md","x":600,"y":0,"width":360,"height":260,"subpath":"#^89c59f"}"##,
+        |s| s.set_subpath("f3", Some("#^89c59f")),
+    );
+    writes(
+        3,
+        r##"{"id":"f6","type":"file","file":"Plan.md","x":2400,"y":0,"width":360,"height":260}"##,
+        |s| s.set_subpath("f6", None),
+    );
+}
+
+#[test]
+fn change_url_rewrites_the_address_in_place() {
+    writes(
+        5,
+        r##"{"id":"l1","type":"link","url":"https://example.org/page","x":0,"y":600,"width":360,"height":260}"##,
+        |s| s.set_link_url("l1", "https://example.org/page"),
+    );
+    // Save writes an address with a scheme and nothing else (observed:
+    // `example.net/x` was dropped).
+    assert!(url_has_scheme("https://example.org/page"));
+    assert!(url_has_scheme("obsidian://open?vault=x"));
+    assert!(!url_has_scheme("example.net/x"));
+    assert!(!url_has_scheme(""));
+    assert!(!url_has_scheme("://x"));
+    // Only a link card takes one.
+    let mut scene = Scene::new(Canvas::from_json(&menus2_text(&MENUS2)).unwrap());
+    let before = scene.canvas.clone();
+    scene.set_link_url("f1", "https://example.org");
+    assert_eq!(scene.canvas, before);
 }
 
 #[test]
 fn align_moves_only_the_selected_nodes() {
     let mut scene = align_fixture();
     scene.canvas.nodes.push(card("x", 0.0, 900.0, 50.0, 50.0));
-    scene.align_selection(Align::Left);
+    scene.align_selection(Align::Left, 1.0);
     assert_eq!(rect_of(&scene, "x"), Rect::new(0.0, 900.0, 50.0, 50.0));
     // Nothing selected: nothing to align.
     scene.selection.clear();
     let before = scene.canvas.clone();
-    scene.align_selection(Align::Right);
+    scene.align_selection(Align::Right, 1.0);
     assert_eq!(scene.canvas, before);
 }
 

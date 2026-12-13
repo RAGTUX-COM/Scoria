@@ -253,6 +253,142 @@ mod tests {
         assert_eq!(action_for(&pc, "cmd-c", ctx), None);
     }
 
+    /// Issue #84's table, row by row, in every view that has the row: the
+    /// Mac's chord runs the action there and its Ctrl chord does not; the
+    /// Windows and Linux chord runs it on both, and no Cmd chord does. Find,
+    /// Save, Close tab and New tab are commands, checked in
+    /// `scoria_commands`' own tests; the PDF view's Find is its own.
+    #[test]
+    fn the_issues_table_resolves_per_platform() {
+        use crate::{bases::toolbar as b, canvas::view as c, editor as e};
+        use crate::{pdf::view as p, reading::view as r, text_input as t};
+        // (row, the Mac's chord, the Windows and Linux chord)
+        let copy = ("Copy", "cmd-c", "ctrl-c");
+        let paste = ("Paste", "cmd-v", "ctrl-v");
+        let cut = ("Cut", "cmd-x", "ctrl-x");
+        let undo = ("Undo", "cmd-z", "ctrl-z");
+        let redo = ("Redo", "cmd-shift-z", "ctrl-y");
+        let all = ("Select all", "cmd-a", "ctrl-a");
+        let find = ("Find", "cmd-f", "ctrl-f");
+        type Row = (&'static str, &'static str, &'static str);
+        // (view, its keys, its context, each row with the action it runs)
+        type View = (&'static str, Table, &'static str, Vec<(Row, &'static str)>);
+        let views: Vec<View> = vec![
+            (
+                "editor",
+                e::editor_keys,
+                "Editor",
+                vec![
+                    (copy, e::Copy.name()),
+                    (paste, e::Paste.name()),
+                    (cut, e::Cut.name()),
+                    (undo, e::Undo.name()),
+                    (redo, e::Redo.name()),
+                    (all, e::SelectAll.name()),
+                ],
+            ),
+            (
+                "vim",
+                e::editor_keys,
+                "VimEditor",
+                vec![
+                    (copy, e::Copy.name()),
+                    (paste, e::Paste.name()),
+                    (cut, e::Cut.name()),
+                    (undo, e::Undo.name()),
+                    (all, e::SelectAll.name()),
+                ],
+            ),
+            (
+                "text field",
+                t::keys,
+                "TextInput",
+                vec![
+                    (copy, t::Copy.name()),
+                    (paste, t::Paste.name()),
+                    (cut, t::Cut.name()),
+                    (all, t::SelectAll.name()),
+                ],
+            ),
+            (
+                "canvas",
+                c::keys,
+                "CanvasView",
+                vec![
+                    (copy, c::Copy.name()),
+                    (paste, c::Paste.name()),
+                    (cut, c::Cut.name()),
+                    (undo, c::Undo.name()),
+                    (redo, c::Redo.name()),
+                    (all, c::SelectAll.name()),
+                ],
+            ),
+            (
+                // Ctrl+Y redid nothing in a base (1.15.1), so its redo is
+                // Ctrl+Shift+Z off the Mac.
+                "bases",
+                b::cell_keys,
+                "Bases",
+                vec![
+                    (copy, b::CopyCells.name()),
+                    (paste, b::PasteCells.name()),
+                    (undo, b::UndoCells.name()),
+                    (("Redo", "cmd-shift-z", "ctrl-shift-z"), b::RedoCells.name()),
+                    (all, b::SelectAllCells.name()),
+                ],
+            ),
+            (
+                "reading view",
+                r::keys,
+                "ReadingView",
+                vec![(copy, r::Copy.name()), (all, r::SelectAll.name())],
+            ),
+            ("pdf", p::mod_keys, "PdfView", vec![(find, p::Find.name())]),
+        ];
+        for (view, table, ctx, rows) in views {
+            let ctx = Some(ctx);
+            let mac = strokes(table(), Os::Mac);
+            for ((row, on_mac, on_pc), action) in rows {
+                assert_eq!(
+                    action_for(&mac, on_mac, ctx),
+                    Some(action),
+                    "{view}: {row} is {on_mac} on macOS"
+                );
+                assert_ne!(
+                    action_for(&mac, on_pc, ctx),
+                    Some(action),
+                    "{view}: {on_pc} is not {row} on macOS"
+                );
+                for os in [Os::Windows, Os::Linux] {
+                    let pc = strokes(table(), os);
+                    assert_eq!(
+                        action_for(&pc, on_pc, ctx),
+                        Some(action),
+                        "{view}: {row} is {on_pc} on {os:?}"
+                    );
+                    assert_ne!(
+                        action_for(&pc, on_mac, ctx),
+                        Some(action),
+                        "{view}: {on_mac} is not {row} on {os:?}"
+                    );
+                }
+            }
+        }
+        // The editor and the canvas take Ctrl+Shift+Z for redo too off the
+        // Mac, as CodeMirror does, and neither takes Cmd+Y or Ctrl+Y on it.
+        for (table, ctx, action) in [
+            (e::editor_keys as Table, "Editor", e::Redo.name()),
+            (c::keys, "CanvasView", c::Redo.name()),
+        ] {
+            let ctx = Some(ctx);
+            let mac = strokes(table(), Os::Mac);
+            assert_eq!(action_for(&mac, "cmd-y", ctx), None);
+            assert_eq!(action_for(&mac, "ctrl-y", ctx), None);
+            let pc = strokes(table(), Os::Windows);
+            assert_eq!(action_for(&pc, "ctrl-shift-z", ctx), Some(action));
+        }
+    }
+
     #[test]
     fn mod_is_cmd_on_macos_and_ctrl_elsewhere() {
         let ctrl = Modifiers::control();

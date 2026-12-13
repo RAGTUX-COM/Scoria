@@ -25,7 +25,7 @@ mod insert;
 pub mod slash;
 mod trigger;
 
-pub use candidates::{suggestions, BlockId, Item, Suggestion, Vault, LIMIT};
+pub use candidates::{note_blocks, suggestions, BlockId, Item, Suggestion, Vault, LIMIT};
 pub use insert::{file_link, insert, Accept, Insertion, Options};
 /// The Excluded files rules a [`Vault`] carries, from `scoria-search`.
 pub use scoria_search::ExcludeFilters;

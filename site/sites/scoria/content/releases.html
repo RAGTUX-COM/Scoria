@@ -1,10 +1,10 @@
 ---
 title: Releases
 layout: page
-description: Every tagged release of Scoria, what landed in each, and the permanent addresses the archives live at. 0.8.0 is current: the side-by-side test of the core plugins against Obsidian passed, with linked tabs and views, canvases counted as backlinks, Canvas settings that act, and undo in a base's cells.
+description: Every tagged release of Scoria, what landed in each, and the permanent addresses the archives live at. 0.8.1 is current: a crash on Windows fixed two days after 0.8.0, with the canvas menus, Git commands for a vault and experimental plugins.
 ---
 <section class="hero" style="padding-bottom:24px">
-  <span class="badge pre">Current: v0.8.0 · 11 December 2026 · MIT</span>
+  <span class="badge pre">Current: v0.8.1 · 13 December 2026 · MIT</span>
   <h1>Releases</h1>
   <p class="lede">
     A <code>v*</code> tag builds the <code>scoria</code> binary on both forges and publishes one
@@ -22,6 +22,71 @@ description: Every tagged release of Scoria, what landed in each, and the perman
     Those addresses are versionless on purpose: they resolve to whatever the newest release is,
     so a link to them never goes stale. Each release also carries the same three archives named
     for their tag, which is what you want in a downloads folder you will come back to.
+  </p>
+</section>
+
+<section class="band">
+  <h2>0.8.1 — what Windows turned up</h2>
+  <p class="lede">
+    Released 13 December 2026. On Windows a click on a tab could close the app; that is fixed,
+    and it is the reason this release follows 0.8.0 by two days. The rest is what was merged in
+    between: the canvas menus, Git commands for a vault that is a repository, and a first,
+    experimental kind of plugin.
+  </p>
+  <div class="grid">
+    <div class="card">
+      <span class="k">Windows</span>
+      <h3>The crash on a tab click, and a window of its own</h3>
+      <p>A note is drawn plain until it has been read, so a click on a tab no longer takes the
+      app down. <code>scoria.exe</code> opens without a console window behind it. A vault typed
+      with either slash is one entry in the vault list, the right sidebar's tab icons no longer
+      run under the window buttons, and a view you scrolled stays where you left it while the
+      note finishes loading.</p>
+    </div>
+    <div class="card">
+      <span class="k">macOS</span>
+      <h3>Cmd where Obsidian has Cmd</h3>
+      <p>The keys the views handle themselves, and a click that opens in a new tab, take
+      <code>Cmd</code> on a Mac and <code>Ctrl</code> elsewhere. A click on the Dock icon brings
+      the window back after it was closed.</p>
+    </div>
+    <div class="card">
+      <span class="k">Canvas</span>
+      <h3>The menus, row for row</h3>
+      <p>The floating row and the right-click lists are Obsidian's. A group takes a background
+      image, with <em>Cover</em>, <em>Keep aspect ratio</em> and <em>Repeat</em>; a file card
+      swaps its file or narrows to a heading or a block; a link card changes its URL; and
+      <em>Align</em> and <em>Arrange</em> lay cards out as Obsidian does. A canvas opened in a
+      new tab is fitted to the tab's real size.</p>
+    </div>
+    <div class="card">
+      <span class="k">Notes</span>
+      <h3>An image in a line of text, and a caret that blinks</h3>
+      <p>An image embed that shares its line with words flows with them, in the reading view and
+      in Live Preview. The caret blinks at Obsidian's pace. The title above a note scrolls away
+      with it in reading view, and copy, cut and paste run from the command palette.</p>
+    </div>
+    <div class="card">
+      <span class="k">Window and settings</span>
+      <h3>More options, the ribbon page, Settings inside the window</h3>
+      <p>Every tab has its <em>More options</em> menu. <em>Ribbon menu configuration</em> hides
+      and restores the ribbon's buttons. With <em>Open settings in new window</em> off, Settings
+      opens over the vault's window. A popout opens at the main window's zoom, and the zoom keys
+      work in it.</p>
+    </div>
+    <div class="card">
+      <span class="k">New</span>
+      <h3>Git commands and experimental plugins</h3>
+      <p>In a vault that is a Git repository the command palette has <em>Git: Commit all
+      changes</em>, <em>Pull</em>, <em>Push</em> and <em>Commit and sync</em>, run through the
+      Git you have installed. <a href="/docs/plugins/">Scoria plugins</a> are WebAssembly
+      components that add commands and draw code blocks of their own, with only the access you
+      grant; they are an experiment and their interface will change. A settings file Scoria
+      saves without changing keeps its bytes.</p>
+    </div>
+  </div>
+  <p class="dim small" style="margin-top:18px">
+    <a href="https://github.com/ragtux/scoria/releases/tag/v0.8.1">The commit-level notes for 0.8.1 →</a>
   </p>
 </section>
 

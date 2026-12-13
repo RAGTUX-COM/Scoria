@@ -9,7 +9,7 @@ Three kinds of difference, kept apart because they mean different things: **not 
 **deliberately different**, and **not ever**.
 
 If you are deciding whether Scoria can be your daily editor, this is the page to read.
-It describes version 0.8.0. The [release notes](/releases/) say what each release added.
+It describes version 0.8.1. The [release notes](/releases/) say what each release added.
 Obsidian's core plugins were compared with Scoria's side by side on a real vault, and what
 that found and was not fixed is on this page.
 

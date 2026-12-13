@@ -5,10 +5,10 @@ description: Scoria's own plugins, an experiment — WebAssembly components that
 
 # Scoria plugins
 
-> **Warning** Scoria plugins are an **experiment**. They are not in release 0.8.0, only in
-> builds of the repository's current source, and the interface will change before it is
-> settled. Obsidian's own community plugins do not run in Scoria and never will; see [what
-> differs from Obsidian](/docs/reference/differences/#not-ever).
+> **Warning** Scoria plugins are an **experiment**. They are new in release 0.8.1, and the
+> interface will change before it is settled. Obsidian's own community plugins do not run in
+> Scoria and never will; see [what differs from
+> Obsidian](/docs/reference/differences/#not-ever).
 
 A Scoria plugin is a WebAssembly component: one `scoria.wasm` file that runs the same on
 Linux, Windows and macOS. It can add commands to the palette and render fenced code blocks

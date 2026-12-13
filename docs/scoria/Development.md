@@ -1037,6 +1037,31 @@ the corpus at 1,008 of 1,009 and CommonMark at 652 of 652, `cargo fmt --check` a
 times before noticing. Nothing in the repo was touched, but a scratch vault was. Give each
 agent a scratch folder named after itself from the start.
 
+### 0.8.1, 2026-12-13
+
+Cut from `main` at `34a3140`, two days after 0.8.0, because of one fix: on Windows a click on a
+tab could take the app down (#96). It carries everything merged since `v0.8.0` with it, 58
+commits without the merges: the canvas menus and their second pass, More options on every
+leaf, the ribbon page and Settings as a modal, the popout zoom, Cmd on macOS, the macOS
+reopen, inline image embeds, the caret's blink, gpui 0.3.0, the vault's Git commands
+([[#Vault Git]]) and the plugin host, which is in the default features and so in the archives.
+The patch number is for why it was cut, not for how much is in it.
+
+The last two of the 58 (#97, #98) landed after the branch was first cut at `d1143b4` and
+touch only CI's token and the site's preview server; the branch was moved up onto them.
+
+The release branch changes no behaviour. The releases page gains a section for 0.8.1 above
+0.8.0's, which stays a section rather than joining the table of earlier releases: it is two
+days old and *Show release notes* reads either. The plugins page no longer says plugins are
+in no release, and the README's phase 5 row names the host crate.
+
+Six Dependabot bumps were merged the same day (resvg 0.45.1 to 0.49.0, sha2 0.11.1, md-5
+0.11.0, the cargo-patch group of seven, marked on the site, the workflow actions). CI passed
+on each; none was looked at in the running app before the branch was cut.
+
+The gate on the branch: 2,151 tests passed and none failed, `cargo fmt --check` clean, and the
+site built with every link resolving. `just clippy-ci` was left to CI on the pull request.
+
 ### 0.8.0, 2026-12-11
 
 Cut from `main` at `7313be3`, the merge that closed the gate ([[Parity gate run#The verdict]]):

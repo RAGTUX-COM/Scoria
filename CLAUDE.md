@@ -126,11 +126,12 @@ cd docs/anya_scoria_gen && cargo run --release -- --count 500 --out ./batch # a 
   `StartupWMClass` must stay equal to the `app_id` in `WindowOptions`, or the Linux task bar
   loses the icon.
 - scoria.cc, the site and the manual, is its own repository, `scoria-site`
-  (github.com/RAGTUX-COM/scoria-site), checked out beside this one. It holds copies of four
-  things mastered here, which its `just media`, `just marks` and `just releases` (or `just sync`)
-  re-copy: the recordings in `docs/img/app`, the logo and the small logo, the favicon, and
+  (github.com/RAGTUX-COM/scoria-site), checked out beside this one. It holds copies of things
+  mastered here, which its `jig media`, `jig marks`, `jig releases` and `jig social` (or `jig sync`)
+  re-copy: the recordings in `docs/img/app`; the logo, the small logo, the favicon and the
+  wordmark; `docs/img/social-preview.png`, cut to the 1200x630 JPEG link previews use; and
   `docs/releases.html`. Write a version's release notes in `docs/releases.html`, which the app
-  compiles in, and run the site's `just releases` afterwards; a change to the manual is a commit
+  compiles in, and run the site's `jig releases` afterwards; a change to the manual is a commit
   there, not here.
 - `docs/anya_scoria_gen` generates scoria marks from Anya's `docs/img/anya_v0_base.svg`. It has
   its own empty `[workspace]` table so the root `cargo test --workspace` never builds it, and it

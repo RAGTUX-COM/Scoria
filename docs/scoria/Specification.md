@@ -2524,6 +2524,54 @@ no button. So a plain fence's editor affordance exists in Live Preview alone,
 and the `copy-code-button` the earlier run found inside CodeMirror belongs to
 an embed widget (the callout), not to a plain fence.
 
+#### The flair's language names, Obsidian 1.15.1
+
+The six rows above are not a sample of Prism's titles: a `bash` fence's flair
+reads `Shell`, where Prism's title is `Bash` (issue #109). Probed 2026-12-15
+against **Obsidian 1.15.1** (Electron 43.8.9), on a note of 206 fences opened
+from outside a vault by naming it on the command line: one ```` ```word ````
+fence per word, the words being every name and alias `scoria-highlight`
+resolves plus a list of common fence words. A console script scrolled the
+editor through and read each `span.code-block-flair`'s text against its line.
+All 206 are in `tools/obsidian-probe/results/2026-12-15-code-flair-names.json`.
+
+**85 words get a name** (`scoria::editor::FLAIR_NAMES` holds them all). Those that
+differ most from the word, or from Prism's title:
+
+| Fence word | Flair |
+| --- | --- |
+| `bash`, `sh`, `shell`, `zsh` | `Shell` |
+| `ini`, `properties` | `Properties files` |
+| `tsx` | `TypeScript-JSX` |
+| `jsx` | `JSX` |
+| `lisp` | `Common Lisp` |
+| `json`, `json5` | `JSON` |
+| `js`, `javascript`, `node`, `ecmascript` | `JavaScript` |
+| `cpp`, `c++` | `C++` |
+| `cs`, `csharp`, `c#` | `C#` |
+| `fsharp` | `F#` |
+| `protobuf` | `ProtoBuf` |
+| `plsql` | `PLSQL` |
+| `html`, `xhtml` | `HTML` |
+| `xml`, `rss` | `XML` |
+| `tex`, `latex` | `LaTeX` |
+| `jl`, `julia` | `Julia` |
+| `objc`, `objective-c` | `Objective-C` |
+| `dockerfile` | `Dockerfile` |
+
+`c#` gets a name although its block highlights as `language-none`, so the flair
+does not go through Prism's resolution.
+
+**121 words stay verbatim**, among them short forms whose long form is named:
+`py`, `rs`, `kt`, `kts`, `hs`, `md`, `golang`, `rkt`, `ps1`, `pwsh`, `bat`,
+`cmd`, `h`, `hpp`, `cc`, `cxx`, `docker`, `makefile`, `make`, `diff`, `patch`,
+`proto`, `vb`, `vbnet`, `text`, `txt`, `plaintext`, `console`, `markup`, `svg`,
+`regex`, `vim`, `zig`, `nix`, `matlab`, `solidity` and `graphql`.
+
+Not covered: case (every word was probed lowercase, and Scoria looks the word
+up lowercased, which the `YAML` row earlier on this page agrees with), and an
+info string of more than one word.
+
 **A transcluded note's code block does get a button** — `![[Embedded]]`
 rendered a `pre.language-js` holding the embedded file's code with
 `hasButton: true` — but the hover did not paint it at the position the probe

@@ -2524,6 +2524,18 @@ no button. So a plain fence's editor affordance exists in Live Preview alone,
 and the `copy-code-button` the earlier run found inside CodeMirror belongs to
 an embed widget (the callout), not to a plain fence.
 
+**Live Preview hides a fenced block's fence lines while no cursor is in the
+block.** The opening line draws as an empty line of the block's band carrying
+only the flair, and the closing line as an empty band line; whatever stands
+before the fence (a quote's bar, a list item's indent) keeps its rendering. A
+cursor or selection on any line of the block, fences included, shows both
+fences in full, info string and all. The info string does not matter: a fence
+with no language and one with a language Prism has no grammar for hide the
+same way. An unclosed block's last line is body text and keeps it. Reported
+against Scoria 0.8.1 in issue #109, where ```` ```bash ```` and its closing
+```` ``` ```` stayed on screen; not yet re-probed with a script
+(`scoria::editor::fence_on_line`, `scoria::preview::DisplayLine::hide_fence`).
+
 **A transcluded note's code block does get a button** — `![[Embedded]]`
 rendered a `pre.language-js` holding the embedded file's code with
 `hasButton: true` — but the hover did not paint it at the position the probe

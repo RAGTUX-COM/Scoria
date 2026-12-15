@@ -2518,15 +2518,7 @@ fallback**, and the affordance is Live Preview only:
 | ```` ```scoria-made-up ```` | `scoria-made-up` — verbatim |
 | ```` ``` ```` no info string | `""` — the span is still there, still `aria-label="Copy"` |
 
-Counted in the same leaf: Live Preview has 7 flairs and **no**
-`button.copy-code-button` in the editor DOM; source mode has **0 flairs** and
-no button. So a plain fence's editor affordance exists in Live Preview alone,
-and the `copy-code-button` the earlier run found inside CodeMirror belongs to
-an embed widget (the callout), not to a plain fence.
-
-#### The flair's language names, Obsidian 1.15.1
-
-The six rows above are not a sample of Prism's titles: a `bash` fence's flair
+**The names are Obsidian's own, not Prism's titles.** A `bash` fence's flair
 reads `Shell`, where Prism's title is `Bash` (issue #109). Probed 2026-12-15
 against **Obsidian 1.15.1** (Electron 43.8.9), on a note of 206 fences opened
 from outside a vault by naming it on the command line: one ```` ```word ````
@@ -2571,6 +2563,13 @@ does not go through Prism's resolution.
 Not covered: case (every word was probed lowercase, and Scoria looks the word
 up lowercased, which the `YAML` row earlier on this page agrees with), and an
 info string of more than one word.
+
+
+Counted in the same leaf: Live Preview has 7 flairs and **no**
+`button.copy-code-button` in the editor DOM; source mode has **0 flairs** and
+no button. So a plain fence's editor affordance exists in Live Preview alone,
+and the `copy-code-button` the earlier run found inside CodeMirror belongs to
+an embed widget (the callout), not to a plain fence.
 
 **A transcluded note's code block does get a button** — `![[Embedded]]`
 rendered a `pre.language-js` holding the embedded file's code with

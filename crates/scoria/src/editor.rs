@@ -6909,7 +6909,7 @@ fn language_display_name(info: &str) -> SharedString {
 /// name, sorted by word: read off a note of 206 fences, one per word, which
 /// covered every name and alias `scoria-highlight` resolves and a list of
 /// common fence words besides
-/// ([[Specification#The flair's language names, Obsidian 1.15.1]],
+/// ([[Specification#The 2026-10-25 pass: a real mouse, and the clipboard read back]],
 /// `tools/obsidian-probe/results/2026-12-15-code-flair-names.json`). It is
 /// not Prism's table: `bash` is `Shell`, `ini` is `Properties files`, and
 /// `py` has no name at all. A word the probe did not cover is shown

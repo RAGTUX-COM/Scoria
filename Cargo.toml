@@ -94,7 +94,7 @@ notify = "8"
 # Pure Rust PDF rasterizer for the PDF view and `![[x.pdf]]` embeds. The default
 # features embed the 14 standard fonts and the CMaps, so a PDF without its own
 # fonts renders the same on every machine without touching system fonts.
-hayro = "0.8"
+hayro = "0.10"
 # RaTeX: a KaTeX-compatible TeX math engine in pure Rust, for `$x$` and `$$x$$`.
 # The parser and layout crates hand back a display list in em units that the
 # app paints with gpui; `ratex-katex-fonts` embeds the KaTeX faces (SIL OFL)

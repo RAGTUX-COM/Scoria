@@ -8,39 +8,39 @@ use scoria_audio::session::Destination;
 use std::f64::consts::PI;
 
 fn decode(path: &std::path::Path) -> (u32, u32, Vec<f32>) {
-    use symphonia::core::audio::SampleBuffer;
-    use symphonia::core::codecs::{DecoderOptions, CODEC_TYPE_AAC};
-    use symphonia::core::formats::FormatOptions;
+    use symphonia::core::codecs::audio::well_known::CODEC_ID_AAC;
+    use symphonia::core::codecs::audio::AudioDecoderOptions;
+    use symphonia::core::formats::probe::Hint;
+    use symphonia::core::formats::{FormatOptions, TrackType};
     use symphonia::core::io::MediaSourceStream;
     use symphonia::core::meta::MetadataOptions;
-    use symphonia::core::probe::Hint;
     let file = std::fs::File::open(path).unwrap();
     let mss = MediaSourceStream::new(Box::new(file), Default::default());
     let mut hint = Hint::new();
     hint.with_extension("m4a");
-    let probed = symphonia::default::get_probe()
-        .format(
+    let mut format = symphonia::default::get_probe()
+        .probe(
             &hint,
             mss,
-            &FormatOptions::default(),
-            &MetadataOptions::default(),
+            FormatOptions::default(),
+            MetadataOptions::default(),
         )
         .expect("an MP4 symphonia reads");
-    let mut format = probed.format;
-    let track = format.default_track().unwrap().clone();
-    assert_eq!(track.codec_params.codec, CODEC_TYPE_AAC);
-    let rate = track.codec_params.sample_rate.unwrap();
+    let track = format.default_track(TrackType::Audio).unwrap().clone();
+    let params = track.codec_params.as_ref().and_then(|p| p.audio()).unwrap();
+    assert_eq!(params.codec, CODEC_ID_AAC);
+    let rate = params.sample_rate.unwrap();
     let mut channels = 0;
     let mut dec = symphonia::default::get_codecs()
-        .make(&track.codec_params, &DecoderOptions::default())
+        .make_audio_decoder(params, &AudioDecoderOptions::default())
         .unwrap();
     let mut out = Vec::new();
-    while let Ok(packet) = format.next_packet() {
+    let mut samples = Vec::new();
+    while let Ok(Some(packet)) = format.next_packet() {
         let buf = dec.decode(&packet).expect("every packet decodes");
-        channels = buf.spec().channels.count() as u32;
-        let mut sb = SampleBuffer::<f32>::new(buf.capacity() as u64, *buf.spec());
-        sb.copy_interleaved_ref(buf);
-        out.extend_from_slice(sb.samples());
+        channels = buf.spec().channels().count() as u32;
+        buf.copy_to_vec_interleaved::<f32>(&mut samples);
+        out.extend_from_slice(&samples);
     }
     (rate, channels, out)
 }

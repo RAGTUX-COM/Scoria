@@ -6893,22 +6893,114 @@ struct Flair {
     copy: String,
 }
 
-/// The display name a flair shows for an info string. The table behind it
-/// is Prism's, of which six names were read out of a running Obsidian;
-/// anything else is shown verbatim, which is what an unregistered
-/// `scoria-made-up` did.
+/// The display name a flair shows for an info string, looked up lowercased
+/// in [`FLAIR_NAMES`]; anything else is shown verbatim, which is what an
+/// unregistered `scoria-made-up` did, and so did `py`, `rs`, `kt` and `md`.
 fn language_display_name(info: &str) -> SharedString {
-    match info.trim().to_ascii_lowercase().as_str() {
-        "js" => "JavaScript".into(),
-        "ts" => "TypeScript".into(),
-        "python" => "Python".into(),
-        "rust" => "Rust".into(),
-        "c" => "C".into(),
-        "yaml" => "YAML".into(),
-        "" => SharedString::default(),
-        _ => SharedString::from(info.trim().to_string()),
+    let info = info.trim();
+    let key = info.to_ascii_lowercase();
+    match FLAIR_NAMES.binary_search_by_key(&key.as_str(), |(word, _)| word) {
+        Ok(ix) => FLAIR_NAMES[ix].1.into(),
+        Err(_) => SharedString::from(info.to_string()),
     }
 }
+
+/// Every fence word Obsidian 1.15.1's Live Preview flair names, with the
+/// name, sorted by word: read off a note of 206 fences, one per word, which
+/// covered every name and alias `scoria-highlight` resolves and a list of
+/// common fence words besides
+/// ([[Specification#The 2026-10-25 pass: a real mouse, and the clipboard read back]],
+/// `tools/obsidian-probe/results/2026-12-15-code-flair-names.json`). It is
+/// not Prism's table: `bash` is `Shell`, `ini` is `Properties files`, and
+/// `py` has no name at all. A word the probe did not cover is shown
+/// verbatim. Add a row only with the name a running Obsidian showed.
+const FLAIR_NAMES: &[(&str, &str)] = &[
+    ("bash", "Shell"),
+    ("c", "C"),
+    ("c#", "C#"),
+    ("c++", "C++"),
+    ("clojure", "Clojure"),
+    ("cmake", "CMake"),
+    ("coffee", "CoffeeScript"),
+    ("coffeescript", "CoffeeScript"),
+    ("cpp", "C++"),
+    ("crystal", "Crystal"),
+    ("cs", "C#"),
+    ("csharp", "C#"),
+    ("css", "CSS"),
+    ("cypher", "Cypher"),
+    ("d", "D"),
+    ("dart", "Dart"),
+    ("dockerfile", "Dockerfile"),
+    ("ecmascript", "JavaScript"),
+    ("elm", "Elm"),
+    ("erlang", "Erlang"),
+    ("fortran", "Fortran"),
+    ("fsharp", "F#"),
+    ("go", "Go"),
+    ("groovy", "Groovy"),
+    ("haskell", "Haskell"),
+    ("html", "HTML"),
+    ("ini", "Properties files"),
+    ("java", "Java"),
+    ("javascript", "JavaScript"),
+    ("jl", "Julia"),
+    ("js", "JavaScript"),
+    ("json", "JSON"),
+    ("json5", "JSON"),
+    ("jsx", "JSX"),
+    ("julia", "Julia"),
+    ("kotlin", "Kotlin"),
+    ("latex", "LaTeX"),
+    ("less", "LESS"),
+    ("lisp", "Common Lisp"),
+    ("lua", "Lua"),
+    ("markdown", "Markdown"),
+    ("mysql", "MySQL"),
+    ("nginx", "Nginx"),
+    ("node", "JavaScript"),
+    ("objc", "Objective-C"),
+    ("objective-c", "Objective-C"),
+    ("ocaml", "OCaml"),
+    ("octave", "Octave"),
+    ("pascal", "Pascal"),
+    ("perl", "Perl"),
+    ("php", "PHP"),
+    ("plsql", "PLSQL"),
+    ("powershell", "PowerShell"),
+    ("properties", "Properties files"),
+    ("protobuf", "ProtoBuf"),
+    ("python", "Python"),
+    ("r", "R"),
+    ("rb", "Ruby"),
+    ("rss", "XML"),
+    ("ruby", "Ruby"),
+    ("rust", "Rust"),
+    ("sass", "Sass"),
+    ("scala", "Scala"),
+    ("scheme", "Scheme"),
+    ("scss", "SCSS"),
+    ("sh", "Shell"),
+    ("shell", "Shell"),
+    ("sql", "SQL"),
+    ("sqlite", "SQLite"),
+    ("stylus", "Stylus"),
+    ("swift", "Swift"),
+    ("systemverilog", "SystemVerilog"),
+    ("tcl", "Tcl"),
+    ("tex", "LaTeX"),
+    ("toml", "TOML"),
+    ("ts", "TypeScript"),
+    ("tsx", "TypeScript-JSX"),
+    ("typescript", "TypeScript"),
+    ("verilog", "Verilog"),
+    ("vhdl", "VHDL"),
+    ("xhtml", "HTML"),
+    ("xml", "XML"),
+    ("yaml", "YAML"),
+    ("yml", "YAML"),
+    ("zsh", "Shell"),
+];
 
 /// Every fenced code block in `doc`, as the flair its opening line carries.
 /// Nested blocks count: a fence inside a blockquote or a list item has an
@@ -9751,9 +9843,9 @@ mod tests {
 
     #[test]
     fn a_flair_per_fence_with_obsidians_label() {
-        // The six display names that were read out of a running Obsidian,
-        // an unregistered info string kept verbatim, and a fence with none
-        // at all, whose flair is there with an empty label.
+        // Names read out of a running Obsidian, an unregistered info
+        // string kept verbatim, and a fence with none at all, whose flair
+        // is there with an empty label.
         let src = "```js\nconst CASE_LANG = 1;\n```\n\n```scoria-made-up\nunregistered info\n```\n\n```\nno info string\n```\n";
         assert_eq!(
             flairs(src),
@@ -9770,8 +9862,47 @@ mod tests {
             ("c", "C"),
             ("yaml", "YAML"),
             ("YAML", "YAML"),
+            // Issue #109's `bash` block, and the names that are not Prism's.
+            ("bash", "Shell"),
+            ("sh", "Shell"),
+            ("zsh", "Shell"),
+            ("ini", "Properties files"),
+            ("tsx", "TypeScript-JSX"),
+            ("lisp", "Common Lisp"),
+            ("json5", "JSON"),
+            ("c#", "C#"),
+            ("C++", "C++"),
+            // Short forms Obsidian leaves verbatim, case kept.
+            ("py", "py"),
+            ("rs", "rs"),
+            ("Kt", "Kt"),
+            ("dockerFile", "Dockerfile"),
+            ("docker", "docker"),
         ] {
             assert_eq!(language_display_name(info), want, "{info}");
+        }
+    }
+
+    #[test]
+    fn the_flair_names_are_sorted_lowercase_and_match_the_probe() {
+        assert!(FLAIR_NAMES.windows(2).all(|w| w[0].0 < w[1].0));
+        assert!(FLAIR_NAMES
+            .iter()
+            .all(|(w, _)| *w == w.to_ascii_lowercase()));
+        // Every row is in the recorded probe, and every named word in the
+        // probe is a row.
+        let probe: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../tools/obsidian-probe/results/2026-12-15-code-flair-names.json"
+        ))
+        .expect("the probe parses");
+        let flairs = probe["flairs"].as_object().expect("a word map");
+        let named: Vec<(&str, &str)> = flairs
+            .iter()
+            .filter_map(|(w, n)| n.as_str().filter(|n| n != w).map(|n| (w.as_str(), n)))
+            .collect();
+        assert_eq!(named.len(), FLAIR_NAMES.len());
+        for (word, name) in named {
+            assert_eq!(language_display_name(word), name, "{word}");
         }
     }
 

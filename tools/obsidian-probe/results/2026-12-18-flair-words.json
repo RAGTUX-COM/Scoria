@@ -1,0 +1,42 @@
+{
+ "flairWords": {
+  "fixtures": {
+   "startedAt": "2026-12-18T13:17:00.589Z",
+   "steps": {}
+  },
+  "run": {
+   "startedAt": "2026-12-18T13:17:01.493Z",
+   "steps": {
+    "flairs": {
+     "ok": true,
+     "flairs": {
+      "sh-session": "sh-session",
+      "shellsession": "shellsession",
+      "shell-session": "shell-session",
+      "YAML": "YAML",
+      "Yaml": "YAML",
+      "JS": "JavaScript",
+      "Js": "JavaScript",
+      "JavaScript": "JavaScript",
+      "Python": "Python",
+      "PYTHON": "Python",
+      "JSON": "JSON",
+      "dockerFile": "Dockerfile",
+      "DOCKERFILE": "Dockerfile",
+      "Bash": "Shell",
+      "BASH": "Shell",
+      "Kt": "Kt",
+      "KT": "KT",
+      "C++": "C++",
+      "CPP": "C++",
+      "Cpp": "C++",
+      "C#": "C#",
+      "CSharp": "C#"
+     },
+     "count": 22,
+     "expected": 22
+    }
+   }
+  }
+ }
+}

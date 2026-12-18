@@ -6907,7 +6907,8 @@ fn language_display_name(info: &str) -> SharedString {
 
 /// Every fence word Obsidian 1.15.1's Live Preview flair names, with the
 /// name, sorted by word: read off a note of 206 fences, one per word, which
-/// covered every name and alias `scoria-highlight` resolves and a list of
+/// covered the names and aliases `scoria-highlight` resolves (but for
+/// `sh-session` and `shellsession`, verbatim in a later run) and a list of
 /// common fence words besides
 /// ([[Specification#The 2026-10-25 pass: a real mouse, and the clipboard read back]],
 /// `tools/obsidian-probe/results/2026-12-15-code-flair-names.json`). It is
@@ -9841,6 +9842,26 @@ mod tests {
             .collect()
     }
 
+    /// The 2026-12-18 run: the two `shell-session` aliases the first run
+    /// missed, and the words in mixed case. Every row is what Obsidian showed.
+    #[test]
+    fn the_second_probe_run_is_what_the_flair_shows() {
+        let probe: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../tools/obsidian-probe/results/2026-12-18-flair-words.json"
+        ))
+        .expect("the probe parses");
+        let step = &probe["flairWords"]["run"]["steps"]["flairs"];
+        let flairs = step["flairs"].as_object().expect("a word map");
+        assert_eq!(flairs.len(), step["expected"].as_u64().unwrap() as usize);
+        for (word, name) in flairs {
+            assert_eq!(
+                language_display_name(word),
+                name.as_str().unwrap(),
+                "{word}"
+            );
+        }
+    }
+
     #[test]
     fn a_flair_per_fence_with_obsidians_label() {
         // Names read out of a running Obsidian, an unregistered info
@@ -9861,6 +9882,8 @@ mod tests {
             ("rust", "Rust"),
             ("c", "C"),
             ("yaml", "YAML"),
+            // Looked up lowercased (`YAML` and `Yaml` are `YAML`), shown verbatim
+            // when there is no name (`Kt` stays `Kt`): observed 2026-12-18.
             ("YAML", "YAML"),
             // Issue #109's `bash` block, and the names that are not Prism's.
             ("bash", "Shell"),

@@ -185,6 +185,11 @@ impl DisplayLine {
     /// (the opening one carrying only the flair). What comes before `from`
     /// -- a quote's marker, a list item's indent -- keeps its rendering; a
     /// substitution `from` falls inside is hidden whole.
+    ///
+    /// A click on the hidden line lands at its end after a quote's marker (a
+    /// zero-width substitution), but before the fence after a list item's
+    /// indent, which is a copied piece `to_source` prefers; either way it is
+    /// on a line of the block, so the block opens.
     pub fn hide_fence(mut self, from: usize, source_len: usize) -> DisplayLine {
         let cut = self
             .pieces
@@ -195,8 +200,7 @@ impl DisplayLine {
                 }
                 _ => None,
             })
-            .unwrap_or(from)
-            .min(source_len);
+            .unwrap_or(from);
         let mut end = 0;
         self.pieces.retain_mut(|p| match p {
             Piece::Copy {

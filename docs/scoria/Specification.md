@@ -2578,7 +2578,11 @@ before the fence (a quote's bar, a list item's indent) keeps its rendering. A
 cursor or selection on any line of the block, fences included, shows both
 fences in full, info string and all. The info string does not matter: a fence
 with no language and one with a language Prism has no grammar for hide the
-same way. An unclosed block's last line is body text and keeps it. Reported
+same way. An unclosed block's last line is body text and keeps it, whatever it ends in: a
+trailing run of backticks after text, or a run indented four columns past
+the container, closes nothing. An unclosed block runs to the end of the note,
+so a caret on the blank line a new Enter opens, or on any blank line after the
+body, is in the block and shows its opening fence. Reported
 against Scoria 0.8.1 in issue #109, where ```` ```bash ```` and its closing
 ```` ``` ```` stayed on screen; not yet re-probed with a script
 (`scoria::editor::fence_on_line`, `scoria::preview::DisplayLine::hide_fence`).

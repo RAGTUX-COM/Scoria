@@ -13029,7 +13029,14 @@ impl Workspace {
                 graph: self.mode == ViewMode::Graph,
             },
             Some(backlinks) if self.current.as_deref() == Some(path.as_str()) => {
-                file_menu::Target::Note { path, backlinks }
+                file_menu::Target::Note {
+                    path,
+                    backlinks,
+                    presentation: self
+                        .state
+                        .as_ref()
+                        .is_some_and(|state| state.core_plugin_enabled("slides")),
+                }
             }
             _ => file_menu::Target::View(path),
         };

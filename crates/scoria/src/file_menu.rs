@@ -383,7 +383,14 @@ pub enum Target {
     /// the block (`tools/obsidian-probe/results/2026-11-09-panes-workspaces-headings.json`,
     /// `bl` `moreMenu`). Its two view-mode rows are left out, as the tab
     /// header's are.
-    Note { path: String, backlinks: bool },
+    ///
+    /// With the Slides core plugin on (`presentation`), the view section
+    /// also holds **Start presentation**, which presents this note.
+    Note {
+        path: String,
+        backlinks: bool,
+        presentation: bool,
+    },
     /// A right click on a Search pane result: a file row (`file_row`) or
     /// one of its match rows, both standing for the file
     /// (`tools/obsidian-probe/results/2026-11-16-bases-cells-search-menu.json`,
@@ -915,7 +922,11 @@ pub fn items(target: &Target) -> Vec<Item> {
             ..
         } => tab_items(path, *ix, *tabs, *pinned, *active, *backlinks, *linked),
         Target::SideTab { .. } => vec![item("Close", "x", S::Close, P::CloseTab)],
-        Target::Note { path, backlinks } => note_items(path, *backlinks),
+        Target::Note {
+            path,
+            backlinks,
+            presentation,
+        } => note_items(path, *backlinks, *presentation),
         Target::Leaf { graph } => {
             let mut rows = vec![
                 item("Split right", "separator-vertical", S::Open, P::SplitRight),
@@ -984,14 +995,26 @@ pub fn items(target: &Target) -> Vec<Item> {
 /// with..., and Find... and Replace... before Copy path. Left out for want
 /// of anything behind them or of an observed string: the two view-mode
 /// rows (their labels in Source mode were not captured), **Publish current
-/// file** (Publish is a paid service), **Start presentation** (no
-/// `lucide-monitor` cut yet) and **Open version history**.
-fn note_items(path: &str, backlinks: bool) -> Vec<Item> {
+/// file** (Publish is a paid service) and **Open version history**.
+fn note_items(path: &str, backlinks: bool, presentation: bool) -> Vec<Item> {
     use Pick as P;
     use Section as S;
     let mut out = vec![backlinks_row(backlinks)];
     for row in items(&Target::View(path.to_string())) {
         let after_merge = row.pick == P::MergeWith;
+        if presentation
+            && row.pick == P::OpenLinkedView
+            && path.to_ascii_lowercase().ends_with(".md")
+        {
+            // The slides plugin's row, before Open linked view in `view`;
+            // `slides:start` presents the active note, which is this one.
+            out.push(item(
+                "Start presentation",
+                "monitor",
+                S::View,
+                P::Command("slides:start"),
+            ));
+        }
         if row.pick == P::CopyPath {
             out.push(item("Find...", "file-search", S::Find, P::Find));
             out.push(item("Replace...", "file-search", S::Find, P::Replace));
@@ -1292,7 +1315,7 @@ fn item(label: &'static str, icon: &'static str, section: Section, pick: Pick) -
 /// on 1.15.1, `search-copy-path.mjs` `s05`). Three rows are left out for want of
 /// a command: **Edit link** and **Edit tag** (no inline rename of a link or
 /// a tag) and
-/// **Start presentation** (no presentation mode). Dropping the only row of a section drops its
+/// **Start presentation** (it presents the active note, not the link's target). Dropping the only row of a section drops its
 /// separator with it, which is why the pair the capture has between Start
 /// presentation and the system rows is one separator here.
 fn editor_items(click: &EditorClick) -> Vec<Item> {
@@ -2312,6 +2335,7 @@ mod tests {
             Target::Note {
                 path: "search/One.md".into(),
                 backlinks: false,
+                presentation: false,
             },
             tab,
             link,
@@ -2532,6 +2556,7 @@ mod tests {
         let target = Target::Note {
             path: "Target.md".into(),
             backlinks: false,
+            presentation: false,
         };
         let shown = drawn(&target);
         assert_eq!(
@@ -2543,6 +2568,7 @@ mod tests {
         let checked = Target::Note {
             path: "Target.md".into(),
             backlinks: true,
+            presentation: false,
         };
         assert!(items(&checked)[0].checked);
     }
@@ -2555,6 +2581,7 @@ mod tests {
         let target = Target::Note {
             path: "Notes/Target.md".into(),
             backlinks: false,
+            presentation: false,
         };
         assert_eq!(
             drawn(&target),
@@ -2587,6 +2614,32 @@ mod tests {
                 "Delete file",
             ]
         );
+        // With the Slides plugin on, Start presentation joins Open linked
+        // view in the `view` section (no separator between them), and runs
+        // the plugin's command, which presents this note.
+        let slides = Target::Note {
+            path: "Notes/Target.md".into(),
+            backlinks: false,
+            presentation: true,
+        };
+        let shown = drawn(&slides);
+        let at = shown
+            .iter()
+            .position(|l| l == "Start presentation")
+            .unwrap();
+        assert_eq!(shown[at + 1], "Open linked view");
+        assert_eq!(shown[at - 1], "---");
+        let start = items(&slides)
+            .into_iter()
+            .find(|r| r.label == "Start presentation")
+            .unwrap();
+        assert_eq!(
+            (start.icon, start.pick),
+            ("monitor", Pick::Command("slides:start"))
+        );
+        // None on a canvas, whose menu is the base's.
+        assert!(!drawn(&Target::View("Board.canvas".into()))
+            .contains(&"Start presentation".to_string()));
         let rows = items(&target);
         let pick = |label: &str| rows.iter().find(|r| r.label == label).unwrap().pick;
         assert_eq!(pick("Add file property"), Pick::AddFileProperty);

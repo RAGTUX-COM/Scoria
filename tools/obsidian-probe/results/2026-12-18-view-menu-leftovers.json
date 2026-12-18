@@ -1,0 +1,1199 @@
+{
+ "vaultPath": "C:\\Users\\Pawel\\AppData\\Local\\Temp\\scoria-probe-vault-c9bd4196",
+ "version": "1.15.1",
+ "s01": {
+  "live": {
+   "mode": {
+    "file": "Alpha.md",
+    "mode": "source",
+    "source": false
+   },
+   "moreMenu": [
+    [
+     {
+      "title": "Backlinks in document",
+      "section": "pane",
+      "icon": "svg-icon links-coming-in",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Reading view",
+      "section": "pane",
+      "icon": "svg-icon lucide-book-open",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Source mode",
+      "section": "pane",
+      "icon": "svg-icon lucide-code-2",
+      "disabled": false,
+      "checked": false
+     },
+     "---",
+     {
+      "title": "Split right",
+      "section": "open",
+      "icon": "svg-icon lucide-separator-vertical",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Split down",
+      "section": "open",
+      "icon": "svg-icon lucide-separator-horizontal",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Open in new window",
+      "section": "open",
+      "icon": "svg-icon lucide-picture-in-picture-2",
+      "disabled": false,
+      "checked": false
+     },
+     "---",
+     {
+      "title": "Rename...",
+      "section": "action",
+      "icon": "svg-icon lucide-edit-3",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Move file to...",
+      "section": "action",
+      "icon": "svg-icon lucide-folder-tree",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Bookmark...",
+      "section": "action",
+      "icon": "svg-icon lucide-bookmark",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Merge entire file with...",
+      "section": "action",
+      "icon": "svg-icon lucide-git-merge",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Add file property",
+      "section": "action",
+      "icon": "svg-icon lucide-plus-circle",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Export to PDF...",
+      "section": "action",
+      "icon": "svg-icon lucide-file-down",
+      "disabled": false,
+      "checked": false
+     },
+     "---",
+     {
+      "title": "Find...",
+      "section": "find",
+      "icon": "svg-icon lucide-file-search",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Replace...",
+      "section": "find",
+      "icon": "svg-icon lucide-file-search",
+      "disabled": false,
+      "checked": false
+     },
+     "---",
+     {
+      "title": "Copy path",
+      "section": null,
+      "icon": "svg-icon lucide-clipboard",
+      "disabled": false,
+      "checked": false
+     },
+     "---",
+     {
+      "title": "Open version history",
+      "section": "view",
+      "icon": "svg-icon lucide-history",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Open linked view",
+      "section": null,
+      "icon": "svg-icon lucide-link",
+      "disabled": false,
+      "checked": false
+     },
+     "---",
+     {
+      "title": "Open in default app",
+      "section": "system",
+      "icon": "svg-icon lucide-arrow-up-right",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Show in system explorer",
+      "section": "system",
+      "icon": "svg-icon lucide-arrow-up-right",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Reveal file in navigation",
+      "section": "system",
+      "icon": "svg-icon lucide-folder-open",
+      "disabled": false,
+      "checked": false
+     },
+     "---",
+     "---",
+     {
+      "title": "Delete file",
+      "section": "danger",
+      "icon": "svg-icon lucide-trash-2",
+      "disabled": false,
+      "checked": false
+     }
+    ]
+   ],
+   "tabMenu": [
+    [
+     {
+      "title": "Close",
+      "section": "close",
+      "icon": "svg-icon lucide-x",
+      "disabled": false,
+      "checked": false
+     }
+    ]
+   ]
+  },
+  "source": {
+   "mode": {
+    "file": "Alpha.md",
+    "mode": "source",
+    "source": true
+   },
+   "moreMenu": [
+    [
+     {
+      "title": "Backlinks in document",
+      "section": "pane",
+      "icon": "svg-icon links-coming-in",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Reading view",
+      "section": "pane",
+      "icon": "svg-icon lucide-book-open",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Source mode",
+      "section": "pane",
+      "icon": "svg-icon lucide-code-2",
+      "disabled": false,
+      "checked": true
+     },
+     "---",
+     {
+      "title": "Split right",
+      "section": "open",
+      "icon": "svg-icon lucide-separator-vertical",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Split down",
+      "section": "open",
+      "icon": "svg-icon lucide-separator-horizontal",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Open in new window",
+      "section": "open",
+      "icon": "svg-icon lucide-picture-in-picture-2",
+      "disabled": false,
+      "checked": false
+     },
+     "---",
+     {
+      "title": "Rename...",
+      "section": "action",
+      "icon": "svg-icon lucide-edit-3",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Move file to...",
+      "section": "action",
+      "icon": "svg-icon lucide-folder-tree",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Bookmark...",
+      "section": "action",
+      "icon": "svg-icon lucide-bookmark",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Merge entire file with...",
+      "section": "action",
+      "icon": "svg-icon lucide-git-merge",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Add file property",
+      "section": "action",
+      "icon": "svg-icon lucide-plus-circle",
+      "disabled": true,
+      "checked": false
+     },
+     {
+      "title": "Export to PDF...",
+      "section": "action",
+      "icon": "svg-icon lucide-file-down",
+      "disabled": false,
+      "checked": false
+     },
+     "---",
+     {
+      "title": "Find...",
+      "section": "find",
+      "icon": "svg-icon lucide-file-search",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Replace...",
+      "section": "find",
+      "icon": "svg-icon lucide-file-search",
+      "disabled": false,
+      "checked": false
+     },
+     "---",
+     {
+      "title": "Copy path",
+      "section": null,
+      "icon": "svg-icon lucide-clipboard",
+      "disabled": false,
+      "checked": false
+     },
+     "---",
+     {
+      "title": "Open version history",
+      "section": "view",
+      "icon": "svg-icon lucide-history",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Open linked view",
+      "section": null,
+      "icon": "svg-icon lucide-link",
+      "disabled": false,
+      "checked": false
+     },
+     "---",
+     {
+      "title": "Open in default app",
+      "section": "system",
+      "icon": "svg-icon lucide-arrow-up-right",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Show in system explorer",
+      "section": "system",
+      "icon": "svg-icon lucide-arrow-up-right",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Reveal file in navigation",
+      "section": "system",
+      "icon": "svg-icon lucide-folder-open",
+      "disabled": false,
+      "checked": false
+     },
+     "---",
+     "---",
+     {
+      "title": "Delete file",
+      "section": "danger",
+      "icon": "svg-icon lucide-trash-2",
+      "disabled": false,
+      "checked": false
+     }
+    ]
+   ],
+   "tabMenu": [
+    [
+     {
+      "title": "Close",
+      "section": "close",
+      "icon": "svg-icon lucide-x",
+      "disabled": false,
+      "checked": false
+     }
+    ]
+   ]
+  },
+  "reading": {
+   "mode": {
+    "file": "Alpha.md",
+    "mode": "preview",
+    "source": false
+   },
+   "moreMenu": [
+    [
+     {
+      "title": "Backlinks in document",
+      "section": "pane",
+      "icon": "svg-icon links-coming-in",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Reading view",
+      "section": "pane",
+      "icon": "svg-icon lucide-book-open",
+      "disabled": false,
+      "checked": true
+     },
+     "---",
+     {
+      "title": "Split right",
+      "section": "open",
+      "icon": "svg-icon lucide-separator-vertical",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Split down",
+      "section": "open",
+      "icon": "svg-icon lucide-separator-horizontal",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Open in new window",
+      "section": "open",
+      "icon": "svg-icon lucide-picture-in-picture-2",
+      "disabled": false,
+      "checked": false
+     },
+     "---",
+     {
+      "title": "Rename...",
+      "section": "action",
+      "icon": "svg-icon lucide-edit-3",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Move file to...",
+      "section": "action",
+      "icon": "svg-icon lucide-folder-tree",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Bookmark...",
+      "section": "action",
+      "icon": "svg-icon lucide-bookmark",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Merge entire file with...",
+      "section": "action",
+      "icon": "svg-icon lucide-git-merge",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Add file property",
+      "section": "action",
+      "icon": "svg-icon lucide-plus-circle",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Export to PDF...",
+      "section": "action",
+      "icon": "svg-icon lucide-file-down",
+      "disabled": false,
+      "checked": false
+     },
+     "---",
+     {
+      "title": "Find...",
+      "section": "find",
+      "icon": "svg-icon lucide-file-search",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Replace...",
+      "section": "find",
+      "icon": "svg-icon lucide-file-search",
+      "disabled": true,
+      "checked": false
+     },
+     "---",
+     {
+      "title": "Copy path",
+      "section": null,
+      "icon": "svg-icon lucide-clipboard",
+      "disabled": false,
+      "checked": false
+     },
+     "---",
+     {
+      "title": "Open version history",
+      "section": "view",
+      "icon": "svg-icon lucide-history",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Open linked view",
+      "section": null,
+      "icon": "svg-icon lucide-link",
+      "disabled": false,
+      "checked": false
+     },
+     "---",
+     {
+      "title": "Open in default app",
+      "section": "system",
+      "icon": "svg-icon lucide-arrow-up-right",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Show in system explorer",
+      "section": "system",
+      "icon": "svg-icon lucide-arrow-up-right",
+      "disabled": false,
+      "checked": false
+     },
+     {
+      "title": "Reveal file in navigation",
+      "section": "system",
+      "icon": "svg-icon lucide-folder-open",
+      "disabled": false,
+      "checked": false
+     },
+     "---",
+     "---",
+     {
+      "title": "Delete file",
+      "section": "danger",
+      "icon": "svg-icon lucide-trash-2",
+      "disabled": false,
+      "checked": false
+     }
+    ]
+   ],
+   "tabMenu": [
+    [
+     {
+      "title": "Close",
+      "section": "close",
+      "icon": "svg-icon lucide-x",
+      "disabled": false,
+      "checked": false
+     }
+    ]
+   ]
+  }
+ },
+ "s02": {
+  "rows0": [
+   {
+    "cls": "setting-item",
+    "name": "Open quick switcher",
+    "drag": true,
+    "icons": [
+     "Delete",
+     "Drag to rearrange"
+    ]
+   },
+   {
+    "cls": "setting-item",
+    "name": "Open graph view",
+    "drag": true,
+    "icons": [
+     "Delete",
+     "Drag to rearrange"
+    ]
+   },
+   {
+    "cls": "setting-item",
+    "name": "Create new canvas",
+    "drag": true,
+    "icons": [
+     "Delete",
+     "Drag to rearrange"
+    ]
+   },
+   {
+    "cls": "setting-item",
+    "name": "Open today's daily note",
+    "drag": true,
+    "icons": [
+     "Delete",
+     "Drag to rearrange"
+    ]
+   },
+   {
+    "cls": "setting-item",
+    "name": "Insert template",
+    "drag": true,
+    "icons": [
+     "Delete",
+     "Drag to rearrange"
+    ]
+   },
+   {
+    "cls": "setting-item",
+    "name": "Open command palette",
+    "drag": true,
+    "icons": [
+     "Delete",
+     "Drag to rearrange"
+    ]
+   },
+   {
+    "cls": "setting-item",
+    "name": "Create new base",
+    "drag": true,
+    "icons": [
+     "Delete",
+     "Drag to rearrange"
+    ]
+   }
+  ],
+  "ribbon0": [
+   "Open quick switcher",
+   "Open graph view",
+   "Create new canvas",
+   "Open today's daily note",
+   "Insert template",
+   "Open command palette",
+   "Create new base"
+  ],
+  "handles": [
+   {
+    "cx": 842,
+    "cy": 98,
+    "w": 24,
+    "cls": "clickable-icon extra-setting-button mod-drag-handle"
+   },
+   {
+    "cx": 842,
+    "cy": 138,
+    "w": 24,
+    "cls": "clickable-icon extra-setting-button mod-drag-handle"
+   },
+   {
+    "cx": 842,
+    "cy": 178,
+    "w": 24,
+    "cls": "clickable-icon extra-setting-button mod-drag-handle"
+   },
+   {
+    "cx": 842,
+    "cy": 218,
+    "w": 24,
+    "cls": "clickable-icon extra-setting-button mod-drag-handle"
+   },
+   {
+    "cx": 842,
+    "cy": 258,
+    "w": 24,
+    "cls": "clickable-icon extra-setting-button mod-drag-handle"
+   },
+   {
+    "cx": 842,
+    "cy": 298,
+    "w": 24,
+    "cls": "clickable-icon extra-setting-button mod-drag-handle"
+   },
+   {
+    "cx": 842,
+    "cy": 338,
+    "w": 24,
+    "cls": "clickable-icon extra-setting-button mod-drag-handle"
+   }
+  ],
+  "drag": {
+   "started": false,
+   "error": "Input.dragIntercepted event timeout"
+  },
+  "afterDrag": {
+   "files": {},
+   "rows": [
+    {
+     "cls": "setting-item",
+     "name": "Open quick switcher",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Open graph view",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Create new canvas",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Open today's daily note",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Insert template",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Open command palette",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Create new base",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    }
+   ],
+   "ribbon": [
+    "Open quick switcher",
+    "Open graph view",
+    "Create new canvas",
+    "Open today's daily note",
+    "Insert template",
+    "Open command palette",
+    "Create new base"
+   ]
+  },
+  "afterPointerDrag": {
+   "files": {},
+   "rows": [
+    {
+     "cls": "setting-item",
+     "name": "Open quick switcher",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Open graph view",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Create new canvas",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Open today's daily note",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Insert template",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Open command palette",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Create new base",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    }
+   ],
+   "ribbon": [
+    "Open quick switcher",
+    "Open graph view",
+    "Create new canvas",
+    "Open today's daily note",
+    "Insert template",
+    "Open command palette",
+    "Create new base"
+   ]
+  },
+  "deleted": "Open quick switcher",
+  "afterDelete": {
+   "files": {
+    "vault:workspace.json": {
+     "before": "{\n  \"main\": {\n    \"id\": \"a7aed401315b1053\",\n    \"type\": \"split\",\n    \"children\": [\n      {\n        \"id\": \"50c09e6608539428\",\n        \"type\": \"tabs\",\n        \"children\": [\n          {\n            \"id\": \"34e85c2150007b6c\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"empty\",\n              \"state\": {},\n              \"icon\": \"lucide-file\",\n              \"title\": \"New tab\"\n            }\n          }\n        ]\n      }\n    ],\n    \"direction\": \"vertical\"\n  },\n  \"left\": {\n    \"id\": \"b665c9bcd997db45\",\n    \"type\": \"split\",\n    \"children\": [\n      {\n        \"id\": \"3ebd9b725d48f077\",\n        \"type\": \"tabs\",\n        \"children\": [\n          {\n            \"id\": \"522af4677980fb55\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"file-explorer\",\n              \"state\": {\n                \"sortOrder\": \"alphabetical\",\n                \"autoReveal\": false,\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-folder-closed\",\n              \"title\": \"Files\"\n            }\n          },\n          {\n            \"id\": \"f2d02fea445d43b7\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"search\",\n              \"state\": {\n                \"query\": \"\",\n                \"matchingCase\": false,\n                \"explainSearch\": false,\n                \"collapseAll\": false,\n                \"extraContext\": false,\n                \"sortOrder\": \"alphabetical\"\n              },\n              \"icon\": \"lucide-search\",\n              \"title\": \"Search\"\n            }\n          },\n          {\n            \"id\": \"762f23bd63a49a15\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"bookmarks\",\n              \"state\": {\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-bookmark\",\n              \"title\": \"Bookmarks\"\n            }\n          }\n        ]\n      }\n    ],\n    \"direction\": \"horizontal\",\n    \"width\": 300\n  },\n  \"right\": {\n    \"id\": \"a91c252c75b4f636\",\n    \"type\": \"split\",\n    \"children\": [\n      {\n        \"id\": \"8e02b9836ea7d9db\",\n        \"type\": \"tabs\",\n        \"children\": [\n          {\n            \"id\": \"092457a00c35ebe3\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"backlink\",\n              \"state\": {\n                \"collapseAll\": false,\n                \"extraContext\": false,\n                \"sortOrder\": \"alphabetical\",\n                \"showSearch\": false,\n                \"searchQuery\": \"\",\n                \"backlinkCollapsed\": false,\n                \"unlinkedCollapsed\": true\n              },\n              \"icon\": \"links-coming-in\",\n              \"title\": \"Backlinks\"\n            }\n          },\n          {\n            \"id\": \"71f101b6eb69184d\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"outgoing-link\",\n              \"state\": {\n                \"linksCollapsed\": false,\n                \"unlinkedCollapsed\": true\n              },\n              \"icon\": \"links-going-out\",\n              \"title\": \"Outgoing links\"\n            }\n          },\n          {\n            \"id\": \"32f946a183813cda\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"tag\",\n              \"state\": {\n                \"sortOrder\": \"frequency\",\n                \"useHierarchy\": true,\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-tags\",\n              \"title\": \"Tags\"\n            }\n          },\n          {\n            \"id\": \"18882e4821ca0864\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"all-properties\",\n              \"state\": {\n                \"sortOrder\": \"frequency\",\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-archive\",\n              \"title\": \"All properties\"\n            }\n          },\n          {\n            \"id\": \"1217bcaf080e2f8d\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"outline\",\n              \"state\": {\n                \"followCursor\": false,\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-list\",\n              \"title\": \"Outline\"\n            }\n          }\n        ]\n      }\n    ],\n    \"direction\": \"horizontal\",\n    \"width\": 300,\n    \"collapsed\": true\n  },\n  \"left-ribbon\": {\n    \"hiddenItems\": {\n      \"switcher:Open quick switcher\": false,\n      \"graph:Open graph view\": false,\n      \"canvas:Create new canvas\": false,\n      \"daily-notes:Open today's daily note\": false,\n      \"templates:Insert template\": false,\n      \"command-palette:Open command palette\": false,\n      \"bases:Create new base\": false\n    }\n  },\n  \"active\": \"34e85c2150007b6c\",\n  \"lastOpenFiles\": []\n}",
+     "after": "{\n  \"main\": {\n    \"id\": \"a7aed401315b1053\",\n    \"type\": \"split\",\n    \"children\": [\n      {\n        \"id\": \"50c09e6608539428\",\n        \"type\": \"tabs\",\n        \"children\": [\n          {\n            \"id\": \"34e85c2150007b6c\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"empty\",\n              \"state\": {},\n              \"icon\": \"lucide-file\",\n              \"title\": \"New tab\"\n            }\n          }\n        ]\n      }\n    ],\n    \"direction\": \"vertical\"\n  },\n  \"left\": {\n    \"id\": \"b665c9bcd997db45\",\n    \"type\": \"split\",\n    \"children\": [\n      {\n        \"id\": \"3ebd9b725d48f077\",\n        \"type\": \"tabs\",\n        \"children\": [\n          {\n            \"id\": \"522af4677980fb55\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"file-explorer\",\n              \"state\": {\n                \"sortOrder\": \"alphabetical\",\n                \"autoReveal\": false,\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-folder-closed\",\n              \"title\": \"Files\"\n            }\n          },\n          {\n            \"id\": \"f2d02fea445d43b7\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"search\",\n              \"state\": {\n                \"query\": \"\",\n                \"matchingCase\": false,\n                \"explainSearch\": false,\n                \"collapseAll\": false,\n                \"extraContext\": false,\n                \"sortOrder\": \"alphabetical\"\n              },\n              \"icon\": \"lucide-search\",\n              \"title\": \"Search\"\n            }\n          },\n          {\n            \"id\": \"762f23bd63a49a15\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"bookmarks\",\n              \"state\": {\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-bookmark\",\n              \"title\": \"Bookmarks\"\n            }\n          }\n        ]\n      }\n    ],\n    \"direction\": \"horizontal\",\n    \"width\": 300\n  },\n  \"right\": {\n    \"id\": \"a91c252c75b4f636\",\n    \"type\": \"split\",\n    \"children\": [\n      {\n        \"id\": \"8e02b9836ea7d9db\",\n        \"type\": \"tabs\",\n        \"children\": [\n          {\n            \"id\": \"092457a00c35ebe3\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"backlink\",\n              \"state\": {\n                \"collapseAll\": false,\n                \"extraContext\": false,\n                \"sortOrder\": \"alphabetical\",\n                \"showSearch\": false,\n                \"searchQuery\": \"\",\n                \"backlinkCollapsed\": false,\n                \"unlinkedCollapsed\": true\n              },\n              \"icon\": \"links-coming-in\",\n              \"title\": \"Backlinks\"\n            }\n          },\n          {\n            \"id\": \"71f101b6eb69184d\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"outgoing-link\",\n              \"state\": {\n                \"linksCollapsed\": false,\n                \"unlinkedCollapsed\": true\n              },\n              \"icon\": \"links-going-out\",\n              \"title\": \"Outgoing links\"\n            }\n          },\n          {\n            \"id\": \"32f946a183813cda\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"tag\",\n              \"state\": {\n                \"sortOrder\": \"frequency\",\n                \"useHierarchy\": true,\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-tags\",\n              \"title\": \"Tags\"\n            }\n          },\n          {\n            \"id\": \"18882e4821ca0864\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"all-properties\",\n              \"state\": {\n                \"sortOrder\": \"frequency\",\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-archive\",\n              \"title\": \"All properties\"\n            }\n          },\n          {\n            \"id\": \"1217bcaf080e2f8d\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"outline\",\n              \"state\": {\n                \"followCursor\": false,\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-list\",\n              \"title\": \"Outline\"\n            }\n          }\n        ]\n      }\n    ],\n    \"direction\": \"horizontal\",\n    \"width\": 300,\n    \"collapsed\": true\n  },\n  \"left-ribbon\": {\n    \"hiddenItems\": {\n      \"switcher:Open quick switcher\": true,\n      \"graph:Open graph view\": false,\n      \"canvas:Create new canvas\": false,\n      \"daily-notes:Open today's daily note\": false,\n      \"templates:Insert template\": false,\n      \"command-palette:Open command palette\": false,\n      \"bases:Create new base\": false\n    }\n  },\n  \"active\": \"34e85c2150007b6c\",\n  \"lastOpenFiles\": []\n}"
+    }
+   },
+   "rows": [
+    {
+     "cls": "setting-item",
+     "name": "Open graph view",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Create new canvas",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Open today's daily note",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Insert template",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Open command palette",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Create new base",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    },
+    {
+     "cls": "setting-item setting-item-heading",
+     "name": "Other ribbon items",
+     "drag": false,
+     "icons": []
+    },
+    {
+     "cls": "setting-item mod-action tappable",
+     "name": "Open quick switcher",
+     "drag": false,
+     "icons": []
+    }
+   ],
+   "ribbon": [
+    "Open quick switcher (hidden)",
+    "Open graph view",
+    "Create new canvas",
+    "Open today's daily note",
+    "Insert template",
+    "Open command palette",
+    "Create new base"
+   ]
+  },
+  "otherRows": {
+   "headings": [
+    "Other ribbon items"
+   ],
+   "html": "<div class=\"setting-page vertical-tab-content\" style=\"\"><div class=\"setting-page-titlebar\"><div class=\"clickable-icon setting-page-back-button\"><svg svg-icon lucide-chevron-left/></div><div class=\"setting-page-title\">Ribbon menu configuration</div></div><div class=\"setting-page-content\"><div class=\"setting-group mod-list\"><div class=\"setting-group-search\" tabindex=\"-1\"></div><div class=\"setting-items\"><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg svg-icon lucide-git-fork/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Open graph view</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Delete\"><svg svg-icon lucide-x/></div><div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg svg-icon lucide-menu/></div></div></div><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg svg-icon lucide-layout-dashboard/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Create new canvas</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Delete\"><svg svg-icon lucide-x/></div><div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg svg-icon lucide-menu/></div></div></div><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg svg-icon lucide-calendar/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Open today's daily note</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Delete\"><svg svg-icon lucide-x/></div><div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg svg-icon lucide-menu/></div></div></div><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg svg-icon lucide-files/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Insert template</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Delete\"><svg svg-icon lucide-x/></div><div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg svg-icon lucide-menu/></div></div></div><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg svg-icon lucide-terminal/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Open command palette</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Delete\"><svg svg-icon lucide-x/></div><div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg svg-icon lucide-menu/></div></div></div><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg svg-icon lucide-layout-list/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Create new base</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Delete\"><svg svg-icon lucide-x/></div><div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg svg-icon lucide-menu/></div></div></div></div></div><div class=\"setting-group mod-list\"><div class=\"setting-item setting-item-heading\"><div class=\"setting-item-name\">Other ribbon items</div><div class=\"setting-item-control\"></div></div><div class=\"setting-group-search\" tabindex=\"-1\"></div><div class=\"setting-items\"><div class=\"setting-item mod-action tappable\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg svg-icon lucide-file-search/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Open quick switcher</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"></div></div></div></div></div></div>"
+  },
+  "putBack": {
+   "others": [
+    "Drag to rearrange",
+    "Drag to rearrange",
+    "Drag to rearrange",
+    "Drag to rearrange",
+    "Drag to rearrange",
+    "Drag to rearrange"
+   ],
+   "clicked": "Open quick switcher"
+  },
+  "afterPutBack": {
+   "files": {
+    "vault:workspace.json": {
+     "before": "{\n  \"main\": {\n    \"id\": \"a7aed401315b1053\",\n    \"type\": \"split\",\n    \"children\": [\n      {\n        \"id\": \"50c09e6608539428\",\n        \"type\": \"tabs\",\n        \"children\": [\n          {\n            \"id\": \"34e85c2150007b6c\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"empty\",\n              \"state\": {},\n              \"icon\": \"lucide-file\",\n              \"title\": \"New tab\"\n            }\n          }\n        ]\n      }\n    ],\n    \"direction\": \"vertical\"\n  },\n  \"left\": {\n    \"id\": \"b665c9bcd997db45\",\n    \"type\": \"split\",\n    \"children\": [\n      {\n        \"id\": \"3ebd9b725d48f077\",\n        \"type\": \"tabs\",\n        \"children\": [\n          {\n            \"id\": \"522af4677980fb55\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"file-explorer\",\n              \"state\": {\n                \"sortOrder\": \"alphabetical\",\n                \"autoReveal\": false,\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-folder-closed\",\n              \"title\": \"Files\"\n            }\n          },\n          {\n            \"id\": \"f2d02fea445d43b7\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"search\",\n              \"state\": {\n                \"query\": \"\",\n                \"matchingCase\": false,\n                \"explainSearch\": false,\n                \"collapseAll\": false,\n                \"extraContext\": false,\n                \"sortOrder\": \"alphabetical\"\n              },\n              \"icon\": \"lucide-search\",\n              \"title\": \"Search\"\n            }\n          },\n          {\n            \"id\": \"762f23bd63a49a15\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"bookmarks\",\n              \"state\": {\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-bookmark\",\n              \"title\": \"Bookmarks\"\n            }\n          }\n        ]\n      }\n    ],\n    \"direction\": \"horizontal\",\n    \"width\": 300\n  },\n  \"right\": {\n    \"id\": \"a91c252c75b4f636\",\n    \"type\": \"split\",\n    \"children\": [\n      {\n        \"id\": \"8e02b9836ea7d9db\",\n        \"type\": \"tabs\",\n        \"children\": [\n          {\n            \"id\": \"092457a00c35ebe3\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"backlink\",\n              \"state\": {\n                \"collapseAll\": false,\n                \"extraContext\": false,\n                \"sortOrder\": \"alphabetical\",\n                \"showSearch\": false,\n                \"searchQuery\": \"\",\n                \"backlinkCollapsed\": false,\n                \"unlinkedCollapsed\": true\n              },\n              \"icon\": \"links-coming-in\",\n              \"title\": \"Backlinks\"\n            }\n          },\n          {\n            \"id\": \"71f101b6eb69184d\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"outgoing-link\",\n              \"state\": {\n                \"linksCollapsed\": false,\n                \"unlinkedCollapsed\": true\n              },\n              \"icon\": \"links-going-out\",\n              \"title\": \"Outgoing links\"\n            }\n          },\n          {\n            \"id\": \"32f946a183813cda\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"tag\",\n              \"state\": {\n                \"sortOrder\": \"frequency\",\n                \"useHierarchy\": true,\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-tags\",\n              \"title\": \"Tags\"\n            }\n          },\n          {\n            \"id\": \"18882e4821ca0864\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"all-properties\",\n              \"state\": {\n                \"sortOrder\": \"frequency\",\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-archive\",\n              \"title\": \"All properties\"\n            }\n          },\n          {\n            \"id\": \"1217bcaf080e2f8d\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"outline\",\n              \"state\": {\n                \"followCursor\": false,\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-list\",\n              \"title\": \"Outline\"\n            }\n          }\n        ]\n      }\n    ],\n    \"direction\": \"horizontal\",\n    \"width\": 300,\n    \"collapsed\": true\n  },\n  \"left-ribbon\": {\n    \"hiddenItems\": {\n      \"switcher:Open quick switcher\": true,\n      \"graph:Open graph view\": false,\n      \"canvas:Create new canvas\": false,\n      \"daily-notes:Open today's daily note\": false,\n      \"templates:Insert template\": false,\n      \"command-palette:Open command palette\": false,\n      \"bases:Create new base\": false\n    }\n  },\n  \"active\": \"34e85c2150007b6c\",\n  \"lastOpenFiles\": []\n}",
+     "after": "{\n  \"main\": {\n    \"id\": \"a7aed401315b1053\",\n    \"type\": \"split\",\n    \"children\": [\n      {\n        \"id\": \"50c09e6608539428\",\n        \"type\": \"tabs\",\n        \"children\": [\n          {\n            \"id\": \"34e85c2150007b6c\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"empty\",\n              \"state\": {},\n              \"icon\": \"lucide-file\",\n              \"title\": \"New tab\"\n            }\n          }\n        ]\n      }\n    ],\n    \"direction\": \"vertical\"\n  },\n  \"left\": {\n    \"id\": \"b665c9bcd997db45\",\n    \"type\": \"split\",\n    \"children\": [\n      {\n        \"id\": \"3ebd9b725d48f077\",\n        \"type\": \"tabs\",\n        \"children\": [\n          {\n            \"id\": \"522af4677980fb55\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"file-explorer\",\n              \"state\": {\n                \"sortOrder\": \"alphabetical\",\n                \"autoReveal\": false,\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-folder-closed\",\n              \"title\": \"Files\"\n            }\n          },\n          {\n            \"id\": \"f2d02fea445d43b7\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"search\",\n              \"state\": {\n                \"query\": \"\",\n                \"matchingCase\": false,\n                \"explainSearch\": false,\n                \"collapseAll\": false,\n                \"extraContext\": false,\n                \"sortOrder\": \"alphabetical\"\n              },\n              \"icon\": \"lucide-search\",\n              \"title\": \"Search\"\n            }\n          },\n          {\n            \"id\": \"762f23bd63a49a15\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"bookmarks\",\n              \"state\": {\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-bookmark\",\n              \"title\": \"Bookmarks\"\n            }\n          }\n        ]\n      }\n    ],\n    \"direction\": \"horizontal\",\n    \"width\": 300\n  },\n  \"right\": {\n    \"id\": \"a91c252c75b4f636\",\n    \"type\": \"split\",\n    \"children\": [\n      {\n        \"id\": \"8e02b9836ea7d9db\",\n        \"type\": \"tabs\",\n        \"children\": [\n          {\n            \"id\": \"092457a00c35ebe3\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"backlink\",\n              \"state\": {\n                \"collapseAll\": false,\n                \"extraContext\": false,\n                \"sortOrder\": \"alphabetical\",\n                \"showSearch\": false,\n                \"searchQuery\": \"\",\n                \"backlinkCollapsed\": false,\n                \"unlinkedCollapsed\": true\n              },\n              \"icon\": \"links-coming-in\",\n              \"title\": \"Backlinks\"\n            }\n          },\n          {\n            \"id\": \"71f101b6eb69184d\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"outgoing-link\",\n              \"state\": {\n                \"linksCollapsed\": false,\n                \"unlinkedCollapsed\": true\n              },\n              \"icon\": \"links-going-out\",\n              \"title\": \"Outgoing links\"\n            }\n          },\n          {\n            \"id\": \"32f946a183813cda\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"tag\",\n              \"state\": {\n                \"sortOrder\": \"frequency\",\n                \"useHierarchy\": true,\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-tags\",\n              \"title\": \"Tags\"\n            }\n          },\n          {\n            \"id\": \"18882e4821ca0864\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"all-properties\",\n              \"state\": {\n                \"sortOrder\": \"frequency\",\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-archive\",\n              \"title\": \"All properties\"\n            }\n          },\n          {\n            \"id\": \"1217bcaf080e2f8d\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"outline\",\n              \"state\": {\n                \"followCursor\": false,\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-list\",\n              \"title\": \"Outline\"\n            }\n          }\n        ]\n      }\n    ],\n    \"direction\": \"horizontal\",\n    \"width\": 300,\n    \"collapsed\": true\n  },\n  \"left-ribbon\": {\n    \"hiddenItems\": {\n      \"switcher:Open quick switcher\": false,\n      \"graph:Open graph view\": false,\n      \"canvas:Create new canvas\": false,\n      \"daily-notes:Open today's daily note\": false,\n      \"templates:Insert template\": false,\n      \"command-palette:Open command palette\": false,\n      \"bases:Create new base\": false\n    }\n  },\n  \"active\": \"34e85c2150007b6c\",\n  \"lastOpenFiles\": []\n}"
+    }
+   },
+   "rows": [
+    {
+     "cls": "setting-item",
+     "name": "Open quick switcher",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Open graph view",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Create new canvas",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Open today's daily note",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Insert template",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Open command palette",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Create new base",
+     "drag": true,
+     "icons": [
+      "Delete",
+      "Drag to rearrange"
+     ]
+    }
+   ],
+   "ribbon": [
+    "Open quick switcher",
+    "Open graph view",
+    "Create new canvas",
+    "Open today's daily note",
+    "Insert template",
+    "Open command palette",
+    "Create new base"
+   ]
+  }
+ },
+ "s03": {
+  "default": {
+   "inner": [
+    1024,
+    802
+   ],
+   "modal": {
+    "x": 51.19791793823242,
+    "y": 60.145835876464844,
+    "w": 921.59375,
+    "h": 681.6979370117188
+   },
+   "bg": {
+    "x": 0,
+    "y": 0,
+    "w": 1024,
+    "h": 802
+   },
+   "close": {
+    "x": 732.4583740234375,
+    "y": 417.78125,
+    "w": 24,
+    "h": 24
+   },
+   "closeCls": "clickable-icon extra-setting-button",
+   "closeIn": "modal",
+   "closeIcon": "svg-icon lucide-rotate-ccw",
+   "cs": {
+    "width": "921.594px",
+    "height": "681.698px",
+    "maxWidth": "1100px",
+    "maxHeight": "1000px"
+   }
+  },
+  "afterBackdropClick": {
+   "open": false
+  },
+  "resizeApi": {
+   "size": [
+    1024,
+    802
+   ],
+   "maximized": false
+  },
+  "narrow": [
+   {
+    "asked": [
+     900,
+     700
+    ],
+    "inner": [
+     900,
+     700
+    ],
+    "modal": {
+     "x": 45,
+     "y": 52.5,
+     "w": 810,
+     "h": 595
+    },
+    "bg": {
+     "x": 0,
+     "y": 0,
+     "w": 900,
+     "h": 700
+    },
+    "close": {
+     "x": 614.6666870117188,
+     "y": 410.13543701171875,
+     "w": 24,
+     "h": 24
+    },
+    "closeCls": "clickable-icon extra-setting-button",
+    "closeIn": "modal",
+    "closeIcon": "svg-icon lucide-rotate-ccw",
+    "cs": {
+     "width": "810px",
+     "height": "595px",
+     "maxWidth": "1100px",
+     "maxHeight": "1000px"
+    }
+   },
+   {
+    "asked": [
+     700,
+     600
+    ],
+    "inner": [
+     700,
+     600
+    ],
+    "modal": {
+     "x": 35,
+     "y": 45,
+     "w": 630,
+     "h": 510
+    },
+    "bg": {
+     "x": 0,
+     "y": 0,
+     "w": 700,
+     "h": 600
+    },
+    "close": {
+     "x": 287.66668701171875,
+     "y": 482.3125,
+     "w": 24,
+     "h": 24
+    },
+    "closeCls": "clickable-icon extra-setting-button",
+    "closeIn": "modal",
+    "closeIcon": "svg-icon lucide-rotate-ccw",
+    "cs": {
+     "width": "630px",
+     "height": "510px",
+     "maxWidth": "1100px",
+     "maxHeight": "1000px"
+    }
+   },
+   {
+    "asked": [
+     1500,
+     1000
+    ],
+    "inner": [
+     1500,
+     1000
+    ],
+    "modal": {
+     "x": 200,
+     "y": 75,
+     "w": 1100,
+     "h": 850
+    },
+    "bg": {
+     "x": 0,
+     "y": 0,
+     "w": 1500,
+     "h": 1000
+    },
+    "close": {
+     "x": 1029.3333740234375,
+     "y": 432.63543701171875,
+     "w": 24,
+     "h": 24
+    },
+    "closeCls": "clickable-icon extra-setting-button",
+    "closeIn": "modal",
+    "closeIcon": "svg-icon lucide-rotate-ccw",
+    "cs": {
+     "width": "1100px",
+     "height": "850px",
+     "maxWidth": "1100px",
+     "maxHeight": "1000px"
+    }
+   }
+  ]
+ },
+ "s04": {
+  "menu": [
+   [
+    {
+     "title": "Split right",
+     "section": "open",
+     "icon": "svg-icon lucide-separator-vertical",
+     "disabled": false,
+     "checked": false
+    },
+    {
+     "title": "Split down",
+     "section": "open",
+     "icon": "svg-icon lucide-separator-horizontal",
+     "disabled": false,
+     "checked": false
+    },
+    "---",
+    {
+     "title": "Copy screenshot",
+     "section": "action",
+     "icon": "svg-icon lucide-image",
+     "disabled": false,
+     "checked": false
+    },
+    {
+     "title": "Bookmark...",
+     "section": "action",
+     "icon": "svg-icon lucide-bookmark",
+     "disabled": false,
+     "checked": false
+    }
+   ]
+  ],
+  "notice": [
+   "Screenshot copied to the clipboard."
+  ],
+  "clipboard": {
+   "formats": [
+    "image/png"
+   ],
+   "image": {
+    "width": 1020,
+    "height": 1086
+   },
+   "text": ""
+  }
+ }
+}

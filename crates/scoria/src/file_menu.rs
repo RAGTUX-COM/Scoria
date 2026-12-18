@@ -381,8 +381,9 @@ pub enum Target {
     /// **More options** over a markdown leaf: [`Target::View`]'s rows under
     /// a first row, "Backlinks in document", checked while the leaf shows
     /// the block (`tools/obsidian-probe/results/2026-11-09-panes-workspaces-headings.json`,
-    /// `bl` `moreMenu`). Its two view-mode rows are left out, as the tab
-    /// header's are.
+    /// `bl` `moreMenu`), then **Reading view** and **Source mode** (`mode`;
+    /// `2026-12-18-view-menu-leftovers.json`, `s01`). The tab header's menu
+    /// leaves the two out.
     ///
     /// With the Slides core plugin on (`presentation`), the view section
     /// also holds **Start presentation**, which presents this note.

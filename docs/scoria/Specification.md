@@ -169,14 +169,35 @@ Obsidian's own delimiter scanner rather than a rule:
 | `*****a*****` | `<strong>*</strong>a<strong>*</strong>` |
 | `***a**b*` | `<strong>*a</strong>b*` |
 | `*a **b* c**` | `<em>a **b</em> c**` |
-| `==== four` | all literal; but `==== four ==x===y==` gives `=<mark>= four ==x</mark>=y==` |
 
-A run of four leaves its first character literal and opens at the second, and
-`==` behaves the same way, so the two share whatever the mechanism is. A run of
-five instead resolves inside itself. The parser follows CommonMark's
+A run of four leaves its first character literal and opens at the second. A run
+of five instead resolves inside itself. The parser follows CommonMark's
 rule-of-three here, which nests where Obsidian splits. Pinning the real rule
 wants a systematic sweep of run lengths three to eight, with and without a
 partner run.
+
+**`=` runs are reproduced** (issue #120). The row this table had,
+`==== four` all literal but `==== four ==x===y==` giving
+`=<mark>= four ==x</mark>=y==`, is not a delimiter run at all. Probed again
+on 1.15.1 (`tools/obsidian-probe/empty-highlight.mjs`,
+`results/2026-12-18-empty-highlight.json`), Obsidian's highlight is a lazy
+scan, left to right. An opening `==` is followed by something other than
+whitespace or another `==`, and the first `==` after it that follows something
+other than whitespace closes it, with at least one character between. So
+`====`, `=====` and `x ====== y` stay text and make no empty highlight;
+`====a==` is `=<mark>=a</mark>`; `==a ==== b==` is `<mark>a =</mark>= b==`;
+and `==a ==b== c==` is `<mark>a ==b</mark> c==`, the first opener taking the
+first closer. The parser reads a run of `=` that way behind `Options::quirks`
+(`scoria-markdown`'s `highlight_run_roles` and `match_highlight`), keeping
+the delimiter stack so that `**==a**==` stays bold. `~~` is not the same:
+`a ~~~~ b` is an empty `<del></del>` in Obsidian, so strikethrough keeps the
+CommonMark-style rule.
+
+**Not reproduced:** the highlight's scan ignores every other construct once it
+has opened. A closer inside a code span, a link's text, a wikilink, inline
+math or after a backslash still closes it: ``==a `b==` c==`` is
+``<mark>a `b</mark>` c==`` and `==a\==b==` is `<mark>a\</mark>b==`. The parser
+reads those constructs first.
 
 **Observed, not yet reproduced** — link nesting, probed 2026-10-29 the same
 way:
@@ -266,9 +287,8 @@ path and does not normalize: writing a property into a CRLF note leaves
 `---\r\ntitle: Hi\nadded: v\n---\r\n`, recorded under the properties
 section above.
 
-Not reproduced (two corpus notes): nested runs such as `****a****` and
-`==== four ==x===y==`, and a wikilink inside markdown link text, which splits
-the link in Obsidian.
+Not reproduced (two corpus notes): nested runs such as `****a****`, and a
+wikilink inside markdown link text, which splits the link in Obsidian.
 
 ## Observed properties behavior, Obsidian 1.14.4
 

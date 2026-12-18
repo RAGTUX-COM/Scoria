@@ -5,7 +5,7 @@
 //! the controls are the app's, this is what they drive.
 //!
 //! - [`Source`]: a file opened for decoding. symphonia reads the container
-//!   and decodes MP3, WAV, FLAC, Vorbis and AAC; Opus, which symphonia 0.5
+//!   and decodes MP3, WAV, FLAC, Vorbis and AAC; Opus, which symphonia 0.6
 //!   reads but cannot decode, goes to `opus-decoder`. [`probe`] reads the
 //!   duration without decoding.
 //! - [`Engine`]: the playback state between a decoding worker and the audio
@@ -25,14 +25,17 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use crate::stretch::Stretch;
-use symphonia::core::audio::SampleBuffer;
-use symphonia::core::codecs::{DecoderOptions, CODEC_TYPE_NULL, CODEC_TYPE_OPUS};
+use symphonia::core::codecs::audio::well_known::CODEC_ID_OPUS;
+use symphonia::core::codecs::audio::{
+    AudioCodecParameters, AudioDecoder, AudioDecoderOptions, CODEC_ID_NULL_AUDIO,
+};
+use symphonia::core::codecs::CodecParameters;
 use symphonia::core::errors::Error as SymError;
-use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo};
+use symphonia::core::formats::probe::Hint;
+use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo, Track};
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
-use symphonia::core::probe::Hint;
-use symphonia::core::units::{Time, TimeBase};
+use symphonia::core::units::{Duration as Ticks, Time, TimeBase, Timestamp};
 
 /// What a file holds, read from its headers.
 #[derive(Debug, Clone, PartialEq)]
@@ -58,21 +61,21 @@ pub fn probe(path: &Path) -> Result<Info, String> {
         source = Source::open(path)?;
     }
     if info.duration.is_none() {
-        let mut ts = 0u64;
-        loop {
-            match source.format.next_packet() {
-                Ok(p) if p.track_id() == source.track => ts = ts.max(p.ts() + p.dur()),
-                Ok(_) => {}
-                Err(_) => break,
+        let mut end = Timestamp::ZERO;
+        while let Ok(Some(p)) = source.format.next_packet() {
+            if p.track_id == source.track {
+                end = end.max(p.pts.saturating_add(p.dur));
             }
         }
-        info.duration = source.seconds(ts);
+        info.duration = end
+            .duration_from(Timestamp::ZERO)
+            .and_then(|ts| source.seconds(ts));
     }
     Ok(info)
 }
 
 enum Codec {
-    Symphonia(Box<dyn symphonia::core::codecs::Decoder>),
+    Symphonia(Box<dyn AudioDecoder>),
     Opus(Box<opus_decoder::OpusDecoder>, Vec<f32>),
 }
 
@@ -95,7 +98,8 @@ pub struct Source {
     /// until a block is decoded.
     channels_known: bool,
     time_base: Option<TimeBase>,
-    n_frames: Option<u64>,
+    /// Seconds, when the container says.
+    duration: Option<f64>,
     /// The encoder's delay (Opus's pre-skip), dropped from the start.
     delay: u64,
     /// Frames still to drop from the head of what is decoded next: the
@@ -111,35 +115,49 @@ impl Source {
         if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
             hint.with_extension(&ext.to_lowercase());
         }
-        let probed = symphonia::default::get_probe()
-            .format(
+        let format = symphonia::default::get_probe()
+            .probe(
                 &hint,
                 mss,
-                &FormatOptions {
-                    enable_gapless: true,
-                    ..Default::default()
-                },
-                &MetadataOptions::default(),
+                FormatOptions::default(),
+                MetadataOptions::default(),
             )
             .map_err(|e| unsupported(&e))?;
-        let format = probed.format;
-        let track = format
+        // A track symphonia knows the audio codec of (a video track is not
+        // one), preferably one that names its rate.
+        let audio = |t: &Track| match &t.codec_params {
+            Some(CodecParameters::Audio(p)) if p.codec != CODEC_ID_NULL_AUDIO => Some(p.clone()),
+            _ => None,
+        };
+        let (track, params): (&Track, AudioCodecParameters) = format
             .tracks()
             .iter()
-            .find(|t| {
-                t.codec_params.codec != CODEC_TYPE_NULL && t.codec_params.sample_rate.is_some()
-            })
+            .find_map(|t| audio(t).filter(|p| p.sample_rate.is_some()).map(|p| (t, p)))
             .or_else(|| {
                 format
                     .tracks()
                     .iter()
-                    .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
+                    .find_map(|t| audio(t).map(|p| (t, p)))
             })
             .ok_or_else(|| "The file holds no audio".to_string())?;
-        let params = track.codec_params.clone();
-        let id = track.id;
-        let channels = params.channels.map(|c| c.count()).unwrap_or(2).max(1);
-        let (codec, sample_rate) = if params.codec == CODEC_TYPE_OPUS {
+        let (id, time_base, track_delay) = (track.id, track.time_base, track.delay);
+        // The track's length, else the whole file's: Matroska and WebM
+        // record only the segment's, in the segment's time base. Only the
+        // track's own length is in the ticks the pre-skip is counted in.
+        let length = match track.duration {
+            Some(d) => Some((d, time_base, true)),
+            None => {
+                let media = format.media_info();
+                media.duration.map(|d| (d, media.time_base, false))
+            }
+        };
+        let channels = params
+            .channels
+            .as_ref()
+            .map(|c| c.count())
+            .unwrap_or(2)
+            .max(1);
+        let (codec, sample_rate) = if params.codec == CODEC_ID_OPUS {
             if channels > 2 {
                 return Err("Opus with more than two channels is not supported".into());
             }
@@ -148,18 +166,28 @@ impl Source {
             let max = dec.max_frame_size_per_channel() * channels;
             (Codec::Opus(Box::new(dec), vec![0.0; max]), 48_000)
         } else {
+            // Gapless (the default) trims the encoder's delay and padding,
+            // where the decoder knows how (MP3, Vorbis).
             let dec = symphonia::default::get_codecs()
-                .make(&params, &DecoderOptions::default())
+                .make_audio_decoder(&params, &AudioDecoderOptions::default().gapless(true))
                 .map_err(|e| unsupported(&e))?;
             (Codec::Symphonia(dec), params.sample_rate.unwrap_or(44_100))
         };
         // symphonia's gapless mode trims the delay of the codecs it decodes;
         // Opus is decoded here, so its pre-skip is dropped here.
-        let delay = if params.codec == CODEC_TYPE_OPUS {
-            params.delay.unwrap_or(0) as u64
+        let delay = if params.codec == CODEC_ID_OPUS {
+            track_delay.unwrap_or(0) as u64
         } else {
             0
         };
+        let duration = length.and_then(|(n, tb, own)| {
+            let n = if own {
+                n.saturating_sub(Ticks::new(delay))
+            } else {
+                n
+            };
+            seconds(tb, sample_rate, n)
+        });
         Ok(Source {
             path: path.to_path_buf(),
             format,
@@ -168,8 +196,8 @@ impl Source {
             sample_rate,
             channels,
             channels_known: params.channels.is_some(),
-            time_base: params.time_base,
-            n_frames: params.n_frames,
+            time_base,
+            duration,
             delay,
             skip: delay,
         })
@@ -177,21 +205,15 @@ impl Source {
 
     pub fn info(&self) -> Info {
         Info {
-            duration: self
-                .n_frames
-                .and_then(|n| self.seconds(n.saturating_sub(self.delay))),
+            duration: self.duration,
             sample_rate: self.sample_rate,
             channels: self.channels,
         }
     }
 
-    /// A timestamp in the track's time base, in seconds.
-    fn seconds(&self, ts: u64) -> Option<f64> {
-        let tb = self
-            .time_base
-            .unwrap_or_else(|| TimeBase::new(1, self.sample_rate.max(1)));
-        let t = tb.calc_time(ts);
-        Some(t.seconds as f64 + t.frac)
+    /// A length in the track's time base, in seconds.
+    fn seconds(&self, ticks: Ticks) -> Option<f64> {
+        seconds(self.time_base, self.sample_rate, ticks)
     }
 
     /// The next decoded block, `None` at the end of the file. A packet that
@@ -199,23 +221,23 @@ impl Source {
     pub fn next_block(&mut self) -> Result<Option<Block>, String> {
         loop {
             let packet = match self.format.next_packet() {
-                Ok(p) => p,
+                Ok(Some(p)) => p,
+                Ok(None) => return Ok(None),
                 Err(SymError::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
                     return Ok(None)
                 }
                 Err(SymError::ResetRequired) => return Ok(None),
                 Err(e) => return Err(e.to_string()),
             };
-            if packet.track_id() != self.track {
+            if packet.track_id != self.track {
                 continue;
             }
             let (mut samples, channels) = match &mut self.codec {
                 Codec::Symphonia(dec) => match dec.decode(&packet) {
                     Ok(buf) => {
-                        let spec = *buf.spec();
-                        let mut sb = SampleBuffer::<f32>::new(buf.capacity() as u64, spec);
-                        sb.copy_interleaved_ref(buf);
-                        (sb.samples().to_vec(), spec.channels.count().max(1))
+                        let mut samples = Vec::new();
+                        buf.copy_to_vec_interleaved::<f32>(&mut samples);
+                        (samples, buf.spec().channels().count().max(1))
                     }
                     Err(SymError::DecodeError(_)) => continue,
                     Err(e) => return Err(e.to_string()),
@@ -251,22 +273,50 @@ impl Source {
     /// up to the point.
     pub fn seek(&mut self, seconds: f64) -> Result<(), String> {
         let seconds = seconds.max(0.0);
-        let to = SeekTo::Time {
-            time: Time::from(seconds),
-            track_id: Some(self.track),
+        // Ogg Opus's timestamps count the pre-skip, which the output does not.
+        let target = seconds + self.delay as f64 / self.sample_rate.max(1) as f64;
+        // Matroska's blocks carry no duration, so its seek lands on the first
+        // block at or after the target: one that lands late is tried again
+        // further back, and one still late from the start reads it again.
+        let mut back = 0.0_f64;
+        let mut wanted = None;
+        let landed = loop {
+            let at = (target - back).max(0.0);
+            let to = SeekTo::Time {
+                time: Time::try_from_secs_f64(at).unwrap_or(Time::MAX),
+                track_id: Some(self.track),
+            };
+            match self.format.seek(SeekMode::Accurate, to) {
+                Ok(done) => {
+                    let wanted = *wanted.get_or_insert(done.required_ts);
+                    if done.actual_ts <= wanted {
+                        break Some((wanted, done.actual_ts));
+                    }
+                    if at == 0.0 {
+                        break None;
+                    }
+                    back = (back * 2.0).max(0.1);
+                }
+                Err(_) => break None,
+            }
         };
-        match self.format.seek(SeekMode::Accurate, to) {
-            Ok(done) => {
+        match landed {
+            Some((wanted, actual)) => {
                 self.reset_codec();
-                let ahead = done.required_ts.saturating_sub(done.actual_ts);
-                let frames = self
+                // symphonia's gapless decoders drop what comes before 0 (the
+                // encoder's delay) themselves.
+                let from = match self.codec {
+                    Codec::Symphonia(_) => actual.max(Timestamp::ZERO),
+                    Codec::Opus(..) => actual,
+                };
+                let ahead = wanted.duration_from(from).unwrap_or(Ticks::ZERO);
+                self.skip = self
                     .seconds(ahead)
                     .map(|s| (s * self.sample_rate as f64).round() as u64)
                     .unwrap_or(0);
-                self.skip = frames + if done.required_ts == 0 { self.delay } else { 0 };
                 Ok(())
             }
-            Err(_) => {
+            None => {
                 let mut fresh = Source::open(&self.path)?;
                 fresh.skip += (seconds * fresh.sample_rate as f64).round() as u64;
                 *self = fresh;
@@ -281,6 +331,13 @@ impl Source {
             Codec::Opus(dec, _) => dec.reset(),
         }
     }
+}
+
+/// A length in ticks of `time_base`, or of `1 / rate` when there is none,
+/// in seconds.
+fn seconds(time_base: Option<TimeBase>, rate: u32, ticks: Ticks) -> Option<f64> {
+    let tb = time_base.or_else(|| TimeBase::try_from_recip(rate.max(1)))?;
+    tb.calc_duration(ticks).map(|t| t.as_secs_f64())
 }
 
 fn unsupported(e: &SymError) -> String {

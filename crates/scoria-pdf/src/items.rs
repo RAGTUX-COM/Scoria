@@ -28,6 +28,7 @@
 
 use hayro::hayro_interpret::font::{Glyph, GlyphRun};
 use hayro::hayro_interpret::hayro_cmap::BfString;
+use hayro::hayro_interpret::hayro_syntax::object::Dict;
 use hayro::hayro_interpret::hayro_syntax::page::Page;
 use hayro::hayro_interpret::util::TransformExt;
 use hayro::hayro_interpret::{
@@ -291,12 +292,20 @@ struct ItemDevice {
 impl<'a> Device<'a> for ItemDevice {
     fn draw_path(&mut self, _: &BezPath, _: DrawProps<'a>, _: &DrawMode) {}
     fn push_clip_path(&mut self, _: &ClipPath) {}
-    fn push_transparency_group(&mut self, _: f32, _: Option<SoftMask<'a>>, _: BlendMode) {}
+    fn push_transparency_group(
+        &mut self,
+        _: f32,
+        _: Option<SoftMask<'a>>,
+        _: BlendMode,
+        _: bool,
+        _: bool,
+    ) {
+    }
     fn draw_image(&mut self, _: Image<'a, '_>, _: ImageDrawProps<'a>) {}
     fn pop_clip(&mut self) {}
     fn pop_transparency_group(&mut self) {}
 
-    fn begin_marked_content(&mut self, _tag: &[u8], _mcid: Option<i32>) {
+    fn begin_marked_content(&mut self, _tag: &[u8], _properties: Option<&Dict<'_>>) {
         self.builder.cut(false);
     }
 
@@ -330,9 +339,12 @@ impl<'a> Device<'a> for ItemDevice {
             let origin = to_page * Point::ZERO;
             let size = (to_page.determinant().abs().sqrt() * 1000.0).max(0.1) as f32;
             let (advance, font) = match &**glyph {
+                // The font program's key: since hayro 0.10 the font dictionary's
+                // own key is private. Two dictionaries over one program (the same
+                // standard font under two encodings, say) now count as one font.
                 Glyph::Outline(outline) => (
                     outline.advance_width().map(f64::from),
-                    outline.font_cache_key(),
+                    outline.identifier().font_key(),
                 ),
                 Glyph::Type3(_) => (None, 3),
             };

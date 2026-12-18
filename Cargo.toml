@@ -94,7 +94,7 @@ notify = "8"
 # Pure Rust PDF rasterizer for the PDF view and `![[x.pdf]]` embeds. The default
 # features embed the 14 standard fonts and the CMaps, so a PDF without its own
 # fonts renders the same on every machine without touching system fonts.
-hayro = "0.8"
+hayro = "0.10"
 # RaTeX: a KaTeX-compatible TeX math engine in pure Rust, for `$x$` and `$$x$$`.
 # The parser and layout crates hand back a display list in em units that the
 # app paints with gpui; `ratex-katex-fonts` embeds the KaTeX faces (SIL OFL)
@@ -164,7 +164,7 @@ krilla = { version = "0.8", default-features = false, features = ["raster-images
 # tiny-skia, draws the mark with resvg and writes the PNG with png.
 tiny-skia = "0.12"
 resvg = { version = "0.49", default-features = false }
-png = "0.17"
+png = "0.18"
 # The Audio recorder. Capture is cpal (Apache-2.0): ALSA on Linux (alsa-lib at
 # build and run time, PipeWire and PulseAudio reached through their ALSA
 # plugins), CoreAudio on macOS, WASAPI on Windows. The encoder is oxideav-aac
@@ -175,10 +175,12 @@ png = "0.17"
 #
 # The audio player (2026-11-15) decodes with symphonia, pure Rust: MP3, WAV
 # (PCM and ADPCM), FLAC, Ogg Vorbis, AAC in MP4/M4A/3GP, and the Matroska
-# and WebM containers. symphonia 0.5 has no Opus decoder, so `.opus` (and Opus
+# and WebM containers. symphonia 0.6 has no Opus decoder, so `.opus` (and Opus
 # in Ogg or WebM) is opus-decoder (MIT OR Apache-2.0, pure Rust, no unsafe,
 # RFC 8251's twelve conformance vectors, one dependency: thiserror), fed the
-# packets symphonia's demuxer reads. Output is the same cpal.
+# packets symphonia's demuxer reads. Output is the same cpal. `id3v2` is a
+# feature from 0.6 on (0.5 always read the tag): without it an MP3 whose tag
+# is over the probe's 1 MB, as cover art makes it, is not found.
 cpal = "0.18"
 # Spellchecking (scoria-spell). spellbook (MPL-2.0, used unmodified, the Helix
 # editor's checker) reads Hunspell .aff/.dic files in pure Rust, no_std plus
@@ -191,7 +193,7 @@ cpal = "0.18"
 spellbook = "0.4"
 md-5 = "0.11"
 oxideav-aac = "=0.1.7"
-symphonia = { version = "0.5", default-features = false, features = ["aac", "isomp4", "mp3", "pcm", "wav", "adpcm", "flac", "ogg", "vorbis", "mkv"] }
+symphonia = { version = "0.6", default-features = false, features = ["aac", "isomp4", "mp3", "pcm", "wav", "adpcm", "flac", "ogg", "vorbis", "mkv", "id3v2"] }
 opus-decoder = "0.1.1"
 
 [profile.dev]

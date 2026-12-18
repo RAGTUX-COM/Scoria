@@ -2584,8 +2584,17 @@ the container, closes nothing. An unclosed block runs to the end of the note,
 so a caret on the blank line a new Enter opens, or on any blank line after the
 body, is in the block and shows its opening fence. Reported
 against Scoria 0.8.1 in issue #109, where ```` ```bash ```` and its closing
-```` ``` ```` stayed on screen; not yet re-probed with a script
-(`scoria::editor::fence_on_line`, `scoria::preview::DisplayLine::hide_fence`).
+```` ``` ```` stayed on screen. Two further cases, probed on 1.15.1 with
+`tools/obsidian-probe/fence-hide.mjs`: a fence in a footnote definition is not
+a fenced block there at all (no flair, no code-block line classes, the
+backticks drawn as ordinary markup), so nothing hides, which is what Scoria
+does; and a Down or Up step into a hidden fence line lands on the near edge of
+the replaced range: from a goal column of 0 to 2 (about 1.3 em from the line
+start) the caret goes to the start of the fence, from 3 on to its end, for the
+opening and the closing fence alike
+(`scoria::editor::fence_on_line`, `scoria::preview::DisplayLine::hide_fence`,
+`FENCE_NEAR_EDGE_EM`). The 1.3 em is read off two neighbouring columns at one
+font size, not measured across sizes.
 
 **A transcluded note's code block does get a button** — `![[Embedded]]`
 rendered a `pre.language-js` holding the embedded file's code with

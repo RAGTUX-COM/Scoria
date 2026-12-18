@@ -3281,6 +3281,20 @@ The underline row's text sits in a
 span. Source mode is the same but for the heading line's height, which loses
 Live Preview's fold-indicator and widget padding (33.1 px against 49.1 px).
 
+**A bare `#` is a heading the moment it is typed** (issue #114), in Live
+Preview and in Source mode alike: it is an empty ATX heading under CommonMark,
+and Obsidian 1.15.1 sizes it before any space. On a note of an empty line above
+`Reference line below`, typing `#` at the empty line's start gives it
+`HyperMD-header HyperMD-header-1` at 25.888 px and moves the line below down
+25.1 px in Live Preview (24 to 49.1 px) and 9.1 px in Source mode (24 to
+33.1 px). A space and text after it move nothing further. A second `#` makes it
+an H2 (46.1 px; 30.1 px in Source mode). A letter right after the `#` (`#a`, a
+tag) puts the line back to 24 px. Moving the caret off the line changes none of
+this (`tools/obsidian-probe/heading-shift.mjs`,
+`results/2026-12-18-heading-shift.json`). Scoria's Live Preview does the same.
+Its Source mode draws every line at body size, so a heading there does not grow
+the way Obsidian's does.
+
 ### A checked task is struck through and muted
 
 The reading view's `li.task-list-item.is-checked` computes

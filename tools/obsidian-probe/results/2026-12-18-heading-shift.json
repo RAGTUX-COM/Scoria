@@ -1,0 +1,831 @@
+{
+ "headingShift": {
+  "fixtures": {
+   "startedAt": "2026-12-18T22:10:42.081Z",
+   "steps": {}
+  },
+  "run": {
+   "startedAt": "2026-12-18T22:10:43.333Z",
+   "steps": {
+    "live-hash.md": {
+     "file": "live-hash.md",
+     "keys": [
+      "#"
+     ],
+     "after": [
+      {
+       "key": "#",
+       "text0": "#",
+       "cursor": {
+        "line": 0,
+        "ch": 1
+       },
+       "class0": "cm-line cm-active HyperMD-header HyperMD-header-1",
+       "height0": 49.12,
+       "fontSize0": "25.888px",
+       "lineHeight0": "31.0656px",
+       "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+       "top1": 49.12
+      }
+     ],
+     "opened": {
+      "mode": "source",
+      "source": false
+     },
+     "before": {
+      "text0": "",
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      },
+      "class0": "cm-line cm-active",
+      "height0": 24,
+      "fontSize0": "16px",
+      "lineHeight0": "24px",
+      "html0": "<br>",
+      "top1": 24
+     },
+     "caretAway": {
+      "text0": "#",
+      "cursor": {
+       "line": 1,
+       "ch": 20
+      },
+      "class0": "cm-line HyperMD-header HyperMD-header-1",
+      "height0": 49.12,
+      "fontSize0": "25.888px",
+      "lineHeight0": "31.0656px",
+      "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+      "top1": 49.12
+     },
+     "ok": true
+    },
+    "live-hash-space-text.md": {
+     "file": "live-hash-space-text.md",
+     "keys": [
+      "#",
+      " ",
+      "H"
+     ],
+     "after": [
+      {
+       "key": "#",
+       "text0": "#",
+       "cursor": {
+        "line": 0,
+        "ch": 1
+       },
+       "class0": "cm-line cm-active HyperMD-header HyperMD-header-1",
+       "height0": 49.12,
+       "fontSize0": "25.888px",
+       "lineHeight0": "31.0656px",
+       "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+       "top1": 49.12
+      },
+      {
+       "key": " ",
+       "text0": "# ",
+       "cursor": {
+        "line": 0,
+        "ch": 2
+       },
+       "class0": "cm-line cm-active HyperMD-header HyperMD-header-1",
+       "height0": 49.12,
+       "fontSize0": "25.888px",
+       "lineHeight0": "31.0656px",
+       "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+       "top1": 49.12
+      },
+      {
+       "key": "H",
+       "text0": "# H",
+       "cursor": {
+        "line": 0,
+        "ch": 3
+       },
+       "class0": "cm-line cm-active HyperMD-header HyperMD-header-1",
+       "height0": 49.12,
+       "fontSize0": "25.888px",
+       "lineHeight0": "31.0656px",
+       "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+       "top1": 49.12
+      }
+     ],
+     "opened": {
+      "mode": "source",
+      "source": false
+     },
+     "before": {
+      "text0": "",
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      },
+      "class0": "cm-line cm-active",
+      "height0": 24,
+      "fontSize0": "16px",
+      "lineHeight0": "24px",
+      "html0": "<br>",
+      "top1": 24
+     },
+     "caretAway": {
+      "text0": "# H",
+      "cursor": {
+       "line": 1,
+       "ch": 20
+      },
+      "class0": "cm-line HyperMD-header HyperMD-header-1",
+      "height0": 49.12,
+      "fontSize0": "25.888px",
+      "lineHeight0": "31.0656px",
+      "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+      "top1": 49.12
+     },
+     "ok": true
+    },
+    "live-hash-hash.md": {
+     "file": "live-hash-hash.md",
+     "keys": [
+      "#",
+      "#"
+     ],
+     "after": [
+      {
+       "key": "#",
+       "text0": "#",
+       "cursor": {
+        "line": 0,
+        "ch": 1
+       },
+       "class0": "cm-line cm-active HyperMD-header HyperMD-header-1",
+       "height0": 49.12,
+       "fontSize0": "25.888px",
+       "lineHeight0": "31.0656px",
+       "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+       "top1": 49.12
+      },
+      {
+       "key": "#",
+       "text0": "##",
+       "cursor": {
+        "line": 0,
+        "ch": 2
+       },
+       "class0": "cm-line cm-active HyperMD-header HyperMD-header-2",
+       "height0": 46.13,
+       "fontSize0": "23.392px",
+       "lineHeight0": "28.0704px",
+       "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+       "top1": 46.13
+      }
+     ],
+     "opened": {
+      "mode": "source",
+      "source": false
+     },
+     "before": {
+      "text0": "",
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      },
+      "class0": "cm-line cm-active",
+      "height0": 24,
+      "fontSize0": "16px",
+      "lineHeight0": "24px",
+      "html0": "<br>",
+      "top1": 24
+     },
+     "caretAway": {
+      "text0": "##",
+      "cursor": {
+       "line": 1,
+       "ch": 20
+      },
+      "class0": "cm-line HyperMD-header HyperMD-header-2",
+      "height0": 46.13,
+      "fontSize0": "23.392px",
+      "lineHeight0": "28.0704px",
+      "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+      "top1": 46.13
+     },
+     "ok": true
+    },
+    "live-hash-hash-space.md": {
+     "file": "live-hash-hash-space.md",
+     "keys": [
+      "#",
+      "#",
+      " "
+     ],
+     "after": [
+      {
+       "key": "#",
+       "text0": "#",
+       "cursor": {
+        "line": 0,
+        "ch": 1
+       },
+       "class0": "cm-line cm-active HyperMD-header HyperMD-header-1",
+       "height0": 49.12,
+       "fontSize0": "25.888px",
+       "lineHeight0": "31.0656px",
+       "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+       "top1": 49.12
+      },
+      {
+       "key": "#",
+       "text0": "##",
+       "cursor": {
+        "line": 0,
+        "ch": 2
+       },
+       "class0": "cm-line cm-active HyperMD-header HyperMD-header-2",
+       "height0": 46.13,
+       "fontSize0": "23.392px",
+       "lineHeight0": "28.0704px",
+       "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+       "top1": 46.13
+      },
+      {
+       "key": " ",
+       "text0": "## ",
+       "cursor": {
+        "line": 0,
+        "ch": 3
+       },
+       "class0": "cm-line cm-active HyperMD-header HyperMD-header-2",
+       "height0": 46.13,
+       "fontSize0": "23.392px",
+       "lineHeight0": "28.0704px",
+       "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+       "top1": 46.13
+      }
+     ],
+     "opened": {
+      "mode": "source",
+      "source": false
+     },
+     "before": {
+      "text0": "",
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      },
+      "class0": "cm-line cm-active",
+      "height0": 24,
+      "fontSize0": "16px",
+      "lineHeight0": "24px",
+      "html0": "<br>",
+      "top1": 24
+     },
+     "caretAway": {
+      "text0": "## ",
+      "cursor": {
+       "line": 1,
+       "ch": 20
+      },
+      "class0": "cm-line HyperMD-header HyperMD-header-2",
+      "height0": 46.13,
+      "fontSize0": "23.392px",
+      "lineHeight0": "28.0704px",
+      "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+      "top1": 46.13
+     },
+     "ok": true
+    },
+    "live-hash-letter.md": {
+     "file": "live-hash-letter.md",
+     "keys": [
+      "#",
+      "a"
+     ],
+     "after": [
+      {
+       "key": "#",
+       "text0": "#",
+       "cursor": {
+        "line": 0,
+        "ch": 1
+       },
+       "class0": "cm-line cm-active HyperMD-header HyperMD-header-1",
+       "height0": 49.12,
+       "fontSize0": "25.888px",
+       "lineHeight0": "31.0656px",
+       "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+       "top1": 49.12
+      },
+      {
+       "key": "a",
+       "text0": "#a",
+       "cursor": {
+        "line": 0,
+        "ch": 2
+       },
+       "class0": "cm-line cm-active",
+       "height0": 24,
+       "fontSize0": "16px",
+       "lineHeight0": "24px",
+       "html0": "<span class=\"cm-formatting cm-formatting-hashtag cm-hashtag cm-hashtag-begin cm-meta cm-tag-a\" spellcheck=\"false\">#</span><span class=\"cm-hashtag cm-hashtag-end cm-meta cm-tag-a\" spellcheck=\"false\">a</span>",
+       "top1": 24
+      }
+     ],
+     "opened": {
+      "mode": "source",
+      "source": false
+     },
+     "before": {
+      "text0": "",
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      },
+      "class0": "cm-line cm-active",
+      "height0": 24,
+      "fontSize0": "16px",
+      "lineHeight0": "24px",
+      "html0": "<br>",
+      "top1": 24
+     },
+     "caretAway": {
+      "text0": "#a",
+      "cursor": {
+       "line": 1,
+       "ch": 20
+      },
+      "class0": "cm-line",
+      "height0": 24,
+      "fontSize0": "16px",
+      "lineHeight0": "24px",
+      "html0": "<span class=\"cm-formatting cm-formatting-hashtag cm-hashtag cm-hashtag-begin cm-meta cm-tag-a\" spellcheck=\"false\">#</span><span class=\"cm-hashtag cm-hashtag-end cm-meta cm-tag-a\" spellcheck=\"false\">a</span>",
+      "top1": 24
+     },
+     "ok": true
+    },
+    "live-plain.md": {
+     "file": "live-plain.md",
+     "keys": [
+      "a"
+     ],
+     "after": [
+      {
+       "key": "a",
+       "text0": "a",
+       "cursor": {
+        "line": 0,
+        "ch": 1
+       },
+       "class0": "cm-line cm-active",
+       "height0": 24,
+       "fontSize0": "16px",
+       "lineHeight0": "24px",
+       "html0": "a",
+       "top1": 24
+      }
+     ],
+     "opened": {
+      "mode": "source",
+      "source": false
+     },
+     "before": {
+      "text0": "",
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      },
+      "class0": "cm-line cm-active",
+      "height0": 24,
+      "fontSize0": "16px",
+      "lineHeight0": "24px",
+      "html0": "<br>",
+      "top1": 24
+     },
+     "caretAway": {
+      "text0": "a",
+      "cursor": {
+       "line": 1,
+       "ch": 20
+      },
+      "class0": "cm-line",
+      "height0": 24,
+      "fontSize0": "16px",
+      "lineHeight0": "24px",
+      "html0": "a",
+      "top1": 24
+     },
+     "ok": true
+    },
+    "source-hash.md": {
+     "file": "source-hash.md",
+     "keys": [
+      "#"
+     ],
+     "after": [
+      {
+       "key": "#",
+       "text0": "#",
+       "cursor": {
+        "line": 0,
+        "ch": 1
+       },
+       "class0": "cm-line cm-active HyperMD-header HyperMD-header-1",
+       "height0": 33.12,
+       "fontSize0": "25.888px",
+       "lineHeight0": "31.0656px",
+       "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+       "top1": 33.13
+      }
+     ],
+     "opened": {
+      "mode": "source",
+      "source": true
+     },
+     "before": {
+      "text0": "",
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      },
+      "class0": "cm-line cm-active",
+      "height0": 24,
+      "fontSize0": "16px",
+      "lineHeight0": "24px",
+      "html0": "<br>",
+      "top1": 24
+     },
+     "caretAway": {
+      "text0": "#",
+      "cursor": {
+       "line": 1,
+       "ch": 20
+      },
+      "class0": "cm-line HyperMD-header HyperMD-header-1",
+      "height0": 33.12,
+      "fontSize0": "25.888px",
+      "lineHeight0": "31.0656px",
+      "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+      "top1": 33.13
+     },
+     "ok": true
+    },
+    "source-hash-space-text.md": {
+     "file": "source-hash-space-text.md",
+     "keys": [
+      "#",
+      " ",
+      "H"
+     ],
+     "after": [
+      {
+       "key": "#",
+       "text0": "#",
+       "cursor": {
+        "line": 0,
+        "ch": 1
+       },
+       "class0": "cm-line cm-active HyperMD-header HyperMD-header-1",
+       "height0": 33.12,
+       "fontSize0": "25.888px",
+       "lineHeight0": "31.0656px",
+       "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+       "top1": 33.13
+      },
+      {
+       "key": " ",
+       "text0": "# ",
+       "cursor": {
+        "line": 0,
+        "ch": 2
+       },
+       "class0": "cm-line cm-active HyperMD-header HyperMD-header-1",
+       "height0": 33.12,
+       "fontSize0": "25.888px",
+       "lineHeight0": "31.0656px",
+       "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+       "top1": 33.13
+      },
+      {
+       "key": "H",
+       "text0": "# H",
+       "cursor": {
+        "line": 0,
+        "ch": 3
+       },
+       "class0": "cm-line cm-active HyperMD-header HyperMD-header-1",
+       "height0": 33.12,
+       "fontSize0": "25.888px",
+       "lineHeight0": "31.0656px",
+       "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+       "top1": 33.13
+      }
+     ],
+     "opened": {
+      "mode": "source",
+      "source": true
+     },
+     "before": {
+      "text0": "",
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      },
+      "class0": "cm-line cm-active",
+      "height0": 24,
+      "fontSize0": "16px",
+      "lineHeight0": "24px",
+      "html0": "<br>",
+      "top1": 24
+     },
+     "caretAway": {
+      "text0": "# H",
+      "cursor": {
+       "line": 1,
+       "ch": 20
+      },
+      "class0": "cm-line HyperMD-header HyperMD-header-1",
+      "height0": 33.12,
+      "fontSize0": "25.888px",
+      "lineHeight0": "31.0656px",
+      "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+      "top1": 33.13
+     },
+     "ok": true
+    },
+    "source-hash-hash.md": {
+     "file": "source-hash-hash.md",
+     "keys": [
+      "#",
+      "#"
+     ],
+     "after": [
+      {
+       "key": "#",
+       "text0": "#",
+       "cursor": {
+        "line": 0,
+        "ch": 1
+       },
+       "class0": "cm-line cm-active HyperMD-header HyperMD-header-1",
+       "height0": 33.12,
+       "fontSize0": "25.888px",
+       "lineHeight0": "31.0656px",
+       "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+       "top1": 33.13
+      },
+      {
+       "key": "#",
+       "text0": "##",
+       "cursor": {
+        "line": 0,
+        "ch": 2
+       },
+       "class0": "cm-line cm-active HyperMD-header HyperMD-header-2",
+       "height0": 30.14,
+       "fontSize0": "23.392px",
+       "lineHeight0": "28.0704px",
+       "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+       "top1": 30.14
+      }
+     ],
+     "opened": {
+      "mode": "source",
+      "source": true
+     },
+     "before": {
+      "text0": "",
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      },
+      "class0": "cm-line cm-active",
+      "height0": 24,
+      "fontSize0": "16px",
+      "lineHeight0": "24px",
+      "html0": "<br>",
+      "top1": 24
+     },
+     "caretAway": {
+      "text0": "##",
+      "cursor": {
+       "line": 1,
+       "ch": 20
+      },
+      "class0": "cm-line HyperMD-header HyperMD-header-2",
+      "height0": 30.14,
+      "fontSize0": "23.392px",
+      "lineHeight0": "28.0704px",
+      "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+      "top1": 30.14
+     },
+     "ok": true
+    },
+    "source-hash-hash-space.md": {
+     "file": "source-hash-hash-space.md",
+     "keys": [
+      "#",
+      "#",
+      " "
+     ],
+     "after": [
+      {
+       "key": "#",
+       "text0": "#",
+       "cursor": {
+        "line": 0,
+        "ch": 1
+       },
+       "class0": "cm-line cm-active HyperMD-header HyperMD-header-1",
+       "height0": 33.12,
+       "fontSize0": "25.888px",
+       "lineHeight0": "31.0656px",
+       "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+       "top1": 33.13
+      },
+      {
+       "key": "#",
+       "text0": "##",
+       "cursor": {
+        "line": 0,
+        "ch": 2
+       },
+       "class0": "cm-line cm-active HyperMD-header HyperMD-header-2",
+       "height0": 30.14,
+       "fontSize0": "23.392px",
+       "lineHeight0": "28.0704px",
+       "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+       "top1": 30.14
+      },
+      {
+       "key": " ",
+       "text0": "## ",
+       "cursor": {
+        "line": 0,
+        "ch": 3
+       },
+       "class0": "cm-line cm-active HyperMD-header HyperMD-header-2",
+       "height0": 30.14,
+       "fontSize0": "23.392px",
+       "lineHeight0": "28.0704px",
+       "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+       "top1": 30.14
+      }
+     ],
+     "opened": {
+      "mode": "source",
+      "source": true
+     },
+     "before": {
+      "text0": "",
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      },
+      "class0": "cm-line cm-active",
+      "height0": 24,
+      "fontSize0": "16px",
+      "lineHeight0": "24px",
+      "html0": "<br>",
+      "top1": 24
+     },
+     "caretAway": {
+      "text0": "## ",
+      "cursor": {
+       "line": 1,
+       "ch": 20
+      },
+      "class0": "cm-line HyperMD-header HyperMD-header-2",
+      "height0": 30.14,
+      "fontSize0": "23.392px",
+      "lineHeight0": "28.0704px",
+      "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+      "top1": 30.14
+     },
+     "ok": true
+    },
+    "source-hash-letter.md": {
+     "file": "source-hash-letter.md",
+     "keys": [
+      "#",
+      "a"
+     ],
+     "after": [
+      {
+       "key": "#",
+       "text0": "#",
+       "cursor": {
+        "line": 0,
+        "ch": 1
+       },
+       "class0": "cm-line cm-active HyperMD-header HyperMD-header-1",
+       "height0": 33.12,
+       "fontSize0": "25.888px",
+       "lineHeight0": "31.0656px",
+       "html0": "<div class=\"cm-fold-indicator\" contenteditable=\"false\"><div class=\"collapse-indicator collapse-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon ri",
+       "top1": 33.13
+      },
+      {
+       "key": "a",
+       "text0": "#a",
+       "cursor": {
+        "line": 0,
+        "ch": 2
+       },
+       "class0": "cm-line cm-active",
+       "height0": 24,
+       "fontSize0": "16px",
+       "lineHeight0": "24px",
+       "html0": "<span class=\"cm-formatting cm-formatting-hashtag cm-hashtag cm-hashtag-begin cm-meta cm-tag-a\" spellcheck=\"false\">#</span><span class=\"cm-hashtag cm-hashtag-end cm-meta cm-tag-a\" spellcheck=\"false\">a</span>",
+       "top1": 24
+      }
+     ],
+     "opened": {
+      "mode": "source",
+      "source": true
+     },
+     "before": {
+      "text0": "",
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      },
+      "class0": "cm-line cm-active",
+      "height0": 24,
+      "fontSize0": "16px",
+      "lineHeight0": "24px",
+      "html0": "<br>",
+      "top1": 24
+     },
+     "caretAway": {
+      "text0": "#a",
+      "cursor": {
+       "line": 1,
+       "ch": 20
+      },
+      "class0": "cm-line",
+      "height0": 24,
+      "fontSize0": "16px",
+      "lineHeight0": "24px",
+      "html0": "<span class=\"cm-formatting cm-formatting-hashtag cm-hashtag cm-hashtag-begin cm-meta cm-tag-a\" spellcheck=\"false\">#</span><span class=\"cm-hashtag cm-hashtag-end cm-meta cm-tag-a\" spellcheck=\"false\">a</span>",
+      "top1": 24
+     },
+     "ok": true
+    },
+    "source-plain.md": {
+     "file": "source-plain.md",
+     "keys": [
+      "a"
+     ],
+     "after": [
+      {
+       "key": "a",
+       "text0": "a",
+       "cursor": {
+        "line": 0,
+        "ch": 1
+       },
+       "class0": "cm-line cm-active",
+       "height0": 24,
+       "fontSize0": "16px",
+       "lineHeight0": "24px",
+       "html0": "a",
+       "top1": 24
+      }
+     ],
+     "opened": {
+      "mode": "source",
+      "source": true
+     },
+     "before": {
+      "text0": "",
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      },
+      "class0": "cm-line cm-active",
+      "height0": 24,
+      "fontSize0": "16px",
+      "lineHeight0": "24px",
+      "html0": "<br>",
+      "top1": 24
+     },
+     "caretAway": {
+      "text0": "a",
+      "cursor": {
+       "line": 1,
+       "ch": 20
+      },
+      "class0": "cm-line",
+      "height0": 24,
+      "fontSize0": "16px",
+      "lineHeight0": "24px",
+      "html0": "a",
+      "top1": 24
+     },
+     "ok": true
+    }
+   },
+   "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+   "finishedAt": "2026-12-18T22:11:07.763Z"
+  }
+ }
+}

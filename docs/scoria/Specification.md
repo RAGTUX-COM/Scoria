@@ -2571,6 +2571,32 @@ no button. So a plain fence's editor affordance exists in Live Preview alone,
 and the `copy-code-button` the earlier run found inside CodeMirror belongs to
 an embed widget (the callout), not to a plain fence.
 
+**Live Preview hides a fenced block's fence lines while no cursor is in the
+block.** The opening line draws as an empty line of the block's band carrying
+only the flair, and the closing line as an empty band line; whatever stands
+before the fence (a quote's bar, a list item's indent) keeps its rendering. A
+cursor or selection on any line of the block, fences included, shows both
+fences in full, info string and all. The info string does not matter: a fence
+with no language and one with a language Prism has no grammar for hide the
+same way. An unclosed block's last line is body text and keeps it, whatever it ends in: a
+trailing run of backticks after text, or a run indented four columns past
+the container, closes nothing. An unclosed block runs to the end of the note,
+so a caret on the blank line a new Enter opens, or on any blank line after the
+body, is in the block and shows its opening fence. Reported
+against Scoria 0.8.1 in issue #109, where ```` ```bash ```` and its closing
+```` ``` ```` stayed on screen. Two further cases, probed on 1.15.1 with
+`tools/obsidian-probe/fence-hide.mjs`: a fence in a footnote definition is not
+a fenced block there at all (no flair, no code-block line classes, the
+backticks drawn as ordinary markup), so nothing hides, which is what Scoria
+does; and a Down or Up step into a hidden fence line lands on the near edge of
+the replaced range: from a goal x within about 16 px of the line start the caret
+goes to the start of the fence, from further out to its end, for the opening
+and the closing fence alike. The switch is a fixed distance, not a number of
+em or columns: it fell between 15.5 and 17.4 px at 12, 16, 20 and 28 px text
+alike, and an info string of 3 or 38 characters made no difference
+(`tools/obsidian-probe/fence-edge.mjs`; `scoria::editor::fence_on_line`,
+`scoria::preview::DisplayLine::hide_fence`, `FENCE_NEAR_EDGE_PX`).
+
 **A transcluded note's code block does get a button** — `![[Embedded]]`
 rendered a `pre.language-js` holding the embedded file's code with
 `hasButton: true` — but the hover did not paint it at the position the probe

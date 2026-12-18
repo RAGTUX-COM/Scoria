@@ -1,0 +1,1013 @@
+{
+ "headingMarker": {
+  "fixtures": {
+   "startedAt": "2026-12-18T14:39:40.899Z",
+   "steps": {}
+  },
+  "run": {
+   "startedAt": "2026-12-18T14:39:41.790Z",
+   "steps": {
+    "live:#": {
+     "ok": true,
+     "trace": [
+      {
+       "typed": "",
+       "lines": [
+        {
+         "text": "",
+         "top": 154.04,
+         "h": 24,
+         "cls": "cm-line cm-active",
+         "fs": "16px"
+        },
+        {
+         "text": "Reference line below",
+         "top": 178.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 202.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "third",
+         "top": 226.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 250.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        }
+       ]
+      },
+      {
+       "typed": "#",
+       "lines": [
+        {
+         "text": "#",
+         "top": 154.04,
+         "h": 49.06,
+         "cls": "cm-line cm-active HyperMD-header HyperMD-header-1",
+         "fs": "25.888px"
+        },
+        {
+         "text": "Reference line below",
+         "top": 203.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 227.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "third",
+         "top": 251.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 275.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        }
+       ]
+      }
+     ]
+    },
+    "live:# ": {
+     "ok": true,
+     "trace": [
+      {
+       "typed": "",
+       "lines": [
+        {
+         "text": "",
+         "top": 154.04,
+         "h": 24,
+         "cls": "cm-line cm-active",
+         "fs": "16px"
+        },
+        {
+         "text": "Reference line below",
+         "top": 178.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 202.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "third",
+         "top": 226.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 250.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        }
+       ]
+      },
+      {
+       "typed": "#",
+       "lines": [
+        {
+         "text": "#",
+         "top": 154.04,
+         "h": 49.06,
+         "cls": "cm-line cm-active HyperMD-header HyperMD-header-1",
+         "fs": "25.888px"
+        },
+        {
+         "text": "Reference line below",
+         "top": 203.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 227.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "third",
+         "top": 251.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 275.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        }
+       ]
+      },
+      {
+       "typed": "# ",
+       "lines": [
+        {
+         "text": "# ",
+         "top": 154.04,
+         "h": 49.06,
+         "cls": "cm-line cm-active HyperMD-header HyperMD-header-1",
+         "fs": "25.888px"
+        },
+        {
+         "text": "Reference line below",
+         "top": 203.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 227.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "third",
+         "top": 251.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 275.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        }
+       ]
+      }
+     ]
+    },
+    "live:##": {
+     "ok": true,
+     "trace": [
+      {
+       "typed": "",
+       "lines": [
+        {
+         "text": "",
+         "top": 154.04,
+         "h": 24,
+         "cls": "cm-line cm-active",
+         "fs": "16px"
+        },
+        {
+         "text": "Reference line below",
+         "top": 178.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 202.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "third",
+         "top": 226.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 250.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        }
+       ]
+      },
+      {
+       "typed": "#",
+       "lines": [
+        {
+         "text": "#",
+         "top": 154.04,
+         "h": 49.06,
+         "cls": "cm-line cm-active HyperMD-header HyperMD-header-1",
+         "fs": "25.888px"
+        },
+        {
+         "text": "Reference line below",
+         "top": 203.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 227.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "third",
+         "top": 251.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 275.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        }
+       ]
+      },
+      {
+       "typed": "##",
+       "lines": [
+        {
+         "text": "##",
+         "top": 154.04,
+         "h": 46.07,
+         "cls": "cm-line cm-active HyperMD-header HyperMD-header-2",
+         "fs": "23.392px"
+        },
+        {
+         "text": "Reference line below",
+         "top": 200.11,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 224.11,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "third",
+         "top": 248.11,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 272.11,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        }
+       ]
+      }
+     ]
+    },
+    "live:# a": {
+     "ok": true,
+     "trace": [
+      {
+       "typed": "",
+       "lines": [
+        {
+         "text": "",
+         "top": 154.04,
+         "h": 24,
+         "cls": "cm-line cm-active",
+         "fs": "16px"
+        },
+        {
+         "text": "Reference line below",
+         "top": 178.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 202.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "third",
+         "top": 226.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 250.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        }
+       ]
+      },
+      {
+       "typed": "#",
+       "lines": [
+        {
+         "text": "#",
+         "top": 154.04,
+         "h": 49.06,
+         "cls": "cm-line cm-active HyperMD-header HyperMD-header-1",
+         "fs": "25.888px"
+        },
+        {
+         "text": "Reference line below",
+         "top": 203.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 227.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "third",
+         "top": 251.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 275.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        }
+       ]
+      },
+      {
+       "typed": "# ",
+       "lines": [
+        {
+         "text": "# ",
+         "top": 154.04,
+         "h": 49.06,
+         "cls": "cm-line cm-active HyperMD-header HyperMD-header-1",
+         "fs": "25.888px"
+        },
+        {
+         "text": "Reference line below",
+         "top": 203.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 227.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "third",
+         "top": 251.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 275.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        }
+       ]
+      },
+      {
+       "typed": "# a",
+       "lines": [
+        {
+         "text": "# a",
+         "top": 154.04,
+         "h": 49.06,
+         "cls": "cm-line cm-active HyperMD-header HyperMD-header-1",
+         "fs": "25.888px"
+        },
+        {
+         "text": "Reference line below",
+         "top": 203.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 227.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "third",
+         "top": 251.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 275.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        }
+       ]
+      }
+     ]
+    },
+    "source:#": {
+     "ok": true,
+     "trace": [
+      {
+       "typed": "",
+       "lines": [
+        {
+         "text": "",
+         "top": 154.04,
+         "h": 24,
+         "cls": "cm-line cm-active",
+         "fs": "16px"
+        },
+        {
+         "text": "Reference line below",
+         "top": 178.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 202.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "third",
+         "top": 226.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 250.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        }
+       ]
+      },
+      {
+       "typed": "#",
+       "lines": [
+        {
+         "text": "#",
+         "top": 154.04,
+         "h": 33.06,
+         "cls": "cm-line cm-active HyperMD-header HyperMD-header-1",
+         "fs": "25.888px"
+        },
+        {
+         "text": "Reference line below",
+         "top": 187.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 211.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "third",
+         "top": 235.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 259.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        }
+       ]
+      }
+     ]
+    },
+    "source:# ": {
+     "ok": true,
+     "trace": [
+      {
+       "typed": "",
+       "lines": [
+        {
+         "text": "",
+         "top": 154.04,
+         "h": 24,
+         "cls": "cm-line cm-active",
+         "fs": "16px"
+        },
+        {
+         "text": "Reference line below",
+         "top": 178.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 202.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "third",
+         "top": 226.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 250.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        }
+       ]
+      },
+      {
+       "typed": "#",
+       "lines": [
+        {
+         "text": "#",
+         "top": 154.04,
+         "h": 33.06,
+         "cls": "cm-line cm-active HyperMD-header HyperMD-header-1",
+         "fs": "25.888px"
+        },
+        {
+         "text": "Reference line below",
+         "top": 187.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 211.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "third",
+         "top": 235.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 259.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        }
+       ]
+      },
+      {
+       "typed": "# ",
+       "lines": [
+        {
+         "text": "# ",
+         "top": 154.04,
+         "h": 33.06,
+         "cls": "cm-line cm-active HyperMD-header HyperMD-header-1",
+         "fs": "25.888px"
+        },
+        {
+         "text": "Reference line below",
+         "top": 187.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 211.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "third",
+         "top": 235.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 259.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        }
+       ]
+      }
+     ]
+    },
+    "source:##": {
+     "ok": true,
+     "trace": [
+      {
+       "typed": "",
+       "lines": [
+        {
+         "text": "",
+         "top": 154.04,
+         "h": 24,
+         "cls": "cm-line cm-active",
+         "fs": "16px"
+        },
+        {
+         "text": "Reference line below",
+         "top": 178.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 202.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "third",
+         "top": 226.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 250.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        }
+       ]
+      },
+      {
+       "typed": "#",
+       "lines": [
+        {
+         "text": "#",
+         "top": 154.04,
+         "h": 33.06,
+         "cls": "cm-line cm-active HyperMD-header HyperMD-header-1",
+         "fs": "25.888px"
+        },
+        {
+         "text": "Reference line below",
+         "top": 187.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 211.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "third",
+         "top": 235.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 259.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        }
+       ]
+      },
+      {
+       "typed": "##",
+       "lines": [
+        {
+         "text": "##",
+         "top": 154.04,
+         "h": 30.07,
+         "cls": "cm-line cm-active HyperMD-header HyperMD-header-2",
+         "fs": "23.392px"
+        },
+        {
+         "text": "Reference line below",
+         "top": 184.11,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 208.11,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "third",
+         "top": 232.11,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 256.11,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        }
+       ]
+      }
+     ]
+    },
+    "source:# a": {
+     "ok": true,
+     "trace": [
+      {
+       "typed": "",
+       "lines": [
+        {
+         "text": "",
+         "top": 154.04,
+         "h": 24,
+         "cls": "cm-line cm-active",
+         "fs": "16px"
+        },
+        {
+         "text": "Reference line below",
+         "top": 178.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 202.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "third",
+         "top": 226.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 250.04,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        }
+       ]
+      },
+      {
+       "typed": "#",
+       "lines": [
+        {
+         "text": "#",
+         "top": 154.04,
+         "h": 33.06,
+         "cls": "cm-line cm-active HyperMD-header HyperMD-header-1",
+         "fs": "25.888px"
+        },
+        {
+         "text": "Reference line below",
+         "top": 187.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 211.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "third",
+         "top": 235.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 259.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        }
+       ]
+      },
+      {
+       "typed": "# ",
+       "lines": [
+        {
+         "text": "# ",
+         "top": 154.04,
+         "h": 33.06,
+         "cls": "cm-line cm-active HyperMD-header HyperMD-header-1",
+         "fs": "25.888px"
+        },
+        {
+         "text": "Reference line below",
+         "top": 187.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 211.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "third",
+         "top": 235.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 259.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        }
+       ]
+      },
+      {
+       "typed": "# a",
+       "lines": [
+        {
+         "text": "# a",
+         "top": 154.04,
+         "h": 33.06,
+         "cls": "cm-line cm-active HyperMD-header HyperMD-header-1",
+         "fs": "25.888px"
+        },
+        {
+         "text": "Reference line below",
+         "top": 187.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 211.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "third",
+         "top": 235.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        },
+        {
+         "text": "",
+         "top": 259.1,
+         "h": 24,
+         "cls": "cm-line",
+         "fs": "16px"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  }
+ }
+}

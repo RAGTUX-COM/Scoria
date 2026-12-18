@@ -2140,6 +2140,9 @@ impl Editor {
             "cursors": self.buf.cursor_count(),
             "scroll": {"line": self.scroll_line, "px": f32::from(self.scroll_px)},
             "visible_lines": [first, last],
+            // Each visible line's box in the last frame, in px from the text
+            // area's top: what a layout check against Obsidian measures.
+            "line_boxes": self.layout.visible.iter().map(|v| serde_json::json!({"line": v.line, "top": f32::from(v.top), "height": f32::from(v.height())})).collect::<Vec<_>>(),
             "line_count": self.buf.line_count(),
             "folds": self.folds.record(&self.foldables).iter().map(|(from, to)| serde_json::json!({"from": from, "to": to})).collect::<Vec<_>>(),
             "foldable_lines": self.foldables.iter().map(|f| f.line).collect::<Vec<_>>(),
@@ -2402,7 +2405,7 @@ impl Editor {
 
     fn display_for(&self, line: usize) -> DisplayLine {
         let text = self.buf.line_text(line);
-        let display = if self.live_preview {
+        let mut display = if self.live_preview {
             let spans = self.highlights.get(line).map(Vec::as_slice).unwrap_or(&[]);
             // An inline formula is shaped as a placeholder the width it
             // typesets to, at the body size: a heading's scale is applied
@@ -2478,8 +2481,19 @@ impl Editor {
                 &picture,
             )
         } else {
-            DisplayLine::verbatim(text, 1.0, Default::default())
+            // Source mode sizes a heading line as Live Preview does (observed
+            // 2026-12-18, `heading-marker.mjs`), and nothing else.
+            let spans = self.highlights.get(line).map(Vec::as_slice).unwrap_or(&[]);
+            let (scale, block) = preview::line_block(spans);
+            let decor = preview::Decor {
+                heading: block.heading,
+                ..Default::default()
+            };
+            DisplayLine::verbatim(text, scale, decor)
         };
+        if self.live_preview && display.decor.heading > 0 {
+            display.decor.heading_pad = preview::HEADING_PAD;
+        }
         // A folded line shows `…` after its text in both editing modes:
         // raw source mode was observed folding exactly like Live Preview.
         if self.folds.is_folded(line) {
@@ -8059,11 +8073,16 @@ fn shape_display(
     fit_runs(&mut runs, &display.text);
     let size = font_size * display.scale;
     // Headings keep Obsidian's tighter line height, never below the body's.
-    let row_height = if display.scale > 1.0 {
+    let mut row_height = if display.decor.heading > 0 {
+        // Obsidian's measured heading box, scaled with the body font.
+        let boxed = preview::HEADING_BOX[usize::from(display.decor.heading - 1).min(5)];
+        (font_size * (boxed / 16.)).max(line_height)
+    } else if display.scale > 1.0 {
         (size * 1.2).max(line_height)
     } else {
         line_height
     };
+    let pad = px(f32::from(display.decor.heading_pad));
     let line = window
         .text_system()
         .shape_text(
@@ -8081,7 +8100,6 @@ fn shape_display(
     // A line with a tall inline formula (a fraction, a sum with limits)
     // grows to hold it, the way CodeMirror's line grows around an inline
     // widget; every wrapped row of the line shares the height.
-    let mut row_height = row_height;
     if !display.math.is_empty() {
         let layout = &line.unwrapped_layout;
         let mut extra = px(0.);
@@ -8121,6 +8139,10 @@ fn shape_display(
             row_height += lift;
         }
     }
+    // Live Preview's room above a heading's text: the row is that much
+    // taller and its text that much lower, as a picture's lift does it.
+    row_height += pad;
+    lift += pad;
     Shaped {
         display,
         line,

@@ -3218,6 +3218,32 @@ The underline row's text sits in a
 span. Source mode is the same but for the heading line's height, which loses
 Live Preview's fold-indicator and widget padding (33.1 px against 49.1 px).
 
+### A heading line's box
+
+Probed 2026-12-18 on Obsidian 1.15.1 with a 16 px body (`tools/obsidian-probe/heading-box.mjs`,
+`results/2026-12-18-heading-box.json`, and `heading-marker.mjs` for issue #114). A heading
+line is sized as one the moment its marker is typed: a single `#` on an empty line is
+`HyperMD-header HyperMD-header-1` at 25.888 px, in Live Preview and in Source mode alike, and the
+line below moves down for it (25.06 px in Live Preview, 9.06 px in Source mode). Typing the space
+or the text after it moves nothing more, and the caret being on the line or off it changes
+nothing either.
+
+| Level | Source mode height | Live Preview height | `line-height` | font size |
+| --- | --- | --- | --- | --- |
+| 1 | 33.06 | 49.06 | 31.07 (1.2) | 25.888 |
+| 2 | 30.07 | 46.07 | 28.07 (1.2) | 23.392 |
+| 3 | 28.07 | 44.07 | 27.41 (1.3) | 21.088 |
+| 4 | 26.61 | 42.61 | 26.61 (1.4) | 19.008 |
+| 5 | 25.82 | 41.82 | 25.82 (1.5) | 17.216 |
+| 6 | 24.00 | 40.00 | 24.00 (1.5) | 16 |
+
+Live Preview adds a `padding-top` of 16 px to every heading line, h6 included, and the text sits
+at the top of the rest (its rect starts 16 px down); Source mode has no padding and the text
+starts at the line's top. Source mode sizes the line too: a heading line is the table's height
+there, not a body line's 24 px. Scoria keeps the table (`preview::HEADING_BOX`, `HEADING_PAD`),
+scaled with the body font, and centres the text in the box rather than top-aligning it, which is
+1 px at most.
+
 ### A checked task is struck through and muted
 
 The reading view's `li.task-list-item.is-checked` computes

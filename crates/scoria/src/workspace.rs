@@ -13036,6 +13036,11 @@ impl Workspace {
                         .state
                         .as_ref()
                         .is_some_and(|state| state.core_plugin_enabled("slides")),
+                    mode: match self.mode {
+                        ViewMode::Reading => file_menu::NoteMode::Reading,
+                        ViewMode::Source => file_menu::NoteMode::Source,
+                        _ => file_menu::NoteMode::LivePreview,
+                    },
                 }
             }
             _ => file_menu::Target::View(path),

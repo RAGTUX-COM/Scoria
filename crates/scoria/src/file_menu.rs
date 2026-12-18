@@ -390,6 +390,9 @@ pub enum Target {
         path: String,
         backlinks: bool,
         presentation: bool,
+        /// The leaf's mode: **Reading view** is checked in Reading, **Source
+        /// mode** in Source and is absent in Reading (1.15.1).
+        mode: NoteMode,
     },
     /// A right click on a Search pane result: a file row (`file_row`) or
     /// one of its match rows, both standing for the file
@@ -926,7 +929,8 @@ pub fn items(target: &Target) -> Vec<Item> {
             path,
             backlinks,
             presentation,
-        } => note_items(path, *backlinks, *presentation),
+            mode,
+        } => note_items(path, *backlinks, *presentation, *mode),
         Target::Leaf { graph } => {
             let mut rows = vec![
                 item("Split right", "separator-vertical", S::Open, P::SplitRight),
@@ -996,10 +1000,30 @@ pub fn items(target: &Target) -> Vec<Item> {
 /// of anything behind them or of an observed string: the two view-mode
 /// rows (their labels in Source mode were not captured), **Publish current
 /// file** (Publish is a paid service) and **Open version history**.
-fn note_items(path: &str, backlinks: bool, presentation: bool) -> Vec<Item> {
+fn note_items(path: &str, backlinks: bool, presentation: bool, mode: NoteMode) -> Vec<Item> {
     use Pick as P;
     use Section as S;
     let mut out = vec![backlinks_row(backlinks)];
+    out.push(Item {
+        checked: mode == NoteMode::Reading,
+        ..item(
+            "Reading view",
+            "book-open",
+            S::Pane,
+            P::Command("markdown:toggle-preview"),
+        )
+    });
+    if mode != NoteMode::Reading {
+        out.push(Item {
+            checked: mode == NoteMode::Source,
+            ..item(
+                "Source mode",
+                "code-xml",
+                S::Pane,
+                P::Command("editor:toggle-source"),
+            )
+        });
+    }
     for row in items(&Target::View(path.to_string())) {
         let after_merge = row.pick == P::MergeWith;
         if presentation
@@ -1163,6 +1187,14 @@ fn tab_items(
 
 /// "Backlinks in document", `links-coming-in`, in the `pane` section; its
 /// label never changes, and the check says whether the block shows.
+/// A markdown leaf's mode, as its More options menu reads it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoteMode {
+    Reading,
+    LivePreview,
+    Source,
+}
+
 fn backlinks_row(on: bool) -> Item {
     Item {
         checked: on,
@@ -2336,6 +2368,7 @@ mod tests {
                 path: "search/One.md".into(),
                 backlinks: false,
                 presentation: false,
+                mode: NoteMode::LivePreview,
             },
             tab,
             link,
@@ -2557,18 +2590,43 @@ mod tests {
             path: "Target.md".into(),
             backlinks: false,
             presentation: false,
+            mode: NoteMode::LivePreview,
         };
         let shown = drawn(&target);
         assert_eq!(
-            &shown[..4],
-            ["Backlinks in document", "---", "Split right", "Split down"]
+            &shown[..5],
+            [
+                "Backlinks in document",
+                "Reading view",
+                "Source mode",
+                "---",
+                "Split right"
+            ]
         );
+        // Reading view is checked in Reading, and there is no Source mode.
+        let mode_rows = |mode| {
+            items(&Target::Note {
+                path: "Target.md".into(),
+                backlinks: false,
+                presentation: false,
+                mode,
+            })
+        };
+        let reading = mode_rows(NoteMode::Reading);
+        assert_eq!(reading[1].label, "Reading view");
+        assert!(reading[1].checked);
+        assert!(reading.iter().all(|r| r.label != "Source mode"));
+        let source = mode_rows(NoteMode::Source);
+        assert!(!source[1].checked);
+        assert_eq!(source[2].label, "Source mode");
+        assert!(source[2].checked);
         assert!(!items(&target)[0].checked);
         assert_eq!(target.path(), "Target.md");
         let checked = Target::Note {
             path: "Target.md".into(),
             backlinks: true,
             presentation: false,
+            mode: NoteMode::LivePreview,
         };
         assert!(items(&checked)[0].checked);
     }
@@ -2582,11 +2640,14 @@ mod tests {
             path: "Notes/Target.md".into(),
             backlinks: false,
             presentation: false,
+            mode: NoteMode::LivePreview,
         };
         assert_eq!(
             drawn(&target),
             [
                 "Backlinks in document",
+                "Reading view",
+                "Source mode",
                 "---",
                 "Split right",
                 "Split down",
@@ -2621,6 +2682,7 @@ mod tests {
             path: "Notes/Target.md".into(),
             backlinks: false,
             presentation: true,
+            mode: NoteMode::LivePreview,
         };
         let shown = drawn(&slides);
         let at = shown

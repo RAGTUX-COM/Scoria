@@ -85,6 +85,8 @@ Scripts, each one checklist block of `docs/scoria/Interaction probes.md`:
 | `search-collation.mjs` | the basename tie in the search pane's sort: several same-basename files at different depths, under every sort order, plus the quick switcher's own order | fixtures, run |
 | `code-copy.mjs` | block 6: hover, real click, clipboard read back; trailing newlines, unicode and CRLF; the icon's revert delay; Tab; the editor's `code-block-flair`; an embedded block; the frontmatter pre | fixtures, run |
 | `flair-words.mjs` | the `code-block-flair` of the words the 2026-12-15 name run left out: `sh-session`, `shellsession`, and mixed-case words | fixtures, run |
+| `cm5-words.mjs` | the `code-block-flair` of the 114 names and aliases of CodeMirror 5's `mode/meta.js` (`cm5-mode-names.json`) the earlier runs did not cover, one fence each | fixtures, run |
+| `flair-tokens.mjs` | where the flair's word ends in an info string: 47 strings with the characters that could end it, and the usual `js {1,3}` and `rust,ignore` | fixtures, run |
 | `heading-fold.mjs` | block 7: the subfolder key, what `{0,0}` is, fold-more/fold-less, source mode, `foldIndent: false`, the reading-view clicks, the edge headings, the link jump, and the cold restart | fixtures, run, after-restart |
 | `explorer-dnd.mjs` | block 5: real drags through `Input.setInterceptDrags`, the drag payload, the drop-zone classes, collisions, folders, multi-select, and F2's inline rename committed with Enter | fixtures, run |
 | `graph-writeback.mjs` | block 9: every control section expanded, every toggle clicked and slider dragged, the write timing polled, the zoom clamps, unknown keys, an external rewrite, and the local graph's own options | fixtures, run |

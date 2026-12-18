@@ -1,0 +1,709 @@
+{
+ "source": "CodeMirror 5.65.18, mode/meta.js (MIT): each entry's name and aliases, data only",
+ "predicts": "findModeByName: the lowercased word against the lowercased name or an alias, first entry wins",
+ "entries": [
+  {
+   "name": "APL",
+   "alias": []
+  },
+  {
+   "name": "PGP",
+   "alias": []
+  },
+  {
+   "name": "ASN.1",
+   "alias": []
+  },
+  {
+   "name": "Asterisk",
+   "alias": []
+  },
+  {
+   "name": "Brainfuck",
+   "alias": []
+  },
+  {
+   "name": "C",
+   "alias": []
+  },
+  {
+   "name": "C++",
+   "alias": [
+    "cpp"
+   ]
+  },
+  {
+   "name": "Cobol",
+   "alias": []
+  },
+  {
+   "name": "C#",
+   "alias": [
+    "csharp",
+    "cs"
+   ]
+  },
+  {
+   "name": "Clojure",
+   "alias": []
+  },
+  {
+   "name": "ClojureScript",
+   "alias": []
+  },
+  {
+   "name": "Closure Stylesheets (GSS)",
+   "alias": []
+  },
+  {
+   "name": "CMake",
+   "alias": []
+  },
+  {
+   "name": "CoffeeScript",
+   "alias": [
+    "coffee",
+    "coffee-script"
+   ]
+  },
+  {
+   "name": "Common Lisp",
+   "alias": [
+    "lisp"
+   ]
+  },
+  {
+   "name": "Cypher",
+   "alias": []
+  },
+  {
+   "name": "Cython",
+   "alias": []
+  },
+  {
+   "name": "Crystal",
+   "alias": []
+  },
+  {
+   "name": "CSS",
+   "alias": []
+  },
+  {
+   "name": "CQL",
+   "alias": []
+  },
+  {
+   "name": "D",
+   "alias": []
+  },
+  {
+   "name": "Dart",
+   "alias": []
+  },
+  {
+   "name": "diff",
+   "alias": []
+  },
+  {
+   "name": "Django",
+   "alias": []
+  },
+  {
+   "name": "Dockerfile",
+   "alias": []
+  },
+  {
+   "name": "DTD",
+   "alias": []
+  },
+  {
+   "name": "Dylan",
+   "alias": []
+  },
+  {
+   "name": "EBNF",
+   "alias": []
+  },
+  {
+   "name": "ECL",
+   "alias": []
+  },
+  {
+   "name": "edn",
+   "alias": []
+  },
+  {
+   "name": "Eiffel",
+   "alias": []
+  },
+  {
+   "name": "Elm",
+   "alias": []
+  },
+  {
+   "name": "Embedded JavaScript",
+   "alias": []
+  },
+  {
+   "name": "Embedded Ruby",
+   "alias": []
+  },
+  {
+   "name": "Erlang",
+   "alias": []
+  },
+  {
+   "name": "Esper",
+   "alias": []
+  },
+  {
+   "name": "Factor",
+   "alias": []
+  },
+  {
+   "name": "FCL",
+   "alias": []
+  },
+  {
+   "name": "Forth",
+   "alias": []
+  },
+  {
+   "name": "Fortran",
+   "alias": []
+  },
+  {
+   "name": "F#",
+   "alias": [
+    "fsharp"
+   ]
+  },
+  {
+   "name": "Gas",
+   "alias": []
+  },
+  {
+   "name": "Gherkin",
+   "alias": []
+  },
+  {
+   "name": "GitHub Flavored Markdown",
+   "alias": []
+  },
+  {
+   "name": "Go",
+   "alias": []
+  },
+  {
+   "name": "Groovy",
+   "alias": []
+  },
+  {
+   "name": "HAML",
+   "alias": []
+  },
+  {
+   "name": "Haskell",
+   "alias": []
+  },
+  {
+   "name": "Haskell (Literate)",
+   "alias": []
+  },
+  {
+   "name": "Haxe",
+   "alias": []
+  },
+  {
+   "name": "HXML",
+   "alias": []
+  },
+  {
+   "name": "ASP.NET",
+   "alias": [
+    "asp",
+    "aspx"
+   ]
+  },
+  {
+   "name": "HTML",
+   "alias": [
+    "xhtml"
+   ]
+  },
+  {
+   "name": "HTTP",
+   "alias": []
+  },
+  {
+   "name": "IDL",
+   "alias": []
+  },
+  {
+   "name": "Pug",
+   "alias": [
+    "jade"
+   ]
+  },
+  {
+   "name": "Java",
+   "alias": []
+  },
+  {
+   "name": "Java Server Pages",
+   "alias": [
+    "jsp"
+   ]
+  },
+  {
+   "name": "JavaScript",
+   "alias": [
+    "ecmascript",
+    "js",
+    "node"
+   ]
+  },
+  {
+   "name": "JSON",
+   "alias": [
+    "json5"
+   ]
+  },
+  {
+   "name": "JSON-LD",
+   "alias": [
+    "jsonld"
+   ]
+  },
+  {
+   "name": "JSX",
+   "alias": []
+  },
+  {
+   "name": "Jinja2",
+   "alias": []
+  },
+  {
+   "name": "Julia",
+   "alias": [
+    "jl"
+   ]
+  },
+  {
+   "name": "Kotlin",
+   "alias": []
+  },
+  {
+   "name": "LESS",
+   "alias": []
+  },
+  {
+   "name": "LiveScript",
+   "alias": [
+    "ls"
+   ]
+  },
+  {
+   "name": "Lua",
+   "alias": []
+  },
+  {
+   "name": "Markdown",
+   "alias": []
+  },
+  {
+   "name": "mIRC",
+   "alias": []
+  },
+  {
+   "name": "MariaDB SQL",
+   "alias": []
+  },
+  {
+   "name": "Mathematica",
+   "alias": []
+  },
+  {
+   "name": "Modelica",
+   "alias": []
+  },
+  {
+   "name": "MUMPS",
+   "alias": []
+  },
+  {
+   "name": "MS SQL",
+   "alias": []
+  },
+  {
+   "name": "mbox",
+   "alias": []
+  },
+  {
+   "name": "MySQL",
+   "alias": []
+  },
+  {
+   "name": "Nginx",
+   "alias": []
+  },
+  {
+   "name": "NSIS",
+   "alias": []
+  },
+  {
+   "name": "NTriples",
+   "alias": []
+  },
+  {
+   "name": "Objective-C",
+   "alias": [
+    "objective-c",
+    "objc"
+   ]
+  },
+  {
+   "name": "Objective-C++",
+   "alias": [
+    "objective-c++",
+    "objc++"
+   ]
+  },
+  {
+   "name": "OCaml",
+   "alias": []
+  },
+  {
+   "name": "Octave",
+   "alias": []
+  },
+  {
+   "name": "Oz",
+   "alias": []
+  },
+  {
+   "name": "Pascal",
+   "alias": []
+  },
+  {
+   "name": "PEG.js",
+   "alias": []
+  },
+  {
+   "name": "Perl",
+   "alias": []
+  },
+  {
+   "name": "PHP",
+   "alias": []
+  },
+  {
+   "name": "Pig",
+   "alias": []
+  },
+  {
+   "name": "Plain Text",
+   "alias": []
+  },
+  {
+   "name": "PLSQL",
+   "alias": []
+  },
+  {
+   "name": "PostgreSQL",
+   "alias": []
+  },
+  {
+   "name": "PowerShell",
+   "alias": []
+  },
+  {
+   "name": "Properties files",
+   "alias": [
+    "ini",
+    "properties"
+   ]
+  },
+  {
+   "name": "ProtoBuf",
+   "alias": []
+  },
+  {
+   "name": "Python",
+   "alias": []
+  },
+  {
+   "name": "Puppet",
+   "alias": []
+  },
+  {
+   "name": "Q",
+   "alias": []
+  },
+  {
+   "name": "R",
+   "alias": [
+    "rscript"
+   ]
+  },
+  {
+   "name": "reStructuredText",
+   "alias": [
+    "rst"
+   ]
+  },
+  {
+   "name": "RPM Changes",
+   "alias": []
+  },
+  {
+   "name": "RPM Spec",
+   "alias": []
+  },
+  {
+   "name": "Ruby",
+   "alias": [
+    "jruby",
+    "macruby",
+    "rake",
+    "rb",
+    "rbx"
+   ]
+  },
+  {
+   "name": "Rust",
+   "alias": []
+  },
+  {
+   "name": "SAS",
+   "alias": []
+  },
+  {
+   "name": "Sass",
+   "alias": []
+  },
+  {
+   "name": "Scala",
+   "alias": []
+  },
+  {
+   "name": "Scheme",
+   "alias": []
+  },
+  {
+   "name": "SCSS",
+   "alias": []
+  },
+  {
+   "name": "Shell",
+   "alias": [
+    "bash",
+    "sh",
+    "zsh"
+   ]
+  },
+  {
+   "name": "Sieve",
+   "alias": []
+  },
+  {
+   "name": "Slim",
+   "alias": []
+  },
+  {
+   "name": "Smalltalk",
+   "alias": []
+  },
+  {
+   "name": "Smarty",
+   "alias": []
+  },
+  {
+   "name": "Solr",
+   "alias": []
+  },
+  {
+   "name": "SML",
+   "alias": []
+  },
+  {
+   "name": "Soy",
+   "alias": [
+    "closure template"
+   ]
+  },
+  {
+   "name": "SPARQL",
+   "alias": [
+    "sparul"
+   ]
+  },
+  {
+   "name": "Spreadsheet",
+   "alias": [
+    "excel",
+    "formula"
+   ]
+  },
+  {
+   "name": "SQL",
+   "alias": []
+  },
+  {
+   "name": "SQLite",
+   "alias": []
+  },
+  {
+   "name": "Squirrel",
+   "alias": []
+  },
+  {
+   "name": "Stylus",
+   "alias": []
+  },
+  {
+   "name": "Swift",
+   "alias": []
+  },
+  {
+   "name": "sTeX",
+   "alias": []
+  },
+  {
+   "name": "LaTeX",
+   "alias": [
+    "tex"
+   ]
+  },
+  {
+   "name": "SystemVerilog",
+   "alias": []
+  },
+  {
+   "name": "Tcl",
+   "alias": []
+  },
+  {
+   "name": "Textile",
+   "alias": []
+  },
+  {
+   "name": "TiddlyWiki",
+   "alias": []
+  },
+  {
+   "name": "Tiki wiki",
+   "alias": []
+  },
+  {
+   "name": "TOML",
+   "alias": []
+  },
+  {
+   "name": "Tornado",
+   "alias": []
+  },
+  {
+   "name": "troff",
+   "alias": []
+  },
+  {
+   "name": "TTCN",
+   "alias": []
+  },
+  {
+   "name": "TTCN_CFG",
+   "alias": []
+  },
+  {
+   "name": "Turtle",
+   "alias": []
+  },
+  {
+   "name": "TypeScript",
+   "alias": [
+    "ts"
+   ]
+  },
+  {
+   "name": "TypeScript-JSX",
+   "alias": [
+    "tsx"
+   ]
+  },
+  {
+   "name": "Twig",
+   "alias": []
+  },
+  {
+   "name": "Web IDL",
+   "alias": []
+  },
+  {
+   "name": "VB.NET",
+   "alias": []
+  },
+  {
+   "name": "VBScript",
+   "alias": []
+  },
+  {
+   "name": "Velocity",
+   "alias": []
+  },
+  {
+   "name": "Verilog",
+   "alias": []
+  },
+  {
+   "name": "VHDL",
+   "alias": []
+  },
+  {
+   "name": "Vue.js Component",
+   "alias": []
+  },
+  {
+   "name": "XML",
+   "alias": [
+    "rss",
+    "wsdl",
+    "xsd"
+   ]
+  },
+  {
+   "name": "XQuery",
+   "alias": []
+  },
+  {
+   "name": "Yacas",
+   "alias": []
+  },
+  {
+   "name": "YAML",
+   "alias": [
+    "yml"
+   ]
+  },
+  {
+   "name": "Z80",
+   "alias": []
+  },
+  {
+   "name": "mscgen",
+   "alias": []
+  },
+  {
+   "name": "xu",
+   "alias": []
+  },
+  {
+   "name": "msgenny",
+   "alias": []
+  },
+  {
+   "name": "WebAssembly",
+   "alias": []
+  }
+ ]
+}

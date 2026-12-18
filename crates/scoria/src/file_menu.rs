@@ -1186,8 +1186,6 @@ fn tab_items(
     out
 }
 
-/// "Backlinks in document", `links-coming-in`, in the `pane` section; its
-/// label never changes, and the check says whether the block shows.
 /// A markdown leaf's mode, as its More options menu reads it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NoteMode {
@@ -1196,6 +1194,8 @@ pub enum NoteMode {
     Source,
 }
 
+/// "Backlinks in document", `links-coming-in`, in the `pane` section; its
+/// label never changes, and the check says whether the block shows.
 fn backlinks_row(on: bool) -> Item {
     Item {
         checked: on,

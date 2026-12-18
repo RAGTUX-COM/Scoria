@@ -3244,6 +3244,8 @@ there, not a body line's 24 px. Scoria keeps the table (`preview::HEADING_BOX`, 
 scaled with the body font, and centres the text in the box rather than top-aligning it, which is
 1 px at most.
 
+**Known gap.** Scoria gives every wrapped row of a heading line the Live Preview pad, where Obsidian pads the line once at its top, so a heading that wraps is 16 px too tall for each row after the first. The row model shares one height across a line's rows (as for a picture or a formula).
+
 ### A checked task is struck through and muted
 
 The reading view's `li.task-list-item.is-checked` computes

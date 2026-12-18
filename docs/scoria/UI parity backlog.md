@@ -3035,6 +3035,6 @@ one line and would close the last could-not-test in the shell subsystem.
 - **Start presentation** (`monitor`, `slides:start`) is in a note's More options once the Slides plugin is on, before Open linked view; built.
 - The note More options menu carries two view-mode rows after Backlinks in document: **Reading view** (checked in Reading) and **Source mode** (checked in Source; absent in Reading). Not built yet.
 - The ribbon page's Delete writes `hiddenItems[...]: true` in place; clicking the item in "Other ribbon items" writes `false` and returns the button to its old place. A drag could not be driven over CDP, so what a reorder writes is still unobserved.
-- The Settings modal is 90% wide and 85% high of the window, capped at 1100 by 1000, centred; a click on the backdrop closes it. Scoria's is 80vh high and ignores the backdrop. Not changed yet.
+- The Settings modal is 90% wide and 85% high of the window, capped at 1100 by 1000, centred; a click on the backdrop closes it. Scoria now matches both (the backdrop click is untested on screen).
 - The graph's More options has **Copy screenshot** (`lucide-image`) between the splits and Bookmark; it raises "Screenshot copied to the clipboard." and puts a PNG on the clipboard. Not built.
 - Publish current file and Open version history have no backing feature.

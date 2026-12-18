@@ -5950,7 +5950,7 @@ app.") is on with no key. Turning it off wrote `app.json` `{"settingsPopoutWindo
 Settings then reopened as the modal in the vault window; turning it on again wrote
 `"settingsPopoutWindow": true` (the key stays) and Settings reopened in its own window. Scoria
 writes the key the same way and reads it each time Settings opens: off, the panel is the modal in
-the vault window (`Modal::Settings`), `min(90vw, 1100px)` by `80vh` as `settings::WINDOW_SIZE`
+the vault window (`Modal::Settings`), `min(90vw, 1100px)` by `min(85vh, 1000px)` as `settings::WINDOW_SIZE`
 records Obsidian's modal (though `2026-11-02-appearance-tab.json` measured it filling a 900-px
 window below the title bar, so a narrow-window rule is still unread), centered, no backdrop, with
 the close a 2026-11-15 run read on the modal (`modal-header-button mod-raised`, `lucide-x`) at the

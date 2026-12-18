@@ -2592,17 +2592,40 @@ and the prediction held for every one: `f#` `F#`, `postgresql`
 `asn.1`, `peg.js` and `vb.net` reading `asn`, `peg` and `vb`, `closure template`
 reading `closure`, and `haskell (literate)` reading `Haskell`: the name of a mode
 that holds a space or a dot is never what a fence word matches, only its first
-token does. `tools/obsidian-probe/flair-tokens.mjs` (47 info strings,
-`results/2026-12-18-flair-tokens.json`) found where a token ends. It is the
-leading run of ASCII letters, digits and `_ - + # /`, after any leading
-whitespace: `js {1,3}`, `rust,ignore`, `python title=a.py`, `js:a`, `js=1`, `js(x)`,
-`js;x` and `js.x` all read their first word's name, `js-x`, `js_x`, `js/x`, `js+x`
-and `js#x` read as written, a non-ASCII letter ends the token (`jsé` reads
-`JavaScript`) and an info string that starts with one (`é`) reads empty. A token
-with no name is shown alone, not the whole info string (`x.js` reads `x`, `a b`
-reads `a`). `scoria::editor::flair_word` does this.
+token does. `tools/obsidian-probe/flair-tokens.mjs` (54 info strings,
+`results/2026-12-18-flair-tokens.json`) and `flair-chars.mjs` (64 more,
+`results/2026-12-18-flair-chars.json`: every printable ASCII character after and
+before `js`, and a spread of non-ASCII ones) found where a token ends. It is the
+leading run of ASCII letters, digits and `_ - + # /`, after leading spaces and
+tabs. Every other character ends it, none can start it (`$js`, `|js`, `~js` read
+empty) and `js {1,3}`, `rust,ignore`, `python title=a.py`, `js:a`, `js=1`, `js(x)`,
+`js;x`, `js.x`, `js$x`, `js|x` and `js~x` all read their first word's name, while
+`js-x`, `js_x`, `js/x`, `js+x` and `js#x` read as written. A non-ASCII character
+ends the token whatever it is (accented, Greek, Cyrillic, Hebrew, Arabic, CJK,
+Hangul, an Arabic-Indic or a full-width digit, a superscript two, a zero-width
+space, a byte order mark, an emoji, a combining mark: `jsé` reads `JavaScript`),
+and a leading one gives an empty flair. Only a space or a tab is trimmed off the
+front: a no-break, an em or an ideographic space before the word reads empty. A
+token with no name is shown alone, not the whole info string (`x.js` reads `x`,
+`a b` reads `a`).
 
-Not covered: punctuation and letters outside the ones tried above.
+**The info string is read as written.** `c\+\+` reads `C` (the token `c`, the
+backslash ends it), `c&#43;&#43;` and `c&plus;&plus;` read `C`, `&#106;s` and
+`&amp;js` read empty: no escape or entity is decoded, which CommonMark does to an
+info string and `scoria-markdown` still does. The flair reads the opening line
+itself (`scoria::editor::code_flairs`), and `scoria::editor::flair_word` takes the
+token.
+
+All 445 words and info strings the runs recorded were then put through the app
+(a note of one fence each, the flair labels read back from the control socket's
+`state.editor.flairs`): Scoria showed what Obsidian showed on every one.
+
+**Not the same yet:** a tilde fence with a backtick in its info string
+(``~~~js`x``). Obsidian does not read it as a fence: the `~~~` meant to close it
+opened a fence of its own, which took the rest of the note. `scoria-markdown`
+follows CommonMark and reads it as a fence, so Scoria draws a `JavaScript` flair
+on it. That is the parser's to change, against a probe note in
+`tests/corpus/vault/edge`, not this table's.
 
 
 Counted in the same leaf: Live Preview has 7 flairs and **no**

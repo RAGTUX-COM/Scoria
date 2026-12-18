@@ -13,7 +13,9 @@ const WORDS = ['js{1}', 'js,x', 'js:a', 'js=1', 'js(x)', 'js[x]', 'js-x', 'js_x'
   'js+x', 'js#x', 'js@x', 'js!x', 'js"x', 'js.x', 'js x', 'js\tx', 'JS x', 'python title=a.py',
   'js {1,3}', 'rust,ignore', 'c++ x', 'c# x', 'f#', 'c.x', 'x.js', 'a b', ' js', 'js  ',
   'js\'x', 'js<x', 'js>x', 'js|x', 'js&x', 'js*x', 'js?x', 'js~x', 'js$x', 'js%x', 'js^x', 'js\\x', 'jsé',
-  'js中', 'é', 'js1', '1js'];
+  'js中', 'é', 'js1', '1js',
+  // Backslash escapes and entities, which CommonMark reads out of an info string.
+  'c\\+\\+', 'c&#43;&#43;', 'c&plus;&plus;', '&#106;s', 'j\\s', 'js\\\\', '&amp;js'];
 
 const phase = process.argv[2];
 const VAULT = process.env.VAULT;

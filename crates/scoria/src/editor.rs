@@ -2143,6 +2143,9 @@ impl Editor {
             "line_count": self.buf.line_count(),
             "folds": self.folds.record(&self.foldables).iter().map(|(from, to)| serde_json::json!({"from": from, "to": to})).collect::<Vec<_>>(),
             "foldable_lines": self.foldables.iter().map(|f| f.line).collect::<Vec<_>>(),
+            // Each fenced block's flair in Live Preview: its opening line and
+            // the label it shows (empty for a fence with no info string).
+            "flairs": self.flairs.iter().map(|f| serde_json::json!({"line": f.line, "label": f.label.to_string()})).collect::<Vec<_>>(),
             // The squiggled words, as text, in order.
             "misspelled": self.spelling.ranges.iter().filter_map(|r| self.buf.text().get(r.clone())).collect::<Vec<_>>(),
             "field": self.field_kind(),
@@ -6895,12 +6898,12 @@ struct Flair {
 
 /// The word an info string's flair is about: its first token, the leading
 /// run of ASCII letters, digits and `_ - + # /` once the leading whitespace
-/// is off. A space, a dot, a comma, a brace or any other character ends it
+/// is off (a space or a tab, not a no-break or an ideographic space). A space, a dot, a comma, a brace or any other character ends it
 /// (`rust,ignore` is `rust`, `vb.net` is `vb`, `js {1,3}` is `js`), and so
 /// does a letter outside ASCII. Observed on Obsidian 1.15.1; see
 /// [[Specification#The 2026-10-25 pass: a real mouse, and the clipboard read back]].
 fn flair_word(info: &str) -> &str {
-    let info = info.trim_start();
+    let info = info.trim_start_matches([' ', '\t']);
     let end = info
         .find(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '+' | '#' | '/')))
         .unwrap_or(info.len());
@@ -7119,6 +7122,20 @@ fn code_flairs(text: &str, doc: &Document<'_>) -> Vec<Flair> {
     };
     let mut out = Vec::new();
     collect_flairs(&doc.blocks, &line_of, &mut out);
+    // The label reads the info string as written. The parser's trims Unicode
+    // whitespace and decodes escapes and entities (`c\\+\\+` is `c++` to it),
+    // and Obsidian does neither: observed 2026-12-18. What stands before the
+    // fence on its line is container markup, so the first fence character
+    // starts it.
+    for flair in &mut out {
+        let from = starts[flair.line];
+        let line = text[from..].split('\n').next().unwrap_or("");
+        if let Some(open) = line.find(['`', '~']) {
+            let marker = line.as_bytes()[open];
+            let run = line[open..].bytes().take_while(|&b| b == marker).count();
+            flair.label = language_display_name(&line[open + run..]);
+        }
+    }
     out.sort_by_key(|f| f.line);
     out
 }
@@ -10026,6 +10043,10 @@ mod tests {
                 include_str!("../../../tools/obsidian-probe/results/2026-12-18-flair-tokens.json"),
                 ["flairTokens", "run", "steps", "flairs"],
             ),
+            (
+                include_str!("../../../tools/obsidian-probe/results/2026-12-18-flair-chars.json"),
+                ["flairChars", "run", "steps", "flairs"],
+            ),
         ] {
             all.extend(pairs(json, &path));
         }
@@ -10056,6 +10077,20 @@ mod tests {
     }
 
     #[test]
+    fn a_flair_reads_the_info_string_as_written() {
+        let label = |src: &str| flairs(src).remove(0).1;
+        // Observed 2026-12-18: no escape or entity is decoded, and only
+        // spaces and tabs are trimmed off the front.
+        assert_eq!(label("```c\\+\\+\nx\n```\n"), "C");
+        assert_eq!(label("```c&#43;&#43;\nx\n```\n"), "C");
+        assert_eq!(label("```&#106;s\nx\n```\n"), "");
+        assert_eq!(label("```\u{a0}js\nx\n```\n"), "");
+        assert_eq!(label("```\t js {1,3}\nx\n```\n"), "JavaScript");
+        assert_eq!(label("> ```rust,ignore\n> x\n> ```\n"), "Rust");
+        assert_eq!(label("- item\n\n  ~~~py\n  x\n  ~~~\n"), "py");
+    }
+
+    #[test]
     fn a_flair_names_the_first_token_of_the_info_string() {
         // Observed 2026-12-18: what ends the token, and what does not.
         for (info, word) in [
@@ -10064,6 +10099,14 @@ mod tests {
             ("python title=a.py", "python"),
             ("vb.net", "vb"),
             ("  js", "js"),
+            ("\t js", "js"),
+            ("\u{a0}js", ""),
+            ("\u{3000}js", ""),
+            ("$js", ""),
+            ("c\\+\\+", "c"),
+            ("&#106;s", ""),
+            ("js$x", "js"),
+            ("js\u{3b1}", "js"),
             ("c++ x", "c++"),
             ("f#", "f#"),
             ("objective-c", "objective-c"),

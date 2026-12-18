@@ -1,11 +1,11 @@
 {
  "flairTokens": {
   "fixtures": {
-   "startedAt": "2026-12-18T13:26:47.176Z",
+   "startedAt": "2026-12-18T13:46:36.822Z",
    "steps": {}
   },
   "run": {
-   "startedAt": "2026-12-18T13:26:48.100Z",
+   "startedAt": "2026-12-18T13:46:37.724Z",
    "steps": {
     "flairs": {
      "ok": true,
@@ -56,10 +56,17 @@
       "js中": "JavaScript",
       "é": "",
       "js1": "js1",
-      "1js": "1js"
+      "1js": "1js",
+      "c\\+\\+": "C",
+      "c&#43;&#43;": "C",
+      "c&plus;&plus;": "C",
+      "&#106;s": "",
+      "j\\s": "j",
+      "js\\\\": "JavaScript",
+      "&amp;js": ""
      },
-     "count": 47,
-     "expected": 47
+     "count": 54,
+     "expected": 54
     }
    }
   }

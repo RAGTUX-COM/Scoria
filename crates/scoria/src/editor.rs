@@ -3535,10 +3535,11 @@ impl Editor {
             let mut col = self.buf.clamp_col(line, shaped.index_at(goal, row));
             // A hidden fence is one replaced range, and a step into it
             // lands on the near edge: observed in Obsidian 1.15.1, a goal
-            // within about 1.3 em of the line's start puts the caret at
-            // the start of the fence, anything further at its end.
+            // within about 16 px of the line's start puts the caret at the
+            // start of the fence, anything further at its end, at every
+            // font size from 12 to 28 px.
             if let Some(from) = self.hidden_fence(line) {
-                if goal < self.layout.font_size * FENCE_NEAR_EDGE_EM {
+                if goal < px(FENCE_NEAR_EDGE_PX) {
                     col = from;
                 }
             }
@@ -7110,9 +7111,10 @@ fn fence_on_line<'f>(flairs: &'f [Flair], line: usize, text: &str) -> Option<(us
     fits.then_some((col, flair))
 }
 
-/// How far from a hidden fence line's start, in em, a vertical step still
-/// lands before the fence rather than after it.
-const FENCE_NEAR_EDGE_EM: f32 = 1.3;
+/// How far from a hidden fence line's start, in pixels, a vertical step still
+/// lands before the fence rather than after it. Obsidian switches between
+/// 15.5 and 17.4 px whatever the font size.
+const FENCE_NEAR_EDGE_PX: f32 = 16.;
 
 /// A run of highlighted code on one line, in that line's own offsets —
 /// the same frame `HighlightSpan` uses, so the painter reads both the same

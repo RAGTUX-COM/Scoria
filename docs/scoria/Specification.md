@@ -2589,12 +2589,13 @@ against Scoria 0.8.1 in issue #109, where ```` ```bash ```` and its closing
 a fenced block there at all (no flair, no code-block line classes, the
 backticks drawn as ordinary markup), so nothing hides, which is what Scoria
 does; and a Down or Up step into a hidden fence line lands on the near edge of
-the replaced range: from a goal column of 0 to 2 (about 1.3 em from the line
-start) the caret goes to the start of the fence, from 3 on to its end, for the
-opening and the closing fence alike
-(`scoria::editor::fence_on_line`, `scoria::preview::DisplayLine::hide_fence`,
-`FENCE_NEAR_EDGE_EM`). The 1.3 em is read off two neighbouring columns at one
-font size, not measured across sizes.
+the replaced range: from a goal x within about 16 px of the line start the caret
+goes to the start of the fence, from further out to its end, for the opening
+and the closing fence alike. The switch is a fixed distance, not a number of
+em or columns: it fell between 15.5 and 17.4 px at 12, 16, 20 and 28 px text
+alike, and an info string of 3 or 38 characters made no difference
+(`tools/obsidian-probe/fence-edge.mjs`; `scoria::editor::fence_on_line`,
+`scoria::preview::DisplayLine::hide_fence`, `FENCE_NEAR_EDGE_PX`).
 
 **A transcluded note's code block does get a button** — `![[Embedded]]`
 rendered a `pre.language-js` holding the embedded file's code with

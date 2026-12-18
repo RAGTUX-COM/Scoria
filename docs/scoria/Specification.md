@@ -2522,8 +2522,9 @@ fallback**, and the affordance is Live Preview only:
 reads `Shell`, where Prism's title is `Bash` (issue #109). Probed 2026-12-15
 against **Obsidian 1.15.1** (Electron 43.8.9), on a note of 206 fences opened
 from outside a vault by naming it on the command line: one ```` ```word ````
-fence per word, the words being every name and alias `scoria-highlight`
-resolves plus a list of common fence words. A console script scrolled the
+fence per word, the words being the names and aliases `scoria-highlight`
+resolves (all but `sh-session` and `shellsession`, see below) plus a list of
+common fence words. A console script scrolled the
 editor through and read each `span.code-block-flair`'s text against its line.
 All 206 are in `tools/obsidian-probe/results/2026-12-15-code-flair-names.json`.
 
@@ -2554,15 +2555,25 @@ differ most from the word, or from Prism's title:
 `c#` gets a name although its block highlights as `language-none`, so the flair
 does not go through Prism's resolution.
 
-**121 words stay verbatim**, among them short forms whose long form is named:
-`py`, `rs`, `kt`, `kts`, `hs`, `md`, `golang`, `rkt`, `ps1`, `pwsh`, `bat`,
-`cmd`, `h`, `hpp`, `cc`, `cxx`, `docker`, `makefile`, `make`, `diff`, `patch`,
-`proto`, `vb`, `vbnet`, `text`, `txt`, `plaintext`, `console`, `markup`, `svg`,
-`regex`, `vim`, `zig`, `nix`, `matlab`, `solidity` and `graphql`.
+**121 words stay verbatim.** Among them are short forms of a word that is named:
+`py` (`python`), `rs` (`rust`), `kt` and `kts` (`kotlin`), `hs` (`haskell`),
+`md` (`markdown`), `golang` (`go`), `ps1` and `pwsh` (`powershell`), `h` (`c`),
+`hpp`, `cc` and `cxx` (`cpp`), `docker` (`dockerfile`) and `proto` (`protobuf`).
+Others have no named long form in the probe: `rkt` (`racket` is verbatim
+too), `bat` and `cmd` (`batch` is verbatim), `makefile`, `make`, `diff`, `patch`,
+`vb`, `vbnet`, `text`, `txt`, `plaintext`, `console`, `markup`, `svg`, `regex`, `vim`,
+`zig`, `nix`, `matlab`, `solidity` and `graphql`.
 
-Not covered: case (every word was probed lowercase, and Scoria looks the word
-up lowercased, which the `YAML` row earlier on this page agrees with), and an
-info string of more than one word.
+A second run on 2026-12-18, 22 fences on the same build
+(`tools/obsidian-probe/flair-words.mjs`, `results/2026-12-18-flair-words.json`),
+covered what the first left out. `sh-session` and `shellsession`, aliases of
+`shell-session` that `scoria-highlight` resolves and the first run missed, stay
+verbatim like `shell-session` itself. **The word is looked up lowercased**:
+`Yaml` and `YAML` read `YAML`, `JS` and `Js` read `JavaScript`, `PYTHON` reads
+`Python`, `dockerFile` and `DOCKERFILE` read `Dockerfile`, `Bash` and `BASH` read
+`Shell`, `CPP` and `Cpp` read `C++`, `CSharp` reads `C#`; and **a word with no name
+keeps the case it was written in** (`Kt` reads `Kt`, `KT` reads `KT`). Not covered:
+an info string of more than one word.
 
 
 Counted in the same leaf: Live Preview has 7 flairs and **no**

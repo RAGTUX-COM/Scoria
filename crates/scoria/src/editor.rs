@@ -569,11 +569,13 @@ struct VisibleLine {
     rows: usize,
     /// Height of each row: the body line height, more for a heading.
     row_height: Pixels,
+    /// The room above the first row (a Live Preview heading's padding).
+    pad: Pixels,
 }
 
 impl VisibleLine {
     fn height(&self) -> Pixels {
-        self.row_height * self.rows as f32
+        self.pad + self.row_height * self.rows as f32
     }
 }
 
@@ -590,6 +592,9 @@ struct Shaped {
     /// then only what nothing below reads through `rtl`).
     line: WrappedLine,
     row_height: Pixels,
+    /// The room above the line's first row, once per line however it
+    /// wraps: Live Preview's padding over a heading. The rows start below it.
+    pad: Pixels,
     /// How much taller than its text a picture made each row: the text
     /// and everything drawn on it is painted this much lower, half of it
     /// already by gpui's centring in the taller row, so it stands at the
@@ -609,7 +614,7 @@ impl Shaped {
     /// Where the text is painted from, given where the line is: lowered by
     /// half the lift, gpui centring the rest.
     fn text_origin(&self, origin: Point<Pixels>) -> Point<Pixels> {
-        point(origin.x, origin.y + self.lift / 2.)
+        point(origin.x, origin.y + self.pad + self.lift / 2.)
     }
 
     fn rows(&self) -> usize {
@@ -655,7 +660,7 @@ impl Shaped {
     }
 
     fn height(&self) -> Pixels {
-        self.row_height * self.rows() as f32
+        self.pad + self.row_height * self.rows() as f32
     }
 
     /// The display byte each wrapped row after the first begins at.
@@ -3027,7 +3032,7 @@ impl Editor {
         // The row's top in its line's scroll space; line 0's first row
         // brings the header above it into view too, so the document start
         // shows the inline title.
-        let row_px = self.row_top(c.line, rh * row as f32);
+        let row_px = self.row_top(c.line, shaped.pad + rh * row as f32);
         let row_px = if c.line == 0 && row == 0 {
             px(0.)
         } else {
@@ -5112,7 +5117,11 @@ impl Editor {
             .iter()
             .find(|v| y >= v.top && y < v.top + v.height())
         {
-            Some(v) => (*v, ((y - v.top) / v.row_height).floor() as usize, true),
+            Some(v) => (
+                *v,
+                ((y - v.top - v.pad).max(px(0.)) / v.row_height).floor() as usize,
+                true,
+            ),
             None if y < layout.visible[0].top => (layout.visible[0], 0, false),
             None => {
                 let last = *layout.visible.last()?;
@@ -5161,7 +5170,7 @@ impl Editor {
         }
         let vl = self.layout.visible.iter().find(|v| v.line == hit.line)?;
         let (row, x) = hit.shaped.row_and_x(range.start);
-        let top = self.layout.bounds.origin.y + vl.top + vl.row_height * row as f32;
+        let top = self.layout.bounds.origin.y + vl.top + vl.pad + vl.row_height * row as f32;
         let anchor = Bounds::new(
             point(self.layout.content_x + x, top),
             size(px(1.), vl.row_height),
@@ -8139,14 +8148,13 @@ fn shape_display(
             row_height += lift;
         }
     }
-    // Live Preview's room above a heading's text: the row is that much
-    // taller and its text that much lower, as a picture's lift does it.
-    row_height += pad;
-    lift += pad;
+    // Live Preview's room above a heading's text is the line's, not each
+    // wrapped row's: `pad`, outside the rows and their lift.
     Shaped {
         display,
         line,
         row_height,
+        pad,
         lift,
         rtl,
     }
@@ -8714,6 +8722,7 @@ impl Element for EditorElement {
                             top: y - bounds.origin.y,
                             rows: 1,
                             row_height: height,
+                            pad: px(0.),
                         },
                         bounds: Bounds::new(point(content_x + indent, y), size(width, height)),
                         embed,
@@ -8745,6 +8754,10 @@ impl Element for EditorElement {
                     scroll_px = lead + (height - rh).max(px(0.));
                     y = bounds.origin.y - scroll_px + lead;
                 }
+                // `top` is the line's box; `y` from here on is where its
+                // first row starts, under the pad.
+                let top = y;
+                y += shaped.pad;
                 // Each picture over its placeholder, its foot on the
                 // baseline of the row it is on. A click goes through it to
                 // the line, landing at one end of its source and revealing
@@ -8799,7 +8812,7 @@ impl Element for EditorElement {
                     if d.code_block || d.frontmatter {
                         decor_quads.push(fill(
                             Bounds::new(
-                                point(content_x - px(8.), y),
+                                point(content_x - px(8.), top),
                                 size(content_width + px(16.), height),
                             ),
                             palette.code_bg,
@@ -8815,7 +8828,8 @@ impl Element for EditorElement {
                         };
                         let mut bar = palette.muted;
                         bar.a = 0.6;
-                        decor_quads.push(fill(Bounds::new(point(x, y), size(px(2.), height)), bar));
+                        decor_quads
+                            .push(fill(Bounds::new(point(x, top), size(px(2.), height)), bar));
                     }
                     if d.rule {
                         decor_quads.push(fill(
@@ -8901,7 +8915,7 @@ impl Element for EditorElement {
                         live,
                         active_guide.as_ref(),
                         content_x,
-                        y,
+                        top,
                         font_size,
                         &palette,
                     ));
@@ -9068,13 +9082,14 @@ impl Element for EditorElement {
                 lines.push((
                     VisibleLine {
                         line,
-                        top: y - bounds.origin.y,
+                        top: top - bounds.origin.y,
                         rows,
                         row_height: rh,
+                        pad: shaped.pad,
                     },
                     shaped,
                 ));
-                y += height;
+                y = top + height;
                 line += 1;
             }
             for w in &widgets {
@@ -9215,7 +9230,7 @@ impl Element for EditorElement {
             let first = lines
                 .first()
                 .filter(|(v, _)| v.line == scroll_line)
-                .map(|(v, _)| v.row_height * v.rows as f32 + lead)
+                .map(|(v, _)| v.height() + lead)
                 .or_else(|| {
                     widgets
                         .first()

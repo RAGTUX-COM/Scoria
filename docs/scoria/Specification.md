@@ -3291,9 +3291,10 @@ and Obsidian 1.15.1 sizes it before any space. On a note of an empty line above
 an H2 (46.1 px; 30.1 px in Source mode). A letter right after the `#` (`#a`, a
 tag) puts the line back to 24 px. Moving the caret off the line changes none of
 this (`tools/obsidian-probe/heading-shift.mjs`,
-`results/2026-12-18-heading-shift.json`). Scoria's Live Preview does the same.
-Its Source mode draws every line at body size, so a heading there does not grow
-the way Obsidian's does.
+`results/2026-12-18-heading-shift.json`). Scoria does the same in both modes:
+Source mode keeps a line's text as written, but a heading line takes its
+heading's size and row height, as it does in Live Preview, and a setext
+underline stays at the body size (`scoria::editor::source_display`).
 
 ### A checked task is struck through and muted
 

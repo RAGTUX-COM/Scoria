@@ -2481,7 +2481,8 @@ impl Editor {
                 &picture,
             )
         } else {
-            DisplayLine::verbatim(text, 1.0, Default::default())
+            let spans = self.highlights.get(line).map(Vec::as_slice).unwrap_or(&[]);
+            source_display(text, spans)
         };
         // A folded line shows `…` after its text in both editing modes:
         // raw source mode was observed folding exactly like Live Preview.
@@ -7140,6 +7141,15 @@ fn code_flairs(text: &str, doc: &Document<'_>) -> Vec<Flair> {
     out
 }
 
+/// The Source mode display of a line: its text as written, at its
+/// heading's size when it is a heading line. Obsidian 1.15.1 sizes
+/// `HyperMD-header-<n>` in Source mode as it does in Live Preview, a bare
+/// `#` included, and leaves a setext underline at the body size (issue
+/// #114). Nothing else of Live Preview's line styling applies.
+fn source_display(text: &str, spans: &[HighlightSpan]) -> DisplayLine {
+    DisplayLine::verbatim(text, preview::line_block(spans).0, Default::default())
+}
+
 /// A run of highlighted code on one line, in that line's own offsets —
 /// the same frame `HighlightSpan` uses, so the painter reads both the same
 /// way.
@@ -9832,6 +9842,56 @@ mod tests {
                 assert!(!strike, "the space after the box is not: {range:?}");
             }
         }
+    }
+
+    #[test]
+    fn source_mode_sizes_a_heading_line_and_nothing_else() {
+        // Issue #114, observed on Obsidian 1.15.1: Source mode sizes a
+        // heading line as Live Preview does, a bare `#` included, and keeps
+        // its text as written.
+        let lines = |src: &str| {
+            let doc = scoria_markdown::parse(src);
+            let spans = highlight_lines(&doc);
+            src.lines()
+                .zip(&spans)
+                .map(|(text, spans)| {
+                    let d = source_display(text, spans);
+                    (d.text, d.scale)
+                })
+                .collect::<Vec<_>>()
+        };
+        let h = preview::heading_scale;
+        assert_eq!(
+            lines("# One\n## Two\n###### Six\n#\nbody\n"),
+            vec![
+                ("# One".to_string(), h(1)),
+                ("## Two".to_string(), h(2)),
+                ("###### Six".to_string(), h(6)),
+                ("#".to_string(), h(1)),
+                ("body".to_string(), 1.0),
+            ]
+        );
+        // A setext title is sized, its underline row is not.
+        assert_eq!(
+            lines("Setext\n======\n"),
+            vec![("Setext".to_string(), h(1)), ("======".to_string(), 1.0)]
+        );
+        // A tag is no heading, and neither is markup Live Preview would
+        // decorate: a quote or a list keeps the body size and its source.
+        assert_eq!(
+            lines("#a\n> quote\n- item\n"),
+            vec![
+                ("#a".to_string(), 1.0),
+                ("> quote".to_string(), 1.0),
+                ("- item".to_string(), 1.0),
+            ]
+        );
+        let quoted = {
+            let doc = scoria_markdown::parse("> # In a quote\n");
+            source_display("> # In a quote", &highlight_lines(&doc)[0])
+        };
+        assert_eq!(quoted.text, "> # In a quote");
+        assert_eq!(quoted.decor, Default::default(), "no Live Preview decor");
     }
 
     /// The display line for the first line of `src`, nothing touched.

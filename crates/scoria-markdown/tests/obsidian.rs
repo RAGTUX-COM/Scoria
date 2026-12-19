@@ -704,6 +704,140 @@ fn a_highlight_cut_out_of_a_run_spans_its_own_delimiters() {
     assert_eq!(text, vec![("=a".to_string(), Span::new(3, 5))]);
 }
 
+/// Issue #122: once a highlight opens, Obsidian 1.15.1 reads its content up
+/// to the first valid `==` in the raw text, and only then parses it. A code
+/// span, link, wikilink, embed, math, comment, inline footnote, autolink or
+/// escape that would run past that closer is not formed, a bare URL stops at
+/// it, and what follows the closer is read afresh. What opened before the
+/// highlight comes first. Every row is what Obsidian's reading view rendered
+/// (`tools/obsidian-probe/highlight-precedence.mjs`,
+/// `results/2026-12-18-highlight-precedence.json`).
+#[test]
+fn a_highlight_closes_inside_a_construct_it_opened_before() {
+    for (src, want) in [
+        (
+            "==a `b==` c==",
+            "<p><mark data-highlight=\"\">a `b</mark>` c==</p>",
+        ),
+        (
+            "==a [b==](x) c==",
+            "<p><mark data-highlight=\"\">a [b</mark>](x) c==</p>",
+        ),
+        (
+            "==[[x==y]]==",
+            "<p><mark data-highlight=\"\">[[x</mark>y]]==</p>",
+        ),
+        (
+            "==a $x==y$ b==",
+            "<p><mark data-highlight=\"\">a $x</mark>y$ b==</p>",
+        ),
+        (
+            "==a\\==b==",
+            "<p><mark data-highlight=\"\">a\\</mark>b==</p>",
+        ),
+        (
+            "==a `b` c==",
+            "<p><mark data-highlight=\"\">a <code>b</code> c</mark></p>",
+        ),
+        (
+            "==a \\* c==",
+            "<p><mark data-highlight=\"\">a * c</mark></p>",
+        ),
+        (
+            "==a `b==` c `d`",
+            "<p><mark data-highlight=\"\">a `b</mark><code>c</code>d`</p>",
+        ),
+        (
+            "==a `b==` c` d`",
+            "<p><mark data-highlight=\"\">a `b</mark><code> c</code> d`</p>",
+        ),
+        (
+            "==a $b==$ c$ d$",
+            "<p><mark data-highlight=\"\">a $b</mark>$ c$ d$</p>",
+        ),
+        ("`a ==b` c==", "<p><code>a ==b</code> c==</p>"),
+        (
+            "**==a** `b==`",
+            "<p><strong>==a</strong> <code>b==</code></p>",
+        ),
+        (
+            "==a **b== c**",
+            "<p><mark data-highlight=\"\">a **b</mark> c**</p>",
+        ),
+        ("*==a* b==", "<p><em>==a</em> b==</p>"),
+        (
+            "==a *b== c*",
+            "<p><mark data-highlight=\"\">a *b</mark> c*</p>",
+        ),
+        (
+            "==a %%b==%% c",
+            "<p><mark data-highlight=\"\">a %%b</mark>%% c</p>",
+        ),
+        (
+            "==a ^[b==] c",
+            "<p><mark data-highlight=\"\">a ^[b</mark>] c</p>",
+        ),
+        (
+            "==a &amp;b==",
+            "<p><mark data-highlight=\"\">a &amp;b</mark></p>",
+        ),
+        ("==a &#61;= b", "<p>==a == b</p>"),
+        (
+            "==a ![[x==y.png]] c",
+            "<p><mark data-highlight=\"\">a ![[x</mark>y.png]] c</p>",
+        ),
+        (
+            "==a ![b==](x.png) c",
+            "<p><mark data-highlight=\"\">a ![b</mark>](x.png) c</p>",
+        ),
+        (
+            "==a `b==` ==c==",
+            "<p><mark data-highlight=\"\">a `b</mark>` <mark data-highlight=\"\">c</mark></p>",
+        ),
+        (
+            "==a `b==` c== d==",
+            "<p><mark data-highlight=\"\">a `b</mark>` c== d==</p>",
+        ),
+    ] {
+        assert_eq!(html(src).trim_end(), want, "{src:?}");
+    }
+    // The same cuts where the highlight holds a link or a tag: Obsidian's
+    // markup for those differs from this renderer's only in its attributes
+    // (`is-unresolved`, their order), so these rows are the renderer's own.
+    for (src, want) in [
+        ("==a [b](x) c==", "<p><mark data-highlight=\"\">a <a class=\"internal-link\" data-href=\"x\" href=\"x\" target=\"_blank\" rel=\"noopener nofollow\">b</a> c</mark></p>"),
+        ("==a [[x]] c==", "<p><mark data-highlight=\"\">a <a data-href=\"x\" href=\"x\" class=\"internal-link\" target=\"_blank\" rel=\"noopener nofollow\">x</a> c</mark></p>"),
+        ("==a [b==](x) [c](y)", "<p><mark data-highlight=\"\">a [b</mark>](x) <a class=\"internal-link\" data-href=\"y\" href=\"y\" target=\"_blank\" rel=\"noopener nofollow\">c</a></p>"),
+        ("[a ==b](x) c==", "<p><a class=\"internal-link\" data-href=\"x\" href=\"x\" target=\"_blank\" rel=\"noopener nofollow\">a ==b</a> c==</p>"),
+        ("[[a ==b]] c==", "<p><a data-href=\"a ==b\" href=\"a ==b\" class=\"internal-link\" target=\"_blank\" rel=\"noopener nofollow\">a ==b</a> c==</p>"),
+        ("[a ==b](x==) c", "<p><a class=\"internal-link\" data-href=\"x==\" href=\"x==\" target=\"_blank\" rel=\"noopener nofollow\">a ==b</a> c</p>"),
+        ("==a <http://x.y/b==c> d==", "<p><mark data-highlight=\"\">a &lt;<a rel=\"noopener nofollow\" class=\"external-link\" href=\"http://x.y/b\" target=\"_blank\">http://x.y/b</a></mark>c&gt; d==</p>"),
+        ("==a http://x.y/b==c d==", "<p><mark data-highlight=\"\">a <a rel=\"noopener nofollow\" class=\"external-link\" href=\"http://x.y/b\" target=\"_blank\">http://x.y/b</a></mark>c d==</p>"),
+        ("==a https://x.y/b== c", "<p><mark data-highlight=\"\">a <a rel=\"noopener nofollow\" class=\"external-link\" href=\"https://x.y/b\" target=\"_blank\">https://x.y/b</a></mark> c</p>"),
+        ("==a #ta==g c", "<p><mark data-highlight=\"\">a <a href=\"#ta\" class=\"tag\" target=\"_blank\" rel=\"noopener nofollow\">#ta</a></mark>g c</p>"),
+        ("==a #tag== c", "<p><mark data-highlight=\"\">a <a href=\"#tag\" class=\"tag\" target=\"_blank\" rel=\"noopener nofollow\">#tag</a></mark> c</p>"),
+    ] {
+        assert_eq!(html(src).trim_end(), want, "{src:?}");
+    }
+}
+
+/// A highlight inside a link that opened first, or under an emphasis that
+/// closes first, cuts nothing: the code span after it is still one.
+#[test]
+fn a_highlight_that_cannot_close_first_cuts_nothing() {
+    assert_eq!(
+        html("**==a** `b==`"),
+        "<p><strong>==a</strong> <code>b==</code></p>\n"
+    );
+    assert_eq!(
+        html("*==a* `b==`"),
+        "<p><em>==a</em> <code>b==</code></p>\n"
+    );
+    let inlines = paragraph_inlines("[a ==b](x) `c==`");
+    assert!(matches!(inlines[0].kind, InlineKind::Link { .. }));
+    assert!(matches!(inlines.last().unwrap().kind, InlineKind::Code(_)));
+}
+
 /// `editor:toggle-highlight-red` writes `==🔴word==`; the reader takes
 /// the emoji as the colour and does not show it (Specification.md,
 /// "Observed editing command behavior").

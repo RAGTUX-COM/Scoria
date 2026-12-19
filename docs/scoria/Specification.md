@@ -193,11 +193,26 @@ the delimiter stack so that `**==a**==` stays bold. `~~` is not the same:
 `a ~~~~ b` is an empty `<del></del>` in Obsidian, so strikethrough keeps the
 CommonMark-style rule.
 
-**Not reproduced:** the highlight's scan ignores every other construct once it
-has opened. A closer inside a code span, a link's text, a wikilink, inline
-math or after a backslash still closes it: ``==a `b==` c==`` is
-``<mark>a `b</mark>` c==`` and `==a\==b==` is `<mark>a\</mark>b==`. The parser
-reads those constructs first.
+**Once a highlight opens, its content is the raw text up to its closer**
+(issue #122). A closer inside a code span, a link's text, a wikilink or
+embed, inline math, a comment, an inline footnote or an autolink, or right
+after a backslash, still closes it: ``==a `b==` c==`` is
+``<mark>a `b</mark>` c==``, `==a\==b==` is `<mark>a\</mark>b==`, and
+`==[[x==y]]==` is `<mark>[[x</mark>y]]==`. A construct that would run past the
+closer is not formed and its characters stay text; one that ends before it is
+formed as usual (``==a `b` c==`` holds a code span); a bare URL stops at the
+closer (`==a http://x.y/b==c d==` links `http://x.y/b`). After the closer the
+line is read afresh, so a cut construct's other half can pair again:
+``==a `b==` c `d` `` is ``<mark>a `b</mark><code>c</code>d` ``. What opened
+before the highlight still comes first: `` `a ==b` c== `` is a code span,
+`[a ==b](x==) c` a link, and ``**==a** `b==` `` is bold and then a code span,
+the emphasis closing before the highlight could. Probed on 1.15.1 with
+`tools/obsidian-probe/highlight-precedence.mjs`
+(`results/2026-12-18-highlight-precedence.json`, 38 cases). The parser does
+this by lowering its scan's end to the closer while the highlight is open
+(`scoria-markdown`'s `OpenHighlight` and `open_highlight_scan`), unless a
+bracket is still open or an earlier `*`, `_` or `~` run can close before the
+closer.
 
 **Observed, not yet reproduced** — link nesting, probed 2026-10-29 the same
 way:

@@ -42,6 +42,31 @@ With no wallpaper named, `wallpaper.py` draws one in the marks' own inks; a
 or resizes must put things back: the session is shared, and `hero` runs last because it moves the
 window and leaves a split behind.
 
+## On macOS
+
+`record-mac.sh` records the same clips on the Mac's real desktop, so the window keeps what
+only macOS draws: the title bar buttons, the rounded corners and the shadow, over the desktop's
+own wallpaper. `mac/scap.swift` (built by the script) captures with ScreenCaptureKit, filtered to
+the wallpaper and Scoria's own windows, so other windows, the menu bar, the Dock and the
+desktop's icons stay out even when they are in front. `platform_rec.py` gives the clips the same
+1536x1024 output as sway: a rectangle of the display fixed from where the window first opened,
+with the window at (68, 62) in it. The keycaps say ⌘ and Return, and the strokes are `cmd-…`.
+
+```
+cargo build --release -p scoria
+nix-shell -p imagemagick gifsicle 'python3.withPackages (ps: [ ps.pillow ])' \
+  --run 'tools/readme-recording/record-mac.sh'          # or: ... record-mac.sh hero
+```
+
+The terminal needs Screen Recording and Accessibility (System Settings, Privacy & Security):
+Accessibility makes Scoria the active app, so its buttons are in colour, and resizes its window
+for `hero`. The window is on screen for the length of the run, so leave the Mac alone: a clip
+stops rather than film a window that has lost focus. The film is HEVC stamped with the host
+clock, which `live.py` logs on too (`CLOCK_UPTIME_RAW`), and `compose_live.py` holds pixels the
+codec only shimmered so that the GIF does not re-dither the wallpaper every frame.
+
+## On Linux
+
 Nothing on the real desktop is touched or captured: the session is headless, so it works with the
 monitors asleep and with other windows in front. `ctl.py` is a one-shot socket client for poking at
 the running app (`ctl.py state '{"rows": 20}'`). Pointer coordinates are window-local; `rec.py`'s

@@ -7076,11 +7076,13 @@ fn fence_run(text: &str, marker: u8, base: usize) -> Option<(usize, usize)> {
     }) {
         return None;
     }
-    let indent: usize = before
-        .get(base.min(col)..)?
-        .bytes()
-        .map(|b| if b == b'\t' { 4 } else { 1 })
-        .sum();
+    // Container markup past the container's own column is body text, not
+    // indent: `> ```` in a block is no closing fence.
+    let past = before.get(base.min(col)..)?;
+    if !past.bytes().all(|b| b == b' ' || b == b'\t') {
+        return None;
+    }
+    let indent: usize = past.bytes().map(|b| if b == b'\t' { 4 } else { 1 }).sum();
     let run = text[col..].bytes().take_while(|&b| b == marker).count();
     (indent <= 3).then_some((col, run))
 }
@@ -10131,6 +10133,19 @@ mod tests {
                 vec![(0, if src.starts_with('-') { 2 } else { 0 })],
                 "{src:?}"
             );
+        }
+        // Container markup past the container's own column is body text.
+        for (src, open) in [
+            ("```\n> ```\n", 0),
+            ("```\n- ```\n", 0),
+            ("```\n1. ```\n", 0),
+            ("> ```\n> > ```\n", 0),
+            ("- ```\n  - ```\n", 0),
+            ("1. ```\n   1. ```\n", 0),
+        ] {
+            let hidden = fences(src);
+            assert_eq!(hidden.len(), 1, "{src:?}");
+            assert_eq!(hidden[0].0, open, "{src:?}");
         }
         // Three columns past the container still close it.
         assert_eq!(fences("```\nx\n   ```\n"), vec![(0, 0), (2, 3)]);

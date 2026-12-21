@@ -67,6 +67,22 @@ struct Parser<'a, 'o, 'c> {
     delims: Vec<Delim>,
     delim_top: Option<usize>,
     brackets: Vec<Bracket>,
+    /// The highlight being scanned, when one has opened: `end` is lowered to
+    /// its closing `==` until the scan gets there.
+    highlight: Option<OpenHighlight>,
+}
+
+/// An open highlight's scan (issue #122). Obsidian 1.15.1 reads `==` as a
+/// highlight's content up to its first valid closer in the raw text, and
+/// only then parses that content: a code span, link, wikilink, math, comment,
+/// autolink or escape that would run past the closer is not formed, and a
+/// bare URL stops at it.
+struct OpenHighlight {
+    /// Where the opening run starts: a bracket opened after it is inside the
+    /// highlight, and cannot close outside it.
+    opened_at: usize,
+    /// The scan's own end, restored at the closer.
+    outer_end: usize,
 }
 
 /// Parses the inline content of `lines`.
@@ -101,6 +117,7 @@ pub(crate) fn parse_inlines<'a>(cx: &InlineContext<'a, '_>, lines: &[Span]) -> V
         delims: Vec::new(),
         delim_top: None,
         brackets: Vec::new(),
+        highlight: None,
     };
     p.run();
     let mut nodes = p.nodes;
@@ -239,6 +256,24 @@ impl<'a, 'o, 'c> Parser<'a, 'o, 'c> {
     // ----- main loop ---------------------------------------------------------
 
     fn run(&mut self) {
+        loop {
+            self.scan_to_end();
+            // At an open highlight's closer: the rest of the line is scanned
+            // again, and a bracket the highlight opened stays text.
+            let Some(open) = self.highlight.take() else {
+                break;
+            };
+            self.end = open.outer_end;
+            for b in self.brackets.iter_mut() {
+                if b.pos_after > open.opened_at {
+                    b.active = false;
+                }
+            }
+        }
+        self.process_emphasis(None);
+    }
+
+    fn scan_to_end(&mut self) {
         let opts = self.cx.opts;
         while self.pos < self.end {
             let c = self.text.as_bytes()[self.pos];
@@ -282,7 +317,6 @@ impl<'a, 'o, 'c> Parser<'a, 'o, 'c> {
                 self.text_run();
             }
         }
-        self.process_emphasis(None);
     }
 
     fn text_run(&mut self) {
@@ -599,6 +633,15 @@ impl<'a, 'o, 'c> Parser<'a, 'o, 'c> {
             .iter()
             .take_while(|&&c| c == ch)
             .count();
+        if ch == b'=' && self.cx.opts.quirks && n > 1 {
+            let (can_open, can_close) = self.highlight_run_roles(start, start + n);
+            self.push_delim(ch, start, start + n, can_open, can_close);
+            self.pos = start + n;
+            if can_open {
+                self.open_highlight_scan(start, start + n);
+            }
+            return true;
+        }
         if n == 1 || (n > 2 && !self.cx.opts.quirks) {
             self.push_text(start, start + n);
             self.pos = start + n;
@@ -609,6 +652,187 @@ impl<'a, 'o, 'c> Parser<'a, 'o, 'c> {
         self.push_delim(ch, start, end, left, right);
         self.pos = end;
         true
+    }
+
+    /// Whether the character before `at` exists and is not whitespace.
+    fn ink_before(&self, at: usize) -> bool {
+        self.text[..at]
+            .chars()
+            .next_back()
+            .is_some_and(|c| !is_unicode_whitespace(c))
+    }
+
+    /// Whether the character at `at` exists and is not whitespace.
+    fn ink_at(&self, at: usize) -> bool {
+        self.text[at..]
+            .chars()
+            .next()
+            .is_some_and(|c| !is_unicode_whitespace(c))
+    }
+
+    /// What a run of `=` from `start` to `end` can do in a highlight, the way
+    /// Obsidian 1.15.1 reads one. Its highlight is not CommonMark's
+    /// delimiter run but a lazy scan: an opening `==` is followed by
+    /// something other than whitespace or another `==`, and the first `==`
+    /// after it that follows something other than whitespace closes it,
+    /// with at least one character between. So a run of three or more can
+    /// open (on its last three, `===b===` is `<mark>=b</mark>=`) and close
+    /// (on its second and third, after a `=`), and a run of two opens before
+    /// a non-space and closes after one. A run of `=` alone stays text:
+    /// `====` is no empty highlight (issue #120).
+    fn highlight_run_roles(&self, start: usize, end: usize) -> (bool, bool) {
+        let n = end - start;
+        let can_open = n >= 3 || (n == 2 && self.ink_at(end));
+        let can_close = n >= 3 || (n == 2 && self.ink_before(start));
+        (can_open, can_close)
+    }
+
+    /// Starts scanning the highlight the `=` run from `start` to `end` opens,
+    /// when it is the first open one and has a closer: the scan's end is
+    /// lowered to that closer, the first `==` after the content's first
+    /// character that follows a non-space. Not when something that opened
+    /// earlier comes first, as it does in Obsidian: an open bracket (the
+    /// link it may make holds the highlight, `[a ==b](x==) c` is a link), or
+    /// an emphasis run that can close before the closer (``**==a** `b==` ``
+    /// is bold and a code span).
+    fn open_highlight_scan(&mut self, start: usize, end: usize) {
+        if self.highlight.is_some() || self.brackets.iter().any(|b| b.active) {
+            return;
+        }
+        let o_at = if end - start >= 3 { end - 3 } else { start };
+        let b = self.text.as_bytes();
+        let Some(close) = (o_at + 3..self.end.saturating_sub(1))
+            .find(|&j| b[j] == b'=' && b[j + 1] == b'=' && self.ink_before(j))
+        else {
+            return;
+        };
+        let mut d = self.delim_top;
+        while let Some(i) = d {
+            let delim = &self.delims[i];
+            if !delim.removed && delim.can_open && matches!(delim.ch, b'*' | b'_' | b'~') {
+                let ch = delim.ch;
+                let mut p = end;
+                while p < close {
+                    if b[p] != ch {
+                        p += 1;
+                        continue;
+                    }
+                    let run = b[p..close].iter().take_while(|&&c| c == ch).count();
+                    if self.flanking(p, p + run).1 {
+                        return;
+                    }
+                    p += run;
+                }
+            }
+            d = delim.prev;
+        }
+        self.highlight = Some(OpenHighlight {
+            opened_at: start,
+            outer_end: self.end,
+        });
+        self.end = close;
+    }
+
+    /// Matches the `=` run `c` as the closing `==` of a highlight, see
+    /// [`Parser::highlight_run_roles`]: it closes the leftmost open run above
+    /// `stack_bottom`, not the nearest, since Obsidian's scan opens the first
+    /// `==` it can and runs to the first closer (`==a ==b== c==` is
+    /// `<mark>a ==b</mark> c==`). Returns the next closer to process.
+    fn match_highlight(&mut self, c: usize, stack_bottom: Option<usize>) -> Option<usize> {
+        let mut at = match stack_bottom {
+            Some(b) => self.delims[b].next,
+            None => first_delim(&self.delims, self.delim_top),
+        };
+        let mut opener = None;
+        while let Some(i) = at {
+            if i == c {
+                break;
+            }
+            let d = &self.delims[i];
+            if d.ch == b'=' && d.can_open {
+                opener = Some(i);
+                break;
+            }
+            at = d.next;
+        }
+        // The opening `==`: the last three of a longer run, its last `=`
+        // then the first of the content; a run of two is all opener.
+        let found = opener.and_then(|o| {
+            let (os, oe) = (self.delims[o].text_start, self.delims[o].text_end);
+            let o_at = if oe - os >= 3 { oe - 3 } else { os };
+            let (cs, ce) = (self.delims[c].text_start, self.delims[c].text_end);
+            let j = (cs..ce.saturating_sub(1))
+                .find(|&j| j + 2 <= ce && j > o_at + 2 && self.ink_before(j))?;
+            Some((o, os, oe, o_at, cs, ce, j))
+        });
+        let Some((o, os, oe, o_at, cs, ce, j)) = found else {
+            let next = self.delims[c].next;
+            if !self.delims[c].can_open {
+                self.remove_delim(c);
+            }
+            return next;
+        };
+        let content = o_at + 2;
+        let text = |p: &Self, a: usize, b: usize| Inline {
+            kind: InlineKind::Text(p.slice(a, b)),
+            span: p.span(a, b),
+        };
+        let (o_node, c_node) = (self.delims[o].node, self.delims[c].node);
+        self.nodes[o_node] = text(self, os, o_at);
+        self.nodes[c_node] = text(self, j + 2, ce);
+        let mut children: Vec<Inline<'a>> = Vec::new();
+        if content < oe {
+            children.push(text(self, content, oe));
+        }
+        children.extend(self.nodes.drain(o_node + 1..c_node));
+        if j > cs {
+            children.push(text(self, cs, j));
+        }
+        let color = take_highlight_color(&mut children);
+        let span = self.span(o_at, j + 2);
+        self.nodes.insert(
+            o_node + 1,
+            Inline {
+                kind: InlineKind::Highlight { color, children },
+                span,
+            },
+        );
+        self.nodes_replaced(o_node + 1, c_node, 1);
+        let mut between = self.delims[o].next;
+        while let Some(d) = between {
+            if d == c {
+                break;
+            }
+            let next = self.delims[d].next;
+            self.remove_delim(d);
+            between = next;
+        }
+        // What is left of the opening run before the `==` stays text: the
+        // scan passed over it without opening there.
+        self.delims[o].text_end = o_at;
+        if o_at == os {
+            let n = self.delims[o].node;
+            self.remove_node(n);
+        }
+        self.remove_delim(o);
+        // What is left of the closing run is where the scan goes on.
+        self.delims[c].text_start = j + 2;
+        if j + 2 == ce {
+            let n = self.delims[c].node;
+            let next = self.delims[c].next;
+            self.remove_node(n);
+            self.remove_delim(c);
+            return next;
+        }
+        let (can_open, can_close) = self.highlight_run_roles(j + 2, ce);
+        if !can_open && !can_close {
+            let next = self.delims[c].next;
+            self.remove_delim(c);
+            return next;
+        }
+        self.delims[c].can_open = can_open;
+        self.delims[c].can_close = can_close;
+        Some(c)
     }
 
     fn remove_delim(&mut self, idx: usize) {
@@ -662,6 +886,10 @@ impl<'a, 'o, 'c> Parser<'a, 'o, 'c> {
                 let d = &self.delims[c];
                 (d.ch, d.can_open, d.orig_count)
             };
+            if ch == b'=' && self.cx.opts.quirks {
+                closer = self.match_highlight(c, stack_bottom);
+                continue;
+            }
             let key = (ch, c_open, c_orig % 3);
             let bottom = *openers_bottom.entry(key).or_insert(stack_bottom);
             let mut opener = self.delims[c].prev;

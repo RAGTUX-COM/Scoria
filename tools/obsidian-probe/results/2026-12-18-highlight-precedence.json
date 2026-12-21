@@ -1,0 +1,47 @@
+{
+ "highlightPrecedence": {
+  "run": {
+   "startedAt": "2026-12-19T00:15:00.495Z",
+   "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+   "cases": {
+    "==a `b==` c==": "<mark data-highlight=\"\">a `b</mark>` c==",
+    "==a [b==](x) c==": "<mark data-highlight=\"\">a [b</mark>](x) c==",
+    "==[[x==y]]==": "<mark data-highlight=\"\">[[x</mark>y]]==",
+    "==a $x==y$ b==": "<mark data-highlight=\"\">a $x</mark>y$ b==",
+    "==a\\==b==": "<mark data-highlight=\"\">a\\</mark>b==",
+    "==a `b` c==": "<mark data-highlight=\"\">a <code>b</code> c</mark>",
+    "==a [b](x) c==": "<mark data-highlight=\"\">a <a href=\"x\" data-href=\"x\" class=\"internal-link is-unresolved\" target=\"_blank\" rel=\"noopener nofollow\">b</a> c</mark>",
+    "==a [[x]] c==": "<mark data-highlight=\"\">a <a class=\"internal-link is-unresolved\" href=\"x\" data-href=\"x\" target=\"_blank\" rel=\"noopener nofollow\">x</a> c</mark>",
+    "==a $x$ c==": "<mark data-highlight=\"\">a <span class=\"math math-inline is-loaded\"><mjx-container class=\"MathJax\" jax=\"CHTML\" overflow=\"overflow\"><mjx-math data-latex=\"x\" class=\"TEX-N\"><mjx-mi data-latex=\"x\"><mjx-c class=\"mjx-c1D465\">𝑥</mjx-c></mjx-mi></mjx-math></mjx-container></span> c</mark>",
+    "==a \\* c==": "<mark data-highlight=\"\">a * c</mark>",
+    "==a `b==` c `d`": "<mark data-highlight=\"\">a `b</mark><code>c</code>d`",
+    "==a `b==` c` d`": "<mark data-highlight=\"\">a `b</mark><code> c</code> d`",
+    "==a [b==](x) [c](y)": "<mark data-highlight=\"\">a [b</mark>](x) <a href=\"y\" data-href=\"y\" class=\"internal-link is-unresolved\" target=\"_blank\" rel=\"noopener nofollow\">c</a>",
+    "==a $b==$ c$ d$": "<mark data-highlight=\"\">a $b</mark>$ c$ d$",
+    "`a ==b` c==": "<code>a ==b</code> c==",
+    "[a ==b](x) c==": "<a href=\"x\" data-href=\"x\" class=\"internal-link is-unresolved\" target=\"_blank\" rel=\"noopener nofollow\">a ==b</a> c==",
+    "[[a ==b]] c==": "<a class=\"internal-link is-unresolved\" href=\"a ==b\" data-href=\"a ==b\" target=\"_blank\" rel=\"noopener nofollow\">a ==b</a> c==",
+    "$a ==b$ c==": "<span class=\"math math-inline is-loaded\"><mjx-container class=\"MathJax\" jax=\"CHTML\" overflow=\"overflow\"><mjx-math data-latex=\"a ==b\" breakable=\"true\" class=\"TEX-N\"><mjx-mi data-latex=\"a\"><mjx-c class=\"mjx-c1D44E\">𝑎</mjx-c></mjx-mi><mjx-break size=\"4\"> </mjx-break><mjx-mo data-latex=\"==\"><mjx-c class=\"mjx-c3D\">=</mjx-c><mjx-c class=\"mjx-c3D\">=</mjx-c></mjx-mo><mjx-mi space=\"4\" data-latex=\"b\"><mjx-c class=\"mjx-c1D44F\">𝑏</mjx-c></mjx-mi></mjx-math></mjx-container></span> c==",
+    "[a ==b](x==) c": "<a href=\"x==\" data-href=\"x==\" class=\"internal-link is-unresolved\" target=\"_blank\" rel=\"noopener nofollow\">a ==b</a> c",
+    "**==a** `b==`": "<strong>==a</strong> <code>b==</code>",
+    "==a **b== c**": "<mark data-highlight=\"\">a **b</mark> c**",
+    "*==a* b==": "<em>==a</em> b==",
+    "==a *b== c*": "<mark data-highlight=\"\">a *b</mark> c*",
+    "==a <http://x.y/b==c> d==": "<mark data-highlight=\"\">a &lt;<a href=\"http://x.y/b\" class=\"external-link\" rel=\"noopener nofollow\" target=\"_blank\">http://x.y/b</a></mark>c&gt; d==",
+    "==a http://x.y/b==c d==": "<mark data-highlight=\"\">a <a href=\"http://x.y/b\" class=\"external-link\" rel=\"noopener nofollow\" target=\"_blank\">http://x.y/b</a></mark>c d==",
+    "==a https://x.y/b== c": "<mark data-highlight=\"\">a <a href=\"https://x.y/b\" class=\"external-link\" rel=\"noopener nofollow\" target=\"_blank\">https://x.y/b</a></mark> c",
+    "==a <span>b==</span> c": "<mark data-highlight=\"\">a <span>b</span></mark> c",
+    "==a %%b==%% c": "<mark data-highlight=\"\">a %%b</mark>%% c",
+    "==a ^[b==] c": "<mark data-highlight=\"\">a ^[b</mark>] c",
+    "==a #ta==g c": "<mark data-highlight=\"\">a <a class=\"tag\" href=\"#ta\" target=\"_blank\" rel=\"noopener nofollow\">#ta</a></mark>g c",
+    "==a #tag== c": "<mark data-highlight=\"\">a <a class=\"tag\" href=\"#tag\" target=\"_blank\" rel=\"noopener nofollow\">#tag</a></mark> c",
+    "==a &amp;b==": "<mark data-highlight=\"\">a &amp;b</mark>",
+    "==a &#61;= b": "==a == b",
+    "==a ![[x==y.png]] c": "<mark data-highlight=\"\">a ![[x</mark>y.png]] c",
+    "==a ![b==](x.png) c": "<mark data-highlight=\"\">a ![b</mark>](x.png) c",
+    "==a `b==` ==c==": "<mark data-highlight=\"\">a `b</mark>` <mark data-highlight=\"\">c</mark>",
+    "==a `b==` c== d==": "<mark data-highlight=\"\">a `b</mark>` c== d=="
+   }
+  }
+ }
+}

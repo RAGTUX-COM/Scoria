@@ -2151,6 +2151,9 @@ impl Editor {
             "line_count": self.buf.line_count(),
             "folds": self.folds.record(&self.foldables).iter().map(|(from, to)| serde_json::json!({"from": from, "to": to})).collect::<Vec<_>>(),
             "foldable_lines": self.foldables.iter().map(|f| f.line).collect::<Vec<_>>(),
+            // Each fenced block's flair in Live Preview: its opening line and
+            // the label it shows (empty for a fence with no info string).
+            "flairs": self.flairs.iter().map(|f| serde_json::json!({"line": f.line, "label": f.label.to_string()})).collect::<Vec<_>>(),
             // The squiggled words, as text, in order.
             "misspelled": self.spelling.ranges.iter().filter_map(|r| self.buf.text().get(r.clone())).collect::<Vec<_>>(),
             "field": self.field_kind(),
@@ -2486,15 +2489,8 @@ impl Editor {
                 &picture,
             )
         } else {
-            // Source mode sizes a heading line as Live Preview does (observed
-            // 2026-12-18, `heading-marker.mjs`), and nothing else.
             let spans = self.highlights.get(line).map(Vec::as_slice).unwrap_or(&[]);
-            let (scale, block) = preview::line_block(spans);
-            let decor = preview::Decor {
-                heading: block.heading,
-                ..Default::default()
-            };
-            DisplayLine::verbatim(text, scale, decor)
+            source_display(text, spans)
         };
         if self.live_preview && display.decor.heading > 0 {
             display.decor.heading_pad = preview::HEADING_PAD;
@@ -6916,112 +6912,216 @@ struct Flair {
     copy: String,
 }
 
-/// The display name a flair shows for an info string, looked up lowercased
-/// in [`FLAIR_NAMES`]; anything else is shown verbatim, which is what an
-/// unregistered `scoria-made-up` did, and so did `py`, `rs`, `kt` and `md`.
+/// The word an info string's flair is about: its first token, the leading
+/// run of ASCII letters, digits and `_ - + # /` once the leading whitespace
+/// is off (a space or a tab, not a no-break or an ideographic space). A space, a dot, a comma, a brace or any other character ends it
+/// (`rust,ignore` is `rust`, `vb.net` is `vb`, `js {1,3}` is `js`), and so
+/// does a letter outside ASCII. Observed on Obsidian 1.15.1; see
+/// [[Specification#The 2026-10-25 pass: a real mouse, and the clipboard read back]].
+fn flair_word(info: &str) -> &str {
+    let info = info.trim_start_matches([' ', '\t']);
+    let end = info
+        .find(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '+' | '#' | '/')))
+        .unwrap_or(info.len());
+    &info[..end]
+}
+
+/// The display name a flair shows for an info string: its first token (see
+/// [`flair_word`]) looked up lowercased in [`FLAIR_NAMES`]; a token with no
+/// name is shown as written, which is what an unregistered `scoria-made-up`
+/// did, and so did `py`, `rs`, `kt` and `md`.
 fn language_display_name(info: &str) -> SharedString {
-    let info = info.trim();
-    let key = info.to_ascii_lowercase();
+    let word = flair_word(info);
+    let key = word.to_ascii_lowercase();
     match FLAIR_NAMES.binary_search_by_key(&key.as_str(), |(word, _)| word) {
         Ok(ix) => FLAIR_NAMES[ix].1.into(),
-        Err(_) => SharedString::from(info.to_string()),
+        Err(_) => SharedString::from(word.to_string()),
     }
 }
 
 /// Every fence word Obsidian 1.15.1's Live Preview flair names, with the
-/// name, sorted by word: read off a note of 206 fences, one per word, which
-/// covered every name and alias `scoria-highlight` resolves and a list of
-/// common fence words besides
+/// name, sorted by word: read off notes with one fence per word, 206 that
+/// covered the names and aliases `scoria-highlight` resolves and a list of
+/// common fence words
 /// ([[Specification#The 2026-10-25 pass: a real mouse, and the clipboard read back]],
-/// `tools/obsidian-probe/results/2026-12-15-code-flair-names.json`). It is
-/// not Prism's table: `bash` is `Shell`, `ini` is `Properties files`, and
+/// `tools/obsidian-probe/results/2026-12-15-code-flair-names.json`), then
+/// the 114 names and aliases of CodeMirror 5's mode table the first run did
+/// not hold (`2026-12-18-cm5-words.json`). It is not Prism's table: `bash` is `Shell`, `ini` is `Properties files`, and
 /// `py` has no name at all. A word the probe did not cover is shown
 /// verbatim. Add a row only with the name a running Obsidian showed.
 const FLAIR_NAMES: &[(&str, &str)] = &[
+    ("apl", "APL"),
+    ("asp", "ASP.NET"),
+    ("aspx", "ASP.NET"),
+    ("asterisk", "Asterisk"),
     ("bash", "Shell"),
+    ("brainfuck", "Brainfuck"),
     ("c", "C"),
     ("c#", "C#"),
     ("c++", "C++"),
     ("clojure", "Clojure"),
+    ("clojurescript", "ClojureScript"),
     ("cmake", "CMake"),
+    ("cobol", "Cobol"),
     ("coffee", "CoffeeScript"),
+    ("coffee-script", "CoffeeScript"),
     ("coffeescript", "CoffeeScript"),
     ("cpp", "C++"),
+    ("cql", "CQL"),
     ("crystal", "Crystal"),
     ("cs", "C#"),
     ("csharp", "C#"),
     ("css", "CSS"),
     ("cypher", "Cypher"),
+    ("cython", "Cython"),
     ("d", "D"),
     ("dart", "Dart"),
+    ("django", "Django"),
     ("dockerfile", "Dockerfile"),
+    ("dtd", "DTD"),
+    ("dylan", "Dylan"),
+    ("ebnf", "EBNF"),
+    ("ecl", "ECL"),
     ("ecmascript", "JavaScript"),
+    ("eiffel", "Eiffel"),
     ("elm", "Elm"),
     ("erlang", "Erlang"),
+    ("esper", "Esper"),
+    ("excel", "Spreadsheet"),
+    ("f#", "F#"),
+    ("factor", "Factor"),
+    ("fcl", "FCL"),
+    ("formula", "Spreadsheet"),
+    ("forth", "Forth"),
     ("fortran", "Fortran"),
     ("fsharp", "F#"),
+    ("gas", "Gas"),
+    ("gherkin", "Gherkin"),
     ("go", "Go"),
     ("groovy", "Groovy"),
+    ("haml", "HAML"),
     ("haskell", "Haskell"),
+    ("haxe", "Haxe"),
     ("html", "HTML"),
+    ("http", "HTTP"),
+    ("hxml", "HXML"),
+    ("idl", "IDL"),
     ("ini", "Properties files"),
+    ("jade", "Pug"),
     ("java", "Java"),
     ("javascript", "JavaScript"),
+    ("jinja2", "Jinja2"),
     ("jl", "Julia"),
+    ("jruby", "Ruby"),
     ("js", "JavaScript"),
     ("json", "JSON"),
+    ("json-ld", "JSON-LD"),
     ("json5", "JSON"),
+    ("jsonld", "JSON-LD"),
+    ("jsp", "Java Server Pages"),
     ("jsx", "JSX"),
     ("julia", "Julia"),
     ("kotlin", "Kotlin"),
     ("latex", "LaTeX"),
     ("less", "LESS"),
     ("lisp", "Common Lisp"),
+    ("livescript", "LiveScript"),
+    ("ls", "LiveScript"),
     ("lua", "Lua"),
+    ("macruby", "Ruby"),
     ("markdown", "Markdown"),
+    ("mathematica", "Mathematica"),
+    ("mirc", "mIRC"),
+    ("modelica", "Modelica"),
+    ("mumps", "MUMPS"),
     ("mysql", "MySQL"),
     ("nginx", "Nginx"),
     ("node", "JavaScript"),
+    ("nsis", "NSIS"),
+    ("ntriples", "NTriples"),
     ("objc", "Objective-C"),
+    ("objc++", "Objective-C++"),
     ("objective-c", "Objective-C"),
+    ("objective-c++", "Objective-C++"),
     ("ocaml", "OCaml"),
     ("octave", "Octave"),
+    ("oz", "Oz"),
     ("pascal", "Pascal"),
     ("perl", "Perl"),
+    ("pgp", "PGP"),
     ("php", "PHP"),
+    ("pig", "Pig"),
     ("plsql", "PLSQL"),
+    ("postgresql", "PostgreSQL"),
     ("powershell", "PowerShell"),
     ("properties", "Properties files"),
     ("protobuf", "ProtoBuf"),
+    ("pug", "Pug"),
+    ("puppet", "Puppet"),
     ("python", "Python"),
+    ("q", "Q"),
     ("r", "R"),
+    ("rake", "Ruby"),
     ("rb", "Ruby"),
+    ("rbx", "Ruby"),
+    ("restructuredtext", "reStructuredText"),
+    ("rscript", "R"),
     ("rss", "XML"),
+    ("rst", "reStructuredText"),
     ("ruby", "Ruby"),
     ("rust", "Rust"),
+    ("sas", "SAS"),
     ("sass", "Sass"),
     ("scala", "Scala"),
     ("scheme", "Scheme"),
     ("scss", "SCSS"),
     ("sh", "Shell"),
     ("shell", "Shell"),
+    ("sieve", "Sieve"),
+    ("slim", "Slim"),
+    ("smalltalk", "Smalltalk"),
+    ("smarty", "Smarty"),
+    ("sml", "SML"),
+    ("solr", "Solr"),
+    ("soy", "Soy"),
+    ("sparql", "SPARQL"),
+    ("sparul", "SPARQL"),
+    ("spreadsheet", "Spreadsheet"),
     ("sql", "SQL"),
     ("sqlite", "SQLite"),
+    ("squirrel", "Squirrel"),
+    ("stex", "sTeX"),
     ("stylus", "Stylus"),
     ("swift", "Swift"),
     ("systemverilog", "SystemVerilog"),
     ("tcl", "Tcl"),
     ("tex", "LaTeX"),
+    ("textile", "Textile"),
+    ("tiddlywiki", "TiddlyWiki"),
     ("toml", "TOML"),
+    ("tornado", "Tornado"),
     ("ts", "TypeScript"),
     ("tsx", "TypeScript-JSX"),
+    ("ttcn", "TTCN"),
+    ("ttcn_cfg", "TTCN_CFG"),
+    ("turtle", "Turtle"),
+    ("twig", "Twig"),
     ("typescript", "TypeScript"),
+    ("typescript-jsx", "TypeScript-JSX"),
+    ("vbscript", "VBScript"),
+    ("velocity", "Velocity"),
     ("verilog", "Verilog"),
     ("vhdl", "VHDL"),
+    ("webassembly", "WebAssembly"),
+    ("wsdl", "XML"),
     ("xhtml", "HTML"),
     ("xml", "XML"),
+    ("xquery", "XQuery"),
+    ("xsd", "XML"),
+    ("yacas", "Yacas"),
     ("yaml", "YAML"),
     ("yml", "YAML"),
+    ("z80", "Z80"),
     ("zsh", "Shell"),
 ];
 
@@ -7038,8 +7138,37 @@ fn code_flairs(text: &str, doc: &Document<'_>) -> Vec<Flair> {
     };
     let mut out = Vec::new();
     collect_flairs(&doc.blocks, &line_of, &mut out);
+    // The label reads the info string as written. The parser's trims Unicode
+    // whitespace and decodes escapes and entities (`c\\+\\+` is `c++` to it),
+    // and Obsidian does neither: observed 2026-12-18. What stands before the
+    // fence on its line is container markup, so the first fence character
+    // starts it.
+    for flair in &mut out {
+        let from = starts[flair.line];
+        let line = text[from..].split('\n').next().unwrap_or("");
+        if let Some(open) = line.find(['`', '~']) {
+            let marker = line.as_bytes()[open];
+            let run = line[open..].bytes().take_while(|&b| b == marker).count();
+            flair.label = language_display_name(&line[open + run..]);
+        }
+    }
     out.sort_by_key(|f| f.line);
     out
+}
+
+/// The Source mode display of a line: its text as written, at its
+/// heading's size when it is a heading line. Obsidian 1.15.1 sizes
+/// `HyperMD-header-<n>` in Source mode as it does in Live Preview, a bare
+/// `#` included, and leaves a setext underline at the body size (issue
+/// #114). The heading level rides along in the decor, for the row's box
+/// height; nothing else of Live Preview's line styling applies.
+fn source_display(text: &str, spans: &[HighlightSpan]) -> DisplayLine {
+    let (scale, block) = preview::line_block(spans);
+    let decor = preview::Decor {
+        heading: block.heading,
+        ..Default::default()
+    };
+    DisplayLine::verbatim(text, scale, decor)
 }
 
 /// A run of highlighted code on one line, in that line's own offsets —
@@ -9750,6 +9879,65 @@ mod tests {
         }
     }
 
+    #[test]
+    fn source_mode_sizes_a_heading_line_and_nothing_else() {
+        // Issue #114, observed on Obsidian 1.15.1: Source mode sizes a
+        // heading line as Live Preview does, a bare `#` included, and keeps
+        // its text as written.
+        let lines = |src: &str| {
+            let doc = scoria_markdown::parse(src);
+            let spans = highlight_lines(&doc);
+            src.lines()
+                .zip(&spans)
+                .map(|(text, spans)| {
+                    let d = source_display(text, spans);
+                    (d.text, d.scale)
+                })
+                .collect::<Vec<_>>()
+        };
+        let h = preview::heading_scale;
+        assert_eq!(
+            lines("# One\n## Two\n###### Six\n#\nbody\n"),
+            vec![
+                ("# One".to_string(), h(1)),
+                ("## Two".to_string(), h(2)),
+                ("###### Six".to_string(), h(6)),
+                ("#".to_string(), h(1)),
+                ("body".to_string(), 1.0),
+            ]
+        );
+        // A setext title is sized, its underline row is not.
+        assert_eq!(
+            lines("Setext\n======\n"),
+            vec![("Setext".to_string(), h(1)), ("======".to_string(), 1.0)]
+        );
+        // A tag is no heading, and neither is markup Live Preview would
+        // decorate: a quote or a list keeps the body size and its source.
+        assert_eq!(
+            lines("#a\n> quote\n- item\n"),
+            vec![
+                ("#a".to_string(), 1.0),
+                ("> quote".to_string(), 1.0),
+                ("- item".to_string(), 1.0),
+            ]
+        );
+        let quoted = {
+            let doc = scoria_markdown::parse("> # In a quote\n");
+            source_display("> # In a quote", &highlight_lines(&doc)[0])
+        };
+        assert_eq!(quoted.text, "> # In a quote");
+        // Only the heading level rides along (it sets the row's box); no
+        // quote bar, rule, code or task styling.
+        assert_eq!(
+            quoted.decor,
+            preview::Decor {
+                heading: quoted.decor.heading,
+                ..Default::default()
+            },
+            "no Live Preview decor"
+        );
+    }
+
     /// The display line for the first line of `src`, nothing touched.
     fn display(src: &str) -> DisplayLine {
         let doc = scoria_markdown::parse(src);
@@ -9898,6 +10086,8 @@ mod tests {
             ("rust", "Rust"),
             ("c", "C"),
             ("yaml", "YAML"),
+            // Looked up lowercased (`YAML` and `Yaml` are `YAML`), shown verbatim
+            // when there is no name (`Kt` stays `Kt`): observed 2026-12-18.
             ("YAML", "YAML"),
             // Issue #109's `bash` block, and the names that are not Prism's.
             ("bash", "Shell"),
@@ -9920,27 +10110,119 @@ mod tests {
         }
     }
 
+    /// Every (word, flair) pair the probe runs recorded: one fence per word
+    /// on Obsidian 1.15.1, the flair text read back.
+    fn probed_flairs() -> Vec<(String, String)> {
+        fn pairs(json: &str, path: &[&str]) -> Vec<(String, String)> {
+            let mut v: serde_json::Value = serde_json::from_str(json).expect("a probe parses");
+            for key in path {
+                v = v[key].take();
+            }
+            let words = if v.get("flairs").is_some() {
+                v["flairs"].take()
+            } else {
+                v
+            };
+            words
+                .as_object()
+                .expect("a word map")
+                .iter()
+                .map(|(w, n)| (w.clone(), n.as_str().expect("a name").to_string()))
+                .collect()
+        }
+        let mut all = pairs(
+            include_str!("../../../tools/obsidian-probe/results/2026-12-15-code-flair-names.json"),
+            &[],
+        );
+        for (json, path) in [
+            (
+                include_str!("../../../tools/obsidian-probe/results/2026-12-18-flair-words.json"),
+                ["flairWords", "run", "steps", "flairs"],
+            ),
+            (
+                include_str!("../../../tools/obsidian-probe/results/2026-12-18-cm5-words.json"),
+                ["cm5Words", "run", "steps", "flairs"],
+            ),
+            (
+                include_str!("../../../tools/obsidian-probe/results/2026-12-18-flair-tokens.json"),
+                ["flairTokens", "run", "steps", "flairs"],
+            ),
+            (
+                include_str!("../../../tools/obsidian-probe/results/2026-12-18-flair-chars.json"),
+                ["flairChars", "run", "steps", "flairs"],
+            ),
+        ] {
+            all.extend(pairs(json, &path));
+        }
+        all
+    }
+
     #[test]
-    fn the_flair_names_are_sorted_lowercase_and_match_the_probe() {
+    fn the_flair_names_are_sorted_lowercase_and_match_the_probes() {
         assert!(FLAIR_NAMES.windows(2).all(|w| w[0].0 < w[1].0));
         assert!(FLAIR_NAMES
             .iter()
             .all(|(w, _)| *w == w.to_ascii_lowercase()));
-        // Every row is in the recorded probe, and every named word in the
-        // probe is a row.
-        let probe: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../tools/obsidian-probe/results/2026-12-15-code-flair-names.json"
-        ))
-        .expect("the probe parses");
-        let flairs = probe["flairs"].as_object().expect("a word map");
-        let named: Vec<(&str, &str)> = flairs
-            .iter()
-            .filter_map(|(w, n)| n.as_str().filter(|n| n != w).map(|n| (w.as_str(), n)))
-            .collect();
-        assert_eq!(named.len(), FLAIR_NAMES.len());
-        for (word, name) in named {
-            assert_eq!(language_display_name(word), name, "{word}");
+        let probed = probed_flairs();
+        assert!(probed.len() > 350, "{}", probed.len());
+        // Every info string the probes tried shows what Obsidian showed,
+        // which holds the table and the first-token rule to the record...
+        for (word, name) in &probed {
+            assert_eq!(language_display_name(word), name.as_str(), "{word:?}");
         }
+        // ...and every row of the table is a word that was probed to get
+        // that name.
+        for (word, name) in FLAIR_NAMES {
+            assert!(
+                probed.iter().any(|(w, n)| w == word && n == name),
+                "{word} was never probed as {name}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_flair_reads_the_info_string_as_written() {
+        let label = |src: &str| flairs(src).remove(0).1;
+        // Observed 2026-12-18: no escape or entity is decoded, and only
+        // spaces and tabs are trimmed off the front.
+        assert_eq!(label("```c\\+\\+\nx\n```\n"), "C");
+        assert_eq!(label("```c&#43;&#43;\nx\n```\n"), "C");
+        assert_eq!(label("```&#106;s\nx\n```\n"), "");
+        assert_eq!(label("```\u{a0}js\nx\n```\n"), "");
+        assert_eq!(label("```\t js {1,3}\nx\n```\n"), "JavaScript");
+        assert_eq!(label("> ```rust,ignore\n> x\n> ```\n"), "Rust");
+        assert_eq!(label("- item\n\n  ~~~py\n  x\n  ~~~\n"), "py");
+    }
+
+    #[test]
+    fn a_flair_names_the_first_token_of_the_info_string() {
+        // Observed 2026-12-18: what ends the token, and what does not.
+        for (info, word) in [
+            ("js {1,3}", "js"),
+            ("rust,ignore", "rust"),
+            ("python title=a.py", "python"),
+            ("vb.net", "vb"),
+            ("  js", "js"),
+            ("\t js", "js"),
+            ("\u{a0}js", ""),
+            ("\u{3000}js", ""),
+            ("$js", ""),
+            ("c\\+\\+", "c"),
+            ("&#106;s", ""),
+            ("js$x", "js"),
+            ("js\u{3b1}", "js"),
+            ("c++ x", "c++"),
+            ("f#", "f#"),
+            ("objective-c", "objective-c"),
+            ("js_x", "js_x"),
+            ("js/x", "js/x"),
+            ("jsé", "js"),
+            ("é", ""),
+        ] {
+            assert_eq!(flair_word(info), word, "{info:?}");
+        }
+        assert_eq!(language_display_name("x.js"), "x");
+        assert_eq!(language_display_name("é"), "");
     }
 
     #[test]

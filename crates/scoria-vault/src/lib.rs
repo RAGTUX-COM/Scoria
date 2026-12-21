@@ -2,11 +2,14 @@
 //! reads `.obsidian` configuration without ever owning data outside the folder.
 
 pub mod attachments;
+pub mod hidden;
 pub mod ops;
 pub mod recovery;
 pub mod registry;
 pub mod unique;
 
+use hidden::Slot;
+pub use hidden::{is_hidden_path, HiddenFiles, HIDDEN_FILES_CONFIG};
 pub use ops::{OpError, TrashOption};
 pub use registry::{VaultEntry, VaultRegistry};
 use scoria_cache::LinkResolver;
@@ -19,6 +22,7 @@ use scoria_formats::config::{
 };
 use scoria_formats::workspaces::Workspaces;
 use scoria_formats::FileKind;
+use scoria_search::ExcludeFilters;
 use serde::de::DeserializeOwned;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -132,6 +136,14 @@ pub struct Vault {
     /// [`Vault::file_order`].
     arrived: HashMap<String, u64>,
     arrivals: u64,
+    /// Whether dot-files and dot-folders are shown, indexed, or both.
+    hidden: HiddenFiles,
+    /// Excluded files (`userIgnoreFilters`), which beat both switches.
+    filters: ExcludeFilters,
+    /// Hidden files shown in the Files view but not indexed: neither switch
+    /// alone puts a file in [`Vault::files`] *and* on screen, so these wait
+    /// here for [`Vault::listed_files`].
+    shown_only: Vec<VaultFile>,
 }
 
 impl Vault {
@@ -155,7 +167,20 @@ impl Vault {
             folders: Vec::new(),
             arrived: HashMap::new(),
             arrivals: 0,
+            hidden: HiddenFiles::default(),
+            filters: ExcludeFilters::default(),
+            shown_only: Vec::new(),
         };
+        // Read before the first scan, so that a vault that shows its hidden
+        // files is not walked twice. A file that does not read is the
+        // default: hidden stays hidden.
+        vault.hidden = vault
+            .read_config::<HiddenFiles>(HIDDEN_FILES_CONFIG)
+            .ok()
+            .flatten()
+            .unwrap_or_default();
+        vault.filters =
+            ExcludeFilters::new(vault.app_config().unwrap_or_default().ignore_filters());
         vault.rescan()?;
         Ok(vault)
     }
@@ -179,9 +204,80 @@ impl Vault {
         &self.files
     }
 
-    /// Every folder in the vault (dot-folders excluded), sorted by path.
+    /// Every folder in the vault, sorted by path: the dot-folders only when
+    /// hidden files are shown or indexed.
     pub fn folders(&self) -> &[String] {
         &self.folders
+    }
+
+    /// What the Files view lists: [`Vault::files`] without the hidden files
+    /// that are indexed but not shown, and with those shown but not indexed.
+    pub fn listed_files(&self) -> Vec<VaultFile> {
+        let mut out: Vec<VaultFile> = self
+            .files
+            .iter()
+            .filter(|f| self.hidden.show || !is_hidden_path(&f.path))
+            .cloned()
+            .collect();
+        if !self.shown_only.is_empty() {
+            out.extend(self.shown_only.iter().cloned());
+            out.sort_by(|a, b| a.path.cmp(&b.path));
+        }
+        out
+    }
+
+    /// The folders the Files view lists: [`Vault::folders`] without the
+    /// dot-folders when hidden files are indexed but not shown.
+    pub fn listed_folders(&self) -> Vec<String> {
+        self.folders
+            .iter()
+            .filter(|f| self.hidden.show || !is_hidden_path(f))
+            .cloned()
+            .collect()
+    }
+
+    /// Whether hidden files and folders are shown and indexed.
+    pub fn hidden_files(&self) -> &HiddenFiles {
+        &self.hidden
+    }
+
+    /// Changes the hidden-files switches and scans again.
+    pub fn set_hidden_files(&mut self, hidden: HiddenFiles) -> Result<(), VaultError> {
+        self.hidden = hidden;
+        self.rescan()
+    }
+
+    /// Changes the Excluded files list, which hidden files obey, and scans
+    /// again when that can change what is listed.
+    pub fn set_ignore_filters(&mut self, filters: ExcludeFilters) -> Result<(), VaultError> {
+        self.filters = filters;
+        if self.hidden.any() {
+            self.rescan()?;
+        }
+        Ok(())
+    }
+
+    /// Where a vault path goes in a scan: `None` when it is left out. A
+    /// path with no dot component is an ordinary file. A hidden one never
+    /// is the config directory, `.git` or `.trash`, nor anything Excluded
+    /// files names, and otherwise only what a switch asks for.
+    fn slot(&self, rel: &str) -> Option<Slot> {
+        if !is_hidden_path(rel) {
+            return Some(Slot::Files);
+        }
+        let first = rel.split('/').next().unwrap_or("");
+        if !self.hidden.any()
+            || first == self.config_dir
+            || rel.split('/').any(|p| p == ".git" || p == ".trash")
+            || self.filters.is_excluded(rel)
+        {
+            return None;
+        }
+        Some(if self.hidden.index {
+            Slot::Files
+        } else {
+            Slot::ShownOnly
+        })
     }
 
     fn add_folder(&mut self, rel: &str) {
@@ -399,16 +495,22 @@ impl Vault {
     }
 
     /// Re-enumerates the folder. Skips the config directory, `.trash`, and any
-    /// dot-prefixed directory; keeps dot-files out of the file list as Obsidian does.
+    /// dot-prefixed directory, and keeps dot-files out of the file list as
+    /// Obsidian does, unless the vault's hidden-files switches ask for them
+    /// (`.git`, `.trash` and the config directory never come in).
     pub fn rescan(&mut self) -> Result<(), VaultError> {
         let mut files = Vec::new();
+        let mut shown_only = Vec::new();
         let mut folders = Vec::new();
         let walker = walkdir::WalkDir::new(&self.root)
             .follow_links(false)
             .into_iter()
             .filter_entry(|e| {
-                let name = e.file_name().to_string_lossy();
-                !(e.depth() > 0 && name.starts_with('.'))
+                e.depth() == 0
+                    || !e.file_name().to_string_lossy().starts_with('.')
+                    || e.path().strip_prefix(&self.root).ok().is_some_and(|r| {
+                        self.slot(&r.to_string_lossy().replace('\\', "/")).is_some()
+                    })
             });
         for entry in walker {
             let entry = entry.map_err(|e| VaultError::Io {
@@ -432,20 +534,29 @@ impl Vault {
             if !entry.file_type().is_file() {
                 continue;
             }
+            let Some(slot) = self.slot(&rel) else {
+                continue;
+            };
             let (size, mtime, ctime) = entry
                 .metadata()
                 .map(|m| (m.len(), mtime_ms(&m), ctime_ms(&m)))
                 .unwrap_or((0, 0, 0));
-            files.push(VaultFile {
+            let file = VaultFile {
                 kind: FileKind::from_path(&rel),
                 path: rel,
                 size,
                 mtime,
                 ctime,
-            });
+            };
+            match slot {
+                Slot::Files => files.push(file),
+                Slot::ShownOnly => shown_only.push(file),
+            }
         }
         files.sort_by(|a, b| a.path.cmp(&b.path));
+        shown_only.sort_by(|a, b| a.path.cmp(&b.path));
         folders.sort();
+        self.shown_only = shown_only;
         self.files = files;
         self.folders = folders;
         Ok(())
@@ -455,7 +566,7 @@ impl Vault {
     /// list: a file that exists is added or refreshed, a folder that exists
     /// is walked, and anything missing is removed together with everything
     /// under it. Paths inside dot-folders (the config directory, `.trash`)
-    /// are ignored.
+    /// are ignored, unless the hidden-files switches let them in.
     pub fn refresh_path(&mut self, path: &Path) -> Vec<FileChange> {
         let Ok(rel_path) = path.strip_prefix(&self.root) else {
             return Vec::new();
@@ -464,9 +575,9 @@ impl Vault {
         if rel.is_empty() {
             return Vec::new();
         }
-        if rel.split('/').any(|part| part.starts_with('.')) {
+        let Some(slot) = self.slot(&rel) else {
             return Vec::new();
-        }
+        };
         let mut changes = Vec::new();
         match std::fs::metadata(path) {
             Ok(meta) if meta.is_file() => {
@@ -478,13 +589,17 @@ impl Vault {
                     mtime: mtime_ms(&meta),
                     ctime: ctime_ms(&meta),
                 };
-                match self.files.binary_search_by(|f| f.path.cmp(&rel)) {
+                let list = match slot {
+                    Slot::Files => &mut self.files,
+                    Slot::ShownOnly => &mut self.shown_only,
+                };
+                match list.binary_search_by(|f| f.path.cmp(&rel)) {
                     Ok(ix) => {
-                        self.files[ix] = file;
+                        list[ix] = file;
                         changes.push(FileChange::Modified(rel));
                     }
                     Err(ix) => {
-                        self.files.insert(ix, file);
+                        list.insert(ix, file);
                         self.arrive(&rel);
                         changes.push(FileChange::Added(rel));
                     }
@@ -497,18 +612,25 @@ impl Vault {
                 let before: Vec<String> = self
                     .files
                     .iter()
+                    .chain(&self.shown_only)
                     .filter(|f| f.path.starts_with(&prefix))
                     .map(|f| f.path.clone())
                     .collect();
                 let mut seen = Vec::new();
-                for entry in walkdir::WalkDir::new(path)
+                // Walked first: the filter reads `self`, the loop writes it.
+                let walked: Vec<walkdir::DirEntry> = walkdir::WalkDir::new(path)
                     .follow_links(false)
                     .into_iter()
                     .filter_entry(|e| {
-                        !(e.depth() > 0 && e.file_name().to_string_lossy().starts_with('.'))
+                        e.depth() == 0
+                            || !e.file_name().to_string_lossy().starts_with('.')
+                            || e.path().strip_prefix(&self.root).ok().is_some_and(|r| {
+                                self.slot(&r.to_string_lossy().replace('\\', "/")).is_some()
+                            })
                     })
                     .flatten()
-                {
+                    .collect();
+                for entry in walked {
                     if entry.file_type().is_file() {
                         seen.push(entry.path().to_path_buf());
                     } else if entry.file_type().is_dir() && entry.depth() > 0 {
@@ -537,10 +659,13 @@ impl Vault {
                 let removed: Vec<String> = self
                     .files
                     .iter()
+                    .chain(&self.shown_only)
                     .filter(|f| f.path == rel || f.path.starts_with(&prefix))
                     .map(|f| f.path.clone())
                     .collect();
                 self.files
+                    .retain(|f| !(f.path == rel || f.path.starts_with(&prefix)));
+                self.shown_only
                     .retain(|f| !(f.path == rel || f.path.starts_with(&prefix)));
                 self.folders
                     .retain(|f| !(*f == rel || f.starts_with(&prefix)));
@@ -929,6 +1054,156 @@ fn same_config_value(old: &serde_json::Value, new: &serde_json::Value) -> bool {
 mod tests {
     use super::*;
     use std::fs;
+
+    /// A vault with hidden notes in places: a dot-file, a dot-folder with a
+    /// note in it, `.git`, `.trash`, and the config directory.
+    fn hidden_vault(config: Option<&str>) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        let r = dir.path();
+        fs::create_dir_all(r.join(".obsidian")).unwrap();
+        fs::create_dir_all(r.join(".git")).unwrap();
+        fs::create_dir_all(r.join(".trash")).unwrap();
+        fs::create_dir_all(r.join(".agents/skills")).unwrap();
+        fs::write(r.join("Note.md"), "n").unwrap();
+        fs::write(r.join(".todo.md"), "t").unwrap();
+        fs::write(r.join(".agents/skills/Plan.md"), "p").unwrap();
+        fs::write(r.join(".agents/skip.md"), "s").unwrap();
+        fs::write(r.join(".git/HEAD"), "ref").unwrap();
+        fs::write(r.join(".trash/old.md"), "o").unwrap();
+        fs::write(
+            r.join(".obsidian/app.json"),
+            r#"{"userIgnoreFilters":[".agents/skip"]}"#,
+        )
+        .unwrap();
+        if let Some(c) = config {
+            fs::write(r.join(".obsidian").join(HIDDEN_FILES_CONFIG), c).unwrap();
+        }
+        dir
+    }
+
+    fn paths(files: &[VaultFile]) -> Vec<&str> {
+        files.iter().map(|f| f.path.as_str()).collect()
+    }
+
+    #[test]
+    fn hidden_files_stay_hidden_until_a_switch_asks() {
+        for config in [
+            None,
+            Some("{}"),
+            Some(r#"{"show":false,"index":false}"#),
+            Some("not json"),
+        ] {
+            let dir = hidden_vault(config);
+            let v = Vault::open(dir.path()).unwrap();
+            assert_eq!(paths(v.files()), ["Note.md"], "{config:?}");
+            assert_eq!(paths(&v.listed_files()), ["Note.md"], "{config:?}");
+            assert!(v.folders().is_empty(), "{config:?}");
+        }
+    }
+
+    #[test]
+    fn show_lists_hidden_files_and_index_alone_does_not() {
+        let dir = hidden_vault(Some(r#"{"show":true}"#));
+        let v = Vault::open(dir.path()).unwrap();
+        // Shown, not indexed.
+        assert_eq!(paths(v.files()), ["Note.md"]);
+        assert_eq!(
+            paths(&v.listed_files()),
+            [".agents/skills/Plan.md", ".todo.md", "Note.md"]
+        );
+        assert_eq!(v.listed_folders(), [".agents", ".agents/skills"]);
+
+        let dir = hidden_vault(Some(r#"{"index":true}"#));
+        let v = Vault::open(dir.path()).unwrap();
+        // Indexed, not shown.
+        assert_eq!(
+            paths(v.files()),
+            [".agents/skills/Plan.md", ".todo.md", "Note.md"]
+        );
+        assert_eq!(paths(&v.listed_files()), ["Note.md"]);
+        assert!(v.listed_folders().is_empty());
+
+        let dir = hidden_vault(Some(r#"{"show":true,"index":true}"#));
+        let v = Vault::open(dir.path()).unwrap();
+        assert_eq!(paths(v.files()), paths(&v.listed_files()));
+        assert_eq!(v.files().len(), 3);
+    }
+
+    #[test]
+    fn git_trash_and_the_config_directory_never_come_in_and_exclusions_win() {
+        let dir = hidden_vault(Some(r#"{"show":true,"index":true}"#));
+        let v = Vault::open(dir.path()).unwrap();
+        let listed = v.listed_files();
+        let all = paths(&listed);
+        // `.agents/skip.md` is named by Excluded files; the rest are fixed.
+        assert!(!all.iter().any(|p| p.starts_with(".git")
+            || p.starts_with(".trash")
+            || p.starts_with(".obsidian")
+            || p.contains("skip")));
+        assert!(v
+            .folders()
+            .iter()
+            .all(|f| !f.starts_with(".git") && !f.starts_with(".trash")));
+    }
+
+    #[test]
+    fn a_change_to_the_switches_or_the_filters_scans_again() {
+        let dir = hidden_vault(None);
+        let mut v = Vault::open(dir.path()).unwrap();
+        assert_eq!(v.files().len(), 1);
+        v.set_hidden_files(HiddenFiles {
+            show: true,
+            index: true,
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(v.files().len(), 3);
+        v.set_ignore_filters(ExcludeFilters::new(&[".agents/"]))
+            .unwrap();
+        assert_eq!(paths(v.files()), [".todo.md", "Note.md"]);
+        v.set_hidden_files(HiddenFiles::default()).unwrap();
+        assert_eq!(paths(v.files()), ["Note.md"]);
+    }
+
+    #[test]
+    fn a_watcher_event_for_a_hidden_path_follows_the_switches() {
+        let dir = hidden_vault(Some(r#"{"show":true}"#));
+        let mut v = Vault::open(dir.path()).unwrap();
+        let r = dir.path();
+        fs::write(r.join(".agents/New.md"), "x").unwrap();
+        let changes = v.refresh_path(&r.join(".agents/New.md"));
+        assert_eq!(changes, vec![FileChange::Added(".agents/New.md".into())]);
+        // Shown, so listed; not indexed, so not in `files`.
+        assert!(v.listed_files().iter().any(|f| f.path == ".agents/New.md"));
+        assert!(!v.files().iter().any(|f| f.path == ".agents/New.md"));
+        // Never `.git`, and not what Excluded files names.
+        fs::write(r.join(".git/New"), "x").unwrap();
+        assert!(v.refresh_path(&r.join(".git/New")).is_empty());
+        assert!(v.refresh_path(&r.join(".agents/skip.md")).is_empty());
+        // A removal is seen.
+        fs::remove_file(r.join(".agents/New.md")).unwrap();
+        assert_eq!(
+            v.refresh_path(&r.join(".agents/New.md")),
+            vec![FileChange::Removed(".agents/New.md".into())]
+        );
+        assert!(!v.listed_files().iter().any(|f| f.path == ".agents/New.md"));
+        // A whole folder is walked in.
+        fs::create_dir_all(r.join(".more")).unwrap();
+        fs::write(r.join(".more/A.md"), "a").unwrap();
+        v.refresh_path(&r.join(".more"));
+        assert!(v.listed_files().iter().any(|f| f.path == ".more/A.md"));
+    }
+
+    #[test]
+    fn the_switches_file_keeps_keys_it_does_not_know() {
+        let text = r#"{"show":true,"future":[1]}"#;
+        let h: HiddenFiles = serde_json::from_str(text).unwrap();
+        assert!(h.show && !h.index);
+        assert_eq!(
+            serde_json::to_string(&h).unwrap(),
+            r#"{"show":true,"index":false,"future":[1]}"#
+        );
+    }
 
     fn sample_vault() -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();

@@ -1047,6 +1047,13 @@ impl VaultState {
                 self.write_config("app.json", config)?;
                 *self.excluded.write().unwrap_or_else(|e| e.into_inner()) =
                     ExcludeFilters::new(config.ignore_filters());
+                // Hidden files obey Excluded files, so a change of the list
+                // can bring one in or take one out.
+                if self.vault().hidden_files().any() {
+                    self.rescan_vault(|vault| {
+                        vault.set_ignore_filters(ExcludeFilters::new(config.ignore_filters()))
+                    })?;
+                }
                 *self.app.write().unwrap_or_else(|e| e.into_inner()) = config.clone();
             }
             SettingChange::Appearance(config) => {
@@ -1110,6 +1117,10 @@ impl VaultState {
                 self.write_config("core-plugins.json", config)?;
                 *self.core_plugins.write().unwrap_or_else(|e| e.into_inner()) =
                     Some(config.clone());
+            }
+            SettingChange::HiddenFiles(config) => {
+                self.write_config(scoria_vault::HIDDEN_FILES_CONFIG, config)?;
+                self.rescan_vault(|vault| vault.set_hidden_files(config.clone()))?;
             }
             SettingChange::NativePlugins(config) => {
                 self.vault()
@@ -1212,6 +1223,41 @@ impl VaultState {
         reading::BuildOptions {
             strict_line_breaks: self.app().strict_line_breaks.unwrap_or(false),
         }
+    }
+
+    /// Changes the vault's scan through `change` and brings the index in
+    /// line: a file that came into the scan is indexed, one that left it is
+    /// forgotten.
+    fn rescan_vault(
+        &self,
+        change: impl FnOnce(&mut Vault) -> Result<(), VaultError>,
+    ) -> Result<(), String> {
+        let listed = |vault: &Vault| -> HashMap<String, FileChange> {
+            vault
+                .files()
+                .iter()
+                .map(|f| (f.path.clone(), FileChange::Added(f.path.clone())))
+                .collect()
+        };
+        let (before, after) = {
+            let mut vault = self.vault.write().unwrap_or_else(|e| e.into_inner());
+            let before = listed(&vault);
+            change(&mut vault).map_err(|e| e.to_string())?;
+            (before, listed(&vault))
+        };
+        let mut changes: Vec<FileChange> = after
+            .iter()
+            .filter(|(path, _)| !before.contains_key(*path))
+            .map(|(_, c)| c.clone())
+            .collect();
+        changes.extend(
+            before
+                .keys()
+                .filter(|path| !after.contains_key(*path))
+                .map(|path| FileChange::Removed(path.clone())),
+        );
+        self.absorb(changes);
+        Ok(())
     }
 
     /// Applies filesystem events for `paths`: refreshes the file list,
@@ -6317,7 +6363,11 @@ impl Workspace {
         let show_unsupported = state.app().show_unsupported_files.unwrap_or(false);
         let tree = {
             let vault = state.vault();
-            FileTree::new(vault.files(), vault.folders(), show_unsupported)
+            FileTree::new(
+                &vault.listed_files(),
+                &vault.listed_folders(),
+                show_unsupported,
+            )
         };
         let vault_name = state.vault().name();
         self.explorer.update(cx, |e, cx| {

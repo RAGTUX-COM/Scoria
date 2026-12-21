@@ -109,7 +109,7 @@ ratex-katex-fonts = "0.1.15"
 # It stops at a scene (shapes, paths and text runs) that scoria-mermaid turns
 # into a drawing list the app paints with gpui. MIT, standard library only.
 # Pinned exactly: it is 0.x and its API moves between releases.
-limu = "=0.2.1"
+limu = "=0.2.2"
 # Already in the tree through krilla; scoria-mermaid shapes diagram text with
 # it to measure it as the browser's canvas does (HarfBuzz's own port).
 rustybuzz = "0.20"

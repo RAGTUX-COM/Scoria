@@ -169,14 +169,50 @@ Obsidian's own delimiter scanner rather than a rule:
 | `*****a*****` | `<strong>*</strong>a<strong>*</strong>` |
 | `***a**b*` | `<strong>*a</strong>b*` |
 | `*a **b* c**` | `<em>a **b</em> c**` |
-| `==== four` | all literal; but `==== four ==x===y==` gives `=<mark>= four ==x</mark>=y==` |
 
-A run of four leaves its first character literal and opens at the second, and
-`==` behaves the same way, so the two share whatever the mechanism is. A run of
-five instead resolves inside itself. The parser follows CommonMark's
+A run of four leaves its first character literal and opens at the second. A run
+of five instead resolves inside itself. The parser follows CommonMark's
 rule-of-three here, which nests where Obsidian splits. Pinning the real rule
 wants a systematic sweep of run lengths three to eight, with and without a
 partner run.
+
+**`=` runs are reproduced** (issue #120). The row this table had,
+`==== four` all literal but `==== four ==x===y==` giving
+`=<mark>= four ==x</mark>=y==`, is not a delimiter run at all. Probed again
+on 1.15.1 (`tools/obsidian-probe/empty-highlight.mjs`,
+`results/2026-12-18-empty-highlight.json`), Obsidian's highlight is a lazy
+scan, left to right. An opening `==` is followed by something other than
+whitespace or another `==`, and the first `==` after it that follows something
+other than whitespace closes it, with at least one character between. So
+`====`, `=====` and `x ====== y` stay text and make no empty highlight;
+`====a==` is `=<mark>=a</mark>`; `==a ==== b==` is `<mark>a =</mark>= b==`;
+and `==a ==b== c==` is `<mark>a ==b</mark> c==`, the first opener taking the
+first closer. The parser reads a run of `=` that way behind `Options::quirks`
+(`scoria-markdown`'s `highlight_run_roles` and `match_highlight`), keeping
+the delimiter stack so that `**==a**==` stays bold. `~~` is not the same:
+`a ~~~~ b` is an empty `<del></del>` in Obsidian, so strikethrough keeps the
+CommonMark-style rule.
+
+**Once a highlight opens, its content is the raw text up to its closer**
+(issue #122). A closer inside a code span, a link's text, a wikilink or
+embed, inline math, a comment, an inline footnote or an autolink, or right
+after a backslash, still closes it: ``==a `b==` c==`` is
+``<mark>a `b</mark>` c==``, `==a\==b==` is `<mark>a\</mark>b==`, and
+`==[[x==y]]==` is `<mark>[[x</mark>y]]==`. A construct that would run past the
+closer is not formed and its characters stay text; one that ends before it is
+formed as usual (``==a `b` c==`` holds a code span); a bare URL stops at the
+closer (`==a http://x.y/b==c d==` links `http://x.y/b`). After the closer the
+line is read afresh, so a cut construct's other half can pair again:
+``==a `b==` c `d` `` is ``<mark>a `b</mark><code>c</code>d` ``. What opened
+before the highlight still comes first: `` `a ==b` c== `` is a code span,
+`[a ==b](x==) c` a link, and ``**==a** `b==` `` is bold and then a code span,
+the emphasis closing before the highlight could. Probed on 1.15.1 with
+`tools/obsidian-probe/highlight-precedence.mjs`
+(`results/2026-12-18-highlight-precedence.json`, 38 cases). The parser does
+this by lowering its scan's end to the closer while the highlight is open
+(`scoria-markdown`'s `OpenHighlight` and `open_highlight_scan`), unless a
+bracket is still open or an earlier `*`, `_` or `~` run can close before the
+closer.
 
 **Observed, not yet reproduced** — link nesting, probed 2026-10-29 the same
 way:
@@ -266,9 +302,8 @@ path and does not normalize: writing a property into a CRLF note leaves
 `---\r\ntitle: Hi\nadded: v\n---\r\n`, recorded under the properties
 section above.
 
-Not reproduced (two corpus notes): nested runs such as `****a****` and
-`==== four ==x===y==`, and a wikilink inside markdown link text, which splits
-the link in Obsidian.
+Not reproduced (two corpus notes): nested runs such as `****a****`, and a
+wikilink inside markdown link text, which splits the link in Obsidian.
 
 ## Observed properties behavior, Obsidian 1.14.4
 
@@ -2522,12 +2557,13 @@ fallback**, and the affordance is Live Preview only:
 reads `Shell`, where Prism's title is `Bash` (issue #109). Probed 2026-12-15
 against **Obsidian 1.15.1** (Electron 43.8.9), on a note of 206 fences opened
 from outside a vault by naming it on the command line: one ```` ```word ````
-fence per word, the words being every name and alias `scoria-highlight`
-resolves plus a list of common fence words. A console script scrolled the
+fence per word, the words being the names and aliases `scoria-highlight`
+resolves (all but `sh-session` and `shellsession`, see below) plus a list of
+common fence words. A console script scrolled the
 editor through and read each `span.code-block-flair`'s text against its line.
 All 206 are in `tools/obsidian-probe/results/2026-12-15-code-flair-names.json`.
 
-**85 words get a name** (`scoria::editor::FLAIR_NAMES` holds them all). Those that
+**85 of those words get a name** (`scoria::editor::FLAIR_NAMES` holds them, and the 88 the CodeMirror run below added). Those that
 differ most from the word, or from Prism's title:
 
 | Fence word | Flair |
@@ -2554,15 +2590,77 @@ differ most from the word, or from Prism's title:
 `c#` gets a name although its block highlights as `language-none`, so the flair
 does not go through Prism's resolution.
 
-**121 words stay verbatim**, among them short forms whose long form is named:
-`py`, `rs`, `kt`, `kts`, `hs`, `md`, `golang`, `rkt`, `ps1`, `pwsh`, `bat`,
-`cmd`, `h`, `hpp`, `cc`, `cxx`, `docker`, `makefile`, `make`, `diff`, `patch`,
-`proto`, `vb`, `vbnet`, `text`, `txt`, `plaintext`, `console`, `markup`, `svg`,
-`regex`, `vim`, `zig`, `nix`, `matlab`, `solidity` and `graphql`.
+**121 words stay verbatim.** Among them are short forms of a word that is named:
+`py` (`python`), `rs` (`rust`), `kt` and `kts` (`kotlin`), `hs` (`haskell`),
+`md` (`markdown`), `golang` (`go`), `ps1` and `pwsh` (`powershell`), `h` (`c`),
+`hpp`, `cc` and `cxx` (`cpp`), `docker` (`dockerfile`) and `proto` (`protobuf`).
+Others have no named long form in the probe: `rkt` (`racket` is verbatim
+too), `bat` and `cmd` (`batch` is verbatim), `makefile`, `make`, `diff`, `patch`,
+`vb`, `vbnet`, `text`, `txt`, `plaintext`, `console`, `markup`, `svg`, `regex`, `vim`,
+`zig`, `nix`, `matlab`, `solidity` and `graphql`.
 
-Not covered: case (every word was probed lowercase, and Scoria looks the word
-up lowercased, which the `YAML` row earlier on this page agrees with), and an
-info string of more than one word.
+A second run on 2026-12-18, 22 fences on the same build
+(`tools/obsidian-probe/flair-words.mjs`, `results/2026-12-18-flair-words.json`),
+covered what the first left out. `sh-session` and `shellsession`, aliases of
+`shell-session` that `scoria-highlight` resolves and the first run missed, stay
+verbatim like `shell-session` itself. **The word is looked up lowercased**:
+`Yaml` and `YAML` read `YAML`, `JS` and `Js` read `JavaScript`, `PYTHON` reads
+`Python`, `dockerFile` and `DOCKERFILE` read `Dockerfile`, `Bash` and `BASH` read
+`Shell`, `CPP` and `Cpp` read `C++`, `CSharp` reads `C#`; and **a word with no name
+keeps the case it was written in** (`Kt` reads `Kt`, `KT` reads `KT`).
+
+**The lookup is CodeMirror 5's `findModeByName`.** All 206 words of the first run
+fit "the word lowercased, against a mode's name or one of its aliases" in
+`mode/meta.js` (names and aliases kept as data in
+`tools/obsidian-probe/cm5-mode-names.json`), the flair being the mode's name.
+That predicted the words nobody had tried, and
+`tools/obsidian-probe/cm5-words.mjs` checked it on the 114 names and aliases of
+that table the earlier runs did not hold
+(`results/2026-12-18-cm5-words.json`). **88 of the single-token ones get a name**
+and the prediction held for every one: `f#` `F#`, `postgresql`
+`PostgreSQL`, `gherkin` `Gherkin`, `rst` `reStructuredText`, `jsonld` `JSON-LD`,
+`jade` `Pug`, `rscript` `R`, `jruby` and `rake` `Ruby`, `wsdl` and `xsd` `XML`, `excel`
+`Spreadsheet`, `asp` `ASP.NET`, `jsp` `Java Server Pages`, `objc++`
+`Objective-C++`, `vbscript` `VBScript`; the rest are in `FLAIR_NAMES`.
+
+**The flair is about the info string's first token.** The same run showed
+`asn.1`, `peg.js` and `vb.net` reading `asn`, `peg` and `vb`, `closure template`
+reading `closure`, and `haskell (literate)` reading `Haskell`: the name of a mode
+that holds a space or a dot is never what a fence word matches, only its first
+token does. `tools/obsidian-probe/flair-tokens.mjs` (54 info strings,
+`results/2026-12-18-flair-tokens.json`) and `flair-chars.mjs` (64 more,
+`results/2026-12-18-flair-chars.json`: every printable ASCII character after and
+before `js`, and a spread of non-ASCII ones) found where a token ends. It is the
+leading run of ASCII letters, digits and `_ - + # /`, after leading spaces and
+tabs. Every other character ends it, none can start it (`$js`, `|js`, `~js` read
+empty) and `js {1,3}`, `rust,ignore`, `python title=a.py`, `js:a`, `js=1`, `js(x)`,
+`js;x`, `js.x`, `js$x`, `js|x` and `js~x` all read their first word's name, while
+`js-x`, `js_x`, `js/x`, `js+x` and `js#x` read as written. A non-ASCII character
+ends the token whatever it is (accented, Greek, Cyrillic, Hebrew, Arabic, CJK,
+Hangul, an Arabic-Indic or a full-width digit, a superscript two, a zero-width
+space, a byte order mark, an emoji, a combining mark: `jsé` reads `JavaScript`),
+and a leading one gives an empty flair. Only a space or a tab is trimmed off the
+front: a no-break, an em or an ideographic space before the word reads empty. A
+token with no name is shown alone, not the whole info string (`x.js` reads `x`,
+`a b` reads `a`).
+
+**The info string is read as written.** `c\+\+` reads `C` (the token `c`, the
+backslash ends it), `c&#43;&#43;` and `c&plus;&plus;` read `C`, `&#106;s` and
+`&amp;js` read empty: no escape or entity is decoded, which CommonMark does to an
+info string and `scoria-markdown` still does. The flair reads the opening line
+itself (`scoria::editor::code_flairs`), and `scoria::editor::flair_word` takes the
+token.
+
+All 445 words and info strings the runs recorded were then put through the app
+(a note of one fence each, the flair labels read back from the control socket's
+`state.editor.flairs`): Scoria showed what Obsidian showed on every one.
+
+**Not the same yet:** a tilde fence with a backtick in its info string
+(``~~~js`x``). Obsidian does not read it as a fence: the `~~~` meant to close it
+opened a fence of its own, which took the rest of the note. `scoria-markdown`
+follows CommonMark and reads it as a fence, so Scoria draws a `JavaScript` flair
+on it. That is the parser's to change, against a probe note in
+`tests/corpus/vault/edge`, not this table's.
 
 
 Counted in the same leaf: Live Preview has 7 flairs and **no**
@@ -3243,6 +3341,21 @@ The underline row's text sits in a
 `cm-formatting cm-formatting-header cm-formatting-header-<n> cm-header cm-header-<n>`
 span. Source mode is the same but for the heading line's height, which loses
 Live Preview's fold-indicator and widget padding (33.1 px against 49.1 px).
+
+**A bare `#` is a heading the moment it is typed** (issue #114), in Live
+Preview and in Source mode alike: it is an empty ATX heading under CommonMark,
+and Obsidian 1.15.1 sizes it before any space. On a note of an empty line above
+`Reference line below`, typing `#` at the empty line's start gives it
+`HyperMD-header HyperMD-header-1` at 25.888 px and moves the line below down
+25.1 px in Live Preview (24 to 49.1 px) and 9.1 px in Source mode (24 to
+33.1 px). A space and text after it move nothing further. A second `#` makes it
+an H2 (46.1 px; 30.1 px in Source mode). A letter right after the `#` (`#a`, a
+tag) puts the line back to 24 px. Moving the caret off the line changes none of
+this (`tools/obsidian-probe/heading-shift.mjs`,
+`results/2026-12-18-heading-shift.json`). Scoria does the same in both modes:
+Source mode keeps a line's text as written, but a heading line takes its
+heading's size and row height, as it does in Live Preview, and a setext
+underline stays at the body size (`scoria::editor::source_display`).
 
 ### A checked task is struck through and muted
 

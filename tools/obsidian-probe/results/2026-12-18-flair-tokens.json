@@ -1,0 +1,74 @@
+{
+ "flairTokens": {
+  "fixtures": {
+   "startedAt": "2026-12-18T13:46:36.822Z",
+   "steps": {}
+  },
+  "run": {
+   "startedAt": "2026-12-18T13:46:37.724Z",
+   "steps": {
+    "flairs": {
+     "ok": true,
+     "flairs": {
+      "js{1}": "JavaScript",
+      "js,x": "JavaScript",
+      "js:a": "JavaScript",
+      "js=1": "JavaScript",
+      "js(x)": "JavaScript",
+      "js[x]": "JavaScript",
+      "js-x": "js-x",
+      "js_x": "js_x",
+      "js/x": "js/x",
+      "js;x": "JavaScript",
+      "js+x": "js+x",
+      "js#x": "js#x",
+      "js@x": "JavaScript",
+      "js!x": "JavaScript",
+      "js\"x": "JavaScript",
+      "js.x": "JavaScript",
+      "js x": "JavaScript",
+      "js\tx": "JavaScript",
+      "JS x": "JavaScript",
+      "python title=a.py": "Python",
+      "js {1,3}": "JavaScript",
+      "rust,ignore": "Rust",
+      "c++ x": "C++",
+      "c# x": "C#",
+      "f#": "F#",
+      "c.x": "C",
+      "x.js": "x",
+      "a b": "a",
+      " js": "JavaScript",
+      "js  ": "JavaScript",
+      "js'x": "JavaScript",
+      "js<x": "JavaScript",
+      "js>x": "JavaScript",
+      "js|x": "JavaScript",
+      "js&x": "JavaScript",
+      "js*x": "JavaScript",
+      "js?x": "JavaScript",
+      "js~x": "JavaScript",
+      "js$x": "JavaScript",
+      "js%x": "JavaScript",
+      "js^x": "JavaScript",
+      "js\\x": "JavaScript",
+      "jsé": "JavaScript",
+      "js中": "JavaScript",
+      "é": "",
+      "js1": "js1",
+      "1js": "1js",
+      "c\\+\\+": "C",
+      "c&#43;&#43;": "C",
+      "c&plus;&plus;": "C",
+      "&#106;s": "",
+      "j\\s": "j",
+      "js\\\\": "JavaScript",
+      "&amp;js": ""
+     },
+     "count": 54,
+     "expected": 54
+    }
+   }
+  }
+ }
+}

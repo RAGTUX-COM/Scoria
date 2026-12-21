@@ -6364,8 +6364,8 @@ impl Workspace {
         let tree = {
             let vault = state.vault();
             FileTree::new(
-                &vault.listed_files(),
-                &vault.listed_folders(),
+                vault.listed_files(),
+                vault.listed_folders(),
                 show_unsupported,
             )
         };

@@ -212,28 +212,20 @@ impl Vault {
 
     /// What the Files view lists: [`Vault::files`] without the hidden files
     /// that are indexed but not shown, and with those shown but not indexed.
-    pub fn listed_files(&self) -> Vec<VaultFile> {
-        let mut out: Vec<VaultFile> = self
-            .files
+    /// In no order; the view sorts.
+    pub fn listed_files(&self) -> impl Iterator<Item = &VaultFile> {
+        self.files
             .iter()
             .filter(|f| self.hidden.show || !is_hidden_path(&f.path))
-            .cloned()
-            .collect();
-        if !self.shown_only.is_empty() {
-            out.extend(self.shown_only.iter().cloned());
-            out.sort_by(|a, b| a.path.cmp(&b.path));
-        }
-        out
+            .chain(&self.shown_only)
     }
 
     /// The folders the Files view lists: [`Vault::folders`] without the
     /// dot-folders when hidden files are indexed but not shown.
-    pub fn listed_folders(&self) -> Vec<String> {
+    pub fn listed_folders(&self) -> impl Iterator<Item = &String> {
         self.folders
             .iter()
             .filter(|f| self.hidden.show || !is_hidden_path(f))
-            .cloned()
-            .collect()
     }
 
     /// Whether hidden files and folders are shown and indexed.
@@ -261,7 +253,7 @@ impl Vault {
     /// path with no dot component is an ordinary file. A hidden one never
     /// is the config directory, `.git` or `.trash`, nor anything Excluded
     /// files names, and otherwise only what a switch asks for.
-    fn slot(&self, rel: &str) -> Option<Slot> {
+    fn slot(&self, rel: &str, is_dir: bool) -> Option<Slot> {
         if !is_hidden_path(rel) {
             return Some(Slot::Files);
         }
@@ -270,6 +262,9 @@ impl Vault {
             || first == self.config_dir
             || rel.split('/').any(|p| p == ".git" || p == ".trash")
             || self.filters.is_excluded(rel)
+            // A folder is excluded by a rule that names what is in it:
+            // `.agents/` leaves `.agents` out, not just its files.
+            || (is_dir && self.filters.is_excluded(&format!("{rel}/")))
         {
             return None;
         }
@@ -509,7 +504,11 @@ impl Vault {
                 e.depth() == 0
                     || !e.file_name().to_string_lossy().starts_with('.')
                     || e.path().strip_prefix(&self.root).ok().is_some_and(|r| {
-                        self.slot(&r.to_string_lossy().replace('\\', "/")).is_some()
+                        self.slot(
+                            &r.to_string_lossy().replace('\\', "/"),
+                            e.file_type().is_dir(),
+                        )
+                        .is_some()
                     })
             });
         for entry in walker {
@@ -534,7 +533,7 @@ impl Vault {
             if !entry.file_type().is_file() {
                 continue;
             }
-            let Some(slot) = self.slot(&rel) else {
+            let Some(slot) = self.slot(&rel, false) else {
                 continue;
             };
             let (size, mtime, ctime) = entry
@@ -575,7 +574,7 @@ impl Vault {
         if rel.is_empty() {
             return Vec::new();
         }
-        let Some(slot) = self.slot(&rel) else {
+        let Some(slot) = self.slot(&rel, path.is_dir()) else {
             return Vec::new();
         };
         let mut changes = Vec::new();
@@ -625,7 +624,11 @@ impl Vault {
                         e.depth() == 0
                             || !e.file_name().to_string_lossy().starts_with('.')
                             || e.path().strip_prefix(&self.root).ok().is_some_and(|r| {
-                                self.slot(&r.to_string_lossy().replace('\\', "/")).is_some()
+                                self.slot(
+                                    &r.to_string_lossy().replace('\\', "/"),
+                                    e.file_type().is_dir(),
+                                )
+                                .is_some()
                             })
                     })
                     .flatten()
@@ -1081,6 +1084,13 @@ mod tests {
         dir
     }
 
+    /// The Files view's paths, in path order.
+    fn sorted(v: &Vault) -> Vec<String> {
+        let mut all: Vec<String> = v.listed_files().map(|f| f.path.clone()).collect();
+        all.sort();
+        all
+    }
+
     fn paths(files: &[VaultFile]) -> Vec<&str> {
         files.iter().map(|f| f.path.as_str()).collect()
     }
@@ -1096,7 +1106,7 @@ mod tests {
             let dir = hidden_vault(config);
             let v = Vault::open(dir.path()).unwrap();
             assert_eq!(paths(v.files()), ["Note.md"], "{config:?}");
-            assert_eq!(paths(&v.listed_files()), ["Note.md"], "{config:?}");
+            assert_eq!(sorted(&v), ["Note.md"], "{config:?}");
             assert!(v.folders().is_empty(), "{config:?}");
         }
     }
@@ -1108,10 +1118,13 @@ mod tests {
         // Shown, not indexed.
         assert_eq!(paths(v.files()), ["Note.md"]);
         assert_eq!(
-            paths(&v.listed_files()),
+            sorted(&v),
             [".agents/skills/Plan.md", ".todo.md", "Note.md"]
         );
-        assert_eq!(v.listed_folders(), [".agents", ".agents/skills"]);
+        assert_eq!(
+            v.listed_folders().cloned().collect::<Vec<_>>(),
+            [".agents", ".agents/skills"]
+        );
 
         let dir = hidden_vault(Some(r#"{"index":true}"#));
         let v = Vault::open(dir.path()).unwrap();
@@ -1120,12 +1133,12 @@ mod tests {
             paths(v.files()),
             [".agents/skills/Plan.md", ".todo.md", "Note.md"]
         );
-        assert_eq!(paths(&v.listed_files()), ["Note.md"]);
-        assert!(v.listed_folders().is_empty());
+        assert_eq!(sorted(&v), ["Note.md"]);
+        assert_eq!(v.listed_folders().count(), 0);
 
         let dir = hidden_vault(Some(r#"{"show":true,"index":true}"#));
         let v = Vault::open(dir.path()).unwrap();
-        assert_eq!(paths(v.files()), paths(&v.listed_files()));
+        assert_eq!(paths(v.files()), sorted(&v));
         assert_eq!(v.files().len(), 3);
     }
 
@@ -1133,7 +1146,7 @@ mod tests {
     fn git_trash_and_the_config_directory_never_come_in_and_exclusions_win() {
         let dir = hidden_vault(Some(r#"{"show":true,"index":true}"#));
         let v = Vault::open(dir.path()).unwrap();
-        let listed = v.listed_files();
+        let listed: Vec<VaultFile> = v.listed_files().cloned().collect();
         let all = paths(&listed);
         // `.agents/skip.md` is named by Excluded files; the rest are fixed.
         assert!(!all.iter().any(|p| p.starts_with(".git")
@@ -1161,6 +1174,8 @@ mod tests {
         v.set_ignore_filters(ExcludeFilters::new(&[".agents/"]))
             .unwrap();
         assert_eq!(paths(v.files()), [".todo.md", "Note.md"]);
+        // The excluded folder is no folder either.
+        assert!(v.folders().is_empty());
         v.set_hidden_files(HiddenFiles::default()).unwrap();
         assert_eq!(paths(v.files()), ["Note.md"]);
     }
@@ -1174,7 +1189,7 @@ mod tests {
         let changes = v.refresh_path(&r.join(".agents/New.md"));
         assert_eq!(changes, vec![FileChange::Added(".agents/New.md".into())]);
         // Shown, so listed; not indexed, so not in `files`.
-        assert!(v.listed_files().iter().any(|f| f.path == ".agents/New.md"));
+        assert!(v.listed_files().any(|f| f.path == ".agents/New.md"));
         assert!(!v.files().iter().any(|f| f.path == ".agents/New.md"));
         // Never `.git`, and not what Excluded files names.
         fs::write(r.join(".git/New"), "x").unwrap();
@@ -1186,12 +1201,12 @@ mod tests {
             v.refresh_path(&r.join(".agents/New.md")),
             vec![FileChange::Removed(".agents/New.md".into())]
         );
-        assert!(!v.listed_files().iter().any(|f| f.path == ".agents/New.md"));
+        assert!(!v.listed_files().any(|f| f.path == ".agents/New.md"));
         // A whole folder is walked in.
         fs::create_dir_all(r.join(".more")).unwrap();
         fs::write(r.join(".more/A.md"), "a").unwrap();
         v.refresh_path(&r.join(".more"));
-        assert!(v.listed_files().iter().any(|f| f.path == ".more/A.md"));
+        assert!(v.listed_files().any(|f| f.path == ".more/A.md"));
     }
 
     #[test]

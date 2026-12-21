@@ -8710,14 +8710,12 @@ mod tests {
         assert!(!state
             .vault()
             .listed_files()
-            .iter()
             .any(|f| f.path.starts_with(".agents")));
         // Show as well: listed.
         flip(HiddenSwitch::Show);
         assert!(state
             .vault()
             .listed_files()
-            .iter()
             .any(|f| f.path == ".agents/Plan.md"));
         assert_eq!(
             row(&state, "Show hidden files and folders").as_deref(),
@@ -8743,7 +8741,6 @@ mod tests {
         assert!(!state
             .vault()
             .listed_files()
-            .iter()
             .any(|f| f.path.starts_with(".agents")));
         // Off again: back to Obsidian's behavior.
         let mut config = state.app().clone();

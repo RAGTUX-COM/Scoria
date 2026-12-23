@@ -6,7 +6,7 @@ created: 2026-11-15
 ---
 # Plugin SDK
 
-The roadmap's last row is "5. Ecosystem | Native plugin SDK | Not started", and the compatibility tiers promise "a new native plugin API; existing JS plugins are out of scope". This note is the design study to start that phase from: what Obsidian's plugin API offers, how much of it Scoria already models, the runtimes a native SDK could sit on, what plugins mean for the vault's bytes, and a recommendation with a first milestone. The runtime spike in `tools/plugin-spike` (see [[#Spike, 2026-11-16]]) sits outside the workspace; what has been built into the app since is in [[#Built so far]]. Claims about outside projects carry their source; claims about Scoria name the crate and type, as of `c9479a5` (0.6.0).
+The roadmap's last row is "5. Ecosystem | Native plugin SDK | Not started", and the compatibility tiers promise "a new native plugin API; existing JS plugins are out of scope". This note is the design study to start that phase from: what Obsidian's plugin API offers, how much of it Scoria already models, the runtimes a native SDK could sit on, what plugins mean for the vault's bytes, and a recommendation with a first milestone. The runtime spike, [`plugin-spike`](https://github.com/RAGTUX-COM/scoria-extras/tree/main/plugin-spike) in scoria-extras (see [[#Spike, 2026-11-16]]), sits outside this repository; what has been built into the app since is in [[#Built so far]]. Claims about outside projects carry their source; claims about Scoria name the crate and type, as of `c9479a5` (0.6.0).
 
 ## What Obsidian's plugin API is
 
@@ -190,7 +190,7 @@ Milestone steps 1 and 2, in part, as an experiment (2026-12, from a contribution
 
 ## Spike, 2026-11-16
 
-The two open questions that had to be answered before anything enters the workspace — what wasmtime costs in binary size and build time, and WIT components or extism — were settled with a spike of milestone step 2 on both routes. It lives in `tools/plugin-spike`, outside the cargo workspace like `docs/anya_scoria_gen` (each crate has its own empty `[workspace]` table), and `tools/plugin-spike/run.sh` rebuilds and re-measures everything; `run-windows.ps1` is its Windows half.
+The two open questions that had to be answered before anything enters the workspace — what wasmtime costs in binary size and build time, and WIT components or extism — were settled with a spike of milestone step 2 on both routes. It lives in [`plugin-spike`](https://github.com/RAGTUX-COM/scoria-extras/tree/main/plugin-spike) in scoria-extras, outside the cargo workspace like `docs/anya_scoria_gen` (each crate has its own empty `[workspace]` table), and `plugin-spike/run.sh` rebuilds and re-measures everything; `run-windows.ps1` is its Windows half.
 
 ### What was built
 
@@ -260,7 +260,7 @@ Still to be taken, on the macmini: `run.sh` needs `rustup`, `wasm-tools` and `ll
 ### Toolchains
 
 - **Rust version.** wasmtime raises its minimum Rust with every monthly major: 48 needs 1.95, 49 needs 1.96, 50 needs 1.97 (crates.io's `rust_version` for each). Scoria builds with nixpkgs' rustc 1.95, so the newest wasmtime it can take today is 48; the same `host-wit` source builds on wasmtime 48 with that rustc (14.10 MB for Cranelift + parallel, check 0.49 µs median). Wasmtime 48 is also a long-term-support release: every major divisible by 12 is one, supported for 24 months ([release process](https://docs.wasmtime.dev/stability-release.html)). extism follows wasmtime a major behind and pins one (`^49` in 1.41, `^43` in 1.30), so on extism Scoria's wasmtime version would be extism's choice, and today it needs Rust 1.96.
-- **Guest targets.** nixpkgs' rustc ships `wasm32-unknown-unknown` (and `wasm32v1-none`) but not `wasm32-wasip1` or `wasm32-wasip2`, and has no `lld` on the path, which rustc calls to link wasm. `tools/plugin-spike/shell.nix` adds `lld`, `wasm-tools` 1.249 and `rustup`; `rustup` with `RUSTUP_HOME` inside the spike's target directory installs `wasm32-wasip2` without touching the system or `~/.rustup`. `cargo-component` 0.21.1 is in nixpkgs as well, and was not needed.
+- **Guest targets.** nixpkgs' rustc ships `wasm32-unknown-unknown` (and `wasm32v1-none`) but not `wasm32-wasip1` or `wasm32-wasip2`, and has no `lld` on the path, which rustc calls to link wasm. scoria-extras' `plugin-spike/shell.nix` adds `lld`, `wasm-tools` 1.249 and `rustup`; `rustup` with `RUSTUP_HOME` inside the spike's target directory installs `wasm32-wasip2` without touching the system or `~/.rustup`. `cargo-component` 0.21.1 is in nixpkgs as well, and was not needed.
 - **The WIT guest needs no WASI.** Built for `wasm32-unknown-unknown` with `wit-bindgen`, then wrapped by `wasm-tools component new`, the component imports exactly the world's three interfaces. Built for `wasm32-wasip2`, the same source comes out as a 53 KB component that also imports fourteen `wasi:cli`, `wasi:io` and `wasi:clocks` interfaces, which Rust's standard library pulls in; a host would have to link `wasmtime-wasi` or stub them. The plugin kit should target `wasm32-unknown-unknown`, which keeps the capability list equal to the world.
 - **The extism guest** builds for `wasm32-unknown-unknown` with `extism-pdk` and nothing else.
 

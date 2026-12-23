@@ -8267,14 +8267,14 @@ The native plugin SDK. The design study is [[Plugin SDK]].
 
 Milestone step 2 (commands with a check callback, calling `vault.read`,
 `vault.modify` and `notice`) built on both candidate runtimes in
-`tools/plugin-spike`, outside the workspace: WIT components on wasmtime 49 at
+`plugin-spike` (now in scoria-extras), outside the workspace: WIT components on wasmtime 49 at
 five compiler tiers, and extism 1.41, against a baseline host with no runtime.
 The numbers and what they settle are in [[Plugin SDK#Spike, 2026-11-16]]: WIT
 over extism, Cranelift with parallel compilation, wasmtime 48 (the
 long-term-support release that builds with rustc 1.95) behind a `plugins`
 cargo feature. Cranelift adds about 13.7 MB to a stripped binary and a check
 callback costs 0.4 µs. Linux and Windows measured; macOS still to be taken.
-Re-run with `nix-shell tools/plugin-spike/shell.nix --run 'tools/plugin-spike/run.sh all'`.
+Re-run in scoria-extras with `nix-shell plugin-spike/shell.nix --run 'plugin-spike/run.sh all'`.
 
 ## Spike gates
 

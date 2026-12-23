@@ -658,6 +658,21 @@ pub struct VaultState {
     /// own, handed over when it loads the vault's plugins.
     #[cfg(feature = "plugins")]
     plugins: std::sync::OnceLock<SharedPlugins>,
+    /// Obsidian's Restricted mode for this vault, as it was when the
+    /// plugins were last loaded. It is the machine's, kept in Obsidian's
+    /// own folder and only ever read.
+    #[cfg(feature = "plugins")]
+    restricted: RwLock<scoria_plugin::Restricted>,
+}
+
+/// Where Obsidian's Restricted mode is looked for. A test's vault is never
+/// one the developer's Obsidian is asked about.
+#[cfg(feature = "plugins")]
+fn obsidian_dirs() -> Vec<PathBuf> {
+    if cfg!(test) {
+        return Vec::new();
+    }
+    scoria_plugin::restricted::obsidian_dirs()
 }
 
 /// The plugin runtime, shared between the workspace that runs commands and
@@ -865,7 +880,19 @@ impl VaultState {
             index_ms: started.elapsed().as_secs_f64() * 1000.0,
             #[cfg(feature = "plugins")]
             plugins: std::sync::OnceLock::new(),
+            #[cfg(feature = "plugins")]
+            restricted: RwLock::default(),
         })
+    }
+
+    /// What Obsidian's Restricted mode said of this vault when the plugins
+    /// were last loaded.
+    #[cfg(feature = "plugins")]
+    pub fn restricted(&self) -> scoria_plugin::Restricted {
+        self.restricted
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// The vault's property type assignments.
@@ -5352,13 +5379,30 @@ impl Workspace {
         // The reading model asks the same runtime for the fences plugins
         // render, wherever it is built.
         let _ = state.plugins.set(self.native_plugins.clone());
+        // A vault that is restricted in Obsidian is restricted here: no
+        // component is compiled or started, whatever the list enables.
+        // Asked only when something is enabled, and again at every load,
+        // since the switch is thrown in Obsidian.
+        let enabled = state.native_plugins().clone();
+        let restricted = if enabled.is_empty() {
+            scoria_plugin::Restricted::Unknown
+        } else {
+            scoria_plugin::restricted::read(&state.root, &obsidian_dirs())
+        };
+        let held_back = restricted.message();
+        *state.restricted.write().unwrap_or_else(|e| e.into_inner()) = restricted;
+        if let Some(message) = held_back {
+            *self.native_plugins.lock() = scoria_plugin::Runtime::default();
+            self.report(message, cx);
+            return;
+        }
         let builtins = CommandRegistry::with_known_ids();
         // Compiled plugins are kept beside Scoria's other files outside
         // the vault, never in it.
         let cache = scoria_vault::registry::config_dir().map(|dir| dir.join("plugin-cache"));
         let (runtime, errors) = scoria_plugin::Runtime::load_cached(
             &state.vault(),
-            &state.native_plugins(),
+            &enabled,
             |id| RUNNABLE.contains(&id) || builtins.reserves_command(id),
             cache,
         );

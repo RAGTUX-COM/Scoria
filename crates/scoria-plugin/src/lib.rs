@@ -18,6 +18,9 @@ use wasmtime::{Config, Engine, Store, StoreLimits, StoreLimitsBuilder};
 
 wasmtime::component::bindgen!({ world: "plugin", path: "wit" });
 
+pub mod restricted;
+pub use restricted::Restricted;
+
 const EPOCH_TICK: Duration = Duration::from_millis(5);
 // Relative epochs, not exact wall-clock deadlines: scheduling can add jitter.
 const CHECK_EPOCHS: u64 = 2;

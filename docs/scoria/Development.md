@@ -8276,6 +8276,32 @@ cargo feature. Cranelift adds about 13.7 MB to a stripped binary and a check
 callback costs 0.4 µs. Linux and Windows measured; macOS still to be taken.
 Re-run with `nix-shell tools/plugin-spike/shell.nix --run 'tools/plugin-spike/run.sh all'`.
 
+### Restricted mode read, 2026-12-23
+
+`scoria_plugin::restricted` answers whether Obsidian holds the vault restricted on this
+machine, and `Workspace::load_native_plugins` loads nothing when it does. The switch is not in
+the vault: it is the record `enable-plugin-<vault id>` in the local storage of Obsidian's data
+folder, a Chromium LevelDB, found by looking the vault's folder up in that folder's
+`obsidian.json` (`scoria_vault::registry::VaultRegistry`, loaded and never saved). The LevelDB
+is read with `rusty-leveldb` built without its `fs` feature, so the crate has no disk
+environment at all: the folder's files (less `LOCK` and the text logs) are read into its
+in-memory one and the database is opened there, which is also where the log replay of an open
+writes. Obsidian may be running, and a test compares every byte of the folder before and after.
+A panic in the reader is caught and reported as unreadable. The tests write their folders with
+the same crate, records in the log and in a table file; the real thing, Snappy-compressed
+tables included, was read once from this machine's Obsidian folder by hand. Nothing ran
+Obsidian: the form is what its files show, and the probe is still owed
+([[Plugin SDK#Open questions]]). The app's own tests ask no Obsidian folder.
+
+Seen working over the control socket, a debug build on Xvfb with lavapipe, on a vault of one
+note with `examples/community-plugin` enabled and `$SCORIA_OBSIDIAN_DIR` naming a made-up data
+folder: with no `obsidian.json` there the three `example-plugin:` commands were listed and
+**Count words** answered; with the vault listed under an id that has no record (beside a copy
+of this machine's real local storage) no plugin command was listed and the status read
+"Restricted mode is on in Obsidian for this vault, so no plugin is loaded"; listed under an id
+whose record is `true`, the commands were back and ran. The data folder's files hashed the same
+before and after each run. The Settings row's added sentence was not looked at.
+
 ## Spike gates
 
 The [[Specification]] sets three gates before any reader or writer work starts.

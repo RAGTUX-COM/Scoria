@@ -42,7 +42,9 @@ for the access the plugin needs: `readActiveNote`, `writeActiveNote`, `readVault
 
 Scoria keeps its enabled ids in the configuration folder's `scoria-community-plugins.json`. It
 does not run Obsidian's JS plugins or take Obsidian's enabled list as leave to run a component.
-The list is part of the vault and can sync, so enable only components you trust. After
+The list is part of the vault and can sync, so enable only components you trust. A vault that
+Obsidian on the same machine holds in Restricted mode loads no plugin in Scoria either: turn on
+community plugins for the vault in Obsidian, or the row in Settings says why nothing runs. After
 replacing a component, disable and re-enable the plugin or reopen the vault.
 
 Command ids follow Obsidian's `<plugin-id>:<command-id>` (`example-plugin:count-words`).

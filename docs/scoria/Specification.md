@@ -14054,24 +14054,6 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   Obsidian's `community-plugins.json` on purpose: an id listed there tells Obsidian to load a
   `main.js` the folder may not have, and Obsidian's own list is not taken as leave to run a
   component.
-- **Restricted mode.** Obsidian keeps its Restricted mode switch outside the vault, in the local
-  storage of its data folder on each machine (`~/.config/obsidian` on Linux): the record
-  `enable-plugin-<vault id>`, the id being the vault's sixteen hex digits in that folder's
-  `obsidian.json`, holds `true` once community plugins are turned on. In the files that is
-  Chromium's LevelDB under `Local Storage/leveldb`, the key `_app://obsidian.md`, a zero byte, a
-  1 and the name, the value a 1 and `true`. Read off the files Obsidian left on
-  one Linux machine (ten such records, every one `true`, and a listed vault with none), **not
-  probed**: the switch was not thrown under observation, so what turning it back on leaves is
-  not on record, and the folder on Windows (`%APPDATA%\obsidian`), on macOS
-  (`~/Library/Application Support/obsidian`) and under Flatpak and Snap is where Electron puts
-  an app of that name, not something seen. Scoria reads it when it loads plugins and at least
-  one is enabled, from a copy of the folder's files held in memory, and writes, locks or
-  renames nothing of Obsidian's. A vault that `obsidian.json` lists and that has no record
-  reading `true` is restricted: no component is compiled or started, a notice says so, and the
-  plugin's row in Settings says why. The toggle still writes Scoria's list. A record or a list
-  that cannot be read is taken the same way, with the reason. A vault Obsidian has never opened
-  on this machine has no state there, and the enabled list alone decides, as it does on a
-  machine without Obsidian. `$SCORIA_OBSIDIAN_DIR` names the data folder to read instead.
 - **Commands.** A plugin's command `<command>` is registered as `<id>:<command>`, as Obsidian
   namespaces a community plugin's. Every built-in id and every built-in namespace is reserved, the
   ones of a core plugin that is off included; a plugin claiming one is not loaded.
@@ -14125,6 +14107,5 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
 
 Not on record, and still to be probed ([[Plugin SDK#Open questions]]): what Obsidian does with a
 plugin folder that has a manifest and no `main.js`, whether its updater keeps `scoria.wasm`, and
-what throwing the Restricted mode switch writes, which Scoria reads from files it found rather
-than from a probe. The first two bear on how the shared folder behaves beside Obsidian, not on
-whether it is shared.
+where it keeps Restricted mode, which Scoria does not read yet. The first two bear on how the
+shared folder behaves beside Obsidian, not on whether it is shared.

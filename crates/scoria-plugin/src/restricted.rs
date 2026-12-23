@@ -8,11 +8,11 @@
 //! off; a vault Obsidian has opened and holds no such record for is
 //! restricted, which is how every vault starts.
 //!
-//! That form is read off the files Obsidian left on one Linux machine
-//! (2026-12-23), not probed: no run of `tools/obsidian-probe` has toggled
-//! the switch and compared the folder before and after, so what turning
-//! Restricted mode back on leaves behind (no record, or one that is not
-//! `true`) is not on record. Both read as restricted here.
+//! That form was read off the files Obsidian left on one Linux machine and
+//! then observed by `tools/obsidian-probe/shared-plugin-folder.mjs`
+//! (2026-12-23, Obsidian 1.15.1): `true`, `false` once Restricted mode is
+//! turned back on, and no record in a vault whose switch was never
+//! touched. Anything but `true` reads as restricted here.
 //!
 //! Local storage is Chromium's: a LevelDB folder, `Local Storage/leveldb`,
 //! whose keys are `_<origin>\0` followed by the key with a byte before it

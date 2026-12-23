@@ -8289,9 +8289,13 @@ in-memory one and the database is opened there, which is also where the log repl
 writes. Obsidian may be running, and a test compares every byte of the folder before and after.
 A panic in the reader is caught and reported as unreadable. The tests write their folders with
 the same crate, records in the log and in a table file; the real thing, Snappy-compressed
-tables included, was read once from this machine's Obsidian folder by hand. Nothing ran
-Obsidian: the form is what its files show, and the probe is still owed
-([[Plugin SDK#Open questions]]). The app's own tests ask no Obsidian folder.
+tables included, was read once from this machine's Obsidian folder by hand. Nothing here ran
+Obsidian: the form was first taken from what its files show, and the probe of the same day
+(`tools/obsidian-probe/shared-plugin-folder.mjs`) observed it, `false` after the switch is
+turned back on included, which reads as restricted here like no record. Whether Scoria should
+read another application's data folder at all is the maintainer's to decide
+([[Plugin SDK#Open questions]]); [[Plugin SDK]] and [[Specification]] are left saying what the
+probe found until it is. The app's own tests ask no Obsidian folder.
 
 Seen working over the control socket, a debug build on Xvfb with lavapipe, on a vault of one
 note with `examples/community-plugin` enabled and `$SCORIA_OBSIDIAN_DIR` naming a made-up data

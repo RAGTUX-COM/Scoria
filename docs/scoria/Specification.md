@@ -14105,7 +14105,33 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   by the code. A file whose digest does not match is compiled again and replaced; past 64 files
   the oldest are removed. Nothing in the vault is written for it.
 
-Not on record, and still to be probed ([[Plugin SDK#Open questions]]): what Obsidian does with a
-plugin folder that has a manifest and no `main.js`, whether its updater keeps `scoria.wasm`, and
-where it keeps Restricted mode, which Scoria does not read yet. The first two bear on how the
-shared folder behaves beside Obsidian, not on whether it is shared.
+Observed beside Obsidian 1.15.1 on 2026-12-23 (`tools/obsidian-probe/shared-plugin-folder.mjs`,
+`results/2026-12-23-shared-plugin-folder.json`; the full table is
+[[Plugin SDK#Beside Obsidian, probed 2026-12-23]]):
+
+- **A folder with a manifest and no `main.js`** is listed under Installed plugins like any
+  plugin. Its toggle fails with the notice "Failed to load plugin “<id>”" and goes back to off,
+  and the id is not written to `community-plugins.json` (the file is created as `[]` if there was
+  none). An id put in that list from outside stays there and fails with the same notice at every
+  load. A folder with no `manifest.json` is ignored.
+- **The trust modal.** A vault holding a plugin manifest, Scoria's included, and no stored
+  Restricted mode switch opens in Obsidian with "Do you trust the author of this vault?", at
+  every launch until "Trust author and enable plugins" is chosen or the switch is set in Settings.
+- **What Obsidian leaves alone.** `scoria.wasm`, `data.json`, `scoria-community-plugins.json`
+  and a manifest's `scoria` object: no step but the two below changed their bytes or their
+  modification times.
+- **The updater** replaces `manifest.json`, `main.js` and `styles.css` with the release's files
+  and keeps every other file and subfolder. The manifest is replaced whole, so a `scoria` object
+  that is not in the released manifest is lost on update.
+- **Uninstall** deletes the plugin's folder with everything in it, `scoria.wasm` and
+  `data.json` included, and takes the id out of `community-plugins.json`;
+  `scoria-community-plugins.json` keeps the id.
+- **`community-plugins.json`** keeps ids Obsidian cannot load, in order; a toggle turned off
+  removes its id and one turned on appends it. With community plugins on, a load writes the file
+  again with unchanged bytes.
+- **Restricted mode** is not in the vault. Obsidian keeps it in local storage in its data
+  directory (`Local Storage/leveldb/`, origin `app://obsidian.md`), under the key
+  `enable-plugin-<vault id>`, the id being the vault's key in the data directory's
+  `obsidian.json`: `true` with community plugins on, `false` once Restricted mode is turned back
+  on, absent in a vault whose switch was never touched, which Obsidian treats as restricted.
+  Nothing under `.obsidian` changes with it. Scoria does not read it yet.

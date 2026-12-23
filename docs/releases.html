@@ -1,10 +1,10 @@
 ---
 title: Releases
 layout: page
-description: Every Scoria release, newest first, with what changed and where the downloads live. 0.8.1 is current: a Windows crash fix for 0.8.0, which brought Git and plugins.
+description: Every Scoria release, newest first, with what changed and where the downloads live. 0.8.2 is current: highlights, heading lines and code block names as Obsidian has them.
 ---
 <section class="hero" style="padding-bottom:24px">
-  <span class="badge pre">Current: v0.8.1 · 13 December 2026 · MIT</span>
+  <span class="badge pre">Current: v0.8.2 · 23 December 2026 · MIT</span>
   <h1>Releases</h1>
   <p class="lede">
     A <code>v*</code> tag builds the <code>scoria</code> binary on both forges and publishes one
@@ -22,6 +22,50 @@ description: Every Scoria release, newest first, with what changed and where the
     Those addresses are versionless on purpose: they resolve to whatever the newest release is,
     so a link to them never goes stale. Each release also carries the same three archives named
     for their tag, which is what you want in a downloads folder you will come back to.
+  </p>
+</section>
+
+<section class="band">
+  <h2>0.8.2 — highlights and headings, as Obsidian reads them</h2>
+  <p class="lede">
+    Released 23 December 2026. Ten days of fixes to how a note is read and drawn, most of them
+    reported by people comparing Scoria with Obsidian 1.15.1 line by line. Nothing new to learn:
+    the same notes now look more like they do there.
+  </p>
+  <div class="grid">
+    <div class="card">
+      <span class="k">Notes</span>
+      <h3>A highlight ends where Obsidian ends it</h3>
+      <p>A run of four or more <code>=</code> stays text instead of becoming an empty highlight,
+      so <code>====</code> keeps its characters. Once <code>==</code> opens a highlight, the
+      first <code>==</code> that can close it does, even inside a code span, a link, a
+      wikilink or math, as in Obsidian.</p>
+    </div>
+    <div class="card">
+      <span class="k">Editor</span>
+      <h3>Headings at heading size in Source mode</h3>
+      <p>A heading line in Source mode is drawn at its heading's size, as it is in Live
+      Preview, so typing <code>#</code> grows the line and moves the ones below it. The text
+      stays as written.</p>
+    </div>
+    <div class="card">
+      <span class="k">Code blocks</span>
+      <h3>The language name Obsidian shows</h3>
+      <p>The name in a code block's corner is Obsidian's for that fence word: a
+      <code>bash</code>, <code>sh</code> or <code>zsh</code> block reads <em>Shell</em>, and a
+      word Obsidian has no name for is shown as typed. Only the first word after the fence is
+      read.</p>
+    </div>
+    <div class="card">
+      <span class="k">Underneath</span>
+      <h3>Newer libraries for audio, PDF and file watching</h3>
+      <p>The libraries that decode audio (symphonia 0.6), draw PDFs (hayro 0.10), read PNGs
+      (png 0.18) and watch the vault's folder (notify 9) moved up a version. Nothing about
+      them should look different; say so if it does.</p>
+    </div>
+  </div>
+  <p class="dim small" style="margin-top:18px">
+    <a href="https://github.com/RAGTUX-COM/Scoria/releases/tag/v0.8.2">The commit-level notes for 0.8.2 →</a>
   </p>
 </section>
 

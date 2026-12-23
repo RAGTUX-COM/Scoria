@@ -82,7 +82,7 @@ uds_windows = "1.2"
 # Order-preserving map: Obsidian writes types.json in insertion order, so a
 # sorted map would rewrite the file on every save.
 indexmap = { version = "2", features = ["serde"] }
-walkdir = "2"
+walkdir = "3"
 tempfile = "3"
 rayon = "1"
 regex = "1"

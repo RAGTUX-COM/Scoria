@@ -90,7 +90,7 @@ regex = "1"
 # `fancy-regex` is pure Rust: it hands what it can to `regex` and backtracks
 # for the rest. Only `scoria-highlight` needs it.
 fancy-regex = "0.16"
-notify = "8"
+notify = "9"
 # Pure Rust PDF rasterizer for the PDF view and `![[x.pdf]]` embeds. The default
 # features embed the 14 standard fonts and the CMaps, so a PDF without its own
 # fonts renders the same on every machine without touching system fonts.

@@ -6,7 +6,7 @@ icon work is two installed files rather than anything embedded, and `install.sh`
 them in place:
 
 ```
-just desktop-install                                      # a release build, then both files
+jig desktop-install                                       # a release build, then both files
 tools/linux-desktop/install.sh --binary ~/bin/scoria      # an existing binary
 tools/linux-desktop/install.sh --prefix /usr/local/share  # system-wide, needs root
 tools/linux-desktop/install.sh --obsidian-scheme          # also handle obsidian:// links

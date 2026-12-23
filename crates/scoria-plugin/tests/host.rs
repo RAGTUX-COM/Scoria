@@ -1,5 +1,5 @@
 //! The host against a real component: `guest.wasm`, built from `guest/` by
-//! `just plugin-guest`, in a vault made for each test.
+//! `jig plugin-guest`, in a vault made for each test.
 
 use scoria_plugin::{Access, OpenNote, Outcome, RunContext, Runtime};
 use scoria_vault::Vault;

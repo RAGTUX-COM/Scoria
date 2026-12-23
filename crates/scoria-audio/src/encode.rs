@@ -72,12 +72,8 @@ impl Encoding {
         if m4a::audio_specific_config(sample_rate, 1).is_none() {
             return Err(format!("{sample_rate} Hz cannot be recorded as AAC"));
         }
-        let encoder = StreamEncoder::new(EncoderConfig {
-            sample_rate,
-            channels: 1,
-            bitrate: BITRATE,
-        })
-        .map_err(|e| format!("AAC encoder: {e:?}"))?;
+        let encoder = StreamEncoder::new(EncoderConfig::new(sample_rate, 1, BITRATE))
+            .map_err(|e| format!("AAC encoder: {e:?}"))?;
         Ok(Encoding {
             sample_rate,
             encoder,

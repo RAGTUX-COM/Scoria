@@ -66,23 +66,23 @@ pub struct VaultFile {
     pub ctime: u64,
 }
 
-/// A file's modification time in milliseconds since the Unix epoch.
-fn mtime_ms(meta: &std::fs::Metadata) -> u64 {
-    meta.modified()
-        .ok()
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
-}
-
-/// A file's creation time in milliseconds since the Unix epoch, or its
-/// modification time where the filesystem records no birth time.
-fn ctime_ms(meta: &std::fs::Metadata) -> u64 {
-    meta.created()
-        .ok()
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or_else(|| mtime_ms(meta))
+/// A file's modification and creation times in milliseconds since the Unix
+/// epoch, from what its metadata's `modified()` and `created()` answered: the
+/// scan reads walkdir's `Metadata` and a refresh `std::fs`'s, and the two
+/// types share no trait. A modification time the filesystem does not say is
+/// zero, and the modification time stands in for a birth time it does not
+/// record.
+fn times_ms(
+    modified: std::io::Result<std::time::SystemTime>,
+    created: std::io::Result<std::time::SystemTime>,
+) -> (u64, u64) {
+    let epoch_ms = |time: std::io::Result<std::time::SystemTime>| {
+        time.ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_millis() as u64)
+    };
+    let mtime = epoch_ms(modified).unwrap_or(0);
+    (mtime, epoch_ms(created).unwrap_or(mtime))
 }
 
 /// What [`Vault::refresh_path`] found; paths are vault-relative.
@@ -434,7 +434,10 @@ impl Vault {
             }
             let (size, mtime, ctime) = entry
                 .metadata()
-                .map(|m| (m.len(), mtime_ms(&m), ctime_ms(&m)))
+                .map(|m| {
+                    let (mtime, ctime) = times_ms(m.modified(), m.created());
+                    (m.len(), mtime, ctime)
+                })
                 .unwrap_or((0, 0, 0));
             files.push(VaultFile {
                 kind: FileKind::from_path(&rel),
@@ -471,12 +474,13 @@ impl Vault {
         match std::fs::metadata(path) {
             Ok(meta) if meta.is_file() => {
                 self.add_ancestors(&rel);
+                let (mtime, ctime) = times_ms(meta.modified(), meta.created());
                 let file = VaultFile {
                     kind: FileKind::from_path(&rel),
                     path: rel.clone(),
                     size: meta.len(),
-                    mtime: mtime_ms(&meta),
-                    ctime: ctime_ms(&meta),
+                    mtime,
+                    ctime,
                 };
                 match self.files.binary_search_by(|f| f.path.cmp(&rel)) {
                     Ok(ix) => {
@@ -1161,6 +1165,23 @@ mod tests {
         fs::remove_file(root.join("Aaa new.md")).unwrap();
         vault.refresh_path(&root.join("Aaa new.md"));
         assert!(!order(&vault).iter().any(|p| p == "Aaa new.md"));
+    }
+
+    /// The scan reads a file's size and times through walkdir's `Metadata`
+    /// and a refresh through `std::fs`'s; a file neither touched must come
+    /// out of both the same, or every refresh would reorder the lists that
+    /// sort by time.
+    #[test]
+    fn a_scan_and_a_refresh_read_the_same_size_and_times() {
+        let dir = sample_vault();
+        let mut vault = Vault::open(dir.path()).unwrap();
+        let scanned = vault.files().to_vec();
+        assert!(!scanned.is_empty());
+        assert!(scanned.iter().all(|f| f.mtime > 0 && f.ctime > 0));
+        for file in &scanned {
+            vault.refresh_path(&dir.path().join(&file.path));
+        }
+        assert_eq!(vault.files(), scanned);
     }
 
     #[test]

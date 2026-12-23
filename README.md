@@ -10,7 +10,7 @@
   <img alt="100% Rust" src="https://img.shields.io/badge/100%25-Rust-FF5721?style=flat-square&logo=rust&logoColor=white">
   <img alt="Linux, Windows, macOS" src="https://img.shields.io/badge/Linux%20%7C%20Windows%20%7C%20macOS-2b2b2b?style=flat-square">
   <img alt="MIT licensed" src="https://img.shields.io/badge/license-MIT-2b2b2b?style=flat-square">
-  <img alt="Early alpha, v0.8.1" src="https://img.shields.io/badge/status-early%20alpha%20·%20v0.8.1-f2545b?style=flat-square">
+  <img alt="Early alpha, v0.8.2" src="https://img.shields.io/badge/status-early%20alpha%20·%20v0.8.2-f2545b?style=flat-square">
   <a href="https://github.com/ragtux/scoria/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/ragtux/Scoria/ci.yml?branch=main&style=flat-square&label=CI"></a>
   <a href="https://discord.gg/TeaYB7ArbJ"><img alt="Join the Discord" src="https://img.shields.io/badge/Discord-join-5865F2?style=flat-square&logo=discord&logoColor=white"></a>
 </p>

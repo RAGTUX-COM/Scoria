@@ -1037,6 +1037,30 @@ the corpus at 1,008 of 1,009 and CommonMark at 652 of 652, `cargo fmt --check` a
 times before noticing. Nothing in the repo was touched, but a scratch vault was. Give each
 agent a scratch folder named after itself from the start.
 
+### 0.8.2, 2026-12-23
+
+Cut from `main` at `338cc7e`, ten days after 0.8.1: 20 commits, none of them a merge. What a
+user sees is three fixes against Obsidian 1.15.1, the highlight's reading of `=` runs and of
+its closer (#121, #123), heading lines sized in Source mode (#119) and the code block flair's
+names (#111, #115, #116). The rest is the README's recordings filmed on macOS (#105, #124),
+the social card (#106), the site's move to its own repository, and dependency bumps: symphonia
+0.5.5 to 0.6.1, png 0.18.1, hayro 0.8.0 to 0.10.0, ureq 3.6.0, notify 8.2.0 to 9.0.0 and two
+cargo-patch groups. CI passed on each bump; none was looked at in the running app before the
+branch was cut, and notify 9 and the last patch group (#125, #126) were merged the same day.
+
+Three pull requests were open and left out: the fence lines hidden in Live Preview (#110),
+hidden files and folders (#130) and the heading box with the view menu's last rows (#117).
+They are for 0.9.0.
+
+The release branch changes no behaviour. The releases page gains a section for 0.8.2 above
+0.8.1's and 0.8.0's, which both stay sections. The site is a repository of its own now, so its
+version strings and its copy of the releases page are a commit there (`jig releases`), made
+after the tag.
+
+The gate on the branch: `cargo test --workspace --locked` passed 2,159 tests with none failed
+and 3 ignored, and `cargo fmt --check` was clean. `just clippy-ci` and the launch check on the
+three runners were left to CI on the pull request.
+
 ### 0.8.1, 2026-12-13
 
 Cut from `main` at `34a3140`, two days after 0.8.0, because of one fix: on Windows a click on a

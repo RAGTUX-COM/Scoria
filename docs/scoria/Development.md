@@ -2417,8 +2417,8 @@ column 0 going to the line above.
 **Left.** Scoria's caret on a line of mixed direction moves by the line's direction, not
 visually through each run (Obsidian walked the Hebrew run of an LTR line backwards); a link in a
 right-to-left reading-view paragraph does not follow and its text cannot be selected (`RtlText`
-takes no clicks; done on 2026-12-24, see [[#Clicks and selection in right-to-left reading-view
-paragraphs, 2026-12-24]]); inline math in an RTL reading-view paragraph keeps gpui's path; under
+takes no clicks; done on 2026-12-24, see
+[[#Clicks and selection in right-to-left reading-view paragraphs, 2026-12-24]]); inline math in an RTL reading-view paragraph keeps gpui's path; under
 `rightToLeft` the reading view's code blocks stay left-aligned; Scoria's Live Preview tab is
 narrower than Obsidian's 36 px unit, so the guide stands a quarter em into the unit (under
 Scoria's bullet) rather than 0.85 em; and a wrapped list line's guide stops with its first row,

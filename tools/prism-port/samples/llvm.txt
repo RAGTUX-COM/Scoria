@@ -1,0 +1,12 @@
+; a comment
+@.str = private unnamed_addr constant [13 x i8] c"hello world\0A\00"
+declare i32 @puts(i8* nocapture) nounwind
+define i32 @main() {
+entry:
+  %cast = getelementptr [13 x i8], [13 x i8]* @.str, i64 0, i64 0
+  %r = call i32 @puts(i8* %cast)
+  %sum = add nsw i32 %r, 42
+  br label %exit
+exit:
+  ret i32 0
+}

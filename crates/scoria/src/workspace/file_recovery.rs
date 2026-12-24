@@ -203,16 +203,12 @@ impl Workspace {
             return;
         };
         // What is on screen counts: the open note's unsaved edits are saved
-        // first, so the comparison is with the file as the person sees it.
+        // first, so a snapshot they are due for is in the list.
         self.flush_save(cx);
         let snapshots_state = state.clone();
-        let current_state = state.clone();
         let source = Source {
             paths: state.snapshot_paths(),
             snapshots: Arc::new(move |p| snapshots_state.snapshots_of(p)),
-            current: Arc::new(move |p| {
-                std::fs::read_to_string(current_state.vault().absolute(p)).ok()
-            }),
         };
         let view = cx.new(|cx| RecoveryModal::new(source, &query, window, cx));
         let subscription =

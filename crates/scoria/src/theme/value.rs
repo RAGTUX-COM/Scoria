@@ -575,7 +575,8 @@ impl Table {
     }
 
     /// Resolve one free-standing expression against the table: a note's
-    /// inline `style` colour goes through here with an empty table.
+    /// inline `style` colour goes through here, against the theme's
+    /// [`crate::theme::Theme::vars`] when it names a `var(--…)`.
     pub fn resolve(&self, expr: &Expr) -> Value {
         let mut r = Resolver {
             table: self,
@@ -815,13 +816,26 @@ impl<'a> Resolver<'a> {
                                 out.push(Value::Number(0.));
                             }
                         }
-                        out.push(v);
+                        spread(&mut out, v);
                     }
                 }
-                other => out.push(self.eval(other)),
+                other => {
+                    let v = self.eval(other);
+                    spread(&mut out, v);
+                }
             }
         }
         out
+    }
+}
+
+/// One channel argument into `out`; a `var()` that stood for several
+/// (`rgba(var(--mono-rgb-100), 0.067)`, with the property `255, 255, 255`)
+/// gives each of its values a slot, as CSS substitutes the tokens first.
+fn spread(out: &mut Vec<Value>, v: Value) {
+    match v {
+        Value::Seq(items) => out.extend(items),
+        v => out.push(v),
     }
 }
 
@@ -1130,6 +1144,21 @@ mod tests {
         ]);
         assert_eq!(color(&t, "--nav-item-color"), "#b3b3b3");
         assert_eq!(color(&t, "nav-item-color"), "#b3b3b3");
+    }
+
+    /// A property that holds several channels fills as many slots of the
+    /// colour function it is substituted into, as Obsidian's own
+    /// `rgba(var(--mono-rgb-100), 0.067)` relies on.
+    #[test]
+    fn a_var_of_several_channels_fills_each_slot() {
+        let t = table(&[
+            ("--mono-rgb-100", "255, 255, 255"),
+            ("--wash", "rgba(var(--mono-rgb-100), 0.5)"),
+            ("--red-channels", "255 0 0"),
+            ("--red", "rgb(var(--red-channels) / 1)"),
+        ]);
+        assert_eq!(color(&t, "--wash"), "#ffffff80");
+        assert_eq!(color(&t, "--red"), "#ff0000");
     }
 
     #[test]

@@ -1,0 +1,6 @@
+callback({
+  "name": "example",
+  "count": 42,
+  "ok": true,
+  "items": [1.5, null, "two"]
+});

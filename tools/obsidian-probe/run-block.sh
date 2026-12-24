@@ -48,7 +48,9 @@ if [ -n "$UDD" ]; then
   mkdir -p "$UDD"
   # updateDisabled: a fresh data directory otherwise fetches and installs an
   # update on first launch, and the run would no longer be on the person's version.
-  if [ "$DARWIN" = 1 ]; then INIT='{"vaults":{},"updateDisabled":true}'; else INIT='{"vaults":{}}'; fi
+  # On Linux too: on 2026-12-24 a fresh folder moved itself from 1.15.1 to 1.16.2
+  # in the middle of a probe and deleted the asar it had been given.
+  INIT='{"vaults":{},"updateDisabled":true}'
   [ -f "$UDD/obsidian.json" ] || printf '%s' "$INIT" > "$UDD/obsidian.json"
   if ! ls "$UDD"/obsidian-*.asar >/dev/null 2>&1; then
     NEWEST=$(ls "$CONFIG_HOME"/obsidian-*.asar 2>/dev/null | sort -V | tail -n 1 || true)

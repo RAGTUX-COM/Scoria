@@ -171,8 +171,10 @@ pub fn context(text: &str, range: Range<usize>, extra: bool) -> (String, Range<u
     let mut at = start;
     for (i, line) in text[start..end].split('\n').enumerate() {
         let body = line.trim_end_matches('\r');
-        let lead = body.len() - body.trim_start().len();
-        let trimmed = body.trim();
+        // A byte order mark is in the text of line 1 and not on screen.
+        let unmarked = body.trim_start_matches('\u{feff}');
+        let lead = body.len() - unmarked.trim_start().len();
+        let trimmed = unmarked.trim();
         if i > 0 {
             out.push('\n');
         }
@@ -619,6 +621,19 @@ mod tests {
         let (line, range) = context(text, at..at + 8, false);
         assert_eq!(line, "See [[Plan]] here.");
         assert_eq!(&line[range], "[[Plan]]");
+    }
+
+    /// The cache's offsets are into the file's text, a byte order mark
+    /// included; the mark is not shown in the context of a link on line 1.
+    #[test]
+    fn context_on_line_one_leaves_a_bom_out() {
+        let text = "\u{feff}See [[Plan]] here.\nnext\n";
+        let at = text.find("[[Plan]]").unwrap();
+        for extra in [false, true] {
+            let (line, range) = context(text, at..at + 8, extra);
+            assert!(line.starts_with("See [[Plan]] here."), "{line:?}");
+            assert_eq!(&line[range], "[[Plan]]");
+        }
     }
 
     #[test]

@@ -1,0 +1,6297 @@
+{
+ "fixtures": [
+  ".obsidian",
+  "Alpha.md",
+  "Beta.md"
+ ],
+ "s00-context": {
+  "title": "New tab - v4 - Obsidian 1.15.1",
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+  "vault": "/run/user/1000/a11y/v4",
+  "viewport": {
+   "w": 800,
+   "h": 1000
+  },
+  "ribbonPath": [
+   "div.clickable-icon.side-dock-ribbon-action",
+   "div.side-dock-actions",
+   "div.workspace-ribbon.side-dock-ribbon.mod-primary",
+   "div.workspace.is-primary-sidedock-open.is-left-sidedock-open",
+   "div.horizontal-main-container",
+   "div.app-container",
+   "body.theme-dark.mod-linux.is-frameless.is-hidden-frameless.obsidian-app.styled-scrollbars.show-inline-title.is-floating-nav.auto-full-screen.show-ribbon.show-view-header"
+  ],
+  "corePlugins": {
+   "file-explorer": true,
+   "global-search": true,
+   "switcher": true,
+   "graph": true,
+   "backlink": true,
+   "canvas": true,
+   "outgoing-link": true,
+   "tag-pane": true,
+   "footnotes": false,
+   "properties": true,
+   "page-preview": true,
+   "daily-notes": true,
+   "templates": true,
+   "note-composer": true,
+   "command-palette": true,
+   "slash-command": false,
+   "editor-status": true,
+   "bookmarks": true,
+   "zk-prefixer": false,
+   "random-note": false,
+   "outline": true,
+   "word-count": true,
+   "slides": false,
+   "audio-recorder": false,
+   "workspaces": false,
+   "file-recovery": true,
+   "publish": false,
+   "sync": true,
+   "bases": true,
+   "webviewer": false
+  }
+ },
+ "s01-window-outline": {
+  "count": 229,
+  "notIgnored": 152,
+  "roles": {
+   "RootWebArea": 1,
+   "generic": 63,
+   "image": 33,
+   "separator": 1,
+   "StaticText": 17,
+   "InlineTextBox": 23,
+   "group": 7,
+   "button": 4,
+   "textbox": 1,
+   "LineBreak": 2
+  },
+  "tree": [
+   {
+    "role": "RootWebArea",
+    "name": "Alpha - v4 - Obsidian 1.15.1",
+    "nameFrom": [
+     "relatedElement"
+    ],
+    "focusable": true,
+    "url": "app://obsidian.md/index.html",
+    "children": [
+     {
+      "role": "generic",
+      "children": [
+       {
+        "role": "generic"
+       },
+       {
+        "role": "generic",
+        "children": [
+         {
+          "role": "generic",
+          "name": "Minimize",
+          "nameFrom": [
+           "aria-label"
+          ],
+          "children": [
+           {
+            "role": "image"
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "name": "Maximize",
+          "nameFrom": [
+           "aria-label"
+          ],
+          "children": [
+           {
+            "role": "image"
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "name": "Close window",
+          "nameFrom": [
+           "aria-label"
+          ],
+          "children": [
+           {
+            "role": "image"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "role": "generic",
+      "children": [
+       {
+        "role": "generic",
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "name": "Open quick switcher",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "name": "Open graph view",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "name": "Create new canvas",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "name": "Open today's daily note",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "name": "Insert template",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "name": "Open command palette",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "name": "Create new base",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "children": [
+         {
+          "role": "separator",
+          "settable": true,
+          "orientation": "horizontal"
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "image"
+           },
+           {
+            "role": "generic",
+            "children": [
+             {
+              "role": "StaticText",
+              "name": "v4",
+              "nameFrom": [
+               "contents"
+              ],
+              "children": [
+               {
+                "role": "InlineTextBox",
+                "name": "v4"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "image"
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "image"
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "generic",
+            "children": [
+             {
+              "role": "group",
+              "name": "Files",
+              "nameFrom": [
+               "aria-label"
+              ],
+              "children": [
+               {
+                "role": "image"
+               }
+              ]
+             },
+             {
+              "role": "group",
+              "name": "Search",
+              "nameFrom": [
+               "aria-label"
+              ],
+              "children": [
+               {
+                "role": "image"
+               }
+              ]
+             },
+             {
+              "role": "group",
+              "name": "Bookmarks",
+              "nameFrom": [
+               "aria-label"
+              ],
+              "children": [
+               {
+                "role": "image"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "role": "generic",
+            "children": [
+             {
+              "role": "generic",
+              "children": [
+               {
+                "role": "generic",
+                "name": "New note",
+                "nameFrom": [
+                 "aria-label"
+                ],
+                "children": [
+                 {
+                  "role": "image"
+                 }
+                ]
+               },
+               {
+                "role": "generic",
+                "name": "New folder",
+                "nameFrom": [
+                 "aria-label"
+                ],
+                "children": [
+                 {
+                  "role": "image"
+                 }
+                ]
+               },
+               {
+                "role": "generic",
+                "name": "Change sort order",
+                "nameFrom": [
+                 "aria-label"
+                ],
+                "children": [
+                 {
+                  "role": "image"
+                 }
+                ]
+               },
+               {
+                "role": "generic",
+                "name": "Auto-reveal current file",
+                "nameFrom": [
+                 "aria-label"
+                ],
+                "children": [
+                 {
+                  "role": "image"
+                 }
+                ]
+               },
+               {
+                "role": "generic",
+                "name": "Expand all",
+                "nameFrom": [
+                 "aria-label"
+                ],
+                "children": [
+                 {
+                  "role": "image"
+                 }
+                ]
+               },
+               {
+                "role": "generic",
+                "children": [
+                 {
+                  "role": "group",
+                  "children": [
+                   {
+                    "role": "generic",
+                    "children": [
+                     {
+                      "role": "StaticText",
+                      "name": "​",
+                      "nameFrom": [
+                       "contents"
+                      ],
+                      "children": [
+                       {
+                        "role": "InlineTextBox",
+                        "name": "​"
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "role": "generic",
+                    "children": [
+                     {
+                      "role": "StaticText",
+                      "name": "Alpha",
+                      "nameFrom": [
+                       "contents"
+                      ],
+                      "children": [
+                       {
+                        "role": "InlineTextBox",
+                        "name": "Alpha"
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "role": "group",
+                  "children": [
+                   {
+                    "role": "generic",
+                    "children": [
+                     {
+                      "role": "StaticText",
+                      "name": "​",
+                      "nameFrom": [
+                       "contents"
+                      ],
+                      "children": [
+                       {
+                        "role": "InlineTextBox",
+                        "name": "​"
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "role": "generic",
+                    "children": [
+                     {
+                      "role": "StaticText",
+                      "name": "Beta",
+                      "nameFrom": [
+                       "contents"
+                      ],
+                      "children": [
+                       {
+                        "role": "InlineTextBox",
+                        "name": "Beta"
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "children": [
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "generic",
+            "children": [
+             {
+              "role": "group",
+              "name": "Alpha",
+              "nameFrom": [
+               "aria-label"
+              ],
+              "children": [
+               {
+                "role": "generic",
+                "children": [
+                 {
+                  "role": "StaticText",
+                  "name": "Alpha",
+                  "nameFrom": [
+                   "contents"
+                  ],
+                  "children": [
+                   {
+                    "role": "InlineTextBox",
+                    "name": "Alpha"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "role": "generic",
+                "name": "Close",
+                "nameFrom": [
+                 "aria-label"
+                ],
+                "children": [
+                 {
+                  "role": "image"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "role": "generic",
+              "name": "New tab",
+              "nameFrom": [
+               "aria-label"
+              ],
+              "children": [
+               {
+                "role": "image"
+               }
+              ]
+             },
+             {
+              "role": "generic",
+              "children": [
+               {
+                "role": "image"
+               }
+              ]
+             },
+             {
+              "role": "generic",
+              "children": [
+               {
+                "role": "image"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "role": "generic",
+            "children": [
+             {
+              "role": "generic",
+              "children": [
+               {
+                "role": "generic",
+                "children": [
+                 {
+                  "role": "button",
+                  "name": "Navigate back",
+                  "nameFrom": [
+                   "aria-label"
+                  ],
+                  "disabled": true,
+                  "invalid": "false",
+                  "focusable": true,
+                  "children": [
+                   {
+                    "role": "image"
+                   }
+                  ]
+                 },
+                 {
+                  "role": "button",
+                  "name": "Navigate forward",
+                  "nameFrom": [
+                   "aria-label"
+                  ],
+                  "disabled": true,
+                  "invalid": "false",
+                  "focusable": true,
+                  "children": [
+                   {
+                    "role": "image"
+                   }
+                  ]
+                 },
+                 {
+                  "role": "generic",
+                  "children": [
+                   {
+                    "role": "generic",
+                    "value": "Alpha",
+                    "focusable": true,
+                    "editable": "richtext",
+                    "children": [
+                     {
+                      "role": "StaticText",
+                      "name": "Alpha",
+                      "nameFrom": [
+                       "contents"
+                      ],
+                      "editable": "richtext",
+                      "children": [
+                       {
+                        "role": "InlineTextBox",
+                        "name": "Alpha",
+                        "editable": "richtext"
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "role": "button",
+                  "name": "Current view: editing Click to read Ctrl+Click to open to the right",
+                  "nameFrom": [
+                   "aria-label"
+                  ],
+                  "invalid": "false",
+                  "focusable": true,
+                  "children": [
+                   {
+                    "role": "image"
+                   }
+                  ]
+                 },
+                 {
+                  "role": "button",
+                  "name": "More options",
+                  "nameFrom": [
+                   "aria-label"
+                  ],
+                  "invalid": "false",
+                  "focusable": true,
+                  "children": [
+                   {
+                    "role": "image"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "role": "generic",
+                "children": [
+                 {
+                  "role": "generic",
+                  "children": [
+                   {
+                    "role": "generic",
+                    "live": "polite",
+                    "atomic": false,
+                    "relevant": "additions text"
+                   },
+                   {
+                    "role": "generic",
+                    "focusable": true,
+                    "children": [
+                     {
+                      "role": "generic",
+                      "value": "Alpha",
+                      "focusable": true,
+                      "editable": "richtext",
+                      "children": [
+                       {
+                        "role": "StaticText",
+                        "name": "Alpha",
+                        "nameFrom": [
+                         "contents"
+                        ],
+                        "editable": "richtext",
+                        "children": [
+                         {
+                          "role": "InlineTextBox",
+                          "name": "Alpha",
+                          "editable": "richtext"
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "role": "textbox",
+                      "value": "Alpha\n\n\nSome text and a Beta link.\n\n",
+                      "focusable": true,
+                      "focused": true,
+                      "editable": "plaintext",
+                      "settable": true,
+                      "multiline": true,
+                      "readonly": false,
+                      "required": false,
+                      "children": [
+                       {
+                        "role": "generic",
+                        "editable": "plaintext",
+                        "children": [
+                         {
+                          "role": "generic",
+                          "children": [
+                           {
+                            "role": "StaticText",
+                            "name": "​",
+                            "nameFrom": [
+                             "contents"
+                            ],
+                            "children": [
+                             {
+                              "role": "InlineTextBox",
+                              "name": "​"
+                             }
+                            ]
+                           },
+                           {
+                            "role": "generic",
+                            "children": [
+                             {
+                              "role": "generic",
+                              "children": [
+                               {
+                                "role": "StaticText",
+                                "name": "​",
+                                "nameFrom": [
+                                 "contents"
+                                ],
+                                "children": [
+                                 {
+                                  "role": "InlineTextBox",
+                                  "name": "​"
+                                 }
+                                ]
+                               }
+                              ]
+                             },
+                             {
+                              "role": "image"
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "role": "StaticText",
+                          "name": "Alpha",
+                          "nameFrom": [
+                           "contents"
+                          ],
+                          "editable": "plaintext",
+                          "children": [
+                           {
+                            "role": "InlineTextBox",
+                            "name": "Alpha",
+                            "editable": "plaintext"
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "role": "generic",
+                        "editable": "plaintext",
+                        "children": [
+                         {
+                          "role": "LineBreak",
+                          "name": "\n",
+                          "nameFrom": [
+                           "contents"
+                          ],
+                          "editable": "plaintext",
+                          "children": [
+                           {
+                            "role": "InlineTextBox",
+                            "name": "\n",
+                            "editable": "plaintext"
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "role": "generic",
+                        "editable": "plaintext",
+                        "children": [
+                         {
+                          "role": "StaticText",
+                          "name": "Some text and a ",
+                          "nameFrom": [
+                           "contents"
+                          ],
+                          "editable": "plaintext",
+                          "children": [
+                           {
+                            "role": "InlineTextBox",
+                            "name": "Some text and a ",
+                            "editable": "plaintext"
+                           }
+                          ]
+                         },
+                         {
+                          "role": "group",
+                          "focusable": true,
+                          "editable": "plaintext",
+                          "children": [
+                           {
+                            "role": "StaticText",
+                            "name": "Beta",
+                            "nameFrom": [
+                             "contents"
+                            ],
+                            "editable": "plaintext",
+                            "children": [
+                             {
+                              "role": "InlineTextBox",
+                              "name": "Beta",
+                              "editable": "plaintext"
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "role": "StaticText",
+                          "name": " link.",
+                          "nameFrom": [
+                           "contents"
+                          ],
+                          "editable": "plaintext",
+                          "children": [
+                           {
+                            "role": "InlineTextBox",
+                            "name": " link.",
+                            "editable": "plaintext"
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "role": "generic",
+                        "editable": "plaintext",
+                        "children": [
+                         {
+                          "role": "LineBreak",
+                          "name": "\n",
+                          "nameFrom": [
+                           "contents"
+                          ],
+                          "editable": "plaintext",
+                          "children": [
+                           {
+                            "role": "InlineTextBox",
+                            "name": "\n",
+                            "editable": "plaintext"
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "children": [
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "0 backlinks",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "0 backlinks"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "name": "Live Preview",
+          "nameFrom": [
+           "aria-label"
+          ],
+          "children": [
+           {
+            "role": "image"
+           }
+          ]
+         },
+         {
+          "role": "StaticText",
+          "name": "7 words",
+          "nameFrom": [
+           "contents"
+          ],
+          "children": [
+           {
+            "role": "InlineTextBox",
+            "name": "7 words"
+           }
+          ]
+         },
+         {
+          "role": "StaticText",
+          "name": "40 characters",
+          "nameFrom": [
+           "contents"
+          ],
+          "children": [
+           {
+            "role": "InlineTextBox",
+            "name": "40 characters"
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "name": "Uninitialized",
+          "nameFrom": [
+           "aria-label"
+          ],
+          "children": [
+           {
+            "role": "image"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "s02-ribbon": {
+  "ribbon": [
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "workspace-ribbon side-dock-ribbon mod-primary"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon sidebar-toggle-button-icon",
+    "iconAttrs": {},
+    "rect": {
+     "x": 0,
+     "y": 40,
+     "w": 44,
+     "h": 960
+    },
+    "cursor": "auto",
+    "display": "flex"
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "workspace-ribbon side-dock-ribbon mod-secondary is-collapsed"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": null,
+    "iconAttrs": null,
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0
+    },
+    "cursor": "auto",
+    "display": "none"
+   }
+  ],
+  "containers": [
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "sidebar-toggle-button mod-primary mod-left",
+     "aria-label": ""
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon sidebar-toggle-button-icon",
+    "iconAttrs": {},
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 44,
+     "h": 39
+    },
+    "cursor": "auto",
+    "display": "flex"
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "side-dock-actions"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon lucide-file-search",
+    "iconAttrs": {},
+    "rect": {
+     "x": 4,
+     "y": 48,
+     "w": 35,
+     "h": 204
+    },
+    "cursor": "auto",
+    "display": "flex"
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "side-dock-settings"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": null,
+    "iconAttrs": null,
+    "rect": {
+     "x": 4,
+     "y": 988,
+     "w": 35,
+     "h": 0
+    },
+    "cursor": "auto",
+    "display": "flex"
+   }
+  ],
+  "buttons": [
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "clickable-icon side-dock-ribbon-action",
+     "aria-label": "Open quick switcher",
+     "data-tooltip-position": "right",
+     "data-tooltip-delay": "300"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon lucide-file-search",
+    "iconAttrs": {},
+    "rect": {
+     "x": 7.5,
+     "y": 48,
+     "w": 28,
+     "h": 24
+    },
+    "cursor": "default",
+    "display": "flex"
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "clickable-icon side-dock-ribbon-action",
+     "aria-label": "Open graph view",
+     "data-tooltip-position": "right",
+     "data-tooltip-delay": "300"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon lucide-git-fork",
+    "iconAttrs": {},
+    "rect": {
+     "x": 7.5,
+     "y": 78,
+     "w": 28,
+     "h": 24
+    },
+    "cursor": "default",
+    "display": "flex"
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "clickable-icon side-dock-ribbon-action",
+     "aria-label": "Create new canvas",
+     "data-tooltip-position": "right",
+     "data-tooltip-delay": "300"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon lucide-layout-dashboard",
+    "iconAttrs": {},
+    "rect": {
+     "x": 7.5,
+     "y": 108,
+     "w": 28,
+     "h": 24
+    },
+    "cursor": "default",
+    "display": "flex"
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "clickable-icon side-dock-ribbon-action",
+     "aria-label": "Open today's daily note",
+     "data-tooltip-position": "right",
+     "data-tooltip-delay": "300"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon lucide-calendar",
+    "iconAttrs": {},
+    "rect": {
+     "x": 7.5,
+     "y": 138,
+     "w": 28,
+     "h": 24
+    },
+    "cursor": "default",
+    "display": "flex"
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "clickable-icon side-dock-ribbon-action",
+     "aria-label": "Insert template",
+     "data-tooltip-position": "right",
+     "data-tooltip-delay": "300"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon lucide-files",
+    "iconAttrs": {},
+    "rect": {
+     "x": 7.5,
+     "y": 168,
+     "w": 28,
+     "h": 24
+    },
+    "cursor": "default",
+    "display": "flex"
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "clickable-icon side-dock-ribbon-action",
+     "aria-label": "Open command palette",
+     "data-tooltip-position": "right",
+     "data-tooltip-delay": "300"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon lucide-terminal",
+    "iconAttrs": {},
+    "rect": {
+     "x": 7.5,
+     "y": 198,
+     "w": 28,
+     "h": 24
+    },
+    "cursor": "default",
+    "display": "flex"
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "clickable-icon side-dock-ribbon-action",
+     "aria-label": "Create new base",
+     "data-tooltip-position": "right",
+     "data-tooltip-delay": "300"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon lucide-layout-list",
+    "iconAttrs": {},
+    "rect": {
+     "x": 7.5,
+     "y": 228,
+     "w": 28,
+     "h": 24
+    },
+    "cursor": "default",
+    "display": "flex"
+   }
+  ],
+  "ax": [
+   {
+    "role": "none",
+    "ignored": true,
+    "ignoredReasons": [
+     "uninteresting"
+    ],
+    "children": [
+     {
+      "role": "generic",
+      "children": [
+       {
+        "role": "none",
+        "ignored": true,
+        "ignoredReasons": [
+         "uninteresting"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "role": "none",
+      "ignored": true,
+      "ignoredReasons": [
+       "uninteresting"
+      ],
+      "children": [
+       {
+        "role": "generic",
+        "name": "Open quick switcher",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "name": "Open graph view",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "name": "Create new canvas",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "name": "Open today's daily note",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "name": "Insert template",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "name": "Open command palette",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "name": "Create new base",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "role": "none",
+      "ignored": true,
+      "ignoredReasons": [
+       "uninteresting"
+      ]
+     }
+    ]
+   }
+  ],
+  "axNotIgnored": [
+   {
+    "role": "generic",
+    "children": [
+     {
+      "role": "image"
+     }
+    ]
+   },
+   {
+    "role": "generic",
+    "name": "Open quick switcher",
+    "nameFrom": [
+     "aria-label"
+    ],
+    "children": [
+     {
+      "role": "image"
+     }
+    ]
+   },
+   {
+    "role": "generic",
+    "name": "Open graph view",
+    "nameFrom": [
+     "aria-label"
+    ],
+    "children": [
+     {
+      "role": "image"
+     }
+    ]
+   },
+   {
+    "role": "generic",
+    "name": "Create new canvas",
+    "nameFrom": [
+     "aria-label"
+    ],
+    "children": [
+     {
+      "role": "image"
+     }
+    ]
+   },
+   {
+    "role": "generic",
+    "name": "Open today's daily note",
+    "nameFrom": [
+     "aria-label"
+    ],
+    "children": [
+     {
+      "role": "image"
+     }
+    ]
+   },
+   {
+    "role": "generic",
+    "name": "Insert template",
+    "nameFrom": [
+     "aria-label"
+    ],
+    "children": [
+     {
+      "role": "image"
+     }
+    ]
+   },
+   {
+    "role": "generic",
+    "name": "Open command palette",
+    "nameFrom": [
+     "aria-label"
+    ],
+    "children": [
+     {
+      "role": "image"
+     }
+    ]
+   },
+   {
+    "role": "generic",
+    "name": "Create new base",
+    "nameFrom": [
+     "aria-label"
+    ],
+    "children": [
+     {
+      "role": "image"
+     }
+    ]
+   }
+  ],
+  "toggles": [
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "sidebar-toggle-button mod-primary mod-left",
+     "aria-label": ""
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon sidebar-toggle-button-icon",
+    "iconAttrs": {},
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 44,
+     "h": 39
+    },
+    "cursor": "auto",
+    "display": "flex"
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "sidebar-toggle-button mod-secondary mod-right",
+     "aria-label": ""
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon sidebar-toggle-button-icon",
+    "iconAttrs": {},
+    "rect": {
+     "x": 630,
+     "y": 0,
+     "w": 36,
+     "h": 39
+    },
+    "cursor": "auto",
+    "display": "flex"
+   }
+  ],
+  "togglesAx": [
+   [
+    {
+     "role": "generic",
+     "children": [
+      {
+       "role": "none",
+       "ignored": true,
+       "ignoredReasons": [
+        "uninteresting"
+       ],
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    {
+     "role": "generic",
+     "children": [
+      {
+       "role": "none",
+       "ignored": true,
+       "ignoredReasons": [
+        "uninteresting"
+       ],
+       "children": [
+        {
+         "role": "image"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  ],
+  "vaultProfile": [
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "workspace-sidedock-vault-profile"
+    },
+    "tabIndex": -1,
+    "text": "v4",
+    "icon": "svg-icon lucide-chevrons-up-down",
+    "iconAttrs": {},
+    "rect": {
+     "x": 44,
+     "y": 958.109375,
+     "w": 300,
+     "h": 41.890625
+    },
+    "cursor": "auto",
+    "display": "flex"
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "workspace-drawer-vault-switcher",
+     "aria-label": "",
+     "data-tooltip-position": "top",
+     "data-tooltip-delay": "1000"
+    },
+    "tabIndex": -1,
+    "text": "v4",
+    "icon": "svg-icon lucide-chevrons-up-down",
+    "iconAttrs": {},
+    "rect": {
+     "x": 52,
+     "y": 967.109375,
+     "w": 224,
+     "h": 24.890625
+    },
+    "cursor": "auto",
+    "display": "flex"
+   },
+   {
+    "tag": "span",
+    "attrs": {
+     "class": "clickable-icon"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon help",
+    "iconAttrs": {},
+    "rect": {
+     "x": 280,
+     "y": 967.546875,
+     "w": 28,
+     "h": 24
+    },
+    "cursor": "default",
+    "display": "flex"
+   },
+   {
+    "tag": "span",
+    "attrs": {
+     "class": "clickable-icon"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon lucide-settings",
+    "iconAttrs": {},
+    "rect": {
+     "x": 308,
+     "y": 967.546875,
+     "w": 28,
+     "h": 24
+    },
+    "cursor": "default",
+    "display": "flex"
+   }
+  ],
+  "vaultProfileAx": [
+   {
+    "role": "generic",
+    "children": [
+     {
+      "role": "image"
+     },
+     {
+      "role": "generic",
+      "children": [
+       {
+        "role": "StaticText",
+        "name": "v4",
+        "nameFrom": [
+         "contents"
+        ],
+        "children": [
+         {
+          "role": "InlineTextBox",
+          "name": "v4"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "role": "generic",
+    "children": [
+     {
+      "role": "image"
+     }
+    ]
+   },
+   {
+    "role": "generic",
+    "children": [
+     {
+      "role": "image"
+     }
+    ]
+   }
+  ]
+ },
+ "s03-all-buttons": {
+  "enabled": {
+   "zk-prefixer": true,
+   "random-note": true,
+   "audio-recorder": true,
+   "workspaces": true
+  },
+  "ribbon": [
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "workspace-ribbon side-dock-ribbon mod-primary"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon sidebar-toggle-button-icon",
+    "iconAttrs": {},
+    "rect": {
+     "x": 0,
+     "y": 40,
+     "w": 44,
+     "h": 960
+    },
+    "cursor": "auto",
+    "display": "flex"
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "workspace-ribbon side-dock-ribbon mod-secondary is-collapsed"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": null,
+    "iconAttrs": null,
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 0,
+     "h": 0
+    },
+    "cursor": "auto",
+    "display": "none"
+   }
+  ],
+  "containers": [
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "sidebar-toggle-button mod-primary mod-left",
+     "aria-label": ""
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon sidebar-toggle-button-icon",
+    "iconAttrs": {},
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "w": 44,
+     "h": 39
+    },
+    "cursor": "auto",
+    "display": "flex"
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "side-dock-actions"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon lucide-file-search",
+    "iconAttrs": {},
+    "rect": {
+     "x": 4,
+     "y": 48,
+     "w": 35,
+     "h": 324
+    },
+    "cursor": "auto",
+    "display": "flex"
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "side-dock-settings"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": null,
+    "iconAttrs": null,
+    "rect": {
+     "x": 4,
+     "y": 988,
+     "w": 35,
+     "h": 0
+    },
+    "cursor": "auto",
+    "display": "flex"
+   }
+  ],
+  "buttons": [
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "clickable-icon side-dock-ribbon-action",
+     "aria-label": "Open quick switcher",
+     "data-tooltip-position": "right",
+     "data-tooltip-delay": "300"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon lucide-file-search",
+    "iconAttrs": {},
+    "rect": {
+     "x": 7.5,
+     "y": 48,
+     "w": 28,
+     "h": 24
+    },
+    "cursor": "default",
+    "display": "flex"
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "clickable-icon side-dock-ribbon-action",
+     "aria-label": "Open graph view",
+     "data-tooltip-position": "right",
+     "data-tooltip-delay": "300"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon lucide-git-fork",
+    "iconAttrs": {},
+    "rect": {
+     "x": 7.5,
+     "y": 78,
+     "w": 28,
+     "h": 24
+    },
+    "cursor": "default",
+    "display": "flex"
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "clickable-icon side-dock-ribbon-action",
+     "aria-label": "Create new canvas",
+     "data-tooltip-position": "right",
+     "data-tooltip-delay": "300"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon lucide-layout-dashboard",
+    "iconAttrs": {},
+    "rect": {
+     "x": 7.5,
+     "y": 108,
+     "w": 28,
+     "h": 24
+    },
+    "cursor": "default",
+    "display": "flex"
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "clickable-icon side-dock-ribbon-action",
+     "aria-label": "Open today's daily note",
+     "data-tooltip-position": "right",
+     "data-tooltip-delay": "300"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon lucide-calendar",
+    "iconAttrs": {},
+    "rect": {
+     "x": 7.5,
+     "y": 138,
+     "w": 28,
+     "h": 24
+    },
+    "cursor": "default",
+    "display": "flex"
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "clickable-icon side-dock-ribbon-action",
+     "aria-label": "Insert template",
+     "data-tooltip-position": "right",
+     "data-tooltip-delay": "300"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon lucide-files",
+    "iconAttrs": {},
+    "rect": {
+     "x": 7.5,
+     "y": 168,
+     "w": 28,
+     "h": 24
+    },
+    "cursor": "default",
+    "display": "flex"
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "clickable-icon side-dock-ribbon-action",
+     "aria-label": "Open command palette",
+     "data-tooltip-position": "right",
+     "data-tooltip-delay": "300"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon lucide-terminal",
+    "iconAttrs": {},
+    "rect": {
+     "x": 7.5,
+     "y": 198,
+     "w": 28,
+     "h": 24
+    },
+    "cursor": "default",
+    "display": "flex"
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "clickable-icon side-dock-ribbon-action",
+     "aria-label": "Create new base",
+     "data-tooltip-position": "right",
+     "data-tooltip-delay": "300"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon lucide-layout-list",
+    "iconAttrs": {},
+    "rect": {
+     "x": 7.5,
+     "y": 228,
+     "w": 28,
+     "h": 24
+    },
+    "cursor": "default",
+    "display": "flex"
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "clickable-icon side-dock-ribbon-action",
+     "aria-label": "Create new unique note",
+     "data-tooltip-position": "right",
+     "data-tooltip-delay": "300"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon sheets-in-box",
+    "iconAttrs": {},
+    "rect": {
+     "x": 7.5,
+     "y": 258,
+     "w": 28,
+     "h": 24
+    },
+    "cursor": "default",
+    "display": "flex"
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "clickable-icon side-dock-ribbon-action",
+     "aria-label": "Open random note",
+     "data-tooltip-position": "right",
+     "data-tooltip-delay": "300"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon dice",
+    "iconAttrs": {},
+    "rect": {
+     "x": 7.5,
+     "y": 288,
+     "w": 28,
+     "h": 24
+    },
+    "cursor": "default",
+    "display": "flex"
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "clickable-icon side-dock-ribbon-action",
+     "aria-label": "Start/stop recording",
+     "data-tooltip-position": "right",
+     "data-tooltip-delay": "300"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon lucide-mic",
+    "iconAttrs": {},
+    "rect": {
+     "x": 7.5,
+     "y": 318,
+     "w": 28,
+     "h": 24
+    },
+    "cursor": "default",
+    "display": "flex"
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "clickable-icon side-dock-ribbon-action",
+     "aria-label": "Manage workspace layouts",
+     "data-tooltip-position": "right",
+     "data-tooltip-delay": "300"
+    },
+    "tabIndex": -1,
+    "text": "",
+    "icon": "svg-icon lucide-layout",
+    "iconAttrs": {},
+    "rect": {
+     "x": 7.5,
+     "y": 348,
+     "w": 28,
+     "h": 24
+    },
+    "cursor": "default",
+    "display": "flex"
+   }
+  ],
+  "ax": [
+   {
+    "role": "none",
+    "ignored": true,
+    "ignoredReasons": [
+     "uninteresting"
+    ],
+    "children": [
+     {
+      "role": "generic",
+      "children": [
+       {
+        "role": "none",
+        "ignored": true,
+        "ignoredReasons": [
+         "uninteresting"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "role": "none",
+      "ignored": true,
+      "ignoredReasons": [
+       "uninteresting"
+      ],
+      "children": [
+       {
+        "role": "generic",
+        "name": "Open quick switcher",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "name": "Open graph view",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "name": "Create new canvas",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "name": "Open today's daily note",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "name": "Insert template",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "name": "Open command palette",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "name": "Create new base",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "name": "Create new unique note",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "name": "Open random note",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "name": "Start/stop recording",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "name": "Manage workspace layouts",
+        "nameFrom": [
+         "aria-label"
+        ],
+        "children": [
+         {
+          "role": "image"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "role": "none",
+      "ignored": true,
+      "ignoredReasons": [
+       "uninteresting"
+      ]
+     }
+    ]
+   }
+  ],
+  "axNotIgnored": [
+   {
+    "role": "generic",
+    "children": [
+     {
+      "role": "image"
+     }
+    ]
+   },
+   {
+    "role": "generic",
+    "name": "Open quick switcher",
+    "nameFrom": [
+     "aria-label"
+    ],
+    "children": [
+     {
+      "role": "image"
+     }
+    ]
+   },
+   {
+    "role": "generic",
+    "name": "Open graph view",
+    "nameFrom": [
+     "aria-label"
+    ],
+    "children": [
+     {
+      "role": "image"
+     }
+    ]
+   },
+   {
+    "role": "generic",
+    "name": "Create new canvas",
+    "nameFrom": [
+     "aria-label"
+    ],
+    "children": [
+     {
+      "role": "image"
+     }
+    ]
+   },
+   {
+    "role": "generic",
+    "name": "Open today's daily note",
+    "nameFrom": [
+     "aria-label"
+    ],
+    "children": [
+     {
+      "role": "image"
+     }
+    ]
+   },
+   {
+    "role": "generic",
+    "name": "Insert template",
+    "nameFrom": [
+     "aria-label"
+    ],
+    "children": [
+     {
+      "role": "image"
+     }
+    ]
+   },
+   {
+    "role": "generic",
+    "name": "Open command palette",
+    "nameFrom": [
+     "aria-label"
+    ],
+    "children": [
+     {
+      "role": "image"
+     }
+    ]
+   },
+   {
+    "role": "generic",
+    "name": "Create new base",
+    "nameFrom": [
+     "aria-label"
+    ],
+    "children": [
+     {
+      "role": "image"
+     }
+    ]
+   },
+   {
+    "role": "generic",
+    "name": "Create new unique note",
+    "nameFrom": [
+     "aria-label"
+    ],
+    "children": [
+     {
+      "role": "image"
+     }
+    ]
+   },
+   {
+    "role": "generic",
+    "name": "Open random note",
+    "nameFrom": [
+     "aria-label"
+    ],
+    "children": [
+     {
+      "role": "image"
+     }
+    ]
+   },
+   {
+    "role": "generic",
+    "name": "Start/stop recording",
+    "nameFrom": [
+     "aria-label"
+    ],
+    "children": [
+     {
+      "role": "image"
+     }
+    ]
+   },
+   {
+    "role": "generic",
+    "name": "Manage workspace layouts",
+    "nameFrom": [
+     "aria-label"
+    ],
+    "children": [
+     {
+      "role": "image"
+     }
+    ]
+   }
+  ]
+ },
+ "s04-tooltip": [
+  {
+   "button": 0,
+   "at": {
+    "x": 7.5,
+    "y": 48,
+    "w": 28,
+    "h": 24,
+    "cx": 21.5,
+    "cy": 60
+   },
+   "tooltip": [
+    {
+     "text": "Open quick switcher",
+     "attrs": {
+      "class": "tooltip mod-right",
+      "style": "top: 60px; left: 43.5px; width: 148.312px; height: 32.8906px;"
+     },
+     "html": "<div class=\"tooltip mod-right\" style=\"top: 60px; left: 43.5px; width: 148.312px; height: 32.8906px;\">Open quick switcher<div class=\"tooltip-arrow\"></div></div>",
+     "rect": {
+      "x": 43.5,
+      "y": 43.5546875,
+      "w": 148.3125,
+      "h": 32.890625
+     }
+    }
+   ]
+  },
+  {
+   "button": 1,
+   "at": {
+    "x": 7.5,
+    "y": 78,
+    "w": 28,
+    "h": 24,
+    "cx": 21.5,
+    "cy": 90
+   },
+   "tooltip": [
+    {
+     "text": "Open graph view",
+     "attrs": {
+      "class": "tooltip mod-right",
+      "style": "top: 90px; left: 43.5px; width: 127.953px; height: 32.8906px;"
+     },
+     "html": "<div class=\"tooltip mod-right\" style=\"top: 90px; left: 43.5px; width: 127.953px; height: 32.8906px;\">Open graph view<div class=\"tooltip-arrow\"></div></div>",
+     "rect": {
+      "x": 43.5,
+      "y": 73.5546875,
+      "w": 127.953125,
+      "h": 32.890625
+     }
+    }
+   ],
+   "tooltipAx": [
+    {
+     "role": "generic",
+     "children": [
+      {
+       "role": "StaticText",
+       "name": "Open graph view",
+       "nameFrom": [
+        "contents"
+       ],
+       "children": [
+        {
+         "role": "InlineTextBox",
+         "name": "Open graph view"
+        }
+       ]
+      },
+      {
+       "role": "generic"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "button": 2,
+   "at": {
+    "x": 7.5,
+    "y": 108,
+    "w": 28,
+    "h": 24,
+    "cx": 21.5,
+    "cy": 120
+   },
+   "tooltip": [
+    {
+     "text": "Create new canvas",
+     "attrs": {
+      "class": "tooltip mod-right",
+      "style": "top: 120px; left: 43.5px; width: 137.766px; height: 32.8906px;"
+     },
+     "html": "<div class=\"tooltip mod-right\" style=\"top: 120px; left: 43.5px; width: 137.766px; height: 32.8906px;\">Create new canvas<div class=\"tooltip-arrow\"></div></div>",
+     "rect": {
+      "x": 43.5,
+      "y": 103.5546875,
+      "w": 137.765625,
+      "h": 32.890625
+     }
+    }
+   ]
+  },
+  {
+   "button": 3,
+   "at": {
+    "x": 7.5,
+    "y": 138,
+    "w": 28,
+    "h": 24,
+    "cx": 21.5,
+    "cy": 150
+   },
+   "tooltip": [
+    {
+     "text": "Open today's daily note",
+     "attrs": {
+      "class": "tooltip mod-right",
+      "style": "top: 150px; left: 43.5px; width: 167.969px; height: 32.8906px;"
+     },
+     "html": "<div class=\"tooltip mod-right\" style=\"top: 150px; left: 43.5px; width: 167.969px; height: 32.8906px;\">Open today's daily note<div class=\"tooltip-arrow\"></div></div>",
+     "rect": {
+      "x": 43.5,
+      "y": 133.5546875,
+      "w": 167.96875,
+      "h": 32.890625
+     }
+    }
+   ]
+  },
+  {
+   "button": 4,
+   "at": {
+    "x": 7.5,
+    "y": 168,
+    "w": 28,
+    "h": 24,
+    "cx": 21.5,
+    "cy": 180
+   },
+   "tooltip": [
+    {
+     "text": "Insert template",
+     "attrs": {
+      "class": "tooltip mod-right",
+      "style": "top: 180px; left: 43.5px; width: 118.297px; height: 32.8906px;"
+     },
+     "html": "<div class=\"tooltip mod-right\" style=\"top: 180px; left: 43.5px; width: 118.297px; height: 32.8906px;\">Insert template<div class=\"tooltip-arrow\"></div></div>",
+     "rect": {
+      "x": 43.5,
+      "y": 163.5546875,
+      "w": 118.296875,
+      "h": 32.890625
+     }
+    }
+   ]
+  },
+  {
+   "button": 5,
+   "at": {
+    "x": 7.5,
+    "y": 198,
+    "w": 28,
+    "h": 24,
+    "cx": 21.5,
+    "cy": 210
+   },
+   "tooltip": [
+    {
+     "text": "Open command palette",
+     "attrs": {
+      "class": "tooltip mod-right",
+      "style": "top: 210px; left: 43.5px; width: 168.719px; height: 32.8906px;"
+     },
+     "html": "<div class=\"tooltip mod-right\" style=\"top: 210px; left: 43.5px; width: 168.719px; height: 32.8906px;\">Open command palette<div class=\"tooltip-arrow\"></div></div>",
+     "rect": {
+      "x": 43.5,
+      "y": 193.5546875,
+      "w": 168.71875,
+      "h": 32.890625
+     }
+    }
+   ]
+  },
+  {
+   "button": 6,
+   "at": {
+    "x": 7.5,
+    "y": 228,
+    "w": 28,
+    "h": 24,
+    "cx": 21.5,
+    "cy": 240
+   },
+   "tooltip": [
+    {
+     "text": "Create new base",
+     "attrs": {
+      "class": "tooltip mod-right",
+      "style": "top: 240px; left: 43.5px; width: 124.906px; height: 32.8906px;"
+     },
+     "html": "<div class=\"tooltip mod-right\" style=\"top: 240px; left: 43.5px; width: 124.906px; height: 32.8906px;\">Create new base<div class=\"tooltip-arrow\"></div></div>",
+     "rect": {
+      "x": 43.5,
+      "y": 223.5546875,
+      "w": 124.90625,
+      "h": 32.890625
+     }
+    }
+   ]
+  },
+  {
+   "button": 7,
+   "at": {
+    "x": 7.5,
+    "y": 258,
+    "w": 28,
+    "h": 24,
+    "cx": 21.5,
+    "cy": 270
+   },
+   "tooltip": [
+    {
+     "text": "Create new unique note",
+     "attrs": {
+      "class": "tooltip mod-right",
+      "style": "top: 270px; left: 43.5px; width: 170.156px; height: 32.8906px;"
+     },
+     "html": "<div class=\"tooltip mod-right\" style=\"top: 270px; left: 43.5px; width: 170.156px; height: 32.8906px;\">Create new unique note<div class=\"tooltip-arrow\"></div></div>",
+     "rect": {
+      "x": 43.5,
+      "y": 253.5546875,
+      "w": 170.15625,
+      "h": 32.890625
+     }
+    }
+   ]
+  },
+  {
+   "button": 8,
+   "at": {
+    "x": 7.5,
+    "y": 288,
+    "w": 28,
+    "h": 24,
+    "cx": 21.5,
+    "cy": 300
+   },
+   "tooltip": [
+    {
+     "text": "Open random note",
+     "attrs": {
+      "class": "tooltip mod-right",
+      "style": "top: 300px; left: 43.5px; width: 140.656px; height: 32.8906px;"
+     },
+     "html": "<div class=\"tooltip mod-right\" style=\"top: 300px; left: 43.5px; width: 140.656px; height: 32.8906px;\">Open random note<div class=\"tooltip-arrow\"></div></div>",
+     "rect": {
+      "x": 43.5,
+      "y": 283.5546875,
+      "w": 140.65625,
+      "h": 32.890625
+     }
+    }
+   ]
+  },
+  {
+   "button": 9,
+   "at": {
+    "x": 7.5,
+    "y": 318,
+    "w": 28,
+    "h": 24,
+    "cx": 21.5,
+    "cy": 330
+   },
+   "tooltip": [
+    {
+     "text": "Start/stop recording",
+     "attrs": {
+      "class": "tooltip mod-right",
+      "style": "top: 330px; left: 43.5px; width: 147.219px; height: 32.8906px;"
+     },
+     "html": "<div class=\"tooltip mod-right\" style=\"top: 330px; left: 43.5px; width: 147.219px; height: 32.8906px;\">Start/stop recording<div class=\"tooltip-arrow\"></div></div>",
+     "rect": {
+      "x": 43.5,
+      "y": 313.5546875,
+      "w": 147.21875,
+      "h": 32.890625
+     }
+    }
+   ]
+  },
+  {
+   "button": 10,
+   "at": {
+    "x": 7.5,
+    "y": 348,
+    "w": 28,
+    "h": 24,
+    "cx": 21.5,
+    "cy": 360
+   },
+   "tooltip": [
+    {
+     "text": "Manage workspace layouts",
+     "attrs": {
+      "class": "tooltip mod-right",
+      "style": "top: 360px; left: 43.5px; width: 190.078px; height: 32.8906px;"
+     },
+     "html": "<div class=\"tooltip mod-right\" style=\"top: 360px; left: 43.5px; width: 190.078px; height: 32.8906px;\">Manage workspace layouts<div class=\"tooltip-arrow\"></div></div>",
+     "rect": {
+      "x": 43.5,
+      "y": 343.5546875,
+      "w": 190.078125,
+      "h": 32.890625
+     }
+    }
+   ]
+  }
+ ],
+ "s05-keyboard": {
+  "focusCall": [
+   {
+    "label": "Open quick switcher",
+    "tabIndex": -1,
+    "focused": false
+   },
+   {
+    "label": "Open graph view",
+    "tabIndex": -1,
+    "focused": false
+   },
+   {
+    "label": "Create new canvas",
+    "tabIndex": -1,
+    "focused": false
+   },
+   {
+    "label": "Open today's daily note",
+    "tabIndex": -1,
+    "focused": false
+   },
+   {
+    "label": "Insert template",
+    "tabIndex": -1,
+    "focused": false
+   },
+   {
+    "label": "Open command palette",
+    "tabIndex": -1,
+    "focused": false
+   },
+   {
+    "label": "Create new base",
+    "tabIndex": -1,
+    "focused": false
+   },
+   {
+    "label": "Create new unique note",
+    "tabIndex": -1,
+    "focused": false
+   },
+   {
+    "label": "Open random note",
+    "tabIndex": -1,
+    "focused": false
+   },
+   {
+    "label": "Start/stop recording",
+    "tabIndex": -1,
+    "focused": false
+   },
+   {
+    "label": "Manage workspace layouts",
+    "tabIndex": -1,
+    "focused": false
+   }
+  ],
+  "tab": [
+   {
+    "tag": "div",
+    "cls": "markdown-preview-view markdown-rendered node-insert-event is-readable-line-width allow-fold-headings allow-fold-lists sh",
+    "label": null,
+    "role": null,
+    "tabindex": "-1"
+   },
+   {
+    "tag": "a",
+    "cls": "internal-link",
+    "label": null,
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate back",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate forward",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "Current view: reading\nClick to edit\nCtrl+Click to open to the right",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "More options",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "a",
+    "cls": "internal-link",
+    "label": null,
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate back",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate forward",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "Current view: reading\nClick to edit\nCtrl+Click to open to the right",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "More options",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "a",
+    "cls": "internal-link",
+    "label": null,
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate back",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate forward",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "Current view: reading\nClick to edit\nCtrl+Click to open to the right",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "More options",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "a",
+    "cls": "internal-link",
+    "label": null,
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate back",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate forward",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "Current view: reading\nClick to edit\nCtrl+Click to open to the right",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "More options",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "a",
+    "cls": "internal-link",
+    "label": null,
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate back",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate forward",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "Current view: reading\nClick to edit\nCtrl+Click to open to the right",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "More options",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "a",
+    "cls": "internal-link",
+    "label": null,
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate back",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate forward",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "Current view: reading\nClick to edit\nCtrl+Click to open to the right",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "More options",
+    "role": null,
+    "tabindex": null
+   }
+  ],
+  "shiftTab": [
+   {
+    "tag": "div",
+    "cls": "markdown-preview-view markdown-rendered node-insert-event is-readable-line-width allow-fold-headings allow-fold-lists sh",
+    "label": null,
+    "role": null,
+    "tabindex": "-1"
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "More options",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "Current view: reading\nClick to edit\nCtrl+Click to open to the right",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate forward",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate back",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "a",
+    "cls": "internal-link",
+    "label": null,
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "More options",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "Current view: reading\nClick to edit\nCtrl+Click to open to the right",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate forward",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate back",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "a",
+    "cls": "internal-link",
+    "label": null,
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "More options",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "Current view: reading\nClick to edit\nCtrl+Click to open to the right",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate forward",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate back",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "a",
+    "cls": "internal-link",
+    "label": null,
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "More options",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "Current view: reading\nClick to edit\nCtrl+Click to open to the right",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate forward",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate back",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "a",
+    "cls": "internal-link",
+    "label": null,
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "More options",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "Current view: reading\nClick to edit\nCtrl+Click to open to the right",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate forward",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate back",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "a",
+    "cls": "internal-link",
+    "label": null,
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "More options",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "Current view: reading\nClick to edit\nCtrl+Click to open to the right",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate forward",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate back",
+    "role": null,
+    "tabindex": null
+   },
+   {
+    "tag": "a",
+    "cls": "internal-link",
+    "label": null,
+    "role": null,
+    "tabindex": null
+   }
+  ],
+  "tabbable": [
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate back",
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon",
+    "label": "Navigate forward",
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "Current view: reading\nClick to edit\nCtrl+Click to open to the right",
+    "tabindex": null
+   },
+   {
+    "tag": "button",
+    "cls": "clickable-icon view-action",
+    "label": "More options",
+    "tabindex": null
+   },
+   {
+    "tag": "a",
+    "cls": "internal-link",
+    "label": null,
+    "tabindex": null
+   }
+  ]
+ },
+ "s06-click": {
+  "index": 5,
+  "at": {
+   "x": 7.5,
+   "y": 198,
+   "w": 28,
+   "h": 24,
+   "cx": 21.5,
+   "cy": 210
+  },
+  "focusWhileOpen": {
+   "tag": "input",
+   "cls": "prompt-input",
+   "label": null,
+   "role": null,
+   "tabindex": null
+  },
+  "ribbonUnchanged": true,
+  "dialog": [
+   {
+    "role": "generic",
+    "children": [
+     {
+      "role": "generic"
+     },
+     {
+      "role": "generic",
+      "children": [
+       {
+        "role": "generic",
+        "children": [
+         {
+          "role": "textbox",
+          "name": "Select a command...",
+          "nameFrom": [
+           "placeholder"
+          ],
+          "invalid": "false",
+          "focusable": true,
+          "focused": true,
+          "editable": "plaintext",
+          "settable": true,
+          "multiline": false,
+          "readonly": false,
+          "required": false,
+          "children": [
+           {
+            "role": "generic",
+            "editable": "plaintext"
+           }
+          ]
+         },
+         {
+          "role": "generic"
+         }
+        ]
+       },
+       {
+        "role": "generic",
+        "children": [
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Add alias",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Add alias"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Add cursor above",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Add cursor above"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Add cursor below",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Add cursor below"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Add embed",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Add embed"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Add file property",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Add file property"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Ctrl + ;",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Ctrl + ;"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Add internal link",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Add internal link"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Add tag",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Add tag"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Audio recorder",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Audio recorder"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Start recording audio",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Start recording audio"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Backlinks",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Backlinks"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Open backlinks for the current note",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Open backlinks for the current note"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Backlinks",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Backlinks"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Show backlinks",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Show backlinks"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Backlinks",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Backlinks"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Toggle backlinks in document",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Toggle backlinks in document"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Bases",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Bases"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Create new base",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Create new base"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Bases",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Bases"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Insert new base",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Insert new base"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Bookmarks",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Bookmarks"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Bookmark all tabs...",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Bookmark all tabs..."
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Bookmarks",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Bookmarks"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Bookmark block under cursor...",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Bookmark block under cursor..."
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Bookmarks",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Bookmarks"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Bookmark current search...",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Bookmark current search..."
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Bookmarks",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Bookmarks"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Bookmark heading under cursor...",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Bookmark heading under cursor..."
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Bookmarks",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Bookmarks"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Bookmark...",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Bookmark..."
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Bookmarks",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Bookmarks"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Show bookmarks",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Show bookmarks"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Canvas",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Canvas"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Create new canvas",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Create new canvas"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Change theme...",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Change theme..."
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Change vault...",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Change vault..."
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Clear file properties",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Clear file properties"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Close current tab",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Close current tab"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Ctrl + W",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Ctrl + W"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Close this tab group",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Close this tab group"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Close window",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Close window"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Ctrl + Shift + W",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Ctrl + Shift + W"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Command palette",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Command palette"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Open command palette",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Open command palette"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Ctrl + P",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Ctrl + P"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Copy current file path from system root",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Copy current file path from system root"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Copy current file path from vault folder",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Copy current file path from vault folder"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Copy Obsidian URL for current file",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Copy Obsidian URL for current file"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Create new note",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Create new note"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Ctrl + N",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Ctrl + N"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Create new note in current tab",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Create new note in current tab"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Create note to the right",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Create note to the right"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Ctrl + Shift + N",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Ctrl + Shift + N"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Cycle bullet/checkbox",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Cycle bullet/checkbox"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Daily notes",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Daily notes"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Open today's daily note",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Open today's daily note"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Decrease font size",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Decrease font size"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Delete current file",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Delete current file"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Delete paragraph",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Delete paragraph"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Ctrl + D",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Ctrl + D"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Download attachments for current file",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Download attachments for current file"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Export to PDF...",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Export to PDF..."
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "File recovery",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "File recovery"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Open local history",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Open local history"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Files",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Files"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Create new folder",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Create new folder"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Files",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Files"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Reveal current file in navigation",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Reveal current file in navigation"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Files",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Files"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Show file explorer",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Show file explorer"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Focus on last note",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Focus on last note"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Fold all headings and lists",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Fold all headings and lists"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Fold less",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Fold less"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Fold more",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Fold more"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Format converter",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Format converter"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Frontmatter migration",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Frontmatter migration"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Go to last tab",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Go to last tab"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Ctrl + 9",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Ctrl + 9"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Go to next tab",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Go to next tab"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Ctrl + Tab",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Ctrl + Tab"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Ctrl + Page Down",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Ctrl + Page Down"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Go to previous tab",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Go to previous tab"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Ctrl + Shift + Tab",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Ctrl + Shift + Tab"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Ctrl + Page Up",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Ctrl + Page Up"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Go to tab #1",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Go to tab #1"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Ctrl + 1",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Ctrl + 1"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Graph view",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Graph view"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Open graph view",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Open graph view"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Ctrl + G",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Ctrl + G"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Graph view",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Graph view"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Open local graph",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Open local graph"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Increase font size",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Increase font size"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Indent list item",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Indent list item"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Insert attachment",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Insert attachment"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Insert callout",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Insert callout"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Insert code block",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Insert code block"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Insert footnote",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Insert footnote"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Insert horizontal rule",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Insert horizontal rule"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Insert Markdown link",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Insert Markdown link"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Ctrl + K",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Ctrl + K"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Insert math block",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Insert math block"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Insert table",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Insert table"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Make a copy of the current file",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Make a copy of the current file"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Manage vaults",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Manage vaults"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Move current file to another folder",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Move current file to another folder"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Move current tab to new window",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Move current tab to new window"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Move line down",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Move line down"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Move line up",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Move line up"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Navigate back",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Navigate back"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Ctrl + Alt + ←",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Ctrl + Alt + ←"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Navigate forward",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Navigate forward"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Ctrl + Alt + →",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Ctrl + Alt + →"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "New tab",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "New tab"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Ctrl + T",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Ctrl + T"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "New window",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "New window"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Note composer",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Note composer"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Extract this heading...",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Extract this heading..."
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Note composer",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Note composer"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Merge current file with another file...",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Merge current file with another file..."
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Open current tab in new window",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Open current tab in new window"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Open file from outside the vault...",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Open file from outside the vault..."
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Open help",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Open help"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "F1",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "F1"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Open in default app",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Open in default app"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Open sandbox vault",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Open sandbox vault"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Open settings",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Open settings"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Ctrl + ,",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Ctrl + ,"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Open vault...",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Open vault..."
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Outgoing links",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Outgoing links"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Open outgoing links for the current file",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Open outgoing links for the current file"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Outgoing links",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Outgoing links"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Show outgoing links",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Show outgoing links"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Outline",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Outline"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Open outline of the current file",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Open outline of the current file"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Outline",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Outline"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Show outline",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Show outline"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Properties view",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Properties view"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Show all properties",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Show all properties"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Properties view",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Properties view"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Show file properties",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Show file properties"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Quick switcher",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Quick switcher"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Open quick switcher",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Open quick switcher"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Ctrl + O",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Ctrl + O"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Random note",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Random note"
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": ": ",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": ": "
+             }
+            ]
+           },
+           {
+            "role": "StaticText",
+            "name": "Open random note",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Open random note"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Reload app without saving",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Reload app without saving"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Remove heading",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Remove heading"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Rename file",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Rename file"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "F2",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "F2"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Rename this heading...",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Rename this heading..."
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Reset zoom",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Reset zoom"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Save current file",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Save current file"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Ctrl + S",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Ctrl + S"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Search & replace in current file",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Search & replace in current file"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Ctrl + H",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Ctrl + H"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Search current file",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Search current file"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "role": "generic",
+          "children": [
+           {
+            "role": "StaticText",
+            "name": "Ctrl + F",
+            "nameFrom": [
+             "contents"
+            ],
+            "children": [
+             {
+              "role": "InlineTextBox",
+              "name": "Ctrl + F"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "focusAfterEscape": {
+   "tag": "body",
+   "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav a",
+   "label": null,
+   "role": null,
+   "tabindex": null
+  }
+ }
+}

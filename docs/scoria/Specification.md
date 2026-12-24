@@ -14380,6 +14380,77 @@ unresolved links ask for.
 - A rename of a note that a canvas has a card of: what each app writes into the canvas was not
   tried on the day.
 
+## Observed accessibility tree, Obsidian 1.15.1
+
+`tools/obsidian-probe/accessibility-ribbon.mjs`, 2026-12-24, in a private headless sway with a
+data directory of its own and CDP on 9533 (`document.title` "… - Obsidian 1.15.1", installer
+1.13.7, Chrome 150). The tree is Chromium's own, read with `Accessibility.getFullAXTree`: what a
+screen reader is served, before the platform's API. Vault: two notes, `Alpha` open. Results in
+`results/2026-12-24-accessibility-ribbon.json`; `s01` holds the whole window's tree in outline
+for the surfaces after this one. The same script on 1.16.2, which a first run's data directory
+had updated itself to, is `results/2026-12-24-accessibility-ribbon-1.16.2.json`.
+
+### The window
+
+229 nodes, 152 of them not ignored: one `RootWebArea` named by the window's title, 63 `generic`,
+33 `image` (every icon, none with a name), 17 `StaticText`, 7 `group`, 4 `button`, one `textbox`,
+one `separator`. There is no landmark, toolbar, tab list, tab, tree or tree item anywhere in it.
+The four buttons are the only `<button>` elements of the shell, all in the view header (Navigate
+back, Navigate forward, the mode switch, More options); with the note's one link they are the
+only five things Tab reaches. The tab headers are `group`s named by their title ("Files",
+"Search", "Bookmarks", "Alpha").
+
+### The ribbon
+
+`div.workspace-ribbon.side-dock-ribbon.mod-primary` (`mod-left` until 1.14) holds the sidebar
+toggle, `div.side-dock-actions` with the buttons, and an empty `div.side-dock-settings`. All
+three containers and the ribbon itself are ignored ("uninteresting"): the buttons hang from the
+window's root with nothing saying they belong together.
+
+Each button is `div.clickable-icon.side-dock-ribbon-action` with `aria-label`,
+`data-tooltip-position="right"` and `data-tooltip-delay="300"`, no `role` and no `tabindex`:
+
+| | |
+| --- | --- |
+| Role | `generic` |
+| Name | the `aria-label` (the name's only source) |
+| Child | one `image` without a name, the `svg` |
+| States, properties | none: not focusable, nothing pressed, expanded or disabled |
+| Keyboard | `tabIndex` −1; `focus()` leaves the focus where it was; thirty presses of Tab and of Shift+Tab from the note never land on one |
+
+The names, with all eleven on: Open quick switcher, Open graph view, Create new canvas, Open
+today's daily note, Insert template, Open command palette, Create new base, Create new unique
+note, Open random note, Start/stop recording, Manage workspace layouts.
+
+A hovered button raises `div.tooltip.mod-right` at the end of `<body>` with the same string and a
+`div.tooltip-arrow`. In the tree it is a `generic` holding the text, with no `tooltip` role and
+nothing tying it to its button. A fresh window's first hover raised none.
+
+A click on "Open command palette" leaves the ribbon's nodes as they were. The palette is a
+`generic` holding a `textbox` named by its placeholder ("Select a command...", focused) and one
+`generic` per row with the row's text: no dialog, no list box, no option, no active descendant.
+Escape leaves the focus on `<body>`.
+
+### Beside the ribbon
+
+- **The sidebar toggles** (`div.sidebar-toggle-button`) carry `aria-label=""` on 1.15.1: a
+  `generic` with no name, out of the tab order. **1.16.2 changed them**: `role="button"`,
+  `tabindex="0"`, `aria-label` "Toggle left sidebar" and "Toggle right sidebar", so they are
+  `button`s, focusable, and the first two stops of the tab order. Nothing else in the ribbon
+  differs between the two versions.
+- **The vault profile**: the switcher is a `div` with `aria-label=""`, and Help and Settings are
+  `span.clickable-icon` with no label at all. Three `generic`s with no name; the vault's name is
+  the only text.
+- **A pane's header buttons** (`nav-action-button`, read on the Files pane: New note, New folder,
+  Change sort order, Auto-reveal current file, Expand all) are the ribbon's pattern again: a
+  `generic` named by `aria-label`, an unnamed `image`, no state, out of the tab order. So are the
+  window buttons (Minimize, Maximize, Close window), a tab's Close and the strip's New tab.
+
+### What Scoria does with it
+
+Scoria takes the names and not the roles, see [[Accessibility#What Scoria exposes]]: a named
+`generic` cannot be said in gpui's tree at all, and it is not what the element is.
+
 ## Scoria plugins (experimental)
 
 Not an Obsidian format: these are names of Scoria's own. Decided 2026-12-11: a Scoria plugin

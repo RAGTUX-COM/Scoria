@@ -40,7 +40,11 @@ palette under "Example Plugin".
 ## Make your own
 
 Copy this directory, choose an id of ASCII letters, digits, `-` and `_` that matches the
-plugin's folder, and implement the world's exports. Ask in the manifest's `scoria` object only
+plugin's folder, and implement the world's exports. The world is named in `src/lib.rs`
+(`wit_bindgen::generate!`): `plugin` is commands and code blocks, and `plugin-settings`, which
+this example uses, is `plugin` and a settings tab. A plugin without a tab names `plugin` and
+leaves the `settings` interface out; a component built for `plugin` before there were tabs
+loads unchanged. Ask in the manifest's `scoria` object only
 for the access the plugin needs: `readActiveNote`, `writeActiveNote`, `readVault`,
 `writeVault`, `pluginData`. A key the host does not know stops the plugin loading.
 
@@ -51,15 +55,17 @@ replacing a component, disable and re-enable the plugin or reopen the vault.
 
 ## The settings tab
 
-A plugin does not draw its tab. It exports the world's `settings` interface, and Scoria draws
-what it describes with the controls every other Settings tab uses:
+A plugin does not draw its tab. It exports the `settings` interface, as the world
+`plugin-settings` has it, and Scoria draws what it describes with the controls every other
+Settings tab uses. Exporting the interface is what gives a plugin a tab: there is nothing to
+add to the manifest.
 
 - `display()` returns the rows, top to bottom. A row is a `setting`: an `id`, a `name`, a
   `desc`, `heading` and `disabled`, and a `control`, one of `none`, `toggle`, `text`,
   `text-area`, `dropdown`, `slider` and `button`, each carrying its value. The names follow
   Obsidian's `Setting` (`setName`, `setDesc`, `setHeading`, `setDisabled`, `addToggle`,
   `addText`, `addTextArea`, `addDropdown` with its options, `addSlider` with `setLimits`,
-  `addButton` with `setCta` and `setWarning`). A plugin with no tab returns no rows.
+  `addButton` with `setCta` and `setWarning`).
 - `change(id, value)` is called when a control is used, with the row's `id` and what it holds
   now (`click` for a button). Save the value with `data.save`; it is written when `change`
   returns `ok`, and an `err` is shown to the user and writes nothing.

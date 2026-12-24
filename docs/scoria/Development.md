@@ -8283,11 +8283,32 @@ settings tab and Settings draws it. What the app reads, writes and draws is in
 [[Specification#Scoria plugins (experimental)]], under "Settings tabs".
 
 - **The world.** `crates/scoria-plugin/wit/plugin.wit` gains an interface `settings`, the
-  first the world exports rather than imports: its records and variants (`setting`, `control`,
-  `value` and the components) and the two functions, `display` and `change`. The world itself
-  changes by one line, `export settings;`, which is what a branch adding other exports has to
-  merge with. The guest implements `exports::scoria::plugin::settings::Guest` beside the world's
-  own `Guest`.
+  first a plugin exports rather than imports: its records and variants (`setting`, `control`,
+  `value` and the components) and the two functions, `display` and `change`. `world plugin` is
+  not touched; `world plugin-settings { include plugin; export settings; }` stands before it,
+  with the interface, so a branch that appends to the file (the events branch does) merges
+  without a conflict there. A guest with a tab generates its bindings for `plugin-settings` and
+  implements `exports::scoria::plugin::settings::Guest` beside the world's own `Guest`.
+- **The export is optional.** It was first a required export of `plugin`, which stopped every
+  component built for 0.8.1 or 0.8.2 loading, and was reworked the same day. The host still
+  binds `plugin` (`bindgen!`), and binds `plugin-settings` a second time in a private module
+  (`tab`) with every interface the two share mapped onto the first binding (`with:`), which
+  leaves that module holding the generated `settings` types and its `GuestIndices` and `Guest`.
+  `load_one` asks the compiled component whether it exports `scoria:plugin/settings@0.1.0`
+  (`Component::get_export_index`, nothing instantiated), resolves the two functions
+  (`GuestIndices::new`) and keeps the result on the plugin; `instantiate` loads the typed
+  functions of each new instance from it, a restart included. `Runtime::has_setting_tab` answers
+  from that. No hand-written `ComponentType` mirrors the WIT: the types are the generated ones,
+  and an export of the right name with the wrong shape fails the load with the reason. The
+  manifest has no key for a tab; why is in [[Plugin SDK#Built so far]].
+- **The old component.** `tests/guest-0.8.wasm` is `tests/guest.wasm` as tags `v0.8.1` and
+  `v0.8.2` have it (the same blob), copied and never rebuilt: `just plugin-guest` does not write
+  it. A guest rebuilt without its tab would pass for as long as it still compiled against
+  `plugin`, which is exactly what a change to `plugin` would be made to keep true; the shipped
+  bytes fail when `plugin` stops being what 0.8 had. The other way round was checked by hand:
+  0.8.2's host and its 29 host tests pass against today's `guest.wasm`, export and all. The
+  guest's tab is behind a cargo feature, `settings`, on by default; without it the guest is one
+  of `plugin` alone.
 - **The host.** `Runtime::setting_tabs` and `setting_tab` call `display` under a command's
   twenty ticks, with a `Call` in the `Display` phase (reads answered, `data.save` and
   `vault.modify` refused), check the rows (`checked_settings`) and keep them on the plugin.
@@ -8309,8 +8330,9 @@ settings tab and Settings draws it. What the app reads, writes and draws is in
 - **Tests.** The guest (`tests/guest`) has a tab with one row of each kind, a row that is there
   only while a toggle is on, and buttons that fail, trap and spin; `tests/host.rs` covers the
   rows, a change saved and read back by a plugin loaded afresh, the byte rules, each refusal, a
-  failed change writing nothing, `display` being read-only, a plugin without `pluginData`, and a
-  plugin with no tab or one that never answers. `settings.rs` tests the rows as `Item`s, the two
+  failed change writing nothing, `display` being read-only, a plugin without `pluginData`, a
+  component with no tab (the 0.8 guest: loaded, its commands, `data.json` and code blocks run,
+  no tab before or after a restart), a tab with no rows and one that never answers. `settings.rs` tests the rows as `Item`s, the two
   rows that are the host's own, the gear, and `Tab::parse`.
 - **The tests' compiled guest.** `tests/host.rs` now compiles the guest once per run and loads
   it from a cache in every test that uses the `loaded` helper. The guest grew from 57 KB to 77 KB

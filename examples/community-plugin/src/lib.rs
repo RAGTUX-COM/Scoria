@@ -8,7 +8,7 @@
 //! - The settings tab holds the commands' options, kept in `data.json` too.
 
 wit_bindgen::generate!({
-    world: "plugin",
+    world: "plugin-settings",
     path: "../../crates/scoria-plugin/wit",
 });
 

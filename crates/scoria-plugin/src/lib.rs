@@ -13,7 +13,7 @@ use std::{
     thread,
     time::Duration,
 };
-use wasmtime::component::{Component, HasSelf, Linker};
+use wasmtime::component::{Component, HasSelf, Instance, Linker};
 use wasmtime::{Config, Engine, Store, StoreLimits, StoreLimitsBuilder};
 
 wasmtime::component::bindgen!({
@@ -22,15 +22,39 @@ wasmtime::component::bindgen!({
     additional_derives: [PartialEq],
 });
 
+/// The `plugin-settings` world, bound for the one thing it adds: the
+/// `settings` export. Everything it shares with `plugin` is the bindings
+/// above. The host never asks a component for this world whole; it looks the
+/// export up, so a component without it loads and has no settings tab.
+mod tab {
+    wasmtime::component::bindgen!({
+        world: "plugin-settings",
+        path: "wit",
+        additional_derives: [PartialEq],
+        with: {
+            "scoria:plugin/types": super::scoria::plugin::types,
+            "scoria:plugin/vault": super::scoria::plugin::vault,
+            "scoria:plugin/metadata": super::scoria::plugin::metadata,
+            "scoria:plugin/data": super::scoria::plugin::data,
+            "scoria:plugin/workspace": super::scoria::plugin::workspace,
+        },
+    });
+    pub use exports::scoria::plugin::settings::{Guest, GuestIndices};
+}
+
 /// A settings tab as a plugin describes it: the world's `settings`
 /// interface, in the shapes the app draws from.
 pub mod settings {
-    pub use super::exports::scoria::plugin::settings::{
+    pub use super::tab::exports::scoria::plugin::settings::{
         ButtonComponent, Control, DropdownComponent, DropdownOption, Setting, SliderComponent,
         TextComponent, Value,
     };
 }
 use settings::{Control, Setting, Value};
+
+/// The export a plugin with a settings tab has: the world's `settings`
+/// interface. It is looked up in the component rather than required of it.
+const SETTINGS_INTERFACE: &str = "scoria:plugin/settings@0.1.0";
 
 const EPOCH_TICK: Duration = Duration::from_millis(5);
 // Relative epochs, not exact wall-clock deadlines: scheduling can add jitter.
@@ -837,6 +861,12 @@ struct Loaded {
     permissions: Permissions,
     instance: Plugin,
     store: Store<Host>,
+    /// Where the component exports the `settings` interface, for a plugin
+    /// with a settings tab: read from the component when it loads, without
+    /// running it.
+    settings_at: Option<tab::GuestIndices>,
+    /// That export of the running instance.
+    settings: Option<tab::Guest>,
     commands: Vec<RegisteredCommand>,
     /// The fence languages its code-block processor renders.
     languages: Vec<String>,
@@ -904,15 +934,53 @@ fn instantiate(
     pre: &PluginPre<Host>,
     permissions: Permissions,
     data_path: &str,
-) -> Result<(Plugin, Store<Host>), String> {
+    settings_at: Option<&tab::GuestIndices>,
+) -> Result<(Plugin, Store<Host>, Option<tab::Guest>), String> {
     let mut host = Host::new(permissions);
     host.data_path = data_path.to_string();
     let mut store = Store::new(engine, host);
     store.limiter(|host| &mut host.limits);
     store.epoch_deadline_trap();
     arm(&mut store, RUN_EPOCHS);
-    let instance = pre.instantiate(&mut store).map_err(|e| e.to_string())?;
-    Ok((instance, store))
+    let instance = pre
+        .instance_pre()
+        .instantiate(&mut store)
+        .map_err(|e| e.to_string())?;
+    let plugin = Plugin::new(&mut store, &instance).map_err(|e| e.to_string())?;
+    let settings = match settings_at {
+        Some(at) => Some(settings_export(at, &instance, &mut store)?),
+        None => None,
+    };
+    Ok((plugin, store, settings))
+}
+
+/// Where a component exports the `settings` interface, or `None` for one
+/// that does not: a component built for the `plugin` world alone, which has
+/// no settings tab. An interface of that name without the world's two
+/// functions is an error.
+fn settings_indices(
+    component: &Component,
+    pre: &PluginPre<Host>,
+) -> Result<Option<tab::GuestIndices>, String> {
+    if component
+        .get_export_index(None, SETTINGS_INTERFACE)
+        .is_none()
+    {
+        return Ok(None);
+    }
+    tab::GuestIndices::new(pre.instance_pre())
+        .map(Some)
+        .map_err(|e| format!("the component's settings interface is not the world's: {e}"))
+}
+
+/// The `settings` export of an instance, with the world's types.
+fn settings_export(
+    at: &tab::GuestIndices,
+    instance: &Instance,
+    store: &mut Store<Host>,
+) -> Result<tab::Guest, String> {
+    at.load(&mut *store, instance)
+        .map_err(|e| format!("the component's settings interface is not the world's: {e}"))
 }
 
 /// What a call that did not come back says to the user.
@@ -1078,8 +1146,15 @@ fn load_one(
             .map_err(|e| e.to_string())?,
     )
     .map_err(|e| e.to_string())?;
+    let settings_at = settings_indices(&component, &pre)?;
     let data_path = format!("{folder}/data.json");
-    let (instance, mut store) = instantiate(engine, &pre, manifest.scoria.clone(), &data_path)?;
+    let (instance, mut store, settings) = instantiate(
+        engine,
+        &pre,
+        manifest.scoria.clone(),
+        &data_path,
+        settings_at.as_ref(),
+    )?;
     arm(&mut store, RUN_EPOCHS);
     let guest_commands = instance
         .call_commands(&mut store)
@@ -1127,6 +1202,8 @@ fn load_one(
         permissions: manifest.scoria,
         instance,
         store,
+        settings_at,
+        settings,
         commands,
         languages,
     })
@@ -1138,17 +1215,26 @@ impl Loaded {
     fn restart(&mut self) {
         let engine = self.store.engine().clone();
         let data_path = self.store.data().data_path.clone();
-        let restarted = instantiate(&engine, &self.pre, self.permissions.clone(), &data_path);
-        if let Ok((instance, store)) = restarted {
+        let restarted = instantiate(
+            &engine,
+            &self.pre,
+            self.permissions.clone(),
+            &data_path,
+            self.settings_at.as_ref(),
+        );
+        if let Ok((instance, store, settings)) = restarted {
             self.instance = instance;
             self.store = store;
+            self.settings = settings;
         }
     }
 }
 impl Loaded {
     /// Asks the plugin for its settings tab and keeps what it answered, for
-    /// the next change to be checked against.
-    fn display(&mut self, access: Option<Arc<dyn Access>>) -> Result<Vec<Setting>, String> {
+    /// the next change to be checked against. `None` for a plugin whose
+    /// component has no tab.
+    fn display(&mut self, access: Option<Arc<dyn Access>>) -> Option<Result<Vec<Setting>, String>> {
+        let tab = self.settings.clone()?;
         arm(&mut self.store, RUN_EPOCHS);
         let host = self.store.data_mut();
         host.clear();
@@ -1157,10 +1243,7 @@ impl Loaded {
             phase: Phase::Display,
             ..Call::default()
         });
-        let result = self
-            .instance
-            .scoria_plugin_settings()
-            .call_display(&mut self.store);
+        let result = tab.call_display(&mut self.store);
         self.store.data_mut().clear();
         let settings = match result {
             Ok(settings) => checked_settings(settings),
@@ -1170,7 +1253,7 @@ impl Loaded {
             }
         };
         self.tab = settings.clone().unwrap_or_default();
-        settings
+        Some(settings)
     }
 }
 impl Runtime {
@@ -1374,8 +1457,17 @@ impl Runtime {
         Ok(outcome)
     }
 
-    /// Every loaded plugin's settings tab, by plugin id: those that
-    /// display at least one row, and those whose rows could not be had.
+    /// Whether a loaded plugin has a settings tab: whether its component
+    /// exports the world's `settings` interface. Known since it loaded; no
+    /// guest is run to answer.
+    pub fn has_setting_tab(&self, plugin: &str) -> bool {
+        self.plugins
+            .get(plugin)
+            .is_some_and(|p| p.settings.is_some())
+    }
+
+    /// Every loaded plugin's settings tab, by plugin id. A plugin whose
+    /// component exports no `settings` interface has none and is not run.
     pub fn setting_tabs(&mut self, access: Option<Arc<dyn Access>>) -> Vec<SettingTab> {
         let ids: Vec<String> = self.plugins.keys().cloned().collect();
         ids.iter()
@@ -1385,7 +1477,7 @@ impl Runtime {
 
     /// One plugin's settings tab as it stands now, asked of the plugin
     /// under a command's time limit: `None` for a plugin that is not
-    /// loaded or displays no rows. The plugin reads its `data.json` and the
+    /// loaded or has no tab. The plugin reads its `data.json` and the
     /// vault as its manifest grants, and can change neither.
     pub fn setting_tab(
         &mut self,
@@ -1393,10 +1485,7 @@ impl Runtime {
         access: Option<Arc<dyn Access>>,
     ) -> Option<SettingTab> {
         let p = self.plugins.get_mut(plugin)?;
-        let settings = p.display(access);
-        if matches!(&settings, Ok(rows) if rows.is_empty()) {
-            return None;
-        }
+        let settings = p.display(access)?;
         Some(SettingTab {
             plugin: plugin.to_string(),
             name: p.name.clone(),
@@ -1424,8 +1513,9 @@ impl Runtime {
             .plugins
             .get_mut(plugin)
             .ok_or("the plugin is not loaded")?;
+        let tab = p.settings.clone().ok_or("the plugin has no settings tab")?;
         if p.tab.is_empty() {
-            p.display(access.clone())?;
+            p.display(access.clone()).transpose()?;
         }
         let setting = p
             .tab
@@ -1444,10 +1534,7 @@ impl Runtime {
             phase: Phase::Change,
             ..Call::default()
         });
-        let result = p
-            .instance
-            .scoria_plugin_settings()
-            .call_change(&mut p.store, id, &value);
+        let result = tab.call_change(&mut p.store, id, &value);
         // The rows may depend on what just changed: the next change is
         // checked against a tab displayed after this one.
         p.tab.clear();

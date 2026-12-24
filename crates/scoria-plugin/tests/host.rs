@@ -1,5 +1,7 @@
 //! The host against a real component: `guest.wasm`, built from `guest/` by
-//! `just plugin-guest`, in a vault made for each test.
+//! `just plugin-guest`, in a vault made for each test. `guest-0.8.wasm` is
+//! the same guest as releases 0.8.1 and 0.8.2 had it, byte for byte, and is
+//! never rebuilt: a component built for the world as it was then.
 
 use scoria_plugin::{Access, OpenNote, Outcome, RunContext, Runtime};
 use scoria_vault::Vault;
@@ -7,6 +9,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const GUEST: &[u8] = include_bytes!("guest.wasm");
+const GUEST_0_8: &[u8] = include_bytes!("guest-0.8.wasm");
 const ID: &str = "test-guest";
 
 fn manifest(id: &str, scoria: &str) -> String {
@@ -883,14 +886,58 @@ fn without_plugin_data_a_setting_lasts_until_the_plugin_starts_again() {
     );
 }
 
+/// A component built before the world had a `settings` interface, and so
+/// for `plugin` alone, loads as it did, runs its commands and its code
+/// blocks, and has no settings tab: the host asks it for none.
 #[test]
-fn a_plugin_that_displays_no_rows_has_no_tab_and_one_that_spins_says_so() {
-    let (dir, mut runtime) = loaded(DATA);
-    std::fs::write(data_json(&dir), r#"{"tab": "none"}"#).expect("data.json");
+fn a_component_built_for_the_0_8_world_loads_and_has_no_settings_tab() {
+    let (dir, vault) = vault_with(ID, &manifest(ID, DATA_AND_VAULT));
+    let component = dir.path().join(".obsidian/plugins/test-guest/scoria.wasm");
+    std::fs::write(component, GUEST_0_8).expect("the component");
+    let (mut runtime, errors) = Runtime::load(&vault, &[ID.to_string()], |_| false);
+    assert_eq!(errors, Vec::<String>::new());
+    assert_eq!(runtime.commands().count(), 13);
+    let outcome = runtime
+        .run(&id("count-words"), in_vault(&dir, "one two three", false))
+        .expect("runs");
+    assert_eq!(outcome.notices, ["Note.md: 3 words"]);
+    let outcome = runtime
+        .run(&id("count-runs"), in_vault(&dir, "", false))
+        .expect("runs");
+    assert_eq!(outcome.written, [".obsidian/plugins/test-guest/data.json"]);
+    assert_eq!(
+        runtime.process("test-list", "a", "N.md"),
+        Some(Ok("- a\n\nIn *N.md*\n".to_string()))
+    );
+    // No tab, and nothing of it is asked of the plugin.
+    assert!(!runtime.has_setting_tab(ID));
     assert_eq!(runtime.setting_tab(ID, access(&dir)), None);
     assert!(runtime.setting_tabs(access(&dir)).is_empty());
-    assert_eq!(runtime.setting_tab("not-loaded", access(&dir)), None);
     let error = change(&mut runtime, &dir, "loud", Value::Toggle(true)).expect_err("no tab");
+    assert_eq!(error, "the plugin has no settings tab");
+    // A trap starts it again as what it was.
+    runtime
+        .run(&id("crash"), in_vault(&dir, "", false))
+        .expect_err("traps");
+    assert!(!runtime.has_setting_tab(ID));
+    assert!(runtime
+        .run(&id("count-words"), in_vault(&dir, "one", false))
+        .is_ok());
+    // The guest built today is the one with the export.
+    let (_dir, runtime) = loaded(DATA);
+    assert!(runtime.has_setting_tab(ID));
+    assert!(!runtime.has_setting_tab("not-loaded"));
+}
+
+#[test]
+fn a_tab_may_list_no_rows_and_one_that_spins_says_so() {
+    let (dir, mut runtime) = loaded(DATA);
+    // The tab is the export: one that lists nothing is still a tab.
+    std::fs::write(data_json(&dir), r#"{"tab": "none"}"#).expect("data.json");
+    assert_eq!(tab(&mut runtime, &dir).settings, Ok(Vec::new()));
+    assert_eq!(runtime.setting_tabs(access(&dir)).len(), 1);
+    assert_eq!(runtime.setting_tab("not-loaded", access(&dir)), None);
+    let error = change(&mut runtime, &dir, "loud", Value::Toggle(true)).expect_err("no row");
     assert!(error.contains("displays no setting"), "{error}");
     std::fs::write(data_json(&dir), r#"{"tab": "spin"}"#).expect("data.json");
     let started = Instant::now();

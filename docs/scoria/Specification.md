@@ -14096,8 +14096,15 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   512, then all are dropped) until the plugins are loaded again. Live Preview still shows such a
   fence as source, and an export draws what the reading view draws.
 - **Settings tabs.** A plugin describes a tab and Scoria draws it; nothing of a tab is stored by
-  Scoria. The component's `settings.display()` returns the rows, top to bottom, none for a plugin
-  with no tab: each a name, a description, whether it is a heading or disabled, and a control
+  Scoria. A plugin has a tab if its component exports the interface
+  `scoria:plugin/settings@0.1.0` (the world `plugin-settings`: `plugin` and that export), and
+  none if it does not: the host reads this from the component as it loads, running nothing, and
+  the manifest says nothing of it. So a component built for the world `plugin` alone, as every
+  one built for 0.8.1 or 0.8.2 was, loads as before and has no tab, and one with a tab loads in
+  those releases, which do not look for the export. An interface of that name without the
+  world's two functions, or with other types, fails the load. The component's
+  `settings.display()` returns the rows, top to bottom (a tab that lists none is drawn with a
+  row of Scoria's saying so): each a name, a description, whether it is a heading or disabled, and a control
   with its value (none, toggle, text, text area, dropdown with options, slider with limits and a
   step, button, plain, call-to-action or warning). The names are Obsidian's `Setting`'s. A row
   with a control has an id, shaped like a plugin's and unique in the tab. More than 256 rows, a

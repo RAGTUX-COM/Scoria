@@ -3849,9 +3849,10 @@ impl SettingsView {
     }
 
     /// A community plugin's tab: the rows it described, each drawn as the
-    /// control of the same kind every other tab uses. Two rows are the
+    /// control of the same kind every other tab uses. Three rows are the
     /// host's own: one saying a plugin without `pluginData` keeps nothing,
-    /// and one in place of rows that could not be had.
+    /// one in place of rows that could not be had, and one for a tab that
+    /// lists no rows.
     fn plugin_tab_items(tab: &PluginTab) -> Vec<Item> {
         let mut items = Vec::new();
         if !tab.keeps_data {
@@ -3872,6 +3873,13 @@ impl SettingsView {
                 return items;
             }
         };
+        if rows.is_empty() {
+            items.push(item(
+                "No settings",
+                &format!("{} lists no settings here.", tab.name),
+                Control::None,
+            ));
+        }
         items.extend(
             rows.iter()
                 .map(|row| Self::plugin_row_item(tab.plugin, row)),
@@ -10984,6 +10992,11 @@ mod tests {
             items[0].desc.as_ref(),
             "Word Count: the settings tab ran past its time limit."
         );
+        // A tab is the component's `settings` export, whatever it lists.
+        let items = SettingsView::plugin_tab_items(&plugin_tab(Vec::new()));
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].name.as_ref(), "No settings");
+        assert_eq!(items[0].desc.as_ref(), "Word Count lists no settings here.");
     }
 
     #[test]

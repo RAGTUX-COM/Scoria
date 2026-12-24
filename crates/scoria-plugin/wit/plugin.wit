@@ -68,7 +68,8 @@ interface workspace {
 /// builds the tab's elements itself. The names are Obsidian's where the
 /// idea is the same (`display`, `setName`, `setDesc`, `setHeading`,
 /// `setDisabled`, `addToggle`, `addText`, `addTextArea`, `addDropdown`,
-/// `addSlider`, `addButton`).
+/// `addSlider`, `addButton`). A plugin has a tab if its component exports
+/// this interface, and none if it does not.
 interface settings {
   /// `addOption(value, display)`.
   record dropdown-option { value: string, display: string }
@@ -110,9 +111,9 @@ interface settings {
     slider(f64),
     click,
   }
-  /// The tab's rows as they stand, top to bottom; none for a plugin with
-  /// no tab. Asked when Settings opens and again after every `change`, so a
-  /// row can depend on another's value. `data.load` and the vault's reads
+  /// The tab's rows as they stand, top to bottom. Asked when Settings
+  /// opens and again after every `change`, so a row can depend on
+  /// another's value. `data.load` and the vault's reads
   /// answer as the manifest grants; `data.save` and `vault.modify` do not.
   display: func() -> list<setting>;
   /// A control of the tab last displayed was used. The host has checked
@@ -121,6 +122,13 @@ interface settings {
   /// written when it returns `ok`. The vault is read as the manifest
   /// grants; `vault.modify` is a command's and is not answered.
   change: func(id: string, value: value) -> result<_, string>;
+}
+/// The world of a plugin with a settings tab: everything `plugin` has, and
+/// the tab. The host looks the export up in the component, so one built for
+/// `plugin` alone still loads and has no tab.
+world plugin-settings {
+  include plugin;
+  export settings;
 }
 world plugin {
   use types.{command};
@@ -137,5 +145,4 @@ world plugin {
   /// place, or an error to show with the block's source. The source has `\n`
   /// endings and no final newline; no vault call is answered while it runs.
   export process: func(language: string, source: string, source-path: string) -> result<string, string>;
-  export settings;
 }

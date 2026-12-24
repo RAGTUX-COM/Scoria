@@ -11,6 +11,11 @@ publish = false
 [lib]
 crate-type = ["cdylib"]
 
+[features]
+default = ["settings"]
+# The `plugin-settings` world: off, the guest is one of `plugin` alone.
+settings = []
+
 [dependencies]
 wit-bindgen = { version = "0.63", default-features = false, features = ["macros", "realloc"] }
 

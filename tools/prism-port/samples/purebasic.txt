@@ -1,0 +1,14 @@
+; a comment
+EnableExplicit
+Define count.i = 0
+Define name$ = "World"
+Procedure.i Add(a.i, b.i)
+  ProcedureReturn a + b
+EndProcedure
+If OpenWindow(0, 100, 100, 300, 200, "Hello", #PB_Window_SystemMenu)
+  For i = 1 To 10
+    count = Add(count, i)
+  Next
+  Debug "Count: " + Str(count) + " " + name$
+EndIf
+!mov eax, 1

@@ -102,8 +102,12 @@ fn tokenize_compiled(text: &str, grammar: &'static Compiled, depth: usize) -> Ve
     let mut rematch = None;
     match_grammar(text, &mut list, grammar, 0, 0, &mut rematch, depth);
     // An empty source leaves the one empty text node Prism also leaves;
-    // dropping it keeps a painter from drawing a zero-width run.
-    list.retain(|n| !n.is_empty());
+    // dropping it keeps a painter from drawing a zero-width run. An empty
+    // *token* stays: a pattern that can match nothing (ABAP's
+    // `string-template` between `}` and `|`, Gherkin's `important` after
+    // `Background:`) makes one, and Prism renders it as an empty span.
+    // [`spans`] leaves it out, since it paints nothing.
+    list.retain(|n| matches!(n, Node::Token(_)) || !n.is_empty());
     list
 }
 
@@ -434,6 +438,9 @@ pub fn spans(nodes: &[Node]) -> Vec<Span> {
 fn flatten(nodes: &[Node], out: &mut Vec<Span>) {
     for node in nodes {
         if let Node::Token(t) = node {
+            if t.start == t.end {
+                continue;
+            }
             out.push(Span {
                 start: t.start,
                 end: t.end,

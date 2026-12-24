@@ -8,11 +8,15 @@
 //! the rows that write do was observed on 2026-12-12 in 1.14.5 and 1.15.1
 //! (`canvas-menus-2.mjs`, "Observed canvas menu behavior, second pass"),
 //! which also found *Edit background* and its list. A row
-//! whose effect was never observed, or that Scoria cannot carry out yet, is
-//! listed all the same and marked `not_yet` ([`Entry::not_yet`],
+//! whose effect was never observed, or that Scoria cannot carry out yet, can
+//! be listed all the same and marked `not_yet` ([`Entry::not_yet`],
 //! [`RowItem::not_yet`]): the view draws it greyed with "not in Scoria yet",
 //! the tag the Settings modal puts on what Scoria does not do, and a click on
-//! it does nothing. Which rows those are, and why, is said at each list.
+//! it does nothing. No row is marked so since 2026-12-24, when the last two
+//! were settled: *Edit* on a Markdown file card was built
+//! ([`crate::note_edit`]), and the link card's *Reload page* was taken out
+//! of its list, the one row of Obsidian's these lists do not carry (see
+//! [`context_list`]).
 //! Separators come from the groups: a list is its groups joined by one
 //! separator each, and a group with nothing left in it takes its separator
 //! with it.
@@ -40,13 +44,6 @@ impl RowItem {
             icon,
             label,
             not_yet: false,
-        }
-    }
-
-    const fn not_built(self) -> RowItem {
-        RowItem {
-            not_yet: true,
-            ..self
         }
     }
 }
@@ -103,9 +100,10 @@ pub const SET_COLOR: RowItem = RowItem::new("color", "palette", "Set color");
 /// The tooltip is two lines (`aria-label` "Zoom to selection\n(Shift + 2)").
 pub const ZOOM: RowItem = RowItem::new("zoom", "maximize", "Zoom to selection\n(Shift + 2)");
 pub const EDIT: RowItem = RowItem::new("edit", "pencil", "Edit");
-/// *Edit* on a Markdown file card: Obsidian edits the embedded note in the
-/// card, which Scoria's file card (a reading view of the note) does not.
-pub const EDIT_NOTE: RowItem = RowItem::new("edit-note", "pencil", "Edit").not_built();
+/// *Edit* on a Markdown file card: the card becomes an editor over the
+/// note, or over the part of it the card's `subpath` names, and what is
+/// typed is written to the note ([`crate::note_edit`]).
+pub const EDIT_NOTE: RowItem = RowItem::new("edit-note", "pencil", "Edit");
 pub const LINE_DIRECTION: RowItem = RowItem::new("direction", "arrow-left-right", "Line direction");
 pub const REMOVE_LABEL: RowItem = RowItem::new("remove-label", "type", "Remove label");
 pub const EDIT_LABEL: RowItem = RowItem::new("edit-label", "pencil", "Edit label");
@@ -119,8 +117,9 @@ pub const SET_BACKGROUND: RowItem = RowItem::new("set-background", "image", "Set
 pub const EDIT_BACKGROUND: RowItem =
     RowItem::new("edit-background", EDIT_BACKGROUND_ICON, "Edit background");
 
-/// Whether a node is a file card over a Markdown note.
-fn is_note(node: &Node) -> bool {
+/// Whether a node is a file card over a Markdown note: the card *Edit* and a
+/// double click open for editing in place.
+pub fn is_note(node: &Node) -> bool {
     node.kind == NodeType::File
         && node
             .file
@@ -130,9 +129,8 @@ fn is_note(node: &Node) -> bool {
 
 /// The floating row for what is selected, empty when nothing is: the
 /// observed table, button for button, a group's last button *Set
-/// background* or, once it has one, *Edit background*. Not built: *Edit*
-/// on a Markdown file card ([`EDIT_NOTE`]). Read-only collapses the row to
-/// *Zoom to selection* alone.
+/// background* or, once it has one, *Edit background*. Read-only collapses
+/// the row to *Zoom to selection* alone.
 pub fn floating_row(scene: &Scene, read_only: bool) -> Vec<RowItem> {
     let nodes = &scene.selection.nodes;
     let edges = &scene.selection.edges;
@@ -223,11 +221,6 @@ struct Row {
 }
 
 impl Row {
-    fn not_built(mut self) -> Row {
-        self.entry.not_yet = true;
-        self
-    }
-
     fn opens_submenu(mut self) -> Row {
         self.entry.submenu = true;
         self
@@ -250,10 +243,12 @@ const fn edit(id: &'static str, label: &'static str) -> Row {
 
 /// The right-click list for `target`, Obsidian's row for row.
 ///
-/// Not built: on a Markdown file card *Edit* (as on the floating row:
-/// Obsidian edits the note in the card, and Scoria's file card is a
-/// reading view), and on a link card *Reload page* (Scoria draws the
-/// address, not the page, so there is nothing to reload). *Swap file...*,
+/// One row of Obsidian's is left out: the link card's *Reload page*, after
+/// *Copy URL*. It reloads the page in the card's `webview`; Scoria has no
+/// web engine, as the Web viewer's commands are left out for, and its link
+/// card draws the address and fetches nothing, so there is nothing a reload
+/// could act on. *Edit* on a Markdown file card opens the note in the card
+/// ([`EDIT_NOTE`]). *Swap file...*,
 /// the two *Narrow to...* and *Change URL...* ask the workspace for the
 /// file, the heading or block, or the address. The file card's file rows are the
 /// file menu's own and run as it runs them, *Merge entire file with...* and
@@ -287,7 +282,7 @@ pub fn context_list(target: Target, state: State) -> Vec<Entry> {
             ];
             if note {
                 canvas.extend([
-                    edit("edit-note", "Edit").not_built(),
+                    edit("edit-note", "Edit"),
                     edit("narrow-heading", "Narrow to heading..."),
                     edit("narrow-block", "Narrow to block..."),
                 ]);
@@ -314,7 +309,7 @@ pub fn context_list(target: Target, state: State) -> Vec<Entry> {
             vec![
                 view("zoom", "Zoom to selection"),
                 edit("swap-file", "Swap file..."),
-                edit("edit-note", "Edit").not_built(),
+                edit("edit-note", "Edit"),
                 edit("narrow-heading", "Narrow to heading..."),
                 edit("narrow-block", "Narrow to block..."),
             ],
@@ -327,7 +322,6 @@ pub fn context_list(target: Target, state: State) -> Vec<Entry> {
                 edit("change-url", "Change URL..."),
                 view("open-link", "Open external link"),
                 view("copy-url", "Copy URL"),
-                view("reload-page", "Reload page").not_built(),
             ],
             vec![edit("remove", "Remove")],
         ],
@@ -676,7 +670,7 @@ mod tests {
         };
         assert_eq!(row_for(&["t"], &[], false), with(&["Edit"]));
         // A Markdown file card's Edit edits the note in the card.
-        assert_eq!(row_for(&["f"], &[], false), with(&["Edit ~"]));
+        assert_eq!(row_for(&["f"], &[], false), with(&["Edit"]));
         // An image file card and a URL card: the three common buttons.
         assert_eq!(row_for(&["i"], &[], false), with(&[]));
         assert_eq!(row_for(&["l"], &[], false), with(&[]));
@@ -727,7 +721,7 @@ mod tests {
         );
         assert_eq!(
             list(Target::Note),
-            "Zoom to selection | Swap file... | Edit ~ | Narrow to heading... | \
+            "Zoom to selection | Swap file... | Edit | Narrow to heading... | \
              Narrow to block... | --- | Open in new tab | Open in new window | --- | \
              Rename... | Move file to... | Bookmark... | Merge entire file with... | --- | \
              Open in default app | Show in system explorer | Reveal file in navigation | --- | \
@@ -745,13 +739,14 @@ mod tests {
         // Narrowed to a heading or a block: no file rows.
         assert_eq!(
             list(Target::NoteSection),
-            "Zoom to selection | Swap file... | Edit ~ | Narrow to heading... | \
+            "Zoom to selection | Swap file... | Edit | Narrow to heading... | \
              Narrow to block... | --- | Open in new tab | --- | Remove"
         );
+        // Obsidian's list has Reload page after Copy URL; Scoria's link
+        // card draws no page to reload.
         assert_eq!(
             list(Target::Link),
-            "Zoom to selection | Change URL... | Open external link | Copy URL | \
-             Reload page ~ | --- | Remove"
+            "Zoom to selection | Change URL... | Open external link | Copy URL | --- | Remove"
         );
         assert_eq!(
             list(Target::Group),
@@ -848,7 +843,7 @@ mod tests {
         assert_eq!(list(Target::Group), "Zoom to selection");
         assert_eq!(
             list(Target::Link),
-            "Zoom to selection | Open external link | Copy URL | Reload page ~"
+            "Zoom to selection | Open external link | Copy URL"
         );
         assert_eq!(
             list(Target::Background),
@@ -945,7 +940,7 @@ mod tests {
     }
 
     #[test]
-    fn only_edit_on_a_note_card_and_reload_page_are_left_unbuilt() {
+    fn no_row_is_drawn_without_being_built() {
         let mut not_yet = Vec::new();
         for t in [
             Target::Text,
@@ -966,17 +961,14 @@ mod tests {
                 }
             }
         }
-        assert_eq!(
-            not_yet,
-            vec!["Note: Edit", "NoteSection: Edit", "Link: Reload page"]
-        );
+        assert_eq!(not_yet, Vec::<String>::new());
         let floating: Vec<&str> = ["t", "f", "i", "l", "g"]
             .iter()
             .flat_map(|id| floating_row(&selecting(&[id], &[]), false))
             .filter(|r| r.not_yet)
             .map(|r| r.id)
             .collect();
-        assert_eq!(floating, vec!["edit-note"]);
+        assert_eq!(floating, Vec::<&str>::new());
     }
 
     #[test]

@@ -5,6 +5,7 @@
 //! parameter, so a pane that is its own entity draws with the same code as
 //! the panes the workspace draws itself.
 
+use crate::a11y::Accessible;
 use crate::assets::icon;
 use crate::canvas::menu::tooltip;
 use crate::text_input::TextInput;
@@ -25,6 +26,9 @@ pub fn wrapped_label(text: impl Into<SharedString>) -> gpui::AnyElement {
 /// 24 with a 4 px radius, `--icon-color` at `--icon-opacity` until the
 /// pointer is over it; an `is-active` one sits on the hover wash in
 /// `--icon-color-focused` (probe of 2026-11-02, `clickable-icon.active`).
+/// To assistive technology it is a button named by `label`, the string
+/// Obsidian keeps in the element's `aria-label` and shows as its tooltip;
+/// `active` is not told, as Obsidian's `is-active` class is not.
 pub fn nav_button(
     id: &'static str,
     icon_name: &'static str,
@@ -47,6 +51,7 @@ pub fn nav_button(
         .when(active, |d| d.bg(t.background_modifier_hover))
         .hover(|s| s.bg(t.background_modifier_hover))
         .tooltip(tooltip(label))
+        .a11y_button(label)
         .child(
             icon(
                 icon_name,

@@ -1,0 +1,15 @@
+-- a comment
+(* a block
+   comment *)
+tell application "Finder"
+	set theCount to count of (every file of desktop)
+	if theCount is greater than 10 then
+		display dialog "Lots of files: " & theCount
+	else if theCount = 0 then
+		return
+	end if
+end tell
+set myList to {1, 2.5, "three"}
+on greet(personName)
+	return "Hello " & personName
+end greet

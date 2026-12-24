@@ -642,6 +642,59 @@ fn index_at(layout: &gpui::TextLayout, position: gpui::Point<Pixels>) -> usize {
     }
 }
 
+/// A laid-out run of text as the selection and the link hover hit-test
+/// it: gpui's layout for a left-to-right run, Scoria's rows for one that
+/// runs right to left (`crate::rtl`).
+#[derive(Clone)]
+enum TextHit {
+    Ltr(TextLayout),
+    Rtl(crate::rtl::RtlLayout),
+}
+
+impl From<TextLayout> for TextHit {
+    fn from(layout: TextLayout) -> TextHit {
+        TextHit::Ltr(layout)
+    }
+}
+
+impl From<&TextLayout> for TextHit {
+    fn from(layout: &TextLayout) -> TextHit {
+        TextHit::Ltr(layout.clone())
+    }
+}
+
+impl TextHit {
+    /// The byte a press or a drag at `position` selects from.
+    fn caret_at(&self, position: gpui::Point<Pixels>) -> usize {
+        match self {
+            TextHit::Ltr(layout) => index_at(layout, position),
+            TextHit::Rtl(layout) => layout.caret_at(position),
+        }
+    }
+
+    /// The byte of the text under `position`, `None` beside it.
+    fn glyph_at(&self, position: gpui::Point<Pixels>) -> Option<usize> {
+        match self {
+            TextHit::Ltr(layout) => layout.index_for_position(position).ok(),
+            TextHit::Rtl(layout) => layout.glyph_at(position),
+        }
+    }
+
+    fn position_for_index(&self, index: usize) -> Option<gpui::Point<Pixels>> {
+        match self {
+            TextHit::Ltr(layout) => layout.position_for_index(index),
+            TextHit::Rtl(layout) => layout.position_for_index(index),
+        }
+    }
+
+    fn line_height(&self) -> Pixels {
+        match self {
+            TextHit::Ltr(layout) => layout.line_height(),
+            TextHit::Rtl(layout) => layout.line_height(),
+        }
+    }
+}
+
 /// The wash behind selected text: the accent at the alpha the editor's own
 /// selection uses, so the two views look alike.
 pub(crate) fn selection_color(theme: &Theme) -> Hsla {
@@ -2458,7 +2511,7 @@ impl<'a> Renderer<'a> {
     /// A cell's content widths: its longest line (max-content) and its
     /// longest word (min-content).
     fn cell_extent(&self, cell: &RichText, font_size: f32, bold: bool) -> (f32, f32) {
-        let mono = cell.runs.iter().any(|(_, s)| s.code || s.kbd);
+        let mono = cell.runs.iter().any(|(_, s)| s.code || s.kbd || s.mono);
         // A picture in the cell is as wide as its box, and is a word no
         // narrower than itself; its placeholder is not text to measure.
         let pictures: Vec<f32> = cell
@@ -4781,7 +4834,7 @@ impl<'a> Renderer<'a> {
         // gpui's wrapping cannot (see `crate::rtl`); its scripted runs stay
         // at the paragraph's size there.
         if formulas.is_empty() && crate::rtl::is_rtl(&text.text) {
-            return self.rtl_text(text);
+            return self.rtl_text(id, text, base);
         }
         let scripts: Vec<(Range<usize>, InlineStyle, Script)> = text
             .runs
@@ -4865,8 +4918,7 @@ impl<'a> Renderer<'a> {
                         range: start..shaped.len(),
                         text: SharedString::from(own.to_string()),
                         highlight: self.highlight(*style),
-                        family: (style.code || style.kbd || style.html)
-                            .then(|| t.mono_font.clone()),
+                        family: style.monospace().then(|| t.mono_font.clone()),
                         script: *script,
                     });
                 }
@@ -4909,7 +4961,7 @@ impl<'a> Renderer<'a> {
     fn measure_styled(&self, text: &str, size: f32, s: InlineStyle) -> f32 {
         let t = self.theme;
         let font = Font {
-            family: if s.code || s.kbd || s.html {
+            family: if s.monospace() {
                 t.mono_font.clone()
             } else {
                 t.text_font.clone()
@@ -4955,7 +5007,7 @@ impl<'a> Renderer<'a> {
     fn with_link_menu(
         &self,
         child: AnyElement,
-        layout: TextLayout,
+        layout: impl Into<TextHit>,
         text_id: usize,
         links: Vec<(Range<usize>, LinkTarget)>,
     ) -> AnyElement {
@@ -4966,7 +5018,7 @@ impl<'a> Renderer<'a> {
         }
         LinkMenu {
             child,
-            layout,
+            layout: layout.into(),
             text_id,
             links,
             on_menu,
@@ -4985,16 +5037,17 @@ impl<'a> Renderer<'a> {
         &self,
         element: AnyElement,
         text: &RichText,
-        layout: &gpui::TextLayout,
+        layout: impl Into<TextHit>,
         remap: Option<Rc<Remap>>,
     ) -> AnyElement {
         let Some(host) = self.select else {
             return element;
         };
         let id = text.id;
+        let layout: TextHit = layout.into();
         // A hit in the laid-out string, as an offset of the paragraph's own.
-        let at = move |layout: &gpui::TextLayout, position| {
-            let shaped = index_at(layout, position);
+        let at = move |layout: &TextHit, position| {
+            let shaped = layout.caret_at(position);
             remap.as_ref().map_or(shaped, |r| r.to_model(shaped))
         };
         let at2 = at.clone();
@@ -5047,7 +5100,7 @@ impl<'a> Renderer<'a> {
             .collect();
         let mono: Vec<_> = runs
             .iter()
-            .filter(|(_, s)| s.code || s.kbd || s.html)
+            .filter(|(_, s)| s.monospace())
             .map(|(range, _)| (range.clone(), t.mono_font.clone()))
             .collect();
         // The selection is a background behind whatever styles the runs
@@ -5069,21 +5122,38 @@ impl<'a> Renderer<'a> {
             styled = styled.with_font_family_overrides(mono);
         }
         let layout = styled.layout().clone();
+        let (ranges, on_click) = self.link_clicks(links);
+        let interactive = InteractiveText::new(id, styled).on_click(ranges, on_click);
+        (interactive, layout)
+    }
+
+    /// The clickable ranges of `links` and what a click on the `ix`th
+    /// does: follow its link (in a new tab with Mod held).
+    fn link_clicks(
+        &self,
+        links: &[(Range<usize>, LinkTarget)],
+    ) -> (
+        Vec<Range<usize>>,
+        impl Fn(usize, &mut Window, &mut App) + 'static,
+    ) {
         let ranges: Vec<_> = links.iter().map(|(r, _)| r.clone()).collect();
         let targets: Vec<LinkTarget> = links.iter().map(|(_, l)| l.clone()).collect();
         let on_link = self.on_link.clone();
-        let interactive =
-            InteractiveText::new(id, styled).on_click(ranges, move |ix, window, cx| {
-                if let Some(target) = targets.get(ix).cloned() {
-                    on_link(target, window, cx);
-                }
-            });
-        (interactive, layout)
+        (ranges, move |ix, window: &mut Window, cx: &mut App| {
+            if let Some(target) = targets.get(ix).cloned() {
+                on_link(target, window, cx);
+            }
+        })
     }
 
     /// A right-to-left run of inline content, in its styles, right-aligned
     /// in rows of the block's width.
-    fn rtl_text(&self, text: &RichText) -> AnyElement {
+    ///
+    /// It takes a press, a drag, a multiple click, a click on a link and
+    /// the pointer over one as a left-to-right run does (`selectable`,
+    /// `with_link_menu`), hit-tested through Scoria's rows; `base` and the
+    /// selection are as in [`Self::rich_run`].
+    fn rtl_text(&self, id: ElementId, text: &RichText, base: usize) -> AnyElement {
         let highlights: Vec<_> = text
             .runs
             .iter()
@@ -5092,11 +5162,32 @@ impl<'a> Renderer<'a> {
         let mono: Vec<_> = text
             .runs
             .iter()
-            .filter(|(_, s)| s.code || s.kbd || s.html)
+            .filter(|(_, s)| s.monospace())
             .map(|(range, _)| (range.clone(), self.theme.mono_font.clone()))
             .collect();
-        crate::rtl::RtlText::new(SharedString::from(text.text.clone()), highlights, mono)
-            .into_any_element()
+        let remap = (base > 0).then(|| {
+            Rc::new(Remap {
+                edits: Vec::new(),
+                base,
+            })
+        });
+        let (ranges, on_click) = self.link_clicks(&text.links);
+        let mut rtl =
+            crate::rtl::RtlText::new(id, SharedString::from(text.text.clone()), highlights, mono)
+                .on_click(ranges, on_click);
+        if let Some((range, color)) = self
+            .select
+            .and_then(|h| h.ranges.get(&text.id).map(|range| (range.clone(), h.color)))
+        {
+            let range = match &remap {
+                Some(r) => r.to_shaped(range.start)..r.to_shaped(range.end),
+                None => range,
+            };
+            rtl = rtl.with_selection(range, color);
+        }
+        let layout = TextHit::Rtl(rtl.layout());
+        let element = self.selectable(rtl.into_any_element(), text, layout.clone(), remap);
+        self.with_link_menu(element, layout, text.id, text.links.clone())
     }
 
     /// The inline runs, by the tokens Obsidian's reading view paints them
@@ -5143,11 +5234,12 @@ impl<'a> Renderer<'a> {
         // An inline `style`'s colour and background (or `<font color>`):
         // after the tags' own looks, as an author's style attribute wins
         // over the stylesheet, and before a link's colour, since in
-        // Obsidian `a { color }` is the anchor's own rule.
-        if let Some(c) = s.color {
+        // Obsidian `a { color }` is the anchor's own rule. A `var(--…)` is
+        // read from this theme, so it is the light or dark one's as drawn.
+        if let Some(c) = s.color.and_then(|c| c.resolve(&t.vars)) {
             h.color = Some(rgba_hsla(c));
         }
-        if let Some(c) = s.background {
+        if let Some(c) = s.background.and_then(|c| c.resolve(&t.vars)) {
             h.background_color = Some(rgba_hsla(c));
         }
         if s.math {
@@ -5214,7 +5306,7 @@ pub(crate) fn uppercased(text: &RichText) -> RichText {
 /// the right button's mouse up.
 struct LinkMenu {
     child: AnyElement,
-    layout: TextLayout,
+    layout: TextHit,
     text_id: usize,
     links: Vec<(Range<usize>, LinkTarget)>,
     on_menu: Option<MenuHandler>,
@@ -5281,7 +5373,7 @@ impl Element for LinkMenu {
                     return;
                 }
                 let over = (event.pressed_button.is_none() && hitbox.is_hovered(window))
-                    .then(|| layout.index_for_position(event.position).ok())
+                    .then(|| layout.glyph_at(event.position))
                     .flatten()
                     .and_then(|at| links.iter().position(|(range, _)| range.contains(&at)));
                 let now = host.current.get();
@@ -5324,7 +5416,7 @@ impl Element for LinkMenu {
             // `index_for_position` is an `Err` for a point past the end of a
             // row, so a click in the empty space beside the text raises
             // nothing, like a click on text that is not a link.
-            let Ok(at) = layout.index_for_position(event.position) else {
+            let Some(at) = layout.glyph_at(event.position) else {
                 return;
             };
             let Some((_, target)) = links.iter().find(|(range, _)| range.contains(&at)) else {

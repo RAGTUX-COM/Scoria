@@ -626,6 +626,7 @@ fn export_block(block: &RBlock, theme: &Theme, palette: &ex::Palette, out: &mut 
             fold,
         } => out.push(ex::Block::Callout {
             color: color(theme.callout_color(kind)),
+            icon: callout_icon_svg(kind),
             title: inlines(title, theme, palette),
             // A folded callout prints folded, as the reading view shows it.
             children: if *fold == Some(false) {
@@ -742,6 +743,15 @@ fn export_block(block: &RBlock, theme: &Theme, palette: &ex::Palette, out: &mut 
     }
 }
 
+/// The Lucide drawing the reading view puts in a callout's title row
+/// (see [`crate::assets::callout_icon`]), as the SVG the export draws.
+fn callout_icon_svg(kind: &str) -> Option<String> {
+    use gpui::AssetSource;
+    let path = format!("icons/{}.svg", crate::assets::callout_icon(kind));
+    let bytes = crate::assets::Assets.load(&path).ok()??;
+    String::from_utf8(bytes.into_owned()).ok()
+}
+
 fn muted_line(text: &str, palette: &ex::Palette) -> ex::Block {
     ex::Block::Paragraph(vec![ex::Inline::styled(
         text,
@@ -759,6 +769,30 @@ mod tests {
     #[test]
     fn export_pdf_is_runnable() {
         assert!(RUNNABLE.contains(&"workspace:export-pdf"));
+    }
+
+    #[test]
+    fn a_callout_carries_the_icon_the_reading_view_draws() {
+        let theme = Theme::dark();
+        let palette = export_palette(&theme);
+        for kind in ["note", "warning", "todo", "quote"] {
+            let block = RBlock::Callout {
+                kind,
+                title: RichText::default(),
+                children: Vec::new(),
+                fold: None,
+            };
+            let mut out = Vec::new();
+            export_block(&block, &theme, &palette, &mut out);
+            let ex::Block::Callout { icon, .. } = &out[0] else {
+                panic!("{out:?}");
+            };
+            let want = format!("icons/{}.svg", crate::assets::callout_icon(kind));
+            let bytes = gpui::AssetSource::load(&crate::assets::Assets, &want)
+                .unwrap()
+                .unwrap();
+            assert_eq!(icon.as_deref().map(str::as_bytes), Some(&*bytes), "{kind}");
+        }
     }
 
     #[test]

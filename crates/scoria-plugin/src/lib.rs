@@ -253,6 +253,10 @@ pub enum Event {
     Resolve(String),
     #[component(name = "resolved")]
     Resolved,
+    /// Not one a manifest lists: the host's word to a handler that events
+    /// it was owed were lost, and that it should look at the vault again.
+    #[component(name = "rescan")]
+    Rescan,
 }
 
 impl Event {
@@ -267,6 +271,7 @@ impl Event {
             Event::Deleted(_) => "deleted",
             Event::Resolve(_) => "resolve",
             Event::Resolved => "resolved",
+            Event::Rescan => "rescan",
         }
     }
     /// The file it is about, a renamed one under its new path; `resolved`
@@ -280,7 +285,7 @@ impl Event {
             | Event::Deleted(p)
             | Event::Resolve(p) => Some(p),
             Event::Rename(renamed) => Some(&renamed.path),
-            Event::Resolved => None,
+            Event::Resolved | Event::Rescan => None,
         }
     }
     /// Which of a file's histories the event belongs to, with the file: an
@@ -292,7 +297,7 @@ impl Event {
             Event::Changed(p) | Event::Deleted(p) => (p, Strand::Record),
             Event::Resolve(p) => (p, Strand::Links),
             Event::Resolved => return Some((String::new(), Strand::Whole)),
-            Event::Rename(_) => return None,
+            Event::Rename(_) | Event::Rescan => return None,
         };
         Some((path.clone(), strand))
     }
@@ -347,6 +352,10 @@ struct Inbox {
     own: HashMap<String, ([u8; 32], Instant)>,
     /// Events dropped because [`MAX_PENDING`] were waiting.
     dropped: usize,
+    /// Events were lost -- dropped, or in a batch whose call did not come
+    /// back -- and the handler has not been told: its next batch starts
+    /// with [`Event::Rescan`].
+    rescan: bool,
     /// Deliveries in a row that ended in a trap or past the time limit.
     strikes: u8,
     /// Set after [`MAX_STRIKES`]: the handler is not called again.
@@ -1172,10 +1181,11 @@ impl Loaded {
             .own
             .retain(|_, (_, at)| now.duration_since(*at) < OWN_WRITE);
         let mut batch = Vec::new();
+        let rescan = std::mem::take(&mut self.inbox.rescan);
         // Whether each file this plugin wrote still holds that, read once.
         let mut still_own: HashMap<String, bool> = HashMap::new();
         let mut echoed = false;
-        while batch.len() < MAX_BATCH {
+        while batch.len() + usize::from(rescan) < MAX_BATCH {
             let Some((number, event)) = self.inbox.queue.pop_front() else {
                 break;
             };
@@ -1209,6 +1219,9 @@ impl Loaded {
         // would otherwise be called by each of its writes.
         if echoed && batch.iter().all(|event| *event == Event::Resolved) {
             batch.clear();
+        }
+        if rescan {
+            batch.insert(0, Event::Rescan);
         }
         for (path, own) in still_own {
             if !own {
@@ -1441,6 +1454,7 @@ impl Runtime {
                 }
                 if p.inbox.queue.len() >= MAX_PENDING {
                     p.inbox.dropped += 1;
+                    p.inbox.rescan = true;
                     continue;
                 }
                 p.inbox.queued += 1;
@@ -1457,7 +1471,7 @@ impl Runtime {
     pub fn pending_events(&self) -> Vec<String> {
         self.plugins
             .iter()
-            .filter(|(_, p)| !p.inbox.queue.is_empty() || p.inbox.dropped > 0)
+            .filter(|(_, p)| !p.inbox.queue.is_empty() || p.inbox.dropped > 0 || p.inbox.rescan)
             .map(|(id, _)| id.clone())
             .collect()
     }
@@ -1470,7 +1484,8 @@ impl Runtime {
     ///
     /// A handler that traps or runs past its limit loses that batch -- it
     /// is not tried again -- and the plugin is started anew, as after a
-    /// command; after [`MAX_STRIKES`] such deliveries in a row the plugin
+    /// command, with [`Event::Rescan`] the first thing its handler is told
+    /// next; after [`MAX_STRIKES`] such deliveries in a row the plugin
     /// hears no more events.
     pub fn deliver_events(&mut self, plugin: &str, context: RunContext) -> Option<Delivery> {
         let p = self.plugins.get_mut(plugin)?;
@@ -1526,6 +1541,7 @@ impl Runtime {
             Err(error) => {
                 p.restart();
                 p.inbox.strikes += 1;
+                p.inbox.rescan = true;
                 let mut message = match error.downcast_ref::<wasmtime::Trap>() {
                     Some(wasmtime::Trap::Interrupt) => {
                         "the event handler ran past its time limit".to_string()

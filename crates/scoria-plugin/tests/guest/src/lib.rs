@@ -201,6 +201,7 @@ mod events {
             Event::Deleted(p) => format!("deleted {p}"),
             Event::Resolve(p) => format!("resolve {p}"),
             Event::Resolved => "resolved".to_string(),
+            Event::Rescan => "rescan".to_string(),
         }
     }
 

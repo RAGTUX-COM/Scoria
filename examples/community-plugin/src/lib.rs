@@ -202,7 +202,11 @@ impl events::Guest for Example {
         data.save()?;
         // Say so when a file came or went while the plugin watched, not when
         // it only caught up.
-        let watched = batch.iter().any(|e| !matches!(e, Event::Resolved));
+        // (`rescan` is the host saying events were lost; the count above is
+        // made from the vault each time, so there is nothing to make again.)
+        let watched = batch
+            .iter()
+            .any(|e| !matches!(e, Event::Resolved | Event::Rescan));
         if let (Some(before), true) = (before, watched) {
             workspace::notice(&format!("{notes} notes in the vault (was {before})"));
         }

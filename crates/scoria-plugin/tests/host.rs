@@ -869,7 +869,8 @@ fn the_last_event_waiting_about_a_file_is_what_last_happened_to_it() {
         errors.extend(outcome.errors);
         calls += 1;
     }
-    assert_eq!(calls, 64);
+    // The 65,536 that waited, and before them the word that some were lost.
+    assert_eq!(calls, 65);
     assert_eq!(
         errors,
         ["7232 events were dropped: 65536 were already waiting"]
@@ -886,11 +887,61 @@ fn more_events_than_may_wait_are_dropped_and_said_so() {
         outcome.errors,
         ["4464 events were dropped: 65536 were already waiting"]
     );
-    // Said once.
-    assert!(delivered(&mut runtime, vault_only(&dir))
-        .1
-        .errors
-        .is_empty());
+    // The handler is told too, before anything else: what it keeps from
+    // events is short of some.
+    assert_eq!(
+        outcome.notices,
+        ["events: 1024 from rescan to create N1022.md"]
+    );
+    // Said once, to both.
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert!(outcome.errors.is_empty());
+    assert_eq!(
+        outcome.notices,
+        ["events: 1024 from create N1023.md to create N2046.md"]
+    );
+}
+
+/// `rescan` is the host's, not the vault's: a handler is given it whatever
+/// its manifest lists and whichever grant it reads by, alone if nothing else
+/// waits, and a manifest cannot ask for it.
+#[test]
+fn a_handler_is_told_to_look_again_after_events_were_lost() {
+    let scoria = r#"{"apiVersion":1,"readActiveNote":true,"events":["modify"]}"#;
+    let (dir, mut runtime) = loaded(scoria);
+    let active = |dir: &tempfile::TempDir| RunContext {
+        active: Some("Crash.md".to_string()),
+        ..vault_only(dir)
+    };
+    runtime.queue_events([modify("Crash.md")]);
+    let error = undelivered(&mut runtime, active(&dir));
+    assert!(error.contains("the plugin stopped"), "{error}");
+    assert_eq!(runtime.pending_events(), [ID]);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 1);
+    assert_eq!(outcome.notices, ["events: rescan"]);
+    assert!(runtime.pending_events().is_empty());
+    // A handler that fails with an error of its own lost nothing: it was
+    // given the batch and answered.
+    runtime.queue_events([modify("Fail.md")]);
+    let failing = RunContext {
+        active: Some("Fail.md".to_string()),
+        ..vault_only(&dir)
+    };
+    undelivered(&mut runtime, failing);
+    assert!(runtime.pending_events().is_empty());
+    let (_dir, vault) = vault_with(
+        ID,
+        &manifest(
+            ID,
+            r#"{"apiVersion":1,"readVault":true,"events":["rescan"]}"#,
+        ),
+    );
+    let (_, errors) = Runtime::load(&vault, &[ID.to_string()], |_| false);
+    assert!(
+        errors[0].contains("unknown or repeated event"),
+        "{errors:?}"
+    );
 }
 
 #[test]
@@ -976,11 +1027,13 @@ fn a_handler_that_traps_loses_its_batch_and_the_plugin_goes_on() {
     runtime.queue_events([modify("A.md"), modify("Crash.md")]);
     let error = undelivered(&mut runtime, vault_only(&dir));
     assert!(error.contains("the plugin stopped"), "{error}");
-    // The batch is not tried again, the next one arrives, and commands run.
-    assert!(runtime.pending_events().is_empty());
+    // The batch is not tried again: the handler is told it lost one, the
+    // next one arrives, and commands run.
+    assert_eq!(runtime.pending_events(), [ID]);
     runtime.queue_events([modify("B.md")]);
     let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
-    assert_eq!(outcome.notices, ["events: modify B.md"]);
+    assert_eq!(outcome.notices, ["events: rescan, modify B.md"]);
+    assert!(runtime.pending_events().is_empty());
     assert!(runtime
         .run(&id("count-words"), in_vault(&dir, "one", false))
         .is_ok());
@@ -998,7 +1051,8 @@ fn a_handler_that_never_returns_is_stopped_at_a_commands_limit() {
     );
     assert!(started.elapsed() < Duration::from_secs(5));
     runtime.queue_events([modify("B.md")]);
-    assert_eq!(delivered(&mut runtime, vault_only(&dir)).0, 1);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["events: rescan, modify B.md"]);
 }
 
 #[test]
@@ -1109,9 +1163,12 @@ fn the_hosts_events_are_the_worlds_in_its_order_and_under_its_name() {
         Event::Deleted("A.md".into()),
         Event::Resolve("A.md".into()),
         Event::Resolved,
+        Event::Rescan,
     ];
+    // The ones a manifest may list, and after them the host's own.
     let declared: Vec<&str> = cases.iter().map(Event::name).collect();
-    assert_eq!(declared, scoria_plugin::EVENT_NAMES);
+    let listed = scoria_plugin::EVENT_NAMES;
+    assert_eq!(declared, [listed, &["rescan"]].concat());
     let variant = wit
         .split_once("variant event {")
         .and_then(|(_, rest)| rest.split_once('}'))
@@ -1123,20 +1180,18 @@ fn the_hosts_events_are_the_worlds_in_its_order_and_under_its_name() {
         .filter(|line| !line.is_empty() && !line.starts_with("//"))
         .map(|line| line.split(['(', ',']).next().expect("a case name"))
         .collect();
-    assert_eq!(in_world, scoria_plugin::EVENT_NAMES);
-    // The built guest is of this world: it takes one of each, and the host
-    // looks for the handler under the package's name and version.
+    assert_eq!(in_world, declared);
+    // The built guest is of this world: it takes one of each (`rescan`,
+    // which nothing but the host queues, after a batch lost to a trap),
+    // and the host looks for the handler under the package's name and
+    // version.
     let (dir, mut runtime) = loaded(&listening(r#""readVault":true"#));
+    runtime.queue_events([modify("Crash.md")]);
+    undelivered(&mut runtime, vault_only(&dir));
     runtime.queue_events(cases);
     let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
-    assert_eq!(events, 8);
-    assert_eq!(
-        outcome.notices,
-        [
-            "events: create A.md, modify A.md, delete A.md, rename Old.md -> New.md, \
-          changed A.md, deleted A.md, resolve A.md, resolved"
-        ]
-    );
+    assert_eq!(events, 9);
+    assert_eq!(outcome.notices, ["events: 9 from rescan to resolved"]);
     let export = format!("{name}/events@{version}");
     let (dir, vault) = vault_with(ID, &manifest(ID, &listening(r#""readVault":true"#)));
     std::fs::write(

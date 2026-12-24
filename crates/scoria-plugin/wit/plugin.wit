@@ -104,9 +104,17 @@ interface events {
     resolve(string),
     /// Every pending link has been resolved: the cache is whole.
     resolved,
+    /// Events were lost: more waited than the host keeps, or the handler's
+    /// last call trapped or ran out of time with its batch. Whatever the
+    /// plugin keeps from events is to be made again from `vault` and
+    /// `metadata`. First in its batch; not one a manifest lists, every
+    /// handler is given it.
+    rescan,
   }
-  /// What happened since the last call, oldest first, each event once however
-  /// often it happened. The metadata cache already holds every change named.
+  /// What happened since the last call, oldest first. An event that only
+  /// repeats the one waiting before it about the same file is left out, so
+  /// the last one about a file is what last happened to it. The metadata
+  /// cache already holds every change named.
   /// The host calls as a command's `run` does: `vault`, `metadata`, `data`
   /// and `workspace` answer by the manifest's grants, changes are made when
   /// the handler returns, and an error or a trap changes nothing.

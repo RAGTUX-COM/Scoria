@@ -42,6 +42,13 @@ pub struct Decor {
     /// way Obsidian styles `.cm-line.HyperMD-task-line` of a done item (see
     /// [[Specification#A checked task is struck through and muted]]).
     pub task_done: bool,
+    /// The line is an ATX or setext heading line of this level (1 to 6),
+    /// 0 when it is not one: its box is Obsidian's heading box, see
+    /// [[Specification#A heading line's box]].
+    pub heading: u8,
+    /// The room above a heading line's text in Live Preview, in px: Source
+    /// mode has none.
+    pub heading_pad: u8,
 }
 
 /// An inline formula drawn over its placeholder: `$x$` (or a one-line
@@ -319,6 +326,7 @@ pub fn line_block(spans: &[HighlightSpan]) -> (f32, Decor) {
             // sits on keeps the body size.
             HighlightKind::Heading(h) if !h.underline => {
                 scale = heading_scale(h.level);
+                decor.heading = h.level;
             }
             HighlightKind::QuoteMarker => decor.quote_depth += 1,
             HighlightKind::ThematicBreak => decor.rule = true,
@@ -329,6 +337,15 @@ pub fn line_block(spans: &[HighlightSpan]) -> (f32, Decor) {
     }
     (scale, decor)
 }
+
+/// A heading line's box, as Obsidian's editor draws it at a 16 px body
+/// (`heading-box.mjs`, 2026-12-18): the line's height in Source mode for
+/// levels 1 to 6, which Live Preview adds [`HEADING_PAD`] above. The text
+/// sits at the top of the box, so the pad is room above it.
+pub const HEADING_BOX: [f32; 6] = [33.06, 30.07, 28.07, 26.61, 25.82, 24.0];
+
+/// Live Preview's `padding-top` on a heading line, in px, whatever the level.
+pub const HEADING_PAD: u8 = 16;
 
 /// Whether a selection or cursor at `touch` (line-relative) reveals the
 /// construct at `range`: it does when the two meet, ends included.
@@ -847,6 +864,24 @@ mod tests {
         let line = src.lines().nth(at).unwrap_or("");
         let touch: Vec<Range<usize>> = touch.into_iter().collect();
         display_line(line, &lines[at], &touch)
+    }
+
+    #[test]
+    fn a_heading_line_carries_its_level_and_a_bare_marker_is_one() {
+        // Issue #114: Obsidian sizes the line as a heading as soon as the
+        // marker is typed, so the line below moves then and not later.
+        for (src, level) in [("#", 1), ("# a", 1), ("### three", 3), ("###### six", 6)] {
+            let doc = scoria_markdown::parse(src);
+            let lines = highlight_lines(&doc);
+            let (scale, decor) = line_block(&lines[0]);
+            assert_eq!(decor.heading, level, "{src:?}");
+            assert_eq!(scale, heading_scale(level), "{src:?}");
+        }
+        let plain = highlight_lines(&scoria_markdown::parse("plain"));
+        assert_eq!(line_block(&plain[0]).1.heading, 0);
+        // Live Preview's box is Source mode's plus the padding: an h1's
+        // 33.06 and 49.06.
+        assert_eq!(HEADING_BOX[0] + f32::from(HEADING_PAD), 49.06);
     }
 
     #[test]

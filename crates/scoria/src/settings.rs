@@ -7541,7 +7541,7 @@ fn hotkey_from_keystroke_on(stroke: &Keystroke, os: crate::keys::Os) -> Option<H
 }
 
 /// The Settings window's size. Obsidian's modal is `min(90vw, 1100px)`
-/// wide and `80vh` tall; a window of its own opens at that width and a
+/// wide and `min(85vh, 1000px)` tall; a window of its own opens at that width and a
 /// height to match, centered on the screen, and the desktop takes it from
 /// there.
 pub const WINDOW_SIZE: (f32, f32) = (1100., 720.);

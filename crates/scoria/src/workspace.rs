@@ -13029,7 +13029,19 @@ impl Workspace {
                 graph: self.mode == ViewMode::Graph,
             },
             Some(backlinks) if self.current.as_deref() == Some(path.as_str()) => {
-                file_menu::Target::Note { path, backlinks }
+                file_menu::Target::Note {
+                    path,
+                    backlinks,
+                    presentation: self
+                        .state
+                        .as_ref()
+                        .is_some_and(|state| state.core_plugin_enabled("slides")),
+                    mode: match self.mode {
+                        ViewMode::Reading => file_menu::NoteMode::Reading,
+                        ViewMode::Source => file_menu::NoteMode::Source,
+                        _ => file_menu::NoteMode::LivePreview,
+                    },
+                }
             }
             _ => file_menu::Target::View(path),
         };
@@ -18951,19 +18963,31 @@ impl Workspace {
     }
 
     /// Settings as the vault window's modal, `settingsPopoutWindow` off:
-    /// the panel `min(90vw, 1100px)` by `80vh` ([`settings::WINDOW_SIZE`]),
-    /// centered, with the radius and shadow of Obsidian's modals but no
-    /// dimmed backdrop, since `.mod-settings` has no `.modal-bg`. It
+    /// the panel `min(90vw, 1100px)` by `min(85vh, 1000px)` (measured on
+    /// 1.15.1: 1024 by 802 reads 921.6 by 681.7, 1500 by 1000 reads 1100 by
+    /// 850), centered, with the radius and shadow of Obsidian's modals but no
+    /// dimmed backdrop, since `.mod-settings` has no `.modal-bg`. A click
+    /// on the space around the panel closes it, as Obsidian's does. It
     /// occludes the vault behind it, as every modal here does.
-    fn render_settings_modal(&self, theme: &Theme, window: &Window) -> Option<gpui::AnyElement> {
+    fn render_settings_modal(
+        &self,
+        theme: &Theme,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::AnyElement> {
         if self.modal != Modal::Settings {
             return None;
         }
         let viewport = window.viewport_size();
         let width = (f32::from(viewport.width) * 0.9).min(settings::WINDOW_SIZE.0);
-        let height = f32::from(viewport.height) * 0.8;
+        let height = (f32::from(viewport.height) * 0.85).min(1000.);
         Some(
             div()
+                .id("settings-modal-backdrop")
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.close_modal(window, cx);
+                    cx.notify();
+                }))
                 .occlude()
                 .absolute()
                 .inset_0()
@@ -18972,6 +18996,9 @@ impl Workspace {
                 .justify_center()
                 .child(
                     div()
+                        .id("settings-modal-panel")
+                        // A click inside the panel is not one on the backdrop.
+                        .on_click(|_, _, cx| cx.stop_propagation())
                         .w(px(width))
                         .h(px(height))
                         .rounded(px(12.))
@@ -22714,7 +22741,7 @@ impl Render for Workspace {
             .child(status_bar)
             .children(controls)
             .children(overlay)
-            .children(self.render_settings_modal(&theme, window))
+            .children(self.render_settings_modal(&theme, window, cx))
             // One file menu for every view that raises it -- the Backlinks
             // and Outgoing links rows, the editor's text, a link in the
             // reading view -- positioned at the click and drawn over

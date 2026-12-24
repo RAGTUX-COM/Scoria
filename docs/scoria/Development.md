@@ -470,7 +470,7 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Paste and drop | done 2026-11-15: pasted HTML as Markdown, clipboard images and files saved as attachments, files dropped from a file manager, see [[#Paste and drop, 2026-11-15]] and [[Specification#Observed HTML paste and file drops, Obsidian 1.15.0]] |
 | Spellcheck | done 2026-11-15: probed in a headless sway, then `scoria-spell` (spellbook, a bundled `en-US`), squiggles in both editing modes, the corrections and "Add to dictionary" in the editor menu, the custom dictionary page and the languages row, see [[#Spellcheck, 2026-11-15]] and [[Specification#Observed spellcheck, Obsidian 1.15.0 (installer build 1.13.7)]] |
 | Excluded files | done 2026-11-16: `userIgnoreFilters` matched as Obsidian 1.15.1 does and applied to search, the graph, unlinked mentions, the switcher, link autocompletion, the Tags pane and Bases; the Settings row edits it, see [[#Excluded files, 2026-11-16]] and [[Specification#Observed Excluded files, Obsidian 1.15.1]] |
-| Some HTML in notes | 2026-11-15: `<sup>`, `<sub>`, `<small>` and `<big>` at their size and baseline, an inline `style`'s colour, background, weight, slant and line, and a raw table's `colspan`, `rowspan` and `<caption>`, see [[#Some HTML in notes: scripts, inline styles and spanned tables, 2026-11-15]] |
+| Some HTML in notes | 2026-11-15: `<sup>`, `<sub>`, `<small>` and `<big>` at their size and baseline, an inline `style`'s colour, background, weight, slant and line, and a raw table's `colspan`, `rowspan` and `<caption>`, see [[#Some HTML in notes: scripts, inline styles and spanned tables, 2026-11-15]]; 2026-12-24: `<samp>` and `<tt>` monospace, `<var>` italic, `<kbd>` and HTML `<code>` at the code size, and `var(--…)` colours read from the theme, see [[#Some HTML in notes: samp, tt, var, the code size and var() colours, 2026-12-24]] |
 | Settings rows and small gaps | done 2026-11-16: Show tab title bar and Always focus new tabs acted on, Ctrl+Enter in an extraction prompt, File recovery's View and Clear, and a file picker for the template rows, see [[#Tab title bar, new-tab focus, extraction Ctrl+Enter, File recovery's buttons and the template picker, 2026-11-16]] and [[Specification#Observed tab title bar, new-tab focus, extraction Ctrl+Enter, File recovery's buttons and the file picker, Obsidian 1.15.0]] |
 | Bases cell ranges and the Search result menu | done 2026-11-16: ranges by Shift and Ctrl+A, copied as tab-separated text, pasted over and emptied; a file row's and a match line's right-click menus, see [[#Bases cell selection and the Search result menu, 2026-11-16]], [[Specification#Observed Bases cell selection, Obsidian 1.15.1]] and [[Specification#Observed Search result menus, Obsidian 1.15.1]] |
 | Bases cell undo | done 2026-11-16: Ctrl+Z and Ctrl+Shift+Z over a paste, a Delete, a typed cell and a checkbox, one step per action, the selection put back, an open note's history taking the writes; see [[#Bases cell undo, 2026-11-16]] and [[Specification#Observed Bases cell undo, Obsidian 1.15.1]] |
@@ -483,79 +483,66 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Link with tab | done 2026-11-22: **Link with tab...** and **Unlink tab** after Pin on every tab menu, the pick of the tab to link with (the target group washed in the accent, a press of any button links, the source or outside ends it), the link icon in the tab header, and linked tabs following each other's files both ways on the leaves' `group`, as Obsidian 1.15.1 does; Pin pins the whole link and a restored link settles on its last tab, see [[#Link with tab, 2026-11-22]] and [[Specification#Observed Link with tab, Obsidian 1.15.1]] |
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
 
-### The index's locks, 2026-12-24
+### The round-trip harness over every vault here, 2026-12-24
 
-The window stopped answering, for good, during a burst of files changed outside the app with
-a note open, on a machine under load. It was found while a hang on the plugin events branch
-(#143) was hunted, and it is not the plugins': it was caught with no plugin enabled, the
-functions involved are as they are on `main`, and 0.8.2 has it. `eu-stack` on a stuck build of
-that branch showed three threads that were not idle:
+GitHub issue #4 asks for the Writer harness over more real vaults. It ran, release build, over
+a throwaway copy of each in a temporary folder (the folders themselves were only read), on
+every vault on this machine:
 
-- a background worker in `VaultState::absorb` (from `apply`, from `files_changed`), inside
-  `RwLock::write` of the texts: it holds the cache for writing, taken on the line before;
-- a background worker in `mention_sections` (from `compute_mentions`, the open note's unlinked
-  mentions, started again after each batch of changes), inside `RwLock::read` of the cache: it
-  holds the texts for reading, taken on the line before;
-- the main thread in `VaultState::texts`, from `search::describe`, from `Workspace::describe`,
-  from the control socket's `state`.
+| Vault | Notes | Canvases | Bases | `.obsidian` files | Result |
+| --- | --- | --- | --- | --- | --- |
+| `docs/scoria-demo` | 28 | 1 | 2 | 4 | 25 passed |
+| `docs/scoria` | 12 | 0 | 0 | 5 | 25 passed, 36 s |
+| the corpus vault | 1009 | 0 | 0 | 4 | 25 passed |
+| a private vault | 60 | 3 | 2 | 17 | 25 passed |
+| its newest gate snapshot | 60 | 3 | 2 | 16 | 25 passed |
+| a private vault | 120 | 3 | 2 | 1 (`workspace.json`) | 25 passed |
+| a private vault | 3756 | 60 | 35 | 1 (empty) | 8 failed, then 1 |
 
-The two workers each hold what the other wants. The main thread is stuck too because the
-standard library's `RwLock` keeps a new reader behind a writer that is waiting, so its read of
-the texts queues behind `absorb`, and every later read of the index from the window does the
-same. The two acquisitions are a line apart in both functions, which is why it takes a machine
-where a thread is taken off the CPU between two lines. The same rule opens a wider door, which
-the test goes through: the window holds the cache while it draws, `absorb` queues behind it, the
-mentions take the texts and then wait behind `absorb` for the cache, the window lets go, and
-`absorb` has the cache and waits for the texts forever. Putting every reader in one order was
-not the fix: the vault, the cache and the texts are read two and three at a time in a dozen
-orders (the graph's build, the switcher, `rename`, `rename_preview`, the search, the bases'
-rows, the Note composer), and the next reader written would be the next hang.
+The two larger private folders hold far more than notes, so their copies took only what the
+harness reads: `.md`, `.canvas`, `.base` and the top of `.obsidian`. The 60-note vault is the
+first to bring a `command-palette.json`, and it round-trips. The 3756-note one is mostly files
+no person wrote as notes (READMEs, generated test inputs, this repository's own fixtures among
+them), which is what made it worth running: it has the shapes a curated vault does not.
 
-The fix is in the locks, two rules that make every order safe (`IndexLock` and
-`VaultState::index_mut` in `workspace.rs`). The three are `parking_lot` locks read with
-`read_recursive`, which never waits behind a writer that is itself still waiting. And the one
-writer that takes two of them, the cache and the texts together, never holds one while it
-waits for the other: it tries the second, and if that is busy gives the first back and waits
-for the busy one instead. So a reader is only ever stopped by a writer that has everything it
-needs, and a writer waits holding nothing. The file list's writers (`apply`, `create_note`,
-`duplicate`, `rename`, `trash`, `add_attachment`) take it alone and let it go before the cache
-and texts are taken. The standard library's poisoning was already ignored on every one of
-these (`unwrap_or_else(|e| e.into_inner())`), so `parking_lot` having none changes nothing.
-The guards stay in the app crate: no `no gpui` crate sees `parking_lot`, and the dependency
-was in `Cargo.lock` already, through gpui.
+**One real byte loss.** A lone `\r` right before a CRLF ending, in a file whose endings are
+mostly LF (`line\r\r\n`), lost its `\r` on the first save after an edit: `FileText::parse` takes
+the ending's `\r` and leaves the line's, so the text holds `line\r\n`, and an LF join wrote
+exactly that, which reads back as the ending. `FileText::join` now writes such a line with its
+CRLF (`line\r\r\n`), the only spelling that keeps the line's `\r`; every other line still takes
+the dominant ending. Held by `a_lone_carriage_return_survives_an_edited_save` and two fixture
+notes, `Lone cr.md` and `Cr before crlf.md`. A lone `\r` stays a character of its line in
+Scoria, where CodeMirror's default splitting would make it a line break; the bytes are what the
+gate holds, and they are kept either way.
 
-What a writer pays is waiting for as long as reads overlap with no gap. The window's reads are
-a few lines each. The long ones are background tasks: a search holds the cache and the texts
-for the whole of `run_search`, the mentions hold both for the whole of `mention_sections`, the
-graph's build holds all three. On the 20k-note vault `scoria-bench generate` writes, a release
-build on the 128-core machine with no load of its own, `run_search` took 74 ms for `the` (18,063
-results) and 9 ms for a word that is nowhere, and `mention_sections` for one note took 2.0 s:
-it runs the open note's names over every text. Most of these are started by a change being
-taken in (`after_changes` reruns the search and `refresh_panes` the mentions), so they cannot
-start while `absorb` waits. The ones that can are started by the user, or by a client of the
-control socket: opening a note (`show_file`), the backlinks' context toggle and a typed query.
-None of them is cancelled when a newer one replaces it, only its result is dropped, so opening
-a note more often than every 2 s keeps the mentions' reads overlapping, and a change waits
-until that stops and the last scan ends: unbounded in principle, in practice the length of a
-run of clicks plus one scan, longer under load. Nothing in the app does that by itself. If it
-ever matters, the cheap fix is for a superseded scan to stop (its generation checked inside the
-loop over the texts); the thorough one is for long readers to take a snapshot (an
-`Arc` of the texts' map, swapped by the writer) and hold no lock while they scan.
+**One write that could never happen.** A zero-byte config file (that vault's
+`core-plugins.json`) was invalid JSON to `Vault::read_config`, so it read as defaults, and
+`write_config` refused it as unparseable, so no Core plugins toggle could ever be saved to that
+vault. An empty file holds nothing a write could lose: it reads as missing now and takes a
+write as a new file would, a lone byte order mark kept
+(`an_empty_config_file_reads_as_missing_and_takes_a_write`). The harness reports such a file
+instead of failing on it, as it already did for an empty canvas or base.
 
-`a_change_taken_in_between_two_readers_stops_neither` holds it: a reader holds one lock, a
-change arrives and waits, readers in the mentions', the graph's and the switcher's orders start
-behind it, the first reader lets go, and all of them and the change must come back; once for
-each of the three locks held first. With the test alone on `main` it stops at the first ("a
-reader never came back (cache held)", after its 20 s); with the fix it passes in under a second.
+**Three of the harness's own readings**, which looked like writer failures:
 
-Driven on debug builds of both, in a private headless sway: a scratch vault of 502 notes with
-`Loop.md` open, `state` asked over the control socket every 50 ms, and bursts of 3,000 notes
-written into a new folder (each naming `Loop`), the folder removed once the window answered
-again, under `stress-ng --cpu 500` on all 128 cores. `main` stopped in its fourth burst: `state`
-went unanswered for 90 s, the load average at 512, and the window never came back. The fixed
-build went through twenty bursts. Its slowest `state` took 7.6 s, and the load average reached
-873 because another session's load was on the machine too. No stacks were taken of the stuck
-`main` run. Its symptom matches the description above, and the test shows the cause.
+- *The buffer holds no `\r` at all.* Wrong for a lone one, which is the line's. It now holds
+  that exactly the endings' `\r`s are gone.
+- *Every cursor typed, counted by the word.* A cursor inside the note's own `mult|iple` splits
+  one "multi" as it types another, so the count came up one short with every cursor having
+  typed. The expected text is built instead (`Inside a word.md` holds the case).
+- *A canvas rewrite may only move keys.* Reading a file also moves its groups to the front of
+  `nodes` (Obsidian's order, `scoria-formats::canvas`), so a canvas written with a group after
+  other nodes, by a plugin, a script, or the API before the file was read, failed. That one
+  reordering is allowed now, and `api.out.canvas` joins the fixtures to hold it.
+
+**Left as it is:** the one failure still standing is `scoria-formats/tests/base/broken-filter.in.base`,
+a probe *input* the 3756-note walk picked up from this repository. It quotes a scalar
+(`'status !!! "done"'`) that Obsidian writes plain, which is what its `.out.base` records and
+what the writer writes; `in_obsidians_base_form` cannot see an unneeded quote, and teaching it
+would mean the harness judging plainness with the writer's own rule.
+
+Still not covered by any vault here: BOM and CRLF notes a person made (the 60-note vault has
+neither), and a vault with files missing where links point beyond the fixture's.
 
 ### Window zoom with a popout open, 2026-12-12
 
@@ -1229,6 +1216,80 @@ nothing.
 **Traps.** A fresh `USER_DATA_DIR` updated itself between two runs of the same morning (1.15.0,
 then 1.15.1): read `document.title` every run. The view's `undoStack` holds `TFile`s, whose
 `vault` and `parent` are circular, so a dump of it needs a replacer that stops at depth.
+
+### The index's locks, 2026-12-24
+
+The window stopped answering, for good, during a burst of files changed outside the app with
+a note open, on a machine under load. It was found while a hang on the plugin events branch
+(#143) was hunted, and it is not the plugins': it was caught with no plugin enabled, the
+functions involved are as they are on `main`, and 0.8.2 has it. `eu-stack` on a stuck build of
+that branch showed three threads that were not idle:
+
+- a background worker in `VaultState::absorb` (from `apply`, from `files_changed`), inside
+  `RwLock::write` of the texts: it holds the cache for writing, taken on the line before;
+- a background worker in `mention_sections` (from `compute_mentions`, the open note's unlinked
+  mentions, started again after each batch of changes), inside `RwLock::read` of the cache: it
+  holds the texts for reading, taken on the line before;
+- the main thread in `VaultState::texts`, from `search::describe`, from `Workspace::describe`,
+  from the control socket's `state`.
+
+The two workers each hold what the other wants. The main thread is stuck too because the
+standard library's `RwLock` keeps a new reader behind a writer that is waiting, so its read of
+the texts queues behind `absorb`, and every later read of the index from the window does the
+same. The two acquisitions are a line apart in both functions, which is why it takes a machine
+where a thread is taken off the CPU between two lines. The same rule opens a wider door, which
+the test goes through: the window holds the cache while it draws, `absorb` queues behind it, the
+mentions take the texts and then wait behind `absorb` for the cache, the window lets go, and
+`absorb` has the cache and waits for the texts forever. Putting every reader in one order was
+not the fix: the vault, the cache and the texts are read two and three at a time in a dozen
+orders (the graph's build, the switcher, `rename`, `rename_preview`, the search, the bases'
+rows, the Note composer), and the next reader written would be the next hang.
+
+The fix is in the locks, two rules that make every order safe (`IndexLock` and
+`VaultState::index_mut` in `workspace.rs`). The three are `parking_lot` locks read with
+`read_recursive`, which never waits behind a writer that is itself still waiting. And the one
+writer that takes two of them, the cache and the texts together, never holds one while it
+waits for the other: it tries the second, and if that is busy gives the first back and waits
+for the busy one instead. So a reader is only ever stopped by a writer that has everything it
+needs, and a writer waits holding nothing. The file list's writers (`apply`, `create_note`,
+`duplicate`, `rename`, `trash`, `add_attachment`) take it alone and let it go before the cache
+and texts are taken. The standard library's poisoning was already ignored on every one of
+these (`unwrap_or_else(|e| e.into_inner())`), so `parking_lot` having none changes nothing.
+The guards stay in the app crate: no `no gpui` crate sees `parking_lot`, and the dependency
+was in `Cargo.lock` already, through gpui.
+
+What a writer pays is waiting for as long as reads overlap with no gap. The window's reads are
+a few lines each. The long ones are background tasks: a search holds the cache and the texts
+for the whole of `run_search`, the mentions hold both for the whole of `mention_sections`, the
+graph's build holds all three. On the 20k-note vault `scoria-bench generate` writes, a release
+build on the 128-core machine with no load of its own, `run_search` took 74 ms for `the` (18,063
+results) and 9 ms for a word that is nowhere, and `mention_sections` for one note took 2.0 s:
+it runs the open note's names over every text. Most of these are started by a change being
+taken in (`after_changes` reruns the search and `refresh_panes` the mentions), so they cannot
+start while `absorb` waits. The ones that can are started by the user, or by a client of the
+control socket: opening a note (`show_file`), the backlinks' context toggle and a typed query.
+None of them is cancelled when a newer one replaces it, only its result is dropped, so opening
+a note more often than every 2 s keeps the mentions' reads overlapping, and a change waits
+until that stops and the last scan ends: unbounded in principle, in practice the length of a
+run of clicks plus one scan, longer under load. Nothing in the app does that by itself. If it
+ever matters, the cheap fix is for a superseded scan to stop (its generation checked inside the
+loop over the texts); the thorough one is for long readers to take a snapshot (an
+`Arc` of the texts' map, swapped by the writer) and hold no lock while they scan.
+
+`a_change_taken_in_between_two_readers_stops_neither` holds it: a reader holds one lock, a
+change arrives and waits, readers in the mentions', the graph's and the switcher's orders start
+behind it, the first reader lets go, and all of them and the change must come back; once for
+each of the three locks held first. With the test alone on `main` it stops at the first ("a
+reader never came back (cache held)", after its 20 s); with the fix it passes in under a second.
+
+Driven on debug builds of both, in a private headless sway: a scratch vault of 502 notes with
+`Loop.md` open, `state` asked over the control socket every 50 ms, and bursts of 3,000 notes
+written into a new folder (each naming `Loop`), the folder removed once the window answered
+again, under `stress-ng --cpu 500` on all 128 cores. `main` stopped in its fourth burst: `state`
+went unanswered for 90 s, the load average at 512, and the window never came back. The fixed
+build went through twenty bursts. Its slowest `state` took 7.6 s, and the load average reached
+873 because another session's load was on the machine too. No stacks were taken of the stuck
+`main` run. Its symptom matches the description above, and the test shows the cause.
 
 ### The font size kept, and the backlinks block's sort and filter, 2026-11-16
 
@@ -1911,6 +1972,74 @@ its scripted runs at body size (`RtlText` has no placeholders), and Live Preview
 (12.8 px, raised 5.5 px) is still drawn at body size. Obsidian's cells have a minimum width (a
 one-letter column is 54.9 px) that neither Scoria's Markdown nor raw tables apply; that is an
 older gap, noted here because the probe measured it.
+
+### Some HTML in notes: samp, tt, var, the code size and var() colours, 2026-12-24
+
+Three of the gaps the section above left: `<samp>`, `<tt>` and `<var>` passed through as plain
+text, `<kbd>` and an HTML `<code>` were drawn at the text's size, and a `var(--…)` colour in a
+`style` was dropped, because `css_color` refused any `var(` and resolved against an empty table.
+Probed first, see [[Specification#The 2026-12-24 pass: the monospace tags, the code size and var() colours]].
+
+**The probe.** Most of it was on record already: the 2026-11-15 run's JSON has every computed
+style of the five tags, and two of the Specification's rows had read it wrong. `<var>` is
+italic there, not unstyled, and the reading view's `<code>` has a border of width 0, not
+`1px`; both rows are corrected. What was not recorded, `tools/obsidian-probe/html-samp-var.mjs`
+asked Obsidian 1.15.1 by `getComputedStyle` in a private headless sway (its own
+`XDG_RUNTIME_DIR`, `USER_DATA_DIR` and `TMPDIR` under one folder in `/run/user`,
+`CDP_PORT=9417`, `DISPLAY` unset): the code size is `.875em` and so relative (20.468 px in an H2,
+11.667 px in a `<sup>`); `<samp>` is the generic `monospace` at the parent's size; Live
+Preview's widget `<code>` is that too, at any size; and a `var()` colour takes its fallback,
+is case-sensitive in its name, works inside `rgba()`, and moves with a theme switch while the
+note stays open. `<font color="var(…)">` is HTML's legacy colour and comes out a garbled purple.
+
+**What was built.**
+- `reading::model`: `<samp>` and `<tt>` set a new `mono` flag, `<var>` sets `italic`, and
+  `<code>` sets `html_code` beside `code`. `InlineStyle::script()` sets `<kbd>` and
+  `html_code` at seven eighths of the size around them, compounding with `<sup>`, `<sub>`,
+  `<small>` and `<big>`, so they go through the same placeholders and overlay as a
+  superscript; Markdown's backticks do not. `InlineStyle::monospace()` is the one test of the
+  family. `html_inline_widget` turns an HTML `<code>` into `mono` for Live Preview, which is
+  what Obsidian draws there.
+- The colour of a run is a `CssColor`: a literal, or the declaration's value, interned so the
+  style stays `Copy`, for anything naming a custom property. `CssColor::resolve` reads it
+  against a table when the run is painted. A value keeps its case for this (`--Mine` is not
+  `--mine`); `<font color>` takes literals only.
+- Theme plumbing: `Theme::vars` is the mode's whole winning custom-property table, Obsidian's
+  defaults with the theme, the snippets and the accent over them, built once with the tokens
+  (`themed`). The reading view's `highlight` and Live Preview's `style_html_run` resolve
+  against it, so a reload of the theme or a light/dark switch repaints the colour without a
+  reparse. The resolver's colour functions now spread a `var()` that stands for several
+  channels (`rgba(var(--mono-rgb-100), 0.5)`), which a theme's own sheet relies on too.
+- Live Preview needed three small pass-throughs in `editor.rs`: the palette carries the
+  table, a `mono` run takes the monospace family, and the placeholder of a scripted run is
+  measured in it.
+
+**Checked.** `cargo test --workspace`, with model tests for each tag (`samp`, `tt`, `var`, a
+style over them), the code size over 16 px, 15 px and inside a `<sup>`, Live Preview's
+`<code>`, and a `var()` colour in both base themes, a snippet's mixed-case property, a
+fallback, a missing one, `rgba(var(…))` and `<font color>`; and a value-grammar test for the
+spread channels. Then a debug build in a private headless sway over the control socket, with
+grim, on a scratch vault with a snippet: in both views `<samp>` and `<tt>` monospace (in an H2
+and inside `<b>` too), `<var>` italic and its `style` upright, `<kbd>` and the reading view's
+`<code>` smaller in their box, Live Preview's `<code>` plain monospace, and the `var()`
+colours (accent, fallback, the snippet's property, a background) moving to the light values
+on `theme:toggle-light-dark` with the note open.
+
+**Traps.** The session scratchpad is shared by every agent of the session, and a log named
+`clippy.log` in its root is anyone's; keep a run's files in a folder of its own. At a
+heading's size DejaVu Sans Mono Bold and Inter Bold are hard to tell apart on `hs`: a longer
+run (`hshshs`) beside the same letters in the text font settles it. And a fresh Obsidian data
+folder can update itself mid-probe; this run read 1.15.1 from the window title at its start
+and never relaunched, but the next one should put `"updateDisabled": true` in that folder's
+`obsidian.json` first.
+
+**Left.** `<samp>` and `<tt>` take the vault's monospace font, where Obsidian's is the
+platform's generic `monospace` even with a code font set. The box of `<kbd>` and `<code>` has
+no padding or radius (an older gap) and Markdown's inline code is still the text's size,
+though Obsidian sets it at 14 px too. `defaults.rs` holds only the registry's closure, so
+`var(--mono-rgb-100)` and other Obsidian properties outside it resolve only when a theme
+declares them. `<font color>` with a value that is not a colour is ignored rather than read
+as HTML's legacy colour. Export to PDF draws `<samp>` and `<tt>` in the text font.
 
 ### Canvas embeds, the audio player and video, 2026-11-15
 

@@ -682,12 +682,70 @@ pub struct VaultState {
 /// the vault state every reading model is built from (on any thread).
 #[cfg(feature = "plugins")]
 #[derive(Clone, Default)]
-pub struct SharedPlugins(Arc<std::sync::Mutex<scoria_plugin::Runtime>>);
+pub struct SharedPlugins(Arc<LoadedPlugins>);
+
+/// The runtime, and how many have stood in its place: a number that changes
+/// only with the lock held, so a thread holding the lock knows which
+/// runtime it has.
+#[cfg(feature = "plugins")]
+#[derive(Default)]
+struct LoadedPlugins {
+    runtime: std::sync::Mutex<scoria_plugin::Runtime>,
+    generation: std::sync::atomic::AtomicU64,
+}
 
 #[cfg(feature = "plugins")]
 impl SharedPlugins {
     fn lock(&self) -> std::sync::MutexGuard<'_, scoria_plugin::Runtime> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner())
+        self.0.runtime.lock().unwrap_or_else(|e| e.into_inner())
+    }
+    /// Which runtime is loaded: another number after each [`Self::replace`].
+    fn generation(&self) -> u64 {
+        self.0.generation.load(std::sync::atomic::Ordering::SeqCst)
+    }
+    /// Puts `runtime` in place of the one loaded -- another vault's, the
+    /// plugins loaded again, or none -- once no call into the old one is
+    /// under way.
+    fn replace(&self, runtime: scoria_plugin::Runtime) {
+        let mut loaded = self.lock();
+        *loaded = runtime;
+        self.0
+            .generation
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+    /// One round of events for the runtime that was loaded as `generation`:
+    /// `waiting` is queued, each plugin with events has its handler called
+    /// once, and what the handlers did comes back with whether events still
+    /// wait. The runtime is locked for one handler at a time, so a command
+    /// or a check waits for one at most.
+    ///
+    /// `None` as soon as another runtime is found in its place, which is
+    /// looked for each time the lock is taken and before anything else is
+    /// done with it. The events and `context` -- the open notes, the vault
+    /// -- are the old runtime's: the plugins loaded since, or another
+    /// vault's, are not told of them, and no handler is called to write to
+    /// a file on their account.
+    fn deliver(
+        &self,
+        generation: u64,
+        waiting: Vec<scoria_plugin::Event>,
+        context: &scoria_plugin::RunContext,
+    ) -> Option<(Vec<scoria_plugin::Delivery>, bool)> {
+        let loaded = || {
+            let runtime = self.lock();
+            (self.generation() == generation).then_some(runtime)
+        };
+        let ids = {
+            let mut runtime = loaded()?;
+            runtime.queue_events(waiting);
+            runtime.pending_events()
+        };
+        let mut deliveries = Vec::new();
+        for id in ids {
+            deliveries.extend(loaded()?.deliver_events(&id, context.clone()));
+        }
+        let more = !loaded()?.pending_events().is_empty();
+        Some((deliveries, more))
     }
     /// What the check of the plugin command `id` answers with `active` the
     /// active note; `None` when no plugin has that command. It waits for a
@@ -792,9 +850,6 @@ struct PluginEvents {
     delivering: bool,
     /// The runtime still holds events the last delivery left for the next.
     more: bool,
-    /// Counts the runtimes loaded, so a delivery that comes back to another
-    /// vault or another set of plugins is dropped.
-    generation: u64,
 }
 
 impl Changes {
@@ -5326,11 +5381,9 @@ impl Workspace {
         self.state = None;
         #[cfg(feature = "plugins")]
         {
-            *self.native_plugins.lock() = scoria_plugin::Runtime::default();
-            self.plugin_events = PluginEvents {
-                generation: self.plugin_events.generation + 1,
-                ..PluginEvents::default()
-            };
+            self.native_plugins
+                .replace(scoria_plugin::Runtime::default());
+            self.plugin_events = PluginEvents::default();
         }
         self.embed_views.set_state(None);
         self.embed_subscriptions.clear();
@@ -5485,11 +5538,10 @@ impl Workspace {
         // listens for `resolved` hears it once now: its cue to look the
         // vault over, as Obsidian's fires when its first indexing is done.
         let wanted = runtime.wants_events();
-        *self.native_plugins.lock() = runtime;
+        self.native_plugins.replace(runtime);
         self.plugin_events = PluginEvents {
             wanted,
             waiting: Vec::from_iter(wanted.then_some(scoria_plugin::Event::Resolved)),
-            generation: self.plugin_events.generation + 1,
             ..PluginEvents::default()
         };
         for error in errors {
@@ -5528,7 +5580,7 @@ impl Workspace {
         }
         events.delivering = true;
         let waiting = std::mem::take(&mut events.waiting);
-        let generation = events.generation;
+        let generation = self.native_plugins.generation();
         let open = self.open_notes(cx);
         let active = self
             .current
@@ -5546,24 +5598,16 @@ impl Workspace {
         let plugins = self.native_plugins.clone();
         let main = self.main_window;
         cx.spawn(async move |this, cx| {
-            let (deliveries, more) = cx
+            let round = cx
                 .background_executor()
-                .spawn(async move {
-                    let ids = {
-                        let mut runtime = plugins.lock();
-                        runtime.queue_events(waiting);
-                        runtime.pending_events()
-                    };
-                    // The runtime is locked for one handler at a time, so a
-                    // command or a check waits for one at most.
-                    let deliveries: Vec<scoria_plugin::Delivery> = ids
-                        .iter()
-                        .filter_map(|id| plugins.lock().deliver_events(id, context.clone()))
-                        .collect();
-                    let more = !plugins.lock().pending_events().is_empty();
-                    (deliveries, more)
-                })
+                .spawn(async move { plugins.deliver(generation, waiting, &context) })
                 .await;
+            // The plugins were loaded again, or the vault closed, while the
+            // round ran: it stopped there, and what is loaded now starts
+            // its own.
+            let Some((deliveries, more)) = round else {
+                return;
+            };
             // An edit to an open note is made in its editor, which takes the
             // window.
             this.update(cx, |_, cx| {
@@ -5596,7 +5640,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if generation != self.plugin_events.generation {
+        if generation != self.native_plugins.generation() {
             return;
         }
         self.plugin_events.delivering = false;
@@ -25685,6 +25729,88 @@ mod tests {
         );
     }
 
+    /// A round of events that is still on its way when the plugins are
+    /// loaded again, or the vault is closed, stops at the lock: the runtime
+    /// it finds there is not the one its events and its copy of the open
+    /// notes were for. No handler of the new runtime is called with them,
+    /// and nothing is written.
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn a_round_of_events_stops_when_it_finds_another_runtime_loaded() {
+        use scoria_plugin::Event;
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join(".obsidian/plugins/test-guest");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(
+            folder.join("manifest.json"),
+            r#"{"id":"test-guest","name":"Test Guest","version":"0.0.0","scoria":{"apiVersion":1,"readVault":true,"writeVault":true,"events":["modify"]}}"#,
+        )
+        .unwrap();
+        fs::write(
+            folder.join("scoria.wasm"),
+            include_bytes!("../../scoria-plugin/tests/guest.wasm"),
+        )
+        .unwrap();
+        fs::write(dir.path().join("Loop.md"), "one\n").unwrap();
+        let on_disk = || fs::read_to_string(dir.path().join("Loop.md")).unwrap();
+        let load = || {
+            let vault = Vault::open(dir.path()).unwrap();
+            let enabled = ["test-guest".to_string()];
+            let (runtime, errors) = scoria_plugin::Runtime::load(&vault, &enabled, |_| false);
+            assert_eq!(errors, Vec::<String>::new());
+            runtime
+        };
+        let context = || scoria_plugin::RunContext {
+            active: None,
+            open: Vec::new(),
+            access: Some(
+                Arc::new(Vault::open(dir.path()).unwrap()) as Arc<dyn scoria_plugin::Access>
+            ),
+        };
+        // The test guest's handler appends a line to `Loop.md` when told
+        // it was modified.
+        let told = || vec![Event::Modify("Loop.md".to_string())];
+        let plugins = SharedPlugins::default();
+        plugins.replace(load());
+        let first = plugins.generation();
+        // The plugins are loaded again before the round reaches the lock.
+        plugins.replace(load());
+        assert_ne!(plugins.generation(), first);
+        assert!(plugins.deliver(first, told(), &context()).is_none());
+        assert_eq!(on_disk(), "one\n");
+        assert!(plugins.lock().pending_events().is_empty());
+        // ... or while the round waits for it, as it does when a handler of
+        // the old runtime or a command is running: the number is read with
+        // the lock held, not before.
+        let second = plugins.generation();
+        let reloaded = load();
+        let waiting = {
+            let mut held = plugins.lock();
+            let round = plugins.clone();
+            let (context, told) = (context(), told());
+            let waiting = std::thread::spawn(move || round.deliver(second, told, &context));
+            std::thread::sleep(Duration::from_millis(100));
+            *held = reloaded;
+            let order = std::sync::atomic::Ordering::SeqCst;
+            plugins.0.generation.fetch_add(1, order);
+            waiting
+        };
+        assert!(waiting.join().unwrap().is_none());
+        assert_eq!(on_disk(), "one\n");
+        assert!(plugins.lock().pending_events().is_empty());
+        // A round for the runtime that is loaded is delivered.
+        let (deliveries, more) = plugins
+            .deliver(plugins.generation(), told(), &context())
+            .expect("the round of the loaded runtime");
+        assert_eq!(deliveries.len(), 1);
+        assert!(!more);
+        assert_eq!(on_disk(), "one\nAppended by the test guest.\n");
+        // And the vault closed is another runtime too.
+        let open = plugins.generation();
+        plugins.replace(scoria_plugin::Runtime::default());
+        assert!(plugins.deliver(open, told(), &context()).is_none());
+    }
+
     /// The palette asks each plugin command's check while a handler may be
     /// running on the background thread with the runtime locked. The check
     /// waits for it: a command is not left out of the palette because an
@@ -25710,7 +25836,7 @@ mod tests {
             scoria_plugin::Runtime::load(&vault, &["test-guest".to_string()], |_| false);
         assert_eq!(errors, Vec::<String>::new());
         let plugins = SharedPlugins::default();
-        *plugins.lock() = runtime;
+        plugins.replace(runtime);
         assert_eq!(plugins.can_run("test-guest:append-line", None), Some(true));
         assert_eq!(plugins.can_run("test-guest:count-words", None), Some(false));
         assert_eq!(plugins.can_run("editor:toggle-bold", None), None);

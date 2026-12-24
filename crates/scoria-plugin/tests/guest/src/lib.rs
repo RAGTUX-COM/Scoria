@@ -254,7 +254,23 @@ struct Options {
     label: String,
     notes: String,
     mode: String,
-    size: f64,
+    /// The slider's value in tenths. A float is neither parsed nor written
+    /// here: that code alone would double the component.
+    size: i64,
+}
+
+/// `7.5` as 75, `7` as 70.
+fn tenths(token: &str) -> Option<i64> {
+    let (whole, tenth) = token.split_once('.').unwrap_or((token, "0"));
+    Some(whole.parse::<i64>().ok()? * 10 + tenth.get(..1)?.parse::<i64>().ok()?)
+}
+
+/// 75 as `7.5`, 70 as `7`.
+fn decimal(tenths: i64) -> String {
+    match tenths % 10 {
+        0 => format!("{}", tenths / 10),
+        tenth => format!("{}.{tenth}", tenths / 10),
+    }
 }
 
 impl Options {
@@ -270,9 +286,7 @@ impl Options {
             label: text("label", ""),
             notes: text("notes", ""),
             mode: text("mode", "words"),
-            size: raw(json, "size")
-                .and_then(|n| n.parse().ok())
-                .unwrap_or(3.0),
+            size: raw(json, "size").and_then(tenths).unwrap_or(30),
         }
     }
     fn json(&self) -> String {
@@ -282,7 +296,7 @@ impl Options {
             quoted(&self.label),
             quoted(&self.notes),
             quoted(&self.mode),
-            self.size
+            decimal(self.size)
         )
     }
 }
@@ -369,7 +383,7 @@ impl SettingsGuest for TestGuest {
                     min: 0.0,
                     max: 10.0,
                     step: 0.5,
-                    value: options.size,
+                    value: options.size as f64 / 10.0,
                 }),
             ),
             Setting {
@@ -403,7 +417,7 @@ impl SettingsGuest for TestGuest {
             ("label", Value::Text(text)) => options.label = text,
             ("notes", Value::Text(text)) => options.notes = text,
             ("mode", Value::Dropdown(mode)) => options.mode = mode,
-            ("size", Value::Slider(size)) => options.size = size,
+            ("size", Value::Slider(size)) => options.size = (size * 10.0) as i64,
             ("reset", Value::Click) => {
                 workspace::notice("Settings reset");
                 return store("{}".into());

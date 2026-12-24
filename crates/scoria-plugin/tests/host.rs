@@ -26,9 +26,27 @@ fn vault_with(folder: &str, manifest: &str) -> (tempfile::TempDir, Vault) {
     (dir, vault)
 }
 
+/// The guest's compiled code, kept for the whole run and made by the first
+/// test to ask. Compiling it afresh in every test at once kept the process
+/// busy enough for a check, which has 5 to 10 ms, to miss its limit in the
+/// test beside it; the tests that call `Runtime::load` still compile.
+fn compiled() -> std::path::PathBuf {
+    static CACHE: std::sync::OnceLock<tempfile::TempDir> = std::sync::OnceLock::new();
+    let cache = CACHE.get_or_init(|| {
+        let cache = tempfile::tempdir().expect("a cache dir");
+        let (_dir, vault) = vault_with(ID, &manifest(ID, ALL));
+        let kept = Some(cache.path().to_path_buf());
+        let (_, errors) = Runtime::load_cached(&vault, &[ID.to_string()], |_| false, kept);
+        assert_eq!(errors, Vec::<String>::new());
+        cache
+    });
+    cache.path().to_path_buf()
+}
+
 fn loaded(scoria: &str) -> (tempfile::TempDir, Runtime) {
     let (dir, vault) = vault_with(ID, &manifest(ID, scoria));
-    let (runtime, errors) = Runtime::load(&vault, &[ID.to_string()], |_| false);
+    let (runtime, errors) =
+        Runtime::load_cached(&vault, &[ID.to_string()], |_| false, Some(compiled()));
     assert_eq!(errors, Vec::<String>::new());
     (dir, runtime)
 }
@@ -643,7 +661,7 @@ fn change(
     id: &str,
     value: Value,
 ) -> Result<Outcome, String> {
-    runtime.change_setting(ID, id, value, in_vault(dir, "", false))
+    runtime.change_setting(ID, id, value, access(dir))
 }
 
 #[test]
@@ -822,10 +840,10 @@ fn a_change_that_fails_traps_or_never_returns_saves_nothing() {
     );
     change(&mut runtime, &dir, "loud", Value::Toggle(true)).expect("changed");
     assert!(data_json(&dir).exists());
-    // A change reaches the vault as a command does, by what was granted.
-    let outcome = change(&mut runtime, &dir, "touch", Value::Click).expect("touched");
-    assert_eq!(outcome.written, ["Other.md"]);
-    assert_eq!(other(&dir), b"line\nAppended by the test guest.\n");
+    // A change reads the vault as granted, and leaves its files to commands.
+    let error = change(&mut runtime, &dir, "touch", Value::Click).expect_err("refused");
+    assert!(error.contains("change the vault from a command"), "{error}");
+    assert_eq!(other(&dir), b"line\n");
 }
 
 #[test]

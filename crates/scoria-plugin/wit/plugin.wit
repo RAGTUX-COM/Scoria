@@ -116,8 +116,10 @@ interface settings {
   /// answer as the manifest grants; `data.save` and `vault.modify` do not.
   display: func() -> list<setting>;
   /// A control of the tab last displayed was used. The host has checked
-  /// that the row exists, is not disabled and can hold the value. Runs like
-  /// a command: what it saves and changes is made when it returns `ok`.
+  /// that the row exists, is not disabled and can hold the value. Runs
+  /// under a command's time limit: what it saves with `data.save` is
+  /// written when it returns `ok`. The vault is read as the manifest
+  /// grants; `vault.modify` is a command's and is not answered.
   change: func(id: string, value: value) -> result<_, string>;
 }
 world plugin {

@@ -247,13 +247,27 @@ struct Call {
     changes: Vec<Change>,
     /// `data.json` as the command last saved it, written when it returns.
     data: Option<String>,
-    /// Set while a settings tab is asked for its rows: it reads what the
-    /// manifest grants and changes nothing.
-    read_only: bool,
+    /// Which export is running, for what it may change.
+    phase: Phase,
+}
+
+/// The export a call is in. A command reads and changes what the manifest
+/// grants. A settings tab being displayed reads the same and changes
+/// nothing; a change to one of its settings may save `data.json` and
+/// leaves the vault's files alone, which are a command's to change.
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Phase {
+    #[default]
+    Command,
+    Display,
+    Change,
 }
 
 /// What `vault.modify` and `data.save` answer while a tab is displayed.
 const DISPLAY_IS_READ_ONLY: &str = "a settings tab changes nothing while it is displayed";
+/// What `vault.modify` answers a setting's change.
+const CHANGE_KEEPS_THE_VAULT: &str =
+    "a setting's change saves the plugin's data only; change the vault from a command";
 
 impl Call {
     fn open_note(&self, path: &str) -> Option<&OpenNote> {
@@ -356,8 +370,10 @@ impl scoria::plugin::vault::Host for Host {
                 "write permission denied".into()
             });
         }
-        if call.read_only {
-            return Err(DISPLAY_IS_READ_ONLY.into());
+        match call.phase {
+            Phase::Command => {}
+            Phase::Display => return Err(DISPLAY_IS_READ_ONLY.into()),
+            Phase::Change => return Err(CHANGE_KEEPS_THE_VAULT.into()),
         }
         if text.len() > MAX_NOTE || text.contains('\r') || text.contains('\0') {
             return Err("invalid note replacement (use LF text within 2 MiB)".into());
@@ -420,7 +436,7 @@ impl scoria::plugin::data::Host for Host {
     }
     fn save(&mut self, json: String) -> Result<(), String> {
         self.data_access()?;
-        if self.call.as_ref().is_some_and(|call| call.read_only) {
+        if self.call.as_ref().map(|call| call.phase) == Some(Phase::Display) {
             return Err(DISPLAY_IS_READ_ONLY.into());
         }
         if json.len() > MAX_NOTE {
@@ -1138,7 +1154,7 @@ impl Loaded {
         host.clear();
         host.call = Some(Call {
             access,
-            read_only: true,
+            phase: Phase::Display,
             ..Call::default()
         });
         let result = self
@@ -1393,21 +1409,17 @@ impl Runtime {
     /// is looked up in the tab the plugin last displayed (asked for now if
     /// it never was), and a row that is missing or disabled, or a value its
     /// control cannot hold, is refused before the plugin hears of it. The
-    /// call then runs as a command does: what it saved and changed is made
-    /// only once it returns `Ok`, and a trap or the time limit starts the
-    /// plugin again.
+    /// call then runs under a command's time limit: what it saved to
+    /// `data.json` is written only once it returns `Ok`, and a trap or the
+    /// limit starts the plugin again. It reads the vault as the manifest
+    /// grants, from the files, and changes none of them.
     pub fn change_setting(
         &mut self,
         plugin: &str,
         id: &str,
         value: Value,
-        context: RunContext,
+        access: Option<Arc<dyn Access>>,
     ) -> Result<Outcome, String> {
-        let RunContext {
-            active,
-            open,
-            access,
-        } = context;
         let p = self
             .plugins
             .get_mut(plugin)
@@ -1424,17 +1436,12 @@ impl Runtime {
             return Err(format!("setting {id:?} is disabled"));
         }
         let value = checked_value(setting, value).map_err(|e| format!("setting {id:?}: {e}"))?;
-        let open = open
-            .into_iter()
-            .filter(|note| note.text.len() <= MAX_NOTE)
-            .collect();
         arm(&mut p.store, RUN_EPOCHS);
         let host = p.store.data_mut();
         host.clear();
         host.call = Some(Call {
-            active,
-            open,
             access,
+            phase: Phase::Change,
             ..Call::default()
         });
         let result = p

@@ -30,14 +30,14 @@ pub mod registry;
 pub mod value;
 
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use gpui::{rgb, Global, Hsla, SharedString};
 use scoria_formats::config::AppearanceConfig;
 
 use css::Cascade;
 pub use registry::Tokens;
-use value::{parse, Expr};
+use value::{parse, Expr, Table};
 
 /// Obsidian's interface sizes: the small UI text of tabs, rows and headers,
 /// the smaller text of the status bar, the height of every header row, the
@@ -104,6 +104,11 @@ pub struct Theme {
     pub canvas: CanvasColors,
     /// The registry: every token by Obsidian's name.
     pub tokens: Tokens,
+    /// Every custom property the body carries in this mode, the theme's
+    /// and the snippets' over Obsidian's own, unresolved: what a note's
+    /// inline `style="color: var(--text-accent)"` reads, at paint time, so
+    /// it follows a theme or light/dark switch as the CSS cascade does.
+    pub vars: Arc<Table>,
 }
 
 /// The canvas view's palette. Obsidian paints the view over
@@ -243,9 +248,17 @@ fn base_tokens(dark: bool) -> &'static Tokens {
     static LIGHT: OnceLock<Tokens> = OnceLock::new();
     let cell = if dark { &DARK } else { &LIGHT };
     cell.get_or_init(|| {
-        Tokens::from_resolved(&scoria_cascade().table(dark).resolve_all(), None)
+        Tokens::from_resolved(&base_vars(dark).resolve_all(), None)
             .unwrap_or_else(|e| panic!("theme defaults do not resolve: {e}"))
     })
+}
+
+/// The default sheet's custom properties in one base theme, read once.
+fn base_vars(dark: bool) -> &'static Arc<Table> {
+    static DARK: OnceLock<Arc<Table>> = OnceLock::new();
+    static LIGHT: OnceLock<Arc<Table>> = OnceLock::new();
+    let cell = if dark { &DARK } else { &LIGHT };
+    cell.get_or_init(|| Arc::new(scoria_cascade().table(dark)))
 }
 
 /// The base theme's tokens with `sheets` read over Obsidian's own, in
@@ -253,10 +266,17 @@ fn base_tokens(dark: bool) -> &'static Tokens {
 /// accent channels set inline the way Obsidian's `accentColor` sets them.
 /// A declaration that resolves to the wrong shape for its token keeps the
 /// default.
+#[cfg(test)]
 pub fn tokens_from(dark: bool, sheets: &[String], accent: Option<(f32, f32, f32)>) -> Tokens {
+    themed(dark, sheets, accent).0
+}
+
+/// The tokens `tokens_from` answers, and the custom-property table they
+/// were read from.
+fn themed(dark: bool, sheets: &[String], accent: Option<(f32, f32, f32)>) -> (Tokens, Arc<Table>) {
     let fallback = base_tokens(dark);
     if sheets.is_empty() && accent.is_none() {
-        return fallback.clone();
+        return (fallback.clone(), base_vars(dark).clone());
     }
     let mut cascade = scoria_cascade().clone();
     for sheet in sheets {
@@ -267,8 +287,10 @@ pub fn tokens_from(dark: bool, sheets: &[String], accent: Option<(f32, f32, f32)
         cascade.declare_inline("--accent-s", &format!("{s}%"));
         cascade.declare_inline("--accent-l", &format!("{l}%"));
     }
-    Tokens::from_resolved(&cascade.table(dark).resolve_all(), Some(fallback))
-        .unwrap_or_else(|_| fallback.clone())
+    let table = cascade.table(dark);
+    let tokens = Tokens::from_resolved(&table.resolve_all(), Some(fallback))
+        .unwrap_or_else(|_| fallback.clone());
+    (tokens, Arc::new(table))
 }
 
 /// The sheets `appearance.json` names, read from the vault: the theme's
@@ -343,6 +365,7 @@ impl Theme {
             quick_font_size: false,
             canvas: CanvasColors::from_tokens(dark, &tokens),
             tokens,
+            vars: base_vars(dark).clone(),
         }
     }
 
@@ -382,7 +405,9 @@ impl Theme {
         // Obsidian writes the three accent channels onto `body` as inline
         // custom properties; everything accent-coloured follows.
         let accent = config.accent_color.as_deref().and_then(accent_hsl);
-        let mut theme = Theme::from_tokens(dark, tokens_from(dark, sheets, accent));
+        let (tokens, vars) = themed(dark, sheets, accent);
+        let mut theme = Theme::from_tokens(dark, tokens);
+        theme.vars = vars;
         if let Some(size) = config.base_font_size {
             // Obsidian's own slider offers 10 to 30, but it neither clamps
             // nor rewrites a file that holds something else — 99 was left

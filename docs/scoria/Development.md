@@ -1132,6 +1132,219 @@ first plain click here both missed for that reason, and reading the position rig
 fixed it. The control socket's coordinates are window-local while grim's are the output's: under a
 sway title bar they differ by its height (25 px here).
 
+| Editing a note in its canvas card | done 2026-12-24: *Edit* and a double click on a Markdown file card open the note, or the card's heading section or block, in an editor in the card; the note is written under the byte rules and the `.canvas` is not touched; the link card's *Reload page* is taken out of the list, see [[#Editing a note in its canvas card, and Reload page, 2026-12-24]] and [[Specification#Observed editing a note in its canvas card, Obsidian 1.15.1]] |
+
+### Editing a note in its canvas card, and Reload page, 2026-12-24
+
+GitHub issue #48's last two rows. The canvas menus had been Obsidian's row for row since the
+second pass ([[UI parity backlog#The canvas menus, against the probe of 2026-12-12]]), with two
+rows still drawn greyed and tagged "not in Scoria yet": *Edit* on a Markdown file card, and the
+link card's *Reload page*. One is built and the other is taken out. Probed first, see
+[[Specification#Observed editing a note in its canvas card, Obsidian 1.15.1]].
+
+**The probe.** `tools/obsidian-probe/canvas-card-edit.mjs`, seventeen steps over CDP on Obsidian
+1.15.1 in a private headless sway (`WLR_BACKENDS=headless`, `WLR_RENDERER=pixman`, its own
+`XDG_RUNTIME_DIR`, session bus, `USER_DATA_DIR` and scratch vault, `CDP_PORT=9517`,
+`NIXOS_OZONE_WL=1`, `DISPLAY` and `LD_LIBRARY_PATH` unset), raw results in
+`results/2026-12-24-canvas-card-edit.json`. The editor is in an iframe of the card, and the
+iframe's document is the page's to read (`iframe.contentDocument`), so one `Runtime.evaluate`
+sees the card, the editor's classes and the CodeMirror view behind `node.child.editMode`. What
+it corrected or added:
+
+- **Escape does end it.** The second pass read `is-editing` still on the node after Escape and
+  wrote "Escape did not end it". The class and the node's flag do linger, but the iframe is
+  gone, the rendered note is back and the keyboard has left: a state to read from the DOM, not
+  from the flag.
+- **A double click is a way in, Enter is not**, and the double click's caret is the editor's own
+  `posAtCoords` of the click, which is not the line the rendered card had under the pointer.
+- **A card with a `subpath` edits its part of the note alone**: the lines under the heading up to
+  the next heading of its level or higher, the heading's own line kept out and shown as the
+  title; or the one block.
+- **The note is written two seconds after the last keystroke and at once on the way out**; the
+  `.canvas` and the canvas's history are not touched, so the canvas's Ctrl+Z does not undo it.
+- **A tab on the same note is the same document**: it showed the keystroke before the disk had
+  it, and its Ctrl+Z took the card's edit back.
+- An emptied note is an empty file whose card stays; a `\r\n` note comes back `\n`.
+- Seen and not followed: a second card over the same note wrote a stale copy of the text around
+  its section over the file, bringing back two characters that had been typed, saved and undone.
+
+Three traps for the next probe on this machine. `run-block.sh`'s kill pattern does not match an
+Obsidian the nix wrapper started with `--ozone-platform=wayland` (the flags sit between the asar
+and `--user-data-dir`), so the instance outlives the run and the next one stops at "Obsidian is
+already running": kill it by its data directory. A `pkill -f` on that directory's path kills the
+shell that typed it, whose own command line holds the path; anchor the pattern on `^/nix/store`.
+And Escape leaves the node's stale `is-editing` behind, so a step that asks `node.isEditing`
+after an Escape, or presses *Edit* again on that card, is reading the leftover: the results
+file's `note` names the two readings this spoiled.
+
+**What was built.**
+- `scoria-canvas::note_edit`: `NoteEdit`, the session without the editor — the file's bytes as
+  read, the text before and after the part in the editor, the write for what the editor holds
+  (`NoteWrite`: the bytes expected on disk and the bytes to put there), and `heading_body`, the
+  span under a heading. The byte rules are the editor's own, through `scoria_text::FileText`
+  (now a dependency of the crate): the byte order mark and the dominant line ending go back on,
+  and an unchanged text writes nothing. Eleven tests, the probe's bytes among them.
+- `reading::model::section_span`: the part of a note a `subpath` names, from the same `section`
+  and `block_by_id` the card's drawing uses, as a title and a byte range. One test over the
+  probe's five cards.
+- `CanvasView`: `CardEditor` gains `note`, the `NoteSession` (path and `NoteEdit`). *Edit*
+  (`edit-note`) and a double click call `request_note_edit`, which selects the card and raises
+  `CanvasEvent::EditNote`; the workspace answers with `open_note`, and `sync_editor` opens the
+  editor through `open_note_editor`: `Workspace::give_editor_the_vault` and `configure_editor`
+  as for a tab's editor, Live Preview unless `livePreview` is off, `showInlineTitle` obeyed, the
+  caret past the frontmatter or at the click (`Workspace::caret_when_laid_out`, the page
+  preview's). An edit raises `NoteEdited`; closing raises `SaveNote` with whatever is unwritten.
+  The scene is never touched, so `dirty` and `can_undo` stay false. `invalidate` now also asks
+  `note_file_changed`: a session with nothing unwritten re-reads its note, and closes if its
+  heading or block is gone. `release` and a `load` of another file end the session through
+  `end_note_session`, since no frame will come to close it. The state dump carries
+  `canvas.editing_note`.
+- `Editor::set_fixed_title`: a title drawn where the inline title is and not a field — the
+  note's name, or a section's heading; an empty one (a block card) draws none.
+- `Workspace`: `begin_card_note` writes every editor holding the note (`editors_holding`) that
+  has unsaved edits before the card opens; `flush_card_notes`, called from `flush_save`, writes
+  every canvas's card session, the active group's or not; `write_card_note` refuses while a
+  holder is dirty, writes through `VaultState::write_card_note` (the path checked for links, the
+  file required to be the bytes the card read, a missing file not recreated), hands the bytes to
+  each holder with `Editor::absorb`, takes the File recovery snapshot and re-indexes at once.
+- `scoria-canvas::menus`: `EDIT_NOTE` and the two `edit-note` rows lose `not_yet`; the link
+  card's `reload-page` row is gone. `Entry::not_yet` and `RowItem::not_yet` stay as fields the
+  view still knows how to draw, and a test holds that no row carries them. The one
+  thing on the canvas still tagged "not in Scoria yet" is the custom colour swatch of *Set color*,
+  which is drawn by the view and is not a row of these lists.
+
+***Reload page*, decided rather than built.** The row acts on the page in the link card's
+`webview`. Scoria has no web engine, which is why the nine `webviewer:*` commands are left out
+([[#Window zoom, always on top and app reload, 2026-11-15]]), and its link card draws the host
+and the address and fetches nothing — no preview, no title, no favicon — so there is no state a
+reload could refresh. A row that can never act is the placeholder the issue is about, so it is
+removed and listed as a difference: the link card's list is Obsidian's less that one row. If a
+link card ever fetches something (the page's title is the obvious first thing), the row comes
+back as "fetch it again".
+
+**Tests.** `scoria-canvas`: `note_edit::tests` (11), and the menus' tests moved to the new
+lists (`no_row_is_drawn_without_being_built`). `scoria`:
+`a_cards_subpath_names_the_part_its_editor_holds`, and
+`editing_a_file_card_writes_the_note_and_leaves_the_canvas_alone`, which drives both kinds of
+session through `VaultState::write_card_note` on a temporary vault: a note with a byte order mark
+and `\r\n` keeps both, the `.canvas` keeps its bytes and its scene has nothing to save or undo, a
+stale session is refused, and a deleted note is not made again. The second review made the
+scene half of that test real and added three more (below).
+
+**Driven.** The debug build in the same private sway over the control socket, with grim, on a
+copy of `docs/scoria-demo` given a canvas of six cards. A selected note card's row read Remove,
+Set color, Zoom to selection, Edit, none tagged; its right-click list was Obsidian's with *Edit*
+live, and the link card's was *Zoom to selection*, *Change URL...*, *Open external link*, *Copy
+URL*, *Remove*. Enter on the selected card opened nothing. A double click opened the editor with
+the caret at the click (`ZZ` landed after `# Plan`); the note was unchanged on disk at once and
+held `ZZ` 2.6 s later, with the `.canvas` byte for byte the same and `canvas.dirty` and
+`can_undo` false; Ctrl+Z took it back in the editor; Escape closed it with the card still
+selected. The row's *Edit* and the list's *Edit* both opened it, the row's with the caret on the
+first line after the frontmatter. A note with a byte order mark and `\r\n` took `Third.` and
+kept both, written within the click that pressed the background (selection cleared); opened
+again and left alone for 2.5 s it was not written (same mtime). The `#Goals` card's editor held
+`\n- one\n- two\n\n` under a `Goals` title, and `S` wrote `## Goals⏎S⏎- one`, the write landing
+on a press on the text card, which was then the selection; the `#^risk1` card's held the block
+alone. With the note open in Source mode in a split and `HOLD ` typed into the tab, a double
+click on its card less than two seconds later opened an editor that had `HOLD ` (and the disk
+had it by then); ` CARD` typed in the card was on disk 2.7 s later and in the tab's buffer, clean;
+the tab's Ctrl+Z took exactly ` CARD` back and its autosave wrote that; and the card's editor,
+still open, showed the text without it. With *Read-only* on, a double click opened nothing.
+
+**What differs, on purpose.**
+- Line endings and the byte order mark are kept (the ground rule); Obsidian normalizes both.
+- The tab and the card agree at each save, up to two seconds apart, not at each keystroke; the
+  save reaches the other at once (second review, below). If both hold unwritten edits at once
+  the later write is refused with a notice ("has unsaved edits in a tab", or "changed on disk")
+  and nothing is overwritten. Reaching that takes typing in two panes inside two seconds without
+  the first being written, and switching panes writes it.
+- The title in the card is not a rename field.
+- *Reload page* is not listed.
+
+**Not done, or not checked.**
+- The editor in a card is drawn at the window's text size whatever the canvas zoom, as a text
+  card's editor is: at a zoom below 1 the card's text grows when it opens.
+- A card's editor answers the events a text card's does (edits and links). A slash command, a
+  pasted image, a property's type chosen from its menu and the editor's right-click menu need the
+  workspace and are not routed from a card.
+- Both buffers dirty at once was read, not driven. The note rewritten or deleted by another
+  program under a card with unwritten edits was driven in review (below).
+- A popout window showing the canvas, and the same canvas open in two groups: driven in the
+  second review (below).
+- macOS and Windows: this ran on Linux only.
+- Seen in passing: a file card over a note that starts with a byte order mark draws its first
+  line as text (`# Crlf`) rather than as a heading, since the card's reading model is built from
+  the file's bytes with the mark still on.
+
+**Review, 2026-12-24.** Two things found and fixed.
+- *A write refused as the editor closed lost the edit.* Driven over the control socket in a
+  private headless sway on a scratch vault: a whole-note card opened, `TYPED ` typed, the note
+  rewritten by another program before the two-second save, which was refused ("changed on
+  disk"); Escape then closed the editor, the refusal repeated, and `TYPED ` was nowhere, in the
+  file or the app. The same with the note deleted. Every refusal reachable while the card is
+  open ends that way on the way out: the note changed by another program or by git, a tab's
+  unsaved edits in the way, a rename or delete outside Scoria. Now `close_editor` holds a note
+  editor whose closing write is pending (`closing_notes`) until the workspace answers through
+  `note_close_settled`: a landed write lets it go, a refused one opens it again in its card,
+  edit, caret and history intact, and the notice says "your edit is still in the card". Driven
+  again: after the refusal and Escape the card was open again holding `TYPED `, and Ctrl+Z back
+  to what it read let it close with nothing written. The canvas going away with a refused edit
+  (its tab shows another file or closes, the vault closes; every such route calls `flush_save`
+  first, so it takes a refusal there too) still loses it, as a tab's refused buffer does, and
+  its notice says "the card's edit is lost".
+- *The probe ran on 1.16.2.* The first pass's data directory was fresh without `updateDisabled`,
+  which `run-block.sh` wrote on macOS only, and moved itself to 1.16.2 before the run began.
+  Both launches were run again on 1.15.1, its window title read at the start and the end
+  (`versionAtEnd`, new), and the results file replaced. Every observation above held; the one
+  difference is a class: 1.16.2 adds `show-inline-title` to the card's source view and node
+  content, 1.15.1 does not, and draws the inline title either way.
+
+Driven and fine: Backspace, Delete, Ctrl+A and Ctrl+Z in a card's editor went to the editor, the
+card stayed and the canvas had nothing to undo or save.
+
+**Second review, 2026-12-24.** The first review's open questions, each settled. Driven over the
+control socket in a private headless sway (pixman, its own `XDG_RUNTIME_DIR`, a held `wtype`
+keyboard so the window is active) on a scratch copy of `docs/scoria-demo` with a board of two
+whole-note cards, a `#Goals` card and a card whose `file` is `plan.md`, all over `Plan.md`.
+- *A tab's save reached the card late.* Confirmed: with the note in Source mode in a split and
+  its card open and clean, `TAB ` typed in the tab, saved, and `CARD ` typed in the card 3 ms
+  later; 3.5 s on the file had `TAB ` only, the card `CARD ` only, and its write was refused
+  ("changed on disk"), as every later one would have been. The tab's save told the card only
+  through the watcher and the index pass. Now `Workspace::note_written`, called as a tab's write
+  (`write_buffer`) or a card's write (`write_card_note`) lands, hands the path to every group's
+  canvas at once, and the card decides through `NoteEdit::on_disk_change`: re-read when it holds
+  nothing unwritten, keep its edit (and be refused its write) when it does. Driven again: the
+  file and the card both ended `TAB CARD `.
+- *The canvas half of the test proved nothing.* Right: its `Scene` was never touched by the code
+  under test. What a card's editor does to the scene is now `scoria-canvas::card_session`
+  (`Scene::card_session`, `begin_card_session`, `card_session_edited`, `end_card_session`), the
+  only calls the view makes on the scene for either kind of card, and the test drives the scene
+  through them for both cards, edits, an emptied note and all, then requires it clean, with no
+  history and `to_json` equal to the file. Its own tests set a text card's session beside a
+  note's, which does dirty the scene; a mutation that let a note's edit reach the scene failed
+  both.
+- *A second card on the same note.* Not reproduced in the app: every route found to a second
+  card writes the first one first anyway (a press elsewhere on the same canvas closes the open
+  editor, which writes; a press in another group activates it, which runs `flush_save`). Driven
+  in two groups (whole and whole, whole and `#Goals`, `#Goals` and whole) and in one canvas: each
+  card opened on the other's write, both edits landed, nothing came back stale. `begin_card_note`
+  now writes every canvas's card editor (`flush_card_notes`) before the tabs, so it does not lean
+  on those routes. `two_cards_on_one_note_never_write_back_stale_text_or_lose_an_edit` walks the
+  three pairings through the workspace's sequence on a temporary vault, the both-dirty case
+  included: the later write is refused, the file keeps the earlier one, and the card keeps its
+  edit.
+- *Paths.* `editors_holding` compared case-sensitively. Not reachable on Linux, since
+  `cards::locate` hands the workspace the vault's own spelling (the `plan.md` card's editor
+  reported `Plan.md`), but a file not yet in the scan on a case-insensitive disk keeps the card's.
+  `note_edit::same_note` is now the one comparison, in `editors_holding`, `note_file_changed` and
+  `note_saved`; `a_card_whose_file_differs_in_case_is_over_the_tabs_note`.
+- *Two groups and a popout.* Driven, nothing broke: the board in both groups of a split, the same
+  card's editor open in each in turn, typed into in each; then the board in a popout too, the card
+  open in the main window and the popout, typed in both. Every edit landed, the editor left open
+  in the other window had re-read it when returned to, the `.canvas` kept its bytes and
+  `dirty`/`can_undo` stayed false, and closing the popout with an unwritten edit in its card wrote
+  it.
+
 ### A full path in the template file pickers, 2026-11-22
 
 The Note composer's row of the differences page: a full path typed with its `.md` matched

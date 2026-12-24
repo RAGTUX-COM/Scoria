@@ -1460,6 +1460,37 @@ impl VaultState {
             .map_err(|e| format!("Could not write {path}: {e}"))
     }
 
+    /// Writes a note edited in a canvas card, and answers where. The path is
+    /// checked for links and the open does not follow one, as for any note;
+    /// and the file has to still be the bytes the card read or last wrote
+    /// (`write.before`): one that is anything else was changed by someone
+    /// else, and one that is gone is not made again.
+    pub fn write_card_note(
+        &self,
+        path: &str,
+        write: &scoria_canvas::note_edit::NoteWrite,
+    ) -> Result<PathBuf, String> {
+        let absolute = self
+            .vault()
+            .write_path(path)
+            .map_err(|e| format!("{path} not saved: {e}"))?;
+        match std::fs::read_to_string(&absolute) {
+            Ok(on_disk) if on_disk == write.before => {}
+            Ok(_) => {
+                return Err(format!(
+                    "{path} changed on disk; the card's edit was not written over it"
+                ))
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                return Err(format!("{path} was deleted; not recreated"))
+            }
+            Err(err) => return Err(format!("Could not read {path}: {err}; not overwritten")),
+        }
+        scoria_vault::write_no_follow(&absolute, write.contents.as_bytes())
+            .map_err(|e| format!("Could not save {path}: {e}"))?;
+        Ok(absolute)
+    }
+
     pub fn rename(
         &self,
         from: &str,
@@ -4324,6 +4355,14 @@ fn view_subscriptions(
                     this.pending_canvas_file = Some((path.clone(), *pick));
                     cx.notify();
                 }
+                CanvasEvent::EditNote(path) => this.begin_card_note(&canvas, path, cx),
+                CanvasEvent::NoteEdited => this.schedule_save(cx),
+                CanvasEvent::SaveNote(path, write, card) => {
+                    let saved = this.write_card_note(path, write, card.is_some(), cx);
+                    if let Some(id) = card {
+                        canvas.update(cx, |c, cx| c.note_close_settled(id, saved, cx));
+                    }
+                }
             },
         ),
         cx.subscribe(
@@ -5341,7 +5380,7 @@ impl Workspace {
 
     /// What `app.json` says an editor does, for an editor that is no
     /// group's: an editing popover's.
-    fn configure_editor(editor: &Entity<Editor>, state: &VaultState, cx: &mut App) {
+    pub(crate) fn configure_editor(editor: &Entity<Editor>, state: &VaultState, cx: &mut App) {
         let properties =
             PropertiesInDocument::from_config(state.app().properties_in_document.as_deref());
         let link_options = scoria_suggest::Options {
@@ -5648,7 +5687,11 @@ impl Workspace {
     /// Points an editor at the vault: what its embeds render from and what
     /// its autocompletion offers. Every group's editor gets this, the first
     /// when the vault opens and the rest as they are made.
-    fn give_editor_the_vault(editor: &Entity<Editor>, state: &Arc<VaultState>, cx: &mut App) {
+    pub(crate) fn give_editor_the_vault(
+        editor: &Entity<Editor>,
+        state: &Arc<VaultState>,
+        cx: &mut App,
+    ) {
         let embed_source: Arc<dyn reading::EmbedSource + Send + Sync> = state.clone();
         let build_options = state.build_options();
         editor.update(cx, |e, cx| {
@@ -10002,7 +10045,7 @@ impl Workspace {
 
     /// Puts an editor's caret at a window point once it has a layout to
     /// read the point through, trying for `tries` more frames.
-    fn caret_when_laid_out(
+    pub(crate) fn caret_when_laid_out(
         editor: gpui::WeakEntity<Editor>,
         position: gpui::Point<Pixels>,
         tries: usize,
@@ -10401,6 +10444,7 @@ impl Workspace {
             return;
         };
         self.flush_canvas_save(&state, cx);
+        self.flush_card_notes(cx);
         self.flush_bases_save(&state, cx);
         let (dirty, name) = {
             let editor = self.editor.read(cx);
@@ -10468,6 +10512,7 @@ impl Workspace {
             Ok(()) => {
                 editor.update(cx, |e, _| e.mark_saved(&contents));
                 state.take_snapshot(&name, &contents);
+                self.note_written(&name, cx);
                 self.report(format!("{name} saved"), cx);
             }
             Err(err) => {
@@ -11336,6 +11381,142 @@ impl Workspace {
             Err(err) => self.report(format!("Could not save {path}: {err}"), cx),
         }
         cx.notify();
+    }
+
+    /// The editors holding the note at `path`: the active group's while it
+    /// is the note on screen there, and any other group's whose shown tab
+    /// is that note. A group showing something else may still carry the
+    /// name in an editor it has let go of, which holds nothing. Paths are
+    /// compared without regard to case, as a card's `note_file_changed` and
+    /// every vault path comparison are.
+    fn editors_holding(&self, path: &str, cx: &App) -> Vec<Entity<Editor>> {
+        use scoria_canvas::note_edit::same_note;
+        let mut out = Vec::new();
+        if self.current.as_deref().is_some_and(|c| same_note(c, path))
+            && same_note(&self.editor.read(cx).name, path)
+        {
+            out.push(self.editor.clone());
+        }
+        for (ix, group) in self.groups.iter().enumerate() {
+            if ix == self.active_group || group.editor.entity_id() == self.editor.entity_id() {
+                continue;
+            }
+            let shown = group
+                .tabs
+                .get(group.active_tab)
+                .and_then(|t| t.path.as_deref());
+            if shown.is_some_and(|s| same_note(s, path))
+                && same_note(&group.editor.read(cx).name, path)
+            {
+                out.push(group.editor.clone());
+            }
+        }
+        out
+    }
+
+    /// A canvas card is about to open the note at `path` for editing in
+    /// place. An editor that holds the note is the note: whatever it has
+    /// not saved is written first, through the checked write every save
+    /// takes, so the card reads it from the file; then the card opens. So
+    /// is another card's editor on it, in this canvas or another: its edit
+    /// goes first too, or the card opening would read the file without it
+    /// and the first of the two to write would make the other's refused.
+    fn begin_card_note(&mut self, canvas: &Entity<CanvasView>, path: &str, cx: &mut Context<Self>) {
+        self.flush_card_notes(cx);
+        for editor in self.editors_holding(path, cx) {
+            if editor.read(cx).is_dirty() {
+                self.write_buffer(&editor, cx);
+            }
+        }
+        canvas.update(cx, |c, cx| c.open_note(cx));
+    }
+
+    /// Writes what every canvas's card editor holds of its note and has not
+    /// written, the active group's canvas or another's: the autosave's
+    /// share of a note edited in a card.
+    fn flush_card_notes(&mut self, cx: &mut Context<Self>) {
+        let mut canvases = vec![self.canvas.clone()];
+        for group in &self.groups {
+            if canvases
+                .iter()
+                .all(|c| c.entity_id() != group.canvas.entity_id())
+            {
+                canvases.push(group.canvas.clone());
+            }
+        }
+        for canvas in canvases {
+            let Some((path, text, write)) = canvas.read(cx).note_write(cx) else {
+                continue;
+            };
+            if self.write_card_note(&path, &write, true, cx) {
+                canvas.update(cx, |c, _| c.note_saved(&path, &text, &write.contents));
+            }
+        }
+    }
+
+    /// Writes a note edited in a canvas card, through the checks every save
+    /// of a note takes ([`VaultState::write_card_note`]). An editor holding
+    /// the note with unsaved edits of its own is in the way: the two would
+    /// disagree, and the card's bytes are held back rather than written
+    /// under it. Otherwise every editor holding the note takes the bytes as
+    /// one step of its own history, as it takes a Bases cell's (observed:
+    /// the tab's Ctrl+Z took the card's edit back), and the index follows
+    /// at once. False after saying why nothing was written; `kept` says
+    /// whether the card still holds the edit then (it is open, or opens
+    /// again with it), which the notice tells.
+    fn write_card_note(
+        &mut self,
+        path: &str,
+        write: &scoria_canvas::note_edit::NoteWrite,
+        kept: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(state) = self.state.clone() else {
+            return false;
+        };
+        let tail = if kept {
+            "your edit is still in the card"
+        } else {
+            "the card's edit is lost"
+        };
+        let holders = self.editors_holding(path, cx);
+        if holders.iter().any(|e| e.read(cx).is_dirty()) {
+            self.report(
+                format!(
+                    "{path} has unsaved edits in a tab; the card's edit was not written, {tail}"
+                ),
+                cx,
+            );
+            return false;
+        }
+        let absolute = match state.write_card_note(path, write) {
+            Ok(absolute) => absolute,
+            Err(err) => {
+                self.report(format!("{err}, {tail}"), cx);
+                return false;
+            }
+        };
+        for editor in holders {
+            editor.update(cx, |e, cx| e.absorb(&write.contents, cx));
+        }
+        state.take_snapshot(path, &write.contents);
+        self.note_written(path, cx);
+        self.report(format!("{path} saved"), cx);
+        self.files_changed(vec![absolute], cx);
+        true
+    }
+
+    /// Scoria wrote the note at `path`, from a tab or from a card: every
+    /// canvas hears it as the bytes land, so a card editing the note takes
+    /// them before anything more is typed in it, rather than when the
+    /// watcher and the index get there (some 300 ms on), by which time a
+    /// keystroke in the card would have left it holding an edit of the old
+    /// file that every later write refuses. The card that wrote has not yet
+    /// taken its own bytes back and keeps what it holds.
+    fn note_written(&mut self, path: &str, cx: &mut Context<Self>) {
+        for group in &self.groups {
+            group.canvas.update(cx, |c, cx| c.invalidate(path, cx));
+        }
     }
 
     /// A canvas view moved: the tab showing it records where it looks, so
@@ -25006,6 +25187,214 @@ mod tests {
             after,
             "a refused write still changed the file"
         );
+    }
+
+    /// A note edited from its canvas card: the edit reaches the note under
+    /// the vault's byte rules (a byte order mark and `\r\n` kept, which is
+    /// where Scoria leaves Obsidian), an unchanged note is not written, and
+    /// a note changed underneath is left alone. The canvas goes through each
+    /// card's session the way the view drives it (`Scene::card_session` and
+    /// the three calls after it, the only places a card's editor touches the
+    /// scene), and comes out with nothing to save or undo and the bytes it
+    /// would write still the file's.
+    #[test]
+    fn editing_a_file_card_writes_the_note_and_leaves_the_canvas_alone() {
+        use scoria_canvas::card_session::CardSession;
+        use scoria_canvas::note_edit::NoteEdit;
+        let (dir, state) = vault();
+        let board = "{\n\t\"nodes\":[\n\t\t{\"id\":\"f1\",\"type\":\"file\",\"file\":\"Card.md\",\"x\":0,\"y\":0,\"width\":400,\"height\":400},\n\t\t{\"id\":\"f2\",\"type\":\"file\",\"file\":\"Card.md\",\"subpath\":\"#Goals\",\"x\":500,\"y\":0,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[]\n}";
+        let note = "\u{feff}# Card\r\n\r\nBody.\r\n\r\n## Goals\r\n\r\n- one\r\n\r\n## Risks\r\n";
+        fs::write(dir.path().join("Board.canvas"), board).unwrap();
+        fs::write(dir.path().join("Card.md"), note).unwrap();
+        let read = |name: &str| fs::read_to_string(dir.path().join(name)).unwrap();
+        let mut scene = scoria_canvas::Scene::new(
+            scoria_formats::canvas::Canvas::from_json(&read("Board.canvas")).unwrap(),
+        );
+        // What the view does to the scene over one card's session: opens
+        // it, hands it every text the editor held, closes it.
+        let session = |scene: &mut scoria_canvas::Scene, id: &str, texts: &[&str]| {
+            let kind = scene.card_session(id);
+            assert_eq!(kind, Some(CardSession::Note), "{id}");
+            let kind = kind.unwrap();
+            scene.begin_card_session(kind);
+            for text in texts {
+                scene.card_session_edited(kind, id, text);
+            }
+            scene.end_card_session(kind, id, texts.last().copied().unwrap_or_default());
+        };
+
+        // The whole note, through the first card.
+        let mut whole = NoteEdit::whole(&read("Card.md"));
+        assert_eq!(
+            whole.text(),
+            "# Card\n\nBody.\n\n## Goals\n\n- one\n\n## Risks\n"
+        );
+        assert_eq!(whole.write(whole.text()), None, "an unchanged note");
+        let edited = "# Card\n\nBody, edited.\n\n## Goals\n\n- one\n\n## Risks\n";
+        let write = whole.write(edited).unwrap();
+        state.write_card_note("Card.md", &write).unwrap();
+        whole.saved(edited, &write.contents);
+        session(&mut scene, "f1", &["# Card\n\nBody, \n", edited]);
+        assert_eq!(
+            read("Card.md"),
+            "\u{feff}# Card\r\n\r\nBody, edited.\r\n\r\n## Goals\r\n\r\n- one\r\n\r\n## Risks\r\n"
+        );
+
+        // The part under `## Goals`, through the second.
+        let raw = read("Card.md");
+        let text = NoteEdit::file_text(&raw);
+        let sub = scoria_markdown::parse_linktext("#Goals").subpath.unwrap();
+        let (title, span) = crate::reading::model::section_span(&text, &sub).unwrap();
+        assert_eq!(title, "Goals");
+        let part = NoteEdit::part(&raw, span).unwrap();
+        assert_eq!(part.text(), "\n- one\n\n");
+        let write = part.write("\n- one\n- two\n\n").unwrap();
+        state.write_card_note("Card.md", &write).unwrap();
+        session(&mut scene, "f2", &["\n- one\n- \n", "\n- one\n- two\n\n"]);
+        let after ="\u{feff}# Card\r\n\r\nBody, edited.\r\n\r\n## Goals\r\n\r\n- one\r\n- two\r\n\r\n## Risks\r\n";
+        assert_eq!(read("Card.md"), after);
+
+        // The first card's session never saw that write: its own is refused
+        // and the file keeps what it has.
+        let stale = whole.write("# Card\n").unwrap();
+        let err = state
+            .write_card_note("Card.md", &stale)
+            .expect_err("the file changed since");
+        assert!(err.contains("changed on disk"), "{err}");
+        assert_eq!(read("Card.md"), after);
+        // A note that is gone is not made again.
+        fs::remove_file(dir.path().join("Card.md")).unwrap();
+        let err = state
+            .write_card_note("Card.md", &write)
+            .expect_err("the file is gone");
+        assert!(err.contains("deleted"), "{err}");
+        assert!(!dir.path().join("Card.md").exists());
+
+        // An emptied note's card stays.
+        session(&mut scene, "f1", &[""]);
+        assert!(scene.node("f1").is_some());
+
+        // The canvas: the autosave writes it only when it is dirty, and it
+        // is not; were it written, the bytes would be the file's.
+        assert!(!scene.is_dirty());
+        assert!(!scene.can_undo());
+        assert_eq!(scene.to_json(), board);
+        assert_eq!(read("Board.canvas"), board);
+    }
+
+    /// Two cards on one note, the whole note in both or the whole note and
+    /// its `## Goals` section, in either order: no write puts back text the
+    /// other card replaced (Obsidian 1.15.1 was seen doing that, a section
+    /// card writing a stale copy of the text around it), and no edit is
+    /// lost. This walks the sessions through what the workspace does with
+    /// them: a card about to open has the other card written first
+    /// (`begin_card_note`), a write is told at once to the other card, which
+    /// re-reads when it holds nothing unwritten (`note_written`,
+    /// `NoteEdit::on_disk_change`); and when both hold edits, the later
+    /// write is refused and its card keeps the edit.
+    #[test]
+    fn two_cards_on_one_note_never_write_back_stale_text_or_lose_an_edit() {
+        use scoria_canvas::note_edit::{DiskChange, NoteEdit};
+        let note = "# Card\n\nBody.\n\n## Goals\n\n- one\n\n## Risks\n";
+        // What a card's editor opens with, from the file as it is now.
+        let open = |raw: &str, subpath: Option<&str>| match subpath {
+            None => NoteEdit::whole(raw),
+            Some(subpath) => {
+                let text = NoteEdit::file_text(raw);
+                let sub = scoria_markdown::parse_linktext(subpath).subpath.unwrap();
+                let (_, span) = crate::reading::model::section_span(&text, &sub).unwrap();
+                NoteEdit::part(raw, span).unwrap()
+            }
+        };
+        // The edit a card makes: a line added at the end of what it holds.
+        let edit = |held: &NoteEdit, line: &str| format!("{}{line}\n", held.text());
+        for (first, second) in [(None, None), (None, Some("#Goals")), (Some("#Goals"), None)] {
+            let case = format!("{first:?} then {second:?}");
+            let (dir, state) = vault();
+            let read = || fs::read_to_string(dir.path().join("Card.md")).unwrap();
+
+            // The second card opens while the first holds an edit: the
+            // first is written before the second reads.
+            fs::write(dir.path().join("Card.md"), note).unwrap();
+            let mut a = open(&read(), first);
+            let a_text = edit(&a, "- from A");
+            let write = a.write(&a_text).unwrap();
+            state.write_card_note("Card.md", &write).unwrap();
+            a.saved(&a_text, &write.contents);
+            let mut b = open(&read(), second);
+            let b_text = edit(&b, "- from B");
+            assert!(b_text.contains("- from A") || second.is_some(), "{case}");
+            let write = b.write(&b_text).unwrap();
+            state.write_card_note("Card.md", &write).unwrap();
+            b.saved(&b_text, &write.contents);
+            assert!(read().contains("- from A"), "{case}: B wrote A's edit away");
+            assert!(read().contains("- from B"), "{case}");
+            // A, clean, is told and re-reads; what it types next keeps B's.
+            assert_eq!(
+                a.on_disk_change(Some(&read()), &a_text),
+                DiskChange::Reread,
+                "{case}"
+            );
+            let mut a = open(&read(), first);
+            let a_text = edit(&a, "- again A");
+            let write = a.write(&a_text).unwrap();
+            state.write_card_note("Card.md", &write).unwrap();
+            a.saved(&a_text, &write.contents);
+            for line in ["- from A", "- from B", "- again A"] {
+                assert!(read().contains(line), "{case}: {line} lost");
+            }
+
+            // Both hold an edit: B's write lands first, A's is refused and
+            // A keeps its text; the file is B's, nothing of A's stale copy.
+            let mut b = open(&read(), second);
+            let b_text = edit(&b, "- B wins");
+            let a_text = edit(&a, "- A refused");
+            let write = b.write(&b_text).unwrap();
+            state.write_card_note("Card.md", &write).unwrap();
+            b.saved(&b_text, &write.contents);
+            let landed = read();
+            assert_eq!(
+                a.on_disk_change(Some(&landed), &a_text),
+                DiskChange::Keep,
+                "{case}"
+            );
+            let refused = a.write(&a_text).unwrap();
+            let err = state
+                .write_card_note("Card.md", &refused)
+                .expect_err("the later write is refused");
+            assert!(err.contains("changed on disk"), "{case}: {err}");
+            assert_eq!(read(), landed, "{case}: the refused write changed the file");
+            assert!(read().contains("- B wins"), "{case}");
+            assert!(
+                a.is_changed(&a_text),
+                "{case}: A's edit is still A's to write"
+            );
+        }
+    }
+
+    /// A card whose `file` is `card.md` over the note `Card.md`: the card
+    /// edits the note the vault has, under the vault's own case, and every
+    /// comparison that finds the tabs or cards holding it agrees that the
+    /// two names are one note, whichever case each was written in.
+    #[test]
+    fn a_card_whose_file_differs_in_case_is_over_the_tabs_note() {
+        use scoria_canvas::note_edit::same_note;
+        let (dir, state) = vault();
+        fs::write(dir.path().join("Card.md"), "# Card\n").unwrap();
+        state.apply(&[dir.path().join("Card.md")]);
+        let (path, kind) = crate::canvas::cards::locate(&state, "card.md").unwrap();
+        assert_eq!(path, "Card.md");
+        assert_eq!(kind, FileKind::Markdown);
+        for (card, tab) in [
+            ("card.md", "Card.md"),
+            ("Card.md", "card.md"),
+            ("CARD.md", "Card.MD"),
+        ] {
+            assert!(same_note(card, tab), "{card} / {tab}");
+            assert!(same_note(tab, card), "{tab} / {card}");
+        }
+        assert!(!same_note("Card.md", "Card 2.md"));
+        assert!(!same_note("Cards/Card.md", "Card.md"));
     }
 
     /// A CRLF note keeps its own endings when an id is written into it,

@@ -758,6 +758,49 @@ pub(crate) fn build_section(
     })
 }
 
+/// The part of a note a canvas card with a `subpath` edits in place, as byte
+/// offsets into `text` (the note with `\n` line endings): under a heading
+/// path, the lines after the heading's own up to the next heading of the
+/// same or a higher level, with the heading's text as the title; for a
+/// block id, the block alone and no title. `None` when the note has no such
+/// heading or block. The same blocks [`build_section`] draws, so the card
+/// edits what it shows (less the heading line, which Obsidian keeps out of
+/// the editor too).
+pub(crate) fn section_span(text: &str, subpath: &Subpath<'_>) -> Option<(String, Range<usize>)> {
+    let doc = parse(text);
+    match subpath {
+        Subpath::Headings(names) => {
+            let blocks = section(&doc.blocks, names)?;
+            let heading = blocks.first()?;
+            let title = match &heading.kind {
+                BlockKind::Heading { content, .. } => scoria_markdown::plain_text(content),
+                _ => String::new(),
+            };
+            // The slice is the tail of `doc.blocks` it was cut from: what
+            // follows its last block, at any depth of the path, is the next
+            // heading that ends the section.
+            let last_end = blocks.last()?.span.end;
+            let next = doc
+                .blocks
+                .iter()
+                .map(|b| b.span.start)
+                .find(|start| *start >= last_end && *start > heading.span.start);
+            Some((
+                title.trim().to_string(),
+                scoria_canvas::note_edit::heading_body(
+                    text,
+                    heading.span.start..heading.span.end,
+                    next,
+                ),
+            ))
+        }
+        Subpath::Block(id) => {
+            let block = block_by_id(&doc.blocks, id)?;
+            Some((String::new(), block.span.start..block.span.end))
+        }
+    }
+}
+
 /// A top-level block Live Preview renders in place of its source lines:
 /// a table, a math block, or a paragraph that is one embed.
 #[derive(Debug, Clone, PartialEq)]
@@ -3328,6 +3371,48 @@ mod tests {
     use super::*;
     use scoria_formats::properties::Value as PropertyValue;
     use std::collections::HashMap;
+
+    /// What Obsidian 1.15.1's card editor held for each card of the probe
+    /// (`canvas-card-edit.mjs`, `block-and-sections`).
+    #[test]
+    fn a_cards_subpath_names_the_part_its_editor_holds() {
+        use scoria_markdown::parse_linktext;
+        let plan = "# Plan\n\nA note for the file card.\n\n## Goals\n\n- one\n- two\n\n## Risks\n\nA paragraph with a block id. ^risk1\n";
+        let part = |text: &str, link: &str| {
+            let sub = parse_linktext(link).subpath.unwrap();
+            section_span(text, &sub).map(|(title, span)| (title, text[span].to_string()))
+        };
+        assert_eq!(
+            part(plan, "#Goals"),
+            Some(("Goals".into(), "\n- one\n- two\n\n".into()))
+        );
+        // The last section runs to the end of the note.
+        assert_eq!(
+            part(plan, "#Risks"),
+            Some((
+                "Risks".into(),
+                "\nA paragraph with a block id. ^risk1\n".into()
+            ))
+        );
+        // A block is the block alone, its id included, and has no title.
+        assert_eq!(
+            part(plan, "#^risk1"),
+            Some((String::new(), "A paragraph with a block id. ^risk1".into()))
+        );
+        // A deeper heading is part of its section; the next of the same
+        // level ends it.
+        let deep = "intro\n\n# Top\n\ntop body\n\n## Sub\n\nsub body\n\n# Next\n\nnext body\n";
+        assert_eq!(
+            part(deep, "#Top"),
+            Some(("Top".into(), "\ntop body\n\n## Sub\n\nsub body\n\n".into()))
+        );
+        assert_eq!(
+            part(deep, "#Top#Sub"),
+            Some(("Sub".into(), "\nsub body\n\n".into()))
+        );
+        assert_eq!(part(plan, "#Nowhere"), None);
+        assert_eq!(part(plan, "#^none"), None);
+    }
 
     struct Stub {
         files: HashMap<&'static str, &'static str>,

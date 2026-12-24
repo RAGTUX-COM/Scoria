@@ -572,7 +572,13 @@ impl Vault {
         };
         // A byte order mark is not JSON. Windows editors leave one, and a
         // file carrying one is otherwise perfectly readable.
-        serde_json::from_str(text.strip_prefix('\u{feff}').unwrap_or(&text))
+        let body = text.strip_prefix('\u{feff}').unwrap_or(&text);
+        // A zero-byte file (one a crash or a tool left behind) says nothing,
+        // so it is read as the missing file it amounts to.
+        if body.trim().is_empty() {
+            return Ok(None);
+        }
+        serde_json::from_str(body)
             .map(Some)
             .map_err(|source| VaultError::Json { path, source })
     }
@@ -636,33 +642,39 @@ impl Vault {
             Ok(text) => {
                 let bom = text.starts_with('\u{feff}');
                 let body = text.strip_prefix('\u{feff}').unwrap_or(&text);
-                match serde_json::from_str::<serde_json::Value>(body) {
-                    // A value that says what the file already says is not a
-                    // change, and the file is not Scoria's to rewrite: one
-                    // indented with tabs or four spaces, ending in a
-                    // newline, with CRLF endings, a number spelled `2.50` or
-                    // an escaped `\/` would otherwise be reformatted by a
-                    // write that changed nothing. Objects compare without
-                    // regard to key order; nothing Scoria writes reorders
-                    // a map on purpose.
-                    Ok(old) => {
-                        let new = if merge {
-                            merge_config(old.clone(), fresh)
-                        } else {
-                            fresh
-                        };
-                        if new == old {
-                            return Ok(());
+                // An empty file has nothing in it a write could lose: it
+                // read as missing, and it is written as a new one.
+                if body.trim().is_empty() {
+                    (bom, fresh)
+                } else {
+                    match serde_json::from_str::<serde_json::Value>(body) {
+                        // A value that says what the file already says is not a
+                        // change, and the file is not Scoria's to rewrite: one
+                        // indented with tabs or four spaces, ending in a
+                        // newline, with CRLF endings, a number spelled `2.50` or
+                        // an escaped `\/` would otherwise be reformatted by a
+                        // write that changed nothing. Objects compare without
+                        // regard to key order; nothing Scoria writes reorders
+                        // a map on purpose.
+                        Ok(old) => {
+                            let new = if merge {
+                                merge_config(old.clone(), fresh)
+                            } else {
+                                fresh
+                            };
+                            if new == old {
+                                return Ok(());
+                            }
+                            (bom, new)
                         }
-                        (bom, new)
+                        // A file nobody can parse is a file nobody may
+                        // overwrite. Reading it gave defaults, so writing it
+                        // would put those defaults on disk in place of
+                        // everything the user had -- the one thing the vault
+                        // being the source of truth forbids. The bytes stay as
+                        // they are and the caller is told which file it was.
+                        Err(_) => return Err(VaultError::Unparseable(path)),
                     }
-                    // A file nobody can parse is a file nobody may
-                    // overwrite. Reading it gave defaults, so writing it
-                    // would put those defaults on disk in place of
-                    // everything the user had -- the one thing the vault
-                    // being the source of truth forbids. The bytes stay as
-                    // they are and the caller is told which file it was.
-                    Err(_) => return Err(VaultError::Unparseable(path)),
                 }
             }
             Err(_) => (false, fresh),
@@ -1533,6 +1545,28 @@ mod tests {
         let err = vault.replace_config("types.json", &types).unwrap_err();
         assert!(matches!(err, VaultError::Unparseable(_)), "{err:?}");
         assert_eq!(fs::read_to_string(&path).unwrap(), broken, "bytes changed");
+    }
+
+    /// A zero-byte config file is not an unparseable one: there is nothing
+    /// in it to keep. It reads as missing, and a setting written to it is
+    /// written as to a new file, where refusing would leave the setting
+    /// unwritable for good. A mark on its own stays the file's.
+    #[test]
+    fn an_empty_config_file_reads_as_missing_and_takes_a_write() {
+        let dir = sample_vault();
+        let path = dir.path().join(".obsidian/types.json");
+        let vault = Vault::open(dir.path()).unwrap();
+        let mut types = PropertyTypes::default();
+        types.types.insert("owner".into(), "text".into());
+        for (empty, mark) in [("", ""), ("\n", ""), ("\u{feff}", "\u{feff}")] {
+            fs::write(&path, empty).unwrap();
+            let read: Option<PropertyTypes> = vault.read_config("types.json").unwrap();
+            assert!(read.is_none(), "{empty:?} read as {read:?}");
+            vault.write_config("types.json", &types).unwrap();
+            let written = fs::read_to_string(&path).unwrap();
+            assert!(written.starts_with(&format!("{mark}{{")), "{written:?}");
+            assert!(written.contains("\"owner\": \"text\""), "{written}");
+        }
     }
 
     /// A key taken out of `types.json` (a property set back to Automatic,

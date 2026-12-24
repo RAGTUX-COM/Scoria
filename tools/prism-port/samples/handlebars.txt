@@ -1,0 +1,16 @@
+{{!-- A Handlebars comment --}}
+<div class="entry {{#if active}}on{{/if}}">
+  <h1>{{title}}</h1>
+  {{#if author}}
+    <h2>{{author.firstName}} {{author.lastName}}</h2>
+  {{else}}
+    <h2>Unknown author</h2>
+  {{/if}}
+  <div class="body">{{{body}}}</div>
+  {{#each comments as |comment index|}}
+    <p>{{index}}: {{comment.text}} {{[weird key]}}</p>
+  {{/each}}
+  {{> partial-name arg="value" count=3 flag=true}}
+  {{~ trimmed ~}}
+  {{helper "string" 1.5e3 0xff false}}
+</div>

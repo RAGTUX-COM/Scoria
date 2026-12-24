@@ -1,0 +1,21 @@
+[%# A Template Toolkit comment %]
+[% INCLUDE header.tt title = 'Hello' %]
+<html>
+<body>
+<h1 class="title">[% title | upper %]</h1>
+[% IF user.name == "Fred" AND count > 3 %]
+  <p>Hello [% user.name %], [% count * 2 + 1 %] items</p>
+[% ELSIF flag %]
+  <p>Flagged: "[% $var %]"</p>
+[% ELSE %]
+  <p>Nobody</p>
+[% END %]
+<ul>
+[% FOREACH item IN items %]
+  <li id="item-[% loop.index %]">[% item.text | html %]</li>
+[% END %]
+</ul>
+[%- SET x = "interpolated ${user.name} and $foo.bar" -%]
+[% CALL obj.method(1, 'two') %]
+</body>
+</html>

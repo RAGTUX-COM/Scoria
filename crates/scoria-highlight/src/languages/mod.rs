@@ -34,22 +34,28 @@ pub mod csv;
 pub mod d;
 pub mod dart;
 pub mod data;
+pub mod django;
 pub mod dns_zone_file;
 pub mod docker;
 pub mod ebnf;
 pub mod eiffel;
+pub mod ejs;
 pub mod elixir;
 pub mod elm;
+pub mod erb;
 pub mod erlang;
+pub mod etlua;
 pub mod excel_formula;
 pub mod fortran;
 pub mod fsharp;
+pub mod ftl;
 pub mod gherkin;
 pub mod git;
 pub mod glsl;
 pub mod gml;
 pub mod graphql;
 pub mod groovy;
+pub mod handlebars;
 pub mod haskell;
 pub mod haxe;
 pub mod hcl;
@@ -73,8 +79,10 @@ pub mod julia;
 pub mod keyman;
 pub mod kotlin;
 pub mod latex;
+pub mod latte;
 pub mod less;
 pub mod lilypond;
+pub mod liquid;
 pub mod lisp;
 pub mod livescript;
 pub mod llvm;
@@ -141,8 +149,10 @@ pub mod scripting;
 pub mod scss;
 pub mod shell_session;
 pub mod smalltalk;
+pub mod smarty;
 pub mod solidity;
 pub mod solution_file;
+pub mod soy;
 pub mod sparql;
 pub mod splunk_spl;
 pub mod sqf;
@@ -153,8 +163,11 @@ pub mod swift;
 pub mod systemd;
 pub mod tap;
 pub mod tcl;
+pub mod templating;
 pub mod textile;
 pub mod tsx;
+pub mod tt2;
+pub mod twig;
 pub mod typescript;
 pub mod unrealscript;
 pub mod vala;
@@ -168,6 +181,7 @@ pub mod web;
 pub mod wiki;
 pub mod xml;
 pub mod xojo;
+pub mod xquery;
 pub mod yang;
 pub mod zig;
 
@@ -210,6 +224,7 @@ pub static LANGUAGES: &[(&str, &[&str], &Grammar)] = &[
     ("d", &[], &d::D),
     ("dart", &[], &dart::DART),
     ("diff", &[], &data::DIFF),
+    ("django", &["jinja2"], &django::DJANGO),
     (
         "dns-zone-file",
         &["dns-zone"],
@@ -218,9 +233,12 @@ pub static LANGUAGES: &[(&str, &[&str], &Grammar)] = &[
     ("docker", &["dockerfile"], &docker::DOCKER),
     ("ebnf", &[], &ebnf::EBNF),
     ("eiffel", &[], &eiffel::EIFFEL),
+    ("ejs", &["eta"], &ejs::EJS),
     ("elixir", &[], &elixir::ELIXIR),
     ("elm", &[], &elm::ELM),
+    ("erb", &[], &erb::ERB),
     ("erlang", &[], &erlang::ERLANG),
+    ("etlua", &[], &etlua::ETLUA),
     (
         "excel-formula",
         &["xls", "xlsx"],
@@ -228,6 +246,7 @@ pub static LANGUAGES: &[(&str, &[&str], &Grammar)] = &[
     ),
     ("fortran", &[], &fortran::FORTRAN),
     ("fsharp", &[], &fsharp::FSHARP),
+    ("ftl", &[], &ftl::FTL),
     ("gherkin", &[], &gherkin::GHERKIN),
     ("git", &[], &git::GIT),
     ("glsl", &[], &glsl::GLSL),
@@ -235,6 +254,7 @@ pub static LANGUAGES: &[(&str, &[&str], &Grammar)] = &[
     ("go", &[], &clike::GO),
     ("graphql", &[], &graphql::GRAPHQL),
     ("groovy", &[], &groovy::GROOVY),
+    ("handlebars", &["hbs", "mustache"], &handlebars::HANDLEBARS),
     ("haskell", &["hs"], &haskell::HASKELL),
     ("haxe", &[], &haxe::HAXE),
     ("hcl", &[], &hcl::HCL),
@@ -260,8 +280,10 @@ pub static LANGUAGES: &[(&str, &[&str], &Grammar)] = &[
     ("keyman", &[], &keyman::KEYMAN),
     ("kotlin", &["kt", "kts"], &kotlin::KOTLIN),
     ("latex", &["context", "tex"], &latex::LATEX),
+    ("latte", &[], &latte::LATTE),
     ("less", &[], &less::LESS),
     ("lilypond", &["ly"], &lilypond::LILYPOND),
+    ("liquid", &[], &liquid::LIQUID),
     ("lisp", &["elisp", "emacs", "emacs-lisp"], &lisp::LISP),
     ("livescript", &[], &livescript::LIVESCRIPT),
     ("llvm", &[], &llvm::LLVM),
@@ -333,8 +355,10 @@ pub static LANGUAGES: &[(&str, &[&str], &Grammar)] = &[
         &shell_session::SHELL_SESSION,
     ),
     ("smalltalk", &[], &smalltalk::SMALLTALK),
+    ("smarty", &[], &smarty::SMARTY),
     ("solidity", &["sol"], &solidity::SOLIDITY),
     ("solution-file", &["sln"], &solution_file::SOLUTION_FILE),
+    ("soy", &[], &soy::SOY),
     ("sparql", &["rq"], &sparql::SPARQL),
     ("splunk-spl", &[], &splunk_spl::SPLUNK_SPL),
     ("sqf", &[], &sqf::SQF),
@@ -348,6 +372,8 @@ pub static LANGUAGES: &[(&str, &[&str], &Grammar)] = &[
     ("textile", &[], &textile::TEXTILE),
     ("toml", &[], &data::TOML),
     ("tsx", &[], &tsx::TSX),
+    ("tt2", &[], &tt2::TT2),
+    ("twig", &[], &twig::TWIG),
     ("typescript", &["ts"], &typescript::TYPESCRIPT),
     (
         "unrealscript",
@@ -364,6 +390,7 @@ pub static LANGUAGES: &[(&str, &[&str], &Grammar)] = &[
     ("wiki", &[], &wiki::WIKI),
     ("xml", &["atom", "rss", "ssml"], &xml::XML),
     ("xojo", &[], &xojo::XOJO),
+    ("xquery", &[], &xquery::XQUERY),
     ("yaml", &["yml"], &data::YAML),
     ("yang", &[], &yang::YANG),
     ("zig", &[], &zig::ZIG),

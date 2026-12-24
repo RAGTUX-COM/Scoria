@@ -1,0 +1,15 @@
+<!-- An EJS page -->
+<% if (user) { %>
+  <h2 class="name"><%= user.name.toUpperCase() %></h2>
+  <%- include('partials/footer', { year: 2024 }) %>
+<% } else { %>
+  <p>Hello, <%= "stranger" %>! There are <%= items.length * 2 %> items.</p>
+<% } %>
+<ul>
+  <% items.forEach(function (item, i) { %>
+    <li data-i="<%= i %>"><%= item %></li>
+  <% }); %>
+</ul>
+<%# a comment %>
+<%% literal %%>
+<%_ const x = /ab+c/g; _%>

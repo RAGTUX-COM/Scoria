@@ -1,0 +1,12 @@
+<!-- An etlua template -->
+<h1 class="title"><%= title %></h1>
+<% if #items > 0 then %>
+  <ul>
+  <% for i, item in ipairs(items) do %>
+    <li data-n="<%= i %>"><%- item.html %></li>
+  <% end %>
+  </ul>
+<% else %>
+  <p>Nothing, says <%= ("%s"):format(name) %> -- not a comment</p>
+<% end %>
+<% local x = 10 * 2 -- a Lua comment %>

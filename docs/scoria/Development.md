@@ -533,6 +533,20 @@ name plus PHP in HTML) match Scoria's HTML byte for byte too. The placeholder pa
 in `every_pattern_compiles`. `js-templates` is still unported: it is not a placeholder swap but
 its own tokenizer over a template's interpolations, so it did not fall out of this work.
 
+**The flair names, probed.** `tools/obsidian-probe/fence-names.mjs` ran the same day on
+Obsidian 1.15.1, in a private headless sway with a data directory of its own and updates
+switched off. It renders the eighteen blocks above, and it also builds a word list from the
+highlighter's own table: every name and alias, minus the words the flair table already has and
+the words any earlier flair run tried. That left 94 words, among them all 84 the long tail had
+left unprobed. Each is fenced once as written and once in capitals, which tells a name that
+happens to equal the word apart from a word shown as written. All 188 fences came back as
+written, in their own case. None of the 94 has a name. That fits the earlier runs: the flair's
+names are CodeMirror 5's mode table, and `cm5-words.mjs` had already tried every name and alias
+in it. So `FLAIR_NAMES` gains no row, and the word-as-written fallback is already right for
+every name Scoria highlights. Two smaller things showed up in the run. `window.Prism` is not a
+global in 1.15.1. And the `eta`, `hbs` and `mustache` blocks carry no markup tokens at all,
+which is what pinned the name keying above.
+
 ### Syntax highlighting's long tail, 2026-12-24
 
 [[UI parity backlog#Syntax highlighting covers the 171 names Obsidian highlights, js-templates aside]],

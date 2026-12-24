@@ -2795,12 +2795,14 @@ phpdoc, rest, robotframework, t4-cs, velocity and xeora; a probe with real sampl
 Adding an Obsidian sample to the first corpus needs `tools/obsidian-probe/code-highlight.mjs`
 re-run against the Obsidian of the day.
 
-**The flair does not follow.** The Live Preview flair is a name table of its own
-([[Specification#The 2026-10-25 pass: a real mouse, and the clipboard read back]]), and 84 of
-the 105 names this tranche added were never in a flair probe (`abap`, `ada`, `jq`, `llvm`,
-`mongodb`, `purescript`, `vala`, `visual-basic`, …): their flair shows the word verbatim until
-a run of Obsidian names them. The 21 that were probed (`apl`, `haxe`, `pug`, `sparql`, `vb`, …)
-already show what Obsidian showed.
+**The flair matches.** The Live Preview flair is a name table of its own
+([[Specification#The 2026-10-25 pass: a real mouse, and the clipboard read back]]). The 84 names
+the long tail added with no flair probe behind them, and the templating names after them, were
+probed on 2026-12-24 (`tools/obsidian-probe/fence-names.mjs`): 94 words, each fenced as written
+and in capitals. Every one shows as written, in the case it was written in (`abap` is `abap`,
+`ABAP` is `ABAP`). That is what Scoria does for a word the table lacks, so the table gained no
+rows. The 21 the earlier probes covered (`apl`, `haxe`, `pug`, `sparql`, `vb`, …) already show
+what Obsidian showed.
 
 ## The Bookmarks pane, against the probe of 2026-11-07
 

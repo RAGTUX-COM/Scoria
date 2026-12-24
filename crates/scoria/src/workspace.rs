@@ -4857,6 +4857,9 @@ impl Workspace {
                     SettingsEvent::Ribbon { plugin, hidden } => {
                         this.set_ribbon_hidden(plugin, *hidden, cx)
                     }
+                    SettingsEvent::PluginSetting { plugin, id, value } => {
+                        this.change_plugin_setting(plugin, id, value.clone(), cx)
+                    }
                 },
             ),
             cx.subscribe_in(
@@ -5213,6 +5216,8 @@ impl Workspace {
         {
             *self.native_plugins.lock() = scoria_plugin::Runtime::default();
         }
+        self.settings
+            .update(cx, |s, cx| s.set_plugin_tabs(Vec::new(), cx));
         self.embed_views.set_state(None);
         self.embed_subscriptions.clear();
     }
@@ -5366,6 +5371,81 @@ impl Workspace {
         for error in errors {
             self.report(format!("Community plugin: {error}"), cx);
         }
+        // Settings, if it is up, lists the tabs of the plugins as loaded
+        // now; closed, it asks when it next opens.
+        if self.settings_window.is_some() || self.modal == Modal::Settings {
+            self.push_plugin_tabs_to_settings(cx);
+        } else {
+            self.settings
+                .update(cx, |s, cx| s.set_plugin_tabs(Vec::new(), cx));
+        }
+    }
+
+    /// The vault as a plugin's settings tab reaches it.
+    #[cfg(feature = "plugins")]
+    fn plugin_access(&self) -> Option<Arc<dyn scoria_plugin::Access>> {
+        self.state
+            .clone()
+            .map(|state| state as Arc<dyn scoria_plugin::Access>)
+    }
+
+    /// Asks each enabled plugin to describe its settings tab and hands the
+    /// tabs to Settings: as Settings opens, so a `data.json` that changed
+    /// under the plugin is what the rows show, and when the plugins are
+    /// loaded again while it is up.
+    fn push_plugin_tabs_to_settings(&mut self, cx: &mut Context<Self>) {
+        #[cfg(feature = "plugins")]
+        let tabs = {
+            let access = self.plugin_access();
+            let tabs = self.native_plugins.lock().setting_tabs(access);
+            tabs.into_iter()
+                .filter_map(crate::plugin_tab::PluginTab::of)
+                .collect()
+        };
+        #[cfg(not(feature = "plugins"))]
+        let tabs = Vec::new();
+        self.settings
+            .update(cx, |s, cx| s.set_plugin_tabs(tabs, cx));
+    }
+
+    /// A control of a plugin's settings tab was used: the plugin is told
+    /// the setting and its new value, what it saved is written, and its
+    /// rows are asked for again, since any of them may depend on the one
+    /// that changed. A change the plugin refuses, or does not survive, is
+    /// reported, and the rows asked for again show the control where the
+    /// plugin has it.
+    #[cfg_attr(not(feature = "plugins"), allow(unused_variables))]
+    fn change_plugin_setting(
+        &mut self,
+        plugin: &'static str,
+        id: &str,
+        value: crate::plugin_tab::PluginValue,
+        cx: &mut Context<Self>,
+    ) {
+        #[cfg(feature = "plugins")]
+        {
+            let access = self.plugin_access();
+            let (result, tab) = {
+                let mut runtime = self.native_plugins.lock();
+                let result = runtime.change_setting(plugin, id, value.into(), access.clone());
+                (result, runtime.setting_tab(plugin, access))
+            };
+            match result {
+                Ok(outcome) => {
+                    for notice in outcome.notices {
+                        self.report(notice, cx);
+                    }
+                    for error in outcome.errors {
+                        self.report(format!("Community plugin: {error}"), cx);
+                    }
+                }
+                Err(error) => self.report(format!("Community plugin: {error}"), cx),
+            }
+            let tab = tab.and_then(crate::plugin_tab::PluginTab::of);
+            self.settings
+                .update(cx, |s, cx| s.set_plugin_tab(plugin, tab, cx));
+        }
+        cx.notify();
     }
 
     /// The notes the editors hold, the active group's first: what a
@@ -6822,6 +6902,7 @@ impl Workspace {
         self.close_editor_suggest(cx);
         self.vault_menu_open = false;
         self.push_ribbon_to_settings(cx);
+        self.push_plugin_tabs_to_settings(cx);
         let view = self.settings.clone();
         if let Some(handle) = self.settings_window {
             let raised = handle

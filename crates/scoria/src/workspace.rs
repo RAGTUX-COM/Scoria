@@ -671,14 +671,14 @@ impl SharedPlugins {
     fn lock(&self) -> std::sync::MutexGuard<'_, scoria_plugin::Runtime> {
         self.0.lock().unwrap_or_else(|e| e.into_inner())
     }
-    /// The runtime unless a call into it is under way, as for a check
-    /// asked from inside a command.
-    fn try_lock(&self) -> Option<std::sync::MutexGuard<'_, scoria_plugin::Runtime>> {
-        match self.0.try_lock() {
-            Ok(guard) => Some(guard),
-            Err(std::sync::TryLockError::Poisoned(e)) => Some(e.into_inner()),
-            Err(std::sync::TryLockError::WouldBlock) => None,
-        }
+    /// What the check of the plugin command `id` answers with `active` the
+    /// active note; `None` when no plugin has that command. It waits for a
+    /// call under way on another thread -- an event handler, a code block
+    /// -- rather than answer for the plugin: nothing on this thread holds
+    /// the runtime while it asks.
+    fn can_run(&self, id: &str, active: Option<&str>) -> Option<bool> {
+        let mut host = self.lock();
+        host.contains_command(id).then(|| host.can_run(id, active))
     }
 }
 
@@ -8232,10 +8232,10 @@ impl Workspace {
 
     pub fn can_run(&self, id: &str, window: &Window, cx: &App) -> bool {
         #[cfg(feature = "plugins")]
-        if let Some(mut host) = self.native_plugins.try_lock() {
-            if host.contains_command(id) {
-                let active = self.current.as_deref().filter(|p| p.ends_with(".md"));
-                return host.can_run(id, active);
+        {
+            let active = self.current.as_deref().filter(|p| p.ends_with(".md"));
+            if let Some(can) = self.native_plugins.can_run(id, active) {
+                return can;
             }
         }
         if !RUNNABLE.contains(&id) {
@@ -25652,6 +25652,48 @@ mod tests {
             state.cache().file("B.md").unwrap().headings[0].heading,
             "New"
         );
+    }
+
+    /// The palette asks each plugin command's check while a handler may be
+    /// running on the background thread with the runtime locked. The check
+    /// waits for it: a command is not left out of the palette because an
+    /// event was being delivered when the palette opened.
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn a_plugin_commands_check_waits_for_a_handler_rather_than_hide_the_command() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join(".obsidian/plugins/test-guest");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(
+            folder.join("manifest.json"),
+            r#"{"id":"test-guest","name":"Test Guest","version":"0.0.0","scoria":{"apiVersion":1,"readActiveNote":true}}"#,
+        )
+        .unwrap();
+        fs::write(
+            folder.join("scoria.wasm"),
+            include_bytes!("../../scoria-plugin/tests/guest.wasm"),
+        )
+        .unwrap();
+        let vault = Vault::open(dir.path()).unwrap();
+        let (runtime, errors) =
+            scoria_plugin::Runtime::load(&vault, &["test-guest".to_string()], |_| false);
+        assert_eq!(errors, Vec::<String>::new());
+        let plugins = SharedPlugins::default();
+        *plugins.lock() = runtime;
+        assert_eq!(plugins.can_run("test-guest:append-line", None), Some(true));
+        assert_eq!(plugins.can_run("test-guest:count-words", None), Some(false));
+        assert_eq!(plugins.can_run("editor:toggle-bold", None), None);
+        // A delivery holds the runtime while the check is asked.
+        let (locked, ready) = std::sync::mpsc::channel();
+        let held = plugins.clone();
+        let delivery = std::thread::spawn(move || {
+            let _runtime = held.lock();
+            locked.send(()).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        });
+        ready.recv().unwrap();
+        assert_eq!(plugins.can_run("test-guest:append-line", None), Some(true));
+        delivery.join().unwrap();
     }
 
     #[test]

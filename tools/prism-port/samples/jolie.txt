@@ -1,0 +1,24 @@
+include "console.iol"
+// a comment
+type Request: void {
+    .name: string
+    .count?: int
+}
+interface GreeterInterface {
+RequestResponse:
+    greet(Request)(string)
+}
+service Greeter {
+    execution: concurrent
+    inputPort GreeterInput {
+        location: "socket://localhost:8000"
+        protocol: http
+        interfaces: GreeterInterface
+    }
+    main {
+        greet(req)(res) {
+            res = "Hello " + req.name;
+            println@Console(res)()
+        }
+    }
+}

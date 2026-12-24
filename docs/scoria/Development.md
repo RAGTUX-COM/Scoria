@@ -461,7 +461,7 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Bases: the rest of the view | done: the cards, list and kanban layouts, the toolbar's six panels, editing through the table, the five `bases:*` commands beyond `new-file`, and an embedded `![[x.base]]`, see [[#Bases: the rest of the view, 2026-10-25]]; the toolbar and panels rebuilt to the 2026-11-01 record, see [[#The Bases toolbar and its panels, 2026-11-01]]; the embed as the live view and the leaf's chrome, see [[#The embedded base and the base leaf's chrome, 2026-11-01]]; the header, summaries, cells and keyboard, see [[#The column header, summaries, cells and the table keyboard, 2026-11-01]]; the kanban's drags and menus, see [[#The kanban board, 2026-11-02]] |
 | PDF | done: a `.pdf` opens in a viewer with Obsidian's toolbar, sidebar and find bar, `![[x.pdf]]` embeds and canvas file cards draw the same viewer, see [[#PDF view, 2026-10-26]]; text selection and its copies, `#selection=` links, two-page spreads, Adapt to theme and the password prompt landed 2026-11-15, see [[#PDF selection, spreads, themes and passwords, 2026-11-15]] |
 | Math | done: `$x$` and `$$x$$` typeset on a KaTeX-compatible engine and painted natively in reading view, Live Preview and the math block widget, see [[#Math, 2026-10-26]]; MathJax-only syntax shows as source in red |
-| The themes subset, URI and CLI | the URI landed 2026-11-02 (see [[#Four small entries and a URI, 2026-11-02]]); the theme registry, the CSS loader, the Appearance tab's pickers and syntax highlighting all landed 2026-11-02, and the Bases, canvas, graph and PDF chrome was repointed to its own tokens 2026-11-04, see [[#The theme registry, 2026-11-02]], [[#The plugin chrome repointed, 2026-11-04]], [[#The Appearance tab's pickers, 2026-11-02]], [[#Syntax highlighting, 2026-11-02]] and [[Theming#Progress]] — the subset is done, and highlighting was widened to 85 languages on 2026-11-04, see [[#Syntax highlighting breadth, 2026-11-04]]; the command line and the desktop entry landed 2026-11-02, see [[#The command line, 2026-11-02]]; the rest of the Appearance tab — the three font pages, "Quick font size adjustment" and "Custom app icon" — landed 2026-11-04, see [[#The font pages, quick font size and the app icon, 2026-11-04]] |
+| The themes subset, URI and CLI | the URI landed 2026-11-02 (see [[#Four small entries and a URI, 2026-11-02]]); the theme registry, the CSS loader, the Appearance tab's pickers and syntax highlighting all landed 2026-11-02, and the Bases, canvas, graph and PDF chrome was repointed to its own tokens 2026-11-04, see [[#The theme registry, 2026-11-02]], [[#The plugin chrome repointed, 2026-11-04]], [[#The Appearance tab's pickers, 2026-11-02]], [[#Syntax highlighting, 2026-11-02]] and [[Theming#Progress]] — the subset is done, and highlighting was widened to 85 languages on 2026-11-04 and to 171 on 2026-12-24, see [[#Syntax highlighting breadth, 2026-11-04]] and [[#Syntax highlighting's long tail, 2026-12-24]]; the command line and the desktop entry landed 2026-11-02, see [[#The command line, 2026-11-02]]; the rest of the Appearance tab — the three font pages, "Quick font size adjustment" and "Custom app icon" — landed 2026-11-04, see [[#The font pages, quick font size and the app icon, 2026-11-04]] |
 | Page preview | probed 2026-11-11 on macOS, see [[Specification#Observed page preview, Obsidian 1.15.0]] and [[#Page preview, the probe, 2026-11-11]]; step 1 landed the same day — the popover over links in the reading view and both editing modes, see [[#Page preview, step 1, 2026-11-11]]; step 2 the same day — the tab header and the Files, Bookmarks, Backlinks, Outgoing links and Outline rows, see [[#Page preview, step 2, 2026-11-11]]; step 3 the same day — nested popovers and the click that makes one an editor, see [[#Page preview, step 3, 2026-11-11]]; step 4 the same day — the Bases and Graph sources, the second-link timing and "Click to create", from a second probe pass, see [[#Page preview, step 4, 2026-11-11]] — done; the "Properties view" source followed with the editable File properties pane, see [[#The File properties pane, 2026-11-16]] |
 | The File properties pane | done 2026-11-16: edited through Live Preview's property editor, closable from its tab's menu and with Mod+W, Add alias from Source mode lands in it, its links preview, see [[#The File properties pane, 2026-11-16]] and [[Specification#Observed File properties pane, Obsidian 1.15.1 (installer build 1.13.7)]] |
 | Mermaid diagrams | done 2026-11-15: laid out by limu (a Rust port of Pele, the renderer Obsidian bundles) and painted natively in the reading view, Live Preview, embeds, hover previews and Export to PDF, see [[#Mermaid diagrams, 2026-11-15]] and [[Specification#Observed Mermaid diagrams, Obsidian 1.15.1]] |
@@ -612,6 +612,45 @@ out with the vault window at 1.2 opened at 1.2 and stayed there when the vault w
 1.3145; quit wrote that popout's node with `"zoom": 1.5` after its own `ctrl-=`, and the relaunch
 brought it back at the vault window's 1.0954. Not checked: a floating (untiled) desktop, where
 the recorded size is what decides the popout's size, and a display scale other than 1.
+
+### Syntax highlighting's long tail, 2026-12-24
+
+[[UI parity backlog#Syntax highlighting covers 169 of the 171 names Obsidian highlights]],
+from 85 languages to 171, under 230 names with Prism's aliases. (The 2026-11-04 count of 122
+names was three short: the table it wrote held 125.)
+
+**The recipe held.** Every one of the 87 names the Obsidian probe saw highlighted and Scoria did
+not was looked up in Prism 1.29's components for a hook and for `markup-templating`. Two have
+one, and stay out: `soy`, which stands on `markup-templating`, and `xquery`, whose
+`after-tokenize` hook is JSX's walk with three differences (a `{{` opens nothing, a comment is
+kept, a run of only whitespace goes back to bare text). The other 85 went into `PORT` as they
+were — abap, actionscript, ada, apl, applescript, asm6502, autohotkey, autoit, basic, bison,
+brainfuck, bro, csp, dns-zone-file, ebnf, eiffel, excel-formula, gherkin, gml, haxe, hlsl,
+hpkp, hsts, ichigojam, icon, inform7, io, j, jolie, jq, jsonp, jsstacktrace, keyman, lilypond,
+livescript, llvm, lolcode, mel, mizar, mongodb, monkey, moonscript, n1ql, n4js,
+nand2tetris-hdl, neon, nsis, opencl, oz, parigp, parser, pascaligo, pcaxis, peoplecode, plsql,
+powerquery, processing, pug, puppet, pure, purebasic, purescript, q, qml, qore, reason, renpy,
+rip, roboconf, sas, smalltalk, solution-file, sparql, splunk-spl, sqf, stan, stylus, tap,
+textile, unrealscript, vala, visual-basic, wiki, xojo and yang — each with a sample of its own
+in `tools/prism-port/samples/`, written to reach most of what its grammar knows (Pug's script block
+and inline code, Stylus's selectors and mixins, Textile's and Wiki's inline markup).
+The script needed no change: every one of their patterns translated and compiled, no grammar
+object was claimed by two languages, and re-running it left the 85 existing files byte for byte
+as they were.
+
+**The engine needed one.** Two of the 85 differed from Prism, ABAP and Gherkin, by the same
+missing `<span>`: Prism makes a token of a match that is empty — ABAP's `string-template`
+between a template's `}` and its closing `|`, Gherkin's `important` after a bare
+`Background:` — and renders it as an empty span, and the engine was dropping every empty node
+when it finished a grammar, tokens included. It now drops only empty text, and `spans` leaves
+the empty tokens out, since they paint nothing. No earlier sample had one, so nothing else
+moved.
+
+**Checked.** All 171 Prism samples and all twenty Obsidian ones match byte for byte, every
+pattern compiles, and the table is unambiguous. 169 of the probe's 171 highlighted names
+resolve. The flair is its own table and does not follow: 84 of the 105 new names were in no
+flair probe, so until a run of Obsidian names them their flair is the word as written, which is
+what a word the probes never covered already shows.
 
 ### The caret's blink, 2026-12-11
 
@@ -4377,7 +4416,7 @@ the user's real setting, and the gate is about their real vault.
 
 ### Syntax highlighting breadth, 2026-11-04
 
-[[UI parity backlog#Syntax highlighting covers 85 languages where Obsidian covers 171 names]],
+[[UI parity backlog#Syntax highlighting covers 169 of the 171 names Obsidian highlights]],
 from eleven languages to 85, under 122 names with Prism's aliases.
 
 **The grammars are written out by a script, not by hand.** Prism builds most

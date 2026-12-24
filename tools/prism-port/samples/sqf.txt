@@ -1,0 +1,13 @@
+// a comment
+/* block */
+private _count = 0;
+private _units = allUnits select { side _x == west };
+{
+    if (alive _x && damage _x < 0.5) then {
+        _count = _count + 1;
+        _x setDamage 0;
+    };
+} forEach _units;
+hint format ["Healed %1 units", _count];
+[player, "Hello"] call BIS_fnc_showSubtitle;
+#define MAX 10

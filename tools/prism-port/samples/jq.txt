@@ -1,0 +1,8 @@
+# a comment
+.items[]
+| select(.price > 10 and .tags | index("sale"))
+| {name: .name, total: (.price * .qty)}
+| "\(.name): \(.total)"
+def double: . * 2;
+[.[] | double] | add // 0
+reduce .[] as $x (0; . + $x)

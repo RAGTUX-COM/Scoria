@@ -14098,7 +14098,8 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   512, then all are dropped) until the plugins are loaded again. Live Preview still shows such a
   fence as source, and an export draws what the reading view draws.
 - **Events** (2026-12-24). The names are Obsidian's: `create`, `modify`, `delete` and `rename`
-  (`vault.on`), `changed`, `deleted`, `resolve` and `resolved` (`metadataCache.on`). A manifest
+  (`vault.on`), `changed`, `deleted`, `resolve` and `resolved` (`metadataCache.on`), and one of
+  Scoria's own, `rescan`, which no manifest lists (below, *When events are lost*). A manifest
   lists the ones it wants in `scoria.events`; a name that is not one of the eight, a name listed
   twice, a list with neither `readVault` nor `readActiveNote`, or a list in the manifest of a
   component that does not export `scoria:plugin/events@0.1.0` stops the plugin loading. The export
@@ -14123,13 +14124,26 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   - *Who hears.* With `readVault`, everything listed. With `readActiveNote` alone, the events
     whose file is the note active when they are delivered (a renamed note under its new path),
     and never `resolved`; the rest are discarded, not kept for when the note becomes active.
-  - *How.* Events wait in a queue per plugin, where one already waiting is not queued again:
-    ten saves of a note between deliveries are one `modify`. The handler, `events.handle(batch)`,
-    is called on a background thread with the oldest 1,024, and again while more wait, the
-    window taking input between calls and during them. The order is the order of first
-    happening; an event says that something happened at least once, and what is true now is in
-    the vault. At most 65,536 wait for one plugin: more are dropped, and the next delivery
-    reports how many.
+  - *How.* Events wait in a queue per plugin, in the order they happened. One that only repeats
+    the last one waiting about the same file is not queued again: ten saves of a note between
+    deliveries are one `modify`. One that differs from it is: a note made, deleted and made
+    again is `create`, `delete`, `create` (it was `create`, `delete` until 2026-12-24, which left
+    a handler holding a note for gone). "About the same file" is by kind, the file itself
+    (`create`, `modify`, `delete`), its record in the cache (`changed`, `deleted`) and its links
+    (`resolve`), so a `changed` between two saves does not make the second `modify` new; a
+    `rename` is never a repeat, and after one nothing said of either name repeats what was said
+    before it; `resolved` is queued once while one waits. So an event says that something
+    happened at least once, the last event waiting about a file is the last thing that happened
+    to it, and what is true now is in the vault. The handler, `events.handle(batch)`, is called
+    on a background thread with the oldest 1,024, and again while more wait, the window taking
+    input between calls and during them. At most 65,536 wait for one plugin: more are dropped,
+    and the next delivery reports how many.
+  - *When events are lost.* Past that limit, and when a handler's call trapped or ran out of
+    time with its batch, the handler's next batch starts with `rescan`: whatever the plugin
+    keeps from events is short of some and is to be made again from `vault` and `metadata`. It
+    is given to every handler, whatever the manifest lists and whichever grant it reads by, on
+    its own if nothing else waits, and once for however many were lost. A handler that answers
+    with an error of its own was given its batch and lost nothing.
   - *What a handler may do.* What a command may: the same calls under the same grants, the open
     notes read as their editors hold them when the delivery starts, changes made when the handler
     returns, and none made by one that returns an error, traps or runs out of time. A delivery
@@ -14146,8 +14160,16 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
     it, as in Obsidian. Two plugins that each answer the other's write are not stopped by this,
     only slowed to the watcher's pace.
   - *Failure.* A handler that traps or runs past its ticks loses that batch, which is not tried
-    again, and the plugin is started anew as after a command. Three such deliveries in a row and
-    the plugin hears no more events until it is loaded again; its commands and code blocks stay.
+    again, and the plugin is started anew as after a command, with `rescan` the first thing its
+    handler hears next. Three such deliveries in a row and the plugin hears no more events until
+    it is loaded again; its commands and code blocks stay.
+  - *Loaded again.* When the plugins are loaded again or the vault is closed, the events still
+    waiting and a round of deliveries still under way belong to what was loaded before. The
+    round stops the next time it takes the runtime, before a handler is called: no plugin of the
+    new set is told of them, no file is written on their account, and what the handlers already
+    called had to say to the window is dropped.
+  - *The window.* A round of deliveries draws the window only for what it put there: a notice,
+    an error, an edit to an open note. A handler that says nothing costs the window nothing.
   - *Beside a command.* One call into the runtime is made at a time. A command run while a handler
     is running waits for it, and so does a command's check: the palette opened during a delivery
     lists a plugin's commands as it would at any other moment, after at most one handler of each

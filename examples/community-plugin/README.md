@@ -53,9 +53,15 @@ lists the events it wants in the manifest: `"events": ["create", "modify", "dele
 
 - They need `readVault`. With `readActiveNote` alone the handler hears only of the note that
   is active when the events are delivered.
-- `handle` gets a batch: what happened since the last call, oldest first, each event once
-  however often it happened, at most 1,024 at a time. Treat an event as "look again", and read
-  what is true now from `vault` and `metadata`, which already hold every change named.
+- `handle` gets a batch: what happened since the last call, oldest first, at most 1,024 at a
+  time. An event that only repeats the last one waiting about the same file is left out, so
+  ten saves are one `modify`, and the last event about a file is what last happened to it.
+  Treat an event as "look again", and read what is true now from `vault` and `metadata`, which
+  already hold every change named.
+- `rescan` is the one event that is not Obsidian's and not in the manifest: the host could not
+  give you everything (more than 65,536 events waited, or your last call trapped or ran out of
+  time). It is first in its batch. If you keep anything from events, make it again from the
+  vault; this plugin counts the vault's notes on every call, so it has nothing to make again.
   `rename` is a file Scoria moved; one moved by another program is a `delete` and a `create`.
 - `resolved` also arrives once when the plugin loads: the place to catch up with what changed
   while Scoria was closed.
@@ -66,7 +72,8 @@ lists the events it wants in the manifest: `"events": ["create", "modify", "dele
   handler last left there is kept from it, and so is the `resolved` after it. A command's
   write is told like anybody's.
 - A batch has a command's time limit. A handler that traps or runs past it loses the batch
-  and the plugin is started again; three in a row and it hears no more until it is reloaded.
+  and the plugin is started again, with `rescan` first in its next batch; three in a row and
+  it hears no more until it is reloaded.
 
 Scoria keeps its enabled ids in the configuration folder's `scoria-community-plugins.json`. It
 does not run Obsidian's JS plugins or take Obsidian's enabled list as leave to run a component.

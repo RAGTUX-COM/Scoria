@@ -8413,6 +8413,126 @@ the app, where three such deliveries in a row switch it off: pinned to the one s
 app reported "the event handler ran past its time limit" for the test guest, whose handler only
 posts a notice.
 
+**After the review, 2026-12-24.** The five things the review left, in the order they mattered.
+
+*The hang.* It is not the plugins', and it is older than they are: three locks of the index
+taken in two orders, with a change being taken in between. It was caught the way it was first
+seen, a debug build kept from the review on the scratch vault with `Loop.md` open and the test
+guest enabled, 3,000-note bursts with `state` asked over the socket, while
+`stress-ng --cpu 500` loaded all 128 cores (load average 500 to 590): the second burst never
+came back. The app was started as the child of a shell that turns itself into `eu-stack` when a
+file appears (ptrace is restricted to ancestors here), and that gave every thread's stack.
+Three threads are not idle:
+
+- a background worker in `VaultState::absorb` (from `apply`, from `files_changed`), inside
+  `RwLock::write` of the texts: it holds the cache for writing, taken on the line before;
+- a background worker in `mention_sections` (from `compute_mentions`, the unlinked mentions
+  of the open note, started again after each batch of changes), inside `RwLock::read` of the
+  cache: it holds the texts for reading, taken on the line before;
+- the main thread in `VaultState::texts`, from `search::describe`, from `Workspace::describe`,
+  from the control socket's `state`: the standard library's lock keeps a new reader behind a
+  writer that is waiting, so it waits behind `absorb`, and with it the window.
+
+Each of the two workers holds what the other wants; no handler, no runtime lock and no
+`can_run` is in it (the review's change of `can_run` from `try_lock` to a wait is not the
+cause, and neither is the delivery: nothing holds the runtime while it waits for the window).
+The two acquisitions are a line apart in both functions, which is why it takes a machine where
+a thread is kept off the CPU between two lines; and the same waiting-writer rule makes a wider
+door, which the test goes through: the window holds the cache while it draws, `absorb` queues
+behind it, the mentions take the texts and then wait behind `absorb` for the cache, the window
+lets go, and `absorb` has the cache and waits for the texts for good. A probe that recorded,
+per thread, which index lock was held when another was asked for found the orders in one driven
+session: `absorb` cache then texts; the mentions texts then cache; the graph's build cache,
+files, texts; the switcher and `set_state` files then cache; `refresh_panes` cache then texts.
+Turned into a check that panics in tests it found eight more places in the test suite alone
+(`rename`, `rename_preview`, `merge_files`, `extract_links`, `merge_link_counts`, the search,
+the bases' rows, which read the file list twice), so putting the readers in one order was not
+the fix: there are too many, and the next one written would be the next hang.
+
+The fix is in the locks (`IndexLock`, `VaultState::index_mut`), in two rules that make every
+order safe. The three are `parking_lot` locks read with `read_recursive`, which does not wait
+behind a writer that is itself still waiting; and the one writer that takes two of them, the
+cache and the texts together, never holds one while it waits for the other: it tries the
+second, and if that is busy gives the first back and waits for the busy one instead. So a
+thread that holds one of these locks can always finish: a reader is only ever stopped by a
+writer that has everything it needs, and a writer waits holding nothing. What a writer pays is
+waiting for as long as reads overlap, which the window's reads, each a few lines long, do not.
+The runtime's lock joins this without a rule of its own: a handler's host calls read the index
+under it, and reads now always end, so the window's wait in `can_run` (and in a command, and
+in `rebuild_commands`) is one handler's time limit and its disk writes at most, with nothing
+in that time waiting for the window. `a_change_taken_in_between_two_readers_stops_neither`
+holds it without a plugin: a reader holds one lock, a change arrives and waits, readers in the
+mentions', the graph's and the switcher's orders start behind it, the first reader lets go,
+and all of them and the change must come back; once for each of the three locks held first.
+On the code before the fix it stops at the first ("a reader never came back (cache held)",
+after its 20 s). Driven again under the same load: the review's build with no plugin enabled stopped in its
+third burst, the main thread in the same `texts` from `describe` (the run's own deadline cut
+the dump short, so the two workers are not in it), which with the two functions being as they
+are on `main` says the hang is older than this branch; and the fixed build, test guest enabled,
+went through twenty bursts. Before the load was whole-machine the review's build had gone
+through forty bursts pinned to two cores that ten busy loops also wanted: a starved core is not
+enough, the threads have to be taken off the CPU independently of each other.
+
+*A round of events outlived its runtime.* `SharedPlugins` now keeps the count of runtimes
+beside the runtime, changed only in `replace` with the lock held, and
+`SharedPlugins::deliver(generation, waiting, context)` is the whole background round: each time
+it takes the lock it reads the count first and stops if another runtime is there, before it
+queues an event, calls a handler or lets one write. `PluginEvents::generation` is gone, the
+window asks the same count. `a_round_of_events_stops_when_it_finds_another_runtime_loaded`
+loads the test guest (`modify`, `writeVault`) and tells it `Loop.md` changed, which makes it
+append a line: with the plugins loaded again before the round, and loaded again while the
+round waits for the lock, nothing is written and nothing is queued for the new runtime; for the
+runtime that is loaded the line is written; and a closed vault is another runtime too.
+
+*Coalescing lost the last state.* `Inbox::queued`, the set of everything waiting, is now
+`Inbox::latest`, the last event waiting in each history of each file (`Strand`: the file, its
+record, its links; the vault's one `resolved`) with the number it was queued under, so taking
+an older equal event out of the queue does not forget the newer one. An event is skipped only
+when it equals that last one; a `rename` is never skipped and clears both its names. The bound
+is as it was. `the_last_event_waiting_about_a_file_is_what_last_happened_to_it`: `create`,
+`delete`, `create` of one note with its `changed`, `deleted`, `changed`, and repeats of the
+last, arrive as those six; a `changed` between two `modify` leaves one `modify`; a file moved
+there, back and there again is three moves; and 40,000 turns of `create`, `delete` of one file
+stop at 65,536 waiting.
+
+*The window was drawn once a round.* `finish_plugin_events` no longer ends in `cx.notify()`:
+`report` and an editor's edit ask for the draw themselves. Measured with an instrumented
+release build (a line per `Workspace::render` and per round, and a switch to put the old
+`notify` back) in the private headless sway, three 3,000-note bursts into a fresh vault each
+way, the machine at a load average of 17 to 40. The plugin is the sample, built for that
+binary and listening for all eight events, which is nine rounds a burst and a notice only in
+the one where its count moved:
+
+| | renders per burst | time in `render` |
+|---|---|---|
+| no plugin | 4, 4, 2 | 73, 195, 181 ms |
+| the sample, a draw every round (before) | 14, 11, 13 | 337, 621, 1,321 ms |
+| the sample, a draw when something is shown (after) | 5, 4, 3 | 124, 231, 276 ms |
+
+The test guest posts a notice from every call, so each of its rounds still draws: that is the
+notice being shown, not the round. A plugin that lists one event and is not called at all
+(`delete`, during a burst of creations) makes one or two rounds a burst, too few to measure.
+
+*Lost events are said.* The world's `event` gains a ninth case, `rescan`, after `resolved`;
+`Event::Rescan` in the host, in the same place (the order test now holds the eight a manifest
+may list and the ninth after them against the WIT, and has the built guest take all nine).
+`Inbox::rescan` is set when an event is dropped at the limit and when a call traps or runs out
+of time, and `next_batch` puts `Event::Rescan` first in the next batch, alone if nothing else
+may be handed over; `pending_events` counts a plugin that is owed one, so the round after a
+trap delivers it. It is not in `EVENT_NAMES`, so a manifest that lists it is refused like any
+unknown name. `a_handler_is_told_to_look_again_after_events_were_lost`, and the tests of the
+limit, the trap and the time limit now read it in the guest's notice. `guest.wasm` is rebuilt
+(`guest-plain.wasm` came out byte for byte the same); the sample treats `rescan` as it treats
+`resolved`, since it counts the vault on every call.
+
+Left: the budgets are still wall-clock ticks, which is another branch's work; two plugins
+answering each other's writes are still not bounded; a `readActiveNote` plugin is still told
+the active note's old path in a `rename`; a `resolved` owed to somebody else's change is still
+dropped when everything else in its batch is the plugin's own echo; and `resolved` keeps the
+place of the first one waiting, so a batch built from several changes may not end in it. The
+probe that found the lock orders is not in the tree: as a check in debug builds it fails
+twenty-two tests on orders that the two rules above make harmless.
+
 ## Spike gates
 
 The [[Specification]] sets three gates before any reader or writer work starts.

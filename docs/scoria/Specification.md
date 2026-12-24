@@ -2926,8 +2926,9 @@ both views and both themes alike:
 | `<kbd>` | 14 px, the monospace stack, on `rgb(35, 35, 35)` (dark), padding `1.4px 3.5px` (0.1 em 0.25 em), radius 4 px, no border | on the baseline | 24 px |
 | `<mark>` | 16 px | on the baseline | reading view: the theme's `--text-highlight-bg`; Live Preview's widget: `rgb(255, 255, 0)` behind black text |
 | `<samp>`, `<tt>` | 16 px `monospace` (not the theme's code font), no background | | |
-| `<code>` written as HTML | reading view 14 px on the code background with a `1px solid` border; Live Preview's widget 16 px `monospace`, no background | | |
-| `<ins>`, `<var>` | unstyled | | |
+| `<code>` written as HTML | reading view 14 px on the code background, padding `2.1px 4.2px`, radius 4 px, a `solid` border of width 0 (`--code-border-width`; corrected 2026-12-24, this row first read `1px solid`); Live Preview's widget 16 px `monospace`, no background | | |
+| `<ins>` | unstyled | | |
+| `<var>` | italic, in the text font (corrected 2026-12-24: the run's own record has `fontStyle: italic`; this row first said unstyled) | | |
 
 These are Chromium's own rules, not the theme's: `font-size: smaller` is
 five sixths of the parent and `larger` six fifths; `vertical-align: super`
@@ -2974,6 +2975,43 @@ in Live Preview, as on 2026-11-04):
 - Columns otherwise size as for a Markdown table: three one-letter columns
   were 54.906 px each, and a `rowspan="3"` cell holding "tall cell with more
   words" set its column to 199.98 px on one line.
+
+### The 2026-12-24 pass: the monospace tags, the code size and var() colours
+
+`tools/obsidian-probe/html-samp-var.mjs` against **Obsidian 1.15.1**
+(installer build 1.13.7) in a private headless sway with its own data
+directory, results in `tools/obsidian-probe/results/2026-12-24-html-samp-var.json`.
+One note, read in both views and both themes by `getComputedStyle`, with a
+snippet declaring `--Mine: #123456`; then the dark theme again with Live
+Preview still open.
+
+- `<samp>` and `<tt>` are `font-family: monospace` (the generic family, not
+  `--font-monospace`) at the parent's size, 16 px in a paragraph and
+  23.392 px in an H2, no background, no padding, in both views. `<var>` is
+  `font-style: italic` in the text font at the parent's size;
+  `<var style="font-style: normal">` is upright. These are Chromium's own
+  rules; Obsidian's sheet adds nothing.
+- `<kbd>` and the reading view's HTML `<code>` are `--code-size`, `.875em`:
+  14 px in a paragraph, 20.468 px in the H2, 11.667 px inside a `<sup>`
+  (seven eighths of the superscript's 13.333 px). Their padding is in em too
+  (`kbd` 0.1 em 0.25 em, `code` 0.15 em 0.3 em). Markdown's own inline code
+  is the same: 14 px, 20.468 px in the H2.
+- In Live Preview's widget an HTML `<code>` is `monospace` at the parent's
+  size with no box: 16 px, 23.392 px in the H2, 13.333 px in a `<sup>`.
+  `<kbd>` there is themed as in the reading view.
+- `style="color: var(…)"` resolves against the body's custom properties,
+  identically in both views: `var(--text-accent)` is the accent and
+  `var(--text-normal)` the text colour, each the light or dark value as the
+  theme is; `var(--nope, #00ff00)` takes the fallback; `var(--nope)` with
+  none leaves the text colour; `var(--Mine)` is the snippet's `#123456` and
+  `var(--mine)` is missing (a custom property's name is case-sensitive);
+  `rgba(var(--mono-rgb-100), 0.5)` is `rgba(255, 255, 255, 0.5)` dark and
+  `rgba(0, 0, 0, 0.5)` light. `--text-highlight-bg` is empty in 1.15.1, so a
+  background of `var(--text-highlight-bg)` is no background.
+- `<font color="var(--nope, red)">` is `rgb(160, 0, 237)`: the attribute is
+  HTML's legacy colour, which reads the string as garbled hex, not CSS.
+- Switching to the dark theme with Live Preview open moved every `var()`
+  colour of the open widgets to the dark values with no other change.
 
 ## Observed remote image behavior, Obsidian 1.14.4 (installer build 1.13.7)
 

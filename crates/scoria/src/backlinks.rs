@@ -9,6 +9,7 @@
 
 use crate::explorer::{display_name, SortOrder};
 use crate::mentions::Finder;
+use crate::superseded::Ticket;
 use rayon::prelude::*;
 use scoria_cache::links::{link_path, LinkFormat};
 use scoria_cache::{LinkResolver, MetadataCache};
@@ -406,23 +407,26 @@ fn folder_of(path: &str) -> Option<String> {
 
 /// Unlinked mentions of `own` (a note's name and aliases) in every other
 /// note: one group per note, each mention once, at most [`MAX_MENTIONS`]
-/// in all.
+/// in all. `None` when `ticket` was superseded before the search was done.
 pub fn unlinked_incoming(
     texts: &HashMap<String, Arc<String>>,
     path: &str,
     own: Option<&Finder>,
     excluded: &ExcludeFilters,
     extra: bool,
-) -> Section {
+    ticket: &Ticket,
+) -> Option<Section> {
     let Some(finder) = own else {
-        return Section::empty(UNLINKED);
+        return Some(Section::empty(UNLINKED));
     };
     // A note under Excluded files mentions nothing here, as in Obsidian
     // 1.15.1; its links still count under Linked mentions (observed
-    // 2026-11-16, `excluded-files.mjs` step s06).
+    // 2026-11-16, `excluded-files.mjs` step s06). Each file looks at the
+    // ticket first, so a superseded search skips what is left.
     let mut found: Vec<(String, Range<usize>)> = texts
         .par_iter()
         .filter(|(p, _)| p.as_str() != path && !excluded.is_excluded(p))
+        .filter(|_| !ticket.superseded())
         .flat_map_iter(|(p, text)| {
             finder
                 .find(text)
@@ -431,6 +435,9 @@ pub fn unlinked_incoming(
                 .collect::<Vec<_>>()
         })
         .collect();
+    if ticket.superseded() {
+        return None;
+    }
     found.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.start.cmp(&b.1.start)));
     found.dedup();
     let total = found.len();
@@ -456,7 +463,7 @@ pub fn unlinked_incoming(
     let mut section = Section::of(UNLINKED, groups);
     section.count = total;
     section.capped = total > MAX_MENTIONS;
-    section
+    Some(section)
 }
 
 /// Unlinked mentions of other notes in `path`'s own text: one group, the
@@ -678,14 +685,18 @@ mod tests {
             Some(&finder),
             &ExcludeFilters::default(),
             false,
-        );
+            &Ticket::never(),
+        )
+        .unwrap();
         let wide = unlinked_incoming(
             &texts,
             "Plan.md",
             Some(&finder),
             &ExcludeFilters::default(),
             true,
-        );
+            &Ticket::never(),
+        )
+        .unwrap();
         assert_ne!(narrow, wide);
         assert_eq!(with_context(&narrow, &texts, true), wide);
         assert_eq!(with_context(&wide, &texts, false), narrow);
@@ -703,7 +714,15 @@ mod tests {
         texts.insert("Archive/B.md".to_string(), Arc::new("plan".to_string()));
         texts.insert("archive/C.md".to_string(), Arc::new("plan".to_string()));
         let excluded = ExcludeFilters::new(&["Archive/"]);
-        let section = unlinked_incoming(&texts, "Plan.md", Some(&finder), &excluded, false);
+        let section = unlinked_incoming(
+            &texts,
+            "Plan.md",
+            Some(&finder),
+            &excluded,
+            false,
+            &Ticket::never(),
+        )
+        .unwrap();
         let shown: Vec<&str> = section
             .groups
             .iter()
@@ -711,6 +730,33 @@ mod tests {
             .collect();
         assert_eq!(shown, ["A.md"]);
         assert_eq!(section.count, 1);
+    }
+
+    #[test]
+    fn a_superseded_search_for_mentions_gives_nothing() {
+        let finder = Finder::new(&[Name {
+            text: "Plan",
+            path: "Plan.md",
+        }])
+        .unwrap();
+        let texts: HashMap<String, Arc<String>> = (0..50)
+            .map(|i| (format!("{i}.md"), Arc::new("the plan".to_string())))
+            .collect();
+        let owner = crate::superseded::Generation::default();
+        let ticket = owner.next();
+        let search = |ticket: &Ticket| {
+            unlinked_incoming(
+                &texts,
+                "Plan.md",
+                Some(&finder),
+                &ExcludeFilters::default(),
+                false,
+                ticket,
+            )
+        };
+        assert_eq!(search(&ticket).map(|s| s.count), Some(50));
+        owner.next();
+        assert_eq!(search(&ticket), None);
     }
 
     #[test]
@@ -733,7 +779,9 @@ mod tests {
             Some(&finder),
             &ExcludeFilters::default(),
             false,
-        );
+            &Ticket::never(),
+        )
+        .unwrap();
         assert_eq!(section.label, UNLINKED);
         assert_eq!(section.count, 3);
         assert!(!section.capped);

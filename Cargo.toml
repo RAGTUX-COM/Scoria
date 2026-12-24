@@ -86,6 +86,9 @@ walkdir = "3"
 tempfile = "3"
 rayon = "1"
 regex = "1"
+# The parser under `regex`, already in the tree through it: unlinked mentions
+# take its case folding and its word class so they match what the regex did.
+regex-syntax = "0.8"
 # Prism's patterns use lookahead and lookbehind, which `regex` has not got.
 # `fancy-regex` is pure Rust: it hands what it can to `regex` and backtracks
 # for the rest. Only `scoria-highlight` needs it.

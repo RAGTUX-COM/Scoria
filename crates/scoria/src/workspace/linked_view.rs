@@ -646,9 +646,13 @@ impl Workspace {
                             .collect();
                         Finder::new(&refs).map(Arc::new)
                     });
-                    mention_sections(&state, &path, finder.as_deref(), extra)
+                    // Asked once per file and kept, so nothing supersedes it.
+                    mention_sections(&state, &path, finder.as_deref(), extra, &Ticket::never())
                 })
                 .await;
+            let Some(rows) = rows else {
+                return;
+            };
             this.update(cx, |ws, cx| {
                 if !ws.linked_views.pending.remove(&rows.path) {
                     return;

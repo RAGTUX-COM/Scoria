@@ -5650,6 +5650,7 @@ dependencies = [
  "raw-window-handle",
  "rayon",
  "regex",
+ "regex-syntax",
  "scoria-audio",
  "scoria-bases",
  "scoria-cache",

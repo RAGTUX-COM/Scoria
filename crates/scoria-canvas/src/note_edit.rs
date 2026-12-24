@@ -146,6 +146,36 @@ impl NoteEdit {
         self.body = edited.to_string();
         self.mixed = false;
     }
+
+    /// The note's file may have changed under the session (another editor
+    /// saved it, another card wrote it, another program rewrote or deleted
+    /// it): what the session does about it. `on_disk` is the file now, `None`
+    /// when it cannot be read; `edited` is what the editor holds.
+    pub fn on_disk_change(&self, on_disk: Option<&str>, edited: &str) -> DiskChange {
+        if on_disk.is_some_and(|raw| self.disk_unchanged(raw)) {
+            DiskChange::Unchanged
+        } else if self.is_changed(edited) {
+            DiskChange::Keep
+        } else {
+            DiskChange::Reread
+        }
+    }
+}
+
+/// What a session does when its note's file may have changed:
+/// [`NoteEdit::on_disk_change`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DiskChange {
+    /// The file is still the bytes the session read or last wrote.
+    Unchanged,
+    /// The file changed and the editor holds edits not yet written: they
+    /// stay, and the session's next write finds the file changed and is
+    /// refused rather than written over what is there now.
+    Keep,
+    /// The file changed and the editor holds nothing unwritten: it takes the
+    /// note as it is now (and closes when its heading or block, or the
+    /// note, is gone).
+    Reread,
 }
 
 /// The part of a note a heading card edits: everything after the heading's
@@ -292,6 +322,35 @@ mod tests {
         let second = edit.write("a\nb\n").unwrap();
         assert_eq!(second.before, "a\r\nb\r\nc\r\n");
         assert_eq!(second.contents, "a\r\nb\r\n");
+    }
+
+    /// A tab's save reaching a card: a card with nothing unwritten takes the
+    /// file as it is now, one with unwritten edits keeps them and its next
+    /// write is the refused one, and its own write echoing back is nothing.
+    #[test]
+    fn a_save_elsewhere_rereads_a_clean_card_and_leaves_a_dirty_one() {
+        let mut card = NoteEdit::whole(PLAN);
+        let tab = format!("{PLAN}TAB\n");
+        assert_eq!(card.on_disk_change(Some(PLAN), PLAN), DiskChange::Unchanged);
+        // Clean: re-read, and what is typed after is written over the tab's save.
+        assert_eq!(card.on_disk_change(Some(&tab), PLAN), DiskChange::Reread);
+        card = NoteEdit::whole(&tab);
+        let write = card.write(&format!("{tab}CARD\n")).unwrap();
+        assert_eq!(write.before, tab);
+        assert_eq!(write.contents, format!("{PLAN}TAB\nCARD\n"));
+        card.saved(&format!("{tab}CARD\n"), &write.contents);
+        assert_eq!(
+            card.on_disk_change(Some(&write.contents), &format!("{tab}CARD\n")),
+            DiskChange::Unchanged
+        );
+        // Dirty: kept, and its write still names the bytes it read.
+        let card = NoteEdit::whole(PLAN);
+        let typed = format!("CARD {PLAN}");
+        assert_eq!(card.on_disk_change(Some(&tab), &typed), DiskChange::Keep);
+        assert_eq!(card.write(&typed).unwrap().before, PLAN);
+        // Gone: a clean card re-reads (and finds nothing), a dirty one keeps.
+        assert_eq!(card.on_disk_change(None, PLAN), DiskChange::Reread);
+        assert_eq!(card.on_disk_change(None, &typed), DiskChange::Keep);
     }
 
     /// A note emptied in the card is written empty; the card stays (observed).

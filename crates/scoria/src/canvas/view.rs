@@ -31,7 +31,7 @@ use gpui::{
     Render, ScrollEvent, SharedString, Subscription, TextAlign, Window,
 };
 use scoria_canvas::menus::{self as menu_lists, Target as ContextTarget};
-use scoria_canvas::note_edit::{NoteEdit, NoteWrite};
+use scoria_canvas::note_edit::{DiskChange, NoteEdit, NoteWrite};
 use scoria_canvas::options::{self as canvas_options, Guide, ModDrag, Options};
 use scoria_canvas::{
     anchor, arrow_head, edge_ends, edge_path_points, edge_stub, facing_side, hit_edge, hit_handle,
@@ -1062,11 +1062,13 @@ impl CanvasView {
         }
     }
 
-    /// The note open in a card changed on disk, by another editor's save or
-    /// by another app. A session with nothing unwritten takes the file as
-    /// it is now, the caret kept, and closes when its heading or block is
-    /// gone; one with unwritten edits keeps them, and its save will find
-    /// the file changed and say so rather than write over it.
+    /// The note open in a card changed on disk: a tab or another card wrote
+    /// it (the workspace says so as the write lands), or another app did
+    /// (the watcher says so). A session with nothing unwritten takes the
+    /// file as it is now, the caret kept, and closes when its heading or
+    /// block is gone; one with unwritten edits keeps them, and its save will
+    /// find the file changed and say so rather than write over it
+    /// ([`NoteEdit::on_disk_change`]).
     fn note_file_changed(&mut self, path: &str, cx: &mut Context<Self>) {
         let Some((id, editor, held)) = self.card_editor.as_ref().and_then(|c| {
             let note = c.note.as_ref()?;
@@ -1080,13 +1082,7 @@ impl CanvasView {
             .state
             .as_ref()
             .and_then(|s| std::fs::read_to_string(s.vault().absolute(path)).ok());
-        if on_disk
-            .as_deref()
-            .is_some_and(|raw| held.disk_unchanged(raw))
-        {
-            return;
-        }
-        if held.is_changed(editor.read(cx).text()) {
+        if held.on_disk_change(on_disk.as_deref(), editor.read(cx).text()) != DiskChange::Reread {
             return;
         }
         let fresh = on_disk

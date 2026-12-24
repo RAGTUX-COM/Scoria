@@ -10486,6 +10486,7 @@ impl Workspace {
             Ok(()) => {
                 editor.update(cx, |e, _| e.mark_saved(&contents));
                 state.take_snapshot(&name, &contents);
+                self.note_written(&name, cx);
                 self.report(format!("{name} saved"), cx);
             }
             Err(err) => {
@@ -11462,9 +11463,23 @@ impl Workspace {
             editor.update(cx, |e, cx| e.absorb(&write.contents, cx));
         }
         state.take_snapshot(path, &write.contents);
+        self.note_written(path, cx);
         self.report(format!("{path} saved"), cx);
         self.files_changed(vec![absolute], cx);
         true
+    }
+
+    /// Scoria wrote the note at `path`, from a tab or from a card: every
+    /// canvas hears it as the bytes land, so a card editing the note takes
+    /// them before anything more is typed in it, rather than when the
+    /// watcher and the index get there (some 300 ms on), by which time a
+    /// keystroke in the card would have left it holding an edit of the old
+    /// file that every later write refuses. The card that wrote has not yet
+    /// taken its own bytes back and keeps what it holds.
+    fn note_written(&mut self, path: &str, cx: &mut Context<Self>) {
+        for group in &self.groups {
+            group.canvas.update(cx, |c, cx| c.invalidate(path, cx));
+        }
     }
 
     /// A canvas view moved: the tab showing it records where it looks, so

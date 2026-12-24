@@ -1087,6 +1087,47 @@ path's start) where Obsidian puts `Folder/Note`: the fuzzy scorer's, not the `.m
 same without it. Scoria's quick switcher still lists `Folder/Note` for `Folder/Note.md` (a path
 match at a penalty) where Obsidian lists only its create row; both open the same file.
 
+### Search counts by occurrence, 2026-12-24
+
+The Parity gate's D9: Scoria's count added one per matching line, where Obsidian's read 2 for
+`line:(react next)` on a line Scoria counted once, and a `path:` query that matched two files
+said "0 results". A probe first (`tools/obsidian-probe/search-counts.mjs`, Obsidian 1.15.1 in a
+private headless sway, [[Specification#Search result counts]]) read the count, the number beside
+each file and each result's own ranges for 34 queries. Obsidian keeps three lists per result,
+the text's, the name's and the path's, and the rule falls out of them:
+
+- **The count is every range**, the three lists together. The matcher already merged touching
+  ranges the way Obsidian does (`PZ12PZ34` is one), so `FileResult::results` now counts the
+  text's ranges (`hits`) instead of its lines.
+- **The number beside the file is the text's and the path's**, never the name's, and none at
+  all when that is 0. It was the line count before.
+- **A `path:` hit is a kind of its own.** `scoria_search::MatchSet` gains `path`, the ranges
+  a `path:` term found in the path, which used to be thrown away. A row with any shows the whole
+  path with its extension for title (`FileResult::title`), the path's and the name's hits lit,
+  and counts the name's hits a second time, as Obsidian copies them into its path list.
+- **One is "1 result"** (`count_label`), which the check in the app below caught: Scoria
+  wrote "1 results".
+- **A canvas** keeps its rule (card lines count nothing) and keeps a `path:` hit only while no
+  card has one to show, which is what `path:canvas` against `path:canvas needle` read.
+
+`note_result` is the note's half of `run_search` pulled out, so the test can run the probe's
+own vault through it: `search_counts_every_occurrence_as_obsidian_does` checks every query of
+the probe's table, count, titles and numbers. The control socket's search dump gains each row's
+`title` and `flair`.
+
+**Checked in the app**, a debug build on the probe's own fixture vault in a private headless
+sway, the queries typed into the Search pane over the control socket and the pane's dump read
+back: `needle` 11 results (Alpha 8, the canvas no number, Needle name 1), `line:(react next)` 4,
+`/PZ\d\d/` 4, `path:folder` "1 result" with `Folder/Path only.md` (1), `path:echo echo` 8 with
+6, `file:echo` 2 with no number, `-needle` "0 results" over four rows, `path:canvas` 2 and
+`path:canvas needle` 1, each as Obsidian read them. The gate vault's own numbers (`/PZ\d\d/`
+50 and the rest of D9) were not read again: that is the next gate run's.
+
+One thing to know when running a probe on a fresh `USER_DATA_DIR` on Linux: give it
+`{"vaults":{},"updateDisabled":true}` before the first launch. Without it the first run of the
+day updated itself to 1.16.2 and deleted the 1.15.1 asar it had been given; its numbers were the
+same as 1.15.1's, but the run was thrown away and done again.
+
 ### Add alias in reading view, 2026-11-22
 
 `markdown:add-alias` was left out of reading view: the palette did not offer it, because there

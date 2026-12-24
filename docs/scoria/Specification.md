@@ -1771,11 +1771,16 @@ refused buffer is, and the notice says that too.
 
 **One buffer per note, by the save rather than by the keystroke.** Before
 the card opens, an editor that holds the note with unsaved edits is written
-(`Workspace::begin_card_note`), so the card starts from them. Each write
+(`Workspace::begin_card_note`), and so is another card's editor on the note,
+in the same canvas or another (`flush_card_notes`), so the card starts from
+both. Each write
 from the card is handed to every editor holding the note as one step of its
 own history (`Editor::absorb`, as a Bases cell's is), so the tab's Ctrl+Z
-takes the card's edit back; and a write from the tab reaches the card
-through the watcher, which reloads a card with nothing unwritten. **What
+takes the card's edit back; and a write from the tab, or from another card,
+reaches every canvas as it lands (`Workspace::note_written`), not through
+the watcher, so a card with nothing unwritten has re-read the note before
+the next keystroke can reach it. Tabs and cards find each other by the
+note's path without regard to case. **What
 differs:** the other view follows at the save, up to two seconds late,
 where Obsidian's follows at the keystroke; and if the tab and the card are
 both typed into inside those two seconds, the second write is refused with

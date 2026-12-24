@@ -578,7 +578,8 @@ lists (`no_row_is_drawn_without_being_built`). `scoria`:
 `editing_a_file_card_writes_the_note_and_leaves_the_canvas_alone`, which drives both kinds of
 session through `VaultState::write_card_note` on a temporary vault: a note with a byte order mark
 and `\r\n` keeps both, the `.canvas` keeps its bytes and its scene has nothing to save or undo, a
-stale session is refused, and a deleted note is not made again.
+stale session is refused, and a deleted note is not made again. The second review made the
+scene half of that test real and added three more (below).
 
 **Driven.** The debug build in the same private sway over the control socket, with grim, on a
 copy of `docs/scoria-demo` given a canvas of six cards. A selected note card's row read Remove,
@@ -602,10 +603,11 @@ still open, showed the text without it. With *Read-only* on, a double click open
 
 **What differs, on purpose.**
 - Line endings and the byte order mark are kept (the ground rule); Obsidian normalizes both.
-- The tab and the card agree at each save, up to two seconds apart, not at each keystroke. If
-  both hold unwritten edits at once the later write is refused with a notice ("has unsaved edits
-  in a tab", or "changed on disk") and nothing is overwritten. Reaching that takes typing in two
-  panes inside two seconds without the first being written, and switching panes writes it.
+- The tab and the card agree at each save, up to two seconds apart, not at each keystroke; the
+  save reaches the other at once (second review, below). If both hold unwritten edits at once
+  the later write is refused with a notice ("has unsaved edits in a tab", or "changed on disk")
+  and nothing is overwritten. Reaching that takes typing in two panes inside two seconds without
+  the first being written, and switching panes writes it.
 - The title in the card is not a rename field.
 - *Reload page* is not listed.
 
@@ -617,7 +619,8 @@ still open, showed the text without it. With *Read-only* on, a double click open
   workspace and are not routed from a card.
 - Both buffers dirty at once was read, not driven. The note rewritten or deleted by another
   program under a card with unwritten edits was driven in review (below).
-- A popout window showing the canvas, and the same canvas open in two groups.
+- A popout window showing the canvas, and the same canvas open in two groups: driven in the
+  second review (below).
 - macOS and Windows: this ran on Linux only.
 - Seen in passing: a file card over a note that starts with a byte order mark draws its first
   line as text (`# Crlf`) rather than as a heading, since the card's reading model is built from
@@ -648,6 +651,49 @@ still open, showed the text without it. With *Read-only* on, a double click open
 
 Driven and fine: Backspace, Delete, Ctrl+A and Ctrl+Z in a card's editor went to the editor, the
 card stayed and the canvas had nothing to undo or save.
+
+**Second review, 2026-12-24.** The first review's open questions, each settled. Driven over the
+control socket in a private headless sway (pixman, its own `XDG_RUNTIME_DIR`, a held `wtype`
+keyboard so the window is active) on a scratch copy of `docs/scoria-demo` with a board of two
+whole-note cards, a `#Goals` card and a card whose `file` is `plan.md`, all over `Plan.md`.
+- *A tab's save reached the card late.* Confirmed: with the note in Source mode in a split and
+  its card open and clean, `TAB ` typed in the tab, saved, and `CARD ` typed in the card 3 ms
+  later; 3.5 s on the file had `TAB ` only, the card `CARD ` only, and its write was refused
+  ("changed on disk"), as every later one would have been. The tab's save told the card only
+  through the watcher and the index pass. Now `Workspace::note_written`, called as a tab's write
+  (`write_buffer`) or a card's write (`write_card_note`) lands, hands the path to every group's
+  canvas at once, and the card decides through `NoteEdit::on_disk_change`: re-read when it holds
+  nothing unwritten, keep its edit (and be refused its write) when it does. Driven again: the
+  file and the card both ended `TAB CARD `.
+- *The canvas half of the test proved nothing.* Right: its `Scene` was never touched by the code
+  under test. What a card's editor does to the scene is now `scoria-canvas::card_session`
+  (`Scene::card_session`, `begin_card_session`, `card_session_edited`, `end_card_session`), the
+  only calls the view makes on the scene for either kind of card, and the test drives the scene
+  through them for both cards, edits, an emptied note and all, then requires it clean, with no
+  history and `to_json` equal to the file. Its own tests set a text card's session beside a
+  note's, which does dirty the scene; a mutation that let a note's edit reach the scene failed
+  both.
+- *A second card on the same note.* Not reproduced in the app: every route found to a second
+  card writes the first one first anyway (a press elsewhere on the same canvas closes the open
+  editor, which writes; a press in another group activates it, which runs `flush_save`). Driven
+  in two groups (whole and whole, whole and `#Goals`, `#Goals` and whole) and in one canvas: each
+  card opened on the other's write, both edits landed, nothing came back stale. `begin_card_note`
+  now writes every canvas's card editor (`flush_card_notes`) before the tabs, so it does not lean
+  on those routes. `two_cards_on_one_note_never_write_back_stale_text_or_lose_an_edit` walks the
+  three pairings through the workspace's sequence on a temporary vault, the both-dirty case
+  included: the later write is refused, the file keeps the earlier one, and the card keeps its
+  edit.
+- *Paths.* `editors_holding` compared case-sensitively. Not reachable on Linux, since
+  `cards::locate` hands the workspace the vault's own spelling (the `plan.md` card's editor
+  reported `Plan.md`), but a file not yet in the scan on a case-insensitive disk keeps the card's.
+  `note_edit::same_note` is now the one comparison, in `editors_holding`, `note_file_changed` and
+  `note_saved`; `a_card_whose_file_differs_in_case_is_over_the_tabs_note`.
+- *Two groups and a popout.* Driven, nothing broke: the board in both groups of a split, the same
+  card's editor open in each in turn, typed into in each; then the board in a popout too, the card
+  open in the main window and the popout, typed in both. Every edit landed, the editor left open
+  in the other window had re-read it when returned to, the `.canvas` kept its bytes and
+  `dirty`/`can_undo` stayed false, and closing the popout with an unwritten edit in its card wrote
+  it.
 
 ### Window zoom with a popout open, 2026-12-12
 

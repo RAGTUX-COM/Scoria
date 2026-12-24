@@ -1080,6 +1080,41 @@ file row's (Delete file, then Copy path last) and a reading-view link's adds Cop
 Scoria's `Target::Linked` keeps the older order with neither; only Copy path's submenu moved
 here.
 
+### A note that starts with a byte order mark, 2026-12-24
+
+Seen while building canvas card editing: a file card over a note starting with a UTF-8 byte order
+mark drew its first heading as plain text. The card was not the cause. Only the source editor's
+buffer drops the mark (`FileText::parse`); every other reader hands the file's text to
+`scoria-markdown` as it was read, mark included, and the parser took `\u{feff}# Heading` for a
+paragraph. `extract_frontmatter` already skipped the mark before a fence, so a note whose
+properties come first was fine; one that starts with its heading, a list, a fence or a tag was
+not.
+
+The fix is one line in the one parser: `BlockParser::parse` starts line 1 after the mark. Spans
+stay offsets into the text it was given, so the mark's three bytes are counted and every edit
+planned from the cache (a rename, a property write, a heading rename) still lands on the bytes
+it names; nothing is dropped from what is saved, and the Writer gate's `Bom.md` round trips stay
+byte-identical. Obsidian's cache counts from after the mark instead — the heading-rename probe
+saw its body edit land one character early in such a note — and Scoria does not copy that.
+
+Every consumer was checked, each with a test that failed before the change:
+
+- **Fixed by the parser:** the reading view, embeds (`![[Bom]]`, `![[Bom#Heading]]`), a canvas
+  file card (whole and by subpath), page preview (whole and by heading), the metadata cache (the
+  heading, its section, its `Pos` at line 0, column 3, offset 3; frontmatter behind the mark was
+  already indexed), so the Outline pane and heading rename too, exports (built as the reading view
+  is), and a plugin's `metadata.file` (the guest now sees `1 Heading@0`).
+- **Fixed on their own:** search result rows and their context (`scoria-search::snippet`) and
+  the Backlinks pane's context (`backlinks::context`) showed the mark at the head of line 1, since
+  `str::trim` does not take U+FEFF; and a Note composer merge into a note with a mark but no
+  properties, prepending, put the mark in the middle of the merged note. The target's mark now
+  stays first.
+- **Already right:** the source editor and Live Preview (the buffer holds no mark), word counts,
+  spellcheck (from the buffer), template insertion (the writer round trip checks a template with a
+  mark), a plugin's `vault.read` (mark taken off) and `vault.modify` (put back).
+
+Recorded in [[Specification#Observed Obsidian behavior]] under the byte order mark.
+
 ### The 2026-11-16 merge and 0.7.0
 
 Six worktrees went out at once from `3c7c6ed`, each under the rule of the phase: probe first,

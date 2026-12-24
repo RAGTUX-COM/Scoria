@@ -24,6 +24,7 @@ with the command inventory and bundle evidence.
 | Obsidian 1.13.7 reading view: 1008 of 1009 corpus notes render the same canonical HTML | `scoria-markdown/tests/corpus.rs` (ratchet; vault and expected HTML under `tests/corpus`) |
 | GFM tables (`\|` does not split a cell, even in code), strikethrough, task items with any single character, footnotes, bare URLs | `scoria-markdown::Options` |
 | Frontmatter only on line 1, closed by `---` alone (YAML's `...` does not close it), CRLF tolerated; a BOM before the fence is tolerated, which Obsidian 1.14.4 does not do | `scoria-markdown::extract_frontmatter` |
+| A UTF-8 byte order mark is not text: line 1 after it parses as line 1 (`\u{feff}# H` is a heading), and spans and `Pos` stay offsets into the file's text with the mark's three bytes counted; Obsidian's cache counts from after the mark (see [[#Observed Obsidian behavior]], the byte order mark) | `scoria-markdown::parse` |
 | Wikilink body grammar `path#heading#heading\|alias`, `#^block` | `scoria-markdown::parse_linktext` |
 | Wikilinks and embeds are not parsed inside code spans; `[[` needs `]]` on the same line | `scoria-markdown/tests/obsidian.rs` |
 | Tags need a non-numeric character; `# Heading` is not a tag; `#` after an alphanumeric is not a tag | `scoria-markdown/tests/obsidian.rs` |
@@ -296,6 +297,23 @@ order mark back, so it never introduces a difference; Obsidian's editor
 converts the file the first time it is edited there. A vault used in both
 therefore drifts towards LF with no mark, driven by Obsidian, and Scoria
 never drives it the other way.
+
+**What the mark is while reading.** It is the file's, not the text's: line 1
+after it parses as line 1, in every view and in the cache (a `\u{feff}# H`
+note has the heading `H`, embeds as one, previews as one, and its context
+rows in search and Backlinks do not show the mark). What Obsidian measures
+from is inferred, not probed directly: its metadata cache lists the
+frontmatter behind a mark, and its heading rename landed a body edit one
+character early in such a note (a heading-rename probe of Obsidian 1.15.1 on
+2026-12-24: `Body [[Target#Old]]` became `Body[[Target#New]]]`), so its cache counts offsets from after the mark
+while its file edit applies them to text that still holds it. Scoria's
+offsets are into the file's own text, the mark's three bytes counted, because
+every edit plan (a rename, a property write, a merge) is applied to those
+bytes; a note with a mark gets its edits on the bytes they name. That is a
+deliberate difference: an Obsidian-frame offset would reproduce the
+one-character slip. `metadata.file` hands a plugin the same offsets. A merge
+keeps the target's mark first and never carries the source's into the middle
+of the note.
 
 Note that this is the *editor's* save. The frontmatter API is not the same
 path and does not normalize: writing a property into a CRLF note leaves

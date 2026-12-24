@@ -14093,8 +14093,21 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   dropped. An error, a trap or a call past its ticks draws the block's source with the message,
   in the colour a formula that does not parse is drawn in. A processor is answered no vault call
   and posts no notice, so its answer depends on the block alone, and each answer is kept (up to
-  512, then all are dropped) until the plugins are loaded again. Live Preview still shows such a
-  fence as source, and an export draws what the reading view draws.
+  512, then all are dropped) until the plugins are loaded again. An export draws what the reading
+  view draws.
+- **A claimed fence in Live Preview.** A top-level fence of a claimed language is a block widget,
+  like a Mermaid diagram: while no selection touches its lines they are folded away and the
+  reading view's drawing of the block stands in their place (the plugin's Markdown, or the source
+  under the message for a failure), with Mermaid's *Edit this block* button at its top right; a
+  caret or selection on any of its lines, a click on the widget or the button brings the source
+  lines back. The widget is built with the note's parse, off the UI thread, from the same kept
+  answers, so the plugin is called once per distinct block and never on the keystroke's path; it
+  is called again as the block's source is edited, and the widget follows the parse. A claimed
+  fence in a list item or a quote stays source lines, as every fence there does; inside a callout
+  it is drawn with the callout. Source mode shows the fence as it shows any other. Not probed
+  against a plugin in Obsidian: the fold, the button and the click are Mermaid's observed
+  behaviour ([[#Observed Mermaid diagrams, Obsidian 1.15.1]]) applied to the block Obsidian
+  gives the same class.
 - **Budgets.** A ticker advances the engine's epoch every 5 ms. A check callback has two ticks, a
   command, a code block and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
   the plugin is started again so its other commands stay available. A component is at most 8 MiB,

@@ -8276,6 +8276,56 @@ cargo feature. Cranelift adds about 13.7 MB to a stripped binary and a check
 callback costs 0.4 µs. Linux and Windows measured; macOS still to be taken.
 Re-run with `nix-shell tools/plugin-spike/shell.nix --run 'tools/plugin-spike/run.sh all'`.
 
+### Claimed fences in Live Preview, 2026-12-24
+
+Milestone step 3's last gap: a fence a plugin's code-block processor claims
+was rendered in the reading view and in exports and left as source lines in
+Live Preview. It is now one of Live Preview's block widgets
+([[Specification#Scoria plugins (experimental)]]).
+
+- `reading::build_widgets` asks the builder's own `processed` for each
+  top-level fence before it asks whether the fence is Mermaid, and a fence
+  that comes back `RBlock::Processed` or `RBlock::ProcessorError` is a widget
+  over the fence's lines. Nothing else is new in the model: it is the block
+  the reading view builds, from the runtime's cache of answers, so a note
+  open in both views calls the plugin once per block.
+- The editor needed one line: such a widget gets the *Edit this block* button
+  the Mermaid widget has. Folding while no selection touches the lines, the
+  source coming back when one does, the click that puts the caret in the
+  block, the measured height and the scroll corrections are what every
+  widget already had.
+- The call is made where the widgets are built, in `request_parse`'s task on
+  the background executor. One parse runs at a time, so a processor that
+  takes its whole budget (twenty 5 ms ticks) holds back that parse's
+  highlights and widgets by as much and the typed text by nothing. While the
+  caret is inside a claimed fence each parse still calls the plugin with the
+  block as it then reads, so the widget is ready when the caret leaves; the
+  512 kept answers fill with those intermediate blocks and are dropped
+  together when full.
+- `Builder::processed` now takes the fence's content as written and puts
+  `\n` endings on it itself, since both callers need that.
+- Only top-level fences: one in a list item or a quote stays lines, as a
+  Mermaid fence there does. One inside a callout was already drawn, by the
+  callout's widget.
+- Not probed in Obsidian with a plugin that registers a processor. The
+  button's place and the click that opens the source are Mermaid's
+  measurements, on the grounds that Obsidian gives both blocks
+  `cm-preview-code-block`; whether a click on a link inside a plugin's block
+  follows the link instead is not known, and here it puts the caret in the
+  block as a click on any non-embed widget does.
+- Tests: `live_preview_makes_a_claimed_fence_a_widget` and
+  `live_preview_leaves_a_nested_claimed_fence_as_lines` in `reading::model`.
+  The editor's fold has no test of its own for this block; it is the path
+  the other widgets take.
+- Seen once in the app: a debug build in a headless sway, the test guest
+  (`crates/scoria-plugin/tests/guest.wasm`) enabled in a scratch vault and
+  the caret moved over the control socket's `set_selection`. With the caret
+  outside, the `test-list` fence was its list and the `test-fail` fence its
+  message over its source, each with the button; with the caret inside the
+  first, its four source lines; after typing a letter there and leaving, the
+  list with the letter in it. The button and a click on the widget were not
+  pressed.
+
 ## Spike gates
 
 The [[Specification]] sets three gates before any reader or writer work starts.

@@ -694,8 +694,23 @@ pub(crate) fn build_section(
     })
 }
 
+/// The language of a fence: the first word of its info string.
+fn fence_language(info: Option<&str>) -> Option<&str> {
+    info.and_then(|i| i.split_whitespace().next())
+}
+
+/// A fence's content with `\n` endings.
+fn lf_endings(content: &str) -> std::borrow::Cow<'_, str> {
+    if content.contains('\r') {
+        content.replace("\r\n", "\n").into()
+    } else {
+        content.into()
+    }
+}
+
 /// A top-level block Live Preview renders in place of its source lines:
-/// a table, a math block, or a paragraph that is one embed.
+/// a table, a math block, a fence a plugin renders, or a paragraph that is
+/// one embed.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Widget {
     /// Byte span of the block in the note (newline after it excluded).
@@ -731,12 +746,30 @@ pub fn build_widgets(
             // an editable table instead of raw YAML.
             BlockKind::Yaml { .. } => true,
             BlockKind::Table { .. } | BlockKind::Math { .. } => true,
-            // A ```mermaid fence is the one code block Live Preview draws
-            // rendered: Obsidian's `cm-preview-code-block cm-embed-block
-            // cm-lang-mermaid`, the diagram with an Edit this block button.
-            BlockKind::CodeBlock { info, .. } => scoria_mermaid::is_mermaid(
-                info.as_deref().and_then(|i| i.split_whitespace().next()),
-            ),
+            // A ```mermaid fence is one of the two code blocks Live Preview
+            // draws rendered: Obsidian's `cm-preview-code-block
+            // cm-embed-block cm-lang-mermaid`, the diagram with an Edit
+            // this block button.
+            BlockKind::CodeBlock { info, content, .. } => {
+                let language = fence_language(info.as_deref());
+                // A fence a plugin's code-block processor claims is the
+                // other (`mermaid` itself cannot be claimed): what the
+                // plugin made of it, or its source under
+                // the message when the processor failed, exactly as the
+                // reading view draws either. The answer comes from the
+                // cache the reading view fills, so a note open in both
+                // calls the plugin once; and this runs with the parse, off
+                // the UI thread, so a slow processor delays the widget and
+                // never a keystroke. A fence no plugin claims stays lines.
+                if let Some(built) = language.and_then(|l| b.processed(l, content)) {
+                    out.push(Widget {
+                        span: block.span.start..block.span.end,
+                        block: built,
+                    });
+                    continue;
+                }
+                scoria_mermaid::is_mermaid(language)
+            }
             // A callout is drawn as the same tinted block the reading view
             // draws; a cursor inside it still brings its source lines back.
             BlockKind::Callout { .. } => true,
@@ -1116,18 +1149,14 @@ impl<'v> Builder<'v> {
             },
             BlockKind::ThematicBreak => RBlock::ThematicBreak,
             BlockKind::CodeBlock { info, content, .. } => {
+                let language = fence_language(info.as_deref());
+                if let Some(processed) = language.and_then(|l| self.processed(l, content)) {
+                    return Some(processed);
+                }
                 // Obsidian renders and copies a code block with `\n`
                 // endings whatever the file holds, and its copy button
                 // drops exactly one trailing newline rather than trimming.
-                let body = if content.contains('\r') {
-                    content.replace("\r\n", "\n")
-                } else {
-                    content.to_string()
-                };
-                let language = info.as_deref().and_then(|i| i.split_whitespace().next());
-                if let Some(processed) = language.and_then(|l| self.processed(l, &body)) {
-                    return Some(processed);
-                }
+                let body = lf_endings(content);
                 RBlock::Code {
                     id: self.id(),
                     language: language.map(str::to_string),
@@ -1230,11 +1259,14 @@ impl<'v> Builder<'v> {
     /// Markdown it returns built one level down, like an embed's, so its
     /// task boxes are not this note's and its own fences nest only as deep
     /// as embeds do. `None` when no plugin claims the language.
-    fn processed(&mut self, language: &str, body: &str) -> Option<RBlock> {
+    fn processed(&mut self, language: &str, content: &str) -> Option<RBlock> {
         if self.depth + 1 >= MAX_EMBED_DEPTH {
             return None;
         }
-        let source = body.strip_suffix('\n').unwrap_or(body);
+        // The processor sees `\n` endings whatever the file holds, as the
+        // code block it replaces is drawn with.
+        let body = lf_endings(content);
+        let source = body.strip_suffix('\n').unwrap_or(&body);
         Some(
             match self
                 .vault
@@ -4044,6 +4076,39 @@ mod tests {
             &src[w[0].span.clone()],
             "```mermaid\nflowchart LR\n  A --> B\n```"
         );
+    }
+
+    /// A fence a plugin claims is a Live Preview widget over the fence's
+    /// own lines, holding what the reading view draws for it; one that
+    /// fails is a widget too, and a fence nobody claims stays lines.
+    #[test]
+    fn live_preview_makes_a_claimed_fence_a_widget() {
+        let src =
+            "top\n\n```chart\r\nsales\r\n```\n\n```chart\nfail\n```\n\n```rust\nfn x() {}\n```\n";
+        let w = widgets(src, &stub());
+        assert_eq!(w.len(), 2, "{w:?}");
+        assert_eq!(&src[w[0].span.clone()], "```chart\r\nsales\r\n```");
+        let reading = build("Self.md", "```chart\nsales\n```\n", &stub());
+        assert!(matches!(w[0].block, RBlock::Processed(_)), "{w:?}");
+        assert_eq!(w[0].block, reading.blocks[0]);
+        assert_eq!(&src[w[1].span.clone()], "```chart\nfail\n```");
+        assert_eq!(
+            w[1].block,
+            RBlock::ProcessorError {
+                source: "fail".to_string(),
+                message: "bad chart".to_string(),
+            }
+        );
+    }
+
+    /// Only a top-level fence is a widget: one in a list item or a quote
+    /// stays lines, as every other fence there does.
+    #[test]
+    fn live_preview_leaves_a_nested_claimed_fence_as_lines() {
+        let w = widgets("- item\n\n  ```chart\n  sales\n  ```\n", &stub());
+        assert!(w.is_empty(), "{w:?}");
+        let w = widgets("> ```chart\n> sales\n> ```\n", &stub());
+        assert!(w.is_empty(), "{w:?}");
     }
 
     #[test]

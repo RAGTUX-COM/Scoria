@@ -6837,6 +6837,12 @@ fn is_mermaid_block(block: &RBlock) -> bool {
     matches!(block, RBlock::Code { language, .. } if scoria_mermaid::is_mermaid(language.as_deref()))
 }
 
+/// Whether a widget is a fence a plugin's code-block processor renders:
+/// what it made of the block, or the block's source under its failure.
+fn is_processed_block(block: &RBlock) -> bool {
+    matches!(block, RBlock::Processed(_) | RBlock::ProcessorError { .. })
+}
+
 /// The display of the bytes before a nested embed on its line -- `- `,
 /// `1. `, `- [ ] `, `> `, `  ` -- or `None` for a widget that starts its
 /// line. Built from the line's own highlight spans with no cursor on it,
@@ -8703,7 +8709,13 @@ impl Element for EditorElement {
                     let width = (content_width - indent).max(px(0.));
                     let mut element = if crate::bases::embed::is_base_embed(&widget.block)
                         || is_mermaid_block(&widget.block)
+                        || is_processed_block(&widget.block)
                     {
+                        // A fence a plugin renders is the same kind of block
+                        // in Obsidian, a `cm-preview-code-block` with the
+                        // button, so it gets the button at the same place;
+                        // that place is Mermaid's measurement, not one made
+                        // on a plugin's block.
                         // Obsidian's `embed-action edit-block-button` over
                         // an embedded base: `lucide-code-2` (the current
                         // `code-xml`), 28 by 24, 8 px down and 4 px in from

@@ -65,7 +65,7 @@ the brick is orange-leaning.
 
 ## The marks
 
-The marks are Anya's, cut from her sheet by `tools/marks/cut.py` into `docs/img/marks/` (`just marks`);
+The marks are Anya's, cut from her sheet by `tools/marks/cut.py` into `docs/img/marks/` (`jig marks`);
 the table there lists every file. There are two shapes: the **clast**, a lumpy 7:5 chunk with a
 heavy outline, fourteen facets and seven vesicles, and the **pebble**, a rounder 1:1 lump with six
 facets and nineteen holes and no outline. Each comes in the three families and as flat single-ink

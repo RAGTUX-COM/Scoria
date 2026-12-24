@@ -78,6 +78,17 @@ impl MatchSet {
     }
 }
 
+/// The parts of a file a query looks at besides its path and content
+/// ([`Search::reads`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Reads {
+    pub tags: bool,
+    pub blocks: bool,
+    pub sections: bool,
+    pub tasks: bool,
+    pub properties: bool,
+}
+
 /// A query compiled for matching.
 #[derive(Debug, Clone)]
 pub struct Search {
@@ -122,6 +133,42 @@ impl Search {
 
     pub fn is_empty(&self) -> bool {
         self.query.is_empty()
+    }
+
+    /// Which parts of a [`SearchFile`] beyond its path and content any term
+    /// looks at: the others may be left empty.
+    pub fn reads(&self) -> Reads {
+        fn walk(node: &Node, out: &mut Reads) {
+            match node {
+                Node::All(children) | Node::Any(children) => {
+                    children.iter().for_each(|c| walk(c, out))
+                }
+                Node::Not(child) | Node::Case(_, child) => walk(child, out),
+                Node::Field(field, child) => {
+                    match field {
+                        Field::Tag => out.tags = true,
+                        Field::Block => out.blocks = true,
+                        Field::Section => out.sections = true,
+                        Field::Task | Field::TaskTodo | Field::TaskDone => out.tasks = true,
+                        Field::File | Field::Path | Field::Content | Field::Line => {}
+                    }
+                    walk(child, out)
+                }
+                Node::Text { .. } => {}
+                Node::Tag(_) => out.tags = true,
+                Node::HasProperty(_)
+                | Node::PropertyEmpty(_)
+                | Node::PropertyBool(..)
+                | Node::PropertyCompare(..) => out.properties = true,
+                Node::PropertyMatch(_, child) => {
+                    out.properties = true;
+                    walk(child, out)
+                }
+            }
+        }
+        let mut out = Reads::default();
+        walk(&self.node, &mut out);
+        out
     }
 
     /// Whether `file` matches; on success the ranges to highlight, each kind
@@ -914,6 +961,57 @@ mod tests {
         assert_eq!(run("task-done:bob"), Some(vec!["Bob".into()]));
         assert_eq!(run("task-todo:bob"), None);
         assert_eq!(run("-line:(quick fox)"), None);
+    }
+
+    #[test]
+    fn a_query_reads_only_the_parts_its_terms_name() {
+        let reads = |q: &str| Search::new(q).unwrap().reads();
+        let none = Reads::default();
+        assert_eq!(reads("the"), none);
+        assert_eq!(
+            reads("path:Notes file:x \"two words\" /re+/ line:(a b)"),
+            none
+        );
+        assert_eq!(reads("tag:#rock"), Reads { tags: true, ..none });
+        // A bare `#rock` is a word of the text.
+        assert_eq!(reads("#rock"), none);
+        assert_eq!(
+            reads("block:(a) section:(b)"),
+            Reads {
+                blocks: true,
+                sections: true,
+                ..none
+            }
+        );
+        assert_eq!(
+            reads("-task-done:x"),
+            Reads {
+                tasks: true,
+                ..none
+            }
+        );
+        assert_eq!(
+            reads("[status]"),
+            Reads {
+                properties: true,
+                ..none
+            }
+        );
+        assert_eq!(
+            reads("the -(fox OR [draft:true])"),
+            Reads {
+                properties: true,
+                ..none
+            }
+        );
+        assert_eq!(
+            reads("[kind:(tag:#a)]"),
+            Reads {
+                properties: true,
+                tags: true,
+                ..none
+            }
+        );
     }
 
     #[test]

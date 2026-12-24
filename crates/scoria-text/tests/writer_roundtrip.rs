@@ -36,7 +36,7 @@
 //! (nothing is written to it — every edit happens in a buffer in memory, and
 //! the config files are copied to a temporary folder before they are
 //! written). That is how the gate's "a week of mixed use" vault is checked
-//! without a test depending on one being there. `just roundtrip-copy <vault>`
+//! without a test depending on one being there. `jig roundtrip-copy <vault>`
 //! runs it over a throwaway copy instead, for anyone who would rather not
 //! take that on trust.
 //!

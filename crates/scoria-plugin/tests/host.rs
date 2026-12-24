@@ -1,5 +1,5 @@
 //! The host against a real component: `guest.wasm`, built from `guest/` by
-//! `just plugin-guest`, in a vault made for each test. It has both optional
+//! `jig plugin-guest`, in a vault made for each test. It has both optional
 //! exports, the event handler and the settings tab; `guest-events.wasm`,
 //! `guest-settings.wasm` and `guest-plain.wasm` are the same guest built with
 //! one of them and with neither. `guest-0.8.wasm` is

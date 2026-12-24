@@ -1,0 +1,1149 @@
+{
+ "notes": {
+  "Top.md": "Intro line.\n\n```probe-list\nalpha\nbeta\n```\n\nBetween one.\n\n```probe-dom\ngamma\n```\n\nBetween two.\n\n```probe-throw\nboom\n```\n\nBetween three.\n\n```mermaid\nflowchart LR\n    A --> B\n```\n\nOutro line.\n",
+  "Nested.md": "Intro.\n\n- item\n\n  ```probe-list\n  in-list\n  ```\n\n- item two\n\n  ```mermaid\n  flowchart LR\n      A --> B\n  ```\n\nMiddle.\n\n> quoted\n> ```probe-list\n> in-quote\n> ```\n\nMiddle two.\n\n> [!note] A callout\n> ```probe-list\n> in-callout\n> ```\n\nMiddle three.\n\n> ```mermaid\n> flowchart LR\n>     A --> B\n> ```\n\nOutro.\n",
+  "Target.md": "# Target\n\nThe link target.\n"
+ },
+ "mainJs": "const { Plugin, MarkdownRenderer } = require('obsidian');\nmodule.exports = class extends Plugin {\n  onload() {\n    const calls = window.__probeCalls = window.__probeCalls || [];\n    this.registerMarkdownCodeBlockProcessor('probe-list', async (source, el, ctx) => {\n      calls.push({ lang: 'probe-list', source, sourcePath: ctx.sourcePath, t: Date.now() });\n      const md = '- [[Target]]\\n- [Example](https://example.com/)\\n' + source.split('\\n').map((l) => '- ' + l).join('\\n');\n      await MarkdownRenderer.render(this.app, md, el, ctx.sourcePath, this);\n    });\n    this.registerMarkdownCodeBlockProcessor('probe-dom', (source, el, ctx) => {\n      calls.push({ lang: 'probe-dom', source, sourcePath: ctx.sourcePath, t: Date.now() });\n      const ul = el.createEl('ul', { cls: 'probe-dom' });\n      ul.createEl('li').createEl('a', { cls: 'internal-link', text: 'Target', href: 'Target', attr: { 'data-href': 'Target' } });\n      ul.createEl('li').createEl('a', { cls: 'external-link', text: 'Example', href: 'https://example.com/', attr: { target: '_blank', rel: 'noopener' } });\n      for (const l of source.split('\\n')) ul.createEl('li', { text: l });\n    });\n    this.registerMarkdownCodeBlockProcessor('probe-throw', (source, el, ctx) => {\n      calls.push({ lang: 'probe-throw', source, sourcePath: ctx.sourcePath, t: Date.now() });\n      throw new Error('probe failure');\n    });\n  }\n};\n",
+ "steps": {
+  "s00": {
+   "ok": true,
+   "version": "1.15.1",
+   "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+   "title": "New tab - vault - Obsidian 1.15.1",
+   "plugin": {
+    "loaded": true,
+    "enabled": [
+     "scoria-probe"
+    ]
+   }
+  },
+  "s01": {
+   "ok": true,
+   "lines": [
+    "cm-line cm-active | Intro line.",
+    "cm-line | ",
+    "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-list | \nTarget\nExample\nalpha\nbeta\n",
+    "cm-line | ",
+    "cm-line | Between one.",
+    "cm-line | ",
+    "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-dom | TargetExamplegamma",
+    "cm-line | ",
+    "cm-line | Between two.",
+    "cm-line | ",
+    "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-throw | boom",
+    "cm-line | ",
+    "cm-line | Between three.",
+    "cm-line | ",
+    "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-mermaid | AB",
+    "cm-line | ",
+    "cm-line | Outro line.",
+    "cm-line | "
+   ],
+   "widgets": [
+    {
+     "cls": "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-list",
+     "rect": {
+      "x": 516,
+      "y": 202.4,
+      "w": 700,
+      "h": 137.5
+     },
+     "text": "Target\nExample\nalpha\nbeta",
+     "html": "<div class=\"cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-list\" tabindex=\"-1\" contenteditable=\"false\"><div class=\"block-language-probe-list\"><ul>\n<li dir=\"auto\"><a class=\"internal-link\" href=\"Target\" data-href=\"Target\" target=\"_blank\" rel=\"noopener nofollow\">Target</a></li>\n<li dir=\"auto\"><a href=\"https://example.com/\" class=\"external-link\" rel=\"noopener nofollow\" aria-label=\"https://example.com/\" data-tooltip-position=\"top\" target=\"_blank\">Example</a></li>\n<li dir=\"auto\">alpha</li>\n<li dir=\"auto\">beta</li>\n</ul></div><div class=\"embed-actions\"><div class=\"embed-action edit-block-button\" aria-label=\"Edit this block\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-code-2\"><path d=\"m18 16 4-4-4-4\"></path><path d=\"",
+     "atLine": 2,
+     "button": {
+      "cls": "embed-action edit-block-button",
+      "aria": "Edit this block",
+      "rect": {
+       "x": 1184,
+       "y": 206.4,
+       "w": 28,
+       "h": 24
+      },
+      "opacity": "1",
+      "display": "flex"
+     },
+     "links": [
+      {
+       "cls": "internal-link",
+       "href": "Target",
+       "dataHref": "Target",
+       "text": "Target",
+       "rect": {
+        "x": 543.5,
+        "y": 220.6,
+        "w": 47.7,
+        "h": 22
+       }
+      },
+      {
+       "cls": "external-link",
+       "href": "https://example.com/",
+       "dataHref": null,
+       "text": "Example",
+       "rect": {
+        "x": 543.5,
+        "y": 247,
+        "w": 78.7,
+        "h": 22
+       }
+      }
+     ]
+    },
+    {
+     "cls": "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-dom",
+     "rect": {
+      "x": 516,
+      "y": 411.9,
+      "w": 700,
+      "h": 111.1
+     },
+     "text": "Target\nExample\ngamma",
+     "html": "<div class=\"cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-dom\" tabindex=\"-1\" contenteditable=\"false\"><div class=\"block-language-probe-dom\"><ul class=\"probe-dom\"><li><a class=\"internal-link\" data-href=\"Target\" href=\"Target\">Target</a></li><li><a class=\"external-link\" target=\"_blank\" rel=\"noopener\" href=\"https://example.com/\">Example</a></li><li>gamma</li></ul></div><div class=\"embed-actions\"><div class=\"embed-action edit-block-button\" aria-label=\"Edit this block\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-code-2\"><path d=\"m18 16 4-4-4-4\"></path><path d=\"m6 8-4 4 4 4\"></path><path d=\"m14.5 4-5 16\"></path></svg></div></div></div>",
+     "atLine": 9,
+     "button": {
+      "cls": "embed-action edit-block-button",
+      "aria": "Edit this block",
+      "rect": {
+       "x": 1184,
+       "y": 415.9,
+       "w": 28,
+       "h": 24
+      },
+      "opacity": "1",
+      "display": "flex"
+     },
+     "links": [
+      {
+       "cls": "internal-link",
+       "href": "Target",
+       "dataHref": "Target",
+       "text": "Target",
+       "rect": {
+        "x": 543.5,
+        "y": 430.1,
+        "w": 47.7,
+        "h": 22
+       }
+      },
+      {
+       "cls": "external-link",
+       "href": "https://example.com/",
+       "dataHref": null,
+       "text": "Example",
+       "rect": {
+        "x": 543.5,
+        "y": 456.5,
+        "w": 78.7,
+        "h": 22
+       }
+      }
+     ]
+    },
+    {
+     "cls": "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-throw",
+     "rect": {
+      "x": 516,
+      "y": 595.1,
+      "w": 700,
+      "h": 48
+     },
+     "text": "boom",
+     "html": "<div class=\"cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-throw\" tabindex=\"-1\" contenteditable=\"false\"><pre><code class=\"language-probe-throw\">boom</code></pre><div class=\"embed-actions\"><div class=\"embed-action edit-block-button\" aria-label=\"Edit this block\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-code-2\"><path d=\"m18 16 4-4-4-4\"></path><path d=\"m6 8-4 4 4 4\"></path><path d=\"m14.5 4-5 16\"></path></svg></div></div></div>",
+     "atLine": 15,
+     "button": {
+      "cls": "embed-action edit-block-button",
+      "aria": "Edit this block",
+      "rect": {
+       "x": 1184,
+       "y": 599.1,
+       "w": 28,
+       "h": 24
+      },
+      "opacity": "1",
+      "display": "flex"
+     },
+     "links": []
+    },
+    {
+     "cls": "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-mermaid",
+     "rect": {
+      "x": 516,
+      "y": 715.1,
+      "w": 700,
+      "h": 70
+     },
+     "text": "A\nB",
+     "html": "<div class=\"cm-preview-code-block cm-embed-block markdown-rendered cm-lang-mermaid\" tabindex=\"-1\" contenteditable=\"false\"><div class=\"mermaid node-insert-event\"><svg xmlns=\"http://www.w3.org/2000/svg\" class=\"pele pele-flowchart\" viewBox=\"0 0 160 64\" width=\"160\" height=\"64\" style=\"max-width:100%;height:auto;--_bg:var(--pele-bg,#fff);--_fg:var(--pele-fg,#1f1f1f);--_m:var(--pele-muted,#6e6e6e);--_l:var(--pele-line,#1f1f1f);--_s:var(--pele-surface,#f3f3f3);--_a:var(--pele-surface-alt,#e6e6e6);--_b:var(--pele-border,#8a8a8a);--_c:var(--pele-accent,#5b7bd5);color:var(--_fg);--_r:var(--pele-radius,4px);--_fm:var(--pele-font-mono,&quot;??&quot;, &quot;??&quot;, ui-monospace, SFMono-Regular, &quot;Cascadia Mono&quot;, &quot;Roboto Mono&quot;, &quot;DejaVu Sans Mono&quot;, &quot;Liberation Mono&quot;, Menlo, Monaco, &quot;Consolas&quot;, &quot;Source Code Pro&quot;, monospace);font:16px sans-serif",
+     "atLine": 21,
+     "button": {
+      "cls": "embed-action edit-block-button",
+      "aria": "Edit this block",
+      "rect": {
+       "x": 1184,
+       "y": 719.1,
+       "w": 28,
+       "h": 24
+      },
+      "opacity": "1",
+      "display": "flex"
+     },
+     "links": []
+    }
+   ],
+   "calls": [
+    "probe-list:\"alpha\\nbeta\"",
+    "probe-dom:\"gamma\"",
+    "probe-throw:\"boom\""
+   ],
+   "cursor": {
+    "line": 0,
+    "ch": 0,
+    "file": "Top.md",
+    "focus": true
+   },
+   "buttonAtRest": [
+    "1 visible",
+    "1 visible",
+    "1 visible",
+    "1 visible"
+   ],
+   "hover": {
+    "probe-list": {
+     "cls": "embed-action edit-block-button",
+     "aria": "Edit this block",
+     "rect": {
+      "x": 1184,
+      "y": 206.4,
+      "w": 28,
+      "h": 24
+     },
+     "opacity": "1",
+     "display": "flex"
+    },
+    "probe-dom": {
+     "cls": "embed-action edit-block-button",
+     "aria": "Edit this block",
+     "rect": {
+      "x": 1184,
+      "y": 415.9,
+      "w": 28,
+      "h": 24
+     },
+     "opacity": "1",
+     "display": "flex"
+    },
+    "probe-throw": {
+     "cls": "embed-action edit-block-button",
+     "aria": "Edit this block",
+     "rect": {
+      "x": 1184,
+      "y": 599.1,
+      "w": 28,
+      "h": 24
+     },
+     "opacity": "1",
+     "display": "flex"
+    },
+    "mermaid": {
+     "cls": "embed-action edit-block-button",
+     "aria": "Edit this block",
+     "rect": {
+      "x": 1184,
+      "y": 719.1,
+      "w": 28,
+      "h": 24
+     },
+     "opacity": "1",
+     "display": "flex"
+    }
+   }
+  },
+  "s02": {
+   "ok": true,
+   "probe-list": {
+    "line": 3,
+    "cursor": {
+     "line": 3,
+     "ch": 0,
+     "file": "Top.md",
+     "focus": true
+    },
+    "lines": [
+     "cm-line | Intro line.",
+     "cm-line | ",
+     "cm-line HyperMD-codeblock HyperMD-codeblock-begin HyperMD-codeblock-begin-bg HyperMD-codeblock-bg | ```probe-list",
+     "cm-line cm-active HyperMD-codeblock HyperMD-codeblock-bg | alpha",
+     "cm-line HyperMD-codeblock HyperMD-codeblock-bg | beta",
+     "cm-line HyperMD-codeblock HyperMD-codeblock-bg HyperMD-codeblock-end HyperMD-codeblock-end-bg | ```",
+     "cm-line | ",
+     "cm-line | Between one.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-dom | TargetExamplegamma",
+     "cm-line | ",
+     "cm-line | Between two.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-throw | boom",
+     "cm-line | ",
+     "cm-line | Between three.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-mermaid | AB",
+     "cm-line | ",
+     "cm-line | Outro line.",
+     "cm-line | "
+    ],
+    "widgets": [
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-dom | Target\nExample\ngamma",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-throw | boom",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-mermaid | A\nB"
+    ],
+    "onFence": [
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-dom | Target\nExample\ngamma",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-throw | boom",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-mermaid | A\nB"
+    ],
+    "callsWhileTyping": [],
+    "afterLeaving": {
+     "widgets": [
+      "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-list | Target\nExample\nalphaZ\nbeta",
+      "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-dom | Target\nExample\ngamma",
+      "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-throw | boom",
+      "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-mermaid | A\nB"
+     ],
+     "calls": [
+      "probe-list:\"alphaZ\\nbeta\""
+     ]
+    }
+   },
+   "probe-dom": {
+    "line": 10,
+    "cursor": {
+     "line": 10,
+     "ch": 0,
+     "file": "Top.md",
+     "focus": true
+    },
+    "lines": [
+     "cm-line | Intro line.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-list | \nTarget\nExample\nalpha\nbeta\n",
+     "cm-line | ",
+     "cm-line | Between one.",
+     "cm-line | ",
+     "cm-line HyperMD-codeblock HyperMD-codeblock-begin HyperMD-codeblock-begin-bg HyperMD-codeblock-bg | ```probe-dom",
+     "cm-line cm-active HyperMD-codeblock HyperMD-codeblock-bg | gamma",
+     "cm-line HyperMD-codeblock HyperMD-codeblock-bg HyperMD-codeblock-end HyperMD-codeblock-end-bg | ```",
+     "cm-line | ",
+     "cm-line | Between two.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-throw | boom",
+     "cm-line | ",
+     "cm-line | Between three.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-mermaid | AB",
+     "cm-line | ",
+     "cm-line | Outro line.",
+     "cm-line | "
+    ],
+    "widgets": [
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-list | Target\nExample\nalpha\nbeta",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-throw | boom",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-mermaid | A\nB"
+    ],
+    "onFence": [
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-list | Target\nExample\nalpha\nbeta",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-throw | boom",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-mermaid | A\nB"
+    ]
+   },
+   "probe-throw": {
+    "line": 16,
+    "cursor": {
+     "line": 16,
+     "ch": 0,
+     "file": "Top.md",
+     "focus": true
+    },
+    "lines": [
+     "cm-line | Intro line.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-list | \nTarget\nExample\nalpha\nbeta\n",
+     "cm-line | ",
+     "cm-line | Between one.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-dom | TargetExamplegamma",
+     "cm-line | ",
+     "cm-line | Between two.",
+     "cm-line | ",
+     "cm-line HyperMD-codeblock HyperMD-codeblock-begin HyperMD-codeblock-begin-bg HyperMD-codeblock-bg | ```probe-throw",
+     "cm-line cm-active HyperMD-codeblock HyperMD-codeblock-bg | boom",
+     "cm-line HyperMD-codeblock HyperMD-codeblock-bg HyperMD-codeblock-end HyperMD-codeblock-end-bg | ```",
+     "cm-line | ",
+     "cm-line | Between three.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-mermaid | AB",
+     "cm-line | ",
+     "cm-line | Outro line.",
+     "cm-line | "
+    ],
+    "widgets": [
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-list | Target\nExample\nalpha\nbeta",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-dom | Target\nExample\ngamma",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-mermaid | A\nB"
+    ],
+    "onFence": [
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-list | Target\nExample\nalpha\nbeta",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-dom | Target\nExample\ngamma",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-mermaid | A\nB"
+    ]
+   },
+   "mermaid": {
+    "line": 23,
+    "cursor": {
+     "line": 23,
+     "ch": 0,
+     "file": "Top.md",
+     "focus": true
+    },
+    "lines": [
+     "cm-line | Intro line.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-list | \nTarget\nExample\nalpha\nbeta\n",
+     "cm-line | ",
+     "cm-line | Between one.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-dom | TargetExamplegamma",
+     "cm-line | ",
+     "cm-line | Between two.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-throw | boom",
+     "cm-line | ",
+     "cm-line | Between three.",
+     "cm-line | ",
+     "cm-line HyperMD-codeblock HyperMD-codeblock-begin HyperMD-codeblock-begin-bg HyperMD-codeblock-bg | ```mermaid",
+     "cm-line HyperMD-codeblock HyperMD-codeblock-bg | flowchart LR",
+     "cm-line cm-active HyperMD-codeblock HyperMD-codeblock-bg |     A --> B",
+     "cm-line HyperMD-codeblock HyperMD-codeblock-bg HyperMD-codeblock-end HyperMD-codeblock-end-bg | ```",
+     "cm-line | ",
+     "cm-line | Outro line.",
+     "cm-line | "
+    ],
+    "widgets": [
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-list | Target\nExample\nalpha\nbeta",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-dom | Target\nExample\ngamma",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-throw | boom"
+    ],
+    "onFence": [
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-list | Target\nExample\nalpha\nbeta",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-dom | Target\nExample\ngamma",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-throw | boom"
+    ]
+   }
+  },
+  "s03": {
+   "ok": true,
+   "probe-list": {
+    "at": {
+     "x": 546,
+     "y": 333.9
+    },
+    "hit": "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-list <DIV> \nTarget\nExample\nalpha\nbeta\n",
+    "cursor": {
+     "line": 0,
+     "ch": 0,
+     "file": "Top.md",
+     "focus": false
+    },
+    "widgetsAfter": [
+     "cm-lang-probe-list | Target\nExample\nalpha\nbeta",
+     "cm-lang-probe-dom | Target\nExample\ngamma",
+     "cm-lang-probe-throw | boom",
+     "cm-lang-mermaid | A\nB"
+    ],
+    "lines": [
+     "cm-line cm-active | Intro line.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-list | \nTarget\nExample\nalpha\nbeta\n",
+     "cm-line | ",
+     "cm-line | Between one.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-dom | TargetExamplegamma",
+     "cm-line | ",
+     "cm-line | Between two.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-throw | boom",
+     "cm-line | ",
+     "cm-line | Between three.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-mermaid | AB",
+     "cm-line | ",
+     "cm-line | Outro line.",
+     "cm-line | "
+    ],
+    "centre": {
+     "hit": " <LI>",
+     "cursor": {
+      "line": 0,
+      "ch": 0,
+      "file": "Top.md",
+      "focus": false
+     },
+     "widgetCount": 4
+    }
+   },
+   "probe-dom": {
+    "at": {
+     "x": 546,
+     "y": 517
+    },
+    "hit": "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-dom <DIV> TargetExamplegamma",
+    "cursor": {
+     "line": 0,
+     "ch": 0,
+     "file": "Top.md",
+     "focus": false
+    },
+    "widgetsAfter": [
+     "cm-lang-probe-list | Target\nExample\nalpha\nbeta",
+     "cm-lang-probe-dom | Target\nExample\ngamma",
+     "cm-lang-probe-throw | boom",
+     "cm-lang-mermaid | A\nB"
+    ],
+    "lines": [
+     "cm-line cm-active | Intro line.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-list | \nTarget\nExample\nalpha\nbeta\n",
+     "cm-line | ",
+     "cm-line | Between one.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-dom | TargetExamplegamma",
+     "cm-line | ",
+     "cm-line | Between two.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-throw | boom",
+     "cm-line | ",
+     "cm-line | Between three.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-mermaid | AB",
+     "cm-line | ",
+     "cm-line | Outro line.",
+     "cm-line | "
+    ],
+    "centre": {
+     "hit": " <LI>",
+     "cursor": {
+      "line": 0,
+      "ch": 0,
+      "file": "Top.md",
+      "focus": false
+     },
+     "widgetCount": 4
+    }
+   },
+   "probe-throw": {
+    "at": {
+     "x": 546,
+     "y": 637.1
+    },
+    "hit": " <PRE> boom",
+    "cursor": {
+     "line": 0,
+     "ch": 0,
+     "file": "Top.md",
+     "focus": false
+    },
+    "widgetsAfter": [
+     "cm-lang-probe-list | Target\nExample\nalpha\nbeta",
+     "cm-lang-probe-dom | Target\nExample\ngamma",
+     "cm-lang-probe-throw | boom",
+     "cm-lang-mermaid | A\nB"
+    ],
+    "lines": [
+     "cm-line cm-active | Intro line.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-list | \nTarget\nExample\nalpha\nbeta\n",
+     "cm-line | ",
+     "cm-line | Between one.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-dom | TargetExamplegamma",
+     "cm-line | ",
+     "cm-line | Between two.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-throw | boom",
+     "cm-line | ",
+     "cm-line | Between three.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-mermaid | AB",
+     "cm-line | ",
+     "cm-line | Outro line.",
+     "cm-line | "
+    ],
+    "centre": {
+     "hit": " <PRE>",
+     "cursor": {
+      "line": 0,
+      "ch": 0,
+      "file": "Top.md",
+      "focus": false
+     },
+     "widgetCount": 4
+    }
+   },
+   "mermaid": {
+    "at": {
+     "x": 546,
+     "y": 779.1
+    },
+    "hit": "mermaid node-insert-event <DIV> AB",
+    "cursor": {
+     "line": 0,
+     "ch": 0,
+     "file": "Top.md",
+     "focus": false
+    },
+    "widgetsAfter": [
+     "cm-lang-probe-list | Target\nExample\nalpha\nbeta",
+     "cm-lang-probe-dom | Target\nExample\ngamma",
+     "cm-lang-probe-throw | boom",
+     "cm-lang-mermaid | A\nB"
+    ],
+    "lines": [
+     "cm-line cm-active | Intro line.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-list | \nTarget\nExample\nalpha\nbeta\n",
+     "cm-line | ",
+     "cm-line | Between one.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-dom | TargetExamplegamma",
+     "cm-line | ",
+     "cm-line | Between two.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-throw | boom",
+     "cm-line | ",
+     "cm-line | Between three.",
+     "cm-line | ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-mermaid | AB",
+     "cm-line | ",
+     "cm-line | Outro line.",
+     "cm-line | "
+    ],
+    "centre": {
+     "hit": "mermaid node-insert-event <DIV>",
+     "cursor": {
+      "line": 0,
+      "ch": 0,
+      "file": "Top.md",
+      "focus": false
+     },
+     "widgetCount": 4
+    }
+   }
+  },
+  "s04": {
+   "ok": true,
+   "probe-list/internal": {
+    "link": {
+     "cls": "internal-link",
+     "href": "Target",
+     "dataHref": "Target",
+     "text": "Target",
+     "rect": {
+      "x": 543.5,
+      "y": 220.6,
+      "w": 47.7,
+      "h": 22
+     }
+    },
+    "before": {
+     "file": "Top.md",
+     "leaves": 1
+    },
+    "after": {
+     "file": "Target.md",
+     "mode": "source",
+     "leaves": 1,
+     "opened": [],
+     "cursor": {
+      "line": 0,
+      "ch": 0
+     },
+     "widgets": null
+    },
+    "ctrl": {
+     "file": "Target.md",
+     "leaves": 2,
+     "cursor": {
+      "line": 0,
+      "ch": 0
+     }
+    }
+   },
+   "probe-list/external": {
+    "link": {
+     "cls": "external-link",
+     "href": "https://example.com/",
+     "dataHref": null,
+     "text": "Example",
+     "rect": {
+      "x": 543.5,
+      "y": 247,
+      "w": 78.7,
+      "h": 22
+     }
+    },
+    "before": {
+     "file": "Top.md",
+     "leaves": 1
+    },
+    "after": {
+     "file": "Top.md",
+     "mode": "source",
+     "leaves": 1,
+     "opened": [],
+     "cursor": {
+      "line": 0,
+      "ch": 0
+     },
+     "widgets": 4
+    }
+   },
+   "probe-dom/internal": {
+    "link": {
+     "cls": "internal-link",
+     "href": "Target",
+     "dataHref": "Target",
+     "text": "Target",
+     "rect": {
+      "x": 543.5,
+      "y": 430.1,
+      "w": 47.7,
+      "h": 22
+     }
+    },
+    "before": {
+     "file": "Top.md",
+     "leaves": 1
+    },
+    "after": {
+     "file": "Target.md",
+     "mode": "source",
+     "leaves": 1,
+     "opened": [],
+     "cursor": {
+      "line": 0,
+      "ch": 0
+     },
+     "widgets": null
+    },
+    "ctrl": {
+     "file": "Target.md",
+     "leaves": 2,
+     "cursor": {
+      "line": 0,
+      "ch": 0
+     }
+    }
+   },
+   "probe-dom/external": {
+    "link": {
+     "cls": "external-link",
+     "href": "https://example.com/",
+     "dataHref": null,
+     "text": "Example",
+     "rect": {
+      "x": 543.5,
+      "y": 456.5,
+      "w": 78.7,
+      "h": 22
+     }
+    },
+    "before": {
+     "file": "Top.md",
+     "leaves": 1
+    },
+    "after": {
+     "file": "Top.md",
+     "mode": "source",
+     "leaves": 1,
+     "opened": [],
+     "cursor": {
+      "line": 0,
+      "ch": 0
+     },
+     "widgets": 4
+    }
+   }
+  },
+  "s05": {
+   "ok": true,
+   "probe-list": {
+    "button": {
+     "cls": "embed-action edit-block-button",
+     "aria": "Edit this block",
+     "rect": {
+      "x": 1184,
+      "y": 206.4,
+      "w": 28,
+      "h": 24
+     },
+     "opacity": "1",
+     "display": "flex"
+    },
+    "cursor": {
+     "line": 3,
+     "ch": 0,
+     "file": "Top.md",
+     "focus": true
+    },
+    "fenceOpenLine": 2,
+    "widgetsAfter": 3,
+    "selection": {
+     "from": {
+      "line": 3,
+      "ch": 0
+     },
+     "to": {
+      "line": 4,
+      "ch": 4
+     }
+    }
+   },
+   "probe-dom": {
+    "button": {
+     "cls": "embed-action edit-block-button",
+     "aria": "Edit this block",
+     "rect": {
+      "x": 1184,
+      "y": 415.9,
+      "w": 28,
+      "h": 24
+     },
+     "opacity": "1",
+     "display": "flex"
+    },
+    "cursor": {
+     "line": 10,
+     "ch": 0,
+     "file": "Top.md",
+     "focus": true
+    },
+    "fenceOpenLine": 9,
+    "widgetsAfter": 3,
+    "selection": {
+     "from": {
+      "line": 10,
+      "ch": 0
+     },
+     "to": {
+      "line": 10,
+      "ch": 5
+     }
+    }
+   },
+   "probe-throw": {
+    "button": {
+     "cls": "embed-action edit-block-button",
+     "aria": "Edit this block",
+     "rect": {
+      "x": 1184,
+      "y": 599.1,
+      "w": 28,
+      "h": 24
+     },
+     "opacity": "1",
+     "display": "flex"
+    },
+    "cursor": {
+     "line": 16,
+     "ch": 0,
+     "file": "Top.md",
+     "focus": true
+    },
+    "fenceOpenLine": 15,
+    "widgetsAfter": 3,
+    "selection": {
+     "from": {
+      "line": 16,
+      "ch": 0
+     },
+     "to": {
+      "line": 16,
+      "ch": 4
+     }
+    }
+   },
+   "mermaid": {
+    "button": {
+     "cls": "embed-action edit-block-button",
+     "aria": "Edit this block",
+     "rect": {
+      "x": 1184,
+      "y": 719.1,
+      "w": 28,
+      "h": 24
+     },
+     "opacity": "1",
+     "display": "flex"
+    },
+    "cursor": {
+     "line": 22,
+     "ch": 0,
+     "file": "Top.md",
+     "focus": true
+    },
+    "fenceOpenLine": 22,
+    "widgetsAfter": 3,
+    "selection": {
+     "from": {
+      "line": 22,
+      "ch": 0
+     },
+     "to": {
+      "line": 23,
+      "ch": 11
+     }
+    }
+   }
+  },
+  "s06": {
+   "ok": true,
+   "live": {
+    "cls": "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-throw",
+    "rect": {
+     "x": 516,
+     "y": 595.1,
+     "w": 700,
+     "h": 48
+    },
+    "text": "boom",
+    "html": "<div class=\"cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-throw\" tabindex=\"-1\" contenteditable=\"false\"><pre><code class=\"language-probe-throw\">boom</code></pre><div class=\"embed-actions\"><div class=\"embed-action edit-block-button\" aria-label=\"Edit this block\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-code-2\"><path d=\"m18 16 4-4-4-4\"></path><path d=\"m6 8-4 4 4 4\"></path><path d=\"m14.5 4-5 16\"></path></svg></div></div></div>",
+    "atLine": 15,
+    "button": {
+     "cls": "embed-action edit-block-button",
+     "aria": "Edit this block",
+     "rect": {
+      "x": 1184,
+      "y": 599.1,
+      "w": 28,
+      "h": 24
+     },
+     "opacity": "1",
+     "display": "flex"
+    },
+    "links": []
+   },
+   "liveStyle": {
+    "tag": "PRE",
+    "cls": "",
+    "color": "rgb(218, 218, 218)",
+    "font": "monospace"
+   },
+   "reading": [
+    {
+     "cls": "el-pre",
+     "text": "Target\nExample\nalpha\nbeta",
+     "html": "<div class=\"el-pre\"><div class=\"block-language-probe-list\"><ul>\n<li dir=\"auto\"><a class=\"internal-link\" href=\"Target\" data-href=\"Target\" target=\"_blank\" rel=\"noopener nofollow\">Target</a></li>\n<li dir=\"auto\"><a href=\"https://example.com/\" class=\"external-link\" rel=\"noopener nofollow\" aria-label=\"https://example.com/\" data-tooltip-position=\"top\" target=\"_blank\">Example</a></li>\n<li dir=\"auto\">alpha</li>\n<li dir=\"auto\">beta</li>\n</ul></div></div>"
+    },
+    {
+     "cls": "el-pre",
+     "text": "Target\nExample\ngamma",
+     "html": "<div class=\"el-pre\"><div class=\"block-language-probe-dom\"><ul class=\"probe-dom\"><li><a class=\"internal-link\" data-href=\"Target\" href=\"Target\">Target</a></li><li><a class=\"external-link\" target=\"_blank\" rel=\"noopener\" href=\"https://example.com/\">Example</a></li><li>gamma</li></ul></div></div>"
+    },
+    {
+     "cls": "el-pre",
+     "text": "",
+     "html": "<div class=\"el-pre\"><div class=\"block-language-probe-throw\"></div></div>"
+    },
+    {
+     "cls": "el-pre",
+     "text": "A\nB",
+     "html": "<div class=\"el-pre\"><div class=\"mermaid node-insert-event\"><svg xmlns=\"http://www.w3.org/2000/svg\" class=\"pele pele-flowchart\" viewBox=\"0 0 160 64\" width=\"160\" height=\"64\" style=\"max-width:100%;height:auto;--_bg:var(--pele-bg,#fff);--_fg:var(--pele-fg,#1f1f1f);--_m:var(--pele-muted,#6e6e6e);--_l:var(--pele-line,#1f1f1f);--_s:var(--pele-surface,#f3f3f3);--_a:var(--pele-surface-alt,#e6e6e6);--_b:var(--pele-border,#8a8a8a);--_c:var(--pele-accent,#5b7bd5);color:var(--_fg);--_r:var(--pele-radius,4px);--_fm:var(--pele-font-mono,&quot;??&quot;, &quot;??&quot;, ui-monospace, SFMono-Regular, &quot;Cascadia Mono&quot;, &quot;Roboto Mono&quot;, &quot;DejaVu Sans Mono&quot;, &quot;Liberation Mono&quot;,"
+    }
+   ],
+   "errors": [
+    "probe failure",
+    "probe failure",
+    "notice: Encountered an error while rendering code block.",
+    "probe failure",
+    "notice: Encountered an error while rendering code block.",
+    "probe failure",
+    "notice: Encountered an error while rendering code block.",
+    "probe failure",
+    "notice: Encountered an error while rendering code block."
+   ]
+  },
+  "s07": {
+   "ok": true,
+   "lines": [
+    "cm-line cm-active | Intro.",
+    "cm-line | ",
+    "cm-line HyperMD-list-line HyperMD-list-line-1 | - item",
+    "cm-line | ",
+    "cm-line HyperMD-codeblock HyperMD-codeblock-begin HyperMD-codeblock-begin-bg HyperMD-codeblock-bg HyperMD-list-line HyperMD-list-line-1 HyperMD-list-line-nobullet |   ",
+    "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-list | \nTarget\nExample\nin-list\n",
+    "cm-line | ",
+    "cm-line HyperMD-list-line HyperMD-list-line-1 | - item two",
+    "cm-line | ",
+    "cm-line HyperMD-codeblock HyperMD-codeblock-begin HyperMD-codeblock-begin-bg HyperMD-codeblock-bg HyperMD-list-line HyperMD-list-line-1 HyperMD-list-line-nobullet |   ",
+    "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-mermaid | AB",
+    "cm-line | ",
+    "cm-line | Middle.",
+    "cm-line | ",
+    "cm-line HyperMD-quote HyperMD-quote-1 | > quoted",
+    "cm-line HyperMD-quote HyperMD-quote-1 | > ```probe-list",
+    "cm-line HyperMD-quote HyperMD-quote-1 | > in-quote",
+    "cm-line HyperMD-quote HyperMD-quote-1 | > ```",
+    "cm-line | ",
+    "cm-line | Middle two.",
+    "cm-line | ",
+    "cm-embed-block cm-callout | A callout\n\nTarget\nExample\nin-callout\n\n",
+    "cm-line | ",
+    "cm-line | Middle three.",
+    "cm-line | ",
+    "cm-line HyperMD-quote HyperMD-quote-1 | > ```mermaid",
+    "cm-line HyperMD-quote HyperMD-quote-1 | > flowchart LR",
+    "cm-line HyperMD-quote HyperMD-quote-1 | >     A --> B",
+    "cm-gap | "
+   ],
+   "widgets": [
+    {
+     "cls": "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-list",
+     "atLine": 4,
+     "text": "Target\nExample\nin-list",
+     "button": true
+    },
+    {
+     "cls": "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-mermaid",
+     "atLine": 10,
+     "text": "A\nB",
+     "button": true
+    },
+    {
+     "cls": "cm-embed-block cm-callout",
+     "atLine": 24,
+     "text": "A callout\nTarget\nExample\nin-callout",
+     "button": true
+    }
+   ],
+   "calls": [
+    "probe-list:\"  in-list\"",
+    "probe-list:\"in-callout\""
+   ],
+   "caretInCallout": {
+    "lines": [
+     "cm-line | Intro.",
+     "cm-line | ",
+     "cm-line HyperMD-list-line HyperMD-list-line-1 | - item",
+     "cm-line | ",
+     "cm-line HyperMD-codeblock HyperMD-codeblock-begin HyperMD-codeblock-begin-bg HyperMD-codeblock-bg HyperMD-list-line HyperMD-list-line-1 HyperMD-list-line-nobullet |   ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-list | \nTarget\nExample\nin-list\n",
+     "cm-line | ",
+     "cm-line HyperMD-list-line HyperMD-list-line-1 | - item two",
+     "cm-line | ",
+     "cm-line HyperMD-codeblock HyperMD-codeblock-begin HyperMD-codeblock-begin-bg HyperMD-codeblock-bg HyperMD-list-line HyperMD-list-line-1 HyperMD-list-line-nobullet |   ",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-mermaid | AB",
+     "cm-line | ",
+     "cm-line | Middle.",
+     "cm-line | ",
+     "cm-line HyperMD-quote HyperMD-quote-1 | > quoted",
+     "cm-line HyperMD-quote HyperMD-quote-1 | > ```probe-list",
+     "cm-line HyperMD-quote HyperMD-quote-1 | > in-quote",
+     "cm-line HyperMD-quote HyperMD-quote-1 | > ```",
+     "cm-line | ",
+     "cm-line | Middle two.",
+     "cm-line | ",
+     "cm-line HyperMD-callout HyperMD-quote HyperMD-quote-1 | > [!note] A callout",
+     "cm-line HyperMD-quote HyperMD-quote-1 | > ```probe-list",
+     "cm-line cm-active HyperMD-quote HyperMD-quote-1 | > in-callout",
+     "cm-line HyperMD-quote HyperMD-quote-1 | > ```",
+     "cm-line | ",
+     "cm-line | Middle three.",
+     "cm-line | ",
+     "cm-line HyperMD-quote HyperMD-quote-1 | > ```mermaid",
+     "cm-line HyperMD-quote HyperMD-quote-1 | > flowchart LR",
+     "cm-line HyperMD-quote HyperMD-quote-1 | >     A --> B",
+     "cm-gap | "
+    ],
+    "widgets": [
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-probe-list | Target\nExample\nin-list",
+     "cm-preview-code-block cm-embed-block markdown-rendered cm-lang-mermaid | A\nB"
+    ]
+   },
+   "reading": [
+    {
+     "cls": "block-language-probe-list",
+     "in": " / has-list-bullet",
+     "text": "Target\nExample\nin-list"
+    },
+    {
+     "cls": "mermaid node-insert-event",
+     "in": " / has-list-bullet",
+     "text": "A\nB"
+    },
+    {
+     "cls": "block-language-probe-list",
+     "in": " / el-blockquote",
+     "text": "Target\nExample\nin-quote"
+    },
+    {
+     "cls": "block-language-probe-list",
+     "in": "callout-content / callout",
+     "text": "Target\nExample\nin-callout"
+    },
+    {
+     "cls": "mermaid node-insert-event",
+     "in": " / el-blockquote",
+     "text": "A\nB"
+    }
+   ]
+  },
+  "s08": {
+   "ok": true,
+   "Top.md": {
+    "source": true,
+    "widgets": 0,
+    "lines": [
+     "cm-line cm-active | Intro line.",
+     "cm-line | ",
+     "cm-line HyperMD-codeblock HyperMD-codeblock-begin HyperMD-codeblock-begin-bg HyperMD-codeblock-bg | ```probe-list",
+     "cm-line HyperMD-codeblock HyperMD-codeblock-bg | alpha",
+     "cm-line HyperMD-codeblock HyperMD-codeblock-bg | beta",
+     "cm-line HyperMD-codeblock HyperMD-codeblock-bg HyperMD-codeblock-end HyperMD-codeblock-end-bg | ```",
+     "cm-line | ",
+     "cm-line | Between one.",
+     "cm-line | ",
+     "cm-line HyperMD-codeblock HyperMD-codeblock-begin HyperMD-codeblock-begin-bg HyperMD-codeblock-bg | ```probe-dom",
+     "cm-line HyperMD-codeblock HyperMD-codeblock-bg | gamma",
+     "cm-line HyperMD-codeblock HyperMD-codeblock-bg HyperMD-codeblock-end HyperMD-codeblock-end-bg | ```"
+    ]
+   },
+   "Nested.md": {
+    "source": true,
+    "widgets": 0,
+    "lines": [
+     "cm-line cm-active | Intro.",
+     "cm-line | ",
+     "cm-line HyperMD-list-line HyperMD-list-line-1 | - item",
+     "cm-line | ",
+     "cm-line HyperMD-codeblock HyperMD-codeblock-begin HyperMD-codeblock-begin-bg HyperMD-codeblock-bg HyperMD-list-line HyperMD-list-line-1 HyperMD-list-line-nobullet |   ```probe-list",
+     "cm-line HyperMD-codeblock HyperMD-codeblock-bg HyperMD-list-line HyperMD-list-line-nobullet |   in-list",
+     "cm-line HyperMD-codeblock HyperMD-codeblock-bg HyperMD-codeblock-end HyperMD-codeblock-end-bg HyperMD-list-line HyperMD-list-line-nobullet |   ```",
+     "cm-line | ",
+     "cm-line HyperMD-list-line HyperMD-list-line-1 | - item two",
+     "cm-line | ",
+     "cm-line HyperMD-codeblock HyperMD-codeblock-begin HyperMD-codeblock-begin-bg HyperMD-codeblock-bg HyperMD-list-line HyperMD-list-line-1 HyperMD-list-line-nobullet |   ```mermaid",
+     "cm-line HyperMD-codeblock HyperMD-codeblock-bg HyperMD-list-line HyperMD-list-line-nobullet |   flowchart LR"
+    ]
+   },
+   "calls": []
+  }
+ },
+ "enable": {
+  "trustModal": "Do you trust the author of this vault?You're opening this vault for the first time, and it comes with some plugins.If you obtained this vault from someone else, please note that plugins of unknown origin might pose security risks.If you do not fully trust the author of this vault, we recommend stayi",
+  "clicked": "Trust author and enable plugins",
+  "loaded": [
+   "scoria-probe"
+  ]
+ }
+}

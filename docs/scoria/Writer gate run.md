@@ -47,12 +47,12 @@ and cannot settle anything.
 ## How a day runs
 
 ```
-just gate-check        # the harness, then what moved in both vaults
+jig gate-check         # the harness, then what moved in both vaults
 #   ... the day's mixed use, both apps, same folder ...
-just gate-baseline     # today's snapshot, so tomorrow's diff is one day wide
+jig gate-baseline      # today's snapshot, so tomorrow's diff is one day wide
 ```
 
-`tools/writer-gate/gate.sh` is the whole of it; `just gate-status` says what has been
+`tools/writer-gate/gate.sh` is the whole of it; `jig gate-status` says what has been
 snapshotted and whether the vault is still registered. Snapshots and hash manifests live in
 `$SCORIA_GATE_DIR` and are deliberately copies rather than hashes alone: a hash
 says a file moved, and the next question is always *which bytes*. `gate.sh check --from-first`

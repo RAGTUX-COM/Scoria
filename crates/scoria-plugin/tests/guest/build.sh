@@ -6,7 +6,7 @@
 # rebuilt: it is the guest as releases 0.8.1 and 0.8.2 had it, kept to show
 # that a component built for their world still loads. Needs cargo with
 # the wasm32-unknown-unknown target, lld and wasm-tools on the path; on NixOS,
-# inside the repo's nix-shell: `nix-shell -p lld wasm-tools --run 'just plugin-guest'`.
+# inside the repo's nix-shell: `nix-shell -p lld wasm-tools --run 'jig plugin-guest'`.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 target="${PLUGIN_GUEST_TARGET_DIR:-$here/target}"

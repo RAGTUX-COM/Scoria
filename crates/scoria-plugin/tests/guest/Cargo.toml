@@ -1,6 +1,6 @@
 # The guest the host's tests load, built into ../guest.wasm and its three
 # variants by ./build.sh
-# (`just plugin-guest`). Outside the workspace: it compiles for wasm32 only.
+# (`jig plugin-guest`). Outside the workspace: it compiles for wasm32 only.
 [workspace]
 
 [package]

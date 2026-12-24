@@ -690,6 +690,24 @@ mod tests {
     }
 
     #[test]
+    fn an_empty_angle_destination_in_a_property_is_the_note_itself() {
+        // 1.15.1: `v: "[x](<>)"` is listed with the link `""`, which counts
+        // once in the note's own `resolvedLinks` and makes it its own backlink.
+        let c = MetadataCache::new(
+            LinkResolver::new(["Self.md"]),
+            [("Self.md", index_markdown("---\nv: \"[x](<>)\"\n---\n"))],
+        );
+        assert_eq!(
+            c.resolved_links("Self.md").unwrap().get("Self.md"),
+            Some(&1)
+        );
+        assert!(c.unresolved_links("Self.md").is_none());
+        let back = c.backlinks("Self.md");
+        assert_eq!(back.len(), 1);
+        assert_eq!(back[0].key, Some("v"));
+    }
+
+    #[test]
     fn property_occurrences_come_before_body_ones() {
         let c = MetadataCache::new(
             LinkResolver::new(["Source.md", "Target.md"]),

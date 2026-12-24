@@ -146,9 +146,7 @@ const PORT = [
 	'apacheconf',
 	'systemd',
 	// The long tail: the rest of the names the Obsidian probe saw
-	// highlighted. Left out: `soy`, which stands on `markup-templating`, and
-	// `xquery`, whose `after-tokenize` hook rewrites the tokens — neither
-	// hook is ported.
+	// highlighted.
 	'abap',
 	'actionscript',
 	'ada',
@@ -234,6 +232,26 @@ const PORT = [
 	'wiki',
 	'xojo',
 	'yang',
+	// `xquery`, whose `after-tokenize` hook (JSX's walk, three ways
+	// different) is ported by hand in `hooks.rs`.
+	'xquery',
+	// The languages that stand on `markup-templating`: a template's islands
+	// are swapped for placeholders, the rest is tokenized as markup, and the
+	// islands go back in as tokens of the language. The patterns each hook
+	// swaps out are read off the hooks themselves below and written to
+	// `templating.rs`; `hooks.rs` runs them.
+	'django',
+	'ejs',
+	'erb',
+	'etlua',
+	'ftl',
+	'handlebars',
+	'latte',
+	'liquid',
+	'smarty',
+	'soy',
+	'tt2',
+	'twig',
 ];
 
 const modName = (id) => id.replace(/-/g, '_');
@@ -439,9 +457,24 @@ function canonical(obj) {
 	return obj;
 }
 
+// Set while a grammar that is a deep copy of another is claimed (XQuery's
+// `extend('markup')`, Latte's markup): see `sameGrammar` below. Only the
+// languages ported since the copies were noticed share, so every file
+// written before stays byte for byte as it was.
+let sharing = false;
+const SHARING = new Set(['xquery', 'django', 'ejs', 'erb', 'etlua', 'ftl', 'handlebars', 'latte', 'liquid', 'smarty', 'soy', 'tt2', 'twig']);
+
 function claim(obj, mod, name) {
 	obj = canonical(obj);
 	if (owner.has(obj)) return;
+	if (sharing) {
+		for (const [g, o] of owner) {
+			if (sameGrammar(obj, g)) {
+				owner.set(obj, o);
+				return;
+			}
+		}
+	}
 	const file = files.get(mod);
 	let unique = name;
 	for (let n = 2; file.names.has(unique); n++) unique = name + '_' + n;
@@ -476,7 +509,80 @@ for (const id of PORT) {
 	owner.set(grammar, { mod, name });
 }
 for (const id of PORT) {
+	sharing = SHARING.has(id);
 	visit(Prism.languages[id], modName(id), constName(id));
+	sharing = false;
+}
+
+// ---- the markup-templating hooks ------------------------------------------
+
+// Every `before-tokenize` hook that calls `buildPlaceholders` is keyed on
+// `env.language`, the name the block was asked for, not the grammar: `jinja2`
+// has a hook of its own, while `eta`, `hbs` and `mustache` name a templating
+// grammar and have none. So each name `Prism.languages` holds is run through
+// the hooks once with a `code` that records the pattern `replace` is called
+// with, and a name counts when the hook left a `tokenStack` behind. The
+// grammar the hook switched to is kept too: markup for all but `latte`, which
+// tokenizes the rest with a markup of its own.
+class RecordingCode extends String {
+	replace(pattern, fn) {
+		this.pattern = pattern;
+		return String.prototype.replace.call(String(this), pattern, fn);
+	}
+}
+const templating = [];
+for (const name of Object.keys(Prism.languages).sort()) {
+	const grammar = Prism.languages[name];
+	if (!grammar || typeof grammar !== 'object') continue;
+	// PHP's hook only runs on code holding a `<?`.
+	const code = new RecordingCode('<?');
+	const env = { code, grammar, language: name };
+	Prism.hooks.run('before-tokenize', env);
+	if (!env.tokenStack) continue;
+	if (!code.pattern) throw new Error(name + ' built placeholders without a pattern');
+	if (!PORT.includes(name) && !PORT.some((id) => Prism.languages[id] === grammar)) {
+		throw new Error(name + ' has a templating hook but its grammar is not ported');
+	}
+	templating.push({ name, pattern: code.pattern, markup: env.grammar, grammar });
+}
+// XQuery's grammar and Latte's markup are `extend('markup')`, a deep copy;
+// what they keep of markup unchanged — CSS and JavaScript under `<style>`
+// and `<script>`, the attribute values — is a copy of the same objects, so
+// a copy that matches an owned grammar entry for entry (the same RegExp
+// objects, flags and aliases) is written as a reference to it rather than
+// once more.
+function sameGrammar(a, b, seen = new Map()) {
+	a = canonical(a);
+	b = canonical(b);
+	if (a === b) return true;
+	if (seen.get(a) === b) return true;
+	seen.set(a, b);
+	const ea = entriesOf(a);
+	const eb = entriesOf(b);
+	if (ea.length !== eb.length || !!a.rest !== !!b.rest) return false;
+	if (a.rest && !sameGrammar(a.rest, b.rest, seen)) return false;
+	return ea.every(([k, v], i) => {
+		if (eb[i][0] !== k) return false;
+		const pa = patternsOf(v);
+		const pb = patternsOf(eb[i][1]);
+		return pa.length === pb.length && pa.every((x, j) => samePattern(x, pb[j], seen));
+	});
+}
+function samePattern(x, y, seen) {
+	if (x instanceof RegExp || y instanceof RegExp) return x === y;
+	if (x.pattern !== y.pattern || !!x.lookbehind !== !!y.lookbehind || !!x.greedy !== !!y.greedy) {
+		return false;
+	}
+	if (String([].concat(x.alias || [])) !== String([].concat(y.alias || []))) return false;
+	if (!x.inside || !y.inside) return !x.inside && !y.inside;
+	return sameGrammar(x.inside, y.inside, seen);
+}
+for (const t of templating) {
+	if (t.markup !== Prism.languages.markup) {
+		sharing = true;
+		claim(t.markup, owner.get(t.grammar).mod, constName(t.name) + '_MARKUP');
+		sharing = false;
+	}
 }
 
 function ref(obj, fromMod) {
@@ -641,7 +747,49 @@ for (const id of Object.keys(HAND_PORTED)) {
 	table.push([id, aliasesOf(id), HAND_PORTED[id]]);
 }
 table.sort((a, b) => (a[0] < b[0] ? -1 : 1));
-const mods = [...new Set(['clike', 'data', 'scripting', 'web'].concat([...files.keys()]))].sort();
+const mods = [
+	...new Set(['clike', 'data', 'scripting', 'templating', 'web'].concat([...files.keys()])),
+].sort();
+
+fs.writeFileSync(
+	path.join(outDir, 'templating.rs'),
+	`//! What each \`markup-templating\` hook swaps out, read off Prism ${PRISM_VERSION}'s
+//! own hooks by \`tools/prism-port/port.js\`; re-run it rather than editing
+//! this file. \`crate::hooks\` runs them.
+
+use crate::grammar::Grammar;
+
+/// One name's \`before-tokenize\` hook: the islands \`pattern\` matches are
+/// swapped for placeholders named after \`language\`, the code is tokenized
+/// as \`markup\`, and each island goes back in as a \`language\` token holding
+/// it tokenized as \`grammar\`. Keyed on the name a block asks for, as Prism
+/// keys the hooks: \`jinja2\` has one of its own, \`hbs\` and \`eta\` none.
+pub struct Placeholders {
+    pub language: &'static str,
+    /// The island token's alias, \`language-\` and the name.
+    pub alias: &'static [&'static str],
+    pub pattern: &'static [&'static str],
+    pub markup: &'static Grammar,
+    pub grammar: &'static Grammar,
+}
+
+/// Every name with a \`markup-templating\` hook, sorted.
+pub static PLACEHOLDERS: &[Placeholders] = &[
+${templating
+	.map(
+		(t) =>
+			'    Placeholders {\n' +
+			'        language: ' + JSON.stringify(t.name) + ',\n' +
+			'        alias: &[' + JSON.stringify('language-' + t.name) + '],\n' +
+			'        pattern: &[' + pieces(translate(t.pattern)).map(raw).join(', ') + '],\n' +
+			'        markup: ' + ref(t.markup, 'templating') + ',\n' +
+			'        grammar: ' + ref(t.grammar, 'templating') + ',\n' +
+			'    },'
+	)
+	.join('\n')}
+];
+`
+);
 fs.writeFileSync(
 	path.join(outDir, 'mod.rs'),
 	`//! The ported Prism grammars, and the names a fence's info string may use.

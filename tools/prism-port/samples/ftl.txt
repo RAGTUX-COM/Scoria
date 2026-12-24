@@ -1,0 +1,22 @@
+<#-- A FreeMarker comment -->
+<#import "/libs/common.ftl" as com>
+<#assign seq = ["one", "two", 3] user = "Big Joe">
+<html>
+<head><title>${title!"Untitled"}</title></head>
+<body>
+  <h1>Welcome ${user?upper_case}!</h1>
+  <#if user == "Big Joe" && seq?size gt 2>
+    <p class="note">Our beloved leader, ${seq[0]} and ${"nested ${user}"}</p>
+  <#elseif (x > 1)>
+    <p>${x * 2.5}</p>
+  <#else>
+    <p>Nobody</p>
+  </#if>
+  <ul>
+  <#list seq as item>
+    <li id="i${item?index}">${item}</li>
+  </#list>
+  </ul>
+  <@com.page title="Test" items=[1, 2, 3] />
+</body>
+</html>

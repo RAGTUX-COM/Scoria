@@ -461,7 +461,7 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Bases: the rest of the view | done: the cards, list and kanban layouts, the toolbar's six panels, editing through the table, the five `bases:*` commands beyond `new-file`, and an embedded `![[x.base]]`, see [[#Bases: the rest of the view, 2026-10-25]]; the toolbar and panels rebuilt to the 2026-11-01 record, see [[#The Bases toolbar and its panels, 2026-11-01]]; the embed as the live view and the leaf's chrome, see [[#The embedded base and the base leaf's chrome, 2026-11-01]]; the header, summaries, cells and keyboard, see [[#The column header, summaries, cells and the table keyboard, 2026-11-01]]; the kanban's drags and menus, see [[#The kanban board, 2026-11-02]] |
 | PDF | done: a `.pdf` opens in a viewer with Obsidian's toolbar, sidebar and find bar, `![[x.pdf]]` embeds and canvas file cards draw the same viewer, see [[#PDF view, 2026-10-26]]; text selection and its copies, `#selection=` links, two-page spreads, Adapt to theme and the password prompt landed 2026-11-15, see [[#PDF selection, spreads, themes and passwords, 2026-11-15]] |
 | Math | done: `$x$` and `$$x$$` typeset on a KaTeX-compatible engine and painted natively in reading view, Live Preview and the math block widget, see [[#Math, 2026-10-26]]; MathJax-only syntax shows as source in red |
-| The themes subset, URI and CLI | the URI landed 2026-11-02 (see [[#Four small entries and a URI, 2026-11-02]]); the theme registry, the CSS loader, the Appearance tab's pickers and syntax highlighting all landed 2026-11-02, and the Bases, canvas, graph and PDF chrome was repointed to its own tokens 2026-11-04, see [[#The theme registry, 2026-11-02]], [[#The plugin chrome repointed, 2026-11-04]], [[#The Appearance tab's pickers, 2026-11-02]], [[#Syntax highlighting, 2026-11-02]] and [[Theming#Progress]] — the subset is done, and highlighting was widened to 85 languages on 2026-11-04 and to 171 on 2026-12-24, see [[#Syntax highlighting breadth, 2026-11-04]] and [[#Syntax highlighting's long tail, 2026-12-24]]; the command line and the desktop entry landed 2026-11-02, see [[#The command line, 2026-11-02]]; the rest of the Appearance tab — the three font pages, "Quick font size adjustment" and "Custom app icon" — landed 2026-11-04, see [[#The font pages, quick font size and the app icon, 2026-11-04]] |
+| The themes subset, URI and CLI | the URI landed 2026-11-02 (see [[#Four small entries and a URI, 2026-11-02]]); the theme registry, the CSS loader, the Appearance tab's pickers and syntax highlighting all landed 2026-11-02, and the Bases, canvas, graph and PDF chrome was repointed to its own tokens 2026-11-04, see [[#The theme registry, 2026-11-02]], [[#The plugin chrome repointed, 2026-11-04]], [[#The Appearance tab's pickers, 2026-11-02]], [[#Syntax highlighting, 2026-11-02]] and [[Theming#Progress]] — the subset is done, and highlighting was widened to 85 languages on 2026-11-04, to 171 on 2026-12-24 and to 184 with the templating hooks the same day, see [[#Syntax highlighting breadth, 2026-11-04]], [[#Syntax highlighting's long tail, 2026-12-24]] and [[#The templating hooks and the flair names, 2026-12-24]]; the command line and the desktop entry landed 2026-11-02, see [[#The command line, 2026-11-02]]; the rest of the Appearance tab — the three font pages, "Quick font size adjustment" and "Custom app icon" — landed 2026-11-04, see [[#The font pages, quick font size and the app icon, 2026-11-04]] |
 | Page preview | probed 2026-11-11 on macOS, see [[Specification#Observed page preview, Obsidian 1.15.0]] and [[#Page preview, the probe, 2026-11-11]]; step 1 landed the same day — the popover over links in the reading view and both editing modes, see [[#Page preview, step 1, 2026-11-11]]; step 2 the same day — the tab header and the Files, Bookmarks, Backlinks, Outgoing links and Outline rows, see [[#Page preview, step 2, 2026-11-11]]; step 3 the same day — nested popovers and the click that makes one an editor, see [[#Page preview, step 3, 2026-11-11]]; step 4 the same day — the Bases and Graph sources, the second-link timing and "Click to create", from a second probe pass, see [[#Page preview, step 4, 2026-11-11]] — done; the "Properties view" source followed with the editable File properties pane, see [[#The File properties pane, 2026-11-16]] |
 | The File properties pane | done 2026-11-16: edited through Live Preview's property editor, closable from its tab's menu and with Mod+W, Add alias from Source mode lands in it, its links preview, see [[#The File properties pane, 2026-11-16]] and [[Specification#Observed File properties pane, Obsidian 1.15.1 (installer build 1.13.7)]] |
 | Mermaid diagrams | done 2026-11-15: laid out by limu (a Rust port of Pele, the renderer Obsidian bundles) and painted natively in the reading view, Live Preview, embeds, hover previews and Export to PDF, see [[#Mermaid diagrams, 2026-11-15]] and [[Specification#Observed Mermaid diagrams, Obsidian 1.15.1]] |
@@ -569,14 +569,117 @@ its subpath is replaced, which is the file rename's in-place edit narrowed to th
 comments, quoting, flow lists, key order, CRLF and a byte order mark stay as written: a
 deliberate difference, the one the properties writer already makes.
 
-One gap is left: Scoria's index lists only wikilinks in properties, so a note whose only link
-to the heading is a Markdown link in a property is not among the backlinks the planner walks.
-Widening the index to Obsidian's `frontmatterLinks` (Markdown links in, embeds and links inside
-longer text out) changes the backlinks pane and the graph too, and is its own change.
+One gap was left: Scoria's index listed only wikilinks in properties, so a note whose only link
+to the heading was a Markdown link in a property was not among the backlinks the planner walks.
+Closed the same day, [[#Markdown links in properties, 2026-12-24]].
 
 Checked by five tests in `scoria-cache` over the probe's own notes: the linker's bytes for
 `New`, the space rule for `Two#Words`, the own note's block with comments, single quotes and a
 flow list, the note linked only from a property, and the CRLF and byte-order-mark copies.
+
+### The index's long readers, 2026-12-24
+
+The follow-up to [[#The index's locks, 2026-12-24]]: the long readers of the index made short,
+stoppable, and taken off the locks. Measured with
+`SCORIA_BENCH_VAULT=<dir> cargo test -p scoria --release long_readers -- --ignored --nocapture`
+(`workspace/long_readers.rs`) on the 20k-note vault `scoria-bench generate` writes, a release
+build on the 128-core machine. The machine was not idle (load average 20 to 40 from other
+sessions), so the numbers are a few milliseconds noisy. Each is the median of three to five
+runs, on three notes: the first, the middle and the last in path order.
+
+**Where the 2 s went.** Timed in halves, one note's `mention_sections` was 42 ms for the
+incoming mentions (the note's own names over every other note) and 0.4 to 1.75 s for the
+outgoing ones (every note's names over this note's text: 3.5 KB took 1.75 s, 0.9 KB took
+0.43 s). The outgoing search is one regex,
+`(?i)(?:^|[^\p{L}\p{N}_])(name|name|...)(?:[^\p{L}\p{N}_]|$)`, over the vault's 28,134 names
+and aliases, run line by line. At about 0.5 ms per byte, its cost follows the length of the
+note. That fits the regex engine leaving its DFA for an alternation that size and stepping each
+byte through all of the names. Building the regex took 450 ms more, once, the first time a note
+was opened after the vault loaded. None of this was re-tokenising, case folding per alias,
+allocation or lock waits.
+
+**The trie.** `mentions::Finder` is now a trie of the names, folded, walked from each place a
+name may start. It finds what the regex found, its rules included: a name starts at the line's
+start or after a character outside `\p{L}\p{N}_`, the best-ranked name at the leftmost such
+place wins, a name must be followed by such a character or the line's end, the next search
+starts one character into the match, and links, code spans and fences are skipped as before.
+The rank is the regex's own order, longest escaped name first. The two parts that are easy to
+get wrong by hand come from `regex-syntax`, the parser `regex` uses, which was in `Cargo.lock`
+already: the simple case folds of each name's characters, and `[^\p{L}\p{N}_]` read under the
+case-insensitive flag (with the flag, U+0345 is a word character, because it folds with `ι`). A
+text's character is keyed by the least member of its fold class; two tests check that the
+classes partition Unicode and that ASCII's key is its upper case. The regex stays in the
+tests as the reference. `the_trie_finds_what_the_regex_found_on_the_corpus_and_demo_vaults`
+runs both over every note of `tests/corpus/vault` and the demo vault, with every name at once
+and with each note's own names (every 20th note in the corpus). 22,358 and 498 mentions agreed.
+`the_trie_finds_what_the_regex_found_on_random_text` runs 3,000 random cases from an alphabet
+built to make the two part: the Kelvin sign, the long s, `ẞ`, U+0345, link and code syntax,
+fences, CRLF. Two mutations were tried: the text side ignoring non-ASCII folds failed both
+tests, and ranking by unescaped length failed the random one.
+
+| One note's unlinked mentions | Before | After |
+| --- | --- | --- |
+| `mention_sections`, 128 threads | 391 to 1,767 ms | 4.8 to 7.0 ms |
+| the same with more context | 374 to 1,930 ms | 4.4 to 7.4 ms |
+| on 8 threads | — | 18.8 to 22.9 ms |
+| on 1 thread | — | 143 to 175 ms |
+| of which outgoing | 428 to 1,751 ms | 0.08 to 0.30 ms |
+| the vault-wide finder, built once | 451 to 469 ms | 99 to 117 ms |
+
+`linked_mentions` with more context, the Backlinks pane's other half, takes 0.1 ms and runs on
+the window. It was never one of the long ones.
+
+**Stopping.** A scan is given a `superseded::Ticket` from its owner's `Generation` and looks
+at it before each file. A newer scan, `Generation::stop` (closing the open note) or the owner
+being dropped (a Search pane closed) supersedes it, and it returns `None`.
+`compute_mentions` (opening a note, a change, "Show more context") and the Search pane's
+`run` take tickets. `request_linked_mentions`, for a linked Backlinks view whose note is not
+the open one, runs once per file and is never superseded. Measured from the moment of the stop
+to the scan returning: `mention_sections` on one thread, stopped 20 ms in, returned 0.2 to
+0.3 ms later; `run_search` for `the` on one thread, stopped 50 ms in, returned 4 to 10 ms
+later; on 128 threads, stopped 10 ms in, 2 to 11 ms later.
+
+**No lock across a scan.** The texts are an `Arc` of their map now. `texts_snapshot` takes it
+under a short read; `index_mut` gives a writer the map through `Arc::make_mut`, which copies it
+first when a snapshot is out. `mention_sections` scans a snapshot and reads the cache only for
+the note's aliases. `run_search` asks the query what it reads besides the path and the text
+(`Search::reads`: tags, blocks, sections, tasks, properties). A query of the text alone runs
+over the snapshot without touching the cache. One that reads more copies just those parts out
+of the cache under a read, which is the only part a writer can wait for, and matches with no
+lock held. Its results equal the single locked pass it replaces:
+`a_search_off_the_snapshot_finds_what_the_locked_one_found` keeps that pass as the reference,
+and 21 queries, one or more for every kind of term, agree on the corpus and demo vaults.
+`a_change_is_taken_in_while_a_long_scan_is_inside_its_loop` parks the mentions, a search of
+words and a search of properties inside their loops through the ticket, and a change has to be
+taken in (`apply`, through `index_mut`) within 5 s while each is parked. With the texts held
+across the mentions, or the cache across the search's matching, it fails ("the change waited
+for ..."). `a_change_taken_in_between_two_readers_stops_neither`, the deterministic test from
+the lock fix, still passes.
+
+"Before the snapshot" is the build with the trie and the tickets, the search still holding
+the cache and the texts.
+
+| A change to one note taken in | Before the snapshot | After |
+| --- | --- | --- |
+| with nothing reading | 0.2 ms | 0.2 to 0.4 ms |
+| while searches for `the` and one note's mentions run back to back on 8 threads, 20 changes | median 39 to 43 ms, slowest 46 to 48 ms | median 3.3 to 3.7 ms, slowest 4.0 to 13.0 ms |
+
+What is left is the copy. A snapshot is out nearly all the time while scans run back to back,
+so the change copies the 20k-entry map, path keys included, inside its write locks. That is
+likely most of the 3 ms, though it was not timed apart. Keys as `Arc<str>`, or a persistent
+map, would cut it.
+
+The search's own time barely moved. Measured interleaved with the locked version, on 128
+threads: `the` 63 to 68 ms against 61 to 63 ms, `"graph search"` 7.7 to 9.6 ms against 9.0 to
+11.5 ms, `/vault \d+/` 17.7 to 18.1 ms against 19.0 to 19.6 ms. `tag:#rope`, which reads the
+tags and so takes the two passes, came out 97 to 108 ms against 87 to 91 ms. On 8 threads the
+two were within a few milliseconds on every query (`the` 59 against 57 ms, `tag:#rope` 602
+against 590 ms). A first version took every note's inputs out of the cache for every query,
+and it cost 8 to 25 ms more. `Search::reads` took that back. The 600 ms for a tag on 8 threads
+was there before and is still there: it is the next thing to look at in the search.
+
+The graph's build still holds all three locks while it runs. It is not one of the readers a
+user starts again and again, and was left alone.
 
 ### Window zoom with a popout open, 2026-12-12
 
@@ -615,7 +718,7 @@ the recorded size is what decides the popout's size, and a display scale other t
 
 ### Syntax highlighting's long tail, 2026-12-24
 
-[[UI parity backlog#Syntax highlighting covers 169 of the 171 names Obsidian highlights]],
+[[UI parity backlog#Syntax highlighting covers the 171 names Obsidian highlights, js-templates aside]],
 from 85 languages to 171, under 230 names with Prism's aliases. (The 2026-11-04 count of 122
 names was three short: the table it wrote held 125.)
 
@@ -2007,6 +2110,73 @@ steps against the `getFiles()` lists Obsidian printed),
 `settings::tests::the_file_suggester_lists_filters_and_writes_the_path` with two notes created
 after the vault opened.
 
+### The quick switcher's keys, footer, rows and bookmarks, 2026-12-24
+
+Parity gate D10, D11 and D12 were three halves of one modal: Obsidian's quick switcher lists
+bookmarks, opens a row in a new tab, to the right or in a window by its modifiers, names three of
+those keys in a footer, and draws its rows differently. What the gate run had not recorded was
+probed first (`tools/obsidian-probe/switcher-keys.mjs`, Obsidian 1.15.1 in a private headless
+sway, [[Specification#Observed the quick switcher's keys, rows and bookmarks, Obsidian 1.15.1]]):
+the footer's words, what Ctrl+Alt+Enter and Ctrl+Alt+Shift+Enter do, every combination of the
+three modifiers with Enter on four kinds of row, clicks with modifiers, the empty query's order,
+and what Enter does on a folder, a search and a URL bookmark. The data folder's `obsidian.json`
+was written with `"updateDisabled": true` before the first launch; the window title read 1.15.1
+at the start and the end of both sessions.
+
+All of it is in `switcher.rs`:
+
+- **Keys and clicks.** `Place` (here, a new tab, to the right, a new window) and a `Gesture`
+  (open the row, or create the query) for each Enter: Mod+Enter, Mod+Alt+Enter and
+  Mod+Alt+Shift+Enter open the row in a new tab, a new group to the right and a popout; Shift+Enter
+  and Mod+Shift+Enter create the query here or in a new tab; Alt and Alt+Shift are plain Enter,
+  bound so they never reach the field. A click takes Mod (new tab), Mod+Alt (to the right) and the
+  middle button (new tab); Shift and Alt change nothing, as Obsidian's did. `event_for` turns a row
+  and a gesture into the event; the bindings are spelled per platform (`ctrl-` or `cmd-`), since
+  `KeyBinding::new` panics on the menus' `secondary-`.
+- **The footer.** `ctrl ↵ to open in new tab`, `ctrl alt ↵ to open to the right`,
+  `shift ↵ to create`, 12 px, muted, the keys in weight 600. The macOS words were not seen; Scoria
+  writes `⌘ ↵`, `⌘ ⌥ ↵` and `⇧ ↵` there.
+- **Rows.** A file is its path as shown (`Folder/Beta`, `Board.canvas`): the name is matched first,
+  the whole path at a small penalty and lit where it matched, and the `.md` is no longer part of
+  what is matched, which also closes the difference
+  [[Specification#Observed a full path typed into the file pickers, Obsidian 1.15.0]] had left.
+  An alias is the alias over its note's path with the forward icon, a link target no file has
+  carries the file-plus icon, and a query nothing matches becomes the create row, `Enter to
+  create` on its right, where Scoria had a line of text. The list is a scrolled column rather
+  than a `uniform_list`, because a row with a note under it is taller.
+- **Bookmarks.** Every bookmark but a group or a graph is a row: its title, behind its group's,
+  over its path and subpath, query or address, with the bookmark, search or globe icon, ranked
+  with the files (a quarter point under a file of the same words) and never in the empty query's
+  list. They are rebuilt each time the switcher opens, since a bookmark edit changes no file.
+- **The empty query.** Obsidian lists `lastOpenFiles`, which takes a file when it is left. The
+  switcher took the active tab's history; it now takes the workspace's `lastOpenFiles` through
+  `recent_files`, which moves the active file down a place when it is first and drops it when it is
+  alone. Scoria's list takes a file when it opens, so that is Obsidian's order when the active file
+  was the one left just before the last and not otherwise; recording the file left instead would
+  change `workspace.json` and the Note composer's list too, and was left for its own change.
+- **Text.** The placeholder is `Find or create a note...` (three full stops, as the probe read it) and
+  the empty state `No recent files found. Type to search...`. The control socket's modal dump
+  gains `notes`, `empty` and `instructions`.
+
+`workspace.rs` changed where the events land: `open_switched` sends a row to `open_file`,
+`open_in_new_tab`, `open_to_right` (then to the subpath) or `open_path_in_new_window`; a create
+with a place goes through `new_note_file`, split out of `create_note_for`, and then the same
+call. Folder, search and URL bookmarks take the bookmarks pane's own calls.
+
+**Checked in the app**, a debug build on a copy of `docs/scoria-demo` with a `bookmarks.json`
+added (a block, a folder, a search, a group), in a private headless sway, driven over the control
+socket: `basalt` listed `Rocks/Basalt`, then the grouped bookmark `Trip/Basalt` over
+`Rocks/Basalt`, then two images with their folders; Enter, Alt+Enter, Ctrl+Enter,
+Ctrl+Alt+Enter and Ctrl+Alt+Shift+Enter put Basalt in the tab, the tab, a new tab after Home, a
+group to the right and a popout; Shift+Enter and Ctrl+Shift+Enter made `Check shift-enter.md` in
+the tab and `Check ctrl-shift-enter.md` in a new tab; `^vesicle` opened Glossary with the caret on
+the block's line; `Rocks` listed the folder bookmark first and Enter showed Files; `zzzq` and
+`Rocks/Basalt.md` listed only the create row; a click, Ctrl+click, Ctrl+Alt+click and Shift+click
+on `pumice` opened Pumice in the tab, a new tab, a group to the right and the tab, creating
+nothing; the empty query read "No recent files found. Type to search..." with only Home opened,
+and `Glossary, Rocks/Basalt, Home` after Home, Basalt, Glossary, Basalt, which is Obsidian's
+order. Not checked: macOS, a middle click, a URL bookmark (it would open a browser).
+
 ### The audio player's extras, 2026-11-16
 
 The manual's differences page listed what the 2026-11-15 player left out: Chromium's volume
@@ -2086,6 +2256,56 @@ top, where Chromium scrolls the checked row into view; an audio tab still sits i
 column; the slider does not stay open while it has the focus after the pointer leaves; real-time
 pacing of the speed on a real device was not listened to.
 
+### Markdown links in properties, 2026-12-24
+
+The heading rename above left one gap: the index listed only wikilinks in properties, so a note
+whose only link to a heading was `up: "[x](Target.md#Old)"` was not among the backlinks, and
+neither was it in the backlinks pane, the outgoing links, the graph or the counts. A probe first
+(`tools/obsidian-probe/frontmatter-markdown-links.mjs`, Obsidian 1.15.1 in a private headless
+sway with its own `--user-data-dir` and `XDG_RUNTIME_DIR`, see
+[[Specification#Observed Markdown links in properties, Obsidian 1.15.1 (installer build 1.13.7)]]):
+`frontmatterLinks` holds a value that is one Markdown link, start to end, with the body's `link`
+(angle brackets off, `%20` decoded, `.md` and the subpath kept) and its text as written for
+`displayText`; text around it, padding, an embed and a URL are not in it, and neither is a
+wikilink inside longer text or a wikilink embed. Every view that reads links shows them, and
+both renames rewrite them. What surprised: the value is taken apart by a looser pattern than an
+inline link — the text to the first `](`, the destination to the last `)`, an unquoted second
+word allowed — so `[a](Other.md) [b](Sub/Deep.md)` is one link to `Other.md)`, and
+`[[Other]] [x](Other.md)` one to `Other.md` with the text `[Other]] [x`. Forty-five narrower
+values pinned that down.
+
+The first run was on 1.16.2, not 1.15.1: on Linux `run-block.sh` wrote `updateDisabled` only on
+macOS, and the fresh data folder updated itself on first launch (its window title said so; the
+run was kept as `…-frontmatter-markdown-links-1.16.2.json`). Run again on 1.15.1 with
+`updateDisabled`, and a version step added at the end, every observation was the same but two
+values: `[x](<>)` is a link with the link `""`, the note itself, where 1.16.2 lists none; and
+`[x]()` as a whole value leaves the note with no cache at all on 1.15.1 (its body links,
+headings and tags with it), which `Shapes.md` hid by holding all forty-five at once, so the
+probe now also writes each value into a note of its own.
+
+`scoria-cache::value_link` is the one test now, for the index and through it for both renames:
+the one parser reads the value as a single wikilink (no embed) or a single inline link with a
+destination into the vault, the whole string; an empty destination counts only when written
+`<>`. That drops what the index used to add, a wikilink
+inside longer text or an embed in a property, which Obsidian never listed. It is not Obsidian's
+looser pattern: the values only that pattern takes (eleven of the forty-five, `two` among them)
+stay text, written down as a difference rather than a second tokenizer. A `[x]()` value is no
+link and the note is indexed as 1.16.2 does: copying 1.15.1, which drops the whole note's
+metadata and so every rewrite a rename owes it, would lose links. The heading rename's own
+`whole_value_links` went, since the index's list is now the same list. A file rename rebuilds a
+property's Markdown link with the body's `rebuild_markdown_link` — the `.md` added, `<…>` or
+`%20` kept as written, a title and subpath kept — and every rewrite, and the line a backlink
+shows, finds the value again only where it stands as a whole scalar: between two of the same
+quote, or alone on its line as a block scalar's. Before, a file rename would also have rewritten
+the same text inside a longer value.
+
+Checked by eight tests in `scoria-cache` over the probe's notes: `Probe.md`'s list key by key,
+the unquoted and folded values, the forty-five shapes and two more against 1.15.1's entries (the
+eleven differences spelled out), `[x](<>)` counted as the note's link to itself,
+`resolvedLinks` and the backlinks of a note linked only from a property,
+the heading rename on that note, and the three file renames' bytes in LF, CRLF and behind a byte
+order mark.
+
 ### Canvas settings, 2026-11-16
 
 The Canvas tab's rows were written to `canvas.json` for Obsidian and read by nothing. Each now
@@ -2158,6 +2378,70 @@ ratchet `only_the_toggles_scoria_reads_are_untagged` with the two snap rows,
 `every_slider_and_field_writes_its_own_key_and_nothing_else` and
 `a_slider_and_a_field_read_back_what_they_wrote` over the new slider and field, and
 `canvas::view::tests::resize_delta_is_the_moving_sides_displacement`.
+
+### The templating hooks and the flair names, 2026-12-24
+
+[[UI parity backlog#Syntax highlighting covers the 171 names Obsidian highlights, js-templates aside]],
+what [[#Syntax highlighting's long tail, 2026-12-24]] left: from 171 languages to 184, under 247
+names.
+
+**`markup-templating` is ported whole, not once per language.** PHP's hook was already in
+`hooks.rs`, written for PHP alone with its pattern copied out of `prism-php.js`. Twelve more
+languages stand on the same pair of hooks — django (and jinja2), ejs, erb, etlua, ftl,
+handlebars, latte, liquid, smarty, soy, tt2 and twig — and each one differs only in the pattern
+its `before-tokenize` swaps out. Those patterns are local variables inside Prism's closures,
+and FreeMarker's and Smarty's are built at load time, so `port.js` does not copy them. It reads
+them off the hooks: every name `Prism.languages` holds is run through `before-tokenize` once,
+with a `code` whose `replace` records the pattern it is called with. A name counts when the hook
+left a `tokenStack` behind. The patterns are written to `languages/templating.rs` along with
+the grammar each hook switches to. That grammar is markup everywhere except Latte, which has a
+markup of its own. `hooks.rs` runs them all through one function, the old PHP walk made
+generic. Three things are code rather than a pattern, so they are ported by hand: PHP's hook
+does nothing unless the code holds a `<?`, Liquid leaves `{% raw %}…{% endraw %}` alone, and
+Smarty and Soy leave `{literal}…{/literal}` alone.
+
+**The hooks are keyed on the name, not the grammar.** Prism's hooks check `env.language`, the
+word the block asked for. `jinja2` has a hook of its own, and its islands are `jinja2` tokens.
+`hbs`, `mustache` and `eta` name the handlebars and ejs grammars, but no hook is registered for
+them, so their whole block is tokenized in the template's grammar with no markup at all.
+Obsidian 1.15.1 renders all four that way. `hooks.rs` now dispatches on the lowercased name,
+and the Markdown walk names `md` beside `markdown`, as Prism's own hook does.
+
+**XQuery's walk is JSX's with three changes.** A `{` followed by another `{` (or preceded by a
+`plain-text` `{`) opens no expression, a `comment` is left alone, and text that is only
+whitespace goes back to bare text instead of a `plain-text` token.
+
+**Deep copies are shared.** XQuery is `extend('markup')` and Latte's markup is another copy, so
+written out naively each would carry a full copy of CSS and JavaScript, the way `xml` carries
+its own copy of markup (`xquery.rs` came out at 1095 lines). While these thirteen languages are
+claimed, `port.js` writes a reference instead of a copy whenever the copy matches an owned
+grammar entry for entry, down to the same RegExp objects. `xquery.rs` is 220 lines. The rule is
+kept to these languages, so every earlier file is still byte for byte what it was. The one
+exception is Pug, whose `:atpl` filter now refers to `twig::TWIG` instead of holding its own copy.
+
+**Checked.** There are sixteen new samples: one for each of the thirteen languages, and
+`jinja2`, `eta` and `hbs` to pin the name keying. The templating ones hold real template syntax
+inside HTML (filters, loops, comments, a `{% raw %}` and a `{literal}` block), and XQuery's holds
+element constructors with text, `{…}` and `{{`. Unit tests cover a placeholder the source
+already spells out and PHP with no `<?`. All 187 Prism samples match byte for byte. The same
+eighteen blocks rendered by Obsidian 1.15.1 (`results/2026-12-24-fence-names.json`, one per
+name plus PHP in HTML) match Scoria's HTML byte for byte too. The placeholder patterns compile
+in `every_pattern_compiles`. `js-templates` is still unported: it is not a placeholder swap but
+its own tokenizer over a template's interpolations, so it did not fall out of this work.
+
+**The flair names, probed.** `tools/obsidian-probe/fence-names.mjs` ran the same day on
+Obsidian 1.15.1, in a private headless sway with a data directory of its own and updates
+switched off. It renders the eighteen blocks above, and it also builds a word list from the
+highlighter's own table: every name and alias, minus the words the flair table already has and
+the words any earlier flair run tried. That left 94 words, among them all 84 the long tail had
+left unprobed. Each is fenced once as written and once in capitals, which tells a name that
+happens to equal the word apart from a word shown as written. All 188 fences came back as
+written, in their own case. None of the 94 has a name. That fits the earlier runs: the flair's
+names are CodeMirror 5's mode table, and `cm5-words.mjs` had already tried every name and alias
+in it. So `FLAIR_NAMES` gains no row, and the word-as-written fallback is already right for
+every name Scoria highlights. Two smaller things showed up in the run. `window.Prism` is not a
+global in 1.15.1. And the `eta`, `hbs` and `mustache` blocks carry no markup tokens at all,
+which is what pinned the name keying above.
 
 ### Focus on last note, the caret's menu and Random note, 2026-11-16
 
@@ -5002,7 +5286,7 @@ the user's real setting, and the gate is about their real vault.
 
 ### Syntax highlighting breadth, 2026-11-04
 
-[[UI parity backlog#Syntax highlighting covers 169 of the 171 names Obsidian highlights]],
+[[UI parity backlog#Syntax highlighting covers the 171 names Obsidian highlights, js-templates aside]],
 from eleven languages to 85, under 122 names with Prism's aliases.
 
 **The grammars are written out by a script, not by hand.** Prism builds most
@@ -7687,7 +7971,9 @@ query, counts and results on the left, backlinks, outgoing links, tags, all
 properties and the outline on the right; `modal` which of the switcher, palette, Settings, prompt or
 chooser is up and its query, selection and row labels; `editor` the cursor,
 selection, scroll, visible line range, line count, find panel and suggest
-popup; then `reading`, `graph`, `status`, `focus` and `window`. The note's text
+popup, and `widgets`, each Live Preview widget the last frame painted (its
+`lines` as a half-open range, its box in window pixels, and whether it keeps
+its clicks), which is where a `click` at a widget aims; then `reading`, `graph`, `status`, `focus` and `window`. The note's text
 is there only when `params.text` is true, and list-valued keys are cut to
 `params.rows` entries with a sibling `*_total` saying how many there were.
 
@@ -8660,8 +8946,8 @@ Not covered here, by design: link rewriting on rename
 (`scoria-cache/tests/properties_corpus.rs`) have their own corpus ratchets;
 this harness drives the writer's path into them rather than their internals.
 
-**Running it over your own vault.** `just roundtrip <vault>` reads the
-vault in place and writes nothing to it; `just roundtrip-copy <vault>`
+**Running it over your own vault.** `jig roundtrip <vault>` reads the
+vault in place and writes nothing to it; `jig roundtrip-copy <vault>`
 copies it to a temporary folder first and runs over the copy, which is the
 one to use on a vault you care about. Either way, a failure names the file
 and the bytes; open an issue with the smallest file that still fails
@@ -9715,6 +10001,103 @@ long-term-support release that builds with rustc 1.95) behind a `plugins`
 cargo feature. Cranelift adds about 13.7 MB to a stripped binary and a check
 callback costs 0.4 µs. Linux and Windows measured; macOS still to be taken.
 Re-run with `nix-shell tools/plugin-spike/shell.nix --run 'tools/plugin-spike/run.sh all'`.
+
+### Claimed fences in Live Preview, 2026-12-24
+
+Milestone step 3's last gap: a fence a plugin's code-block processor claims
+was rendered in the reading view and in exports and left as source lines in
+Live Preview. It is now one of Live Preview's block widgets
+([[Specification#Scoria plugins (experimental)]]).
+
+- `reading::build_widgets` asks `fence_widget` for each top-level fence and
+  each fence in a list item: the builder's own `processed` first, then
+  whether the fence is Mermaid. A fence that comes back `RBlock::Processed`
+  or `RBlock::ProcessorError` is a widget over the fence's lines. Nothing
+  else is new in the model: it is the block the reading view builds, from the
+  runtime's cache of answers, so a note open in both views calls the plugin
+  once per block.
+- In the editor such a widget gets the *Edit this block* button the Mermaid
+  widget has. Folding while no selection touches the lines, the source coming
+  back when one does, the measured height and the scroll corrections are what
+  every widget already had.
+- The call is made where the widgets are built, in `request_parse`'s task on
+  the background executor. One parse runs at a time, so a processor that
+  takes its whole budget (twenty 5 ms ticks) holds back that parse's
+  highlights and widgets by as much and the typed text by nothing. While the
+  caret is inside a claimed fence each parse still calls the plugin with the
+  block as it then reads, so the widget is ready when the caret leaves; the
+  512 kept answers fill with those intermediate blocks and are dropped
+  together when full.
+- `Builder::processed` now takes the fence's content as written and puts
+  `\n` endings on it itself, since both callers need that.
+- **Probed afterwards in Obsidian 1.15.1** with a throwaway community plugin
+  (`tools/obsidian-probe/plugin-fences-live.mjs`, its `main.js` written into
+  the scratch vault and switched on through the trust modal's "Trust author
+  and enable plugins"; [[Specification#Observed plugin code blocks in Live Preview, Obsidian 1.15.1]]).
+  A plugin's block is Mermaid's widget, as assumed: the same classes, the
+  same button at the same place, source lines whenever the caret is on any
+  of the fence's lines, never a widget in Source mode. Mermaid's widget was
+  checked beside it and the two agree in every row. Three things the first
+  build had from the other widgets were wrong, for Mermaid too, and are
+  fixed: a click on the widget leaves the caret alone (it had put the caret
+  in the block) and a link in it is followed, so both blocks now keep their
+  clicks as an embed does; the button selects the fence's content, head at
+  its start, rather than putting the caret on the opening fence; and a fence
+  in a list item is a widget (only one under a quote stays lines), so
+  `nested_widgets` now takes fences in lists and is told when it is under a
+  quote. A callout draws the fence inside its own widget, which Scoria
+  already did.
+- Two differences are kept. A throwing processor in Obsidian leaves the
+  source as a plain code block in Live Preview and an empty
+  `block-language-*` div in the reading view, and raises "Encountered an
+  error while rendering code block."; Scoria draws its message over the
+  source in both and raises no notice, which is the plugin host's error
+  report. And Obsidian calls nothing while the caret is inside the block and
+  once when it leaves, where Scoria calls the plugin at each parse (above);
+  matching it would take a reparse on caret movement.
+- Tests: `live_preview_makes_a_claimed_fence_a_widget` and
+  `live_preview_renders_a_fence_in_a_list_item_and_not_in_a_quote` in
+  `reading::model`. The editor's fold, its click and the button's selection
+  have no test of their own: the editor has no harness for painted widgets.
+- Seen once in the app: a debug build in a headless sway, the test guest
+  (`crates/scoria-plugin/tests/guest.wasm`) enabled in a scratch vault and
+  the caret moved over the control socket's `set_selection`. With the caret
+  outside, the `test-list` fence was its list and the `test-fail` fence its
+  message over its source, each with the button; with the caret inside the
+  first, its four source lines; after typing a letter there and leaving, the
+  list with the letter in it. The button and a click on the widget were not
+  pressed.
+- **Run in the app after the probe's fixes**: a debug build in a private
+  headless sway, the test guest enabled in a scratch vault whose note holds a
+  `test-list` fence (its lines `[[Target]]` and `https://example.com` become
+  links in the list the guest returns), a Mermaid fence, both again in list
+  items, a `test-list` fence in a quote, a callout, a math block and an embed.
+  Driven over the control socket, the widgets found through the state dump's
+  new `widgets` (above, [[#Control socket and MCP server, 2026-10-19]]), and
+  every click sent as `mouse` down, a frame, then up: gpui's `InteractiveText`
+  registers its mouse-up listener only in the frame painted after the press,
+  so `click`, which sends both in one go, never follows a link in rendered
+  text (a second `click` then followed the first one's link). For the plugin
+  block and the Mermaid diagram, top level and in a list item: a click off a
+  link left caret and widget as they were; the button selected the content,
+  head at its start; the caret on each of the fence's lines brought its source
+  back; the quote's fence stayed lines. The internal link opened `Target.md`
+  in the same tab, the external one left note and caret alone and reached the
+  URL opener (an `xdg-open` stand-in on the app's `PATH`, so nothing left the
+  sandbox). Clicks on the callout, the math block, the embed and a plain line
+  put the caret where a build of `main` puts it.
+- Two things were wrong and are fixed. **Ctrl+click on a link in a widget
+  opened it in the same tab**: the editor's link handler for its widgets never
+  looked at the modifiers. It now opens a new tab on Mod+click as the reading
+  view's does, for an embed's links as well as a plugin block's. **A fence in
+  a list item stood beside its indent**, the widget moved right by it, where
+  Obsidian keeps the indent as a line of its own above the widget. Now a
+  rendered fence with anything before its backticks gets that line (a bullet
+  on it when the fence follows the marker) and the widget below it takes the
+  column's width; a click on that line opens the source, as a caret on any of
+  the fence's lines does. The widget's left edge at the column's is the
+  CodeMirror layout (a block widget is no `cm-line`, so no list indent), not a
+  measurement: the probe recorded lines and classes, no boxes.
 
 ## Spike gates
 

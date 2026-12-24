@@ -25,7 +25,7 @@ crates/scoria-markdown  OFM primitives
 crates/scoria-cache     CachedMetadata, LinkResolver
 crates/scoria-formats   FileKind, config types, canvas, base
 crates/scoria-commands  command registry, default hotkeys
-crates/scoria-plugin    the plugin host: WIT components on wasmtime, manifests and capabilities, budgets (no gpui); tests/guest.wasm and its three variants (guest-events, guest-settings, guest-plain) are built from tests/guest by `just plugin-guest`; tests/guest-0.8.wasm is the released 0.8 guest and is never rebuilt
+crates/scoria-plugin    the plugin host: WIT components on wasmtime, manifests and capabilities, budgets (no gpui); tests/guest.wasm and its three variants (guest-events, guest-settings, guest-plain) are built from tests/guest by `jig plugin-guest`; tests/guest-0.8.wasm is the released 0.8 guest and is never rebuilt
 crates/scoria-cli       the command line: flags and help, the file argument, the one-window-per-vault handover (no gpui)
 crates/scoria-search    search query grammar and matcher, fuzzy search, Excluded files
 crates/scoria-text      editor text model: buffer, selections, undo, edit plans, the Vim key bindings (no gpui)
@@ -52,7 +52,7 @@ tools/demo-vault        the typst source of the PDF that vault embeds
 tools/prism-port        writes scoria-highlight's generated grammars and its Prism corpus from Prism 1.29 (node); change it and re-run, never hand-edit the output
 examples/community-plugin  a plugin to start from: a Rust guest of the WIT world (OUTSIDE the cargo workspace)
 tools/plugin-spike      phase 5's runtime spike: WIT components on wasmtime against extism, measured (OUTSIDE the cargo workspace)
-tools/writer-gate       the Writer gate's baselines and diffs: `just gate-check`, `gate-baseline`, `gate-status` (the sheet and log are docs/scoria/Writer gate run.md)
+tools/writer-gate       the Writer gate's baselines and diffs: `jig gate-check`, `gate-baseline`, `gate-status` (the sheet and log are docs/scoria/Writer gate run.md)
 tools/atspi-probe       the AT-SPI tree a screen reader is served: session.sh starts a private headless sway and D-Bus session, dump.py prints the tree inside it (nix; results/ holds the dumps)
 docs/img                brand art; docs/img/marks holds Anya's marks, and marks/clast-orange.svg is the logo every other copy is cut from
 docs/img/app            README screenshots and recordings, made by tools/readme-recording over the control socket
@@ -62,7 +62,7 @@ docs/releases.html      the release notes: scoria.cc's releases page, compiled i
 ## Commands
 
 On NixOS run these inside `nix-shell` (`shell.nix` supplies gpui's X11, Wayland, and Vulkan libraries).
-The `justfile` wraps every command below (`just` lists them) and exports `CARGO_TARGET_DIR`, which
+The `jigfile` wraps every command below (`jig` lists them; jig is github.com/RAGTUX-COM/jig) and exports `CARGO_TARGET_DIR`, which
 defaults to the repo's `target/`. The repo sits on an SMB share that a Linux machine also builds in.
 On the Mac, `build.build-dir` in `~/.cargo/config.toml` keeps intermediate artifacts on the local disk:
 smbfs has no fcntl locks, which incremental compilation needs. If the share is ever mounted with the
@@ -85,7 +85,7 @@ cargo run --release -p scoria -- <vault> --note X --source --type '[[al' [--acce
 cargo run --release -p scoria-bench -- generate <dir>   # synthetic 20k-note vault
 cargo run --release -p scoria-bench -- index <vault>    # time scan/read/index/resolve, check the 2 s gate
 cargo fmt --all && cargo clippy --workspace --all-targets
-just clippy-ci                            # clippy as CI runs it: current stable (newer than the local rustc), -D warnings
+jig clippy-ci                             # clippy as CI runs it: current stable (newer than the local rustc), -D warnings
 ```
 
 ## Conventions
@@ -100,10 +100,10 @@ just clippy-ci                            # clippy as CI runs it: current stable
 - `docs/scoria/` is an Obsidian vault: write notes with wikilinks and frontmatter, and keep
   `.obsidian/` committed except `workspace.json`.
 - The marks are Anya's, and `docs/img/marks/` is the only place they are drawn: every file
-  there is cut from her sheet `docs/img/marks/Scoria_draft3.pdf` by `just marks`
+  there is cut from her sheet `docs/img/marks/Scoria_draft3.pdf` by `jig marks`
   (`tools/marks/cut.py`), never edited by hand. The one exception is
   `clast-small-orange.svg`, the logo for small sizes, which `tools/marks/small.py` (also run by
-  `just marks`) derives from the master. The logo is `docs/img/marks/clast-orange.svg`,
+  `jig marks`) derives from the master. The logo is `docs/img/marks/clast-orange.svg`,
   the master; the app's `crates/scoria/assets/logo.svg` is a byte-identical copy of it, and so
   are the site's (see scoria-site below). Change the sheet, re-cut
   the marks, re-copy; never edit a copy on its own. The marks are flat: filled paths only, no
@@ -112,7 +112,7 @@ just clippy-ci                            # clippy as CI runs it: current stable
   puts a mark on a tile (the app icons, the favicon, the social card) uses paper, not the
   chrome's dark. The brand palette is the marks' own inks, listed in `docs/scoria/Scoria.md`.
 - The app icons and the site's favicon are cuts of that master and of the small cut
-  (`marks/clast-small-orange.svg`, drawn at 32 px and below), and `just icons`
+  (`marks/clast-small-orange.svg`, drawn at 32 px and below), and `jig icons`
   (`tools/app-icons/cut.py`) is the only thing that writes them:
   `crates/scoria/resources/windows/scoria.ico`, which `crates/scoria/build.rs` embeds as
   resource 1 of `scoria.exe`; `crates/scoria/resources/macos/scoria.icns`, which

@@ -40,7 +40,8 @@ use crate::reading::{
 use crate::ribbon;
 use crate::search::{CopyEntry, SearchEvent, SearchPane};
 use crate::settings::{self, SettingChange, SettingsEvent, SettingsView, SettingsWindow};
-use crate::switcher::{QuickSwitcher, SwitcherEvent};
+use crate::superseded::{Generation, Ticket};
+use crate::switcher::{Place as SwitcherPlace, QuickSwitcher, SwitcherEvent};
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme::{
     Theme, FONT_UI_SMALL, FONT_UI_SMALLER, HEADER_HEIGHT, ICON_SIZE, RIBBON_WIDTH, SIDEBAR_WIDTH,
@@ -131,6 +132,10 @@ mod audio_recorder;
 
 // Export to PDF and Export as image: pages and pixels without gpui.
 mod exports;
+
+// The long readers of the index, timed on the bench vault.
+#[cfg(test)]
+mod long_readers;
 
 actions!(
     workspace,
@@ -623,14 +628,20 @@ pub fn bind_keys(cx: &mut App, registry: &CommandRegistry) {
 type IndexLock<T> = parking_lot::RwLock<T>;
 type IndexRead<'a, T> = parking_lot::RwLockReadGuard<'a, T>;
 
+/// Every note's text as indexed, by path.
+pub type Texts = HashMap<String, Arc<String>>;
+
 /// Everything derived from the vault folder: built once off the UI thread,
 /// then updated in place by [`VaultState::apply`] as files change.
 pub struct VaultState {
     pub root: PathBuf,
     vault: IndexLock<Vault>,
     cache: IndexLock<MetadataCache>,
-    /// Note text as indexed, for search and mentions.
-    texts: IndexLock<HashMap<String, Arc<String>>>,
+    /// Note text as indexed, for search and mentions. Shared, so a long
+    /// reader takes the map ([`VaultState::texts_snapshot`]) and gives the
+    /// lock straight back; a change made while one holds it copies the map
+    /// first (`Arc::make_mut`), and the reader goes on with the old one.
+    texts: IndexLock<Arc<Texts>>,
     /// The config files Settings writes, behind locks for the same reason
     /// `property_types` is: a control changes one while the vault is open.
     app: RwLock<AppConfig>,
@@ -985,7 +996,7 @@ impl VaultState {
             root: vault.root().to_path_buf(),
             vault: IndexLock::new(vault),
             cache: IndexLock::new(cache),
-            texts: IndexLock::new(texts),
+            texts: IndexLock::new(Arc::new(texts)),
             excluded: RwLock::new(ExcludeFilters::new(app.ignore_filters())),
             app: RwLock::new(app),
             appearance: RwLock::new(appearance),
@@ -1341,31 +1352,44 @@ impl VaultState {
         self.cache.read_recursive()
     }
 
-    pub fn texts(&self) -> IndexRead<'_, HashMap<String, Arc<String>>> {
+    pub fn texts(&self) -> IndexRead<'_, Arc<Texts>> {
         self.texts.read_recursive()
+    }
+
+    /// The texts as they stand, held by no lock: for a reader that goes
+    /// over all of them, so a change is not kept waiting while it does.
+    pub fn texts_snapshot(&self) -> Arc<Texts> {
+        self.texts.read_recursive().clone()
     }
 
     /// The cache and the texts, to change both: every change to the index
     /// is to the two together. Neither is held while the other is waited
     /// for (see [`IndexLock`]): when the second is busy the first is given
     /// back, and the busy one is the one to wait for.
+    ///
+    /// The texts come out as the map itself, copied first if a reader holds
+    /// a [snapshot](VaultState::texts_snapshot) of it.
     fn index_mut(
         &self,
     ) -> (
         parking_lot::RwLockWriteGuard<'_, MetadataCache>,
-        parking_lot::RwLockWriteGuard<'_, HashMap<String, Arc<String>>>,
+        parking_lot::MappedRwLockWriteGuard<'_, Texts>,
     ) {
-        loop {
+        let (cache, texts) = loop {
             let cache = self.cache.write();
             if let Some(texts) = self.texts.try_write() {
-                return (cache, texts);
+                break (cache, texts);
             }
             drop(cache);
             let texts = self.texts.write();
             if let Some(cache) = self.cache.try_write() {
-                return (cache, texts);
+                break (cache, texts);
             }
-        }
+        };
+        (
+            cache,
+            parking_lot::RwLockWriteGuard::map(texts, Arc::make_mut),
+        )
     }
 
     pub fn build_options(&self) -> reading::BuildOptions {
@@ -4354,7 +4378,9 @@ pub struct Workspace {
     file_properties_hover: Rc<Cell<Option<(usize, usize)>>>,
     /// Matcher over every note name and alias, rebuilt when files change.
     name_finder: Option<Arc<Finder>>,
-    mention_generation: u64,
+    /// The open note's unlinked mentions in flight: a newer note, a
+    /// closed one or a context toggle stops the older search.
+    mention_generation: Generation,
     /// What the status bar says about the vault and the open file: it is
     /// true until something makes it untrue, so nothing expires it.
     status: SharedString,
@@ -5015,20 +5041,46 @@ impl Workspace {
                 &switcher,
                 window,
                 |this, _, event: &SwitcherEvent, window, cx| match event {
-                    SwitcherEvent::Open(path) => {
+                    SwitcherEvent::Open {
+                        path,
+                        subpath,
+                        place,
+                    } => {
                         this.close_modal(window, cx);
-                        this.open_file(path.clone(), None, cx);
+                        this.open_switched(path.clone(), subpath.as_deref(), *place, window, cx);
                     }
-                    SwitcherEvent::Create(name) => {
+                    SwitcherEvent::Create { name, place } => {
                         this.close_modal(window, cx);
                         let existing = this
                             .state
                             .as_ref()
                             .and_then(|state| state.switcher_existing(name));
                         match existing {
-                            Some(path) => this.open_file(path, None, cx),
-                            None => this.create_from_link(name, window, cx),
+                            Some(path) => this.open_switched(path, None, *place, window, cx),
+                            None if *place == SwitcherPlace::Here => {
+                                this.create_from_link(name, window, cx)
+                            }
+                            None => {
+                                if let Some(path) = this.new_note_file(name, cx) {
+                                    this.open_switched(path, None, *place, window, cx);
+                                }
+                            }
                         }
+                    }
+                    SwitcherEvent::Folder(path) => {
+                        this.close_modal(window, cx);
+                        this.left_tab = LeftTab::Files;
+                        let path = path.clone();
+                        this.explorer.update(cx, |e, cx| e.reveal_folder(&path, cx));
+                        cx.notify();
+                    }
+                    SwitcherEvent::Search(query) => {
+                        this.close_modal(window, cx);
+                        this.show_search(query, Some(window), cx);
+                    }
+                    SwitcherEvent::Url(url) => {
+                        this.close_modal(window, cx);
+                        cx.open_url(url);
                     }
                     SwitcherEvent::Close => this.close_modal(window, cx),
                 },
@@ -5326,7 +5378,7 @@ impl Workspace {
             file_properties_focus,
             file_properties_hover: Rc::new(Cell::new(None)),
             name_finder: None,
-            mention_generation: 0,
+            mention_generation: Generation::default(),
             status: "Pass a vault folder as the first argument".into(),
             notices: Notices::default(),
             words: 0,
@@ -7163,12 +7215,7 @@ impl Workspace {
 
     /// Opens the quick switcher pre-filled with `query`.
     pub fn open_switcher(&mut self, query: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let mut recent: Vec<String> = Vec::new();
-        for entry in self.history.iter().rev() {
-            if !recent.contains(&entry.path) {
-                recent.push(entry.path.clone());
-            }
-        }
+        let recent = crate::switcher::recent_files(&self.last_open_files, self.current.as_deref());
         self.close_editor_suggest(cx);
         self.modal = Modal::Switcher;
         self.switcher
@@ -9477,6 +9524,7 @@ impl Workspace {
         self.outline_state.focused = None;
         self.backlink_sections.clear();
         self.outgoing_sections.clear();
+        self.mention_generation.stop();
         let current = self.current.clone();
         self.bookmarks.update(cx, |b, cx| b.set_active(current, cx));
         cx.notify();
@@ -9829,8 +9877,8 @@ impl Workspace {
 
     /// Finds unlinked mentions in both directions on the background executor.
     fn compute_mentions(&mut self, path: &str, state: &Arc<VaultState>, cx: &mut Context<Self>) {
-        self.mention_generation += 1;
-        let generation = self.mention_generation;
+        let ticket = self.mention_generation.next();
+        let on_arrival = ticket.clone();
         let state = state.clone();
         let on_ui = state.clone();
         let path = path.to_string();
@@ -9849,15 +9897,17 @@ impl Workspace {
                         Finder::new(&refs).map(Arc::new)
                     });
                     (
-                        mention_sections(&state, &path, finder.as_deref(), extra),
+                        mention_sections(&state, &path, finder.as_deref(), extra, &ticket),
                         finder,
                     )
                 })
                 .await;
             this.update(cx, |ws, cx| {
                 ws.name_finder = finder;
-                if ws.mention_generation != generation || ws.current.as_deref() != Some(&rows.path)
-                {
+                let Some(rows) = rows.filter(|_| !on_arrival.superseded()) else {
+                    return;
+                };
+                if ws.current.as_deref() != Some(&rows.path) {
                     return;
                 }
                 ws.doc_mentions
@@ -11930,9 +11980,19 @@ impl Workspace {
 
     /// Creates the note a link or the switcher names and opens it.
     fn create_note_for(&mut self, name: &str, window: Option<&mut Window>, cx: &mut Context<Self>) {
-        let Some(state) = self.state.clone() else {
-            return;
-        };
+        if let Some(path) = self.new_note_file(name, cx) {
+            self.open_file(path, None, cx);
+            if let Some(window) = window {
+                let mode = self.editing_mode();
+                self.set_mode(mode, window, cx);
+            }
+        }
+    }
+
+    /// Makes the empty note `name` names, where a new note goes, and says
+    /// so; the path it made, for the caller to open.
+    fn new_note_file(&mut self, name: &str, cx: &mut Context<Self>) -> Option<String> {
+        let state = self.state.clone()?;
         let mut path = state.new_note_path(name, self.current.as_deref());
         // A dangling link that names a canvas makes the canvas, empty, as
         // "“Missing.canvas” is not created yet. Click to create." offers
@@ -11946,14 +12006,39 @@ impl Workspace {
         match state.create_note(&path, "") {
             Ok(changes) => {
                 self.after_changes(changes, cx);
-                self.open_file(path.clone(), None, cx);
-                if let Some(window) = window {
-                    let mode = self.editing_mode();
-                    self.set_mode(mode, window, cx);
-                }
                 self.report(format!("Created {path}"), cx);
+                Some(path)
             }
-            Err(err) => self.report(err, cx),
+            Err(err) => {
+                self.report(err, cx);
+                None
+            }
+        }
+    }
+
+    /// A quick switcher row opened where its keys or click asked
+    /// (`switcher-keys.mjs`, 2026-12-24), through the same calls a link or
+    /// a bookmark takes.
+    fn open_switched(
+        &mut self,
+        path: String,
+        subpath: Option<&str>,
+        place: SwitcherPlace,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let link = format!("{path}{}", subpath.unwrap_or(""));
+        let sub = scoria_markdown::parse_linktext(&link).subpath;
+        match place {
+            SwitcherPlace::Here => self.open_file(path, sub, cx),
+            SwitcherPlace::NewTab => self.open_in_new_tab(path, sub, cx),
+            SwitcherPlace::Right => {
+                self.open_to_right(path.clone(), window, cx);
+                if sub.is_some() {
+                    self.open_file(path, sub, cx);
+                }
+            }
+            SwitcherPlace::NewWindow => self.open_path_in_new_window(path, window, cx),
         }
     }
 
@@ -21633,9 +21718,11 @@ fn mention_sections(
     path: &str,
     finder: Option<&Finder>,
     extra: bool,
-) -> MentionSections {
-    let texts = state.texts();
-    let cache = state.cache();
+    ticket: &Ticket,
+) -> Option<MentionSections> {
+    // The scan holds no lock of the index: the texts are a snapshot, and
+    // the cache is read for the aliases and given back.
+    let texts = state.texts_snapshot();
     let base = path
         .rsplit('/')
         .next()
@@ -21643,22 +21730,23 @@ fn mention_sections(
         .trim_end_matches(".md")
         .to_string();
     let mut own: Vec<String> = vec![base];
-    if let Some(meta) = cache.file(path) {
+    if let Some(meta) = state.cache().file(path) {
         own.extend(frontmatter_aliases(meta));
     }
     let own_refs: Vec<Name<'_>> = own.iter().map(|t| Name { text: t, path }).collect();
     let own_finder = Finder::new(&own_refs);
+    let excluded = state.excluded().clone();
     let incoming =
-        backlinks::unlinked_incoming(&texts, path, own_finder.as_ref(), &state.excluded(), extra);
+        backlinks::unlinked_incoming(&texts, path, own_finder.as_ref(), &excluded, extra, ticket)?;
     let outgoing = match texts.get(path) {
         Some(text) => backlinks::unlinked_outgoing(text, path, finder, extra),
         None => Section::empty(backlinks::UNLINKED),
     };
-    MentionSections {
+    Some(MentionSections {
         path: path.to_string(),
         incoming,
         outgoing,
-    }
+    })
 }
 
 /// An absolute path inside `root` for a vault-relative one, refusing
@@ -26540,7 +26628,7 @@ mod tests {
             let reader = state.clone();
             let mentions = read.clone();
             std::thread::spawn(move || {
-                mention_sections(&reader, "A.md", None, false);
+                mention_sections(&reader, "A.md", None, false, &Ticket::never());
                 mentions.send(()).unwrap();
             });
             let reader = state.clone();

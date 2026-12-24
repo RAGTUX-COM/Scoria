@@ -8,6 +8,7 @@
 //! then kept current by a filesystem watcher: changed paths are re-read and
 //! re-indexed in place, link edges re-resolved, and every pane refreshed.
 
+use crate::a11y::Accessible;
 use crate::assets::{icon, logo};
 use crate::backlinks::{self, Group, Match as PaneMatch, Section};
 use crate::bases::{BasesEvent, BasesView};
@@ -15656,6 +15657,7 @@ impl Workspace {
                       label: &'static str| {
             icon_button(id, name, theme)
                 .tooltip(tooltip(label))
+                .a11y_button(label)
                 .on_click(
                     cx.listener(move |this, _, window, cx| this.run_command(command, window, cx)),
                 )
@@ -15665,6 +15667,7 @@ impl Workspace {
         let random_button = |id: &'static str, name: &'static str, label: &'static str| {
             icon_button(id, name, theme)
                 .tooltip(tooltip(label))
+                .a11y_button(label)
                 .on_click(
                     cx.listener(move |this, event: &gpui::ClickEvent, window, cx| {
                         let new_tab = crate::keys::mod_held(&event.modifiers());
@@ -15693,6 +15696,9 @@ impl Workspace {
                 })
                 .relative()
                 .tooltip(tooltip(label))
+                // The one ribbon button that holds a state: down while a
+                // recording runs.
+                .a11y_toggle_button(label, recording)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     let id = if this.is_recording() {
                         "audio-recorder:stop"
@@ -15725,7 +15731,10 @@ impl Workspace {
             .map(|d| self.corners.left().apply(d))
             .child(toggle)
             .child(
+                // `.side-dock-actions`, a toolbar to assistive technology.
                 div()
+                    .id("ribbon-actions")
+                    .a11y_toolbar(gpui::Orientation::Vertical)
                     .flex()
                     .flex_col()
                     .items_center()

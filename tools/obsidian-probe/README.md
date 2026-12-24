@@ -149,6 +149,7 @@ Scripts, each one checklist block of `docs/scoria/Interaction probes.md`:
 | `gate-day5.mjs` | what the Parity gate's day 5 left to settle on a canvas: where a paste lands (one card and two, the pointer at four points and off the canvas, the menu's Paste); where a new card goes on the canvas and in the `nodes` array by the way it was made (double-click, the menu's Add card and Add note from vault, a paste, Ctrl+D); a connector dot pressed without a drag, its size by zoom, a small card clicked at low zooms, a dot dragged onto empty background; a link in a card clicked, Ctrl-clicked and middle-clicked, the card selected or not; Export as image's estimate with `devicePixelRatio`; the menu a connector dropped on empty background raises, each row from each side of the card, Escape and a click away. `ONLY=<regex>` picks steps | fixtures, run |
 | `gate-day6.mjs` | what the Parity gate's day 6 left to settle on a base (1.15.1): the Properties panel's Add formula page (its strings, what the name field holds, and a timeline of the file's bytes and the view's own data against every keystroke), the file after a named formula, an untouched name, names with a space and other characters, an empty name and a name already taken, and each way of leaving the page; the gear page of a formula a view uses in `order`, `sort`, `groupBy` and `summaries`, and of an `Untitled` one with a `displayName`; the simple filter row for `file` (the row a base without filters shows, the eight operators, each one's value control and suggestions, the statement a picked and a typed value write, and how statements already in a file are shown back); a grouped table by eleven properties ascending and descending (group order, the no-value group, the heading's markup, a click on it, where the fold is kept); summaries (the row under each heading and the foot, a group with no numbers, what the foot counts under a fold, a search, a limit and a view filter, every summary name on two number columns, the menu a summary cell opens per column type). `ONLY=<regex>` picks steps, `HOLD=1` keeps Obsidian up for exploring over `CDP_PORT` | fixtures, run |
 | `popout-zoom.mjs` | the window zoom with popouts open (issue #73, 1.15.1): every window's level (renderer, `devicePixelRatio` and main process) after Zoom in / Zoom out / Reset zoom run with the vault window active, with the popout active, and from the popout's own palette; the View menu's Zoom In / Zoom Out / Actual Size handed the popout as the focused window; the level a popout moved out after zooming starts at; the popouts' `zoom` in `workspace.json`, the window file, and every level after a relaunch. Needs `OBSIDIAN_ARGS=--inspect=<MAIN_PORT>` and `MAIN_PORT`; `ONLY=<regex>` picks steps (keep `s01`), `RUN_LABEL` keeps a second run beside the first | fixtures, run, after-restart |
+| `accessibility-ribbon.mjs` | what Obsidian exposes to assistive technology (2026-12-24, 1.15.1 and 1.16.2), from Chromium's own tree (`Accessibility.getFullAXTree`): the whole window in outline, the ribbon's subtree with ignored nodes beside each element's `aria-label`, `role` and `tabindex`, all eleven ribbon buttons, the tooltip a hover raises and whether the tree carries it, `tabIndex`, `focus()` and thirty Tabs and Shift+Tabs for keyboard reachability, and the tree around a click on Open command palette. The Scoria-side counterpart is `tools/atspi-probe/` | fixtures, run |
 
 `results/` keeps the raw JSON of the runs the specification cites, named by
 date. A run is evidence; the interpretation of it lives in
@@ -300,6 +301,18 @@ and returns:
   `TMPDIR`, and a Unix socket path is at most 108 bytes: with `TMPDIR` in a session scratchpad
   the launch dies at once ("Socket path too long", a core dump) and the runner reports no
   booted `app`. Point it at a short folder (`/run/user/<uid>/<name>/t`).
+- **A fresh `USER_DATA_DIR` updates itself.** `run-block.sh` copies the newest `obsidian-*.asar`
+  in, but only macOS's `obsidian.json` is written with `updateDisabled`. On Linux the first run
+  was on 1.15.1, fetched 1.16.2 meanwhile and deleted the 1.15.1 asar, and the second run was
+  on 1.16.2 (2026-12-24). Read `document.title` in every run, and to stay on a version write
+  `{"vaults":{},"updateDisabled":true}` to the directory's `obsidian.json` before the first
+  launch.
+- **Under `NIXOS_OZONE_WL=1` with `USER_DATA_DIR` the runner does not stop its Obsidian.** The
+  wrapper puts the asar before the flags (`electron …/app.asar --ozone-platform=wayland …
+  --user-data-dir=…`), the runner's pattern wants the flags first, so its `pkill` matches
+  nothing and the next run refuses with "Obsidian is already running". Stop it by the pid
+  whose command line names your data directory, or use the survivor: `CDP_BASE=… VAULT=…
+  RESULTS=… ONLY_STEPS=… node <script> run` re-runs steps against it.
 - **A private headless sway runs the whole harness.** `WLR_BACKENDS=headless`,
   then `run-block.sh` with `WAYLAND_DISPLAY` on that compositor's socket,
   `NIXOS_OZONE_WL=1` (the nix wrapper only adds the Wayland flags with it) and

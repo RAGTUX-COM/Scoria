@@ -482,6 +482,87 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Copy path's submenu | done 2026-11-22: as Obsidian URL, from vault folder and from system root, with their notices, on Search results, the Files view (two rows on a folder), the tab and view headers, a wikilink's editor menu, Backlinks rows and reading-view links; a Bases row keeps the flat row, see [[#Copy path's submenu on every file menu, 2026-11-22]] |
 | Link with tab | done 2026-11-22: **Link with tab...** and **Unlink tab** after Pin on every tab menu, the pick of the tab to link with (the target group washed in the accent, a press of any button links, the source or outside ends it), the link icon in the tab header, and linked tabs following each other's files both ways on the leaves' `group`, as Obsidian 1.15.1 does; Pin pins the whole link and a restored link settles on its last tab, see [[#Link with tab, 2026-11-22]] and [[Specification#Observed Link with tab, Obsidian 1.15.1]] |
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
+| Accessibility | started 2026-12-24: gpui 0.3.0's AccessKit tree read and checked through AT-SPI, Obsidian 1.15.1's tree probed, and the ribbon and the pane headers' buttons given roles, names and a click; every other surface is still silent, see [[#Accessibility, the ribbon first, 2026-12-24]], [[Accessibility]] and [[Specification#Observed accessibility tree, Obsidian 1.15.1]] |
+
+### Accessibility, the ribbon first, 2026-12-24
+
+[[Accessibility]] said the gpui pin predated AccessKit and that the bump came first. The bump to
+0.3.0 on 2026-12-11 was that bump, and nobody had looked at what it brought. This is the look,
+and the first surface built on it. The note is rewritten to what was found; this is the day.
+
+**What gpui 0.3.0 has.** Accessibility is on unless the app asks for `new_inaccessible`, and
+costs nothing until a client listens: on Linux `accesskit_unix` watches the session bus's
+`org.a11y.Status.IsEnabled` and gpui builds a tree only in frames where it is true. A node is
+an element with an id and a `.role(…)`; a `div` without a role, and all text that was not given
+an id, is not there. The builders cover names, descriptions, toggled, selected, expanded,
+values, levels, set positions, table geometry, an active descendant and per-action handlers.
+There is no builder for disabled, read-only, live regions or relations; the raw node, reached
+through `a11y_synthetic_children`, takes them. A client's click with no handler is a mouse
+press and release at the node's centre. `zoom.rs`'s platform wrapper already forwarded the
+three window calls, so nothing had to be switched on.
+
+**What Obsidian has** (`tools/obsidian-probe/accessibility-ribbon.mjs`, 1.15.1 in a private
+headless sway, [[Specification#Observed accessibility tree, Obsidian 1.15.1]]). Less than
+expected. The ribbon's buttons are `div`s with an `aria-label` and nothing else: Chromium serves
+each as a `generic` with a name, no role, no state, not focusable, and Tab never reaches one.
+The ribbon itself is ignored. The whole window has four real buttons and no toolbar, tab list,
+tree or dialog. The names are the tooltips. The fresh data directory updated itself to 1.16.2
+between two runs, which is how it was seen that 1.16.2 turned the two sidebar toggles into
+focusable buttons named "Toggle left sidebar" and "Toggle right sidebar"; the run was then made
+again whole on 1.15.1 with `updateDisabled` written first. Both results are kept.
+
+**What was built.**
+
+- **`crates/scoria/src/a11y.rs`**, the one place a surface says what an element is: the
+  `Accessible` trait on anything with an element id, with `.a11y_button(name)`,
+  `.a11y_toggle_button(name, pressed)` and `.a11y_toolbar(orientation)`. Its header states the
+  rule: Obsidian's names, the role the thing is, Obsidian's keyboard.
+- **The ribbon.** `render_ribbon`'s three button closures call it with the label they already
+  passed to the tooltip, and the buttons' column (`.side-dock-actions`) has an id and is a
+  vertical tool bar. "Start/stop recording" is a toggle button, pressed while a recording runs.
+  No button is a tab stop, as none is in Obsidian. Nine lines in `workspace.rs`.
+- **The pane headers' buttons.** `tree::nav_button` already took its label; one line there
+  gives every dock pane's header buttons the same role and name.
+- **`tools/atspi-probe/`**: `session.sh` starts a headless sway under a D-Bus session and a
+  runtime directory of its own, turns accessibility on in it and runs commands inside;
+  `dump.py` reads the AT-SPI tree with libatspi, as an outline or JSON, and can run a named
+  object's action.
+
+**Checked through AT-SPI**, a debug build on a throwaway vault with all eleven ribbon plugins
+on, in that private session. Before: `application "scoria"` holding `frame "Alpha - sv -
+Scoria"` and nothing else. After: the frame holds `tool bar [vertical]` with eleven children
+in ribbon order, ten `button`s and one `toggle button`, each with its label as its name and one
+action, `click`, and after it the four `button`s of the Backlinks pane's header. The first
+button's extents read 7, 48, 28 × 24; Obsidian's button is at 7.5, 48, 28 × 24. `click` on "Open
+command palette" through AT-SPI returned true and the control socket's `state.modal.kind` read
+`palette`. Turning `IsEnabled` off took Scoria off the accessibility bus and on brought it back
+with the same tree. Both dumps are in `tools/atspi-probe/results/`. Two tests in `ribbon.rs`
+hold the labels to the names in the probe's JSON and pin what Obsidian's buttons are.
+
+**Not checked.** What Orca says: the tree is right, the speech is unheard. `pressed` on the
+recording button, which needs a recording and so the microphone. macOS and Windows entirely:
+AccessKit's adapters are compiled in and no client has been pointed at either.
+
+**Left for the next pass**, because they are drawn in `workspace.rs`, where other branches were
+working: the tab headers, the Files pane's header buttons and the two sidebar toggles (which
+have no name to take on 1.15.1). The vault profile's Help and Settings have no name in Obsidian
+at all. After those, the order in [[Accessibility#What is next, in order]]: a node for whatever
+holds the focus comes before any tree or list, because today a screen reader sits on the window
+whatever the keyboard does.
+
+**Traps.**
+
+- **The accessibility bus starts its registry through the person's systemd.** `at-spi-bus-launcher`
+  runs a dbus-broker with `--scope user`, so a private session's bus asks the desktop's systemd
+  for a unit that already exists there, and a client's first call fails with "Could not activate
+  remote peer 'org.a11y.atspi.Registry': unit failed". Nothing of the desktop's was changed by
+  it. `session.sh on` runs `at-spi2-registryd` inside the session instead.
+- **Private means four things at once**: `XDG_RUNTIME_DIR` (the bus socket lives in
+  `at-spi/` under it), `DISPLAY` unset (the launcher otherwise writes its address on the X root
+  window), `GSETTINGS_BACKEND=memory` (it mirrors `IsEnabled` into GSettings) and a session bus
+  from `dbus-run-session`. The desktop's `IsEnabled` read `false` before and after.
+- **A `run-block.sh` run under `NIXOS_OZONE_WL=1` leaves its Obsidian running**, and a fresh
+  data directory updates itself; both are in `tools/obsidian-probe/README.md`'s traps.
 
 ### Window zoom with a popout open, 2026-12-12
 

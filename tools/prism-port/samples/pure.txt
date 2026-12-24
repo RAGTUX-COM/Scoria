@@ -1,0 +1,9 @@
+// a comment
+using system;
+/* block */
+fact n = if n <= 0 then 1 else n * fact (n-1);
+square x = x * x;
+map square [1, 2.5, 3];
+puts "Hello world";
+let xs = [x | x = 1..10; x mod 2 == 0];
+extern int printf(char*, ...);

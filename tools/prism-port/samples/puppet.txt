@@ -1,0 +1,19 @@
+# a comment
+class nginx (
+  String $version = 'latest',
+  Integer $port   = 80,
+) {
+  package { 'nginx':
+    ensure => $version,
+  }
+  file { '/etc/nginx/nginx.conf':
+    ensure  => file,
+    content => template('nginx/nginx.conf.erb'),
+    require => Package['nginx'],
+    notify  => Service['nginx'],
+  }
+  if $facts['os']['family'] == 'Debian' and $port != 80 {
+    notice("Port ${port} on ${::hostname}")
+  }
+  service { 'nginx': ensure => running }
+}

@@ -2754,38 +2754,47 @@ installed themes.
 dropped at zero themes as Obsidian drops it, but the button does nothing and the row carries the
 "not in Scoria yet" tag. Same reasoning as "Manage".
 
-### Syntax highlighting covers 85 languages where Obsidian covers 171 names
+### Syntax highlighting covers 169 of the 171 names Obsidian highlights
 
 *low, missing-feature, medium*
 
-**Landed 2026-11-02** as the engine and a first tranche of eleven, and **widened 2026-11-04** to
-85 languages under 122 names; what follows is the gap that remains. See
-[[Development#Syntax highlighting, 2026-11-02]] and
-[[Development#Syntax highlighting breadth, 2026-11-04]].
+**Landed 2026-11-02** as the engine and a first tranche of eleven, **widened 2026-11-04** to
+85 languages, and **widened again 2026-12-24** to 171 languages under 230 names; what follows is
+the gap that remains. See [[Development#Syntax highlighting, 2026-11-02]],
+[[Development#Syntax highlighting breadth, 2026-11-04]] and
+[[Development#Syntax highlighting's long tail, 2026-12-24]].
 
 **Obsidian.** Of 201 language names the probe tried, 171 produced tokens — effectively Prism's
 whole component set, including every common language and a long tail of rare ones.
 
-**Scoria.** 85 languages, 122 names with Prism's aliases (`js`, `ts`, `sh`, `shell`, `yml`, `md`,
-`html`, `cs`, `kt`, `hs`, `rb`, `dockerfile`, `tex`, …): every common one a note holds —
-JavaScript, TypeScript, JSX, TSX, markup (HTML, XML, SVG), Bash, C, C++, C#, Java, Kotlin, Scala,
-Swift, Go, Rust, Python, Ruby, PHP, Perl, Lua, R, Julia, Haskell, Elixir, SQL, GraphQL, Markdown,
-LaTeX, PowerShell, Batch, Makefile, Dockerfile, CSS, SCSS, Less, YAML, TOML, JSON, Nix and more.
-84 of the probe's 171 highlighted names resolve, and so do six it listed as plain only because its
-sample line held nothing for them (markup, xml, diff, docker, dockerfile, latex). A fence whose
-language is not among them renders plain, which is exactly what Obsidian does for a name Prism
-has no grammar for, so the gap shows as missing colour rather than as wrong colour.
+**Scoria.** 171 languages, 230 names with Prism's aliases (`js`, `ts`, `sh`, `shell`, `yml`,
+`md`, `html`, `cs`, `kt`, `hs`, `rb`, `dockerfile`, `tex`, `vb`, `purs`, `sln`, …): every common
+one a note holds and the long tail after them, abap to yang. 169 of the probe's 171 highlighted
+names resolve, and so do six it listed as plain only because its sample line held nothing for
+them (markup, xml, diff, docker, dockerfile, latex). A fence whose language is not among them
+renders plain, which is exactly what Obsidian does for a name Prism has no grammar for, so the
+gap shows as missing colour rather than as wrong colour.
 
-**Fix.** The rest of the long tail — 87 of the probe's names, among them abap, actionscript, ada,
-applescript, autohotkey, gherkin, haxe, hlsl, jq, lilypond, livescript, llvm, mongodb, plsql,
-processing, pug, puppet, purescript, qml, reason, sas, smalltalk, sparql, stylus, textile, vala,
-visual-basic and xquery: add the id to
-`PORT` in `tools/prism-port/port.js`, write a sample in `tools/prism-port/samples/`, and re-run
-the script; `every_ported_language_has_a_prism_sample` refuses an id without one. One hook is not
-ported and does change colour: `js-templates`, which highlights the body of a tagged template
-(`` html`…` ``, `` css`…` ``, `` sql`…` ``) in the language its tag names — Scoria paints that body
-uncoloured. Adding an Obsidian sample to the first corpus needs
+**Fix.** Two of the probe's names are left, and both need a Prism hook ported rather than a line
+in `PORT`: `soy`, which stands on `markup-templating` (a template's `{…}` islands swapped out,
+the rest tokenized as markup, the islands put back — the machinery PHP's hook has, keyed to
+Soy's delimiters), and `xquery`, whose `after-tokenize` hook folds the text between an XML tag's
+open and close into `plain-text` — JSX's walk, already in `hooks.rs`, with three differences:
+a `{{` opens no expression, a comment is kept, and a run of only whitespace goes back to bare
+text. The other templating languages that stand on `markup-templating` (django, erb,
+handlebars, latte, smarty, tt2, twig, velocity, …) are in the probe's plain list only because
+its one line held no template syntax; they want the same hook. The one hook that changes
+colour in a ported language is still `js-templates`, which highlights the body of a tagged
+template (`` html`…` ``, `` css`…` ``, `` sql`…` ``) in the language its tag names — Scoria
+paints that body uncoloured. Adding an Obsidian sample to the first corpus needs
 `tools/obsidian-probe/code-highlight.mjs` re-run against the Obsidian of the day.
+
+**The flair does not follow.** The Live Preview flair is a name table of its own
+([[Specification#The 2026-10-25 pass: a real mouse, and the clipboard read back]]), and 84 of
+the 105 names this tranche added were never in a flair probe (`abap`, `ada`, `jq`, `llvm`,
+`mongodb`, `purescript`, `vala`, `visual-basic`, …): their flair shows the word verbatim until
+a run of Obsidian names them. The 21 that were probed (`apl`, `haxe`, `pug`, `sparql`, `vb`, …)
+already show what Obsidian showed.
 
 ## The Bookmarks pane, against the probe of 2026-11-07
 
@@ -2959,6 +2968,27 @@ note inside the card; Scoria's card is a reading view) and *Reload page* (Scoria
 done: an image card fitting itself to a swapped image's proportions. Seen in passing: Obsidian's
 floating-row icons for Align and Edit label are `align-start-vertical` and `edit`, where Scoria draws
 `align-left` and `pencil`.
+
+### Edit on a Markdown card and Reload page were drawn and did nothing
+
+**Obsidian** (1.15.1, `tools/obsidian-probe/canvas-card-edit.mjs`,
+[[Specification#Observed editing a note in its canvas card, Obsidian 1.15.1]]). *Edit* on a Markdown
+file card, in the floating row and the right-click list, and a double click on the card, open the
+note in a Live Preview editor inside the card: the whole note, or the heading's section or the one
+block a `subpath` names. The note is written two seconds after the last keystroke and at once when
+the editor closes (Escape, a press on the background or on another card); the `.canvas` and its
+history are not touched. *Reload page* reloads the page in a link card's `webview`.
+
+**Scoria** drew both rows greyed, tagged "not in Scoria yet".
+
+**Landed 2026-12-24**: *Edit* and the double click, with the note written under the byte rules (line
+endings and byte order mark kept, an unchanged note not written) and an editor that already holds
+the note taking the card's write as one step of its own history. *Reload page* is removed from the
+link card's list and recorded as a difference: Scoria has no web engine and its link card fetches
+nothing, so there is nothing to reload. No row of a canvas menu is marked not built any more; the custom colour swatch, the eighth of *Set color*, still is. Different
+on purpose: a tab on the same note agrees with the card at each save rather than at each keystroke,
+and the title in the card is not a rename field. See
+[[Development#Editing a note in its canvas card, and Reload page, 2026-12-24]].
 
 ## Blocked by the harness, not by the code
 

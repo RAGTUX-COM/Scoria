@@ -1,0 +1,14 @@
+* A report
+REPORT zhello.
+DATA: lv_count TYPE i VALUE 42,
+      lv_text  TYPE string.
+" an end-of-line comment
+lv_text = |Count is { lv_count }|.
+IF lv_count > 10 AND lv_count <= 100.
+  WRITE: / 'Large', lv_count.
+ELSE.
+  CALL METHOD cl_demo=>output( lv_text ).
+ENDIF.
+LOOP AT itab INTO DATA(ls_row) WHERE id = 3.
+  ls_row-name = `literal`.
+ENDLOOP.

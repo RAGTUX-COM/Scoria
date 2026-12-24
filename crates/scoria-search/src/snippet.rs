@@ -27,6 +27,12 @@ pub struct MatchLine {
 /// What the snippet starts with when the line was cut on its left.
 const ELLIPSIS: &str = "…";
 
+/// What a row trims off a line's left: whitespace, and the byte order mark
+/// a note's first line keeps in its text (it is the file's, not the line's).
+fn is_lead(c: char) -> bool {
+    c.is_whitespace() || c == '\u{feff}'
+}
+
 /// Clamps `at` into `text` and rounds it down to a character boundary.
 fn floor(text: &str, mut at: usize) -> usize {
     at = at.min(text.len());
@@ -90,7 +96,7 @@ pub fn match_lines(text: &str, ranges: &[Range<usize>]) -> Vec<MatchLine> {
             }
             let end = ceil(body, start + WIDTH);
             let window = &body[start..end];
-            let snippet = window.trim_start();
+            let snippet = window.trim_start_matches(is_lead);
             let base = start + (window.len() - snippet.len());
             let (prefix, shift) = if start > 0 {
                 (ELLIPSIS, ELLIPSIS.len())
@@ -160,8 +166,8 @@ pub fn context_window(
     let mut pos = start;
     for (i, line) in text[start..end].split('\n').enumerate() {
         let body = line.trim_end_matches('\r');
-        let lead = body.len() - body.trim_start().len();
-        let trimmed = body.trim();
+        let trimmed = body.trim_start_matches(is_lead).trim_end();
+        let lead = body.len() - body.trim_start_matches(is_lead).len();
         if i > 0 {
             snippet.push('\n');
         }
@@ -275,6 +281,29 @@ mod tests {
         let lines = match_lines(text, &[1..5]);
         assert_eq!(lines[0].snippet, text);
         assert_eq!(&lines[0].snippet[lines[0].ranges[0].clone()], "日本");
+    }
+
+    /// A note's text keeps its byte order mark, and the row does not show
+    /// it: a hit on line 1 reads as the line does.
+    #[test]
+    fn a_bom_before_line_one_is_not_in_the_row() {
+        let text = "\u{feff}# Heading with needle\nnext needle\n";
+        let lines = match_lines(
+            text,
+            &[text.find("needle").unwrap()..text.find("needle").unwrap() + 6],
+        );
+        assert_eq!(lines[0].snippet, "# Heading with needle");
+        assert_eq!(&lines[0].snippet[lines[0].ranges[0].clone()], "needle");
+        let hits: Vec<Range<usize>> = text
+            .match_indices("needle")
+            .map(|(i, _)| i..i + 6)
+            .collect();
+        let m = context_window(text, 0, 1, 1, &hits);
+        assert_eq!(m.snippet, "# Heading with needle\nnext needle");
+        assert_eq!(&m.snippet[m.ranges[0].clone()], "needle");
+        let m = context_window(text, text.find("next").unwrap(), 1, 0, &hits);
+        assert_eq!(m.snippet, "# Heading with needle\nnext needle");
+        assert_eq!(&m.snippet[m.ranges[0].clone()], "needle");
     }
 
     #[test]

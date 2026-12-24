@@ -46,6 +46,9 @@ pub struct FileResult {
     pub name: String,
     /// Hit ranges inside `name`, when the query matched the file name.
     pub name_ranges: Vec<Range<usize>>,
+    /// A `path:` term's hit ranges inside `path`. With any, the row's title
+    /// is the whole path (see [`FileResult::title`]).
+    pub path_ranges: Vec<Range<usize>>,
     pub matches: Vec<MatchLine>,
     /// Every hit range in the note's text, for the context a row grows
     /// into when it is asked for more.
@@ -60,28 +63,70 @@ pub struct FileResult {
 }
 
 impl FileResult {
-    /// What this file contributes to the result count: one per match line,
-    /// plus one for a name hit, which Obsidian counts but leaves out of the
-    /// number beside the file name. A canvas's card matches count nothing,
+    /// What this file contributes to the result count: every highlighted
+    /// occurrence, in the text, the name and the path (Obsidian 1.15.1,
+    /// `search-counts.mjs`, [[Specification#Search result counts]]): a line
+    /// holding `needle` three times is three results, and `line:(react
+    /// next)` over a line with each word twice is four. A name hit counts
+    /// here but not beside the file. A canvas's card matches count nothing,
     /// and its row has no number (Obsidian 1.15, `canvas-search.mjs`:
     /// `needle` over a canvas of four matching lines and a note of one read
     /// "2 results", the second a canvas's name).
     fn results(&self) -> usize {
-        let lines = if self.text.is_some() {
-            0
-        } else {
-            self.matches.len()
-        };
-        lines + usize::from(!self.name_ranges.is_empty())
+        self.content_hits() + self.name_ranges.len() + self.path_hits()
     }
 
-    /// The number beside the file name: its match lines, none for a canvas.
-    fn flair(&self) -> SharedString {
+    /// Hits in the text: none for a canvas, whose cards add nothing.
+    fn content_hits(&self) -> usize {
         if self.text.is_some() {
-            SharedString::default()
+            0
         } else {
-            self.matches.len().to_string().into()
+            self.hits.len()
         }
+    }
+
+    /// What a `path:` match adds: its own hits and, once the title is the
+    /// path, every name hit a second time. Obsidian copies the name's
+    /// ranges into the path's without merging them (`path:echo echo` over
+    /// `Echo/Echo echo.md` held five path ranges, two name ranges and one in
+    /// the text, and read "8 results" with 6 beside the file).
+    fn path_hits(&self) -> usize {
+        if self.path_ranges.is_empty() {
+            0
+        } else {
+            self.path_ranges.len() + self.name_ranges.len()
+        }
+    }
+
+    /// The number beside the file name: its hits in the text and in the
+    /// path, never a name hit's; none at all when that is zero (a `file:`
+    /// match alone, a canvas, a negation).
+    fn flair(&self) -> SharedString {
+        match self.content_hits() + self.path_hits() {
+            0 => SharedString::default(),
+            n => n.to_string().into(),
+        }
+    }
+
+    /// The row's title and the ranges it highlights: the name, or once a
+    /// `path:` term matched the whole path with its extension
+    /// (`Folder/Path only.md`), marking the path's hits and the name's.
+    fn title(&self) -> (String, Vec<Range<usize>>) {
+        if self.path_ranges.is_empty() {
+            return (self.name.clone(), self.name_ranges.clone());
+        }
+        let dir = self.path.rfind('/').map_or(0, |i| i + 1);
+        let mut ranges: Vec<Range<usize>> = self.path_ranges.clone();
+        ranges.extend(self.name_ranges.iter().map(|r| r.start + dir..r.end + dir));
+        ranges.sort_by_key(|r| (r.start, r.end));
+        let mut merged: Vec<Range<usize>> = Vec::new();
+        for r in ranges {
+            match merged.last_mut() {
+                Some(last) if r.start <= last.end => last.end = last.end.max(r.end),
+                _ => merged.push(r),
+            }
+        }
+        (self.path.clone(), merged)
     }
 
     /// The text the match rows are lines of: the canvas's cards, or the
@@ -357,6 +402,8 @@ impl SearchPane {
                 json!({
                     "path": file.path,
                     "name": file.name,
+                    "title": file.title().0,
+                    "flair": file.flair(),
                     "name_match": !file.name_ranges.is_empty(),
                     "collapsed": self.is_collapsed(&file.path),
                     "matches": matches,
@@ -664,8 +711,8 @@ impl SearchPane {
         if self.input.read(cx).text().trim().is_empty() && !self.has_run {
             return SharedString::default();
         }
-        // The count names no file count; a file name hit counts as one.
-        format!("{total} results").into()
+        // The count names no file count; every occurrence counts.
+        count_label(total).into()
     }
 
     /// The files in list order, for "Copy search results".
@@ -734,8 +781,12 @@ impl SearchPane {
         let file = &self.results[ix];
         let collapsed = self.is_collapsed(&file.path);
         let path = file.path.clone();
-        let name = StyledText::new(SharedString::from(file.name.clone()))
-            .with_highlights(highlights(&file.name_ranges, Highlight::Name, theme));
+        let (title, title_ranges) = file.title();
+        let name = StyledText::new(SharedString::from(title)).with_highlights(highlights(
+            &title_ranges,
+            Highlight::Name,
+            theme,
+        ));
         let count = file.flair();
         div()
             .id(("search-file", row_ix))
@@ -1562,6 +1613,16 @@ fn inputs_for(meta: &CachedMetadata, text: &str, reads: Reads) -> Inputs {
     (tags, blocks, sections, tasks)
 }
 
+/// The count's words: "1 result", and "N results" for any other N, "0
+/// results" included (Obsidian 1.15.1, `search-counts.mjs`).
+pub fn count_label(total: usize) -> String {
+    if total == 1 {
+        "1 result".into()
+    } else {
+        format!("{total} results")
+    }
+}
+
 /// One note as the matcher sees it, taken out of the cache.
 /// Its path and text are the snapshot's.
 struct Prepared<'a> {
@@ -1614,8 +1675,9 @@ pub fn run_search(search: &Search, state: &VaultState, ticket: &Ticket) -> Optio
             path: path.to_string(),
             name: name.to_string(),
             name_ranges: clamp(&hits.name, name.len()),
+            path_ranges: hits.path,
             matches: match_lines(text, &hits.content),
-            hits: hits.content.clone(),
+            hits: hits.content,
             mtime,
             ctime,
             text: None,
@@ -1693,6 +1755,47 @@ pub fn run_search(search: &Search, state: &VaultState, ticket: &Ticket) -> Optio
     Some(results)
 }
 
+/// Searches one note: its text, tags, frontmatter, blocks, sections and
+/// tasks, its name and its path. [`run_search`] prepares its notes in one
+/// pass and matches them in another, so only the tests go through this.
+#[cfg(test)]
+pub fn note_result(
+    search: &Search,
+    path: &str,
+    text: &str,
+    meta: &CachedMetadata,
+    mtime: u64,
+    ctime: u64,
+) -> Option<FileResult> {
+    let (tags, blocks, sections, tasks) = inputs(meta, text);
+    let file = SearchFile {
+        path,
+        content: text,
+        tags: &tags,
+        frontmatter: meta.frontmatter.as_ref(),
+        blocks: &blocks,
+        sections: &sections,
+        tasks: &tasks,
+    };
+    let hits = search.matches(&file)?;
+    let name = path
+        .rsplit('/')
+        .next()
+        .unwrap_or(path)
+        .trim_end_matches(".md");
+    Some(FileResult {
+        path: path.to_string(),
+        name: name.to_string(),
+        name_ranges: clamp(&hits.name, name.len()),
+        path_ranges: hits.path,
+        matches: match_lines(text, &hits.content),
+        hits: hits.content,
+        mtime,
+        ctime,
+        text: None,
+    })
+}
+
 /// Searches a canvas the way Obsidian 1.15 does (`canvas-search.mjs`, see
 /// [[Specification#Search over canvases]]): the file itself with no content,
 /// for its name and path, and then each **text card** on its own, as if it
@@ -1755,11 +1858,21 @@ pub fn canvas_result(
         return None;
     }
     let name = path.rsplit('/').next().unwrap_or(path);
-    let name_ranges = named.map_or_else(Vec::new, |n| clamp(&n.name, name.len()));
+    // The path's hits stand only while no card has a hit to show:
+    // `path:canvas` over `Canvas/Needle board.canvas` read 2 with the path
+    // for title, `path:canvas needle` 1 (the name) with the name for title.
+    let (name_ranges, path_ranges) = match named {
+        Some(n) => (
+            clamp(&n.name, name.len()),
+            if hits.is_empty() { n.path } else { Vec::new() },
+        ),
+        None => (Vec::new(), Vec::new()),
+    };
     Some(FileResult {
         path: path.to_string(),
         name: name.to_string(),
         name_ranges,
+        path_ranges,
         matches: match_lines(&text, &hits),
         hits,
         mtime,
@@ -1988,6 +2101,7 @@ mod tests {
             path: path.to_string(),
             name: name.to_string(),
             name_ranges: Vec::new(),
+            path_ranges: Vec::new(),
             matches: Vec::new(),
             hits: Vec::new(),
             mtime: 0,
@@ -2071,12 +2185,10 @@ mod tests {
         assert_eq!(file.results(), 0);
         file.name_ranges = vec![0..6];
         assert_eq!(file.results(), 1, "a name hit counts as one result");
-        file.matches = vec![MatchLine {
-            offset: 0,
-            snippet: "needle".into(),
-            ranges: vec![0..6],
-        }];
+        assert_eq!(file.flair(), "", "but not beside the file");
+        file.hits = vec![0..6];
         assert_eq!(file.results(), 2);
+        assert_eq!(file.flair(), "1");
     }
 
     /// `Board.canvas` of `tools/obsidian-probe/canvas-search.mjs`: three text
@@ -2198,6 +2310,173 @@ mod tests {
         assert!(canvas("anything", false, "Broken.canvas", "not json").is_none());
     }
 
+    /// The vault of `tools/obsidian-probe/search-counts.mjs`.
+    const COUNT_NOTES: &[(&str, &str)] = &[
+        (
+            "Alpha.md",
+            "One needle here.\nTwo needle and needle.\nThree needle needle needle.\nreact with next, then react and next again.\nCodes PZ12 and PZ34 and PZ56.\nTagged #probe and again #probe.\n\n## Section needle\n\nUnder the section, needle once more.\n",
+        ),
+        ("Needle name.md", "A needle inside the named note.\n"),
+        ("Folder/Path only.md", "Nothing to find here.\nSecond line.\n"),
+        ("Empty.md", ""),
+        ("Echo/Echo echo.md", "One echo in the text.\n"),
+        ("Overlap.md", "Codes PZ12PZ34 touch.\nwordword here.\n"),
+    ];
+    const COUNT_CANVAS: &str = r#"{"nodes":[{"id":"c1","type":"text","text":"needle and needle","x":0,"y":0,"width":250,"height":60}],"edges":[]}"#;
+
+    /// The count text and each row's title and number, as the pane draws
+    /// them, for `query` over that vault.
+    fn counts(query: &str, case: bool) -> (String, Vec<(String, String)>) {
+        let mut q = parse(query);
+        if case {
+            q = Query::CaseSensitive(Box::new(q));
+        }
+        let search = Search::from_query(q).unwrap();
+        let mut results: Vec<FileResult> = COUNT_NOTES
+            .iter()
+            .filter_map(|(path, text)| {
+                let meta = scoria_cache::index_markdown(text);
+                note_result(&search, path, text, &meta, 0, 0)
+            })
+            .collect();
+        results.extend(canvas_result(
+            &search,
+            "Canvas/Needle board.canvas",
+            COUNT_CANVAS,
+            0,
+            0,
+        ));
+        sort_results(&mut results, SortOrder::Alphabetical);
+        let total: usize = results.iter().map(FileResult::results).sum();
+        let rows = results
+            .iter()
+            .map(|r| (r.title().0, r.flair().to_string()))
+            .collect();
+        (count_label(total), rows)
+    }
+
+    fn rows(list: &[(&str, &str)]) -> Vec<(String, String)> {
+        list.iter()
+            .map(|(t, f)| (t.to_string(), f.to_string()))
+            .collect()
+    }
+
+    /// Every count, title and number below is what Obsidian 1.15.1 showed
+    /// for the same vault (`search-counts.mjs`, D9 of the Parity gate's day
+    /// 1): every occurrence counts, a name hit in the total only, a `path:`
+    /// hit beside the file too, with the whole path for title.
+    #[test]
+    fn search_counts_every_occurrence_as_obsidian_does() {
+        let check = |q: &str, case: bool, total: usize, want: &[(&str, &str)]| {
+            let (count, got) = counts(q, case);
+            assert_eq!(count, count_label(total), "{q}");
+            let mut got = got;
+            let mut want = rows(want);
+            got.sort();
+            want.sort();
+            assert_eq!(got, want, "{q}");
+        };
+        check(
+            "needle",
+            false,
+            11,
+            &[
+                ("Alpha", "8"),
+                ("Needle board.canvas", ""),
+                ("Needle name", "1"),
+            ],
+        );
+        check(
+            "Needle",
+            true,
+            2,
+            &[("Needle board.canvas", ""), ("Needle name", "")],
+        );
+        check("\"needle needle\"", false, 1, &[("Alpha", "1")]);
+        check("line:(react next)", false, 4, &[("Alpha", "4")]);
+        check("react OR next", false, 4, &[("Alpha", "4")]);
+        check("section:(section needle)", false, 4, &[("Alpha", "4")]);
+        check(
+            "content:needle",
+            false,
+            9,
+            &[
+                ("Alpha", "8"),
+                ("Needle board.canvas", ""),
+                ("Needle name", "1"),
+            ],
+        );
+        check("/PZ\\d\\d/", false, 4, &[("Alpha", "3"), ("Overlap", "1")]);
+        check("tag:#probe", false, 2, &[("Alpha", "2")]);
+        check("#probe", false, 2, &[("Alpha", "2")]);
+        check("path:folder", false, 1, &[("Folder/Path only.md", "1")]);
+        check("path:alpha", false, 1, &[("Alpha.md", "1")]);
+        check("file:path", false, 1, &[("Path only", "")]);
+        check(
+            "file:needle needle",
+            false,
+            3,
+            &[("Needle board.canvas", ""), ("Needle name", "1")],
+        );
+        check(
+            "path:folder nothing",
+            false,
+            2,
+            &[("Folder/Path only.md", "2")],
+        );
+        check(
+            "-needle",
+            false,
+            0,
+            &[
+                ("Echo echo", ""),
+                ("Empty", ""),
+                ("Overlap", ""),
+                ("Path only", ""),
+            ],
+        );
+        check("nothing -needle", false, 1, &[("Path only", "1")]);
+        check("name", false, 2, &[("Needle name", "1")]);
+        check("echo", false, 3, &[("Echo echo", "1")]);
+        check("file:echo", false, 2, &[("Echo echo", "")]);
+        check("path:echo", false, 3, &[("Echo/Echo echo.md", "3")]);
+        check("path:echo echo", false, 8, &[("Echo/Echo echo.md", "6")]);
+        check("needle \"needle needle\"", false, 7, &[("Alpha", "7")]);
+        check("/PZ\\d\\d/ touch", false, 2, &[("Overlap", "2")]);
+        check("wordword word", false, 1, &[("Overlap", "1")]);
+        check(
+            "path:canvas",
+            false,
+            2,
+            &[("Canvas/Needle board.canvas", "2")],
+        );
+        check(
+            "path:canvas needle",
+            false,
+            1,
+            &[("Needle board.canvas", "")],
+        );
+    }
+
+    #[test]
+    fn the_count_says_result_for_one() {
+        assert_eq!(count_label(0), "0 results");
+        assert_eq!(count_label(1), "1 result");
+        assert_eq!(count_label(11), "11 results");
+    }
+
+    /// A `path:` title marks the path's hits and the name's in one, merged.
+    #[test]
+    fn a_path_title_marks_the_path_and_the_name() {
+        let search = Search::new("path:echo echo").unwrap();
+        let text = "One echo in the text.\n";
+        let meta = scoria_cache::index_markdown(text);
+        let r = note_result(&search, "Echo/Echo echo.md", text, &meta, 0, 0).unwrap();
+        let (title, ranges) = r.title();
+        assert_eq!(title, "Echo/Echo echo.md");
+        assert_eq!(ranges, vec![0..4, 5..9, 10..14]);
+    }
+
     #[test]
     fn copy_text_matches_the_24_observed_forms() {
         let entries = vec![
@@ -2297,6 +2576,7 @@ mod tests {
                     path: path.to_string(),
                     name: name.to_string(),
                     name_ranges: clamp(&hits.name, name.len()),
+                    path_ranges: hits.path.clone(),
                     matches: match_lines(text, &hits.content),
                     hits: hits.content.clone(),
                     mtime,

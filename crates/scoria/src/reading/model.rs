@@ -159,8 +159,16 @@ pub struct InlineStyle {
     /// `<u>`: underlined in the text colour, where a link is underlined in
     /// the link colour.
     pub underline: bool,
-    /// `<kbd>`: drawn the way inline code is.
+    /// `<kbd>`: drawn the way inline code is, at `--code-size` (seven
+    /// eighths of the text around it: 14 px over a 16 px body).
     pub kbd: bool,
+    /// `<code>` written as HTML, which sets `code` too: in the reading view
+    /// it takes `--code-size` as `kbd` does, where Markdown's backticks are
+    /// `code` alone. Live Preview's widget draws it as `mono` instead.
+    pub html_code: bool,
+    /// `<samp>` and `<tt>` (and `<code>` in Live Preview's widget):
+    /// Chromium's `monospace` at the text's own size, with no box.
+    pub mono: bool,
     /// `<sup>` and `<sub>`: five sixths of the size around them, raised a
     /// third of that size plus a pixel or lowered a fifth plus a pixel
     /// ([`InlineStyle::script`]). Drawn over a placeholder, since a gpui
@@ -171,9 +179,36 @@ pub struct InlineStyle {
     pub small: bool,
     pub big: bool,
     /// A colour from an inline `style` (`color`) or `<font color>`, and a
-    /// `background-color`, as `0xRRGGBBAA`.
-    pub color: Option<u32>,
-    pub background: Option<u32>,
+    /// `background-color`.
+    pub color: Option<CssColor>,
+    pub background: Option<CssColor>,
+}
+
+/// A colour an inline `style` gives a run: a literal, read with the note,
+/// or a value that names a custom property (`var(--text-accent)`,
+/// `var(--x, red)`, `rgba(var(--mono-rgb-100), 0.5)`), kept as written and
+/// read against the theme's table whenever the run is painted, so that it
+/// follows the theme and the light/dark mode as Obsidian's computed style
+/// does (probe of 2026-11-15: the theme's accent, following the theme).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CssColor {
+    /// `0xRRGGBBAA`.
+    Rgba(u32),
+    /// The declaration's value, interned so that the style stays `Copy`.
+    Var(&'static str),
+}
+
+impl CssColor {
+    /// The colour as `0xRRGGBBAA` against the custom properties `vars`.
+    /// `None` when a `var()` neither resolves nor falls back to a colour:
+    /// CSS then makes the declaration invalid at computed-value time, and
+    /// the run keeps the colour it would have had without it.
+    pub fn resolve(self, vars: &crate::theme::value::Table) -> Option<u32> {
+        match self {
+            CssColor::Rgba(c) => Some(c),
+            CssColor::Var(value) => color_against(value, vars),
+        }
+    }
 }
 
 /// How a run set at another size than its paragraph sits: the size as a
@@ -208,11 +243,40 @@ impl InlineStyle {
         *self == InlineStyle::default()
     }
 
+    /// Whether the run is set in the monospace family: inline code,
+    /// `<kbd>`, `<samp>` and `<tt>`, and raw HTML shown as its source.
+    pub fn monospace(&self) -> bool {
+        self.code || self.kbd || self.mono || self.html
+    }
+
     /// The run's size and baseline when it is not the paragraph's: `<sup>`
     /// and `<sub>` (and a footnote reference, which Obsidian renders as a
-    /// `<sup>`), `<small>` and `<big>`. One level only: a `<sup>` inside a
-    /// `<sup>` is drawn as one.
+    /// `<sup>`), `<small>` and `<big>`, and `<kbd>` or an HTML `<code>` at
+    /// `--code-size`, seven eighths of the size around them (14 px over the
+    /// 16 px body, 13.125 px over 15 px), which compounds with the others:
+    /// a `<kbd>` in a `<sup>` is seven eighths of the superscript's size.
+    /// One level only otherwise: a `<sup>` inside a `<sup>` is drawn as one.
     pub fn script(&self) -> Option<Script> {
+        let code = if self.kbd || self.html_code {
+            7. / 8.
+        } else {
+            1.
+        };
+        match self.shifted() {
+            Some(sc) => Some(Script {
+                scale: sc.scale * code,
+                ..sc
+            }),
+            None => (code != 1.).then_some(Script {
+                scale: code,
+                rise_em: 0.,
+                rise_px: 0.,
+            }),
+        }
+    }
+
+    /// [`InlineStyle::script`] before the code size.
+    fn shifted(&self) -> Option<Script> {
         let scale = if self.big && !(self.small || self.sup || self.sub) {
             6. / 5.
         } else {
@@ -692,6 +756,49 @@ pub(crate) fn build_section(
         starts,
         footnotes,
     })
+}
+
+/// The part of a note a canvas card with a `subpath` edits in place, as byte
+/// offsets into `text` (the note with `\n` line endings): under a heading
+/// path, the lines after the heading's own up to the next heading of the
+/// same or a higher level, with the heading's text as the title; for a
+/// block id, the block alone and no title. `None` when the note has no such
+/// heading or block. The same blocks [`build_section`] draws, so the card
+/// edits what it shows (less the heading line, which Obsidian keeps out of
+/// the editor too).
+pub(crate) fn section_span(text: &str, subpath: &Subpath<'_>) -> Option<(String, Range<usize>)> {
+    let doc = parse(text);
+    match subpath {
+        Subpath::Headings(names) => {
+            let blocks = section(&doc.blocks, names)?;
+            let heading = blocks.first()?;
+            let title = match &heading.kind {
+                BlockKind::Heading { content, .. } => scoria_markdown::plain_text(content),
+                _ => String::new(),
+            };
+            // The slice is the tail of `doc.blocks` it was cut from: what
+            // follows its last block, at any depth of the path, is the next
+            // heading that ends the section.
+            let last_end = blocks.last()?.span.end;
+            let next = doc
+                .blocks
+                .iter()
+                .map(|b| b.span.start)
+                .find(|start| *start >= last_end && *start > heading.span.start);
+            Some((
+                title.trim().to_string(),
+                scoria_canvas::note_edit::heading_body(
+                    text,
+                    heading.span.start..heading.span.end,
+                    next,
+                ),
+            ))
+        }
+        Subpath::Block(id) => {
+            let block = block_by_id(&doc.blocks, id)?;
+            Some((String::new(), block.span.start..block.span.end))
+        }
+    }
 }
 
 /// A top-level block Live Preview renders in place of its source lines:
@@ -1960,11 +2067,24 @@ fn rich_from_html(html: &str, id: usize) -> RichText {
 /// an element that renders nothing (`<script>`), carries a tag the overlay
 /// cannot draw, or breaks the line (`<br>`), since one display line cannot
 /// hold a second row.
+///
+/// The widget sits outside `.markdown-rendered`, so an HTML `<code>` in it
+/// gets Chromium's own style and not inline code's: `monospace` at the
+/// line's size with no box, as `<samp>` does (16 px where the reading
+/// view's is 14 px on the code background, probe of 2026-11-15). `<kbd>`
+/// is themed in both.
 pub fn html_inline_widget(element: &str) -> Option<RichText> {
-    let rich = rich_from_html(element, 0);
+    let mut rich = rich_from_html(element, 0);
     let drawable = !rich.text.trim().is_empty()
         && !rich.text.contains('\n')
         && !rich.runs.iter().any(|(_, s)| s.html);
+    for (_, s) in &mut rich.runs {
+        if s.html_code {
+            s.code = false;
+            s.html_code = false;
+            s.mono = true;
+        }
+    }
     drawable.then_some(rich)
 }
 
@@ -2010,8 +2130,15 @@ enum HtmlTag {
     Sub,
     Small,
     Big,
-    /// `<code>` written as HTML: inline code's look (probe of 2026-11-15).
+    /// `<code>` written as HTML: inline code's look at `--code-size`
+    /// (probe of 2026-11-15).
     Code,
+    /// `<samp>` and `<tt>`: Chromium's `font-family: monospace` and no
+    /// more, which Obsidian's sheet leaves alone; `<var>`: Chromium's
+    /// `font-style: italic` (the same probe's computed styles).
+    Samp,
+    Tt,
+    Var,
     Anchor,
     /// `<span>`, `<div>`, `<font>`, ...: dropped, content kept.
     Transparent,
@@ -2031,9 +2158,13 @@ impl HtmlTag {
             "small" => HtmlTag::Small,
             "big" => HtmlTag::Big,
             "code" => HtmlTag::Code,
+            "samp" => HtmlTag::Samp,
+            "tt" => HtmlTag::Tt,
+            "var" => HtmlTag::Var,
             "a" => HtmlTag::Anchor,
-            "span" | "div" | "font" | "center" | "p" | "section" | "article" | "ins" | "samp"
-            | "var" | "tt" => HtmlTag::Transparent,
+            "span" | "div" | "font" | "center" | "p" | "section" | "article" | "ins" => {
+                HtmlTag::Transparent
+            }
             _ => return None,
         })
     }
@@ -2050,7 +2181,12 @@ impl HtmlTag {
             HtmlTag::Sub => s.sub = true,
             HtmlTag::Small => s.small = true,
             HtmlTag::Big => s.big = true,
-            HtmlTag::Code => s.code = true,
+            HtmlTag::Code => {
+                s.code = true;
+                s.html_code = true;
+            }
+            HtmlTag::Samp | HtmlTag::Tt => s.mono = true,
+            HtmlTag::Var => s.italic = true,
             // The link style belongs to an anchor with somewhere to go, so
             // `open_tag` sets it on the entry instead.
             HtmlTag::Anchor | HtmlTag::Transparent => {}
@@ -2061,13 +2197,14 @@ impl HtmlTag {
 /// The part of an inline `style` attribute the reading model draws: the
 /// text colour, the background, the weight, the slant and the line
 /// (`text-decoration`), which map onto a text run's own style. Every other
-/// property -- a size, a font, a box, `display` -- is dropped, and a
-/// `var(--…)` colour too, since the theme it names is not known here.
-/// `<font color>` is the same colour by another spelling.
+/// property -- a size, a font, a box, `display` -- is dropped. A colour
+/// that names a custom property is kept as written and read against the
+/// theme when it is painted ([`CssColor::Var`]). `<font color>` is the
+/// same colour by another spelling.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct InlineCss {
-    color: Option<u32>,
-    background: Option<u32>,
+    color: Option<CssColor>,
+    background: Option<CssColor>,
     bold: Option<bool>,
     italic: Option<bool>,
     underline: Option<bool>,
@@ -2083,8 +2220,9 @@ impl InlineCss {
         for (name, value) in attrs {
             match name.as_str() {
                 "style" => css.declarations(&value),
+                // HTML's legacy colour attribute, which reads no `var()`.
                 "color" if font => {
-                    if let Some(c) = css_color(&value) {
+                    if let Some(c @ CssColor::Rgba(_)) = css_color(&value) {
                         css.color = Some(c);
                     }
                 }
@@ -2101,20 +2239,19 @@ impl InlineCss {
                 continue;
             };
             let prop = prop.trim().to_ascii_lowercase();
-            let value = value
-                .trim()
-                .trim_end_matches("!important")
-                .trim()
-                .to_ascii_lowercase();
+            // A custom property's name keeps its case (`--Accent` is not
+            // `--accent`), so a colour is read as written.
+            let raw = value.trim().trim_end_matches("!important").trim();
+            let value = raw.to_ascii_lowercase();
             match prop.as_str() {
                 "color" => {
-                    if let Some(c) = css_color(&value) {
+                    if let Some(c) = css_color(raw) {
                         self.color = Some(c);
                     }
                 }
                 // The shorthand's colour, when it is the whole value.
                 "background-color" | "background" => {
-                    if let Some(c) = css_color(&value) {
+                    if let Some(c) = css_color(raw) {
                         self.background = Some(c);
                     }
                 }
@@ -2174,16 +2311,26 @@ impl InlineCss {
     }
 }
 
-/// A CSS colour value as `0xRRGGBBAA`: a hex literal, a named colour,
-/// `rgb()`/`rgba()`/`hsl()`/`hsla()`, read by the theme loader's own value
-/// grammar. `None` for anything else (`var()`, `currentcolor`, a gradient).
-fn css_color(value: &str) -> Option<u32> {
-    use crate::theme::value::{parse, Table, Value};
+/// A CSS colour value: a hex literal, a named colour, `rgb()`/`rgba()`/
+/// `hsl()`/`hsla()`, read by the theme loader's own value grammar, or a
+/// value naming a custom property, kept for the theme to answer when the
+/// run is painted. `None` for anything else (`currentcolor`, a gradient).
+fn css_color(value: &str) -> Option<CssColor> {
+    use crate::theme::value::Table;
     let value = value.trim();
-    if value.is_empty() || value.contains("var(") {
+    if value.is_empty() {
         return None;
     }
-    match Table::new().resolve(&parse(value)) {
+    if value.to_ascii_lowercase().contains("var(") {
+        return Some(CssColor::Var(intern(value)));
+    }
+    color_against(value, &Table::new()).map(CssColor::Rgba)
+}
+
+/// `value` as `0xRRGGBBAA`, its `var()`s read from `vars`.
+fn color_against(value: &str, vars: &crate::theme::value::Table) -> Option<u32> {
+    use crate::theme::value::{parse, Value};
+    match vars.resolve(&parse(value)) {
         Value::Color(c) => {
             let rgba = gpui::Rgba::from(c);
             let byte = |v: f32| ((v.clamp(0., 1.) * 255.).round() as u32) & 0xff;
@@ -2191,6 +2338,25 @@ fn css_color(value: &str) -> Option<u32> {
         }
         _ => None,
     }
+}
+
+/// One `&'static` copy of each distinct `var()` colour a note has written,
+/// for [`CssColor::Var`]. The set only grows, by the colours typed into
+/// `style` attributes over a session, which is a handful.
+fn intern(value: &str) -> &'static str {
+    use std::collections::HashSet;
+    use std::sync::{Mutex, OnceLock};
+    static SEEN: OnceLock<Mutex<HashSet<&'static str>>> = OnceLock::new();
+    let mut seen = SEEN
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    if let Some(v) = seen.get(value) {
+        return v;
+    }
+    let v: &'static str = Box::leak(value.to_string().into_boxed_str());
+    seen.insert(v);
+    v
 }
 
 /// One inline HTML token as the parser hands it over: a whole tag, or a
@@ -3206,6 +3372,48 @@ mod tests {
     use scoria_formats::properties::Value as PropertyValue;
     use std::collections::HashMap;
 
+    /// What Obsidian 1.15.1's card editor held for each card of the probe
+    /// (`canvas-card-edit.mjs`, `block-and-sections`).
+    #[test]
+    fn a_cards_subpath_names_the_part_its_editor_holds() {
+        use scoria_markdown::parse_linktext;
+        let plan = "# Plan\n\nA note for the file card.\n\n## Goals\n\n- one\n- two\n\n## Risks\n\nA paragraph with a block id. ^risk1\n";
+        let part = |text: &str, link: &str| {
+            let sub = parse_linktext(link).subpath.unwrap();
+            section_span(text, &sub).map(|(title, span)| (title, text[span].to_string()))
+        };
+        assert_eq!(
+            part(plan, "#Goals"),
+            Some(("Goals".into(), "\n- one\n- two\n\n".into()))
+        );
+        // The last section runs to the end of the note.
+        assert_eq!(
+            part(plan, "#Risks"),
+            Some((
+                "Risks".into(),
+                "\nA paragraph with a block id. ^risk1\n".into()
+            ))
+        );
+        // A block is the block alone, its id included, and has no title.
+        assert_eq!(
+            part(plan, "#^risk1"),
+            Some((String::new(), "A paragraph with a block id. ^risk1".into()))
+        );
+        // A deeper heading is part of its section; the next of the same
+        // level ends it.
+        let deep = "intro\n\n# Top\n\ntop body\n\n## Sub\n\nsub body\n\n# Next\n\nnext body\n";
+        assert_eq!(
+            part(deep, "#Top"),
+            Some(("Top".into(), "\ntop body\n\n## Sub\n\nsub body\n\n".into()))
+        );
+        assert_eq!(
+            part(deep, "#Top#Sub"),
+            Some(("Sub".into(), "\nsub body\n\n".into()))
+        );
+        assert_eq!(part(plan, "#Nowhere"), None);
+        assert_eq!(part(plan, "#^none"), None);
+    }
+
     struct Stub {
         files: HashMap<&'static str, &'static str>,
         /// How many times [`EmbedSource::base`] was asked, so a test can see
@@ -3409,6 +3617,37 @@ mod tests {
             })
         ));
         assert_eq!(para_text(&segs[4].as_text()).text, " after");
+    }
+
+    /// A note read from disk with a byte order mark draws its first line
+    /// like any other: in the reading view, embedded whole or by its
+    /// heading, and as the section a canvas file card or an export shows.
+    #[test]
+    fn a_bom_note_draws_its_first_heading() {
+        const BOM: &str = "\u{feff}# Heading\nbody\n# Next\nmore\n";
+        let mut s = stub();
+        s.files.insert("Bom.md", BOM);
+        let heading = |b: &RBlock| matches!(b, RBlock::Heading { plain, .. } if plain == "Heading");
+
+        let m = build("Bom.md", BOM, &s);
+        assert!(heading(&m.blocks[0]), "{:?}", m.blocks[0]);
+        assert_eq!(m.starts[0], 3);
+
+        let m = build("Self.md", "![[Bom]]\n\n![[Bom#Heading]]", &s);
+        for block in &m.blocks[..2] {
+            let EmbedKind::Note { blocks, .. } = &first_embed(block).kind else {
+                panic!("{block:?}")
+            };
+            assert!(heading(&blocks[0]), "{blocks:?}");
+        }
+        let EmbedKind::Note { blocks, .. } = &first_embed(&m.blocks[1]).kind else {
+            panic!()
+        };
+        assert_eq!(blocks.len(), 2, "the section stops before # Next");
+
+        let sub = Subpath::Headings(vec!["Heading"]);
+        let m = build_section("Bom.md", BOM, &sub, &s, BuildOptions::default()).unwrap();
+        assert!(heading(&m.blocks[0]), "{:?}", m.blocks);
     }
 
     /// The text of a paragraph that is one run, and its pictures as
@@ -4552,8 +4791,159 @@ mod tests {
         assert!(t.runs.iter().all(|(_, s)| !s.html), "{:?}", t.runs);
         let m = build("Self.md", "a <code>c</code> <big>B</big>", &stub());
         let t = para_text(&m.blocks[0]);
-        assert_eq!(style_at(t, "c"), only(|s| s.code = true));
+        assert_eq!(
+            style_at(t, "c"),
+            only(|s| {
+                s.code = true;
+                s.html_code = true;
+            })
+        );
         assert_eq!(style_at(t, "B"), only(|s| s.big = true));
+    }
+
+    /// What Chromium's own sheet gives the three tags Obsidian's leaves
+    /// alone (computed styles of 2026-11-15, both views and both themes):
+    /// `<samp>` and `<tt>` are `monospace` at 16 px with no box, `<var>` is
+    /// italic; and a style on them still applies over that.
+    #[test]
+    fn samp_and_tt_are_monospace_and_var_is_italic() {
+        let m = build(
+            "Self.md",
+            "<samp>s</samp> <tt>t</tt> <var>v</var> <SAMP>S</SAMP> \
+             <var style=\"font-style: normal\">n</var> <samp><b>b</b></samp>",
+            &stub(),
+        );
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "s t v S n b");
+        assert_eq!(style_at(t, "s"), only(|s| s.mono = true));
+        assert_eq!(style_at(t, "t"), only(|s| s.mono = true));
+        assert_eq!(style_at(t, "S"), only(|s| s.mono = true));
+        assert_eq!(style_at(t, "v"), only(|s| s.italic = true));
+        assert_eq!(style_at(t, "n"), InlineStyle::default());
+        assert_eq!(
+            style_at(t, "b"),
+            only(|s| {
+                s.mono = true;
+                s.bold = true;
+            })
+        );
+        // At the text's own size: no placeholder, and the monospace face.
+        assert_eq!(style_at(t, "s").script(), None);
+        assert!(style_at(t, "s").monospace());
+        assert!(!style_at(t, "v").monospace());
+    }
+
+    /// `<kbd>` and an HTML `<code>` are 14 px over the 16 px body and
+    /// 13.125 px over 15 px (`--code-size`, probes of 2026-11-15 and
+    /// earlier), on the baseline; Markdown's backticks keep their size
+    /// here, and a `<kbd>` in a `<sup>` is seven eighths of the raised size.
+    #[test]
+    fn kbd_and_html_code_are_set_at_the_code_size() {
+        let near = |a: f32, b: f32| (a - b).abs() < 0.01;
+        let m = build("Self.md", "<kbd>K</kbd> <code>c</code> `m`", &stub());
+        let t = para_text(&m.blocks[0]);
+        for word in ["K", "c"] {
+            let sc = style_at(t, word).script().unwrap();
+            let (size, rise) = sc.at(16.);
+            assert!(near(size, 14.) && rise == 0., "{word}: {size} {rise}");
+            let (size, _) = sc.at(15.);
+            assert!(near(size, 13.125), "{word}: {size}");
+        }
+        assert!(style_at(t, "m").code);
+        assert_eq!(style_at(t, "m").script(), None);
+        let raised = only(|s| {
+            s.sup = true;
+            s.kbd = true;
+        })
+        .script()
+        .unwrap();
+        let (size, rise) = raised.at(16.);
+        assert!(near(size, 16. * 5. / 6. * 7. / 8.), "{size}");
+        assert!(near(rise, 6.333), "{rise}");
+    }
+
+    /// Live Preview's widget sits outside `.markdown-rendered`: its
+    /// `<code>` is Chromium's 16 px `monospace` with no box, where `<kbd>`
+    /// keeps the theme's box and size (probe of 2026-11-15).
+    #[test]
+    fn live_previews_html_code_is_plain_monospace() {
+        let w = html_inline_widget("<code>c</code>").unwrap();
+        assert_eq!(w.runs, vec![(0..1, only(|s| s.mono = true))]);
+        assert_eq!(w.runs[0].1.script(), None);
+        let w = html_inline_widget("<kbd>K</kbd>").unwrap();
+        assert_eq!(w.runs, vec![(0..1, only(|s| s.kbd = true))]);
+        let w = html_inline_widget("<tt>t</tt>").unwrap();
+        assert_eq!(w.runs, vec![(0..1, only(|s| s.mono = true))]);
+    }
+
+    /// A `var(--…)` colour is read from the theme when it is drawn, as
+    /// Obsidian 1.15.1 computed it (probe of 2026-12-24): the light and the
+    /// dark theme answer differently, a snippet's own property is read
+    /// with its name's case (`--Mine` is not `--mine`), a fallback is taken
+    /// when the property is missing, a missing one with none leaves the
+    /// run's colour alone, and a `var()` inside `rgba()` resolves too.
+    #[test]
+    fn a_var_colour_follows_the_theme() {
+        use crate::theme::Theme;
+        let m = build(
+            "Self.md",
+            "<span style=\"color: var(--text-normal)\">a</span> \
+             <span style=\"color: var(--nope, #00ff00)\">b</span> \
+             <span style=\"color: var(--nope)\">c</span> \
+             <span style=\"background-color: var(--Mine)\">d</span> \
+             <font color=\"var(--nope, red)\">e</font> \
+             <span style=\"color: VAR(--text-normal)\">f</span> \
+             <span style=\"color: rgba(var(--my-rgb), 0.5)\">g</span> \
+             <span style=\"color: var(--mine)\">h</span>",
+            &stub(),
+        );
+        let t = para_text(&m.blocks[0]);
+        let color = |w: &str| style_at(t, w).color.unwrap();
+        assert_eq!(color("a"), CssColor::Var("var(--text-normal)"));
+        let (dark, light) = (Theme::dark(), Theme::light());
+        let hex = |c: gpui::Hsla| {
+            let r = gpui::Rgba::from(c);
+            let byte = |v: f32| ((v * 255.).round() as u32) & 0xff;
+            byte(r.r) << 24 | byte(r.g) << 16 | byte(r.b) << 8 | byte(r.a)
+        };
+        assert_eq!(
+            color("a").resolve(&dark.vars),
+            Some(hex(dark.tokens.text_normal))
+        );
+        assert_eq!(
+            color("a").resolve(&light.vars),
+            Some(hex(light.tokens.text_normal))
+        );
+        assert_ne!(
+            color("a").resolve(&dark.vars),
+            color("a").resolve(&light.vars)
+        );
+        assert_eq!(
+            color("f").resolve(&dark.vars),
+            color("a").resolve(&dark.vars)
+        );
+        assert_eq!(color("b").resolve(&dark.vars), Some(0x00ff00ff));
+        assert_eq!(color("c").resolve(&dark.vars), None);
+        // `<font color>` is HTML's legacy colour, which reads no `var()`.
+        assert_eq!(style_at(t, "e").color, None);
+        // A custom property's name keeps its case, as CSS reads it.
+        let config = scoria_formats::config::AppearanceConfig::default();
+        let themed = Theme::from_sources(
+            &config,
+            true,
+            &["body { --Mine: #123456; --text-normal: #abcdef; --my-rgb: 255, 255, 255 }".into()],
+        );
+        let bg = style_at(t, "d").background.unwrap();
+        assert_eq!(bg.resolve(&themed.vars), Some(0x123456ff));
+        assert_eq!(bg.resolve(&dark.vars), None);
+        assert_eq!(color("h").resolve(&themed.vars), None);
+        assert_eq!(color("g").resolve(&themed.vars), Some(0xffffff80));
+        assert_eq!(color("a").resolve(&themed.vars), Some(0xabcdefff));
+        // A literal needs no theme.
+        assert_eq!(
+            CssColor::Rgba(0xff0000ff).resolve(&Default::default()),
+            Some(0xff0000ff)
+        );
     }
 
     #[test]
@@ -4578,7 +4968,7 @@ mod tests {
                 ),
                 (1..2, only(|s| s.underline = true)),
                 // `<font color>` is the colour; `<small>` its size.
-                (5..6, only(|s| s.color = Some(0xff0000ff))),
+                (5..6, only(|s| s.color = Some(CssColor::Rgba(0xff0000ff)))),
                 (7..8, only(|s| s.small = true)),
             ]
         );
@@ -4587,7 +4977,8 @@ mod tests {
     /// The five properties of an inline `style` Scoria draws, as Obsidian
     /// 1.15.0 computed them (probe of 2026-11-15): named, hex, `rgb()` and
     /// `hsl()` colours, `background` as well as `background-color`, weight,
-    /// slant and line; a `var()` colour, a size and a `<span>`'s stray
+    /// slant and line; a `var()` colour is kept for the theme to answer
+    /// (`a_var_colour_follows_the_theme`); a size and a `<span>`'s stray
     /// `color` attribute are dropped.
     #[test]
     fn an_inline_style_attribute_colours_and_weights_its_text() {
@@ -4604,21 +4995,48 @@ mod tests {
             &stub(),
         );
         let t = para_text(&m.blocks[0]);
-        assert_eq!(style_at(t, "a"), only(|s| s.color = Some(0xff0000ff)));
-        assert_eq!(style_at(t, "b"), only(|s| s.color = Some(0x00ff00ff)));
-        assert_eq!(style_at(t, "c"), only(|s| s.background = Some(0xffff00ff)));
+        assert_eq!(
+            style_at(t, "a"),
+            only(|s| s.color = Some(CssColor::Rgba(0xff0000ff)))
+        );
+        assert_eq!(
+            style_at(t, "b"),
+            only(|s| s.color = Some(CssColor::Rgba(0x00ff00ff)))
+        );
+        assert_eq!(
+            style_at(t, "c"),
+            only(|s| s.background = Some(CssColor::Rgba(0xffff00ff)))
+        );
         assert_eq!(style_at(t, "d"), only(|s| s.bold = true));
         assert_eq!(style_at(t, "e"), only(|s| s.italic = true));
         assert_eq!(style_at(t, "f"), only(|s| s.underline = true));
         assert_eq!(style_at(t, "g"), only(|s| s.strike = true));
-        assert_eq!(style_at(t, "h"), only(|s| s.color = Some(0x0000ffff)));
-        assert_eq!(style_at(t, "i"), only(|s| s.color = Some(0x008000ff)));
-        assert_eq!(style_at(t, "j"), InlineStyle::default());
+        assert_eq!(
+            style_at(t, "h"),
+            only(|s| s.color = Some(CssColor::Rgba(0x0000ffff)))
+        );
+        assert_eq!(
+            style_at(t, "i"),
+            only(|s| s.color = Some(CssColor::Rgba(0x008000ff)))
+        );
+        assert_eq!(
+            style_at(t, "j"),
+            only(|s| s.color = Some(CssColor::Var("var(--text-accent)")))
+        );
         assert_eq!(style_at(t, "k"), InlineStyle::default());
         // The attribute wins over the tag's own weight.
-        assert_eq!(style_at(t, "l"), only(|s| s.color = Some(0xff0000ff)));
-        assert_eq!(style_at(t, "m"), only(|s| s.color = Some(0x663399ff)));
-        assert_eq!(style_at(t, "n"), only(|s| s.background = Some(0xffa500ff)));
+        assert_eq!(
+            style_at(t, "l"),
+            only(|s| s.color = Some(CssColor::Rgba(0xff0000ff)))
+        );
+        assert_eq!(
+            style_at(t, "m"),
+            only(|s| s.color = Some(CssColor::Rgba(0x663399ff)))
+        );
+        assert_eq!(
+            style_at(t, "n"),
+            only(|s| s.background = Some(CssColor::Rgba(0xffa500ff)))
+        );
         assert_eq!(style_at(t, "o"), InlineStyle::default());
         assert_eq!(style_at(t, "p"), InlineStyle::default());
     }

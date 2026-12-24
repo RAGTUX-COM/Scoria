@@ -13,8 +13,10 @@ use serde_json::{Map, Value};
 
 /// One ribbon button: the element id Scoria draws it under, its icon, what
 /// a click runs, the core plugin it belongs to and the name Obsidian gives
-/// it, which is its tooltip, its row on the Settings page and the second
-/// half of its `hiddenItems` key.
+/// it, which is its tooltip, its row on the Settings page, the second
+/// half of its `hiddenItems` key and what a screen reader calls it
+/// (`2026-12-24-accessibility-ribbon.json`: the name Chromium's
+/// accessibility tree gives the button is its `aria-label`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Item {
     pub id: &'static str,
@@ -493,6 +495,52 @@ mod tests {
                 "left-ribbon": { "hiddenItems": { "daily-notes:Open today’s note": false } }
             })
         );
+    }
+
+    /// The 2026-12-24 probe of Obsidian 1.15.1's accessibility tree, with
+    /// every ribbon button on (`s03`).
+    const AX: &str =
+        include_str!("../../../tools/obsidian-probe/results/2026-12-24-accessibility-ribbon.json");
+
+    /// A button's label is its accessible name, so each has to be the name
+    /// Chromium's tree gave the same button: every node of the ribbon that
+    /// has a name, against the table. Obsidian's eleven are Scoria's eleven.
+    #[test]
+    fn the_labels_are_the_names_obsidians_accessibility_tree_gives() {
+        let probe: Value = serde_json::from_str(AX).unwrap();
+        let mut observed: Vec<&str> = probe["s03-all-buttons"]["axNotIgnored"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|node| node["name"].as_str())
+            .collect();
+        assert_eq!(observed.len(), ITEMS.len());
+        let mut labels: Vec<&str> = ITEMS.iter().map(|i| i.label).collect();
+        observed.sort_unstable();
+        labels.sort_unstable();
+        assert_eq!(labels, observed);
+    }
+
+    /// What Scoria departs from, pinned so a later Obsidian that changes it
+    /// is noticed when the probe is re-run: the buttons are named `generic`
+    /// nodes there, not buttons, each name comes from `aria-label`, and
+    /// none can take the keyboard's focus (`tabIndex` -1, and `focus()`
+    /// leaves the focus where it was).
+    #[test]
+    fn obsidians_ribbon_buttons_are_named_generics_out_of_the_tab_order() {
+        let probe: Value = serde_json::from_str(AX).unwrap();
+        for node in probe["s03-all-buttons"]["axNotIgnored"].as_array().unwrap() {
+            if node["name"].is_null() {
+                continue;
+            }
+            assert_eq!(node["role"], "generic", "{node}");
+            assert_eq!(node["nameFrom"], serde_json::json!(["aria-label"]));
+            assert!(node["focusable"].is_null(), "{node}");
+        }
+        for button in probe["s05-keyboard"]["focusCall"].as_array().unwrap() {
+            assert_eq!(button["tabIndex"], -1, "{button}");
+            assert_eq!(button["focused"], false, "{button}");
+        }
     }
 
     /// Every key the table makes is one Obsidian wrote.

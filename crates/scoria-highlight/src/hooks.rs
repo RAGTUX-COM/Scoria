@@ -27,7 +27,9 @@
 //! tagged template (`` html`…` ``, `` css`…` ``, `` sql`…` ``) in the
 //! language its tag names, and without it that body is one uncoloured
 //! `embedded-code` token between its backticks — a gap, filed in
-//! [[UI parity backlog]].
+//! [[UI parity backlog]]. Two languages are left out of the table for want
+//! of a hook: `soy`, which stands on `markup-templating`, and `xquery`,
+//! whose `after-tokenize` is a variant of JSX's walk.
 
 use crate::engine::{tokenize, Node, Token};
 use crate::languages;

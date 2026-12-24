@@ -1,0 +1,18 @@
+// a comment
+module example {
+  yang-version 1.1;
+  namespace "urn:example";
+  prefix ex;
+  /* block */
+  container interfaces {
+    list interface {
+      key "name";
+      leaf name { type string; }
+      leaf mtu {
+        type uint16 { range "68..9000"; }
+        default 1500;
+      }
+      leaf enabled { type boolean; default true; }
+    }
+  }
+}

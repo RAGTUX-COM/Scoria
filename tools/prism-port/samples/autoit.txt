@@ -1,0 +1,16 @@
+; a comment
+#include <MsgBoxConstants.au3>
+Local $iCount = 0x10
+Global Const $sName = "World"
+#cs
+A block comment
+#ce
+For $i = 1 To 10 Step 2
+    $iCount += $i
+Next
+If $iCount > 20 Then
+    MsgBox($MB_OK, "Title", "Hello " & $sName & @CRLF)
+EndIf
+Func Add($a, $b)
+    Return $a + $b
+EndFunc

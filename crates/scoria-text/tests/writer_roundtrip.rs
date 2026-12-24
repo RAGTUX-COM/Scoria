@@ -167,7 +167,7 @@ list:
 /// fresh in a temporary folder for every test that walks the notes: a byte
 /// order mark with each ending, CRLF, mixed endings, no final newline, a note
 /// that is nothing but a mark, combining marks and joined emoji, the odd YAML
-/// above, and links to missing files. The corpus has one CRLF note and no
+/// above, links to missing files, and lone carriage returns. The corpus has one CRLF note and no
 /// mixed one, so without these every property below says nothing about them.
 fn fixture_notes() -> Vec<(&'static str, String)> {
     let crlf = |s: &str| s.replace('\n', "\r\n");
@@ -227,6 +227,16 @@ fn fixture_notes() -> Vec<(&'static str, String)> {
             format!("\u{feff}{}", crlf(LINKS_TO_MISSING)),
         ),
         ("Neighbour.md", "# Neighbour\n\n## Section\n".into()),
+        // Lone carriage returns, the classic Mac ending, kept as characters
+        // of their lines; the second one sits right before a CRLF ending in a
+        // Unix file, which an edited save used to drop.
+        ("Lone cr.md", "# Old Mac\rline one\rline two\n".into()),
+        (
+            "Cr before crlf.md",
+            "# Stray\nline one\r\r\nline two\nline three\n".into(),
+        ),
+        // Every inner probe offset lands inside a word, `mult|iple`.
+        ("Inside a word.md", "multiple multiple\n".into()),
     ]
 }
 
@@ -420,7 +430,7 @@ fn undo_all(buf: &mut TextBuffer, note: &Path) -> String {
 #[test]
 fn opening_every_note_and_saving_it_changes_no_bytes() {
     let (_fixture, notes) = notes_under_test();
-    let (mut with_bom, mut with_crlf, mut mixed, mut unended) = (0, 0, 0, 0);
+    let (mut with_bom, mut with_crlf, mut mixed, mut unended, mut lone_cr) = (0, 0, 0, 0, 0);
     for note in &notes {
         let raw = std::fs::read_to_string(note).unwrap();
         let buf = TextBuffer::from_file(&raw);
@@ -437,11 +447,15 @@ fn opening_every_note_and_saving_it_changes_no_bytes() {
             "a fresh buffer is dirty: {}",
             note.display()
         );
-        assert!(
-            !buf.text().contains('\r'),
-            "a carriage return reached the buffer: {}",
+        // The endings are normalized away; a lone `\r` is a character of its
+        // line and stays (one right before a CRLF ending included).
+        assert_eq!(
+            buf.text().matches('\r').count(),
+            raw.matches('\r').count() - raw.matches("\r\n").count(),
+            "a line ending's carriage return reached the buffer: {}",
             note.display()
         );
+        lone_cr += usize::from(buf.text().contains('\r'));
         with_bom += usize::from(buf.bom());
         with_crlf += usize::from(buf.crlf());
         check_invariants(&buf, note, "open");
@@ -452,6 +466,10 @@ fn opening_every_note_and_saving_it_changes_no_bytes() {
     assert!(with_crlf > 3, "only {with_crlf} notes use CRLF");
     assert!(mixed > 3, "only {mixed} notes mix their line endings");
     assert!(unended > 3, "only {unended} notes lack a final newline");
+    assert!(
+        lone_cr >= 2,
+        "only {lone_cr} notes keep a lone carriage return"
+    );
 }
 
 // ----- every command is invertible -----------------------------------------
@@ -508,9 +526,16 @@ fn an_edit_at_several_cursors_undoes_back_to_the_original_bytes() {
             "a cursor was lost typing in {}",
             note.display()
         );
+        // Built rather than counted: a cursor inside a word of the note
+        // (`mult|iple`) splits the note's own "multi" as it types one, so a
+        // count of the word says nothing.
+        let mut want = TextBuffer::from_file(&raw).text().to_string();
+        for &at in offsets.iter().rev() {
+            want.insert_str(at, "multi");
+        }
         assert_eq!(
-            buf.text().matches("multi").count() - raw.matches("multi").count(),
-            cursors,
+            buf.text(),
+            want,
             "not every cursor typed in {}",
             note.display()
         );
@@ -1110,6 +1135,13 @@ where
     let Ok(before) = std::fs::read_to_string(&path) else {
         return false;
     };
+    // A zero-byte config file holds nothing to keep, and reads as a missing
+    // one (`Vault::read_config`); a vault can have one, so it is reported,
+    // not failed.
+    if is_blank_config(&before) {
+        eprintln!("{} is empty; nothing to round-trip", path.display());
+        return false;
+    }
     let value: T = vault
         .read_config(name)
         .unwrap_or_else(|e| panic!("reading {}: {e}", path.display()))
@@ -1123,6 +1155,13 @@ where
         path.display()
     );
     true
+}
+
+fn is_blank_config(text: &str) -> bool {
+    text.strip_prefix('\u{feff}')
+        .unwrap_or(text)
+        .trim()
+        .is_empty()
 }
 
 #[test]
@@ -1202,7 +1241,9 @@ fn every_config_file_is_written_back_byte_identical() {
             "templates.json",
             "daily-notes.json",
         ];
-        if !modelled.iter().any(|name| dir.join(name).is_file()) {
+        if !modelled.iter().any(|name| {
+            std::fs::read_to_string(dir.join(name)).is_ok_and(|text| !is_blank_config(&text))
+        }) {
             eprintln!(
                 "{} holds no modelled config file; nothing to round-trip",
                 dir.display()
@@ -1299,12 +1340,14 @@ fn in_obsidians_layout(text: &str) -> bool {
 /// runs are always here (what it writes for a canvas made in the app, or on
 /// closing one unedited, is not a fixed point: see
 /// `scoria-formats/tests/canvas_obsidian.rs`); a real vault's own are added
-/// when `SCORIA_ROUNDTRIP_VAULT` names one.
+/// when `SCORIA_ROUNDTRIP_VAULT` names one. `api.out.canvas`, written before
+/// it was ever read and so with its groups among the other nodes, holds the
+/// one reordering a read makes.
 #[test]
 fn every_canvas_obsidian_saved_is_written_back_byte_identical() {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let fixtures = repo.join("scoria-formats/tests/canvas");
-    let mut canvases: Vec<PathBuf> = ["scrambled", "order", "noedges"]
+    let mut canvases: Vec<PathBuf> = ["scrambled", "order", "noedges", "api"]
         .iter()
         .map(|n| fixtures.join(format!("{n}.out.canvas")))
         .collect();
@@ -1350,7 +1393,21 @@ fn every_canvas_obsidian_saved_is_written_back_byte_identical() {
             //
             //   - the rewrite only moves keys, never a value, and
             //   - it happens once -- the second pass is a fixed point.
-            let a: serde_json::Value = serde_json::from_str(&before).unwrap();
+            //
+            // The other move is the nodes': Obsidian reads a file's groups
+            // first (`scoria-formats::canvas`), so a canvas written with a
+            // group after other nodes -- by a plugin, a script, or the API
+            // before the file was ever read (`api.out.canvas`) -- comes back
+            // with its groups at the front, in their order, and the rest in
+            // theirs. That is the only reordering allowed.
+            let mut a: serde_json::Value = serde_json::from_str(&before).unwrap();
+            if let Some(nodes) = a.get_mut("nodes").and_then(|n| n.as_array_mut()) {
+                let (mut groups, rest): (Vec<_>, Vec<_>) = std::mem::take(nodes)
+                    .into_iter()
+                    .partition(|n| n.get("type").and_then(|t| t.as_str()) == Some("group"));
+                groups.extend(rest);
+                *nodes = groups;
+            }
             let b: serde_json::Value = serde_json::from_str(&once).unwrap();
             assert_eq!(
                 a,

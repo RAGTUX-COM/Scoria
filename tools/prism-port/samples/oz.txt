@@ -1,0 +1,14 @@
+% a comment
+declare
+fun {Fact N}
+   if N =< 1 then 1
+   else N * {Fact N-1}
+   end
+end
+/* block */
+local X Y in
+   X = 'atom'
+   Y = "string"
+   {Browse {Fact 10}}
+   {Show [1 2 3]#X}
+end

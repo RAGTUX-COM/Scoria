@@ -1,0 +1,14 @@
+# a comment
+@load base/frameworks/notice
+module Example;
+export {
+    redef enum Notice::Type += { Big_Transfer };
+    const threshold: count = 1024 &redef;
+}
+global hosts: set[addr] = { 10.0.0.1, 192.168.1.2 };
+event connection_established(c: connection)
+    {
+    local orig = c$id$orig_h;
+    if ( orig in hosts && c$orig$size > threshold )
+        print fmt("big: %s", orig);
+    }

@@ -102,10 +102,25 @@ enum Pending {
     None,
     G,
     Z,
-    Find { forward: bool, till: bool },
+    Find {
+        forward: bool,
+        till: bool,
+    },
     Replace,
     Register,
-    Object { around: bool },
+    Object {
+        around: bool,
+    },
+    /// `m`: the mark's name comes next.
+    SetMark,
+    /// `'` (linewise) or `` ` ``: the mark to go to comes next.
+    GoMark {
+        linewise: bool,
+    },
+    /// `]` or `[`: `` ` `` or `'` comes next, for the next or previous mark.
+    Bracket {
+        forward: bool,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -151,6 +166,33 @@ enum Mot {
         down: bool,
         half: bool,
     },
+    /// `` `a `` to the mark itself, `'a` to its line's first non-blank.
+    Mark {
+        name: char,
+        linewise: bool,
+    },
+    /// `` ]` ``, `` [` ``, `]'` and `['`: the nearest lower-case mark after
+    /// or before the cursor.
+    MarkJump {
+        forward: bool,
+        linewise: bool,
+    },
+}
+
+impl Mot {
+    /// The motions codemirror-vim puts on the jump list.
+    fn is_jump(self) -> bool {
+        matches!(
+            self,
+            Mot::DocStart
+                | Mot::DocEnd
+                | Mot::ParaFwd
+                | Mot::ParaBack
+                | Mot::Match
+                | Mot::Search { .. }
+                | Mot::Mark { .. }
+        )
+    }
 }
 
 /// What an operator acts on. Charwise: `start..end`. Linewise: every line
@@ -212,6 +254,11 @@ pub struct Vim {
     written: (usize, usize),
     last_find: Option<(char, bool, bool)>,
     search: Option<(String, bool)>,
+    /// Where `*` or `#` started, before it stepped to its word's start:
+    /// the jump list records the jump from there.
+    jump_from: Option<usize>,
+    /// `:12` moves without a jump.
+    no_jump: bool,
     prompt: Option<Prompt>,
     keys: Vec<Key>,
     depth: usize,
@@ -476,6 +523,8 @@ impl Vim {
             written: (0, 0),
             last_find: None,
             search: None,
+            jump_from: None,
+            no_jump: false,
             prompt: None,
             keys: Vec::new(),
             depth: 0,
@@ -597,7 +646,7 @@ impl Vim {
     }
 
     /// A selection made outside Vim becomes a visual one.
-    fn adopt_selection(&mut self, buf: &TextBuffer) {
+    fn adopt_selection(&mut self, buf: &mut TextBuffer) {
         let sel = buf.selection();
         let last = buf.prev_grapheme_boundary(sel.end).max(sel.start);
         if buf.head < buf.anchor {
@@ -609,11 +658,21 @@ impl Vim {
         }
         self.mode = Mode::Visual;
         self.written = (buf.anchor, buf.head);
+        self.set_visual_marks(buf);
+    }
+
+    /// Every change to a visual selection, the mouse's included, sets `<`
+    /// and `>` to its ends, as codemirror-vim's motions do.
+    fn set_visual_marks(&self, buf: &mut TextBuffer) {
+        let (a, b) = (self.vanchor.min(self.vhead), self.vanchor.max(self.vhead));
+        buf.marks.set('<', a);
+        buf.marks.set('>', b);
     }
 
     fn finish(&mut self, buf: &mut TextBuffer) {
         if matches!(self.mode, Mode::Visual | Mode::VisualLine) {
             self.write_visual(buf);
+            self.set_visual_marks(buf);
         }
         let idle = self.op.is_none()
             && self.pending == Pending::None
@@ -720,6 +779,19 @@ impl Vim {
         self.changed = true;
     }
 
+    /// Several replacements, in the text as it stands, as one change.
+    fn edit_lines(&mut self, buf: &mut TextBuffer, edits: Vec<(Range<usize>, String)>) {
+        let edits: Vec<_> = edits
+            .into_iter()
+            .filter(|(r, new)| buf.text()[r.clone()] != *new)
+            .collect();
+        // The caller places the cursor.
+        if buf.edit_many(edits, 0, None) {
+            self.edited = true;
+            self.changed = true;
+        }
+    }
+
     // ----- dispatch ------------------------------------------------------------
 
     fn command(&mut self, buf: &mut TextBuffer, key: Key, host: &mut dyn Host) -> bool {
@@ -782,6 +854,35 @@ impl Vim {
                 self.g_key(buf, key, host);
                 return true;
             }
+            Pending::SetMark => {
+                self.take_count();
+                if let Key::Char(c) = key {
+                    let at = self.pos(buf);
+                    buf.marks.set(c, at);
+                }
+                self.clear();
+                return true;
+            }
+            Pending::GoMark { linewise } => {
+                match key {
+                    Key::Char(name) => self.run_motion(buf, Mot::Mark { name, linewise }, host),
+                    _ => self.clear(),
+                }
+                return true;
+            }
+            Pending::Bracket { forward } => {
+                match key {
+                    Key::Char(c @ ('`' | '\'')) => {
+                        let m = Mot::MarkJump {
+                            forward,
+                            linewise: c == '\'',
+                        };
+                        self.run_motion(buf, m, host);
+                    }
+                    _ => self.clear(),
+                }
+                return true;
+            }
             Pending::Z => {
                 self.view = match key {
                     Key::Char('z') | Key::Char('.') => Some(View::Center),
@@ -815,6 +916,14 @@ impl Vim {
             Key::Ctrl('r') => {
                 self.clear();
                 self.undo(buf, true);
+                return true;
+            }
+            Key::Ctrl(c @ ('o' | 'i')) => {
+                if self.op.is_some() {
+                    self.clear();
+                } else {
+                    self.walk_jumps(buf, c == 'i');
+                }
                 return true;
             }
             Key::Ctrl('v') if !self.visual() && self.op.is_none() => {
@@ -915,6 +1024,8 @@ impl Vim {
                 'g' => self.pending = Pending::G,
                 '/' | '?' => self.open_prompt(c),
                 '*' | '#' => self.word_search(buf, c == '*', host),
+                '\'' | '`' => self.pending = mark_pending(c),
+                '[' | ']' => self.pending = Pending::Bracket { forward: c == ']' },
                 _ => self.clear(),
             }
             return;
@@ -933,6 +1044,9 @@ impl Vim {
             'g' => self.pending = Pending::G,
             'z' => self.pending = Pending::Z,
             '"' => self.pending = Pending::Register,
+            'm' => self.pending = Pending::SetMark,
+            '\'' | '`' => self.pending = mark_pending(c),
+            '[' | ']' => self.pending = Pending::Bracket { forward: c == ']' },
             '/' | '?' | ':' => self.open_prompt(c),
             '*' | '#' => self.word_search(buf, c == '*', host),
             _ if self.visual() => self.visual_command(buf, c, host),
@@ -1155,14 +1269,43 @@ impl Vim {
     /// saved by the app, not by `:w`.
     fn ex(&mut self, buf: &mut TextBuffer, line: &str, host: &mut dyn Host) {
         self.clear();
+        let word = line.len()
+            - line
+                .trim_start_matches(|c: char| c.is_ascii_alphabetic())
+                .len();
+        let (name, args) = line.split_at(word);
         if let Ok(n) = line.parse::<usize>() {
             self.count = Some(n.max(1));
+            self.no_jump = true;
             self.run_motion(buf, Mot::DocEnd, host);
+            self.no_jump = false;
         } else if line == "$" {
+            self.no_jump = true;
             self.run_motion(buf, Mot::DocEnd, host);
+            self.no_jump = false;
         } else if line == "noh" || line == "nohlsearch" {
             self.search = None;
+        } else if name.len() >= 4 && "delmarks".starts_with(name) {
+            delete_marks(buf, args);
         }
+    }
+
+    /// `Ctrl-O` and `Ctrl-I`: back and forward along the jump list. Visual
+    /// mode keeps its selection, as codemirror-vim's does.
+    fn walk_jumps(&mut self, buf: &mut TextBuffer, forward: bool) {
+        let (n, _) = self.take_count();
+        if self.visual() {
+            return;
+        }
+        let n = n as isize;
+        let at = buf
+            .marks
+            .move_jump(if forward { n } else { -n }, buf.head)
+            .flatten()
+            .unwrap_or(buf.head);
+        self.goal = None;
+        let p = clamp(buf, at);
+        buf.set_cursor(p, None);
     }
 
     fn word_search(&mut self, buf: &mut TextBuffer, forward: bool, host: &mut dyn Host) {
@@ -1186,6 +1329,7 @@ impl Vim {
         }
         let pattern = format!(r"\b{}\b", regex::escape(&text[s..e]));
         self.search = Some((pattern, forward));
+        self.jump_from = Some(pos);
         // From the word's start, so `#` does not find the word it is on.
         if !forward {
             self.move_to(buf, s);
@@ -1215,10 +1359,14 @@ impl Vim {
                 return;
             }
         }
+        let jump_from = self.jump_from.take().unwrap_or(from);
         let Some((to, span)) = self.motion(buf, from, m, count, had, op.is_some()) else {
             self.clear();
             return;
         };
+        if m.is_jump() && !self.no_jump {
+            buf.marks.add_jump(jump_from, to);
+        }
         let Some(op) = op else {
             self.move_to(buf, to);
             return;
@@ -1248,7 +1396,10 @@ impl Vim {
                                 e = back;
                             }
                         }
-                    } else if e == line_start {
+                    } else if e == line_start && !matches!(m, Mot::Mark { .. }) {
+                        // Vim's rule for an exclusive motion that ends a
+                        // line early; codemirror-vim's marks keep the range
+                        // as it is.
                         e = buf.line_range(le - 1).end;
                         linewise = s <= first_nonblank(buf, ls);
                     }
@@ -1455,6 +1606,53 @@ impl Vim {
                 }
                 (p, Span::Exclusive)
             }
+            Mot::Mark { name, linewise } => {
+                let at = match name {
+                    // The jump list's last entry, or the start when there
+                    // is none.
+                    '\'' | '`' => buf.marks.find_jump(-1, from).unwrap_or(0),
+                    '.' => buf.marks.last_edit_end(),
+                    _ => buf.marks.get(name)?,
+                }
+                .min(buf.len());
+                if linewise {
+                    (first_nonblank(buf, line_of(buf, at)), Span::Line)
+                } else {
+                    (at, Span::Exclusive)
+                }
+            }
+            Mot::MarkJump { forward, linewise } => {
+                // codemirror-vim's search, over the marks by name: a mark
+                // on the cursor's line is skipped linewise, and the nearest
+                // one past the cursor wins.
+                let mut best = from;
+                for _ in 0..n {
+                    let cursor = best;
+                    for mark in buf.marks.lower() {
+                        let wrong = if forward {
+                            mark < cursor
+                        } else {
+                            cursor < mark
+                        };
+                        if wrong || (linewise && line_of(buf, mark) == line_of(buf, cursor)) {
+                            continue;
+                        }
+                        let between = if forward {
+                            cursor < mark && mark < best
+                        } else {
+                            best < mark && mark < cursor
+                        };
+                        if cursor == best || between {
+                            best = mark;
+                        }
+                    }
+                }
+                if linewise {
+                    (first_nonblank(buf, line_of(buf, best)), Span::Line)
+                } else {
+                    (best, Span::Exclusive)
+                }
+            }
         })
     }
 
@@ -1613,29 +1811,24 @@ impl Vim {
                 } else {
                     " ".repeat(self.tab_size.max(1) as usize)
                 };
-                let (s, e) = (buf.line_range(l0).start, buf.line_range(l1).end);
                 let width = self.tab_size.max(1) as usize;
-                let new = buf.text()[s..e]
-                    .split('\n')
-                    .map(|line| {
+                // Each line's indentation alone, so marks further along a
+                // line keep their place.
+                let edits = (l0..=l1)
+                    .filter_map(|l| {
+                        let (start, line) = (buf.line_range(l).start, buf.line_text(l));
                         if op == Op::Indent {
-                            if line.is_empty() {
-                                String::new()
-                            } else {
-                                format!("{unit}{line}")
-                            }
-                        } else if let Some(rest) = line.strip_prefix('\t') {
-                            rest.to_string()
-                        } else {
-                            let spaces = line.len() - line.trim_start_matches(' ').len();
-                            line[spaces.min(width)..].to_string()
+                            return (!line.is_empty()).then(|| (start..start, unit.clone()));
                         }
+                        let n = if line.starts_with('\t') {
+                            1
+                        } else {
+                            (line.len() - line.trim_start_matches(' ').len()).min(width)
+                        };
+                        (n > 0).then(|| (start..start + n, String::new()))
                     })
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                if new != buf.text()[s..e] {
-                    self.edit(buf, s..e, &new);
-                }
+                    .collect();
+                self.edit_lines(buf, edits);
                 let p = clamp(buf, first_nonblank(buf, l0));
                 buf.set_cursor(p, None);
             }
@@ -1807,25 +2000,29 @@ impl Vim {
         if last <= first {
             return;
         }
-        let (s, e) = (buf.line_range(first).start, buf.line_range(last).end);
-        let mut out = String::new();
+        let s = buf.line_range(first).start;
+        let mut out = buf.line_text(first).to_string();
         let mut at = 0;
-        for (i, line) in buf.text()[s..e].split('\n').enumerate() {
-            if i == 0 {
-                out.push_str(line);
-                continue;
-            }
+        // One edit per joint, the newline and the indentation after it, so
+        // the marks in the joined lines move with their text.
+        let mut edits = Vec::new();
+        for l in first + 1..=last {
+            let line = buf.line_text(l);
             let rest = line.trim_start();
             at = out.len();
+            let mut joint = String::new();
             if !rest.is_empty() {
                 if !out.is_empty() && !out.ends_with(char::is_whitespace) && !rest.starts_with(')')
                 {
-                    out.push(' ');
+                    joint.push(' ');
                 }
+                out.push_str(&joint);
                 out.push_str(rest);
             }
+            let start = buf.line_range(l).start;
+            edits.push((start - 1..start + line.len() - rest.len(), joint));
         }
-        self.edit(buf, s..e, &out);
+        self.edit_lines(buf, edits);
         let p = clamp(buf, s + at);
         buf.set_cursor(p, None);
     }
@@ -1919,6 +2116,43 @@ impl Vim {
         self.depth = depth;
         self.keys.clear();
         self.changed = false;
+    }
+}
+
+fn mark_pending(c: char) -> Pending {
+    Pending::GoMark {
+        linewise: c == '\'',
+    }
+}
+
+/// `:delmarks a b-d`: letters and same-case ranges of them, stopping at
+/// the first argument that is neither, as codemirror-vim does.
+fn delete_marks(buf: &mut TextBuffer, args: &str) {
+    let mut rest = args.trim().chars().peekable();
+    while let Some(&c) = rest.peek() {
+        if c.is_whitespace() {
+            rest.next();
+            continue;
+        }
+        if !c.is_ascii_alphabetic() {
+            return;
+        }
+        rest.next();
+        if rest.peek() == Some(&'-') {
+            rest.next();
+            match rest.next() {
+                Some(end)
+                    if end.is_ascii_alphabetic()
+                        && end.is_ascii_lowercase() == c.is_ascii_lowercase()
+                        && c < end =>
+                {
+                    (c..=end).for_each(|m| buf.marks.remove(m));
+                }
+                _ => return,
+            }
+        } else {
+            buf.marks.remove(c);
+        }
     }
 }
 
@@ -2491,5 +2725,229 @@ mod tests {
             vim.key(&mut buf, Key::Char(c), &mut clip);
         }
         assert_eq!(clip.0, "fzzoo bar\n");
+    }
+
+    #[test]
+    fn marks_set_and_jump() {
+        assert_eq!(run("  ab|c\nx\ny", "maG`a"), "  ab|c\nx\ny");
+        assert_eq!(run("  ab|c\nx\ny", "maG'a"), "  |abc\nx\ny");
+        // A count does nothing to either.
+        assert_eq!(run("  ab|c\nx\ny", "maG3`a"), "  ab|c\nx\ny");
+        // An unset mark goes nowhere, and takes its operator with it.
+        assert_eq!(run("|abc\nd", "j`b"), "abc\n|d");
+        assert_eq!(run("|abc\nd", "d'bx"), "|bc\nd");
+        // Upper case, digits and `_` are marks too; other names are not.
+        assert_eq!(run("a|bc\nd", "mAjm1m_k0`A"), "a|bc\nd");
+        assert_eq!(run("a|bc\nd", "m1j`1"), "a|bc\nd");
+        assert_eq!(run("a|bc\nd", "m_j`_"), "a|bc\nd");
+        assert_eq!(run("a|bc\nd", "m\"j`\""), "abc\n|d");
+        // Setting a mark again moves it.
+        assert_eq!(run("|abc", "mallma0`a"), "ab|c");
+        assert_eq!(run("é|日本", "ma0`a"), "é|日本");
+    }
+
+    #[test]
+    fn marks_as_motions_for_operators() {
+        assert_eq!(run("a\n|b\nc\nd", "majjd'a"), "|a");
+        assert_eq!(run("a\n|b\nc\nd", "jmakd'a"), "a\n|d");
+        assert_eq!(run("|foo bar baz", "wwmaggd`a"), "|baz");
+        assert_eq!(run("foo |bar baz", "mawy`aP"), "foo bar| bar baz");
+        assert_eq!(run("foo |bar baz", "mawc`ax<Esc>"), "foo |xbaz");
+        assert_eq!(run("|foo bar", "wma0gU`a"), "|FOO bar");
+        // codemirror-vim keeps `` ` `` exclusive to the very character,
+        // even when it is the start of a line.
+        assert_eq!(run("|ab\ncd", "jmakd`a"), "|cd");
+        // A mark at the start of the lines deleted stays at their place,
+        // and a repeat goes to it again.
+        assert_eq!(run("|a\nb\nc\nd", "majd'aj."), "|");
+        // One the deletion spans is gone, and the repeat with it.
+        assert_eq!(run("a\nb\n|c\nd\ne", "maGd'akk."), "|a\nb");
+    }
+
+    #[test]
+    fn marks_in_visual_mode() {
+        assert_eq!(run("|abc def", "wmabv`ad"), "|ef");
+        assert_eq!(run("a\nb\n|c", "maggV'ad"), "|");
+        // `m` in visual mode marks the moving end.
+        assert_eq!(run("a|bc", "vlma<Esc>0`a"), "ab|c");
+    }
+
+    #[test]
+    fn the_visual_marks() {
+        assert_eq!(run("a|bcdef", "vll<Esc>0`>"), "abc|def");
+        assert_eq!(run("a|bcdef", "vll<Esc>$`<"), "a|bcdef");
+        // Backwards: still the start and the end.
+        assert_eq!(run("abc|def", "vhh<Esc>0`>"), "abc|def");
+        assert_eq!(run("a\nb|c\nd", "Vj<Esc>gg`>"), "a\nbc\n|d");
+        assert_eq!(run("  a\nb|c\nd", "Vk<Esc>G'<"), "  |a\nbc\nd");
+        // A mouse selection sets them as well.
+        let mut vim = Vim::new();
+        let mut buf = TextBuffer::from_file("hello world");
+        buf.set_cursor(5, Some(1));
+        run_with(&mut vim, &mut buf, "<Esc>`<");
+        assert_eq!(show(&vim, &buf), "h|ello world");
+        run_with(&mut vim, &mut buf, "`>");
+        assert_eq!(show(&vim, &buf), "hell|o world");
+        // Before any selection there are none.
+        assert_eq!(run("a|b", "`<"), "a|b");
+    }
+
+    #[test]
+    fn the_previous_jump_position() {
+        assert_eq!(run("a|b\nc\nd", "G``"), "a|b\nc\nd");
+        assert_eq!(run("  a|b\nc\nd", "G''"), "  |ab\nc\nd");
+        // Back and forth.
+        assert_eq!(run("a|b\nc\nd", "G````"), "ab\nc\n|d");
+        assert_eq!(run("a|b\nc\nd", "G``````"), "a|b\nc\nd");
+        // With no jump yet, the start of the note.
+        assert_eq!(run("a\nb|c", "``"), "|a\nbc");
+        // Plain motions are not jumps; searches, `%`, `{`, `}` and marks are.
+        assert_eq!(run("a\n|b\nc", "j``"), "|a\nb\nc");
+        assert_eq!(run("|one two\nthree", "/three<CR>``"), "|one two\nthree");
+        assert_eq!(run("|(a)", "%``"), "|(a)");
+        assert_eq!(run("|a\nb\n\nc", "}``"), "|a\nb\n\nc");
+        assert_eq!(run("a|b\nc", "jmagg`a``"), "|ab\nc");
+        // `*` jumps from where it was, not from its word's start.
+        assert_eq!(run("o|ne two one", "*``"), "o|ne two one");
+        // `:3` is not a jump.
+        assert_eq!(run("a\n|b\nc", ":3<CR>``"), "|a\nb\nc");
+        // As an operator's motion.
+        assert_eq!(run("a\n|b\nc", "Gd''"), "|a");
+    }
+
+    #[test]
+    fn the_jump_list() {
+        assert_eq!(run("|a\nb\nc", "G<C-o>"), "|a\nb\nc");
+        assert_eq!(run("|a\nb\nc", "G<C-o><C-i>"), "a\nb\n|c");
+        assert_eq!(run("|a\nb\nc\n\nd", "}G<C-o><C-o>"), "|a\nb\nc\n\nd");
+        assert_eq!(run("|a\nb\nc\n\nd", "}G2<C-o>"), "|a\nb\nc\n\nd");
+        assert_eq!(run("|a\nb\nc\n\nd", "}G2<C-o><C-i>"), "a\nb\nc\n|\nd");
+        // Nothing to go back to.
+        assert_eq!(run("a\n|b", "<C-o>"), "a\n|b");
+        // Visual mode keeps its selection.
+        assert_eq!(run("|ab\nc", "Gvgg<C-o>"), "[ab\nc]");
+        // A jump whose text was deleted is passed over.
+        assert_eq!(run("|abc d\nef", "lG<C-o>0dw<C-o>"), "|d\nef");
+        assert_eq!(run("|abc d\nef", "lG<C-o>0dw<C-o><C-i>"), "d\n|ef");
+    }
+
+    #[test]
+    fn the_last_change_mark() {
+        assert_eq!(run("abc\nde|f", "xgg`."), "abc\nd|e");
+        assert_eq!(run("|abc\nd", "Axy<Esc>G`."), "abcx|y\nd");
+        assert_eq!(run("|abc\nd", "Axy<Esc>G'."), "|abcxy\nd");
+        // An undo is a change too.
+        assert_eq!(run("ab|c\nd", "xGu`."), "ab|c\nd");
+        // Before any change, the start.
+        assert_eq!(run("a\n|b", "`."), "|a\nb");
+        assert_eq!(run("a\n|b", "m.gg`."), "|a\nb");
+    }
+
+    #[test]
+    fn marks_move_with_the_text() {
+        // Text typed before a mark moves it; after it, does not.
+        assert_eq!(run("ab|c\nd", "maggIxy<Esc>`a"), "xyab|c\nd");
+        assert_eq!(run("ab|c\nd", "maGAxy<Esc>`a"), "ab|c\ndxy");
+        assert_eq!(run("a\nb|c", "maggOx<Esc>`a"), "x\na\nb|c");
+        // Text typed at the mark goes after it, as a CodeMirror bookmark.
+        assert_eq!(run("ab|c", "maixy<Esc>`a"), "ab|xyc");
+        // A paste and a join move it too.
+        assert_eq!(run("|a\nb\ncd", "G$maggyyP`a"), "a\na\nb\nc|d");
+        assert_eq!(run("|a\nbc", "jlmaggJ`a"), "a b|c");
+        assert_eq!(run("|a\nbc", "jlmagg>j`a"), "\ta\n\tb|c");
+        assert_eq!(run("|\ta\n\tbc", "jllmagg<j`a"), "a\nb|c");
+        // An undo moves it back.
+        assert_eq!(run("ab|c", "ma0ixy<Esc>u$`a"), "ab|c");
+    }
+
+    #[test]
+    fn a_deleted_mark_is_gone() {
+        // A deletion that spans the mark takes it.
+        assert_eq!(run("a|bc d", "ma0dw`a"), "|d");
+        assert_eq!(run("a|bc d", "ma0dwx`a"), "|");
+        assert_eq!(run("a\nb|c\nd", "maddgg`a"), "|a\nd");
+        // Undo brings the text back, not the mark.
+        assert_eq!(run("a|bc d", "ma0dwu$`a"), "abc |d");
+        // One at the deletion's start stays there; one at its end moves up.
+        assert_eq!(run("|abc de f", "madw$`a"), "|de f");
+        assert_eq!(run("abc |def", "ma0dw$`a"), "|def");
+        assert_eq!(run("a\n|b\nc", "maddk`a"), "a\n|c");
+        // Setting it again brings it back.
+        assert_eq!(run("a|bc d", "ma0dwma$`a"), "|d");
+    }
+
+    #[test]
+    fn next_and_previous_mark() {
+        assert_eq!(run("|a b c d", "wmawwmb0]`"), "a |b c d");
+        assert_eq!(run("|a b c d", "wmawwmb0]`]`"), "a b c |d");
+        assert_eq!(run("|a b c d", "wmawwmb02]`"), "a b c |d");
+        assert_eq!(run("|a b c d", "wmawwmb$[`"), "a |b c d");
+        assert_eq!(run("|a b c d", "wmawwmb0]`]`]`"), "a b c |d");
+        // Only lower-case marks count.
+        assert_eq!(run("|a b c d", "wmAwwmb0]`"), "a b c |d");
+        // Linewise: the next line with a mark, at its first non-blank.
+        assert_eq!(run("|x\n  y\nz", "jmajmbgg]'"), "x\n  |y\nz");
+        assert_eq!(run("|x\n  y\nz", "jmajmbgg]']'"), "x\n  y\n|z");
+        assert_eq!(run("x\n  y\n|z", "majjmbG['"), "x\n  y\n|z");
+        assert_eq!(run("|x\n  y\nz", "jmaG['"), "x\n  |y\nz");
+        // With none, the line's first non-blank.
+        assert_eq!(run("  a|b", "]'"), "  |ab");
+        assert_eq!(run("a|b", "]`"), "a|b");
+        // As a motion for an operator.
+        assert_eq!(run("|a b c", "wwma0d]`"), "|c");
+        assert_eq!(run("|x\ny\nz", "jjmaggd]'"), "|");
+    }
+
+    #[test]
+    fn delmarks() {
+        assert_eq!(run("|ab", "ma$:delm a<CR>`a"), "a|b");
+        assert_eq!(run("|ab", "ma$:delmarks a<CR>`a"), "a|b");
+        assert_eq!(run("|abc", "malmb$:delm a-b<CR>`a`b"), "ab|c");
+        assert_eq!(run("|abc", "malmb$:delm ab<CR>`b"), "ab|c");
+        // Arguments stop at the first that is not a letter or a range.
+        assert_eq!(run("|abc", "ma$:delm 1 a<CR>`a"), "|abc");
+        assert_eq!(run("|abc", "ma$:delm b-a<CR>`a"), "|abc");
+        assert_eq!(run("|abc", "ma$:delm a-B<CR>`a"), "|abc");
+        // `:del` is not enough of the name.
+        assert_eq!(run("|abc", "ma$:del a<CR>`a"), "|abc");
+    }
+
+    #[test]
+    fn marks_belong_to_the_buffer() {
+        let mut vim = Vim::new();
+        let mut one = load("a|bc");
+        let mut two = load("|xyz");
+        run_with(&mut vim, &mut one, "ma0");
+        run_with(&mut vim, &mut two, "`a");
+        assert_eq!(show(&vim, &two), "|xyz");
+        run_with(&mut vim, &mut two, "llma0");
+        run_with(&mut vim, &mut one, "`a");
+        assert_eq!(show(&vim, &one), "a|bc");
+        run_with(&mut vim, &mut two, "`a");
+        assert_eq!(show(&vim, &two), "xy|z");
+        // Another file loaded into the buffer starts with none.
+        one.load("abc");
+        one.set_cursor(0, None);
+        vim.reset();
+        run_with(&mut vim, &mut one, "l`a");
+        assert_eq!(show(&vim, &one), "a|bc");
+        run_with(&mut vim, &mut one, "``");
+        assert_eq!(show(&vim, &one), "|abc");
+    }
+
+    #[test]
+    fn marks_follow_edits_vim_did_not_make() {
+        let mut vim = Vim::new();
+        let mut buf = load("abc d|ef");
+        run_with(&mut vim, &mut buf, "ma0");
+        // The app's own commands, and the file changing on disk.
+        buf.edit(0..0, "> ", EditKind::Other);
+        buf.edit_many(vec![(2..3, String::new())], 0, None);
+        assert!(buf.absorb_file("# t\n> bc def"));
+        run_with(&mut vim, &mut buf, "`a");
+        assert_eq!(show(&vim, &buf), "# t\n> bc d|ef");
+        assert!(buf.absorb_file("# t\n> bc g"));
+        run_with(&mut vim, &mut buf, "0`a");
+        assert_eq!(show(&vim, &buf), "# t\n|> bc g");
     }
 }

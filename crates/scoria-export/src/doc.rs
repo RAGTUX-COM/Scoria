@@ -148,6 +148,9 @@ pub enum Block {
     Quote(Vec<Block>),
     Callout {
         color: Color,
+        /// The type's icon, an SVG (Lucide's, on its 24-unit grid), drawn
+        /// in `color` before the title; `None` leaves the title alone.
+        icon: Option<String>,
         title: Vec<Inline>,
         children: Vec<Block>,
     },

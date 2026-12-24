@@ -1,0 +1,10 @@
+c a comment
+store(&VERSION) '10.0'
+store(&NAME) 'Example'
+begin Unicode > use(main)
+group(main) using keys
++ [K_A] > 'a'
++ [SHIFT K_A] > U+00C1
+'e' + "'" > 'é'
+store(vowels) 'aeiou'
+any(vowels) + '`' > index(vowels, 1) U+0300

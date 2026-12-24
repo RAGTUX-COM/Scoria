@@ -417,6 +417,25 @@ fn the_vault_grant_lists_files_and_reads_the_metadata_cache() {
         .contains("vault read permission denied"));
 }
 
+/// `metadata.file` of a note that starts with a byte order mark lists the
+/// heading on its first line, as `vault.read`'s text (the mark taken off)
+/// shows it.
+#[test]
+fn the_metadata_of_a_bom_note_has_its_first_heading() {
+    let (dir, mut runtime) = with_other(
+        r#"{"apiVersion":1,"readVault":true}"#,
+        "\u{feff}# Heading\n\nSee [[Note]] #b\n".as_bytes(),
+    );
+    std::fs::write(dir.path().join("Note.md"), "n").expect("Note.md");
+    let outcome = runtime
+        .run(&id("inspect"), in_vault(&dir, "", false))
+        .expect("runs");
+    assert_eq!(
+        outcome.notices[1],
+        "links: Note; headings: 1 Heading@0; sections: heading, paragraph; tags: 1; frontmatter: "
+    );
+}
+
 const DATA: &str = r#"{"apiVersion":1,"pluginData":true}"#;
 
 fn data_json(dir: &tempfile::TempDir) -> std::path::PathBuf {

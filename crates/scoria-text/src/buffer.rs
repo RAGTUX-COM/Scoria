@@ -9,6 +9,7 @@
 use crate::autopair;
 use crate::format;
 use crate::lists;
+use crate::marks::Marks;
 use crate::plan::{indent_plan, newline_plan, shifted};
 use crate::table;
 use scoria_markdown::HighlightColor;
@@ -162,6 +163,13 @@ impl FileText {
         }
         if crlf {
             out.push_str(&text.replace('\n', "\r\n"));
+        } else if text.contains("\r\n") {
+            // A `\r\n` in the text is a lone `\r` the line kept before a
+            // CRLF ending ([`FileText::parse`] took the ending's `\r` and
+            // left this one). Written with a bare `\n` it would read back as
+            // the ending, and the line's own `\r` would be gone; that line
+            // keeps its CRLF instead.
+            out.push_str(&text.replace("\r\n", "\r\r\n"));
         } else {
             out.push_str(text);
         }
@@ -199,6 +207,8 @@ pub struct TextBuffer {
     /// leaving a line forgets them, and a planted closer typed over or
     /// deleted drops out of the text and the list together.
     planted: Vec<usize>,
+    /// Vim's marks and jump list, moved by every edit below.
+    pub(crate) marks: Marks,
     history: History,
     dirty: bool,
     /// A fingerprint of the bytes last known to be on disk: what was
@@ -265,6 +275,7 @@ impl TextBuffer {
         self.goal = None;
         self.extra.clear();
         self.planted.clear();
+        self.marks = Marks::default();
         self.dirty = false;
         self.disk = fingerprint(raw);
         self.history = History::default();
@@ -714,6 +725,7 @@ impl TextBuffer {
         let old = self.text[range.clone()].to_string();
         self.text.replace_range(range.clone(), insert);
         self.rebuild_lines();
+        self.marks.map([(range.start, range.len(), insert.len())]);
         self.head = range.start + insert.len();
         self.anchor = self.head;
         self.marked = None;
@@ -972,6 +984,8 @@ impl TextBuffer {
             });
         }
         self.rebuild_lines();
+        self.marks
+            .map(recorded.iter().map(|e| (e.at, e.old.len(), e.new.len())));
         self.set_cursors(after);
         self.marked = None;
         self.dirty = true;
@@ -1017,6 +1031,9 @@ impl TextBuffer {
             self.text.replace_range(e.at..e.at + e.new.len(), &e.old);
         }
         self.rebuild_lines();
+        let steps = group.edits.iter().rev();
+        self.marks
+            .map(steps.map(|e| (e.at, e.new.len(), e.old.len())));
         self.set_cursors(group.before.clone());
         self.history.redo.push(group);
         self.finish_history_step();
@@ -1032,6 +1049,9 @@ impl TextBuffer {
             self.text.replace_range(e.at..e.at + e.old.len(), &e.new);
         }
         self.rebuild_lines();
+        let steps = group.edits.iter();
+        self.marks
+            .map(steps.map(|e| (e.at, e.old.len(), e.new.len())));
         self.set_cursors(group.after.clone());
         self.history.undo.push(group);
         self.finish_history_step();
@@ -1778,6 +1798,34 @@ mod tests {
         );
         buf.undo();
         assert_eq!(buf.file_contents(), raw, "undo did not restore the bytes");
+    }
+
+    /// A lone `\r` is a character of the line, not an ending (a classic Mac
+    /// file, a paste from an old tool), and one right before a CRLF ending
+    /// in a Unix file used to be lost on the first save after an edit: the
+    /// line's `\r` and a bare `\n` read back as that CRLF.
+    #[test]
+    fn a_lone_carriage_return_survives_an_edited_save() {
+        for raw in [
+            "# Stray\nline one\r\r\nline two\nline three\n",
+            "# Old\rline\rmore\n",
+            "a\r\r\nb\r\nc\r\n",
+            "x\r\r\r\ny\nz\n",
+        ] {
+            let mut buf = TextBuffer::from_file(raw);
+            assert_eq!(buf.file_contents(), raw, "{raw:?}");
+            buf.set_cursor(buf.len(), None);
+            buf.insert_all("typed", EditKind::Typing);
+            let saved = buf.file_contents();
+            assert!(buf.matches_file(&saved), "{raw:?} saved as {saved:?}");
+            assert_eq!(
+                saved.matches('\r').count() - saved.matches("\r\n").count(),
+                raw.matches('\r').count() - raw.matches("\r\n").count(),
+                "a lone carriage return was dropped: {raw:?} saved as {saved:?}"
+            );
+            buf.undo();
+            assert_eq!(buf.file_contents(), raw, "{raw:?}");
+        }
     }
 
     #[test]

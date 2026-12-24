@@ -1,0 +1,8 @@
+\\ a comment
+/* block */
+f(n) = my(s = 0); for(k = 1, n, s += k^2); s;
+f(10)
+isprime(2^61 - 1)
+v = vector(10, i, i!);
+x = 1.5e3 + 2*I;
+if (x > 3 && 1, print("big"), print("small"))

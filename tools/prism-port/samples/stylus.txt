@@ -1,0 +1,18 @@
+// a comment
+@import 'mixins'
+$primary = #336699
+font-size = 14px
+border-radius(n)
+  -webkit-border-radius n
+  border-radius n
+body
+  font 14px/1.5 Helvetica, Arial, sans-serif
+  color $primary
+  if font-size > 12px
+    padding 10px
+  a:hover
+    color lighten($primary, 20%)
+.button
+  border-radius(5px)
+  &:not(.disabled)
+    cursor pointer

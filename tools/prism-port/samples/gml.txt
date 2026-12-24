@@ -1,0 +1,11 @@
+/// @description Step event
+// a comment
+var spd = 4;
+if (keyboard_check(vk_right) && !place_meeting(x + spd, y, obj_wall)) {
+    x += spd;
+}
+with (obj_enemy) {
+    hp -= 10;
+    if (hp <= 0) instance_destroy();
+}
+draw_text(10, 10, "Score: " + string(global.score));

@@ -54,6 +54,7 @@ tools/prism-port        writes scoria-highlight's generated grammars and its Pri
 examples/community-plugin  a plugin to start from: a Rust guest of the WIT world (OUTSIDE the cargo workspace)
 tools/plugin-spike      phase 5's runtime spike: WIT components on wasmtime against extism, measured (OUTSIDE the cargo workspace)
 tools/writer-gate       the Writer gate's baselines and diffs: `just gate-check`, `gate-baseline`, `gate-status` (the sheet and log are docs/scoria/Writer gate run.md)
+tools/atspi-probe       the AT-SPI tree a screen reader is served: session.sh starts a private headless sway and D-Bus session, dump.py prints the tree inside it (nix; results/ holds the dumps)
 docs/img                brand art; docs/img/marks holds Anya's marks, and marks/clast-orange.svg is the logo every other copy is cut from
 docs/img/app            README screenshots and recordings, made by tools/readme-recording over the control socket
 docs/releases.html      the release notes: scoria.cc's releases page, compiled into the app for "Show release notes"

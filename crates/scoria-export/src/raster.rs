@@ -236,6 +236,7 @@ impl<'a> Raster<'a> {
                 fill,
                 stroke,
                 color,
+                dash,
             } => {
                 if let Some(path) = ops_path(ops) {
                     if *fill {
@@ -246,6 +247,7 @@ impl<'a> Raster<'a> {
                             width: *stroke,
                             line_cap: tiny_skia::LineCap::Round,
                             line_join: tiny_skia::LineJoin::Round,
+                            dash: tiny_skia::StrokeDash::new(dash.clone(), 0.0),
                             ..Stroke::default()
                         };
                         self.pixmap.stroke_path(&path, &paint(*color), &s, t, mask);

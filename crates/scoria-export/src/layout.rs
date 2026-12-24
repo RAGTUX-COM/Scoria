@@ -113,12 +113,15 @@ pub enum Item {
         width: f32,
         color: Color,
     },
-    /// A filled shape, or a stroked one `stroke` wide.
+    /// A filled shape, or a stroked one `stroke` wide: solid, or dashed
+    /// by `dash`'s dash and gap lengths in turn (an even count, none
+    /// negative, or empty).
     Path {
         ops: Vec<PathOp>,
         fill: bool,
         stroke: f32,
         color: Color,
+        dash: Vec<f32>,
     },
     Image {
         x: f32,
@@ -937,10 +940,25 @@ pub(crate) fn math_items(
                     fill: *fill,
                     stroke: scoria_math::STROKE_WIDTH as f32 * size,
                     color: colour(c),
+                    dash: Vec::new(),
                 });
             }
         }
     }
+}
+
+/// A stroke's dash array scaled by `k`, as SVG reads one: an odd count
+/// is repeated to make it even, and one with a negative length or none
+/// above zero is solid.
+pub(crate) fn dash_array(dash: &[f64], k: f32) -> Vec<f32> {
+    if dash.iter().any(|d| *d < 0.0 || !d.is_finite()) || !dash.iter().any(|d| *d > 0.0) {
+        return Vec::new();
+    }
+    let mut out: Vec<f32> = dash.iter().map(|d| *d as f32 * k).collect();
+    if out.len() % 2 == 1 {
+        out.extend_from_within(..);
+    }
+    out
 }
 
 // ---- the flow ------------------------------------------------------------------
@@ -1202,6 +1220,7 @@ impl<'a> Flow<'a> {
                         fill: false,
                         stroke: 1.8,
                         color: palette.background,
+                        dash: Vec::new(),
                     });
                 } else {
                     self.emit(Item::Frame {
@@ -1416,9 +1435,9 @@ impl<'a> Flow<'a> {
 
     /// A ```mermaid fence: the diagram `scoria-mermaid` lays out, left in
     /// the column at its own size or shrunk to the column's width, its
-    /// paths as paths and its text shaped in the export's faces from each
-    /// run's anchor. Dashes are drawn solid. A fence that does not lay out
-    /// prints Pele's message in the monospace face in the error colour.
+    /// paths as paths (dashed where the diagram dashes them) and its text
+    /// shaped in the export's faces from each run's anchor. A fence that
+    /// does not lay out prints Pele's message in the monospace face in the error colour.
     fn diagram(&mut self, source: &str) {
         let palette = self.ts.palette;
         let mut theme = scoria_mermaid::Theme::light();
@@ -1500,6 +1519,7 @@ impl<'a> Flow<'a> {
                             fill: true,
                             stroke: 0.0,
                             color: colour(*f),
+                            dash: Vec::new(),
                         });
                     }
                     if let Some(s) = stroke {
@@ -1508,6 +1528,7 @@ impl<'a> Flow<'a> {
                             fill: false,
                             stroke: s.width as f32 * k,
                             color: colour(s.color),
+                            dash: dash_array(&s.dash, k),
                         });
                     }
                 }

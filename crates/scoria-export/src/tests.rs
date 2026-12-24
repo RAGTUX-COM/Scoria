@@ -1,5 +1,5 @@
 use super::*;
-use crate::layout::Item;
+use crate::layout::{Item, Page, PathOp};
 use std::sync::Arc;
 
 const REGULAR: &[u8] = include_bytes!("../../scoria/assets/fonts/Inter-Regular.ttf");
@@ -310,6 +310,46 @@ fn a_mermaid_fence_is_drawn_as_its_diagram() {
 }
 
 #[test]
+fn a_dotted_mermaid_edge_is_dashed_and_a_solid_one_is_not() {
+    let fonts = fonts();
+    let palette = Palette::light();
+    let dashed = |text: &str| {
+        let blocks = vec![Block::Code {
+            language: Some("mermaid".into()),
+            text: text.into(),
+        }];
+        let (pages, _) = layout::layout(&blocks, None, 500.0, None, &fonts, &palette);
+        pages[0]
+            .items
+            .iter()
+            .filter_map(|i| match i {
+                Item::Path {
+                    fill: false, dash, ..
+                } if !dash.is_empty() => Some(dash.clone()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let dots = dashed("flowchart LR\n    A -.-> B\n");
+    assert_eq!(dots.len(), 1, "{dots:?}");
+    assert!(dots[0].len() % 2 == 0 && dots[0].iter().all(|d| *d >= 0.0));
+    assert!(dashed("flowchart LR\n    A --> B\n").is_empty());
+}
+
+#[test]
+fn a_dash_array_is_scaled_made_even_and_solid_when_it_cannot_dash() {
+    assert_eq!(layout::dash_array(&[3.0], 2.0), vec![6.0, 6.0]);
+    assert_eq!(
+        layout::dash_array(&[2.0, 1.0, 4.0], 1.0),
+        vec![2.0, 1.0, 4.0, 2.0, 1.0, 4.0]
+    );
+    assert_eq!(layout::dash_array(&[0.0, 4.0], 1.0), vec![0.0, 4.0]);
+    assert!(layout::dash_array(&[], 1.0).is_empty());
+    assert!(layout::dash_array(&[0.0, 0.0], 1.0).is_empty());
+    assert!(layout::dash_array(&[3.0, -1.0], 1.0).is_empty());
+}
+
+#[test]
 fn a_container_broken_across_pages_paints_its_bar_on_both() {
     let fonts = fonts();
     let palette = Palette::light();
@@ -363,6 +403,62 @@ fn lists_draw_markers_and_tables_their_rules() {
 }
 
 // ---- the written PDF ------------------------------------------------------------
+
+/// The inked runs along row `y` of a rendered page, as (start, length).
+fn ink_runs(bitmap: &scoria_pdf::Bitmap, y: u32, x0: u32, x1: u32) -> Vec<(u32, u32)> {
+    let mut runs: Vec<(u32, u32)> = Vec::new();
+    for x in x0..x1 {
+        let i = ((y * bitmap.width + x) * 4) as usize;
+        if bitmap.rgba[i] < 128 {
+            match runs.last_mut() {
+                Some((start, len)) if *start + *len == x => *len += 1,
+                _ => runs.push((x, 1)),
+            }
+        }
+    }
+    runs
+}
+
+#[test]
+fn a_dashed_path_prints_dashed_in_the_pdf() {
+    let fonts = fonts();
+    let palette = Palette::light();
+    let geometry = PdfSettings::default().geometry();
+    let line = |dash: Vec<f32>| Item::Path {
+        ops: vec![PathOp::Move(0.0, 10.0), PathOp::Line(400.0, 10.0)],
+        fill: false,
+        stroke: 4.0,
+        color: Color::rgb(0x000000),
+        dash,
+    };
+    let page = Page {
+        items: vec![line(vec![20.0, 20.0])],
+    };
+    let bytes = pdf::write_pdf("x", &geometry, &[page], &fonts, &palette).unwrap();
+    let doc = scoria_pdf::Document::open(bytes).unwrap();
+    let bitmap = doc.render(0, 1.0).unwrap();
+    let (ox, oy) = geometry.origin;
+    let k = geometry.scale;
+    let y = (oy + 10.0 * k) as u32;
+    let (x0, x1) = (ox as u32, (ox + 400.0 * k) as u32);
+    // 20 px on, 20 off, at 0.75 pt a pixel: ten dashes of 15 pt.
+    let runs = ink_runs(&bitmap, y, x0, x1 + 1);
+    assert_eq!(runs.len(), 10, "{runs:?}");
+    for (_, len) in &runs {
+        assert!((13..=17).contains(len), "{runs:?}");
+    }
+
+    // Solid stays one run.
+    let page = Page {
+        items: vec![line(Vec::new())],
+    };
+    let bytes = pdf::write_pdf("x", &geometry, &[page], &fonts, &palette).unwrap();
+    let bitmap = scoria_pdf::Document::open(bytes)
+        .unwrap()
+        .render(0, 1.0)
+        .unwrap();
+    assert_eq!(ink_runs(&bitmap, y, x0, x1 + 1).len(), 1);
+}
 
 #[test]
 fn the_pdf_reads_back_with_its_pages_size_title_and_text() {

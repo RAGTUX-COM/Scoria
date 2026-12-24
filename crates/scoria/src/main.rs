@@ -21,6 +21,7 @@
 // output back.
 #![windows_subsystem = "windows"]
 
+mod a11y;
 mod assets;
 mod backlinks;
 mod bases;

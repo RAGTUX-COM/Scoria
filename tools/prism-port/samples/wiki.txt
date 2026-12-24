@@ -1,0 +1,16 @@
+== A heading ==
+Some '''bold''' and ''italic'' text, a [[Main Page|link]], an [https://example.com external link].
+* one
+** two
+# numbered
+; term : definition
+{{Infobox|name=Example|age=42}}
+<nowiki>[[not a link]]</nowiki>
+----
+{| class="wikitable"
+|-
+! Header
+|-
+| Cell
+|}
+__NOTOC__

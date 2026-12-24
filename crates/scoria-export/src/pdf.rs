@@ -20,7 +20,7 @@ use krilla::image::Image;
 use krilla::metadata::Metadata;
 use krilla::num::NormalizedF32;
 use krilla::page::PageSettings;
-use krilla::paint::{Fill, FillRule, Stroke};
+use krilla::paint::{Fill, FillRule, Stroke, StrokeDash};
 use krilla::surface::Surface;
 use krilla::text::{Font, GlyphId, KrillaGlyph};
 use krilla::Document;
@@ -289,12 +289,22 @@ fn fill(surface: &mut Surface<'_>, color: Color) {
 }
 
 fn stroke(surface: &mut Surface<'_>, color: Color, width: f32) {
+    stroke_dashed(surface, color, width, &[]);
+}
+
+/// A stroke dashed by `dash`'s dash and gap lengths in turn; empty is
+/// solid.
+fn stroke_dashed(surface: &mut Surface<'_>, color: Color, width: f32, dash: &[f32]) {
     let (c, opacity) = paint(color);
     surface.set_fill(None);
     surface.set_stroke(Some(Stroke {
         paint: c.into(),
         width,
         opacity,
+        dash: (!dash.is_empty()).then(|| StrokeDash {
+            array: dash.to_vec(),
+            offset: 0.0,
+        }),
         ..Stroke::default()
     }));
 }
@@ -456,11 +466,12 @@ fn draw(
             fill: filled,
             stroke: width,
             color,
+            dash,
         } => {
             if *filled {
                 fill(surface, *color);
             } else {
-                stroke(surface, *color, *width);
+                stroke_dashed(surface, *color, *width, dash);
             }
             if let Some(path) = ops_path(ops) {
                 surface.draw_path(&path);

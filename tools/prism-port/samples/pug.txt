@@ -1,0 +1,20 @@
+doctype html
+//- a silent comment
+html(lang="en")
+  head
+    title= pageTitle
+    script.
+      if (foo) bar(1 + 5);
+  body
+    h1#main.title Hello #{name}
+    - var items = ['a', 'b']
+    each item in items
+      li.item= item
+    if user.admin
+      a(href="/admin", class=active) Admin
+    else
+      p Welcome
+    include footer.pug
+    mixin card(title)
+      .card= title
+    +card('Hi')

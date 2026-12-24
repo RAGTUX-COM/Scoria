@@ -15,7 +15,7 @@
 //! Sections: state, input, painting, persistence.
 
 use crate::assets::icon;
-use crate::canvas::cards::{Cards, TaskOrigin};
+use crate::canvas::cards::{self, Cards, TaskOrigin};
 use crate::canvas::menu::{self, ListItem};
 use crate::editor::{Editor, EditorEvent};
 use crate::file_menu::{CopyAs, Pick};
@@ -30,7 +30,9 @@ use gpui::{
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, PinchEvent, Pixels,
     Render, ScrollEvent, SharedString, Subscription, TextAlign, Window,
 };
+use scoria_canvas::card_session::CardSession;
 use scoria_canvas::menus::{self as menu_lists, Target as ContextTarget};
+use scoria_canvas::note_edit::{same_note, DiskChange, NoteEdit, NoteWrite};
 use scoria_canvas::options::{self as canvas_options, Guide, ModDrag, Options};
 use scoria_canvas::{
     anchor, arrow_head, edge_ends, edge_path_points, edge_stub, facing_side, hit_edge, hit_handle,
@@ -40,6 +42,7 @@ use scoria_canvas::{
     ZOOM_THRESHOLD,
 };
 use scoria_formats::canvas::{Canvas, Edge, Node, NodeType, Side};
+use scoria_formats::FileKind;
 use serde_json::{json, Value};
 use std::sync::Arc;
 
@@ -211,6 +214,21 @@ pub enum CanvasEvent {
     /// ("Enter URL", holding this one) and hands it back to
     /// [`CanvasView::change_link_url`].
     ChangeUrl(String),
+    /// *Edit* or a double click on a Markdown file card: the note at this
+    /// vault path is about to open in the card. The workspace first writes
+    /// any editor that holds the note with unsaved edits, so the card reads
+    /// them, and answers with [`CanvasView::open_note`].
+    EditNote(String),
+    /// The note in a card's editor changed: the workspace starts its save
+    /// timer and writes what [`CanvasView::note_write`] hands it.
+    NoteEdited,
+    /// A card's editor closed holding an edit not yet written: the note's
+    /// vault path and the write, which the workspace carries out at once
+    /// (observed: leaving the card writes the note without waiting). With
+    /// the card's id when the editor was closed on a canvas that stays: the
+    /// workspace answers with [`CanvasView::note_close_settled`], and a
+    /// refused write opens the editor again with the edit still in it.
+    SaveNote(String, NoteWrite, Option<String>),
 }
 
 /// Which files a vault pick offers. `Note` and `Media` make a card and go
@@ -369,15 +387,38 @@ pub struct CanvasView {
     link_armed: bool,
     /// That press's link has been followed, by whichever path saw it first.
     link_fired: bool,
+    /// The note card asked to open for editing, with the double click that
+    /// asked (none for *Edit*), until the workspace answers
+    /// ([`CanvasEvent::EditNote`]).
+    note_request: Option<(String, Option<gpui::Point<Pixels>>)>,
+    /// The double click the note editor about to open puts its caret at.
+    note_click: Option<gpui::Point<Pixels>>,
+    /// Note editors closed with a write the workspace has not yet answered
+    /// ([`CanvasEvent::SaveNote`]), oldest first. Kept, not dropped, until
+    /// the write lands: a refused one comes back into its card.
+    closing_notes: Vec<CardEditor>,
+    /// A note editor whose closing write was refused, waiting for the next
+    /// frame to put it back in its card with the keyboard.
+    refused_note: Option<CardEditor>,
 }
 
-/// A text card being typed into: a Live Preview editor laid out in the
-/// card's frame. Its text is copied into the node on every edit, so the
-/// autosave writes it while the session's single undo step stays open.
+/// A card being typed into: a Live Preview editor laid out in the card's
+/// frame. A text card's text is copied into the node on every edit, so the
+/// autosave writes it while the session's single undo step stays open. A
+/// file card's editor is over its note instead (`note`): nothing of it
+/// reaches the scene, its history, or the `.canvas`.
 struct CardEditor {
     id: String,
     editor: Entity<Editor>,
+    note: Option<NoteSession>,
     _subscriptions: Vec<Subscription>,
+}
+
+/// The note a file card's editor is over: where it is in the vault, and
+/// what of it the editor holds.
+struct NoteSession {
+    path: String,
+    edit: NoteEdit,
 }
 
 /// An edge's curve with its two anchors: the point on each card and the
@@ -486,6 +527,10 @@ impl CanvasView {
             pending_target: None,
             link_armed: false,
             link_fired: false,
+            note_request: None,
+            note_click: None,
+            closing_notes: Vec::new(),
+            refused_note: None,
         }
     }
 
@@ -709,13 +754,10 @@ impl CanvasView {
     /// window the editor needs, so a double click, Enter, the menus and an
     /// edge dropped on empty space all just set `editing`.
     fn sync_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let wanted = self.editing.clone().filter(|id| {
-            !self.read_only
-                && self
-                    .scene
-                    .node(id)
-                    .is_some_and(|n| n.kind == NodeType::Text)
-        });
+        let wanted = self
+            .editing
+            .clone()
+            .filter(|id| !self.read_only && self.scene.card_session(id).is_some());
         if self.card_editor.as_ref().map(|c| &c.id) == wanted.as_ref() {
             return;
         }
@@ -726,6 +768,22 @@ impl CanvasView {
             self.editing = None;
             return;
         };
+        // A note editor whose write was refused as it closed comes back as
+        // it was, the edit, the caret and the history in it.
+        if let Some(card) = self.refused_note.take() {
+            if card.id == id {
+                window.focus(&card.editor.focus_handle(cx), cx);
+                self.card_editor = Some(card);
+                return;
+            }
+            self.refused_note = Some(card);
+        }
+        if self.scene.card_session(&id) == Some(CardSession::Note) {
+            if !self.open_note_editor(id, window, cx) {
+                self.editing = None;
+            }
+            return;
+        }
         let text = self
             .scene
             .node(&id)
@@ -752,8 +810,8 @@ impl CanvasView {
             move |this, editor, event: &EditorEvent, cx| match event {
                 EditorEvent::Edited => {
                     let text = editor.read(cx).text().to_string();
-                    this.scene.set_text(&card, &text);
-                    this.scene.mark_dirty();
+                    this.scene
+                        .card_session_edited(CardSession::Text, &card, &text);
                     this.edited(cx);
                 }
                 EditorEvent::OpenLink(target) | EditorEvent::OpenLinkInNewTab(target) => {
@@ -763,13 +821,287 @@ impl CanvasView {
             },
         )];
         // The session is one undo step, closed when the editor goes.
-        self.scene.begin();
+        self.scene.begin_card_session(CardSession::Text);
         window.focus(&editor.focus_handle(cx), cx);
         self.card_editor = Some(CardEditor {
             id,
             editor,
+            note: None,
             _subscriptions: subscriptions,
         });
+    }
+
+    /// The note a file card shows, read from the vault for editing: its
+    /// path, the title the editor draws, and the part of it the card's
+    /// `subpath` names (all of it without one). `None` when the card's file
+    /// is not a note in the vault, cannot be read, or has no such heading
+    /// or block.
+    fn note_parts(&self, node: &Node) -> Option<(NoteSession, SharedString)> {
+        let state = self.state.as_ref()?;
+        let (path, kind) = cards::locate(state, node.file.as_deref()?)?;
+        if kind != FileKind::Markdown {
+            return None;
+        }
+        let raw = std::fs::read_to_string(state.vault().absolute(&path)).ok()?;
+        let subpath = node.subpath.as_deref().filter(|s| !s.is_empty());
+        let (edit, title) = match subpath {
+            None => (
+                NoteEdit::whole(&raw),
+                crate::reading::view::inline_title(&path)
+                    .unwrap_or_default()
+                    .to_string(),
+            ),
+            Some(subpath) => {
+                let linktext = cards::subpath_linktext(subpath);
+                let sub = scoria_markdown::parse_linktext(&linktext).subpath?;
+                let text = NoteEdit::file_text(&raw);
+                let (title, span) = crate::reading::model::section_span(&text, &sub)?;
+                (NoteEdit::part(&raw, span)?, title)
+            }
+        };
+        Some((NoteSession { path, edit }, title.into()))
+    }
+
+    /// Opens the note of file card `id` in the card: a Live Preview editor
+    /// set up as a tab's is, over the note or the part the card shows, with
+    /// the note's name (a section's heading) as a title that is not a field.
+    /// Nothing of the session touches the scene: what is typed goes to the
+    /// note's file through the workspace, and the canvas has nothing to
+    /// undo. False when there is no note to open.
+    fn open_note_editor(
+        &mut self,
+        id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let click = self.note_click.take();
+        let Some(state) = self.state.clone() else {
+            return false;
+        };
+        let Some((session, title)) = self.scene.node(&id).and_then(|n| self.note_parts(n)) else {
+            return false;
+        };
+        let editor = cx.new(|cx| Editor::new(window, cx));
+        crate::workspace::Workspace::give_editor_the_vault(&editor, &state, cx);
+        crate::workspace::Workspace::configure_editor(&editor, &state, cx);
+        let app = state.app();
+        let (inline_title, live) = (
+            app.show_inline_title.unwrap_or(true),
+            app.live_preview.unwrap_or(true),
+        );
+        drop(app);
+        let text = session.edit.text().to_string();
+        // *Edit* leaves the caret at the start of the text, past a
+        // properties block (observed: line 5 of a note with four lines of
+        // frontmatter and its two fences).
+        let start = if session.edit.offset() == 0 {
+            scoria_cache::index_markdown(&text)
+                .frontmatter_position
+                .map(|p| (p.end.offset + 1).min(text.len()))
+                .filter(|at| text.is_char_boundary(*at))
+                .unwrap_or(0)
+        } else {
+            0
+        };
+        editor.update(cx, |e, cx| {
+            e.set_readable_line_length(false);
+            e.set_show_inline_title(inline_title);
+            e.set_fixed_title(Some(title));
+            e.set_live_preview(live, cx);
+            e.set_text(session.path.clone(), text, cx);
+            e.set_selection_range(start, start, window, cx);
+        });
+        let card = id.clone();
+        let subscriptions = vec![cx.subscribe(
+            &editor,
+            move |this, editor, event: &EditorEvent, cx| match event {
+                EditorEvent::Edited => {
+                    this.scene.card_session_edited(
+                        CardSession::Note,
+                        &card,
+                        editor.read(cx).text(),
+                    );
+                    cx.emit(CanvasEvent::NoteEdited);
+                    cx.notify();
+                }
+                EditorEvent::OpenLink(target) => cx.emit(CanvasEvent::OpenLink(target.clone())),
+                EditorEvent::OpenLinkInNewTab(target) => {
+                    cx.emit(CanvasEvent::OpenLinkInNewTab(target.clone()))
+                }
+                _ => {}
+            },
+        )];
+        self.scene.begin_card_session(CardSession::Note);
+        window.focus(&editor.focus_handle(cx), cx);
+        // A double click puts the caret where it landed in the editor's own
+        // layout, once there is one (observed: the editor's `posAtCoords`
+        // of the click, which is not the line the rendered card had there).
+        if let Some(position) = click {
+            crate::workspace::Workspace::caret_when_laid_out(
+                editor.downgrade(),
+                position,
+                4,
+                window,
+            );
+        }
+        self.card_editor = Some(CardEditor {
+            id,
+            editor,
+            note: Some(session),
+            _subscriptions: subscriptions,
+        });
+        true
+    }
+
+    /// *Edit* or a double click on file card `id`: selects it and asks the
+    /// workspace to open its note in it. Nothing when the canvas is
+    /// read-only (observed), the card is not over a note, or it is the card
+    /// being edited already.
+    fn request_note_edit(
+        &mut self,
+        id: &str,
+        click: Option<gpui::Point<Pixels>>,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.editable() || self.card_editor.as_ref().is_some_and(|c| c.id == id) {
+            return;
+        }
+        let Some(path) = self
+            .scene
+            .node(id)
+            .filter(|n| menu_lists::is_note(n))
+            .and_then(|n| n.file.as_deref())
+            .and_then(|file| self.state.as_ref().and_then(|s| cards::locate(s, file)))
+            .map(|(path, _)| path)
+        else {
+            return;
+        };
+        self.scene.selection = Selection::only_node(id);
+        self.note_request = Some((id.to_string(), click));
+        cx.emit(CanvasEvent::EditNote(path));
+        cx.notify();
+    }
+
+    /// The workspace's answer to [`CanvasEvent::EditNote`]: every editor
+    /// holding the note has been written, and the card opens it.
+    pub fn open_note(&mut self, cx: &mut Context<Self>) {
+        let Some((id, click)) = self.note_request.take() else {
+            return;
+        };
+        if !self.editable() || self.scene.node(&id).is_none() {
+            return;
+        }
+        self.note_click = click;
+        self.editing = Some(id);
+        cx.notify();
+    }
+
+    /// The note open in a card, and the write that would put its editor's
+    /// text in the file: `None` when no note is open or nothing in it has
+    /// changed. With the write comes the text it was made from, which
+    /// [`CanvasView::note_saved`] takes back once the bytes are on disk.
+    pub fn note_write(&self, cx: &App) -> Option<(String, String, NoteWrite)> {
+        let card = self.card_editor.as_ref()?;
+        let note = card.note.as_ref()?;
+        let text = card.editor.read(cx).text().to_string();
+        let write = note.edit.write(&text)?;
+        Some((note.path.clone(), text, write))
+    }
+
+    /// [`CanvasView::note_write`]'s bytes are in the file.
+    pub fn note_saved(&mut self, path: &str, text: &str, contents: &str) {
+        if let Some(note) = self
+            .card_editor
+            .as_mut()
+            .and_then(|c| c.note.as_mut())
+            .filter(|n| same_note(&n.path, path))
+        {
+            note.edit.saved(text, contents);
+        }
+    }
+
+    /// The workspace's answer to a [`CanvasEvent::SaveNote`] that carried
+    /// card `id`: the editor closed then is let go once its write landed,
+    /// and opened again in its card, with the edit, when it was refused. A
+    /// canvas that has moved on, or a card since removed, keeps nothing to
+    /// open it in.
+    pub fn note_close_settled(&mut self, id: &str, saved: bool, cx: &mut Context<Self>) {
+        let Some(ix) = self.closing_notes.iter().position(|c| c.id == id) else {
+            return;
+        };
+        let card = self.closing_notes.remove(ix);
+        if saved || !self.editable() || self.scene.node(id).is_none() {
+            return;
+        }
+        self.scene.selection = Selection::only_node(id);
+        self.editing = Some(id.to_string());
+        self.refused_note = Some(card);
+        cx.notify();
+    }
+
+    /// The vault path of the note open in a card, if one is.
+    pub fn editing_note(&self) -> Option<&str> {
+        self.card_editor
+            .as_ref()
+            .and_then(|c| c.note.as_ref())
+            .map(|n| n.path.as_str())
+    }
+
+    /// Lets go of a note's editor without a window: the view is about to
+    /// show something else. What it held unwritten goes to the workspace.
+    fn end_note_session(&mut self, cx: &mut Context<Self>) {
+        self.note_request = None;
+        self.note_click = None;
+        self.closing_notes.clear();
+        self.refused_note = None;
+        if self.card_editor.as_ref().is_some_and(|c| c.note.is_some()) {
+            if let Some((path, _, write)) = self.note_write(cx) {
+                cx.emit(CanvasEvent::SaveNote(path, write, None));
+            }
+            self.card_editor = None;
+            self.editing = None;
+        }
+    }
+
+    /// The note open in a card changed on disk: a tab or another card wrote
+    /// it (the workspace says so as the write lands), or another app did
+    /// (the watcher says so). A session with nothing unwritten takes the
+    /// file as it is now, the caret kept, and closes when its heading or
+    /// block is gone; one with unwritten edits keeps them, and its save will
+    /// find the file changed and say so rather than write over it
+    /// ([`NoteEdit::on_disk_change`]).
+    fn note_file_changed(&mut self, path: &str, cx: &mut Context<Self>) {
+        let Some((id, editor, held)) = self.card_editor.as_ref().and_then(|c| {
+            let note = c.note.as_ref()?;
+            same_note(&note.path, path).then(|| (c.id.clone(), c.editor.clone(), note.edit.clone()))
+        }) else {
+            return;
+        };
+        let on_disk = self
+            .state
+            .as_ref()
+            .and_then(|s| std::fs::read_to_string(s.vault().absolute(path)).ok());
+        if held.on_disk_change(on_disk.as_deref(), editor.read(cx).text()) != DiskChange::Reread {
+            return;
+        }
+        let fresh = on_disk
+            .and_then(|_| self.scene.node(&id))
+            .and_then(|n| self.note_parts(n));
+        match fresh {
+            Some((session, title)) => {
+                let text = session.edit.text().to_string();
+                editor.update(cx, |e, cx| {
+                    e.set_fixed_title(Some(title));
+                    e.reload(text, cx);
+                });
+                if let Some(card) = self.card_editor.as_mut() {
+                    card.note = Some(session);
+                }
+            }
+            // Nothing to edit any more, and nothing unwritten: the next
+            // frame closes the editor.
+            None => self.editing = None,
+        }
     }
 
     /// Ends the editing session: the card keeps the final text, an emptied
@@ -780,16 +1112,32 @@ impl CanvasView {
             return;
         };
         let text = card.editor.read(cx).text().to_string();
-        if text.trim().is_empty() {
-            let keep = std::mem::take(&mut self.scene.selection);
-            self.scene.selection = Selection::only_node(&card.id);
-            self.scene.delete_selection();
-            self.scene.selection = keep;
-            self.scene.selection.retain_present(&self.scene.canvas);
-        } else {
-            self.scene.set_text(&card.id, &text);
+        // A note's editor: the scene has nothing to take. What is not yet
+        // in the file goes there now, and a note emptied here is an empty
+        // file whose card stays (observed, both).
+        if let Some(note) = &card.note {
+            self.scene
+                .end_card_session(CardSession::Note, &card.id, &text);
+            let write = note.edit.write(&text);
+            if card.editor.read(cx).focus_handle_ref().is_focused(window) {
+                window.focus(&self.focus_handle, cx);
+            }
+            // The editor is held until the write is answered: one refused
+            // (the file changed on disk, a tab holds unsaved edits, the note
+            // is gone) must not take the edit with it.
+            if let Some(write) = write {
+                cx.emit(CanvasEvent::SaveNote(
+                    note.path.clone(),
+                    write,
+                    Some(card.id.clone()),
+                ));
+                self.closing_notes.push(card);
+            }
+            cx.notify();
+            return;
         }
-        self.scene.commit();
+        self.scene
+            .end_card_session(CardSession::Text, &card.id, &text);
         if card.editor.read(cx).focus_handle_ref().is_focused(window) {
             window.focus(&self.focus_handle, cx);
         }
@@ -1544,6 +1892,12 @@ impl CanvasView {
                     cx.notify();
                 }
             }
+            "edit-note" => {
+                if let [id] = self.scene.selection.nodes.as_slice() {
+                    let id = id.clone();
+                    self.request_note_edit(&id, None, cx);
+                }
+            }
             "convert" => {
                 if self.selected_text_card().is_some() {
                     cx.emit(CanvasEvent::ConvertToFile);
@@ -1990,6 +2344,24 @@ impl CanvasView {
             let is_text = self.scene.canvas.nodes[ix].kind == NodeType::Text;
             if self.editing.as_deref().is_some_and(|e| e != id) {
                 self.editing = None;
+            }
+            // A press in the note being edited is its editor's.
+            if self
+                .card_editor
+                .as_ref()
+                .is_some_and(|c| c.id == id && c.note.is_some())
+            {
+                return;
+            }
+            // A double click on a Markdown file card opens its note in the
+            // card, the caret where the click lands; read-only, it selects
+            // the card like any press (observed, both).
+            if event.click_count == 2
+                && self.editable()
+                && menu_lists::is_note(&self.scene.canvas.nodes[ix])
+            {
+                self.request_note_edit(&id, Some(event.position), cx);
+                return;
             }
             if event.click_count == 2 && is_text && self.editable() {
                 // The text editing hook: see the field.
@@ -3349,6 +3721,7 @@ impl CanvasView {
         cx: &mut Context<Self>,
     ) {
         if self.path.as_deref() != Some(path) {
+            self.end_note_session(cx);
             self.editing = None;
             self.drag = None;
             self.hovered = None;
@@ -3403,6 +3776,7 @@ impl CanvasView {
     /// Nothing is on screen: the data goes, so a later load of the same
     /// path reads the file afresh.
     pub fn release(&mut self, cx: &mut Context<Self>) {
+        self.end_note_session(cx);
         self.path = None;
         self.scene = Scene::new(Canvas::default());
         self.saved_text.clear();
@@ -3438,6 +3812,7 @@ impl CanvasView {
     /// A vault file changed, was renamed or removed: a card showing it is rebuilt.
     pub fn invalidate(&mut self, path: &str, cx: &mut Context<Self>) {
         self.cards.invalidate(path);
+        self.note_file_changed(path, cx);
         cx.notify();
     }
 
@@ -3477,6 +3852,7 @@ impl CanvasView {
             },
             "hovered": self.hovered,
             "editing": self.editing,
+            "editing_note": self.editing_note(),
             "editing_text": self.card_editor.as_ref().map(|c| c.editor.read(cx).text().to_string()),
             "dirty": self.is_dirty(),
             "can_undo": self.scene.can_undo(),

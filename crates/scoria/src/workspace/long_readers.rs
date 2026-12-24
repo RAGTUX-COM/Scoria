@@ -214,7 +214,10 @@ fn long_readers_on_the_bench_vault() {
         let took = median(5, || {
             hits = run_search(&search, &state, &never).unwrap().len()
         });
-        println!("run_search {query}: {took:.1} ms, {hits} files");
+        let eight = on(8, || {
+            median(3, || drop(run_search(&search, &state, &never)))
+        });
+        println!("run_search {query}: {took:.1} ms, on 8 threads {eight:.1} ms, {hits} files");
     }
 
     // How long a superseded scan goes on, on one thread, where a scan is

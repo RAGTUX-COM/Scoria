@@ -557,6 +557,110 @@ build went through twenty bursts. Its slowest `state` took 7.6 s, and the load a
 873 because another session's load was on the machine too. No stacks were taken of the stuck
 `main` run. Its symptom matches the description above, and the test shows the cause.
 
+### The index's long readers, 2026-12-24
+
+The follow-up to [[#The index's locks, 2026-12-24]]: the long readers of the index made short,
+stoppable, and taken off the locks. Measured with
+`SCORIA_BENCH_VAULT=<dir> cargo test -p scoria --release long_readers -- --ignored --nocapture`
+(`workspace/long_readers.rs`) on the 20k-note vault `scoria-bench generate` writes, a release
+build on the 128-core machine. The machine was not idle (load average 20 to 40 from other
+sessions), so the numbers are a few milliseconds noisy. Each is the median of three to five
+runs, on three notes: the first, the middle and the last in path order.
+
+**Where the 2 s went.** Timed in halves, one note's `mention_sections` was 42 ms for the
+incoming mentions (the note's own names over every other note) and 0.4 to 1.75 s for the
+outgoing ones (every note's names over this note's text: 3.5 KB took 1.75 s, 0.9 KB took
+0.43 s). The outgoing search is one regex,
+`(?i)(?:^|[^\p{L}\p{N}_])(name|name|...)(?:[^\p{L}\p{N}_]|$)`, over the vault's 28,134 names
+and aliases, run line by line. At about 0.5 ms per byte, its cost follows the length of the
+note. That fits the regex engine leaving its DFA for an alternation that size and stepping each
+byte through all of the names. Building the regex took 450 ms more, once, the first time a note
+was opened after the vault loaded. None of this was re-tokenising, case folding per alias,
+allocation or lock waits.
+
+**The trie.** `mentions::Finder` is now a trie of the names, folded, walked from each place a
+name may start. It finds what the regex found, its rules included: a name starts at the line's
+start or after a character outside `\p{L}\p{N}_`, the best-ranked name at the leftmost such
+place wins, a name must be followed by such a character or the line's end, the next search
+starts one character into the match, and links, code spans and fences are skipped as before.
+The rank is the regex's own order, longest escaped name first. The two parts that are easy to
+get wrong by hand come from `regex-syntax`, the parser `regex` uses, which was in `Cargo.lock`
+already: the simple case folds of each name's characters, and `[^\p{L}\p{N}_]` read under the
+case-insensitive flag (with the flag, U+0345 is a word character, because it folds with `ι`). A
+text's character is keyed by the least member of its fold class; two tests check that the
+classes partition Unicode and that ASCII's key is its upper case. The regex stays in the
+tests as the reference. `the_trie_finds_what_the_regex_found_on_the_corpus_and_demo_vaults`
+runs both over every note of `tests/corpus/vault` and the demo vault, with every name at once
+and with each note's own names (every 20th note in the corpus). 22,358 and 498 mentions agreed.
+`the_trie_finds_what_the_regex_found_on_random_text` runs 3,000 random cases from an alphabet
+built to make the two part: the Kelvin sign, the long s, `ẞ`, U+0345, link and code syntax,
+fences, CRLF. Two mutations were tried: the text side ignoring non-ASCII folds failed both
+tests, and ranking by unescaped length failed the random one.
+
+| One note's unlinked mentions | Before | After |
+| --- | --- | --- |
+| `mention_sections`, 128 threads | 391 to 1,767 ms | 4.8 to 7.0 ms |
+| the same with more context | 374 to 1,930 ms | 4.4 to 7.4 ms |
+| on 8 threads | — | 18.8 to 22.9 ms |
+| on 1 thread | — | 143 to 175 ms |
+| of which outgoing | 428 to 1,751 ms | 0.08 to 0.30 ms |
+| the vault-wide finder, built once | 451 to 469 ms | 99 to 117 ms |
+
+`linked_mentions` with more context, the Backlinks pane's other half, takes 0.1 ms and runs on
+the window. It was never one of the long ones.
+
+**Stopping.** A scan is given a `superseded::Ticket` from its owner's `Generation` and looks
+at it before each file. A newer scan, `Generation::stop` (closing the open note) or the owner
+being dropped (a Search pane closed) supersedes it, and it returns `None`.
+`compute_mentions` (opening a note, a change, "Show more context") and the Search pane's
+`run` take tickets. `request_linked_mentions`, for a linked Backlinks view whose note is not
+the open one, runs once per file and is never superseded. Measured from the moment of the stop
+to the scan returning: `mention_sections` on one thread, stopped 20 ms in, returned 0.2 to
+0.3 ms later; `run_search` for `the` on one thread, stopped 50 ms in, returned 4 to 10 ms
+later; on 128 threads, stopped 10 ms in, 2 to 11 ms later.
+
+**No lock across a scan.** The texts are an `Arc` of their map now. `texts_snapshot` takes it
+under a short read; `index_mut` gives a writer the map through `Arc::make_mut`, which copies it
+first when a snapshot is out. `mention_sections` scans a snapshot and reads the cache only for
+the note's aliases. `run_search` asks the query what it reads besides the path and the text
+(`Search::reads`: tags, blocks, sections, tasks, properties). A query of the text alone runs
+over the snapshot without touching the cache. One that reads more copies just those parts out
+of the cache under a read, which is the only part a writer can wait for, and matches with no
+lock held. Its results equal the single locked pass it replaces:
+`a_search_off_the_snapshot_finds_what_the_locked_one_found` keeps that pass as the reference,
+and 21 queries, one or more for every kind of term, agree on the corpus and demo vaults.
+`a_change_is_taken_in_while_a_long_scan_is_inside_its_loop` parks the mentions, a search of
+words and a search of properties inside their loops through the ticket, and a change has to be
+taken in (`apply`, through `index_mut`) within 5 s while each is parked. With the texts held
+across the mentions, or the cache across the search's matching, it fails ("the change waited
+for ..."). `a_change_taken_in_between_two_readers_stops_neither`, the deterministic test from
+the lock fix, still passes.
+
+"Before the snapshot" is the build with the trie and the tickets, the search still holding
+the cache and the texts.
+
+| A change to one note taken in | Before the snapshot | After |
+| --- | --- | --- |
+| with nothing reading | 0.2 ms | 0.2 to 0.4 ms |
+| while searches for `the` and one note's mentions run back to back on 8 threads, 20 changes | median 39 to 43 ms, slowest 46 to 48 ms | median 3.3 to 3.7 ms, slowest 4.0 to 13.0 ms |
+
+What is left is the copy. A snapshot is out nearly all the time while scans run back to back,
+so the change copies the 20k-entry map, path keys included, inside its write locks. That is
+likely most of the 3 ms, though it was not timed apart. Keys as `Arc<str>`, or a persistent
+map, would cut it.
+
+The search's own time barely moved. Measured interleaved with the locked version, on 128
+threads: `the` 63 to 68 ms against 61 to 63 ms, `"graph search"` 7.7 to 9.6 ms against 9.0 to
+11.5 ms, `/vault \d+/` 17.7 to 18.1 ms against 19.0 to 19.6 ms. `tag:#rope`, which reads the
+tags and so takes the two passes, came out 97 to 108 ms against 87 to 91 ms. On 8 threads the
+two were within a few milliseconds on every query (`the` 59 against 57 ms, `tag:#rope` 602
+against 590 ms). A first version took every note's inputs out of the cache for every query,
+and it cost 8 to 25 ms more. `Search::reads` took that back. The 600 ms for a tag on 8 threads
+was there before and is still there: it is the next thing to look at in the search.
+
+The graph's build still holds all three locks while it runs. It is not one of the readers a
+user starts again and again, and was left alone.
+
 ### Window zoom with a popout open, 2026-12-12
 
 GitHub issue #73: Zoom in scaled the vault window and left an open popout at its old scale. A

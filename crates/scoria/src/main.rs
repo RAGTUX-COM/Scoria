@@ -53,6 +53,7 @@ mod migrate_modal;
 mod palette;
 mod panes;
 mod pdf;
+mod plugin_tab;
 mod popout;
 mod preview;
 mod prompt;

@@ -1,14 +1,28 @@
 //! The guest of `tests/host.rs`: commands that behave, one for each thing a
-//! plugin should not do, and the vault calls each capability gates. With the
-//! `events` feature (the default) it is a guest of the `plugin-events` world
-//! and handles events too; without it, of `plugin` alone (`guest-plain.wasm`).
+//! plugin should not do, and the vault calls each capability gates. Two
+//! features, both on by default, add the two optional exports: `events` the
+//! event handler of the `plugin-events` world, `settings` the settings tab of
+//! `plugin-settings`. With both the guest is one of `plugin-events-settings`
+//! (`guest.wasm`), with one of that one's world (`guest-events.wasm`,
+//! `guest-settings.wasm`), and with neither of `plugin` alone
+//! (`guest-plain.wasm`).
 
-#[cfg(feature = "events")]
+#[cfg(all(feature = "events", feature = "settings"))]
+wit_bindgen::generate!({
+    world: "plugin-events-settings",
+    path: "../../wit",
+});
+#[cfg(all(feature = "events", not(feature = "settings")))]
 wit_bindgen::generate!({
     world: "plugin-events",
     path: "../../wit",
 });
-#[cfg(not(feature = "events"))]
+#[cfg(all(feature = "settings", not(feature = "events")))]
+wit_bindgen::generate!({
+    world: "plugin-settings",
+    path: "../../wit",
+});
+#[cfg(not(any(feature = "events", feature = "settings")))]
 wit_bindgen::generate!({
     world: "plugin",
     path: "../../wit",
@@ -179,6 +193,283 @@ impl Guest for TestGuest {
     }
 }
 
+/// The settings tab: one row of each kind, a row that is there only while a
+/// toggle is on, and buttons that fail, trap and never return.
+#[cfg(feature = "settings")]
+mod settings {
+    use super::exports::scoria::plugin::settings::{
+        ButtonComponent, Control, DropdownComponent, DropdownOption, Guest as SettingsGuest,
+        Setting, SliderComponent, TextComponent, Value,
+    };
+    use super::scoria::plugin::{data, vault, workspace};
+    use super::{append, spin, TestGuest};
+
+    /// Where the settings live when the manifest grants no `pluginData`: the
+    /// instance's memory, gone when the plugin is started again.
+    static MEMORY: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+    fn stored() -> String {
+        match data::load() {
+            Ok(json) => json.unwrap_or_default(),
+            Err(_) => MEMORY.lock().unwrap().clone().unwrap_or_default(),
+        }
+    }
+
+    fn store(json: String) -> Result<(), String> {
+        if data::load().is_ok() {
+            data::save(&json)
+        } else {
+            *MEMORY.lock().unwrap() = Some(json);
+            Ok(())
+        }
+    }
+
+    /// The token after `"key":` in the flat object this guest writes: a string
+    /// with its quotes, or a bare word.
+    fn raw<'a>(json: &'a str, key: &str) -> Option<&'a str> {
+        let rest = json.split_once(&format!("\"{key}\""))?.1.trim_start();
+        let rest = rest.strip_prefix(':')?.trim_start();
+        if let Some(body) = rest.strip_prefix('"') {
+            let mut escaped = false;
+            for (at, c) in body.char_indices() {
+                match c {
+                    '\\' if !escaped => escaped = true,
+                    '"' if !escaped => return Some(&rest[..at + 2]),
+                    _ => escaped = false,
+                }
+            }
+            return None;
+        }
+        let end = rest.find([',', '}', '\n']).unwrap_or(rest.len());
+        Some(rest[..end].trim())
+    }
+
+    fn quoted(text: &str) -> String {
+        let mut out = String::from("\"");
+        for c in text.chars() {
+            match c {
+                '"' => out.push_str("\\\""),
+                '\\' => out.push_str("\\\\"),
+                '\n' => out.push_str("\\n"),
+                c => out.push(c),
+            }
+        }
+        out.push('"');
+        out
+    }
+
+    fn unquoted(token: &str) -> String {
+        let body = &token[1..token.len() - 1];
+        let mut out = String::new();
+        let mut chars = body.chars();
+        while let Some(c) = chars.next() {
+            match c {
+                '\\' => match chars.next() {
+                    Some('n') => out.push('\n'),
+                    Some(c) => out.push(c),
+                    None => {}
+                },
+                c => out.push(c),
+            }
+        }
+        out
+    }
+
+    struct Options {
+        loud: bool,
+        label: String,
+        notes: String,
+        mode: String,
+        /// The slider's value in tenths. A float is neither parsed nor written
+        /// here: that code alone would double the component.
+        size: i64,
+        /// The event handler's count, which shares the file: kept as found.
+        events: Option<String>,
+    }
+
+    /// `7.5` as 75, `7` as 70.
+    fn tenths(token: &str) -> Option<i64> {
+        let (whole, tenth) = token.split_once('.').unwrap_or((token, "0"));
+        Some(whole.parse::<i64>().ok()? * 10 + tenth.get(..1)?.parse::<i64>().ok()?)
+    }
+
+    /// 75 as `7.5`, 70 as `7`.
+    fn decimal(tenths: i64) -> String {
+        match tenths % 10 {
+            0 => format!("{}", tenths / 10),
+            tenth => format!("{}.{tenth}", tenths / 10),
+        }
+    }
+
+    impl Options {
+        fn read(json: &str) -> Options {
+            let text = |key: &str, default: &str| {
+                raw(json, key)
+                    .filter(|token| token.len() >= 2 && token.starts_with('"'))
+                    .map(unquoted)
+                    .unwrap_or_else(|| default.to_string())
+            };
+            Options {
+                loud: raw(json, "loud") == Some("true"),
+                label: text("label", ""),
+                notes: text("notes", ""),
+                mode: text("mode", "words"),
+                size: raw(json, "size").and_then(tenths).unwrap_or(30),
+                events: raw(json, "events").map(str::to_string),
+            }
+        }
+        fn json(&self) -> String {
+            let events = match &self.events {
+                Some(count) => format!("\"events\":{count}, "),
+                None => String::new(),
+            };
+            format!(
+                "{{{events}\"loud\": {}, \"label\": {}, \"notes\": {}, \"mode\": {}, \"size\": {}}}",
+                self.loud,
+                quoted(&self.label),
+                quoted(&self.notes),
+                quoted(&self.mode),
+                decimal(self.size)
+            )
+        }
+    }
+
+    fn row(id: &str, name: &str, desc: &str, control: Control) -> Setting {
+        Setting {
+            id: id.into(),
+            name: name.into(),
+            desc: desc.into(),
+            heading: false,
+            disabled: false,
+            control,
+        }
+    }
+
+    fn press(id: &str, name: &str, warning: bool) -> Setting {
+        let button = ButtonComponent {
+            text: name.into(),
+            cta: false,
+            warning,
+        };
+        row(id, name, "", Control::Button(button))
+    }
+
+    impl SettingsGuest for TestGuest {
+        fn display() -> Vec<Setting> {
+            let json = stored();
+            if json.contains("\"tab\": \"none\"") {
+                return Vec::new();
+            }
+            if json.contains("\"tab\": \"spin\"") {
+                spin();
+            }
+            let options = Options::read(&json);
+            let field = |value: &str, placeholder: &str| TextComponent {
+                value: value.into(),
+                placeholder: placeholder.into(),
+            };
+            let mut rows = vec![
+                Setting {
+                    heading: true,
+                    ..row("", "Test settings", "", Control::None)
+                },
+                row(
+                    "loud",
+                    "Loud",
+                    "Shout the count.",
+                    Control::Toggle(options.loud),
+                ),
+            ];
+            // A row that is there only while another is on.
+            if options.loud {
+                let label = field(&options.label, "Label");
+                rows.push(row("label", "Label", "", Control::Text(label)));
+            }
+            let modes = [("words", "Words"), ("chars", "Characters")];
+            rows.extend([
+                row(
+                    "notes",
+                    "Notes",
+                    "",
+                    Control::TextArea(field(&options.notes, "Notes")),
+                ),
+                row(
+                    "mode",
+                    "Count",
+                    "",
+                    Control::Dropdown(DropdownComponent {
+                        options: modes
+                            .iter()
+                            .map(|(value, display)| DropdownOption {
+                                value: value.to_string(),
+                                display: display.to_string(),
+                            })
+                            .collect(),
+                        value: options.mode.clone(),
+                    }),
+                ),
+                row(
+                    "size",
+                    "Size",
+                    "",
+                    Control::Slider(SliderComponent {
+                        min: 0.0,
+                        max: 10.0,
+                        step: 0.5,
+                        value: options.size as f64 / 10.0,
+                    }),
+                ),
+                Setting {
+                    disabled: true,
+                    ..row("locked", "Locked", "", Control::Toggle(false))
+                },
+                press("reset", "Reset", true),
+                press("fail", "Save, then fail", false),
+                press("touch", "Append a line to Other.md", false),
+                press("spin", "Never return", false),
+                press("crash", "Trap", false),
+            ]);
+            // What a tab is answered when it tries to change something.
+            let save = data::save("{}").err().unwrap_or_else(|| "saved".into());
+            let modify = vault::modify("Other.md", "changed\n")
+                .err()
+                .unwrap_or_else(|| "modified".into());
+            rows.push(row(
+                "",
+                "While displayed",
+                &format!("save: {save}; modify: {modify}"),
+                Control::None,
+            ));
+            rows
+        }
+
+        fn change(id: String, value: Value) -> Result<(), String> {
+            let mut options = Options::read(&stored());
+            match (id.as_str(), value) {
+                ("loud", Value::Toggle(on)) => options.loud = on,
+                ("label", Value::Text(text)) => options.label = text,
+                ("notes", Value::Text(text)) => options.notes = text,
+                ("mode", Value::Dropdown(mode)) => options.mode = mode,
+                ("size", Value::Slider(size)) => options.size = (size * 10.0) as i64,
+                ("reset", Value::Click) => {
+                    workspace::notice("Settings reset");
+                    return store("{}".into());
+                }
+                ("fail", Value::Click) => {
+                    options.loud = !options.loud;
+                    store(options.json())?;
+                    return Err("failed after the save".into());
+                }
+                ("touch", Value::Click) => return append("Other.md"),
+                ("spin", Value::Click) => spin(),
+                ("crash", Value::Click) => unreachable!("the test guest's trap"),
+                (other, _) => return Err(format!("unknown setting {other}")),
+            }
+            store(options.json())
+        }
+    }
+}
+
 /// What a test asks of the handler it asks by the file an event names:
 /// `Spin.md` never returns, `Crash.md` traps, `Fail.md` is an error, a
 /// `modify` of `Loop.md` appends a line to it, a `changed` of `Meta.md`
@@ -202,6 +493,31 @@ mod events {
             Event::Resolve(p) => format!("resolve {p}"),
             Event::Resolved => "resolved".to_string(),
             Event::Rescan => "rescan".to_string(),
+        }
+    }
+
+    const KEY: &str = "\"events\":";
+
+    /// The count `data.json` holds, and the bytes its digits are at.
+    fn count(json: &str) -> Option<(usize, std::ops::Range<usize>)> {
+        let start = json.find(KEY)? + KEY.len();
+        let digits = json[start..].bytes().take_while(u8::is_ascii_digit).count();
+        let n = json[start..start + digits].parse().ok()?;
+        Some((n, start..start + digits))
+    }
+
+    fn seen(json: &str) -> usize {
+        count(json).map_or(0, |(n, _)| n)
+    }
+
+    /// `json` with the count set to `seen`, everything else as it was.
+    fn counted(json: &str, seen: usize) -> String {
+        if let Some((_, at)) = count(json) {
+            return format!("{}{seen}{}", &json[..at.start], &json[at.end..]);
+        }
+        match json.trim().strip_prefix('{').map(str::trim_start) {
+            Some(rest) if rest != "}" => format!("{{{KEY}{seen}, {rest}"),
+            _ => format!("{{{KEY}{seen}}}"),
         }
     }
 
@@ -235,15 +551,13 @@ mod events {
                     _ => {}
                 }
             }
-            // `{"events":N}`, where the manifest grants `pluginData`.
+            // `"events":N` in `data.json`, where the manifest grants
+            // `pluginData`: alone there, or first among the settings the
+            // tab keeps in the same object.
             if let Ok(json) = data::load() {
-                let digits: String = json
-                    .unwrap_or_default()
-                    .chars()
-                    .filter(char::is_ascii_digit)
-                    .collect();
-                let seen = digits.parse::<usize>().unwrap_or(0) + batch.len();
-                data::save(&format!("{{\"events\":{seen}}}"))?;
+                let json = json.unwrap_or_default();
+                let seen = seen(&json) + batch.len();
+                data::save(&counted(&json, seen))?;
             }
             Ok(())
         }

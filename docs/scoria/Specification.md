@@ -15018,6 +15018,54 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   shows the source alone in Live Preview and nothing in the reading view), and the plugin is
   called for each state of a block typed in with the caret inside (Obsidian calls it once, when
   the caret leaves).
+- **Settings tabs.** A plugin describes a tab and Scoria draws it; nothing of a tab is stored by
+  Scoria. A plugin has a tab if its component exports the interface
+  `scoria:plugin/settings@0.1.0` (the world `plugin-settings`: `plugin` and that export), and
+  none if it does not: the host reads this from the component as it loads, running nothing, and
+  the manifest says nothing of it. So a component built for the world `plugin` alone, as every
+  one built for 0.8.1 or 0.8.2 was, loads as before and has no tab, and one with a tab loads in
+  those releases, which do not look for the export. An interface of that name without the
+  world's two functions, or with other types, fails the load. The component's
+  `settings.display()` returns the rows, top to bottom (a tab that lists none is drawn with a
+  row of Scoria's saying so): each a name, a description, whether it is a heading or disabled, and a control
+  with its value (none, toggle, text, text area, dropdown with options, slider with limits and a
+  step, button, plain, call-to-action or warning). The names are Obsidian's `Setting`'s. A row
+  with a control has an id, shaped like a plugin's and unique in the tab. More than 256 rows, a
+  dropdown without options or with more than 256 or one listed twice, a slider without
+  `min < max` and a positive step making at most 10,000 steps, a button without a text, a name
+  over 256 bytes, a description over 4096 or a text value over 64 KiB: the tab is not drawn and
+  the reason is, naming the row.
+  - *Where.* Each enabled plugin with a tab is listed by its manifest's name, sorted by name,
+    under a "Community plugins" heading at the foot of the Settings navigation, after the core
+    plugins' tabs, and its row on the Community plugins tab has an options gear
+    (`lucide-settings`) that opens the tab, as Obsidian's has. `--settings <plugin id>` opens it;
+    an id no enabled plugin with a tab has opens Community plugins.
+  - *When it is asked.* When Settings opens, when the enabled list changes while it is up, and
+    after every change made on the tab, that plugin alone. Not when `data.json` changes on disk,
+    the plugin's own event handler or command saving it included.
+    While it is asked the plugin may `data.load` and read the vault as granted, from the files;
+    `data.save` and `vault.modify` are refused, so opening Settings writes nothing.
+  - *A change.* Using a control calls `settings.change(id, value)`: a toggle its new state, a
+    dropdown the picked option's value (picking the selected one calls nothing), a slider the
+    value of the cell clicked (one of its steps; the track shows every step up to 60, else 60
+    spread over the range), a button a click, a text field what was typed, once, when the field
+    is left or Enter pressed and only if it differs (Escape drops it). The host first checks the
+    change against the rows last returned and refuses, without calling the plugin, a row that is
+    not there or is disabled, a value of another kind, a dropdown value that is not an option, a
+    slider value outside the limits or not a number (one inside is moved to the nearest step), a
+    text of more than one line or over 64 KiB (a text area takes `\n`, never `\r`). During the
+    call the plugin may `data.save`, under `pluginData` and with a command's rules: written as
+    given when the call returns, the file's byte order mark kept, skipped when the bytes are
+    unchanged, and not at all when the call fails, traps or runs out of time. It reads the vault
+    as granted and may not `vault.modify`. Its notices and its error are reported where a
+    command's are.
+  - *Without `pluginData`.* The tab is drawn, under a row of Scoria's saying that the settings
+    are not kept: `data.load` and `data.save` are refused, so a value lives in the plugin's
+    memory until the plugin is next started (the vault reopened, the plugin re-enabled, or a call
+    of its that trapped or ran out of time).
+  - *Not drawn yet.* A text area is the one-line field, wider; a value already holding a line
+    break is shown with a mark for each break, tagged "not in Scoria yet", and cannot be
+    edited. A slider is cells to click rather than a thumb to drag, like Scoria's own.
 - **Events** (2026-12-24). The names are Obsidian's: `create`, `modify`, `delete` and `rename`
   (`vault.on`), `changed`, `deleted`, `resolve` and `resolved` (`metadataCache.on`), and one of
   Scoria's own, `rescan`, which no manifest lists (below, *When events are lost*). A manifest
@@ -15082,8 +15130,10 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
     only slowed to the watcher's pace.
   - *Failure.* A handler that traps or runs past its ticks loses that batch, which is not tried
     again, and the plugin is started anew as after a command, with `rescan` the first thing its
-    handler hears next. Three such deliveries in a row and the plugin hears no more events until
-    it is loaded again; its commands and code blocks stay.
+    handler hears next. A plugin that could not be started again (*Budgets*, below) is started
+    by its next delivery, as by any other call; if it still cannot be, the batch it would have
+    been given is lost in the same way. Three such deliveries in a row and the plugin hears no
+    more events until it is loaded again; its commands, code blocks and settings tab stay.
   - *Loaded again.* When the plugins are loaded again or the vault is closed, the events still
     waiting and a round of deliveries still under way belong to what was loaded before. The
     round stops the next time it takes the runtime, before a handler is called: no plugin of the
@@ -15095,9 +15145,31 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
     is running waits for it, and so does a command's check: the palette opened during a delivery
     lists a plugin's commands as it would at any other moment, after at most one handler of each
     listening plugin.
+- **A tab and events together** (2026-12-24). The two are apart in the component and in the
+  host: a component may export either interface, both (the world `plugin-events-settings`:
+  `plugin` and the two exports) or neither, and each is looked for on its own, the tab in every
+  component, the handler in one whose manifest lists events.
+  - *A setting's change is no event.* `data.json` is in the configuration folder, which is not
+    among the vault's files, so saving it, from a tab, a handler or a command, is told to no
+    plugin, the one that saved it included.
+  - *One call at a time.* A tab's `display` and `change` wait for a handler that is running,
+    as a command does, and events that happen meanwhile wait their turn. Each call reads
+    `data.json` from the disk and writes it when it returns, so a plugin that loads the file in
+    the call that saves it loses nothing another of its calls kept there.
+  - *Started again.* Whichever call trapped or ran out of time, the plugin is started again
+    whole: its tab and its handler are the new instance's, and what it held in memory is gone.
+    Events waiting for it are kept. Only a batch of events that was lost counts toward the
+    three after which a plugin hears no more, and only then is `rescan` owed: a tab's or a
+    command's trap is neither.
+  - *Loaded again.* A tab is asked, and a change made, of the plugins as loaded now. A change
+    made on rows drawn before the plugins were loaded again is checked against the rows the
+    plugin displays now.
 - **Budgets.** A ticker advances the engine's epoch every 5 ms. A check callback has two ticks, a
-  command, a code block, a batch of events and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
-  the plugin is started again so its other commands stay available. A component is at most 8 MiB,
+  command, a code block, a batch of events, a settings tab's `display`, a setting's `change` and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
+  the plugin is started again so its other commands stay available; if it cannot be started
+  within its ticks it is started at its next call instead, and that call says why when it
+  still cannot. The ticks are of the wall clock, so a machine too busy to run a plugin can
+  make a healthy one miss them. A component is at most 8 MiB,
   a note handed to one at most 2 MiB, a plugin's memory at most 32 MiB.
 - **Compiled code.** Kept outside the vault, in Scoria's configuration folder (the one
   `scoria.json` is in): `plugin-cache/<name>.cwasm`, the name the SHA-256 of the component's

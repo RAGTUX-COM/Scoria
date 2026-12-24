@@ -16,7 +16,45 @@ use std::{
 use wasmtime::component::{Component, ComponentType, HasSelf, Instance, Linker, Lower, TypedFunc};
 use wasmtime::{Config, Engine, Store, StoreLimits, StoreLimitsBuilder};
 
-wasmtime::component::bindgen!({ world: "plugin", path: "wit" });
+wasmtime::component::bindgen!({
+    world: "plugin",
+    path: "wit",
+    additional_derives: [PartialEq],
+});
+
+/// The `plugin-settings` world, bound for the one thing it adds: the
+/// `settings` export. Everything it shares with `plugin` is the bindings
+/// above. The host never asks a component for this world whole; it looks the
+/// export up, so a component without it loads and has no settings tab.
+mod tab {
+    wasmtime::component::bindgen!({
+        world: "plugin-settings",
+        path: "wit",
+        additional_derives: [PartialEq],
+        with: {
+            "scoria:plugin/types": super::scoria::plugin::types,
+            "scoria:plugin/vault": super::scoria::plugin::vault,
+            "scoria:plugin/metadata": super::scoria::plugin::metadata,
+            "scoria:plugin/data": super::scoria::plugin::data,
+            "scoria:plugin/workspace": super::scoria::plugin::workspace,
+        },
+    });
+    pub use exports::scoria::plugin::settings::{Guest, GuestIndices};
+}
+
+/// A settings tab as a plugin describes it: the world's `settings`
+/// interface, in the shapes the app draws from.
+pub mod settings {
+    pub use super::tab::exports::scoria::plugin::settings::{
+        ButtonComponent, Control, DropdownComponent, DropdownOption, Setting, SliderComponent,
+        TextComponent, Value,
+    };
+}
+use settings::{Control, Setting, Value};
+
+/// The export a plugin with a settings tab has: the world's `settings`
+/// interface. It is looked up in the component rather than required of it.
+const SETTINGS_INTERFACE: &str = "scoria:plugin/settings@0.1.0";
 
 const EPOCH_TICK: Duration = Duration::from_millis(5);
 // Relative epochs, not exact wall-clock deadlines: scheduling can add jitter.
@@ -27,6 +65,15 @@ const MAX_NOTE: usize = 2 * 1024 * 1024;
 /// A plugin's fence languages, and the code-block results kept per runtime.
 const MAX_LANGUAGES: usize = 16;
 const MAX_PROCESSED: usize = 512;
+/// A settings tab's rows, a dropdown's options, and the bytes of a row's
+/// name, its description and a text control's value.
+const MAX_SETTINGS: usize = 256;
+const MAX_OPTIONS: usize = 256;
+const MAX_SETTING_NAME: usize = 256;
+const MAX_SETTING_DESC: usize = 4096;
+const MAX_SETTING_TEXT: usize = 64 * 1024;
+/// The most steps a slider's limits may make.
+const MAX_SLIDER_STEPS: f64 = 10_000.0;
 /// The events one call of a plugin's handler is given, and how many may wait
 /// for it: past that, new ones are dropped and the next delivery says so.
 const MAX_BATCH: usize = 1024;
@@ -403,7 +450,27 @@ struct Call {
     changes: Vec<Change>,
     /// `data.json` as the command last saved it, written when it returns.
     data: Option<String>,
+    /// Which export is running, for what it may change.
+    phase: Phase,
 }
+
+/// The export a call is in. A command reads and changes what the manifest
+/// grants. A settings tab being displayed reads the same and changes
+/// nothing; a change to one of its settings may save `data.json` and
+/// leaves the vault's files alone, which are a command's to change.
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Phase {
+    #[default]
+    Command,
+    Display,
+    Change,
+}
+
+/// What `vault.modify` and `data.save` answer while a tab is displayed.
+const DISPLAY_IS_READ_ONLY: &str = "a settings tab changes nothing while it is displayed";
+/// What `vault.modify` answers a setting's change.
+const CHANGE_KEEPS_THE_VAULT: &str =
+    "a setting's change saves the plugin's data only; change the vault from a command";
 
 impl Call {
     fn open_note(&self, path: &str) -> Option<&OpenNote> {
@@ -506,6 +573,11 @@ impl scoria::plugin::vault::Host for Host {
                 "write permission denied".into()
             });
         }
+        match call.phase {
+            Phase::Command => {}
+            Phase::Display => return Err(DISPLAY_IS_READ_ONLY.into()),
+            Phase::Change => return Err(CHANGE_KEEPS_THE_VAULT.into()),
+        }
         if text.len() > MAX_NOTE || text.contains('\r') || text.contains('\0') {
             return Err("invalid note replacement (use LF text within 2 MiB)".into());
         }
@@ -567,6 +639,9 @@ impl scoria::plugin::data::Host for Host {
     }
     fn save(&mut self, json: String) -> Result<(), String> {
         self.data_access()?;
+        if self.call.as_ref().map(|call| call.phase) == Some(Phase::Display) {
+            return Err(DISPLAY_IS_READ_ONLY.into());
+        }
         if json.len() > MAX_NOTE {
             return Err("plugin data is larger than 2 MiB".into());
         }
@@ -816,13 +891,166 @@ pub struct RegisteredCommand {
     guest_id: String,
     has_check: bool,
 }
+/// A plugin's settings tab, for the Settings window to draw.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SettingTab {
+    /// The plugin's id and its manifest's name, which titles the tab.
+    pub plugin: String,
+    pub name: String,
+    /// Whether the manifest grants `pluginData`. Without it the plugin has
+    /// nowhere to keep a value, and a setting lasts only until the plugin
+    /// is next started.
+    pub keeps_data: bool,
+    /// The rows, or why they could not be had.
+    pub settings: Result<Vec<Setting>, String>,
+}
+
+/// Whether a row carries something to change.
+fn has_control(setting: &Setting) -> bool {
+    !setting.heading && setting.control != Control::None
+}
+
+/// The rows a plugin displayed, if the host can draw them and name each
+/// control back to the plugin: otherwise what is wrong with which row.
+fn checked_settings(settings: Vec<Setting>) -> Result<Vec<Setting>, String> {
+    if settings.len() > MAX_SETTINGS {
+        return Err(format!("more than {MAX_SETTINGS} settings"));
+    }
+    for (ix, setting) in settings.iter().enumerate() {
+        let row = if setting.id.is_empty() {
+            format!("setting {}", ix + 1)
+        } else {
+            format!("setting {:?}", setting.id)
+        };
+        if setting.name.len() > MAX_SETTING_NAME || setting.desc.len() > MAX_SETTING_DESC {
+            return Err(format!("{row}: its name or description is too long"));
+        }
+        if !has_control(setting) {
+            continue;
+        }
+        if !valid_id(&setting.id) {
+            return Err(format!(
+                "{row}: a control needs an id of letters, digits, - and _"
+            ));
+        }
+        if settings[..ix]
+            .iter()
+            .any(|old| has_control(old) && old.id == setting.id)
+        {
+            return Err(format!("{row}: the id is used twice"));
+        }
+        match &setting.control {
+            Control::None | Control::Toggle(_) => {}
+            Control::Text(text) | Control::TextArea(text) => {
+                if text.value.len() > MAX_SETTING_TEXT || text.placeholder.len() > MAX_SETTING_NAME
+                {
+                    return Err(format!("{row}: its text is too long"));
+                }
+            }
+            Control::Dropdown(dropdown) => {
+                let options = &dropdown.options;
+                if options.is_empty() || options.len() > MAX_OPTIONS {
+                    return Err(format!("{row}: a dropdown has 1 to {MAX_OPTIONS} options"));
+                }
+                for (n, option) in options.iter().enumerate() {
+                    if option.value.len() > MAX_SETTING_NAME
+                        || option.display.len() > MAX_SETTING_NAME
+                    {
+                        return Err(format!("{row}: an option is too long"));
+                    }
+                    if options[..n].iter().any(|old| old.value == option.value) {
+                        return Err(format!("{row}: option {:?} is listed twice", option.value));
+                    }
+                }
+            }
+            Control::Slider(slider) => {
+                let finite = [slider.min, slider.max, slider.step, slider.value]
+                    .iter()
+                    .all(|n| n.is_finite());
+                if !finite
+                    || slider.min >= slider.max
+                    || slider.step <= 0.0
+                    || (slider.max - slider.min) / slider.step > MAX_SLIDER_STEPS
+                {
+                    return Err(format!(
+                        "{row}: a slider needs min < max and a step making at most {MAX_SLIDER_STEPS} steps"
+                    ));
+                }
+            }
+            Control::Button(button) => {
+                if button.text.trim().is_empty() || button.text.len() > MAX_SETTING_NAME {
+                    return Err(format!("{row}: a button needs a text"));
+                }
+            }
+        }
+    }
+    Ok(settings)
+}
+
+/// The value a slider holds for `value`: the nearest of its steps, within
+/// its limits.
+pub fn slider_step(slider: &settings::SliderComponent, value: f64) -> f64 {
+    let steps = ((value - slider.min) / slider.step).round();
+    (slider.min + steps * slider.step).clamp(slider.min, slider.max)
+}
+
+/// `value` as the control of `setting` can hold it, or why it cannot: the
+/// plugin is only ever told of a change its own tab could have made.
+fn checked_value(setting: &Setting, value: Value) -> Result<Value, String> {
+    match (&setting.control, value) {
+        (Control::Toggle(_), Value::Toggle(on)) => Ok(Value::Toggle(on)),
+        (Control::Text(_), Value::Text(text)) => {
+            if text.len() > MAX_SETTING_TEXT || text.chars().any(char::is_control) {
+                return Err("a text setting takes one line within 64 KiB".into());
+            }
+            Ok(Value::Text(text))
+        }
+        (Control::TextArea(_), Value::Text(text)) => {
+            if text.len() > MAX_SETTING_TEXT || text.contains(['\r', '\0']) {
+                return Err("a text area takes LF text within 64 KiB".into());
+            }
+            Ok(Value::Text(text))
+        }
+        (Control::Dropdown(dropdown), Value::Dropdown(picked)) => {
+            if !dropdown.options.iter().any(|o| o.value == picked) {
+                return Err(format!("{picked:?} is not one of the dropdown's options"));
+            }
+            Ok(Value::Dropdown(picked))
+        }
+        (Control::Slider(slider), Value::Slider(n)) => {
+            if !n.is_finite() || n < slider.min || n > slider.max {
+                return Err("the value is outside the slider's limits".into());
+            }
+            Ok(Value::Slider(slider_step(slider, n)))
+        }
+        (Control::Button(_), Value::Click) => Ok(Value::Click),
+        _ => Err("the value is not one the setting's control holds".into()),
+    }
+}
+
 struct Loaded {
+    /// The manifest's name.
+    name: String,
+    /// The settings tab as last displayed, which a change is checked
+    /// against; empty until it is first asked for.
+    tab: Vec<Setting>,
     /// The linked component and what its manifest was granted, kept to
     /// start it again after a trap.
     pre: PluginPre<Host>,
     permissions: Permissions,
     instance: Plugin,
     store: Store<Host>,
+    /// Where the component exports the `settings` interface, for a plugin
+    /// with a settings tab: read from the component when it loads, without
+    /// running it.
+    settings_at: Option<tab::GuestIndices>,
+    /// That export of the running instance.
+    settings: Option<tab::Guest>,
+    /// Why the plugin could not be started again after a trap, while it
+    /// could not: its next call starts it ([`Loaded::started`]).
+    stopped: Option<String>,
+    /// For tests ([`Runtime::fail_restarts`]): every restart fails.
+    restarts_fail: bool,
     commands: Vec<RegisteredCommand>,
     /// The fence languages its code-block processor renders.
     languages: Vec<String>,
@@ -875,7 +1103,28 @@ pub struct Runtime {
     /// call into the plugin again: a processor sees no vault, so its block's
     /// language, source and note are all its answer can depend on.
     processed: std::collections::HashMap<Processed, Result<String, String>>,
+    /// The engine the plugins run on, whose epoch is their clock.
+    engine: Option<Engine>,
     _ticker: Option<EpochTicker>,
+}
+
+/// A runtime's epoch, to advance by hand: the clock of a runtime loaded with
+/// [`Runtime::load_by_hand`], which has no ticker. For tests. A budget is a
+/// number of epochs, and the ticker counts them off by the wall clock,
+/// whether or not the thread inside the guest was given the processor
+/// meanwhile; on a machine with more to run than cores, a call that needs
+/// microseconds can sit out its whole budget waiting. A test that turns the
+/// clock itself is not at the mercy of that: no tick comes while a call
+/// that should return is running, and they come without end while one that
+/// should not is.
+#[doc(hidden)]
+#[derive(Clone)]
+pub struct EpochHand(Engine);
+impl EpochHand {
+    /// One tick: what the ticker does every 5 ms.
+    pub fn tick(&self) {
+        self.0.increment_epoch();
+    }
 }
 
 /// The budget of one call into a guest: a number of the ticker's epochs.
@@ -883,6 +1132,15 @@ pub struct Runtime {
 /// ordinary command over a 200 KB note in well under a millisecond.
 fn arm(store: &mut Store<Host>, epochs: u64) {
     store.set_epoch_deadline(epochs);
+}
+
+/// A plugin as started: its store and instance, and the two exports the
+/// host looks up rather than binds, each only for a plugin that has it.
+struct Started {
+    instance: Plugin,
+    store: Store<Host>,
+    settings: Option<tab::Guest>,
+    handler: Option<Handler>,
 }
 
 /// A store and an instance of a plugin, as new: what loading makes, and what
@@ -893,7 +1151,8 @@ fn instantiate(
     pre: &PluginPre<Host>,
     permissions: Permissions,
     data_path: &str,
-) -> Result<(Plugin, Store<Host>, Option<Handler>), String> {
+    settings_at: Option<&tab::GuestIndices>,
+) -> Result<Started, String> {
     let wants_events = !permissions.events.is_empty();
     let mut host = Host::new(permissions);
     host.data_path = data_path.to_string();
@@ -906,11 +1165,20 @@ fn instantiate(
         .instantiate(&mut store)
         .map_err(|e| e.to_string())?;
     let plugin = Plugin::new(&mut store, &instance).map_err(|e| e.to_string())?;
+    let settings = match settings_at {
+        Some(at) => Some(settings_export(at, &instance, &mut store)?),
+        None => None,
+    };
     let handler = match wants_events {
         true => Some(event_handler(&instance, &mut store)?),
         false => None,
     };
-    Ok((plugin, store, handler))
+    Ok(Started {
+        instance: plugin,
+        store,
+        settings,
+        handler,
+    })
 }
 
 /// The `events` interface's `handle`, of a component that exports it with
@@ -930,10 +1198,44 @@ fn event_handler(instance: &Instance, store: &mut Store<Host>) -> Result<Handler
         .map_err(|e| format!("the component's event handler is not the world's: {e}"))
 }
 
+/// Where a component exports the `settings` interface, or `None` for one
+/// that does not: a component built for the `plugin` world alone, which has
+/// no settings tab. An interface of that name without the world's two
+/// functions is an error.
+fn settings_indices(
+    component: &Component,
+    pre: &PluginPre<Host>,
+) -> Result<Option<tab::GuestIndices>, String> {
+    if component
+        .get_export_index(None, SETTINGS_INTERFACE)
+        .is_none()
+    {
+        return Ok(None);
+    }
+    tab::GuestIndices::new(pre.instance_pre())
+        .map(Some)
+        .map_err(|e| format!("the component's settings interface is not the world's: {e}"))
+}
+
+/// The `settings` export of an instance, with the world's types.
+fn settings_export(
+    at: &tab::GuestIndices,
+    instance: &Instance,
+    store: &mut Store<Host>,
+) -> Result<tab::Guest, String> {
+    at.load(&mut *store, instance)
+        .map_err(|e| format!("the component's settings interface is not the world's: {e}"))
+}
+
 /// What a call that did not come back says to the user.
 fn failure(error: &wasmtime::Error) -> String {
+    stopped(error, "the command")
+}
+
+/// The same for a call that is not a command's: `what` names it.
+fn stopped(error: &wasmtime::Error, what: &str) -> String {
     match error.downcast_ref::<wasmtime::Trap>() {
-        Some(wasmtime::Trap::Interrupt) => "the command ran past its time limit".into(),
+        Some(wasmtime::Trap::Interrupt) => format!("{what} ran past its time limit"),
         Some(trap) => format!("the plugin stopped: {trap}"),
         None => format!("the plugin stopped: {}", error.root_cause()),
     }
@@ -1088,6 +1390,7 @@ fn load_one(
             .map_err(|e| e.to_string())?,
     )
     .map_err(|e| e.to_string())?;
+    let settings_at = settings_indices(&component, &pre)?;
     let events = &manifest.scoria.events;
     for (ix, name) in events.iter().enumerate() {
         if !EVENT_NAMES.contains(&name.as_str()) || events[..ix].contains(name) {
@@ -1098,8 +1401,18 @@ fn load_one(
         return Err("events need readVault or readActiveNote".into());
     }
     let data_path = format!("{folder}/data.json");
-    let (instance, mut store, handler) =
-        instantiate(engine, &pre, manifest.scoria.clone(), &data_path)?;
+    let Started {
+        instance,
+        mut store,
+        settings,
+        handler,
+    } = instantiate(
+        engine,
+        &pre,
+        manifest.scoria.clone(),
+        &data_path,
+        settings_at.as_ref(),
+    )?;
     arm(&mut store, RUN_EPOCHS);
     let guest_commands = instance
         .call_commands(&mut store)
@@ -1141,10 +1454,16 @@ fn load_one(
         }
     }
     Ok(Loaded {
+        name: manifest.name,
+        tab: Vec::new(),
         pre,
         permissions: manifest.scoria,
         instance,
         store,
+        settings_at,
+        settings,
+        stopped: None,
+        restarts_fail: false,
         commands,
         languages,
         handler,
@@ -1155,15 +1474,96 @@ impl Loaded {
     /// Starts the plugin again after a trap, so one command that failed does
     /// not take the plugin's others with it. The commands stay as they were
     /// registered; whatever the guest held in memory is gone.
+    ///
+    /// Starting runs the component's own start-up code under a command's
+    /// time limit, and that can be missed too, by a plugin that is slow to
+    /// start or on a machine too busy to run it. The instance that trapped
+    /// cannot be entered again, so the plugin is then left stopped and
+    /// started at its next call.
     fn restart(&mut self) {
         let engine = self.store.engine().clone();
         let data_path = self.store.data().data_path.clone();
-        let restarted = instantiate(&engine, &self.pre, self.permissions.clone(), &data_path);
-        if let Ok((instance, store, handler)) = restarted {
-            self.instance = instance;
-            self.store = store;
-            self.handler = handler;
+        let restarted = match self.restarts_fail {
+            true => Err("a test's failure to start".to_string()),
+            false => instantiate(
+                &engine,
+                &self.pre,
+                self.permissions.clone(),
+                &data_path,
+                self.settings_at.as_ref(),
+            ),
+        };
+        match restarted {
+            Ok(started) => {
+                self.instance = started.instance;
+                self.store = started.store;
+                self.settings = started.settings;
+                self.handler = started.handler;
+                self.stopped = None;
+            }
+            Err(error) => self.stopped = Some(error),
         }
+    }
+
+    /// Before a call into the plugin: starts one that could not be started
+    /// when it last trapped, or says why it still cannot be.
+    fn started(&mut self) -> Result<(), String> {
+        if self.stopped.is_some() {
+            self.restart();
+        }
+        match &self.stopped {
+            None => Ok(()),
+            Some(error) => Err(format!("the plugin could not be started again: {error}")),
+        }
+    }
+}
+impl Loaded {
+    /// Asks the plugin for its settings tab and keeps what it answered, for
+    /// the next change to be checked against. `None` for a plugin whose
+    /// component has no tab.
+    fn display(&mut self, access: Option<Arc<dyn Access>>) -> Option<Result<Vec<Setting>, String>> {
+        self.settings_at.as_ref()?;
+        if let Err(error) = self.started() {
+            return Some(Err(error));
+        }
+        let tab = self.settings.clone()?;
+        arm(&mut self.store, RUN_EPOCHS);
+        let host = self.store.data_mut();
+        host.clear();
+        host.call = Some(Call {
+            access,
+            phase: Phase::Display,
+            ..Call::default()
+        });
+        let result = tab.call_display(&mut self.store);
+        self.store.data_mut().clear();
+        let settings = match result {
+            Ok(settings) => checked_settings(settings),
+            Err(error) => {
+                self.restart();
+                Err(stopped(&error, "the settings tab"))
+            }
+        };
+        self.tab = settings.clone().unwrap_or_default();
+        Some(settings)
+    }
+
+    /// A batch of events was lost to this plugin: its handler trapped or ran
+    /// out of time on it, or the plugin could not be started to be given
+    /// it. The next batch starts with [`Event::Rescan`], and after
+    /// [`MAX_STRIKES`] in a row the plugin hears no more events. Returns
+    /// `message` with that added when it is so.
+    fn strike(&mut self, mut message: String) -> String {
+        self.inbox.strikes += 1;
+        self.inbox.rescan = true;
+        if self.inbox.strikes >= MAX_STRIKES || self.handler.is_none() {
+            self.inbox = Inbox {
+                off: true,
+                ..Inbox::default()
+            };
+            message.push_str("; it gets no more events until it is loaded again");
+        }
+        message
     }
 
     /// Whether the manifest lists this event.
@@ -1264,6 +1664,57 @@ impl Runtime {
         reserved: impl Fn(&str) -> bool,
         cache: Option<PathBuf>,
     ) -> (Self, Vec<String>) {
+        Self::load_with(vault, enabled, reserved, cache, true)
+    }
+
+    /// [`Runtime::load_cached`] without the ticker, for tests: the epoch
+    /// stands still, so nothing runs out of time, until
+    /// [`Runtime::epoch_hand`] moves it or [`Runtime::start_ticker`] hands
+    /// it to the clock. A guest that never returns is then never stopped
+    /// either.
+    #[doc(hidden)]
+    pub fn load_by_hand(
+        vault: &Vault,
+        enabled: &[String],
+        reserved: impl Fn(&str) -> bool,
+        cache: Option<PathBuf>,
+    ) -> (Self, Vec<String>) {
+        Self::load_with(vault, enabled, reserved, cache, false)
+    }
+
+    /// The epoch of this runtime's engine, to advance by hand; `None` for a
+    /// runtime with no plugin enabled, which has no engine.
+    #[doc(hidden)]
+    pub fn epoch_hand(&self) -> Option<EpochHand> {
+        self.engine.clone().map(EpochHand)
+    }
+
+    /// Makes every restart of `plugin` fail, or lets them work again. For
+    /// tests: a restart fails in earnest when the component's start-up code
+    /// misses a command's ticks, which a test cannot bring about on cue.
+    #[doc(hidden)]
+    pub fn fail_restarts(&mut self, plugin: &str, fail: bool) {
+        if let Some(p) = self.plugins.get_mut(plugin) {
+            p.restarts_fail = fail;
+        }
+    }
+
+    /// Starts the ticker of a runtime loaded without one.
+    #[doc(hidden)]
+    pub fn start_ticker(&mut self) -> Result<(), String> {
+        if let (None, Some(engine)) = (&self._ticker, &self.engine) {
+            self._ticker = Some(EpochTicker::start(engine)?);
+        }
+        Ok(())
+    }
+
+    fn load_with(
+        vault: &Vault,
+        enabled: &[String],
+        reserved: impl Fn(&str) -> bool,
+        cache: Option<PathBuf>,
+        ticking: bool,
+    ) -> (Self, Vec<String>) {
         let mut runtime = Self::default();
         let mut errors = Vec::new();
         if enabled.is_empty() {
@@ -1273,10 +1724,12 @@ impl Runtime {
             Ok(engine) => engine,
             Err(error) => return (runtime, vec![error]),
         };
-        runtime._ticker = match EpochTicker::start(&engine) {
-            Ok(ticker) => Some(ticker),
-            Err(error) => return (runtime, vec![error]),
-        };
+        runtime.engine = Some(engine.clone());
+        if ticking {
+            if let Err(error) = runtime.start_ticker() {
+                return (runtime, vec![error]);
+            }
+        }
         if enabled.len() > 32 {
             errors.push("Only the first 32 enabled plugins will be loaded".into());
         }
@@ -1335,6 +1788,10 @@ impl Runtime {
             return Some(done.clone());
         }
         let p = self.plugins.get_mut(plugin_id)?;
+        // Not kept: the block is tried again when it is next drawn.
+        if let Err(error) = p.started() {
+            return Some(Err(error));
+        }
         let result = if source.len() > MAX_NOTE {
             Err("the code block is larger than 2 MiB".to_string())
         } else {
@@ -1386,6 +1843,9 @@ impl Runtime {
         };
         if !c.has_check {
             return true;
+        }
+        if p.started().is_err() {
+            return false;
         }
         p.store.data_mut().clear();
         arm(&mut p.store, CHECK_EPOCHS);
@@ -1489,7 +1949,7 @@ impl Runtime {
     /// hears no more events.
     pub fn deliver_events(&mut self, plugin: &str, context: RunContext) -> Option<Delivery> {
         let p = self.plugins.get_mut(plugin)?;
-        let handler = p.handler?;
+        p.handler?;
         let batch = p.next_batch(&context);
         let dropped = std::mem::take(&mut p.inbox.dropped);
         let overflow = (dropped > 0)
@@ -1505,6 +1965,15 @@ impl Runtime {
             return delivery(0, Err(overflow?));
         }
         let events = batch.len();
+        // A plugin left stopped by its last trap is started here, as at any
+        // other call, and the handler is the new instance's. One that still
+        // cannot be started has lost the batch like one that trapped on it:
+        // a round that only waited would be called for again without end.
+        let handler = match p.started() {
+            Ok(()) => p.handler,
+            Err(error) => return delivery(events, Err(p.strike(error))),
+        };
+        let handler = handler?;
         let RunContext {
             active,
             open,
@@ -1540,22 +2009,13 @@ impl Runtime {
             }
             Err(error) => {
                 p.restart();
-                p.inbox.strikes += 1;
-                p.inbox.rescan = true;
-                let mut message = match error.downcast_ref::<wasmtime::Trap>() {
+                let message = match error.downcast_ref::<wasmtime::Trap>() {
                     Some(wasmtime::Trap::Interrupt) => {
                         "the event handler ran past its time limit".to_string()
                     }
                     _ => failure(&error),
                 };
-                if p.inbox.strikes >= MAX_STRIKES || p.handler.is_none() {
-                    p.inbox = Inbox {
-                        off: true,
-                        ..Inbox::default()
-                    };
-                    message.push_str("; it gets no more events until it is loaded again");
-                }
-                return delivery(events, Err(message));
+                return delivery(events, Err(p.strike(message)));
             }
         }
         if let Some(call) = call {
@@ -1590,6 +2050,9 @@ impl Runtime {
             .into_iter()
             .filter(|note| note.text.len() <= MAX_NOTE)
             .collect();
+        if let Some((p, _)) = self.find(id) {
+            p.started()?;
+        }
         if !self.can_run(id, active.as_deref()) {
             return Err("plugin command is unavailable".into());
         }
@@ -1619,6 +2082,112 @@ impl Runtime {
             Err(error) => {
                 p.restart();
                 return Err(failure(&error));
+            }
+        }
+        if let Some(call) = call {
+            commit(call, &data_path, &mut outcome);
+        }
+        Ok(outcome)
+    }
+
+    /// Whether a loaded plugin has a settings tab: whether its component
+    /// exports the world's `settings` interface. Known since it loaded; no
+    /// guest is run to answer.
+    pub fn has_setting_tab(&self, plugin: &str) -> bool {
+        self.plugins
+            .get(plugin)
+            .is_some_and(|p| p.settings_at.is_some())
+    }
+
+    /// Every loaded plugin's settings tab, by plugin id. A plugin whose
+    /// component exports no `settings` interface has none and is not run.
+    pub fn setting_tabs(&mut self, access: Option<Arc<dyn Access>>) -> Vec<SettingTab> {
+        let ids: Vec<String> = self.plugins.keys().cloned().collect();
+        ids.iter()
+            .filter_map(|id| self.setting_tab(id, access.clone()))
+            .collect()
+    }
+
+    /// One plugin's settings tab as it stands now, asked of the plugin
+    /// under a command's time limit: `None` for a plugin that is not
+    /// loaded or has no tab. The plugin reads its `data.json` and the
+    /// vault as its manifest grants, and can change neither.
+    pub fn setting_tab(
+        &mut self,
+        plugin: &str,
+        access: Option<Arc<dyn Access>>,
+    ) -> Option<SettingTab> {
+        let p = self.plugins.get_mut(plugin)?;
+        let settings = p.display(access)?;
+        Some(SettingTab {
+            plugin: plugin.to_string(),
+            name: p.name.clone(),
+            keeps_data: p.permissions.plugin_data,
+            settings,
+        })
+    }
+
+    /// Tells a plugin that a control of its settings tab was used. The row
+    /// is looked up in the tab the plugin last displayed (asked for now if
+    /// it never was), and a row that is missing or disabled, or a value its
+    /// control cannot hold, is refused before the plugin hears of it. The
+    /// call then runs under a command's time limit: what it saved to
+    /// `data.json` is written only once it returns `Ok`, and a trap or the
+    /// limit starts the plugin again. It reads the vault as the manifest
+    /// grants, from the files, and changes none of them.
+    pub fn change_setting(
+        &mut self,
+        plugin: &str,
+        id: &str,
+        value: Value,
+        access: Option<Arc<dyn Access>>,
+    ) -> Result<Outcome, String> {
+        let p = self
+            .plugins
+            .get_mut(plugin)
+            .ok_or("the plugin is not loaded")?;
+        if p.settings_at.is_none() {
+            return Err("the plugin has no settings tab".into());
+        }
+        p.started()?;
+        if p.tab.is_empty() {
+            p.display(access.clone()).transpose()?;
+        }
+        let tab = p.settings.clone().ok_or("the plugin is not running")?;
+        let setting = p
+            .tab
+            .iter()
+            .find(|s| has_control(s) && s.id == id)
+            .ok_or_else(|| format!("the plugin displays no setting {id:?}"))?;
+        if setting.disabled {
+            return Err(format!("setting {id:?} is disabled"));
+        }
+        let value = checked_value(setting, value).map_err(|e| format!("setting {id:?}: {e}"))?;
+        arm(&mut p.store, RUN_EPOCHS);
+        let host = p.store.data_mut();
+        host.clear();
+        host.call = Some(Call {
+            access,
+            phase: Phase::Change,
+            ..Call::default()
+        });
+        let result = tab.call_change(&mut p.store, id, &value);
+        // The rows may depend on what just changed: the next change is
+        // checked against a tab displayed after this one.
+        p.tab.clear();
+        let host = p.store.data_mut();
+        let call = host.call.take();
+        let data_path = host.data_path.clone();
+        let mut outcome = Outcome {
+            notices: std::mem::take(&mut host.notices),
+            ..Outcome::default()
+        };
+        host.clear();
+        match result {
+            Ok(answer) => answer?,
+            Err(error) => {
+                p.restart();
+                return Err(stopped(&error, "the setting's change"));
             }
         }
         if let Some(call) = call {
@@ -1664,6 +2233,51 @@ mod tests {
             "example-plugin:count-words"
         );
         assert!(!Runtime::default().contains_command("example-plugin:count-words"));
+    }
+    /// The toggle's words for a plugin with events and a settings tab. The
+    /// tab asks for nothing: what it keeps is `pluginData`'s, and a plugin
+    /// without that grant has a tab that keeps nothing.
+    #[test]
+    fn the_grants_of_a_plugin_with_events_and_a_tab() {
+        let both = Permissions {
+            plugin_data: true,
+            events: vec!["create".into(), "resolved".into()],
+            ..permissions(false, false, true)
+        };
+        assert_eq!(
+            both.grants(),
+            [
+                "read the vault",
+                "edit the vault",
+                "keep its settings",
+                "run when files change"
+            ]
+        );
+        let active = Permissions {
+            events: vec!["modify".into()],
+            ..permissions(true, false, false)
+        };
+        assert_eq!(
+            active.grants(),
+            ["read the active note", "run when the active note changes"]
+        );
+        let manifest: Manifest = serde_json::from_str(
+            r#"{"id":"p","name":"P","scoria":{"apiVersion":1,"pluginData":true,"readVault":true,"events":["delete"]}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            manifest.scoria.grants(),
+            [
+                "read the vault",
+                "keep its settings",
+                "run when files change"
+            ]
+        );
+        // A tab is not a key of the manifest: the export says it.
+        assert!(serde_json::from_str::<Manifest>(
+            r#"{"id":"p","name":"P","scoria":{"apiVersion":1,"settings":true}}"#
+        )
+        .is_err());
     }
     #[test]
     fn epoch_ticker_can_start_and_stop() {
@@ -1716,6 +2330,106 @@ mod tests {
         for language in ["", "two words", "tab\there", "a`b", &"x".repeat(65)] {
             assert!(!valid_language(language), "{language}");
         }
+    }
+    fn setting(id: &str, control: Control) -> Setting {
+        Setting {
+            id: id.into(),
+            name: "Name".into(),
+            desc: String::new(),
+            heading: false,
+            disabled: false,
+            control,
+        }
+    }
+    fn slider(min: f64, max: f64, step: f64) -> Control {
+        Control::Slider(settings::SliderComponent {
+            min,
+            max,
+            step,
+            value: min,
+        })
+    }
+    fn dropdown(values: &[&str]) -> Control {
+        Control::Dropdown(settings::DropdownComponent {
+            options: values
+                .iter()
+                .map(|v| settings::DropdownOption {
+                    value: v.to_string(),
+                    display: v.to_uppercase(),
+                })
+                .collect(),
+            value: String::new(),
+        })
+    }
+    #[test]
+    fn a_settings_tab_is_checked_row_by_row() {
+        let heading = Setting {
+            heading: true,
+            ..setting("", Control::None)
+        };
+        let fine = vec![
+            heading.clone(),
+            setting("", Control::None),
+            setting("on", Control::Toggle(true)),
+            setting("pick", dropdown(&["a", "b"])),
+            setting("size", slider(0.0, 1.0, 0.1)),
+            // A heading's id is nobody's, so it clashes with none.
+            Setting {
+                id: "on".into(),
+                ..heading.clone()
+            },
+        ];
+        assert_eq!(checked_settings(fine.clone()), Ok(fine));
+        let button = |text: &str| {
+            Control::Button(settings::ButtonComponent {
+                text: text.into(),
+                cta: false,
+                warning: false,
+            })
+        };
+        let wrong = [
+            (vec![setting("", Control::Toggle(true))], "needs an id"),
+            (vec![setting("a b", Control::Toggle(true))], "needs an id"),
+            (
+                vec![
+                    setting("on", Control::Toggle(true)),
+                    setting("on", Control::Toggle(false)),
+                ],
+                "used twice",
+            ),
+            (vec![setting("pick", dropdown(&[]))], "1 to 256 options"),
+            (vec![setting("pick", dropdown(&["a", "a"]))], "listed twice"),
+            (vec![setting("size", slider(1.0, 1.0, 0.1))], "min < max"),
+            (vec![setting("size", slider(0.0, 1.0, 0.0))], "min < max"),
+            (vec![setting("size", slider(0.0, 1e9, 1.0))], "steps"),
+            (
+                vec![setting("size", slider(0.0, f64::NAN, 1.0))],
+                "min < max",
+            ),
+            (vec![setting("go", button(" "))], "needs a text"),
+            (
+                vec![Setting {
+                    name: "x".repeat(MAX_SETTING_NAME + 1),
+                    ..heading.clone()
+                }],
+                "too long",
+            ),
+            (vec![heading; MAX_SETTINGS + 1], "more than 256"),
+        ];
+        for (rows, why) in wrong {
+            let error = checked_settings(rows).expect_err(why);
+            assert!(error.contains(why), "{error}");
+        }
+    }
+    #[test]
+    fn a_slider_value_lands_on_a_step_within_the_limits() {
+        let Control::Slider(s) = slider(1.0, 10.0, 2.5) else {
+            unreachable!()
+        };
+        assert_eq!(slider_step(&s, 1.0), 1.0);
+        assert_eq!(slider_step(&s, 4.9), 6.0);
+        assert_eq!(slider_step(&s, 9.9), 10.0);
+        assert_eq!(slider_step(&s, 99.0), 10.0);
     }
     #[test]
     fn the_vault_grant_reaches_no_vault_when_none_is_open() {

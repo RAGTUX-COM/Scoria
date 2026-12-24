@@ -5117,6 +5117,9 @@ impl Workspace {
                     SettingsEvent::Ribbon { plugin, hidden } => {
                         this.set_ribbon_hidden(plugin, *hidden, cx)
                     }
+                    SettingsEvent::PluginSetting { plugin, id, value } => {
+                        this.change_plugin_setting(plugin, id, value.clone(), cx)
+                    }
                 },
             ),
             cx.subscribe_in(
@@ -5477,6 +5480,8 @@ impl Workspace {
                 .replace(scoria_plugin::Runtime::default());
             self.plugin_events = PluginEvents::default();
         }
+        self.settings
+            .update(cx, |s, cx| s.set_plugin_tabs(Vec::new(), cx));
         self.embed_views.set_state(None);
         self.embed_subscriptions.clear();
     }
@@ -5639,7 +5644,82 @@ impl Workspace {
         for error in errors {
             self.report(format!("Community plugin: {error}"), cx);
         }
+        // Settings, if it is up, lists the tabs of the plugins as loaded
+        // now; closed, it asks when it next opens.
+        if self.settings_window.is_some() || self.modal == Modal::Settings {
+            self.push_plugin_tabs_to_settings(cx);
+        } else {
+            self.settings
+                .update(cx, |s, cx| s.set_plugin_tabs(Vec::new(), cx));
+        }
         self.deliver_plugin_events(cx);
+    }
+
+    /// The vault as a plugin's settings tab reaches it.
+    #[cfg(feature = "plugins")]
+    fn plugin_access(&self) -> Option<Arc<dyn scoria_plugin::Access>> {
+        self.state
+            .clone()
+            .map(|state| state as Arc<dyn scoria_plugin::Access>)
+    }
+
+    /// Asks each enabled plugin to describe its settings tab and hands the
+    /// tabs to Settings: as Settings opens, so a `data.json` that changed
+    /// under the plugin is what the rows show, and when the plugins are
+    /// loaded again while it is up.
+    fn push_plugin_tabs_to_settings(&mut self, cx: &mut Context<Self>) {
+        #[cfg(feature = "plugins")]
+        let tabs = {
+            let access = self.plugin_access();
+            let tabs = self.native_plugins.lock().setting_tabs(access);
+            tabs.into_iter()
+                .filter_map(crate::plugin_tab::PluginTab::of)
+                .collect()
+        };
+        #[cfg(not(feature = "plugins"))]
+        let tabs = Vec::new();
+        self.settings
+            .update(cx, |s, cx| s.set_plugin_tabs(tabs, cx));
+    }
+
+    /// A control of a plugin's settings tab was used: the plugin is told
+    /// the setting and its new value, what it saved is written, and its
+    /// rows are asked for again, since any of them may depend on the one
+    /// that changed. A change the plugin refuses, or does not survive, is
+    /// reported, and the rows asked for again show the control where the
+    /// plugin has it.
+    #[cfg_attr(not(feature = "plugins"), allow(unused_variables))]
+    fn change_plugin_setting(
+        &mut self,
+        plugin: &'static str,
+        id: &str,
+        value: crate::plugin_tab::PluginValue,
+        cx: &mut Context<Self>,
+    ) {
+        #[cfg(feature = "plugins")]
+        {
+            let access = self.plugin_access();
+            let (result, tab) = {
+                let mut runtime = self.native_plugins.lock();
+                let result = runtime.change_setting(plugin, id, value.into(), access.clone());
+                (result, runtime.setting_tab(plugin, access))
+            };
+            match result {
+                Ok(outcome) => {
+                    for notice in outcome.notices {
+                        self.report(notice, cx);
+                    }
+                    for error in outcome.errors {
+                        self.report(format!("Community plugin: {error}"), cx);
+                    }
+                }
+                Err(error) => self.report(format!("Community plugin: {error}"), cx),
+            }
+            let tab = tab.and_then(crate::plugin_tab::PluginTab::of);
+            self.settings
+                .update(cx, |s, cx| s.set_plugin_tab(plugin, tab, cx));
+        }
+        cx.notify();
     }
 
     /// Keeps what `changes` is to the plugins that listen, and starts a
@@ -7235,6 +7315,7 @@ impl Workspace {
         self.close_editor_suggest(cx);
         self.vault_menu_open = false;
         self.push_ribbon_to_settings(cx);
+        self.push_plugin_tabs_to_settings(cx);
         let view = self.settings.clone();
         if let Some(handle) = self.settings_window {
             let raised = handle
@@ -26266,7 +26347,11 @@ mod tests {
         let load = || {
             let vault = Vault::open(dir.path()).unwrap();
             let enabled = ["test-guest".to_string()];
-            let (runtime, errors) = scoria_plugin::Runtime::load(&vault, &enabled, |_| false);
+            // No ticker, as in the host's own tests: nothing here is meant
+            // to run out of time, and on a busy machine the clock's ticks
+            // would see to it that something did.
+            let (runtime, errors) =
+                scoria_plugin::Runtime::load_by_hand(&vault, &enabled, |_| false, None);
             assert_eq!(errors, Vec::<String>::new());
             runtime
         };
@@ -26342,8 +26427,9 @@ mod tests {
         )
         .unwrap();
         let vault = Vault::open(dir.path()).unwrap();
+        let enabled = ["test-guest".to_string()];
         let (runtime, errors) =
-            scoria_plugin::Runtime::load(&vault, &["test-guest".to_string()], |_| false);
+            scoria_plugin::Runtime::load_by_hand(&vault, &enabled, |_| false, None);
         assert_eq!(errors, Vec::<String>::new());
         let plugins = SharedPlugins::default();
         plugins.replace(runtime);
@@ -26361,6 +26447,112 @@ mod tests {
         ready.recv().unwrap();
         assert_eq!(plugins.can_run("test-guest:append-line", None), Some(true));
         delivery.join().unwrap();
+    }
+
+    /// Settings asks for a plugin's tab, and tells it of a change, on the
+    /// window's thread with the runtime locked: it always has the runtime
+    /// that is loaded. After the plugins are loaded again a round of events
+    /// begun before is dropped at the lock, while a change made on rows the
+    /// window still shows from before goes to the new runtime, which checks
+    /// it against rows it displays itself; and a setting's change is no
+    /// event to the plugin that saved it.
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn a_settings_tab_is_asked_of_the_runtime_that_is_loaded() {
+        use scoria_plugin::settings::Value;
+        use scoria_plugin::Event;
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join(".obsidian/plugins/test-guest");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(
+            folder.join("manifest.json"),
+            r#"{"id":"test-guest","name":"Test Guest","version":"0.0.0","scoria":{"apiVersion":1,"pluginData":true,"readVault":true,"events":["modify"]}}"#,
+        )
+        .unwrap();
+        fs::write(
+            folder.join("scoria.wasm"),
+            include_bytes!("../../scoria-plugin/tests/guest.wasm"),
+        )
+        .unwrap();
+        let load = || {
+            let vault = Vault::open(dir.path()).unwrap();
+            let enabled = ["test-guest".to_string()];
+            let (runtime, errors) =
+                scoria_plugin::Runtime::load_by_hand(&vault, &enabled, |_| false, None);
+            assert_eq!(errors, Vec::<String>::new());
+            runtime
+        };
+        let access =
+            || Some(Arc::new(Vault::open(dir.path()).unwrap()) as Arc<dyn scoria_plugin::Access>);
+        let context = || scoria_plugin::RunContext {
+            active: None,
+            open: Vec::new(),
+            access: access(),
+        };
+        let data = || fs::read_to_string(folder.join("data.json")).unwrap();
+        let shows = |plugins: &SharedPlugins, id: &str| {
+            let tab = plugins.lock().setting_tab("test-guest", access());
+            let rows = tab.expect("a tab").settings.expect("rows");
+            rows.iter().any(|row| row.id == id)
+        };
+        let plugins = SharedPlugins::default();
+        plugins.replace(load());
+        let first = plugins.generation();
+        assert!(plugins.lock().has_setting_tab("test-guest"));
+        // The Label row is listed only while Loud is on.
+        assert!(!shows(&plugins, "label"));
+        let changed =
+            (plugins.lock()).change_setting("test-guest", "loud", Value::Toggle(true), access());
+        assert_eq!(
+            changed.expect("changed").written,
+            [".obsidian/plugins/test-guest/data.json"]
+        );
+        assert!(shows(&plugins, "label"));
+        // Saving `data.json` queued nothing, and the watcher's report of
+        // that file is no change to the vault's files.
+        assert!(plugins.lock().pending_events().is_empty());
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+        let reported = state.apply(&[folder.clone(), folder.join("data.json")]);
+        assert_eq!(plugin_events(&reported), []);
+        // The plugins are loaded again while Settings shows those rows.
+        plugins.replace(load());
+        assert!(plugins
+            .deliver(first, vec![Event::Modify("A.md".into())], &context())
+            .is_none());
+        assert!(plugins.lock().pending_events().is_empty());
+        // The new runtime knows of the tab without having run the guest,
+        // and has displayed nothing yet: a change is checked against the
+        // rows it displays for it now.
+        assert!(plugins.lock().has_setting_tab("test-guest"));
+        let label = Value::Text("mine".into());
+        let changed = (plugins.lock()).change_setting("test-guest", "label", label, access());
+        assert!(changed.is_ok(), "{changed:?}");
+        assert!(data().contains(r#""label": "mine""#), "{}", data());
+        let refused =
+            (plugins.lock()).change_setting("test-guest", "nothing", Value::Click, access());
+        assert!(refused.unwrap_err().contains("displays no setting"));
+        // A round for the runtime that is loaded is delivered, and the
+        // handler's count joins the settings in the file.
+        let (deliveries, more) = plugins
+            .deliver(
+                plugins.generation(),
+                vec![Event::Modify("A.md".into())],
+                &context(),
+            )
+            .expect("the round of the loaded runtime");
+        assert_eq!((deliveries.len(), more), (1, false));
+        assert!(
+            data().starts_with(r#"{"events":1, "loud": true"#),
+            "{}",
+            data()
+        );
+        // The vault closed: no tab, and a change has nobody to go to.
+        plugins.replace(scoria_plugin::Runtime::default());
+        assert!(!plugins.lock().has_setting_tab("test-guest"));
+        assert!(plugins.lock().setting_tabs(access()).is_empty());
+        let refused =
+            (plugins.lock()).change_setting("test-guest", "loud", Value::Toggle(false), access());
+        assert_eq!(refused.unwrap_err(), "the plugin is not loaded");
     }
 
     /// A note in a new folder reaches the watcher twice in one batch, by

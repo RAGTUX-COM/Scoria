@@ -29,6 +29,10 @@
 
 use crate::assets::{logo, DISPLAY_FONT_FAMILY};
 use crate::palette::hotkey_chip;
+use crate::plugin_tab::{
+    dropdown_label, interned, shown_number, slider_cells, PluginControl, PluginRow, PluginTab,
+    PluginValue,
+};
 use crate::prompt::{Prompt, PromptAction, PromptButton, PromptEvent, PromptSpec};
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme::{fonts, Theme};
@@ -109,6 +113,10 @@ pub enum Tab {
     CorePlugins,
     CommunityPlugins,
     Plugin(&'static str),
+    /// A community plugin's own tab, by the plugin's id: the rows it
+    /// describes (see [`crate::plugin_tab`]), listed under the navigation's
+    /// Community plugins heading while the plugin is enabled and has any.
+    Community(&'static str),
 }
 
 impl Tab {
@@ -138,6 +146,9 @@ impl Tab {
                 .find(|(pid, _)| *pid == id)
                 .map(|(_, name)| *name)
                 .unwrap_or(id),
+            // The tab is titled with the manifest's name, which the view
+            // holds: see `SettingsView::tab_title`.
+            Tab::Community(id) => id,
         }
     }
 
@@ -154,11 +165,15 @@ impl Tab {
             Tab::Hotkeys => "hotkeys",
             Tab::CorePlugins => "core-plugins",
             Tab::CommunityPlugins => "community-plugins",
-            Tab::Plugin(id) => id,
+            Tab::Plugin(id) | Tab::Community(id) => id,
         }
     }
 
-    /// Parses `--settings <name>`: a tab name, its Obsidian tab id, or a plugin id.
+    /// Parses `--settings <name>`: a tab name, its Obsidian tab id, or a
+    /// plugin id. Obsidian's id for a community plugin's tab is the
+    /// plugin's own (`app.setting.openTabById`), so a name that is none of
+    /// the others and has an id's shape is taken for one; Settings opens
+    /// on Community plugins when no such plugin has a tab.
     pub fn parse(name: &str) -> Option<Tab> {
         let n = name.trim().to_lowercase();
         let tab = match n.as_str() {
@@ -171,10 +186,13 @@ impl Tab {
             "core plugins" | "plugins" | "core-plugins" => Tab::CorePlugins,
             "community plugins" | "community-plugins" => Tab::CommunityPlugins,
             _ => {
-                let (id, _) = PLUGIN_TABS
+                let core = PLUGIN_TABS
                     .iter()
-                    .find(|(id, label)| *id == n || label.to_lowercase() == n)?;
-                Tab::Plugin(id)
+                    .find(|(id, label)| *id == n || label.to_lowercase() == n);
+                match core {
+                    Some((id, _)) => Tab::Plugin(id),
+                    None => Tab::Community(interned(name.trim())?),
+                }
             }
         };
         Some(tab)
@@ -2000,6 +2018,110 @@ fn escape_closes(capturing: bool, popover_open: bool, page_open: bool) -> Escape
     }
 }
 
+/// What `menu` holds while a community plugin's dropdown is open; which
+/// one is `SettingsView::plugin_open`. One key for all of them, so every
+/// rule about an open popover covers these too.
+const PLUGIN_MENU: &str = "scoria-plugin-setting";
+
+/// What `editing` holds while a community plugin's text setting is being
+/// typed into; which one, and what it held, is
+/// `SettingsView::plugin_editing`. It reads and writes no config file: the
+/// typed text goes to the plugin (see `SettingsView::commit_field`).
+const PLUGIN_FIELD: TextField = TextField {
+    key: PLUGIN_MENU,
+    placeholder: "",
+    prefix: "",
+    read: |_| String::new(),
+    // Never called: `commit_field` tells the plugin instead.
+    write: |_, _| SettingChange::Frame(crate::stored_frame_style()),
+};
+
+/// A toggle as every tab draws it. `.checkbox-container`:
+/// `--background-modifier-border-hover`, `--interactive-accent` while on
+/// (probe of 2026-11-02).
+fn toggle_face(on: bool, theme: &Theme) -> gpui::Div {
+    let ground = if on {
+        theme.tokens.interactive_accent
+    } else {
+        theme.tokens.background_modifier_border_hover
+    };
+    div()
+        .relative()
+        .w(px(36.))
+        .h(px(20.))
+        .rounded_full()
+        .bg(ground)
+        .border_1()
+        .border_color(ground)
+        .child(
+            div()
+                .absolute()
+                .top(px(2.))
+                .left(px(if on { 17. } else { 2. }))
+                .size(px(14.))
+                .rounded_full()
+                .bg(theme.tokens.toggle_thumb_color),
+        )
+}
+
+/// A dropdown's closed face. `select.dropdown`: `--text-normal` on
+/// `--dropdown-background`.
+fn dropdown_face(value: SharedString, theme: &Theme) -> gpui::Div {
+    div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap_2()
+        .px_2()
+        .py(px(3.))
+        .rounded_sm()
+        .bg(theme.tokens.dropdown_background)
+        .border_1()
+        .border_color(theme.tokens.background_modifier_border)
+        .text_size(px(12.))
+        .text_color(theme.tokens.text_normal)
+        .child(value)
+        .child(div().text_color(theme.tokens.text_muted).child("\u{25be}"))
+}
+
+/// A text setting's closed face: `--background-modifier-form-field` inside
+/// `--background-modifier-border`, the placeholder faint while it is empty.
+fn text_face(value: &SharedString, placeholder: SharedString, theme: &Theme) -> gpui::Div {
+    div()
+        .min_w(px(160.))
+        .max_w(px(320.))
+        .px_2()
+        .py(px(3.))
+        .rounded_sm()
+        .bg(theme.tokens.background_modifier_form_field)
+        .border_1()
+        .border_color(theme.tokens.background_modifier_border)
+        .text_size(px(12.))
+        .text_color(if value.is_empty() {
+            theme.tokens.text_faint
+        } else {
+            theme.tokens.text_normal
+        })
+        .whitespace_nowrap()
+        .overflow_hidden()
+        .text_ellipsis()
+        .child(if value.is_empty() {
+            placeholder
+        } else {
+            value.clone()
+        })
+}
+
+/// A community plugin's control on a row: whose it is and what it holds.
+#[derive(Debug, Clone, PartialEq)]
+struct PluginCell {
+    plugin: &'static str,
+    /// The setting's id, which a change names to the plugin.
+    id: String,
+    control: PluginControl,
+    disabled: bool,
+}
+
 /// A dropdown whose options are the vault's rather than a fixed table:
 /// the Themes row lists what is installed under `themes/`, so the options
 /// are built per render and carry their own written values.
@@ -2258,6 +2380,12 @@ struct Item {
     cog: Option<Page>,
     /// What a button does; `None` leaves it drawn but inert.
     button: Option<ButtonAction>,
+    /// A community plugin's control, which tells the plugin when it is
+    /// used rather than writing a config file.
+    plugin: Option<PluginCell>,
+    /// The tab a `lucide-settings` clickable icon before the control opens:
+    /// the options gear on an enabled plugin's row.
+    gear: Option<Tab>,
     honored: Honored,
 }
 
@@ -2294,6 +2422,8 @@ fn heading(name: &str) -> Item {
         folder: None,
         cog: None,
         button: None,
+        plugin: None,
+        gear: None,
         honored: Honored::Live,
     }
 }
@@ -2313,6 +2443,8 @@ fn item(name: &str, desc: &str, control: Control) -> Item {
         folder: None,
         cog: None,
         button: None,
+        plugin: None,
+        gear: None,
         honored: Honored::Live,
     }
 }
@@ -2566,6 +2698,14 @@ pub enum SettingsEvent {
         plugin: &'static str,
         hidden: bool,
     },
+    /// A control of a community plugin's tab was used. The workspace tells
+    /// the plugin, then hands its rows back through
+    /// [`SettingsView::set_plugin_tabs`].
+    PluginSetting {
+        plugin: &'static str,
+        id: String,
+        value: PluginValue,
+    },
 }
 
 /// What the vault holds under `themes/` and `snippets/`.
@@ -2668,6 +2808,16 @@ pub struct SettingsView {
     /// the Ribbon menu configuration page lists from; the workspace hands
     /// it over as Settings opens and after every write.
     ribbon_hidden: Option<serde_json::Map<String, Value>>,
+    /// The enabled community plugins' settings tabs, as each plugin last
+    /// described its own; the workspace asks when Settings opens and after
+    /// every change, and hands them over.
+    plugin_tabs: Vec<PluginTab>,
+    /// The plugin dropdown whose options are showing, by its setting's id,
+    /// while `menu` is [`PLUGIN_MENU`].
+    plugin_open: Option<String>,
+    /// The plugin text setting being typed into while `editing` is
+    /// [`PLUGIN_FIELD`]: whose it is, its id and what it held.
+    plugin_editing: Option<(&'static str, String, String)>,
     /// Drawn as the modal in the vault window (`settingsPopoutWindow`
     /// off) rather than filling a window of its own: no title row and no
     /// window corners, and the modal's own close button instead.
@@ -2770,6 +2920,7 @@ impl SettingsView {
                 InputEvent::Submit => this.commit_field(cx),
                 InputEvent::Cancel => {
                     this.editing = None;
+                    this.plugin_editing = None;
                     cx.notify();
                 }
                 _ => {}
@@ -2807,6 +2958,9 @@ impl SettingsView {
             adding_exclusion: false,
             exclusion_selected: 0,
             ribbon_hidden: None,
+            plugin_tabs: Vec::new(),
+            plugin_open: None,
+            plugin_editing: None,
             embedded: false,
             _subscriptions: subscriptions,
         };
@@ -2851,6 +3005,57 @@ impl SettingsView {
 
     /// The Ribbon menu configuration page's two lists: the buttons on the
     /// ribbon and the "Other ribbon items", each in ribbon order.
+    /// The enabled community plugins' tabs as they stand, sorted by name
+    /// as the navigation lists them. A tab that is open and no longer among
+    /// them -- its plugin was turned off, or shows no rows now -- gives way
+    /// to Community plugins.
+    pub fn set_plugin_tabs(&mut self, mut tabs: Vec<PluginTab>, cx: &mut Context<Self>) {
+        tabs.sort_by_key(|tab| (tab.name.to_lowercase(), tab.plugin));
+        self.plugin_tabs = tabs;
+        self.settle_tab();
+        cx.notify();
+    }
+
+    /// One plugin's tab as it stands after a change to one of its settings,
+    /// or `None` when it shows no rows any more.
+    #[cfg_attr(not(feature = "plugins"), allow(dead_code))]
+    pub fn set_plugin_tab(&mut self, plugin: &str, tab: Option<PluginTab>, cx: &mut Context<Self>) {
+        let mut tabs = std::mem::take(&mut self.plugin_tabs);
+        tabs.retain(|old| old.plugin != plugin);
+        tabs.extend(tab);
+        self.set_plugin_tabs(tabs, cx);
+    }
+
+    /// Leaves a community plugin's tab that is not there for Community
+    /// plugins, with whatever was open on it.
+    fn settle_tab(&mut self) {
+        if let Tab::Community(id) = self.tab {
+            if self.plugin_tab(id).is_none() {
+                self.tab = Tab::CommunityPlugins;
+                self.plugin_editing = None;
+                if self.editing.is_some_and(|field| field.same(&PLUGIN_FIELD)) {
+                    self.editing = None;
+                }
+            }
+        }
+    }
+
+    fn plugin_tab(&self, plugin: &str) -> Option<&PluginTab> {
+        self.plugin_tabs.iter().find(|tab| tab.plugin == plugin)
+    }
+
+    /// The name on a tab and over its rows: a community plugin's is its
+    /// manifest's.
+    fn tab_title(&self, tab: Tab) -> SharedString {
+        match tab {
+            Tab::Community(id) => match self.plugin_tab(id) {
+                Some(tab) => tab.name.clone().into(),
+                None => id.into(),
+            },
+            tab => tab.name().into(),
+        }
+    }
+
     fn ribbon_lists(&self) -> (Vec<crate::ribbon::Item>, Vec<crate::ribbon::Item>) {
         let state = self.state.as_ref();
         crate::ribbon::page(self.ribbon_hidden.as_ref(), |plugin| {
@@ -2895,12 +3100,14 @@ impl SettingsView {
         if let Some(tab) = tab {
             self.tab = tab;
         }
+        self.settle_tab();
         // The view outlives the modal, so a dropdown or a text field left
         // open by the last session would come back expanded. Every way out
         // of the modal commits the field first, so there is nothing to write
         // here, only state to drop.
         self.menu = None;
         self.editing = None;
+        self.plugin_editing = None;
         self.capturing = None;
         // A page left open by the last session would come back instead of
         // the tab it belongs to.
@@ -3615,8 +3822,99 @@ impl SettingsView {
             Tab::Files => Self::files_items(state),
             Tab::Hotkeys => Vec::new(),
             Tab::CorePlugins => Self::core_plugin_items(state),
-            Tab::CommunityPlugins => Self::community_plugin_items(state),
+            Tab::CommunityPlugins => {
+                Self::with_gears(Self::community_plugin_items(state), &self.plugin_tabs)
+            }
             Tab::Plugin(id) => Self::plugin_items(state, &self.all_commands, id, self.local_pick),
+            Tab::Community(id) => match self.plugin_tab(id) {
+                Some(tab) => Self::plugin_tab_items(tab),
+                None => Vec::new(),
+            },
+        }
+    }
+
+    /// The Community plugins rows with the options gear on each plugin
+    /// that has a tab: Obsidian draws a `lucide-settings` clickable icon
+    /// before an enabled plugin's toggle, and it opens the plugin's tab.
+    fn with_gears(mut items: Vec<Item>, tabs: &[PluginTab]) -> Vec<Item> {
+        for item in &mut items {
+            if let Some(Flag::NativePlugin(id)) = &item.flag {
+                item.gear = tabs
+                    .iter()
+                    .find(|tab| tab.plugin == id)
+                    .map(|tab| Tab::Community(tab.plugin));
+            }
+        }
+        items
+    }
+
+    /// A community plugin's tab: the rows it described, each drawn as the
+    /// control of the same kind every other tab uses. Three rows are the
+    /// host's own: one saying a plugin without `pluginData` keeps nothing,
+    /// one in place of rows that could not be had, and one for a tab that
+    /// lists no rows.
+    fn plugin_tab_items(tab: &PluginTab) -> Vec<Item> {
+        let mut items = Vec::new();
+        if !tab.keeps_data {
+            items.push(item(
+                "Settings are not kept",
+                "This plugin's manifest does not ask to keep settings (pluginData), so a change here lasts only until the plugin is next started.",
+                Control::None,
+            ));
+        }
+        let rows = match &tab.rows {
+            Ok(rows) => rows,
+            Err(error) => {
+                items.push(item(
+                    "The settings could not be shown",
+                    &format!("{}: {error}.", tab.name),
+                    Control::None,
+                ));
+                return items;
+            }
+        };
+        if rows.is_empty() {
+            items.push(item(
+                "No settings",
+                &format!("{} lists no settings here.", tab.name),
+                Control::None,
+            ));
+        }
+        items.extend(
+            rows.iter()
+                .map(|row| Self::plugin_row_item(tab.plugin, row)),
+        );
+        items
+    }
+
+    fn plugin_row_item(plugin: &'static str, row: &PluginRow) -> Item {
+        if row.heading {
+            return heading(&row.name);
+        }
+        let control = match &row.control {
+            PluginControl::None => Control::None,
+            PluginControl::Toggle(on) => Control::Toggle(*on),
+            PluginControl::Text { value, .. } => Control::Text(value.clone().into()),
+            PluginControl::Dropdown { options, value } => {
+                Control::Dropdown(dropdown_label(options, value).to_string().into())
+            }
+            PluginControl::Slider { value, .. } => Control::Slider(shown_number(*value).into()),
+            PluginControl::Button { text, .. } => Control::Button(text.clone().into()),
+        };
+        let cell = (row.control != PluginControl::None).then(|| PluginCell {
+            plugin,
+            id: row.id.clone(),
+            control: row.control.clone(),
+            disabled: row.disabled,
+        });
+        // A text area's line breaks need a box of several lines, which
+        // Settings does not have: the value is shown and left alone.
+        let unedited =
+            matches!(&row.control, PluginControl::Text { value, .. } if value.contains('\n'));
+        Item {
+            plugin: cell,
+            honored: if unedited { Honored::No } else { Honored::Live },
+            ..item(&row.name, &row.desc, control)
         }
     }
 
@@ -4689,6 +4987,14 @@ impl SettingsView {
                 nav = nav.child(self.nav_item(Tab::Plugin(id), theme, cx));
             }
         }
+        // Obsidian lists each enabled community plugin that has a settings
+        // tab under its own heading, after the core plugins'.
+        if !self.plugin_tabs.is_empty() {
+            nav = nav.child(group_title("Community plugins", theme));
+            for tab in &self.plugin_tabs {
+                nav = nav.child(self.nav_item(Tab::Community(tab.plugin), theme, cx));
+            }
+        }
         nav
     }
 
@@ -4700,7 +5006,7 @@ impl SettingsView {
     ) -> gpui::Stateful<gpui::Div> {
         let active = self.tab == tab;
         div()
-            .id(SharedString::from(format!("settings-nav-{}", tab.name())))
+            .id(SharedString::from(format!("settings-nav-{}", tab.id())))
             .mx_2()
             .px_2()
             .py(px(5.))
@@ -4719,7 +5025,7 @@ impl SettingsView {
                 }
                 this.select_tab(tab, window, cx)
             }))
-            .child(tab.name())
+            .child(self.tab_title(tab))
     }
 
     fn render_control(
@@ -4728,37 +5034,13 @@ impl SettingsView {
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
+        if let Some(cell) = &item.plugin {
+            return self.render_plugin_control(item, cell, theme, cx);
+        }
         match &item.control {
             Control::None => div().into_any_element(),
             Control::Toggle(on) => {
-                let on = *on;
-                let toggle = div()
-                    .relative()
-                    .w(px(36.))
-                    .h(px(20.))
-                    .rounded_full()
-                    // `.checkbox-container`: `--background-modifier-border-hover`,
-                    // `--interactive-accent` while on (probe of 2026-11-02).
-                    .bg(if on {
-                        theme.tokens.interactive_accent
-                    } else {
-                        theme.tokens.background_modifier_border_hover
-                    })
-                    .border_1()
-                    .border_color(if on {
-                        theme.tokens.interactive_accent
-                    } else {
-                        theme.tokens.background_modifier_border_hover
-                    })
-                    .child(
-                        div()
-                            .absolute()
-                            .top(px(2.))
-                            .left(px(if on { 17. } else { 2. }))
-                            .size(px(14.))
-                            .rounded_full()
-                            .bg(theme.tokens.toggle_thumb_color),
-                    );
+                let toggle = toggle_face(*on, theme);
                 let Some(flag) = item.flag.clone() else {
                     return toggle.into_any_element();
                 };
@@ -5758,6 +6040,22 @@ impl SettingsView {
         let Some(field) = self.editing.take() else {
             return;
         };
+        // A community plugin's text setting: the plugin is told what was
+        // typed, once, when the field is left, and keeps it itself.
+        if field.same(&PLUGIN_FIELD) {
+            if let Some((plugin, id, held)) = self.plugin_editing.take() {
+                let typed = self.field.read(cx).text().to_string();
+                if typed != held {
+                    cx.emit(SettingsEvent::PluginSetting {
+                        plugin,
+                        id,
+                        value: PluginValue::Text(typed),
+                    });
+                }
+            }
+            cx.notify();
+            return;
+        }
         let Some(state) = self.state.clone() else {
             return;
         };
@@ -5768,6 +6066,310 @@ impl SettingsView {
             ))));
         }
         cx.notify();
+    }
+
+    /// Opens a community plugin's text setting for typing, holding what the
+    /// plugin last said it holds.
+    fn edit_plugin_field(
+        &mut self,
+        cell: &PluginCell,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.commit_field(cx);
+        let PluginControl::Text {
+            value, placeholder, ..
+        } = &cell.control
+        else {
+            return;
+        };
+        self.editing = Some(PLUGIN_FIELD);
+        self.plugin_editing = Some((cell.plugin, cell.id.clone(), value.clone()));
+        self.menu = None;
+        let (value, placeholder) = (value.clone(), placeholder.clone());
+        self.field.update(cx, |input, cx| {
+            input.set_placeholder(placeholder);
+            input.set_text(value, cx);
+        });
+        window.focus(&self.field.focus_handle(cx), cx);
+        cx.notify();
+    }
+
+    /// A community plugin's control was used: the workspace tells the
+    /// plugin, after an open text field has told its own.
+    fn change_plugin_setting(
+        &mut self,
+        cell: &PluginCell,
+        value: PluginValue,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.menu = None;
+        let (plugin, id) = (cell.plugin, cell.id.clone());
+        self.after_open_field(window, cx, move |_, cx| {
+            cx.emit(SettingsEvent::PluginSetting { plugin, id, value });
+            cx.notify();
+        });
+    }
+
+    /// A community plugin's control, drawn as the control of its kind on
+    /// every other tab. Using one writes no config file: the plugin is told
+    /// the setting's id and its new value, and its rows are asked for
+    /// again. A disabled row is drawn faint and takes no click.
+    fn render_plugin_control(
+        &self,
+        item: &Item,
+        cell: &PluginCell,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        let key = format!("{}-{}", cell.plugin, cell.id);
+        let live = !cell.disabled;
+        let face: gpui::AnyElement = match &cell.control {
+            PluginControl::None => div().into_any_element(),
+            PluginControl::Toggle(on) => {
+                let (on, cell) = (*on, cell.clone());
+                div()
+                    .id(SharedString::from(format!("settings-toggle-{key}")))
+                    .when(live, |d| {
+                        d.cursor_pointer()
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                if this.click_dismissed_a_popover(cx) {
+                                    return;
+                                }
+                                this.change_plugin_setting(
+                                    &cell,
+                                    PluginValue::Toggle(!on),
+                                    window,
+                                    cx,
+                                )
+                            }))
+                    })
+                    .child(toggle_face(on, theme))
+                    .into_any_element()
+            }
+            PluginControl::Text { area, .. }
+                if self.editing.is_some_and(|f| f.same(&PLUGIN_FIELD))
+                    && self.plugin_editing.as_ref().is_some_and(|(plugin, id, _)| {
+                        *plugin == cell.plugin && *id == cell.id
+                    }) =>
+            {
+                div()
+                    .id("settings-field-open")
+                    .min_w(px(if *area { 320. } else { 220. }))
+                    .max_w(px(if *area { 420. } else { 320. }))
+                    .on_click(|_, _, cx| cx.stop_propagation())
+                    .child(self.field.clone())
+                    .into_any_element()
+            }
+            PluginControl::Text {
+                value,
+                placeholder,
+                area,
+            } => {
+                // Line breaks cannot be typed into the one-line field, and
+                // opening it would drop them: such a value is shown, its
+                // breaks as a mark, and left to the plugin.
+                let broken = value.contains('\n');
+                let shown: SharedString = value.replace('\n', " \u{23ce} ").into();
+                let face = text_face(&shown, placeholder.clone().into(), theme)
+                    .when(*area, |d| d.min_w(px(320.)).max_w(px(420.)))
+                    .id(SharedString::from(format!("settings-field-{key}")));
+                if !live || broken {
+                    face.into_any_element()
+                } else {
+                    let cell = cell.clone();
+                    face.cursor_text()
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            cx.stop_propagation();
+                            if this.click_dismissed_a_popover(cx) {
+                                return;
+                            }
+                            this.edit_plugin_field(&cell, window, cx)
+                        }))
+                        .into_any_element()
+                }
+            }
+            PluginControl::Dropdown { options, value } => {
+                let Control::Dropdown(label) = &item.control else {
+                    return div().into_any_element();
+                };
+                let open = self.menu == Some(PLUGIN_MENU)
+                    && self.plugin_open.as_deref() == Some(key.as_str());
+                let opens = key.clone();
+                div()
+                    .relative()
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("settings-menu-{key}")))
+                            .when(live, |d| {
+                                d.cursor_pointer()
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        cx.stop_propagation();
+                                        if this.click_dismissed_a_popover(cx) {
+                                            return;
+                                        }
+                                        this.commit_field(cx);
+                                        this.menu = Some(PLUGIN_MENU);
+                                        this.plugin_open = Some(opens.clone());
+                                        cx.notify();
+                                    }))
+                            })
+                            .child(dropdown_face(label.clone(), theme)),
+                    )
+                    .when(open, |d| {
+                        d.child(deferred(
+                            div()
+                                .absolute()
+                                .top(px(26.))
+                                .right(px(0.))
+                                .min_w(px(200.))
+                                .flex()
+                                .flex_col()
+                                .bg(theme.tokens.background_secondary)
+                                .border_1()
+                                .border_color(theme.tokens.background_modifier_border)
+                                .rounded_md()
+                                .shadow_lg()
+                                .py_1()
+                                .children(options.iter().enumerate().map(
+                                    |(ix, (picks, label))| {
+                                        let (cell, picks) = (cell.clone(), picks.clone());
+                                        let selected = picks == *value;
+                                        div()
+                                            .id(SharedString::from(format!(
+                                                "settings-option-{key}-{ix}"
+                                            )))
+                                            .px_3()
+                                            .py_1()
+                                            .text_size(px(12.))
+                                            .cursor_pointer()
+                                            .when(selected, |d| {
+                                                d.bg(theme.tokens.background_modifier_hover)
+                                            })
+                                            .hover(|s| s.bg(theme.tokens.background_modifier_hover))
+                                            .text_color(theme.tokens.text_normal)
+                                            .child(SharedString::from(label.clone()))
+                                            .on_click(cx.listener(move |this, _, window, cx| {
+                                                cx.stop_propagation();
+                                                if selected {
+                                                    this.menu = None;
+                                                    cx.notify();
+                                                    return;
+                                                }
+                                                this.change_plugin_setting(
+                                                    &cell,
+                                                    PluginValue::Dropdown(picks.clone()),
+                                                    window,
+                                                    cx,
+                                                )
+                                            }))
+                                    },
+                                )),
+                        ))
+                    })
+                    .into_any_element()
+            }
+            PluginControl::Slider {
+                min,
+                max,
+                step,
+                value,
+            } => {
+                let cells = slider_cells(*min, *max, *step);
+                let width = (120. / cells.len() as f32).max(2.);
+                let now = *value;
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap_2()
+                    .child(div().flex().flex_row().items_center().h(px(14.)).children(
+                        cells.into_iter().enumerate().map(|(ix, at)| {
+                            let cell = cell.clone();
+                            div()
+                                .id(SharedString::from(format!("settings-step-{key}-{ix}")))
+                                .w(px(width))
+                                .h(px(4.))
+                                .bg(if at <= now {
+                                    theme.tokens.slider_fill_background
+                                } else {
+                                    theme.tokens.slider_track_background
+                                })
+                                .when(live, |d| {
+                                    d.cursor_pointer().on_click(cx.listener(
+                                        move |this, _, window, cx| {
+                                            if this.click_dismissed_a_popover(cx) || at == now {
+                                                return;
+                                            }
+                                            this.change_plugin_setting(
+                                                &cell,
+                                                PluginValue::Slider(at),
+                                                window,
+                                                cx,
+                                            )
+                                        },
+                                    ))
+                                })
+                        }),
+                    ))
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .text_color(theme.tokens.text_muted)
+                            .child(shown_number(now)),
+                    )
+                    .into_any_element()
+            }
+            // `button`, `button.mod-cta` (`--text-on-accent` on
+            // `--interactive-accent`) and `button.mod-warning` (the error
+            // colour as the ground).
+            PluginControl::Button { text, cta, warning } => {
+                let (cta, warning, cell) = (*cta, *warning, cell.clone());
+                div()
+                    .id(SharedString::from(format!("settings-button-{key}")))
+                    .px_3()
+                    .py(px(3.))
+                    .rounded_sm()
+                    .border_1()
+                    .text_size(px(12.))
+                    .map(|d| {
+                        if warning {
+                            d.bg(theme.tokens.text_error)
+                                .border_color(theme.tokens.text_error)
+                                .text_color(theme.tokens.text_on_accent)
+                        } else if cta {
+                            d.bg(theme.tokens.interactive_accent)
+                                .border_color(theme.tokens.interactive_accent)
+                                .text_color(theme.tokens.text_on_accent)
+                        } else {
+                            d.bg(theme.tokens.interactive_normal)
+                                .border_color(theme.tokens.background_modifier_border)
+                                .text_color(theme.tokens.text_normal)
+                        }
+                    })
+                    .child(SharedString::from(text.clone()))
+                    .when(live, |d| {
+                        d.cursor_pointer()
+                            .when(!cta && !warning, |d| {
+                                d.hover(|s| s.bg(theme.tokens.interactive_hover))
+                            })
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                cx.stop_propagation();
+                                if this.click_dismissed_a_popover(cx) {
+                                    return;
+                                }
+                                this.change_plugin_setting(&cell, PluginValue::Click, window, cx)
+                            }))
+                    })
+                    .into_any_element()
+            }
+        };
+        if live {
+            face
+        } else {
+            div().opacity(0.5).child(face).into_any_element()
+        }
     }
 
     fn set_number(&mut self, number: Number, value: i64, window: &Window, cx: &mut Context<Self>) {
@@ -5966,6 +6568,7 @@ impl SettingsView {
                         )
                     }))
                     .children(item.cog.map(|page| self.cog_button(page, theme, cx)))
+                    .children(item.gear.map(|tab| self.gear_button(tab, theme, cx)))
                     .child(self.render_control(item, theme, cx)),
             )
             .into_any_element()
@@ -5998,6 +6601,38 @@ impl SettingsView {
                     return;
                 }
                 this.open_page(page, window, cx)
+            }))
+    }
+
+    /// The options gear on a community plugin's row: a `lucide-settings`
+    /// clickable icon that opens the plugin's own tab.
+    fn gear_button(
+        &self,
+        tab: Tab,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        div()
+            .id(SharedString::from(format!("settings-gear-{}", tab.id())))
+            .flex()
+            .items_center()
+            .justify_center()
+            .size(px(24.))
+            .rounded_sm()
+            .cursor_pointer()
+            .hover(|s| s.bg(theme.tokens.background_modifier_hover))
+            .tooltip(crate::canvas::menu::tooltip("Options"))
+            .child(crate::assets::icon(
+                "settings",
+                16.,
+                theme.tokens.icon_color,
+            ))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                cx.stop_propagation();
+                if this.click_dismissed_a_popover(cx) {
+                    return;
+                }
+                this.select_tab(tab, window, cx)
             }))
     }
 
@@ -7435,8 +8070,8 @@ impl Render for SettingsView {
                                             .font_weight(FontWeight::BOLD)
                                             .text_color(theme.tokens.text_normal)
                                             .child(match page {
-                                                Some(page) => page.title(),
-                                                None => tab.name(),
+                                                Some(page) => page.title().into(),
+                                                None => self.tab_title(tab),
                                             }),
                                     ),
                             ),
@@ -10210,5 +10845,221 @@ mod tests {
         assert_eq!(next, CorePlugins::List(Vec::new()));
         let next = toggled_core_plugin(Some(&next), "graph", false);
         assert_eq!(next, CorePlugins::List(vec!["graph".into()]));
+    }
+
+    // ----- a community plugin's tab ---------------------------------------
+
+    fn plugin_row(id: &str, name: &str, control: PluginControl) -> PluginRow {
+        PluginRow {
+            id: id.into(),
+            name: name.into(),
+            desc: format!("About {name}."),
+            heading: false,
+            disabled: false,
+            control,
+        }
+    }
+
+    fn plugin_tab(rows: Vec<PluginRow>) -> PluginTab {
+        PluginTab {
+            plugin: interned("word-count").expect("an id"),
+            name: "Word Count".into(),
+            keeps_data: true,
+            rows: Ok(rows),
+        }
+    }
+
+    #[test]
+    fn a_plugin_tab_draws_each_row_as_the_control_of_its_kind() {
+        let tab = plugin_tab(vec![
+            PluginRow {
+                heading: true,
+                ..plugin_row("", "Counting", PluginControl::None)
+            },
+            plugin_row("note", "A note", PluginControl::None),
+            plugin_row("loud", "Loud", PluginControl::Toggle(true)),
+            plugin_row(
+                "label",
+                "Label",
+                PluginControl::Text {
+                    value: "words".into(),
+                    placeholder: "Label".into(),
+                    area: false,
+                },
+            ),
+            plugin_row(
+                "unit",
+                "Unit",
+                PluginControl::Dropdown {
+                    options: vec![
+                        ("w".into(), "Words".into()),
+                        ("c".into(), "Characters".into()),
+                    ],
+                    value: "c".into(),
+                },
+            ),
+            plugin_row(
+                "speed",
+                "Speed",
+                PluginControl::Slider {
+                    min: 0.0,
+                    max: 1.0,
+                    step: 0.1,
+                    value: 0.1 + 0.2,
+                },
+            ),
+            PluginRow {
+                disabled: true,
+                ..plugin_row(
+                    "reset",
+                    "Reset",
+                    PluginControl::Button {
+                        text: "Reset".into(),
+                        cta: false,
+                        warning: true,
+                    },
+                )
+            },
+        ]);
+        let items = SettingsView::plugin_tab_items(&tab);
+        let drawn: Vec<(&str, bool, Control)> = items
+            .iter()
+            .map(|i| (i.name.as_ref(), i.heading, i.control.clone()))
+            .collect();
+        assert_eq!(
+            drawn,
+            [
+                ("Counting", true, Control::None),
+                ("A note", false, Control::None),
+                ("Loud", false, Control::Toggle(true)),
+                ("Label", false, Control::Text("words".into())),
+                ("Unit", false, Control::Dropdown("Characters".into())),
+                ("Speed", false, Control::Slider("0.3".into())),
+                ("Reset", false, Control::Button("Reset".into())),
+            ]
+        );
+        assert_eq!(items[2].desc.as_ref(), "About Loud.");
+        // A row with a control names its plugin and its setting; a heading
+        // and a row of text name nothing, and nothing writes a config file.
+        let cells: Vec<Option<(&str, &str, bool)>> = items
+            .iter()
+            .map(|i| {
+                i.plugin
+                    .as_ref()
+                    .map(|c| (c.plugin, c.id.as_str(), c.disabled))
+            })
+            .collect();
+        assert_eq!(
+            cells,
+            [
+                None,
+                None,
+                Some(("word-count", "loud", false)),
+                Some(("word-count", "label", false)),
+                Some(("word-count", "unit", false)),
+                Some(("word-count", "speed", false)),
+                Some(("word-count", "reset", true)),
+            ]
+        );
+        assert!(items.iter().all(|i| {
+            i.flag.is_none() && i.typed.is_none() && i.field.is_none() && i.number.is_none()
+        }));
+        assert!(items.iter().all(|i| i.honored == Honored::Live));
+    }
+
+    #[test]
+    fn a_plugin_tab_says_when_nothing_is_kept_and_when_the_rows_could_not_be_had() {
+        let unkept = PluginTab {
+            keeps_data: false,
+            ..plugin_tab(vec![plugin_row(
+                "loud",
+                "Loud",
+                PluginControl::Toggle(false),
+            )])
+        };
+        let items = SettingsView::plugin_tab_items(&unkept);
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].name.as_ref(), "Settings are not kept");
+        assert!(items[0].desc.contains("pluginData"));
+        assert!(items[0].plugin.is_none());
+        let failed = PluginTab {
+            rows: Err("the settings tab ran past its time limit".into()),
+            ..plugin_tab(Vec::new())
+        };
+        let items = SettingsView::plugin_tab_items(&failed);
+        assert_eq!(items.len(), 1);
+        assert_eq!(
+            items[0].desc.as_ref(),
+            "Word Count: the settings tab ran past its time limit."
+        );
+        // A tab is the component's `settings` export, whatever it lists.
+        let items = SettingsView::plugin_tab_items(&plugin_tab(Vec::new()));
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].name.as_ref(), "No settings");
+        assert_eq!(items[0].desc.as_ref(), "Word Count lists no settings here.");
+    }
+
+    #[test]
+    fn a_text_area_holding_line_breaks_is_shown_and_tagged() {
+        let area = |value: &str| {
+            let control = PluginControl::Text {
+                value: value.into(),
+                placeholder: String::new(),
+                area: true,
+            };
+            SettingsView::plugin_tab_items(&plugin_tab(vec![plugin_row("notes", "Notes", control)]))
+                .remove(0)
+        };
+        assert_eq!(area("one line").honored, Honored::Live);
+        assert_eq!(area("one\ntwo").honored, Honored::No);
+    }
+
+    #[test]
+    fn a_plugin_id_names_its_tab() {
+        let tab = Tab::parse("word-count").expect("a plugin's tab");
+        assert_eq!(tab, Tab::Community("word-count"));
+        assert_eq!(Tab::parse(tab.id()), Some(tab));
+        // A plugin's id keeps its case; a core plugin's tab comes first.
+        assert_eq!(
+            Tab::parse(" Word-Count "),
+            Some(Tab::Community("Word-Count"))
+        );
+        assert_eq!(Tab::parse("daily-notes"), Some(Tab::Plugin("daily-notes")));
+        assert_eq!(Tab::parse("Daily notes"), Some(Tab::Plugin("daily-notes")));
+        assert_eq!(Tab::parse("no such tab!"), None);
+    }
+
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn the_options_gear_is_on_the_row_of_a_plugin_with_a_tab() {
+        let dir = tempfile::tempdir().unwrap();
+        for id in ["word-count", "other"] {
+            let folder = dir.path().join(".obsidian/plugins").join(id);
+            std::fs::create_dir_all(&folder).unwrap();
+            let manifest = format!(
+                r#"{{"id":"{id}","name":"{id}","version":"1.0.0","scoria":{{"apiVersion":1}}}}"#
+            );
+            std::fs::write(folder.join("manifest.json"), manifest).unwrap();
+        }
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+        let items = SettingsView::with_gears(
+            SettingsView::community_plugin_items(&state),
+            &[plugin_tab(Vec::new())],
+        );
+        let gears: Vec<(Option<Flag>, Option<Tab>)> = items
+            .into_iter()
+            .filter(|i| i.flag.is_some())
+            .map(|i| (i.flag, i.gear))
+            .collect();
+        assert_eq!(
+            gears,
+            [
+                (Some(Flag::NativePlugin("other".into())), None),
+                (
+                    Some(Flag::NativePlugin("word-count".into())),
+                    Some(Tab::Community("word-count"))
+                ),
+            ]
+        );
     }
 }

@@ -15,6 +15,10 @@ What it does:
   `data.json` (`pluginData`), to say how the total moved.
 - A ` ```chart ` fence of `label: value` lines is drawn in reading view as a table of bars;
   a line that is not one shows the block's source with the message.
+- A **settings tab** (Settings > Community plugins > Example Plugin, or the gear on the
+  plugin's row) holds the commands' options in the same `data.json`: what is counted (words
+  or characters), whether *Count words* adds a reading time and at what speed, the line
+  *Append a line* appends, and a button that forgets the last vault total.
 - It keeps a count of the vault's notes in `data.json` beside the word total, and posts a
   notice when the number moves: its manifest lists the events `create`, `delete`, `rename`
   and `resolved`, and its `events.handle` counts again when one arrives.
@@ -39,15 +43,20 @@ palette under "Example Plugin".
 ## Make your own
 
 Copy this directory, choose an id of ASCII letters, digits, `-` and `_` that matches the
-plugin's folder, and implement the world's exports. Ask in the manifest's `scoria` object only
-for the access the plugin needs: `readActiveNote`, `writeActiveNote`, `readVault`,
+plugin's folder, and implement the world's exports. The world is named in `src/lib.rs`
+(`wit_bindgen::generate!`): `plugin` is commands and code blocks, `plugin-settings` is
+`plugin` and a settings tab, `plugin-events` is `plugin` and an event handler, and
+`plugin-events-settings`, which this example uses, has both. A plugin names the smallest
+world that holds what it does and leaves the other interfaces out; a component built for
+`plugin` before there were tabs or events loads unchanged. Ask in the manifest's `scoria`
+object only for the access the plugin needs: `readActiveNote`, `writeActiveNote`, `readVault`,
 `writeVault`, `pluginData`. A key the host does not know stops the plugin loading.
 
 ## Events
 
-A plugin that wants to hear of changes is a guest of the world `plugin-events` rather than
-`plugin` (the `world:` in `wit_bindgen::generate!`), implements `events::Guest::handle`, and
-lists the events it wants in the manifest: `"events": ["create", "modify", "delete", "rename",
+A plugin that wants to hear of changes is a guest of the world `plugin-events` (or
+`plugin-events-settings`) rather than `plugin` (the `world:` in `wit_bindgen::generate!`),
+implements `events::Guest::handle`, and lists the events it wants in the manifest: `"events": ["create", "modify", "delete", "rename",
 "changed", "deleted", "resolve", "resolved"]`, Obsidian's names for `vault.on` and
 `metadataCache.on`. A plugin with no list is a guest of `plugin` and is never called for one.
 
@@ -80,11 +89,51 @@ does not run Obsidian's JS plugins or take Obsidian's enabled list as leave to r
 The list is part of the vault and can sync, so enable only components you trust. After
 replacing a component, disable and re-enable the plugin or reopen the vault.
 
+## The settings tab
+
+A plugin does not draw its tab. It exports the `settings` interface, as the world
+`plugin-settings` has it, and Scoria draws what it describes with the controls every other
+Settings tab uses. Exporting the interface is what gives a plugin a tab: there is nothing to
+add to the manifest.
+
+- `display()` returns the rows, top to bottom. A row is a `setting`: an `id`, a `name`, a
+  `desc`, `heading` and `disabled`, and a `control`, one of `none`, `toggle`, `text`,
+  `text-area`, `dropdown`, `slider` and `button`, each carrying its value. The names follow
+  Obsidian's `Setting` (`setName`, `setDesc`, `setHeading`, `setDisabled`, `addToggle`,
+  `addText`, `addTextArea`, `addDropdown` with its options, `addSlider` with `setLimits`,
+  `addButton` with `setCta` and `setWarning`).
+- `change(id, value)` is called when a control is used, with the row's `id` and what it holds
+  now (`click` for a button). Save the value with `data.save`; it is written when `change`
+  returns `ok`, and an `err` is shown to the user and writes nothing.
+
+Scoria asks `display` when Settings opens and again after every `change`, so the rows may
+depend on the values: here the *Reading speed* slider is listed only while *Show reading time*
+is on, and the *Forget* button is disabled until the vault has been counted. `display` reads
+(`data.load`, and the vault as granted) and changes nothing; `change` may save the plugin's
+data and cannot modify the vault, which is a command's to do. A control's `id` is ASCII
+letters, digits, `-` and `_`, unique in the tab; Scoria refuses a change that names a row the
+tab did not show, a disabled row, or a value the control could not hold, so `change` need not
+check for those. A text field tells its value when it is left or Enter is pressed, not at
+every keystroke, and a text area is a one-line field for now: a value with line breaks in it
+is shown and cannot be edited. A tab has at most 256 rows and a dropdown 256 options; a
+slider's limits make at most 10,000 steps, and its track offers up to 60 of them to click.
+
+Without `pluginData` in the manifest a plugin may still show a tab, and Scoria says on it that
+nothing is kept: the plugin can hold a value in memory until it is next started, and no longer.
+
+`data.json` is one file for the commands, the tab and the event handler. Scoria runs one of a
+plugin's calls at a time and each reads the file as it is then, so load it in the call that
+saves it, write back everything it held (this plugin's `Options` carries the handler's note
+count for that reason), and keep no copy in memory between calls. Saving it is not an event:
+the file is in the configuration folder, which is not among the vault's files, so the handler
+is not called for a setting's change.
+
 Command ids follow Obsidian's `<plugin-id>:<command-id>` (`example-plugin:count-words`).
 Built-in command ids and namespaces are reserved, and so are the fence languages `mermaid`,
-`query` and `base`; a plugin claiming one is not loaded. There is no network, WASI, settings
-tab or timer; the only work a plugin does unasked is its event handler's. A component has memory, size and time limits: a ticker advances the
-engine's epoch every 5 ms, a check has two ticks and a command, a code block or a batch of
-events twenty. A call
+`query` and `base`; a plugin claiming one is not loaded. There is no network, WASI or
+timer; the only work a plugin does unasked is its event handler's. A component has memory,
+size and time limits: a ticker advances the engine's epoch every 5 ms, a check has two ticks
+and a command, a code block, a batch of events, a tab's `display` or a setting's `change`
+twenty. A call
 that runs past its limit, or traps, is reported and the plugin is started again, so whatever it
 held in memory is gone. A command that fails changes nothing.

@@ -10587,6 +10587,131 @@ textarea and Enter kept the modal open (Save not focused) and wrote nothing to e
 **`alwaysUpdateLinks: false`.** No prompt: the modal closed on Enter and both files received
 exactly the bytes of the `true` run. The heading rename does not consult the setting.
 
+## Observed heading rename in properties, Obsidian 1.15.1 (installer build 1.13.7)
+
+`tools/obsidian-probe/rename-heading-frontmatter.mjs`, 2026-12-24, in a private headless sway
+with a data directory of its own (results in
+`tools/obsidian-probe/results/2026-12-24-rename-heading-frontmatter.json`). Every case
+re-seeded through `app.vault.modify`; the caret on `## Old` of `Target.md` in Live Preview,
+`editor:rename-heading`, the name typed, Enter; every note read from disk six seconds later.
+`Target.md` was
+
+```
+---\nself: "[[#Old]]"\nselfAlias: "[[#Old|me]]"\nselfNamed: "[[Target#Old]]"\nselfList:\n  - "[[#Old]]"\n---\n# A\n\n## Old\n\nBody [[#Old]].\n\n## Other\n\nMore.\n
+```
+
+and `Linker.md`
+
+```
+---
+# leading comment
+zfirst: keep order
+up: "[[Target#Old]]" # trailing comment
+single: '[[Target#Old|alias]]'
+nested: "[[Target#A#Old]]"
+case: "[[Target#old]]"
+other: "[[Target#Other]]"
+note: "[[Target]]"
+self: "[[#Old]]"
+embed: "![[Target#Old]]"
+md: "[x](Target.md#Old)"
+plain: see [[Target#Old]] here
+two: "[[Target#Old]] and [[Target#Old|b]]"
+related:
+  - "[[Target#Old]]"
+  - "[[Target#Old|alias]]"
+  - "[[Target#A#Old]]"
+  - plain value
+flow: ["[[Target#Old]]", "[[Target#Other]]"]
+nest:
+  deeper: "[[Target#Old]]"
+aliases:
+  - "[[Target#Old]]"
+  - Old
+tags:
+  - Old
+afirst: 1
+---
+Body [[Target#Old]] and [[Target#A#Old]].
+```
+
+with `LinkerCRLF.md` (the same with CRLF), `LinkerBOM.md` (the same after a byte order mark)
+and `FmOnly.md` (`---\nup: "[[Target#Old]]"\nkeep: x # c\n---\nNo body links.\n`, no link in
+the body).
+
+**Which links follow.** The metadata cache's `frontmatterLinks` decides it: a property value
+that is one wikilink or one Markdown link and nothing else is a link (`up`, `single`, `nested`,
+`case`, `other`, `note`, `self`, `md`, `related.0`–`.2`, `flow.0`/`.1`, `nest.deeper`,
+`aliases.0`); a link inside longer text (`plain`) and an embed (`embed`) are not in it at all,
+and `two` is one bogus entry whose link is `Target#Old]] and [[Target#Old`. Renamed to `New`,
+the links that follow are the body's rules applied to that list: `up`, `single` (its alias
+kept), `case` (matched ignoring case), `md` (`[x](Target.md#New)`), `related.0`, `related.1`,
+`flow.0`, `nest.deeper` and `aliases.0`. Left alone: the nested path `[[Target#A#Old]]`
+(`nested`, `related.2`), the other heading, the note link, `[[#Old]]` (which points into
+`Linker.md`), the embed, `plain` and `two`. In `Target.md` itself the frontmatter's
+`[[#Old]]`, `[[#Old|me]]`, `[[Target#Old]]` and the list's `[[#Old]]` all follow. `FmOnly.md`,
+linked only from a property, is rewritten too. The controls: a link in `aliases` follows like
+any other, and the plain `Old` in `aliases` and in `tags` is left as it was.
+
+**Names.** `Two#Words` gave `[[Target#Two Words]]`, `[[#Two Words|me]]` and
+`[x](Target.md#Two%20Words)`: the same `#` → space and `%20` rules as in the body.
+
+**How it is written: the block is re-serialised.** Whenever a note's frontmatter has a link to
+change, the whole block comes back in the properties serializer's form
+([[#Observed properties behavior, Obsidian 1.14.4]]): `Linker.md` became
+
+```
+---
+zfirst: keep order
+up: "[[Target#New]]"
+single: "[[Target#New|alias]]"
+nested: "[[Target#A#Old]]"
+case: "[[Target#New]]"
+…
+md: "[x](Target.md#New)"
+plain: see [[Target#Old]] here
+two: "[[Target#Old]] and [[Target#Old|b]]"
+related:
+  - "[[Target#New]]"
+  - "[[Target#New|alias]]"
+  - "[[Target#A#Old]]"
+  - plain value
+flow:
+  - "[[Target#New]]"
+  - "[[Target#Other]]"
+nest:
+  deeper: "[[Target#New]]"
+aliases:
+  - "[[Target#New]]"
+  - Old
+tags:
+  - Old
+afirst: 1
+---
+Body [[Target#New]] and [[Target#A#Old]].
+```
+
+— both comments gone, the single-quoted value double quoted, the flow list a block list; the
+keys keep their order. `FmOnly.md` lost its `# c`. The heading's own note goes the same way:
+seeded with `# own comment`, `self: '[[#Old]]' # trailing` and
+`flowSelf: ["[[#Old]]", "[[#Other]]"]`, it came back as `self: "[[#New]]"` and a block list,
+the comments gone. **CRLF:** `LinkerCRLF.md` kept `---\r\n` on both fences and its body's CRLF,
+and every line inside the block turned LF — a mixed file, as a property write leaves one.
+**Byte order mark:** `LinkerBOM.md`'s block was not touched at all (though the cache lists its
+frontmatter links), and its body edit landed one character early:
+`Body [[Target#Old]]` became `Body[[Target#New]]]`.
+
+**What Scoria does.** It rewrites the same links — a whole-value wikilink (not an embed) or
+Markdown link to the heading, by the body's rules, in the heading's own note and every note
+linking to it — and changes only the subpath's bytes, in place, as it already does for a
+property link after a file rename. Where Scoria deliberately differs, because Obsidian loses
+bytes: comments, single quotes, flow lists and every other byte of the block stay as written;
+a CRLF block stays CRLF; a note with a byte order mark has its property links rewritten like
+any other and keeps its mark, and its body edit lands on the link. One gap: Scoria's index
+does not list a Markdown link in a property as a link, so a note whose *only* link to the
+heading is one (`md: "[x](Target.md#Old)"` and nothing else) is not found to rewrite; one with
+any other link to the note is.
+
 ## Observed Add alias, Obsidian 1.15.0 (installer build 1.13.7)
 
 Same script, `SCEN=al`, on `Alias.md` re-seeded through `app.vault.modify` per case, the caret on
@@ -10648,8 +10773,10 @@ there; the bytes written are the same as in Live Preview.
   relaunch does with `"active"` naming a deleted layout, and layouts holding popout windows, were
   not run.
 - Rename heading: a newline in the name (the probe's Shift+Enter is a `rawKeyDown` and inserted
-  nothing, so the textarea's behaviour with a real one is unknown); CRLF notes; a heading
-  duplicated in the note; the brief's "`[[Note#Old]]` whose display …" case was read as `F`
+  nothing, so the textarea's behaviour with a real one is unknown); CRLF notes (a CRLF
+  *frontmatter* was watched on 1.15.1, see
+  [[#Observed heading rename in properties, Obsidian 1.15.1 (installer build 1.13.7)]]); a
+  heading duplicated in the note; the brief's "`[[Note#Old]]` whose display …" case was read as `F`
   (`|Old`) and `H` (`|Note > Old`).
 - Add alias: values with commas, quotes or `#`; a singular `alias:` key; a flow list with items
   (`aliases: [a, b]`). (Whether the File properties leaf is created or only revealed when one

@@ -483,6 +483,43 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Link with tab | done 2026-11-22: **Link with tab...** and **Unlink tab** after Pin on every tab menu, the pick of the tab to link with (the target group washed in the accent, a press of any button links, the source or outside ends it), the link icon in the tab header, and linked tabs following each other's files both ways on the leaves' `group`, as Obsidian 1.15.1 does; Pin pins the whole link and a restored link settles on its last tab, see [[#Link with tab, 2026-11-22]] and [[Specification#Observed Link with tab, Obsidian 1.15.1]] |
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
 
+### Markdown links in properties, 2026-12-24
+
+The heading rename above left one gap: the index listed only wikilinks in properties, so a note
+whose only link to a heading was `up: "[x](Target.md#Old)"` was not among the backlinks, and
+neither was it in the backlinks pane, the outgoing links, the graph or the counts. A probe first
+(`tools/obsidian-probe/frontmatter-markdown-links.mjs`, Obsidian 1.15.1 in a private headless
+sway with its own `--user-data-dir` and `XDG_RUNTIME_DIR`, see
+[[Specification#Observed Markdown links in properties, Obsidian 1.15.1 (installer build 1.13.7)]]):
+`frontmatterLinks` holds a value that is one Markdown link, start to end, with the body's `link`
+(angle brackets off, `%20` decoded, `.md` and the subpath kept) and its text as written for
+`displayText`; text around it, padding, an embed and a URL are not in it, and neither is a
+wikilink inside longer text or a wikilink embed. Every view that reads links shows them, and
+both renames rewrite them. What surprised: the value is taken apart by a looser pattern than an
+inline link — the text to the first `](`, the destination to the last `)`, an unquoted second
+word allowed — so `[a](Other.md) [b](Sub/Deep.md)` is one link to `Other.md)`, and
+`[[Other]] [x](Other.md)` one to `Other.md` with the text `[Other]] [x`. Forty-five narrower
+values pinned that down.
+
+`scoria-cache::value_link` is the one test now, for the index and through it for both renames:
+the one parser reads the value as a single wikilink (no embed) or a single inline link with a
+destination into the vault, the whole string. That drops what the index used to add, a wikilink
+inside longer text or an embed in a property, which Obsidian never listed. It is not Obsidian's
+looser pattern: the values only that pattern takes (eleven of the forty-five, `two` among them)
+stay text, written down as a difference rather than a second tokenizer. The heading rename's own
+`whole_value_links` went, since the index's list is now the same list. A file rename rebuilds a
+property's Markdown link with the body's `rebuild_markdown_link` — the `.md` added, `<…>` or
+`%20` kept as written, a title and subpath kept — and every rewrite, and the line a backlink
+shows, finds the value again only where it stands as a whole scalar: between two of the same
+quote, or alone on its line as a block scalar's. Before, a file rename would also have rewritten
+the same text inside a longer value.
+
+Checked by seven tests in `scoria-cache` over the probe's notes: `Probe.md`'s list key by key,
+the unquoted and folded values, the forty-five shapes against Obsidian's entries (the eleven
+differences spelled out), `resolvedLinks` and the backlinks of a note linked only from a property,
+the heading rename on that note, and the three file renames' bytes in LF, CRLF and behind a byte
+order mark.
+
 ### Heading rename in properties, 2026-12-24
 
 Rename this heading left every link to the heading in a note's properties pointing at the old
@@ -508,10 +545,9 @@ its subpath is replaced, which is the file rename's in-place edit narrowed to th
 comments, quoting, flow lists, key order, CRLF and a byte order mark stay as written: a
 deliberate difference, the one the properties writer already makes.
 
-One gap is left: Scoria's index lists only wikilinks in properties, so a note whose only link
-to the heading is a Markdown link in a property is not among the backlinks the planner walks.
-Widening the index to Obsidian's `frontmatterLinks` (Markdown links in, embeds and links inside
-longer text out) changes the backlinks pane and the graph too, and is its own change.
+One gap was left: Scoria's index listed only wikilinks in properties, so a note whose only link
+to the heading was a Markdown link in a property was not among the backlinks the planner walks.
+Closed the same day, [[#Markdown links in properties, 2026-12-24]].
 
 Checked by five tests in `scoria-cache` over the probe's own notes: the linker's bytes for
 `New`, the space rule for `Two#Words`, the own note's block with comments, single quotes and a

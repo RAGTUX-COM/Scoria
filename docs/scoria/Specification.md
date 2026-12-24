@@ -10707,10 +10707,113 @@ linking to it — and changes only the subpath's bytes, in place, as it already 
 property link after a file rename. Where Scoria deliberately differs, because Obsidian loses
 bytes: comments, single quotes, flow lists and every other byte of the block stay as written;
 a CRLF block stays CRLF; a note with a byte order mark has its property links rewritten like
-any other and keeps its mark, and its body edit lands on the link. One gap: Scoria's index
-does not list a Markdown link in a property as a link, so a note whose *only* link to the
-heading is one (`md: "[x](Target.md#Old)"` and nothing else) is not found to rewrite; one with
-any other link to the note is.
+any other and keeps its mark, and its body edit lands on the link. A note whose only link to
+the heading is a Markdown link in a property is found too, since the index lists those as
+Obsidian's does
+([[#Observed Markdown links in properties, Obsidian 1.15.1 (installer build 1.13.7)]]); `two`
+is not a link in Scoria's index at all, so the bogus entry has no counterpart.
+
+## Observed Markdown links in properties, Obsidian 1.15.1 (installer build 1.13.7)
+
+`tools/obsidian-probe/frontmatter-markdown-links.mjs`, 2026-12-24, in a private headless sway
+with a data directory of its own (results in
+`tools/obsidian-probe/results/2026-12-24-frontmatter-markdown-links.json`); `alwaysUpdateLinks`
+on, `newLinkFormat` shortest, `useMarkdownLinks` off. The vault: `Target.md` (headings `H`,
+`Old`), `Target with space.md`, `Other.md` (heading `H`), `Sub/Deep.md`, and the linking notes
+below. Read for each note: `metadataCache.getCache(f).frontmatterLinks`, `links`,
+`resolvedLinks` and `unresolvedLinks`; `getBacklinksForFile` and the Backlinks pane for each
+target; the Outgoing links pane; the graph's nodes and edges; then Rename this heading on
+`## Old` and three file renames, every note read from disk after each.
+
+**What `frontmatterLinks` holds.** `Probe.md`'s block, each value's entry as
+`link` · `displayText` (`original` is always the whole value; `key` the property path, `list.0`
+for an item, `nest.deeper` in a mapping):
+
+| Value | `link` · `displayText` |
+| --- | --- |
+| `md: "[x](Target.md)"` | `Target.md` · `x` |
+| `mdHead: "[x](Target.md#H)"` | `Target.md#H` · `x` |
+| `mdAngle: "[x](<Target with space.md>)"` | `Target with space.md` · `x` |
+| `mdPct: "[x](Target%20with%20space.md)"` | `Target with space.md` · `x` |
+| `mdUrl: "[x](https://example.com)"` | not listed |
+| `mdMissing: "[x](Missing.md)"` | `Missing.md` · `x` |
+| `mdNoExt: "[x](Other)"` | `Other` · `x` |
+| `mdFolder: "[x](Sub/Deep.md)"` | `Sub/Deep.md` · `x` |
+| `mdEmpty: "[](Other.md)"` | `Other.md` · empty string |
+| `mdTitle: '[x](Other.md "a title")'` | `Other.md` · `x` |
+| `mdFormatted: "[**b** c](Other.md)"` | `Other.md` · `**b** c` (as written) |
+| `mdSelf: "[x](#Local)"` | `#Local` · `x` (resolves to the note itself) |
+| `mdAround: "see [x](Other.md) here"` | not listed |
+| `mdTwo: "[a](Other.md) [b](Sub/Deep.md)"` | `Other.md)` · `a` (bogus, unresolved) |
+| `mdWithWiki: "[[Other]] [x](Other.md)"` | `Other.md` · `[Other]] [x` (bogus text, resolves) |
+| `mdEmbed: "![x](Other.md)"` | not listed |
+| `mdPadded: "  [x](Other.md)  "` | not listed |
+| `mdBareSpace: "[x](Target with space.md)"` | not listed |
+| `mdSingle: '[s](Target.md#H)' # trailing` | `Target.md#H` · `s` |
+| block list `- "[x](Target.md)"`, `- "[y](Other.md#H)"`, `- plain` | `mdList.0`, `mdList.1`; `plain` not |
+| flow list `["[x](Target.md)", "[y](Missing2.md)"]` | `mdFlow.0`, `mdFlow.1` |
+| `mdNest:` / `deeper: "[x](Target.md#H)"` | `mdNest.deeper` |
+| `aliases`, `tags`, `cssclasses`: `- "[x](Target.md)"` | `aliases.0`, `tags.0`, `cssclasses.0`, like any key |
+| `wl: "[[Other]]"` | `Other` · `Other` |
+| `wlAround: "see [[Other]] here"`, `wlEmbed: "![[Other]]"` | not listed |
+
+So the `link` is the destination as the body's cache holds a Markdown link: angle brackets
+off, `%20` decoded, `.md` and the subpath kept. Unquoted: `up: [x](Target.md)` and
+`up:\n  - [x](Target.md)` are no YAML (the note has no frontmatter at all);
+`up: see [x](Target.md) here` and `up: x [x](Target.md)` are strings and not links; a folded
+`up: >-\n  [x](Target.md)` is one. The `two` and `mdWithWiki` rows show the value is taken
+apart by a looser pattern than an inline link: a `[`, the text up to the first `](`, the
+destination to the last `)`. 45 narrower values (`Shapes.md`) bore it out: `[x](A B)`,
+`[x](A t)`, `[x](A) t)` (`A)`), `[x](A)b)` (`A)b`), `[x](A)(B)` (`A)(B`), `[a]b](A)` (text
+`a]b`), `[[x]](A)` (text `[x]`), `[x](<A>b)` (`<A>b`), `[x](A\nB)` (`A`) are all links, and
+`[x](A\)b)` keeps its backslash (`A\)b`, where the body's link is `A)b`); `[x]()`, `[x](<>)`,
+`[x] (A)`, `[x]\n(A)`, a leading or trailing space, and `file:`, `obsidian:` and `mailto:`
+destinations are not; `www.x.com`, `A.png`, `./A.md`, `../A.md`, `/A.md`, `A#h|y`,
+`A.md#^blk` and `A%zz` (kept undecoded) are.
+
+**What follows from the list.** Everything that reads links reads these. `resolvedLinks`
+counts them (`Probe.md`: `Target.md` 9, `Target with space.md` 2, `Other.md` 7,
+`Sub/Deep.md` 1, `Probe.md` 1 for `#Local`), and `unresolvedLinks` names the missing ones
+without their `.md` (`Missing`, `Missing2`, and the bogus `Other.md)`), as it does for a body
+Markdown link (`[x](A(b).md)` is `A(b)`). The Backlinks pane lists every one under Linked
+mentions as `key: value` (a list as its items joined by spaces, a mapping as
+`mdNest: [object Object]`), and `getBacklinksForFile` gives them `key` and no position. A
+note linked only by `up: "[x](Target.md)"` is a backlink. The Outgoing links pane lists them
+(`Missing` and `Other.md)` as unresolved rows); the graph draws an edge for each target and a
+node for each unresolved name, `Probe.md` to itself for `#Local` included.
+
+**Renames.** Rename this heading `Old` → `New` rewrote `up: "[x](Target.md#Old)"` in a note
+with no other link to `Target.md` (`OnlyMd.md`) to `[x](Target.md#New)`. A file rename rewrites
+them like the body's Markdown links, in the block it re-serialises as for a wikilink
+([[#Observed heading rename in properties, Obsidian 1.15.1 (installer build 1.13.7)]]: comments
+gone, single quotes double, flow lists block lists, a CRLF block's inner lines LF, a block
+behind a byte order mark not touched): `Target.md` → `Renamed.md` gave `[x](Renamed.md)` and
+`[x](Renamed.md#H)`, and the folded `>-` value came back `up: "[x](Renamed.md)"`;
+`Target with space.md` → `Spaced again.md` gave `[x](<Spaced again.md>)` and
+`[x](Spaced%20again.md)`, each keeping its form; `Other.md` → `Sub/Other moved.md` gave
+`[x](Other%20moved.md)` (shortest), `[x](Other)` gaining its `.md`, the title and the subpath
+kept, `[](Other%20moved.md)`, `[**b** c](Other%20moved.md)`, and the bogus `mdWithWiki`
+value `[[Other]] [x](Other%20moved.md)`. `mdAround`, `mdPadded`, `mdEmbed`, `mdTwo` and
+`wlAround` stayed.
+
+**What Scoria does.** A property's string value is a link when the one Markdown parser reads it,
+start to end, as one wikilink that is not an embed or one inline Markdown link with a non-empty
+destination into the vault (`scoria-cache::value_link`). The entry has Obsidian's `key`, `link`
+and `original`; a Markdown link's display text is its text as written. Resolution, backlinks,
+outgoing links, the graph and the unresolved counts all derive from that list, so they now show
+these links. A file rename and a heading rename rewrite them in place, only the link's bytes:
+the comment, the quoting, the flow list, CRLF and the byte order mark stay, the deliberate
+difference already made for wikilinks. Where Scoria differs:
+
+- The looser pattern's extra links are not links here: `[x](A B)` and every other value in the
+  list above that is no inline link to the parser, `mdTwo` and `mdWithWiki` included; so their
+  unresolved names (`Other.md)`) and their backlinks are not shown, and a rename leaves them.
+- `[x](A\)b)` is `A)b`, the body's reading.
+- A wikilink's display text stays its alias, none when it has none (Obsidian's `Other`).
+- An unresolved Markdown link keeps its `.md` in the unresolved counts (`Missing.md`), in the
+  body as in properties; not changed here.
+- The Backlinks pane's row for a property link is the property's name alone, as it already was
+  for a wikilink, where Obsidian writes `key: value`; not changed here.
 
 ## Observed Add alias, Obsidian 1.15.0 (installer build 1.13.7)
 

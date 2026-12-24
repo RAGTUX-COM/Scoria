@@ -1,11 +1,11 @@
 {
- "note": "Obsidian 1.15.1 (window title; user agent obsidian/1.13.7, the installer build), Electron 43.1.0, Linux, 2026-12-24, in a private headless sway (WLR_BACKENDS=headless, Wayland, DISPLAY unset) with a data directory and a scratch vault of its own. `run` is one whole pass of canvas-card-edit.mjs; `leave-timing` is that step from a second launch on a fresh vault (ONLY_STEPS=fixtures,open,leave-timing). In `leave-timing` the `background` half ran after the `escape` half had left the node's stale is-editing flag behind, so its `st` is not evidence; its `wrote` is. The clean press on the background is `run.steps.leave-background`. In `run`, `leave-background` typed its `Q` after an Escape had already closed the editor, so that `Q` went nowhere: its `wrote.changed: false` says nothing about a write on the way out, which `leave-timing` answers.",
+ "note": "Obsidian 1.15.1 (window title at the start and at the end of both launches; user agent obsidian/1.13.7, the installer build), Electron 43.1.0, Linux, 2026-12-24, in a private headless sway (WLR_BACKENDS=headless, Wayland, DISPLAY unset) with a data directory and a scratch vault of its own, the data directory's obsidian.json written with updateDisabled. Re-run the same day: the first pass's data directory had been fresh without updateDisabled and had moved itself to 1.16.2 before its `run` began (its version field read 1.16.2), so all of it was replaced. Against that 1.16.2 pass every observation matched but one class: on 1.16.2 the card's `.markdown-source-view` and `.canvas-node-content` also carry `show-inline-title`; on 1.15.1 they do not, and the inline title is drawn either way. `run` is one whole pass of canvas-card-edit.mjs; `leave-timing` is that step from a second launch on a fresh vault (ONLY_STEPS=fixtures,open,leave-timing). In `run`, the `leave-timing` step's `background` half ran after the `escape` half had left the node's stale is-editing flag behind, so its `st` is not evidence; its `wrote` is, and the second launch's `background` is clean. In `run`, `leave-background` typed its `Q` after an Escape had already closed the editor, so that `Q` went nowhere: its `wrote.changed: false` says nothing about a write on the way out, which `leave-timing` answers.",
  "run": {
-  "startedAt": "2026-12-24T08:41:11.456Z",
+  "startedAt": "2026-12-24T09:42:36.653Z",
   "steps": {
    "open": {
     "ok": true,
-    "ms": 1524,
+    "ms": 1543,
     "nodes": [
      "f1",
      "f2",
@@ -26,7 +26,7 @@
    },
    "edit-button": {
     "ok": true,
-    "ms": 7196,
+    "ms": 7337,
     "r": {
      "x": 772,
      "y": 339.4375,
@@ -48,7 +48,7 @@
       "inCard": false
      },
      "embedDisplay": "block",
-     "contentCls": "canvas-node-content markdown-embed show-inline-title is-loaded",
+     "contentCls": "canvas-node-content markdown-embed is-loaded",
      "inner": null
     },
     "pressed": true,
@@ -70,10 +70,10 @@
       "inCard": true
      },
      "embedDisplay": "none",
-     "contentCls": "canvas-node-content markdown-embed show-inline-title is-loaded",
+     "contentCls": "canvas-node-content markdown-embed is-loaded",
      "inner": {
       "bodyCls": "theme-dark mod-linux is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav auto-full-screen show-ribbon show-view-header",
-      "sourceCls": "markdown-source-view cm-s-obsidian mod-cm6 node-insert-event mod-inside-iframe is-live-preview is-folding show-properties show-inline-title",
+      "sourceCls": "markdown-source-view cm-s-obsidian mod-cm6 node-insert-event mod-inside-iframe is-live-preview is-folding show-properties",
       "hasPreview": false,
       "previewVisible": null,
       "cmText": "Plan\n\n\nA note for the file card.\n\n\nGoals\n\n\n- one\n- two\n\n\nRisks\n\n\nA paragraph with a block id. ^risk1\n\n",
@@ -111,6 +111,7 @@
       "text",
       "dirty",
       "useIframe",
+      "requestSaveFolds",
       "requestSave",
       "app",
       "containerEl",
@@ -156,9 +157,9 @@
     "wrote": {
      "text": "ZZ# Plan\n\nA note for the file card.\n\n## Goals\n\n- one\n- two\n\n## Risks\n\nA paragraph with a block id. ^risk1\n",
      "changed": true,
-     "afterMs": 2008
+     "afterMs": 1909
     },
-    "typedAt": 1798101675696,
+    "typedAt": 1798105361195,
     "hist0": {
      "current": 0,
      "len": 1
@@ -171,7 +172,7 @@
     "wrote2": {
      "text": "# Plan\n\nA note for the file card.\n\n## Goals\n\n- one\n- two\n\n## Risks\n\nA paragraph with a block id. ^risk1\n",
      "changed": true,
-     "afterMs": 1604
+     "afterMs": 1608
     },
     "afterEscape": {
      "cls": "canvas-node is-focused is-editing",
@@ -190,7 +191,7 @@
    },
    "leave-background": {
     "ok": true,
-    "ms": 9480,
+    "ms": 9498,
     "wasEditing": true,
     "under": "DIV.canvas-wrapper node-insert-event",
     "after": {
@@ -208,7 +209,7 @@
     "wrote": {
      "text": "# Plan\n\nA note for the file card.\n\n## Goals\n\n- one\n- two\n\n## Risks\n\nA paragraph with a block id. ^risk1\n",
      "changed": false,
-     "afterMs": 6020
+     "afterMs": 6024
     },
     "hist": {
      "current": 0,
@@ -220,7 +221,7 @@
    },
    "leave-other-card": {
     "ok": true,
-    "ms": 2943,
+    "ms": 3020,
     "wasEditing": true,
     "after": {
      "cls": "canvas-node",
@@ -238,7 +239,7 @@
    },
    "double-click": {
     "ok": true,
-    "ms": 1972,
+    "ms": 2046,
     "p": {
      "x": 829,
      "y": 459.59375,
@@ -256,7 +257,7 @@
       "inCard": true
      },
      "inner": {
-      "sourceCls": "markdown-source-view cm-s-obsidian mod-cm6 node-insert-event mod-inside-iframe is-live-preview is-folding show-properties show-inline-title",
+      "sourceCls": "markdown-source-view cm-s-obsidian mod-cm6 node-insert-event mod-inside-iframe is-live-preview is-folding show-properties",
       "focus": {
        "tag": "DIV",
        "cls": "cm-content cm-lineWrapping"
@@ -279,7 +280,7 @@
    },
    "enter-key": {
     "ok": true,
-    "ms": 2119,
+    "ms": 2139,
     "before": {
      "cls": "canvas-node is-focused",
      "selection": [
@@ -305,7 +306,7 @@
    },
    "properties": {
     "ok": true,
-    "ms": 3045,
+    "ms": 3146,
     "resting": {
      "metadata": {
       "h": 148.1875,
@@ -321,7 +322,7 @@
     "pressed": true,
     "inner": {
      "bodyCls": "theme-dark mod-linux is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav auto-full-screen show-ribbon show-view-header",
-     "sourceCls": "markdown-source-view cm-s-obsidian mod-cm6 node-insert-event mod-inside-iframe is-live-preview is-folding show-properties show-inline-title",
+     "sourceCls": "markdown-source-view cm-s-obsidian mod-cm6 node-insert-event mod-inside-iframe is-live-preview is-folding show-properties",
      "hasPreview": false,
      "previewVisible": null,
      "cmText": "Props\n\n\nBody under properties.\n\n",
@@ -362,7 +363,7 @@
    },
    "section-card": {
     "ok": true,
-    "ms": 5114,
+    "ms": 5163,
     "row": [
      "Remove",
      "Set color",
@@ -373,7 +374,7 @@
     "cls": "canvas-node is-focused is-editing",
     "inner": {
      "bodyCls": "theme-dark mod-linux is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav auto-full-screen show-ribbon show-view-header",
-     "sourceCls": "markdown-source-view cm-s-obsidian mod-cm6 node-insert-event mod-inside-iframe is-live-preview is-folding show-properties show-inline-title",
+     "sourceCls": "markdown-source-view cm-s-obsidian mod-cm6 node-insert-event mod-inside-iframe is-live-preview is-folding show-properties",
      "hasPreview": false,
      "previewVisible": null,
      "cmText": "\n\n- one\n- two\n\n\n\n",
@@ -409,13 +410,13 @@
     "wrote": {
      "text": "ZZ# Plan\n\nA note for the file card.\n\n## Goals\nS\n- one\n- two\n\n## Risks\n\nA paragraph with a block id. ^risk1\n",
      "changed": true,
-     "afterMs": 2009
+     "afterMs": 2019
     },
     "planAtEnd": "ZZ# Plan\n\nA note for the file card.\n\n## Goals\nS\n- one\n- two\n\n## Risks\n\nA paragraph with a block id. ^risk1\n"
    },
    "crlf": {
     "ok": true,
-    "ms": 5229,
+    "ms": 5169,
     "value": "# Crlf\n\nFirst line.\nSecond line.\n",
     "cursor": {
      "line": 0,
@@ -424,7 +425,7 @@
     "wrote": {
      "text": "X# Crlf\n\nFirst line.\nSecond line.\n",
      "changed": true,
-     "afterMs": 2023,
+     "afterMs": 2018,
      "json": "\"X# Crlf\\n\\nFirst line.\\nSecond line.\\n\""
     },
     "before": "\"# Crlf\\r\\n\\r\\nFirst line.\\r\\nSecond line.\\r\\n\"",
@@ -432,12 +433,12 @@
    },
    "emptied": {
     "ok": true,
-    "ms": 7754,
+    "ms": 7744,
     "value": "",
     "wrote": {
      "text": "",
      "changed": true,
-     "afterMs": 1706,
+     "afterMs": 1726,
      "json": "\"\""
     },
     "cardAfter": {
@@ -450,7 +451,7 @@
    },
    "read-only": {
     "ok": true,
-    "ms": 2075,
+    "ms": 2149,
     "cls": "canvas-node is-focused",
     "isEditing": false,
     "selection": [
@@ -460,20 +461,20 @@
    },
    "shared-note": {
     "ok": true,
-    "ms": 9973,
+    "ms": 10220,
     "before": {
      "value": "# Shared\n\nOpen in a tab too.\n",
      "histDepth": null
     },
     "seen": {
-     "afterMs": 27,
+     "afterMs": 1,
      "value": "K# Shared\n\nOpen in a tab too.\n",
      "diskAtThatMoment": false
     },
     "wrote": {
      "text": "K# Shared\n\nOpen in a tab too.\n",
      "changed": true,
-     "afterMs": 1916
+     "afterMs": 2019
     },
     "afterTabUndo": {
      "value": "# Shared\n\nOpen in a tab too.\n",
@@ -486,7 +487,7 @@
    },
    "escape-twice": {
     "ok": true,
-    "ms": 8027,
+    "ms": 8197,
     "file": {
      "editing": {
       "cls": "canvas-node is-focused is-editing",
@@ -597,9 +598,9 @@
    },
    "block-and-sections": {
     "ok": true,
-    "ms": 9086,
+    "ms": 9350,
     "block": {
-     "resting": "A paragraph with a block id.\n\nPlan \u203a ^risk1",
+     "resting": "A paragraph with a block id.\n\nPlan › ^risk1",
      "pressed": true,
      "isEditing": true,
      "title": {
@@ -622,7 +623,7 @@
      }
     },
     "last": {
-     "resting": "Risks\n\nA paragraph with a block id.\n\nPlan \u203a Risks",
+     "resting": "Risks\n\nA paragraph with a block id.\n\nPlan › Risks",
      "pressed": true,
      "isEditing": true,
      "title": {
@@ -645,7 +646,7 @@
      }
     },
     "deep": {
-     "resting": "Top\n\ntop body\n\nSub\n\nsub body\n\nDeep \u203a Top",
+     "resting": "Top\n\ntop body\n\nSub\n\nsub body\n\nDeep › Top",
      "pressed": true,
      "isEditing": true,
      "title": {
@@ -671,7 +672,7 @@
    },
    "double-click-caret": {
     "ok": true,
-    "ms": 1948,
+    "ms": 2059,
     "p": {
      "x": 535,
      "y": 459.59375,
@@ -691,21 +692,21 @@
      "lineRects": [
       [
        60,
-       47,
+       49,
        "Shared"
       ],
       [
-       107,
+       109,
        24,
        ""
       ],
       [
-       131,
+       133,
        24,
        "Open in a tab too."
       ],
       [
-       155,
+       157,
        24,
        ""
       ]
@@ -714,9 +715,58 @@
     },
     "planAtEnd": "ZZ# Plan\n\nA note for the file card.\n\n## Goals\nS\n- one\n- two\n\n## Risks\n\nA paragraph with a block id. ^risk1\n"
    },
+   "leave-timing": {
+    "ok": true,
+    "ms": 7078,
+    "escape": {
+     "wroteMsAfterLeaving": 396,
+     "wrote": {
+      "text": "",
+      "changed": true,
+      "afterMs": 0
+     },
+     "st": {
+      "cls": "canvas-node is-focused is-editing",
+      "isEditing": true,
+      "selection": [
+       "f6"
+      ],
+      "iframe": false,
+      "embedDisplay": "block",
+      "focus": {
+       "tag": "BODY",
+       "cls": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scroll",
+       "inCard": false
+      }
+     },
+     "shown": "Shared\n\nT# Shared\n\nOpen in a tab too.\n\nShared"
+    },
+    "background": {
+     "wroteMsAfterLeaving": 583,
+     "wrote": {
+      "text": "TT# Shared\n\nOpen in a tab too.\n",
+      "changed": true,
+      "afterMs": 104
+     },
+     "st": {
+      "cls": "canvas-node",
+      "isEditing": false,
+      "selection": [],
+      "iframe": false,
+      "embedDisplay": "block",
+      "focus": {
+       "tag": "DIV",
+       "cls": "canvas-wrapper node-insert-event",
+       "inCard": false
+      }
+     },
+     "shown": "Shared\n\nTT# Shared\n\nOpen in a tab too.\n\nShared"
+    },
+    "planAtEnd": "ZZ# Plan\n\nA note for the file card.\n\n## Goals\nS\n- one\n- two\n\n## Risks\n\nA paragraph with a block id. ^risk1\n"
+   },
    "final": {
     "ok": true,
-    "ms": 1,
+    "ms": 2,
     "canvas": "{\n\t\"nodes\": [\n\t\t{\n\t\t\t\"id\": \"f1\",\n\t\t\t\"type\": \"file\",\n\t\t\t\"file\": \"Plan.md\",\n\t\t\t\"x\": 0,\n\t\t\t\"y\": 0,\n\t\t\t\"width\": 400,\n\t\t\t\"height\": 400\n\t\t},\n\t\t{\n\t\t\t\"id\": \"f2\",\n\t\t\t\"type\": \"file\",\n\t\t\t\"file\": \"Props.md\",\n\t\t\t\"x\": 500,\n\t\t\t\"y\": 0,\n\t\t\t\"width\": 400,\n\t\t\t\"height\": 400\n\t\t},\n\t\t{\n\t\t\t\"id\": \"f3\",\n\t\t\t\"type\": \"file\",\n\t\t\t\"file\": \"Plan.md\",\n\t\t\t\"subpath\": \"#Goals\",\n\t\t\t\"x\": 1000,\n\t\t\t\"y\": 0,\n\t\t\t\"width\": 400,\n\t\t\t\"height\": 400\n\t\t},\n\t\t{\n\t\t\t\"id\": \"f4\",\n\t\t\t\"type\": \"file\",\n\t\t\t\"file\": \"Crlf.md\",\n\t\t\t\"x\": 1500,\n\t\t\t\"y\": 0,\n\t\t\t\"width\": 400,\n\t\t\t\"height\": 400\n\t\t},\n\t\t{\n\t\t\t\"id\": \"f5\",\n\t\t\t\"type\": \"file\",\n\t\t\t\"file\": \"Empty me.md\",\n\t\t\t\"x\": 2000,\n\t\t\t\"y\": 0,\n\t\t\t\"width\": 400,\n\t\t\t\"height\": 400\n\t\t},\n\t\t{\n\t\t\t\"id\": \"f6\",\n\t\t\t\"type\": \"file\",\n\t\t\t\"file\": \"Shared.md\",\n\t\t\t\"x\": 2500,\n\t\t\t\"y\": 0,\n\t\t\t\"width\": 400,\n\t\t\t\"height\": 400\n\t\t},\n\t\t{\n\t\t\t\"id\": \"f7\",\n\t\t\t\"type\": \"file\",\n\t\t\t\"file\": \"Plan.md\",\n\t\t\t\"subpath\": \"#^risk1\",\n\t\t\t\"x\": 3000,\n\t\t\t\"y\": 0,\n\t\t\t\"width\": 400,\n\t\t\t\"height\": 400\n\t\t},\n\t\t{\n\t\t\t\"id\": \"f8\",\n\t\t\t\"type\": \"file\",\n\t\t\t\"file\": \"Plan.md\",\n\t\t\t\"subpath\": \"#Risks\",\n\t\t\t\"x\": 3500,\n\t\t\t\"y\": 0,\n\t\t\t\"width\": 400,\n\t\t\t\"height\": 400\n\t\t},\n\t\t{\n\t\t\t\"id\": \"f9\",\n\t\t\t\"type\": \"file\",\n\t\t\t\"file\": \"Deep.md\",\n\t\t\t\"subpath\": \"#Top\",\n\t\t\t\"x\": 4000,\n\t\t\t\"y\": 0,\n\t\t\t\"width\": 400,\n\t\t\t\"height\": 400\n\t\t},\n\t\t{\n\t\t\t\"id\": \"t1\",\n\t\t\t\"type\": \"text\",\n\t\t\t\"text\": \"A text card\",\n\t\t\t\"x\": 0,\n\t\t\t\"y\": 500,\n\t\t\t\"width\": 250,\n\t\t\t\"height\": 120\n\t\t}\n\t],\n\t\"edges\": []\n}",
     "plan": "ZZ# Plan\n\nA note for the file card.\n\n## Goals\nS\n- one\n- two\n\n## Risks\n\nA paragraph with a block id. ^risk1\n",
     "history": {
@@ -742,17 +792,18 @@
    "escape-twice",
    "block-and-sections",
    "double-click-caret",
+   "leave-timing",
    "final"
   ],
-  "elapsedMs": 77546,
-  "vault": "<scratch vault>",
-  "version": "New tab - v2 - Obsidian 1.16.2 | Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36"
+  "elapsedMs": 85989,
+  "version": "New tab - scoria-probe-vault.n9XVWp - Obsidian 1.15.1 | Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+  "versionAtEnd": "Edit - scoria-probe-vault.n9XVWp - Obsidian 1.15.1 | Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36"
  },
  "leave-timing": {
   "ok": true,
-  "ms": 5630,
+  "ms": 6946,
   "escape": {
-   "wroteMsAfterLeaving": 315,
+   "wroteMsAfterLeaving": 439,
    "wrote": {
     "text": "T# Shared\n\nOpen in a tab too.\n",
     "changed": true,
@@ -775,26 +826,28 @@
    "shown": "Shared\n\nT# Shared\n\nOpen in a tab too.\n\nShared"
   },
   "background": {
-   "wroteMsAfterLeaving": 319,
+   "wroteMsAfterLeaving": 432,
    "wrote": {
     "text": "TT# Shared\n\nOpen in a tab too.\n",
     "changed": true,
-    "afterMs": 0
+    "afterMs": 101
    },
    "st": {
-    "cls": "canvas-node is-focused is-editing",
-    "isEditing": true,
+    "cls": "canvas-node",
+    "isEditing": false,
     "selection": [],
-    "iframe": true,
-    "embedDisplay": "none",
+    "iframe": false,
+    "embedDisplay": "block",
     "focus": {
      "tag": "DIV",
      "cls": "canvas-wrapper node-insert-event",
      "inCard": false
     }
    },
-   "shown": "Shared"
+   "shown": "Shared\n\nTT# Shared\n\nOpen in a tab too.\n\nShared"
   },
-  "planAtEnd": "# Plan\n\nA note for the file card.\n\n## Goals\n\n- one\n- two\n\n## Risks\n\nA paragraph with a block id. ^risk1\n"
+  "planAtEnd": "# Plan\n\nA note for the file card.\n\n## Goals\n\n- one\n- two\n\n## Risks\n\nA paragraph with a block id. ^risk1\n",
+  "version": "New tab - scoria-probe-vault.N4GbwH - Obsidian 1.15.1 | Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+  "versionAtEnd": "Edit - scoria-probe-vault.N4GbwH - Obsidian 1.15.1 | Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36"
  }
 }

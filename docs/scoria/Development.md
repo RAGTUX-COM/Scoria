@@ -615,16 +615,39 @@ still open, showed the text without it. With *Read-only* on, a double click open
 - A card's editor answers the events a text card's does (edits and links). A slash command, a
   pasted image, a property's type chosen from its menu and the editor's right-click menu need the
   workspace and are not routed from a card.
-- The refusal paths were read, not driven: both buffers dirty at once, the note deleted or
-  rewritten by another app under a card with unwritten edits (covered at
-  `VaultState::write_card_note` by the test, not in the running app). A write refused as the
-  editor closes is reported and the edit is gone with the editor; a refusal while it is open
-  keeps the edit in it.
+- Both buffers dirty at once was read, not driven. The note rewritten or deleted by another
+  program under a card with unwritten edits was driven in review (below).
 - A popout window showing the canvas, and the same canvas open in two groups.
 - macOS and Windows: this ran on Linux only.
 - Seen in passing: a file card over a note that starts with a byte order mark draws its first
   line as text (`# Crlf`) rather than as a heading, since the card's reading model is built from
   the file's bytes with the mark still on.
+
+**Review, 2026-12-24.** Two things found and fixed.
+- *A write refused as the editor closed lost the edit.* Driven over the control socket in a
+  private headless sway on a scratch vault: a whole-note card opened, `TYPED ` typed, the note
+  rewritten by another program before the two-second save, which was refused ("changed on
+  disk"); Escape then closed the editor, the refusal repeated, and `TYPED ` was nowhere, in the
+  file or the app. The same with the note deleted. Every refusal reachable while the card is
+  open ends that way on the way out: the note changed by another program or by git, a tab's
+  unsaved edits in the way, a rename or delete outside Scoria. Now `close_editor` holds a note
+  editor whose closing write is pending (`closing_notes`) until the workspace answers through
+  `note_close_settled`: a landed write lets it go, a refused one opens it again in its card,
+  edit, caret and history intact, and the notice says "your edit is still in the card". Driven
+  again: after the refusal and Escape the card was open again holding `TYPED `, and Ctrl+Z back
+  to what it read let it close with nothing written. The canvas going away with a refused edit
+  (its tab shows another file or closes, the vault closes; every such route calls `flush_save`
+  first, so it takes a refusal there too) still loses it, as a tab's refused buffer does, and
+  its notice says "the card's edit is lost".
+- *The probe ran on 1.16.2.* The first pass's data directory was fresh without `updateDisabled`,
+  which `run-block.sh` wrote on macOS only, and moved itself to 1.16.2 before the run began.
+  Both launches were run again on 1.15.1, its window title read at the start and the end
+  (`versionAtEnd`, new), and the results file replaced. Every observation above held; the one
+  difference is a class: 1.16.2 adds `show-inline-title` to the card's source view and node
+  content, 1.15.1 does not, and draws the inline title either way.
+
+Driven and fine: Backspace, Delete, Ctrl+A and Ctrl+Z in a card's editor went to the editor, the
+card stayed and the canvas had nothing to undo or save.
 
 ### Window zoom with a popout open, 2026-12-12
 

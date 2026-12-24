@@ -407,5 +407,9 @@ await step('leave-timing', async () => {
 
 await step('final', async () => ({ canvas: bytes(FILE), plan: bytes('Plan.md'), history: await history() }));
 
+// Read again at the end: a fresh data folder can update itself mid-run, and a
+// run that ended on another version is not evidence for the first.
+out.versionAtEnd = await c.evaluate(`return document.title + ' | ' + navigator.userAgent;`);
+save();
 c.close();
 process.exit(0);

@@ -1683,7 +1683,10 @@ selects the card and opens nothing.
 **What the card becomes.** The rendered note is hidden
 (`.markdown-embed-content`, `display: none`) and an iframe the card's size
 holds an editor on the note: `markdown-source-view mod-cm6 is-live-preview
-show-properties`, with no view header. It is the note as a tab's Live
+show-properties`, with no view header. (Obsidian 1.16.2, which a first pass
+ran on by mistake, adds `show-inline-title` there and on the node's content;
+the title is drawn on both. Every other observation here was the same on
+both versions.) It is the note as a tab's Live
 Preview shows it: the **inline title** is there (`Plan`, 31 px), and a note
 with frontmatter has its **properties block** (`status`, `tags`) with the
 text under it. The resting card shows both too. The card stays the

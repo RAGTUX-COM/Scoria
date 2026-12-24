@@ -5,8 +5,11 @@
 //! active file's name) over the chosen file's snapshots, each its date over
 //! its size; on the right the file's name, a "Show changes" toggle, Copy and
 //! Restore, a close button, and the snapshot's text — or, with the toggle
-//! on, its lines against the file as it is now. With no file chosen the
-//! right side reads "Please select a file on the left to view snapshots."
+//! on, its lines against the snapshot before it (the oldest against
+//! nothing), the unchanged runs folded to "N lines folded" rows that a
+//! click opens ([[Specification#File recovery's Show changes folds]]).
+//! With no file chosen the right side reads "Please select a file on the
+//! left to view snapshots."
 //!
 //! The snapshots come from Scoria's own store
 //! ([`scoria_vault::recovery`]); the workspace writes a restore.
@@ -17,22 +20,27 @@ use gpui::{
     div, prelude::*, px, relative, App, Context, Entity, EventEmitter, FocusHandle, Focusable,
     FontWeight, SharedString, Subscription, Window,
 };
-use scoria_vault::recovery::{diff_lines, DiffLine, Snapshot};
+use scoria_vault::recovery::{diff_lines, fold_label, fold_unchanged, DiffLine, DiffRow, Snapshot};
 use serde_json::{json, Value};
+use std::collections::HashSet;
 use std::sync::Arc;
 
 pub const NO_FILE: &str = "Please select a file on the left to view snapshots.";
 
 /// A path's snapshots, newest first.
 pub type ReadSnapshots = Arc<dyn Fn(&str) -> Vec<Snapshot>>;
-/// A file's text now.
-pub type ReadCurrent = Arc<dyn Fn(&str) -> Option<String>>;
-
 /// The paths with snapshots, and how to read them.
 pub struct Source {
     pub paths: Vec<String>,
     pub snapshots: ReadSnapshots,
-    pub current: ReadCurrent,
+}
+
+/// What Show changes compares snapshot `ix` of `snapshots` (newest first)
+/// with: the snapshot before it, and for the oldest, nothing — not the file
+/// as it is now (Obsidian 1.15.1, `recovery-diff.mjs`: the newest snapshot,
+/// equal to the file, showed the change from the one before).
+pub fn previous_text(snapshots: &[Snapshot], ix: usize) -> &str {
+    snapshots.get(ix + 1).map_or("", |s| s.data.as_str())
 }
 
 pub enum RecoveryEvent {
@@ -53,6 +61,9 @@ pub struct RecoveryModal {
     /// The files with snapshots that match the search, while none is chosen.
     suggestions: Vec<String>,
     show_changes: bool,
+    /// The folds of Show changes clicked open, by the index of their first
+    /// line in the diff; cleared when the snapshot or the toggle changes.
+    unfolded: HashSet<usize>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -145,6 +156,7 @@ impl RecoveryModal {
             selected: None,
             suggestions: Vec::new(),
             show_changes: false,
+            unfolded: HashSet::new(),
             _subscriptions: subscriptions,
         };
         modal.refresh(cx);
@@ -172,6 +184,7 @@ impl RecoveryModal {
         }
         self.snapshots = (self.source.snapshots)(&path);
         self.selected = (!self.snapshots.is_empty()).then_some(0);
+        self.unfolded.clear();
         self.suggestions.clear();
         self.chosen = Some(path);
     }
@@ -190,6 +203,7 @@ impl RecoveryModal {
         }
         let at = self.selected.unwrap_or(0) as isize + by;
         self.selected = Some(at.clamp(0, self.snapshots.len() as isize - 1) as usize);
+        self.unfolded.clear();
         cx.notify();
     }
 
@@ -200,13 +214,29 @@ impl RecoveryModal {
     pub fn select(&mut self, ix: usize, cx: &mut Context<Self>) {
         if ix < self.snapshots.len() {
             self.selected = Some(ix);
+            self.unfolded.clear();
             cx.notify();
         }
     }
 
     pub fn toggle_changes(&mut self, cx: &mut Context<Self>) {
         self.show_changes = !self.show_changes;
+        self.unfolded.clear();
         cx.notify();
+    }
+
+    /// A click on a fold row: its lines are shown, the other folds stay.
+    pub fn unfold(&mut self, start: usize, cx: &mut Context<Self>) {
+        self.unfolded.insert(start);
+        cx.notify();
+    }
+
+    /// The rows of Show changes for the selected snapshot.
+    fn diff_rows(&self) -> Option<Vec<DiffRow>> {
+        let ix = self.selected?;
+        let snapshot = self.snapshots.get(ix)?;
+        let lines = diff_lines(previous_text(&self.snapshots, ix), &snapshot.data);
+        Some(fold_unchanged(&lines, &self.unfolded))
     }
 
     pub fn describe(&self, cx: &App) -> Value {
@@ -222,6 +252,14 @@ impl RecoveryModal {
             "selected": self.selected,
             "text": self.current().map(|s| s.data.clone()),
             "show_changes": self.show_changes,
+            "diff": self.show_changes.then(|| self.diff_rows()).flatten().map(|rows| {
+                rows.iter().map(|row| match row {
+                    DiffRow::Line(DiffLine::Same(l)) => json!({"kind": "same", "text": l}),
+                    DiffRow::Line(DiffLine::Removed(l)) => json!({"kind": "removed", "text": l}),
+                    DiffRow::Line(DiffLine::Added(l)) => json!({"kind": "added", "text": l}),
+                    DiffRow::Folded { count, .. } => json!({"kind": "folded", "text": fold_label(*count)}),
+                }).collect::<Vec<_>>()
+            }),
             "buttons": ["Copy", "Restore"],
         })
     }
@@ -407,28 +445,41 @@ impl Render for RecoveryModal {
             .line_height(relative(1.5));
         let body = match self.current() {
             None => body.text_color(t.text_muted).child(NO_FILE),
-            Some(s) if self.show_changes => {
-                let now = self
-                    .chosen
-                    .as_deref()
-                    .and_then(|p| (self.source.current)(p))
-                    .unwrap_or_default();
-                body.children(diff_lines(&s.data, &now).into_iter().map(|line| {
-                    let (text, bg, color) = match line {
-                        DiffLine::Same(l) => (l, None, t.text_normal),
-                        DiffLine::Removed(l) => {
-                            (l, Some(t.background_modifier_error), t.text_normal)
+            Some(_) if self.show_changes => {
+                // Obsidian's `diff-line` rows (15 px, padded 8 px, 20 px
+                // tall) and its `diff-collapsed` fold row: 13 px muted
+                // text, centred, 17 px tall, a pointer, opened by a click.
+                let rows = self.diff_rows().unwrap_or_default();
+                body.children(rows.into_iter().map(|row| {
+                    match row {
+                        DiffRow::Folded { start, count } => div()
+                            .id(("file-recovery-fold", start))
+                            .h(px(17.))
+                            .flex()
+                            .justify_center()
+                            .items_center()
+                            .cursor_pointer()
+                            .text_size(px(13.))
+                            .text_color(t.text_muted)
+                            .on_click(cx.listener(move |this, _, _, cx| this.unfold(start, cx)))
+                            .child(fold_label(count))
+                            .into_any_element(),
+                        DiffRow::Line(line) => {
+                            let (text, bg) = match line {
+                                DiffLine::Same(l) => (l, None),
+                                DiffLine::Removed(l) => (l, Some(t.background_modifier_error)),
+                                DiffLine::Added(l) => (l, Some(t.background_modifier_success)),
+                            };
+                            div()
+                                .min_h(px(20.))
+                                .px(px(8.))
+                                .text_size(px(15.))
+                                .text_color(t.text_normal)
+                                .when_some(bg, |d, bg| d.bg(bg.opacity(0.35)))
+                                .child(text)
+                                .into_any_element()
                         }
-                        DiffLine::Added(l) => {
-                            (l, Some(t.background_modifier_success), t.text_normal)
-                        }
-                    };
-                    div()
-                        .min_h(px(21.))
-                        .px(px(4.))
-                        .text_color(color)
-                        .when_some(bg, |d, bg| d.bg(bg.opacity(0.35)))
-                        .child(text)
+                    }
                 }))
             }
             Some(s) => body.text_color(t.text_normal).children(
@@ -478,6 +529,21 @@ mod tests {
         let date = snapshot_date(1794291740648);
         assert!(date.contains(", 2026 "), "{date}");
         assert!(date.ends_with(" AM") || date.ends_with(" PM"), "{date}");
+    }
+
+    /// Show changes compares a snapshot with the one before it, and the
+    /// oldest with nothing (Obsidian 1.15.1, `recovery-diff.mjs`).
+    #[test]
+    fn a_snapshot_is_compared_with_the_one_before_it() {
+        let snap = |ts: i64, data: &str| Snapshot {
+            path: "Note.md".into(),
+            ts,
+            data: data.into(),
+        };
+        let newest_first = vec![snap(3, "three"), snap(2, "two"), snap(1, "one")];
+        assert_eq!(previous_text(&newest_first, 0), "two");
+        assert_eq!(previous_text(&newest_first, 1), "one");
+        assert_eq!(previous_text(&newest_first, 2), "");
     }
 
     #[test]

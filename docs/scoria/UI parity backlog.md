@@ -2977,6 +2977,27 @@ done: an image card fitting itself to a swapped image's proportions. Seen in pas
 floating-row icons for Align and Edit label are `align-start-vertical` and `edit`, where Scoria draws
 `align-left` and `pencil`.
 
+### Edit on a Markdown card and Reload page were drawn and did nothing
+
+**Obsidian** (1.15.1, `tools/obsidian-probe/canvas-card-edit.mjs`,
+[[Specification#Observed editing a note in its canvas card, Obsidian 1.15.1]]). *Edit* on a Markdown
+file card, in the floating row and the right-click list, and a double click on the card, open the
+note in a Live Preview editor inside the card: the whole note, or the heading's section or the one
+block a `subpath` names. The note is written two seconds after the last keystroke and at once when
+the editor closes (Escape, a press on the background or on another card); the `.canvas` and its
+history are not touched. *Reload page* reloads the page in a link card's `webview`.
+
+**Scoria** drew both rows greyed, tagged "not in Scoria yet".
+
+**Landed 2026-12-24**: *Edit* and the double click, with the note written under the byte rules (line
+endings and byte order mark kept, an unchanged note not written) and an editor that already holds
+the note taking the card's write as one step of its own history. *Reload page* is removed from the
+link card's list and recorded as a difference: Scoria has no web engine and its link card fetches
+nothing, so there is nothing to reload. No row of a canvas menu is marked not built any more; the custom colour swatch, the eighth of *Set color*, still is. Different
+on purpose: a tab on the same note agrees with the card at each save rather than at each keystroke,
+and the title in the card is not a rename field. See
+[[Development#Editing a note in its canvas card, and Reload page, 2026-12-24]].
+
 ## Blocked by the harness, not by the code
 
 Five things could not be settled from outside the process. They are not findings and not fixes —

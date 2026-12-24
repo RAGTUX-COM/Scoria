@@ -72,12 +72,12 @@ impl Encoding {
         if m4a::audio_specific_config(sample_rate, 1).is_none() {
             return Err(format!("{sample_rate} Hz cannot be recorded as AAC"));
         }
-        let encoder = StreamEncoder::new(EncoderConfig {
-            sample_rate,
-            channels: 1,
-            bitrate: BITRATE,
-        })
-        .map_err(|e| format!("AAC encoder: {e:?}"))?;
+        let mut encoder = StreamEncoder::new(EncoderConfig::new(sample_rate, 1, BITRATE))
+            .map_err(|e| format!("AAC encoder: {e:?}"))?;
+        // oxideav-aac 0.2 cuts the coded band at 0.26 Hz per bit/s by
+        // default (20 kHz here); 0.1 coded the full band. Full band keeps
+        // a recording byte for byte what 0.1.7 wrote.
+        encoder.set_bandwidth(None);
         Ok(Encoding {
             sample_rate,
             encoder,
@@ -167,6 +167,26 @@ mod tests {
         assert_eq!(to_i16(2.0), 32767);
         assert_eq!(to_i16(-2.0), -32767);
         assert_eq!(to_i16(f32::NAN), 0);
+    }
+
+    /// What the recorder asks of oxideav-aac, so a release that changes a
+    /// default fails here instead of changing the file quietly.
+    #[test]
+    fn the_encoder_runs_mono_lc_at_the_bitrate_full_band() {
+        for rate in [44_100, 48_000] {
+            let e = Encoding::new(rate).unwrap();
+            assert_eq!(*e.encoder.config(), EncoderConfig::new(rate, 1, BITRATE));
+            assert_eq!(e.encoder.bandwidth(), None);
+            // The m4a writer counts 1024 samples a frame from the first,
+            // the priming frame included.
+            assert_eq!(e.encoder.frame_len(), FRAME_LEN);
+            assert_eq!(e.encoder.priming_samples(), FRAME_LEN);
+            // AAC LC, mono, the rate's index: what the esds carries.
+            assert_eq!(
+                e.encoder.audio_specific_config().unwrap(),
+                m4a::audio_specific_config(rate, 1).unwrap()
+            );
+        }
     }
 
     #[test]

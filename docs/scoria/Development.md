@@ -482,7 +482,125 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Copy path's submenu | done 2026-11-22: as Obsidian URL, from vault folder and from system root, with their notices, on Search results, the Files view (two rows on a folder), the tab and view headers, a wikilink's editor menu, Backlinks rows and reading-view links; a Bases row keeps the flat row, see [[#Copy path's submenu on every file menu, 2026-11-22]] |
 | Link with tab | done 2026-11-22: **Link with tab...** and **Unlink tab** after Pin on every tab menu, the pick of the tab to link with (the target group washed in the accent, a press of any button links, the source or outside ends it), the link icon in the tab header, and linked tabs following each other's files both ways on the leaves' `group`, as Obsidian 1.15.1 does; Pin pins the whole link and a restored link settles on its last tab, see [[#Link with tab, 2026-11-22]] and [[Specification#Observed Link with tab, Obsidian 1.15.1]] |
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
-| Accessibility | started 2026-12-24: gpui 0.3.0's AccessKit tree read and checked through AT-SPI, Obsidian 1.15.1's tree probed, and the ribbon and the pane headers' buttons given roles, names and a click; every other surface is still silent, see [[#Accessibility, the ribbon first, 2026-12-24]], [[Accessibility]] and [[Specification#Observed accessibility tree, Obsidian 1.15.1]] |
+| Accessibility | started 2026-12-24: gpui 0.3.0's AccessKit tree read and checked through AT-SPI, Obsidian 1.15.1's tree probed twice; the ribbon and the pane headers' buttons have roles, names and a click, every text field is a text field with its text, caret and the focus, and the panes' trees are trees with the keyboard's row as the focus; the note, the tabs, the modals and the suggestion lists are still silent, and on Linux AccessKit's adapter drops a row's level, expanded state and set size, see [[#Accessibility, the focus and the trees, 2026-12-24]], [[#Accessibility, the ribbon first, 2026-12-24]], [[Accessibility]] and [[Specification#Observed accessibility tree, Obsidian 1.15.1]] |
+
+### Accessibility, the focus and the trees, 2026-12-24
+
+The second pass of the day, on top of [[#Accessibility, the ribbon first, 2026-12-24]], taking
+the next things in [[Accessibility#What is next, in order]]: the tooling that pass asked for, a
+node for the focused text field, and the panes' trees. The suggestion lists were to follow only
+if these came out solid, and they did not get built; why is the most useful thing found.
+
+**What Obsidian has** (`tools/obsidian-probe/accessibility-trees.mjs`, 1.15.1 with
+`updateDisabled` written before the first launch, the title read in `s00`;
+[[Specification#Text fields, trees and suggestion lists]]). A text field is the one thing with
+a real role, `textbox` or `searchbox`, and its name is its placeholder because nothing labels
+it. No tree is a tree: a row of Files, Bookmarks, Outline or the search results is an unnamed
+`group` (Chromium's word for a draggable `div`) around its text, a tag's row is bare text, and
+open, marked and the keyboard's row are classes. The keyboard never moves the document's focus
+onto a row. A suggestion list is text with one `is-selected` class; the input names no active
+descendant.
+
+**What was built.**
+
+- **`a11y_tree` on the control socket** (`scoria_a11y_tree` over MCP), the table's 28th method:
+  the tree gpui last built for a window, nested, with the node the platform is told has the
+  focus and an outline as text; `raw` adds gpui's dump, which names each node's view and source
+  line in a debug build. `a11y::tree_report` shapes it and is tested on a canned dump. It needs
+  accessibility on (gpui builds nothing otherwise) and no bus client.
+- **The text field** (`text_input.rs`, through `Accessible::a11y_text_field`): a text input, or
+  a search box for the fields Obsidian makes `type="search"` (`TextInput::set_search`, set by
+  `tree::filter_input` and the Search pane), named by its placeholder, holding its text. Its
+  `div` has an id now, which is all the focus needed to land on it. The text is told a second
+  time as `TextRun` children with each character's byte length and the word starts, and the
+  selection is set on the raw node: without the runs AccessKit offers no text interface, and a
+  screen reader could read the name and nothing in the field. A client's `SetTextSelection`
+  moves the caret and the selection. `accesskit` is a direct dependency for this, pinned to the
+  version gpui resolves, since gpui re-exports the role and not the node.
+- **The trees.** `Accessible` gained `a11y_pane`, `a11y_tree`, `a11y_tree_item(level, expanded,
+  marked)` and `a11y_tree_row(name, set, keyboard)`, and `a11y::set_positions` counts a flat list
+  of rows into sets by their depths. `tree::row`, which Tags, All properties, Outline, the
+  linked Outline and Bookmarks all draw with, says the role, the level, `expanded` from its
+  fold, `selected` from its `active` and the flair as the description; each caller adds the
+  name, the set and whether the row is the keyboard's. Files and the search results draw their
+  own rows and say all of it themselves. In `workspace.rs` that is eleven lines: `.a11y_tree()`
+  on the three lists, a line counting the sets and a line naming the row in each loop, and one
+  `label.clone()`.
+- **Where the keyboard is.** A pane that holds the keyboard has a node (Files and Bookmarks
+  hold it on the whole pane, so the pane is a `group` around the tree; the `DockTree` panes
+  hold it on the list, which is the tree), and its ringed row claims the active descendant:
+  the pane keeps the focus, as in Obsidian, and the row is what the platform is told.
+- **The switcher's placeholder** ended in an ellipsis character; Obsidian's ends in three full
+  stops. Found by the test that holds the placeholders to the names in the probe.
+- **`tools/atspi-probe`**: `session.sh start` holds a virtual keyboard on the seat; `dump.py`
+  shows attributes and the Text interface, and has `--focused` and `--select`.
+
+**Checked through AT-SPI**, a debug build on a throwaway vault in the private session.
+
+- Before, with the palette open and text typed: the frame, the tool bar, four buttons; the
+  focus on nothing. After: `entry "Select a command..." [editable focusable focused
+  selectable-text single-line] text="bold thing" caret=10`. Shift+Left twice read `caret=8
+  selection=8..10`. `SetCaretOffset(2)` and `SetSelection(5, 10)` through AT-SPI moved them,
+  and the next typed character replaced the selection ("bold X"). Escape put the focus back on
+  the frame. The Search pane's field, a pane's filter and the switcher's field read the same
+  way, each by its placeholder.
+- Files: `panel > tree > tree item` rows named by the file, `posinset` counted within the
+  folder, `selectable selected` on the open file, and `focusable focused` on the ringed row
+  after each arrow key, a row inside an opened folder included. `click` on a row through
+  AT-SPI returned true.
+- Bookmarks: the same shape; Down, Down put the focus on the group. Outline and Tags: a `tree`
+  with `focusable`, the ringed row focused after a click in the pane's empty space and an arrow
+  key, Left folding a heading and the rows under it leaving the tree. Tags and All properties
+  carry the count as the description. The search results: file rows and match rows, the counts
+  as descriptions.
+- Orca 50.3 in the same session, speech off, its debug log kept: it follows the focus onto
+  each row and says its name, says "Select a command..." "entry." for the palette, and shows
+  the field's text in braille. [[Accessibility#How to check]] has the lines.
+
+Dumps in `tools/atspi-probe/results/`: `focus-before`, `focus-after`, `trees-before`,
+`trees-after`, `trees-after-bookmarks-tags`, `trees-after-search`, and `orca.log`.
+
+**Not checked, and not right yet.**
+
+- **The level, the expanded state and the set size do not reach AT-SPI.** They are in the tree
+  gpui builds (`a11y_tree` shows `level=2 expanded=false position_in_set=0 size_of_set=2`), and
+  `accesskit_atspi_common` 0.19.1 maps none of the three: it has no mapping for a level or for
+  expanded and collapsed at all, and reads a set's size from the container, which a flat list
+  of rows cannot answer for a nested set. The Windows adapter maps the first two. On Linux a
+  listener hears a row's name and not that it is a folder, open, or two levels down. Nothing
+  in Scoria can add it; it moves with the gpui pin.
+- **The search results' keyboard row is not told.** The field keeps the keyboard there.
+- macOS and Windows entirely. Whether AccessKit's level counts from one is not settled by its
+  source (the Windows adapter writes it raw into `aria-properties` and plus one into the UIA
+  level); Scoria hands it the ARIA count, from one.
+- A listening. The Orca pass is a log with the speech off.
+
+**Why the suggestion lists were not built.** gpui reports an active descendant only for a row
+*under* the focused element. A palette's rows are beside the field that has the focus, and so
+are the search results. AccessKit's own `active_descendant` on the field's node would do it,
+and its adapters follow it, but it wants the row's node id, and gpui keeps the id of a real
+element crate-private. The ways through (synthetic rows whose ids are known, or an accessor
+upstream) are in [[Accessibility#What is next, in order]], first.
+
+**Traps.**
+
+- **AccessKit counts a position in a set from zero**; its adapters add one. The first dump
+  read `posinset=2` for the first row.
+- **A headless seat has no keyboard, so nothing is ever focused.** sway's `seat0` had
+  capability 0, the window was never active, and AccessKit tells a client an unfocused window
+  has no focused object: the field had `focusable` and never `focused`. A virtual keyboard
+  fixes it, and `wtype -s <ms>` holds one while it waits. One wait is at most 71 minutes: wtype
+  sleeps in 32-bit microseconds, and `-s 86400000` wrapped to eight minutes and took the focus
+  with it mid-run. `session.sh` gives it a day of 66-minute waits.
+- **AT-SPI cannot set a field's text through AccessKit.** The adapter has no EditableText, so
+  a `SetValue` handler written first could not be reached and was taken out again; the caret
+  and the selection can be set, and are.
+- **`Atspi.Accessible.get_text` shadows `Atspi.Text.get_text`** in pygobject: call the
+  interface's methods on its class (`Atspi.Text.get_text(obj, 0, n)`).
+- **A click on an Outline row hands the keyboard to the editor**, as Obsidian's does; to walk
+  a `DockTree` pane with the arrows from a script, click its empty space.
+- **The Search pane keeps its last query** across a restart, so a second typed query is
+  appended to the first unless the field is cleared (Mod+A).
 
 ### Accessibility, the ribbon first, 2026-12-24
 

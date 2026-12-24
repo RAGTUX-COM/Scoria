@@ -990,6 +990,7 @@ impl Workspace {
             let rows = panes::outline_rows(&headings, &folds, &query, None);
             let mut list = div()
                 .id(("linked-outline", id as usize))
+                .a11y_tree()
                 .flex()
                 .flex_col()
                 .flex_1()
@@ -997,6 +998,7 @@ impl Workspace {
                 .px(px(12.))
                 .pt(px(4.))
                 .pb(px(32.));
+            let mut sets = crate::a11y::set_positions(rows.iter().map(|r| r.depth)).into_iter();
             for row in rows {
                 let offset = row.offset;
                 let fold = row.has_children.then(|| {
@@ -1041,6 +1043,7 @@ impl Workspace {
                         theme,
                         cx,
                     )
+                    .a11y_tree_row(row.text.clone(), sets.next().unwrap_or((1, 1)), false)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.linked_outline_open(id, offset, window, cx)
                     })),

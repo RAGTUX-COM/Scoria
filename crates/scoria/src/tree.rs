@@ -96,6 +96,13 @@ pub fn header() -> gpui::Div {
 /// 20 px before the text, and an indentation guide for every level.
 /// A `wrap` label wraps at 17 px per line; the others are cut with an
 /// ellipsis.
+///
+/// To assistive technology the row is a tree item: its level, whether it
+/// is open when it has a fold, selected when `active`, and its flair as its
+/// description. Its name, its place among its siblings and whether it is
+/// the keyboard's row are the caller's to add with
+/// [`Accessible::a11y_tree_row`], since only the caller has the text and
+/// the other rows.
 #[allow(clippy::too_many_arguments)]
 pub fn row<V: 'static>(
     id: (&'static str, usize),
@@ -110,6 +117,8 @@ pub fn row<V: 'static>(
     cx: &mut Context<V>,
 ) -> gpui::Stateful<gpui::Div> {
     let text_x = 24. + 17. * depth as f32;
+    let expanded = fold.as_ref().map(|(collapsed, _)| !collapsed);
+    let described = flair.clone();
     let gutter = match (fold, icon_name) {
         (Some((collapsed, on_fold)), _) => Some(
             div()
@@ -175,6 +184,8 @@ pub fn row<V: 'static>(
         .items_start()
         .rounded(px(8.))
         .cursor_pointer()
+        .a11y_tree_item(depth + 1, expanded, active)
+        .when_some(described, |d, flair| d.aria_description(flair))
         // A `tree-item-self`: the nav item's colours (probe of
         // 2026-11-02, `pane.tags.*`, `pane.outline.*`).
         .when(active, |d| d.bg(theme.tokens.nav_item_background_active))

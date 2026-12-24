@@ -59,10 +59,13 @@ EOF
     # keyboard focus, and AccessKit tells a client that an unfocused window
     # has no focused object: every `focused` state would be missing. wtype
     # asked to wait (it types nothing) holds a virtual keyboard on the seat
-    # for as long as it runs, which is until `stop`.
+    # for as long as it runs. One wait is at most 71 minutes (wtype sleeps
+    # in 32-bit microseconds, and a longer one wraps to a short one), so it
+    # is given a day of them.
     KBD=$(nix-build '<nixpkgs>' -A wtype --no-out-link)/bin/wtype
-    inside setsid nohup sh -c 'echo $$ > "$1/keyboard.pid"; exec "$2" -s 2000000000' sh "$DIR" "$KBD" \
-      > "$DIR/keyboard.log" 2>&1 &
+    # shellcheck disable=SC2046
+    inside setsid nohup sh -c 'echo $$ > "$1/keyboard.pid"; shift; exec "$@"' sh "$DIR" "$KBD" \
+      $(printf -- '-s 4000000 %.0s' $(seq 24)) > "$DIR/keyboard.log" 2>&1 &
     echo "session up in $DIR (display $(cat "$DIR/wayland.name"))"
     ;;
   on|off)

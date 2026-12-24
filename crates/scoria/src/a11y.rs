@@ -56,6 +56,77 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
         self.role(Role::Toolbar).aria_orientation(orientation)
     }
 
+    /// A tree: the element its rows are in. It has no name, as Obsidian's
+    /// trees have none (they are not trees there at all: a pane's rows are
+    /// unnamed `group`s or nothing, probe of 2026-12-24).
+    ///
+    /// For the keyboard's row to be told as the focus, the element that
+    /// holds the keyboard has to be the tree or something around it, with a
+    /// node: gpui reports a row that claims
+    /// [`a11y_tree_row`](Accessible::a11y_tree_row)'s `keyboard` only while
+    /// the focused node is above it.
+    fn a11y_tree(self) -> Self {
+        self.role(Role::Tree)
+    }
+
+    /// A pane that holds the keyboard for a tree inside it: Files and
+    /// Bookmarks keep it on the whole pane, header included, so the pane is
+    /// what has to have a node. Without a row of the keyboard's it is all a
+    /// screen reader has to stand on.
+    fn a11y_pane(self) -> Self {
+        self.role(Role::Group)
+    }
+
+    /// What a tree's row is, apart from its name: how deep (`level` counts
+    /// from 1), whether it is open (`None` for a row with nothing under
+    /// it), and whether it is the pane's marked row (Obsidian's `is-active`:
+    /// the open file in Files, the heading the caret is under in Outline),
+    /// which is told as selected. A row that is not marked says nothing
+    /// about selection, since the panes without a mark have no selection.
+    fn a11y_tree_item(self, level: usize, expanded: Option<bool>, marked: bool) -> Self {
+        let mut element = self.role(Role::TreeItem).aria_level(level);
+        if let Some(expanded) = expanded {
+            element = element.aria_expanded(expanded);
+        }
+        if marked {
+            element = element.aria_selected(true);
+        }
+        element
+    }
+
+    /// A tree row's name, its place among the rows under the same parent
+    /// (`set` is the position counted from 1 and the size, from
+    /// [`set_positions`]) and whether it is the keyboard's row (Obsidian's
+    /// `has-focus` ring) in a pane that has the keyboard. The name is the
+    /// row's text, which is all Obsidian gives a row. The keyboard's row is
+    /// the tree's active descendant: the pane keeps the focus, as it does
+    /// in Obsidian, and the row is what a screen reader is told it is on.
+    /// At most one row of a window may claim it in a frame.
+    ///
+    /// AccessKit counts a position from zero (its adapters add the one), so
+    /// that is what it is handed. Its adapters take the size of a set from
+    /// the row's container and not from the row, which a tree drawn as a
+    /// flat list of rows cannot answer for more than one set; the row says
+    /// its own set's size all the same, which is what the property means,
+    /// and until an adapter reads it a client is told the position alone
+    /// (`docs/scoria/Accessibility.md`, "What reaches AT-SPI").
+    fn a11y_tree_row(
+        self,
+        name: impl Into<SharedString>,
+        set: (usize, usize),
+        keyboard: bool,
+    ) -> Self {
+        let element = self
+            .aria_label(name)
+            .aria_position_in_set(set.0.saturating_sub(1))
+            .aria_size_of_set(set.1);
+        if keyboard {
+            element.aria_active_descendant()
+        } else {
+            element
+        }
+    }
+
     /// A one-line text field: its name, what it holds, and where the caret
     /// and the selection are in it. See [`TextField`].
     ///
@@ -151,6 +222,36 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
             *told.borrow_mut() = ids.into_iter().zip(runs).collect();
         })
     }
+}
+
+/// Each row's position among its siblings and how many they are, from the
+/// rows' depths in the order they are drawn: the rows under one parent are
+/// the ones at the same depth with nothing shallower between them. A tree
+/// drawn as a flat list has no other record of it, and a virtualized one
+/// draws only some of its rows, so a client cannot count them itself.
+pub fn set_positions(depths: impl IntoIterator<Item = usize>) -> Vec<(usize, usize)> {
+    fn close(sets: Vec<Vec<usize>>, out: &mut [(usize, usize)]) {
+        for set in sets {
+            for ix in &set {
+                out[*ix].1 = set.len();
+            }
+        }
+    }
+    let mut out: Vec<(usize, usize)> = Vec::new();
+    // The set still being walked at each depth.
+    let mut open: Vec<Vec<usize>> = Vec::new();
+    for (ix, depth) in depths.into_iter().enumerate() {
+        if open.len() > depth + 1 {
+            close(open.split_off(depth + 1), &mut out);
+        }
+        // A row more than one level under the row before it (an h3 right
+        // under an h1) opens the levels between them empty.
+        open.resize_with(depth + 1, Vec::new);
+        open[depth].push(ix);
+        out.push((open[depth].len(), 0));
+    }
+    close(open, &mut out);
+    out
 }
 
 /// What a text field tells assistive technology.
@@ -497,6 +598,70 @@ mod tests {
                 "a Search... field is not a search box"
             );
         }
+    }
+
+    /// What Scoria departs from, pinned so a later Obsidian that changes it
+    /// is noticed when the probe is re-run: none of its trees is a tree.
+    /// No pane has a `tree` or `treeitem` node, no row has a `role`, an
+    /// `aria-` attribute or a tab stop, and the rows that are draggable come
+    /// out as unnamed `group`s around their text.
+    #[test]
+    fn obsidians_trees_are_not_trees() {
+        let probe: Value = serde_json::from_str(AX).unwrap();
+        for step in ["s01-files", "s02-bookmarks", "s03-outline", "s04-tags"] {
+            let pane = &probe[step]["open"];
+            let roles = pane["roles"].as_object().unwrap();
+            for role in ["tree", "treeitem", "list", "listitem"] {
+                assert!(!roles.contains_key(role), "{step} has a {role}");
+            }
+            let rows = pane["rows"].as_array().unwrap();
+            assert!(!rows.is_empty(), "{step}");
+            for row in rows {
+                assert_eq!(row["tabIndex"], -1, "{step}: {row}");
+                for key in row["attrs"].as_object().unwrap().keys() {
+                    assert!(key != "role" && !key.starts_with("aria-"), "{step}: {key}");
+                }
+            }
+        }
+        let results = &probe["s05-search"]["results"];
+        assert!(!results["roles"].as_object().unwrap().contains_key("tree"));
+        // Nor is a suggestion list a list box: the palette, the switcher and
+        // the editor's popup mark their row with a class and nothing else.
+        for (step, state) in [
+            ("s07-palette", "down"),
+            ("s08-switcher", "down"),
+            ("s09-editor-suggest", "down"),
+        ] {
+            let chooser = &probe[step][state];
+            let roles = chooser["roles"].as_object().unwrap();
+            assert!(!roles.contains_key("listbox") && !roles.contains_key("option"));
+            for row in chooser["rows"].as_array().unwrap() {
+                for key in row["attrs"].as_object().unwrap().keys() {
+                    assert!(key != "role" && !key.starts_with("aria-"), "{step}: {key}");
+                }
+            }
+            for input in chooser["input"].as_array().into_iter().flatten() {
+                assert!(input["attrs"].get("aria-activedescendant").is_none());
+            }
+        }
+    }
+
+    #[test]
+    fn a_row_is_counted_among_the_rows_under_its_parent() {
+        // Rocks { Igneous { Scoria }, Basalt }, Alpha, Beta
+        assert_eq!(
+            set_positions([0, 1, 2, 1, 0, 0]),
+            [(1, 3), (1, 2), (1, 1), (2, 2), (2, 3), (3, 3)]
+        );
+        // Two folders' children are two sets, not one.
+        assert_eq!(
+            set_positions([0, 1, 1, 0, 1]),
+            [(1, 2), (1, 2), (2, 2), (2, 2), (1, 1)]
+        );
+        // An h3 straight under an h1, then an h2: each its own set.
+        assert_eq!(set_positions([0, 2, 1]), [(1, 1), (1, 1), (1, 1)]);
+        assert_eq!(set_positions([0, 0, 0]), [(1, 3), (2, 3), (3, 3)]);
+        assert!(set_positions([]).is_empty());
     }
 
     #[test]

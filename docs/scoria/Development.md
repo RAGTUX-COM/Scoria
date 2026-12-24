@@ -8309,6 +8309,14 @@ settings tab and Settings draws it. What the app reads, writes and draws is in
   0.8.2's host and its 29 host tests pass against today's `guest.wasm`, export and all. The
   guest's tab is behind a cargo feature, `settings`, on by default; without it the guest is one
   of `plugin` alone.
+- **Driven.** A debug build in a private headless sway over the control socket, on a scratch
+  vault. With the sample plugin built from tag `v0.8.2`'s source and world, installed under
+  another id and enabled alone: no notice at load, its three commands listed, *Count words* and
+  *Count words in the vault* run (`data.json` written), and `--settings` with its id opens
+  Community plugins, since it has no tab. With today's sample enabled: `--settings
+  example-plugin` opens its tab under the Community plugins heading with its seven rows. (The
+  two cannot be enabled together: both claim the `chart` fence, and the second is refused for
+  that, after it has loaded.)
 - **The host.** `Runtime::setting_tabs` and `setting_tab` call `display` under a command's
   twenty ticks, with a `Call` in the `Display` phase (reads answered, `data.save` and
   `vault.modify` refused), check the rows (`checked_settings`) and keep them on the plugin.

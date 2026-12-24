@@ -483,6 +483,34 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Link with tab | done 2026-11-22: **Link with tab...** and **Unlink tab** after Pin on every tab menu, the pick of the tab to link with (the target group washed in the accent, a press of any button links, the source or outside ends it), the link icon in the tab header, and linked tabs following each other's files both ways on the leaves' `group`, as Obsidian 1.15.1 does; Pin pins the whole link and a restored link settles on its last tab, see [[#Link with tab, 2026-11-22]] and [[Specification#Observed Link with tab, Obsidian 1.15.1]] |
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
 
+### Vim marks, 2026-12-24
+
+The manual listed marks among Vim's missing keys. They are there now, as
+[[Specification#Vim marks, from codemirror-vim's source]] records: `m`, `` ` `` and `'`
+as motions, the `` ` ``/`'`, `.`, `<` and `>` specials, `` ]` `` and its three siblings,
+the jump list with `Ctrl-O` and `Ctrl-I`, and `:delmarks`.
+
+- **The marks live in the buffer, not in `Vim`**: `scoria_text::marks::Marks` is a field of
+  `TextBuffer`, and every place the buffer's text changes (`edit`, `apply_edits`, `undo`,
+  `redo`, and through `apply_edits` `absorb_file`) maps them over the replacements it
+  applied, as the planted auto-pair closers are. Typing in insert mode, the editor's own
+  commands and a Bases write move them without Vim seeing the key, and `load` clears them,
+  so a note opened in the editor starts with none. No change to the app crate.
+- **The mapping is CodeMirror's `mapPos` with `assoc` -1 and `MapMode.TrackDel`**, which is
+  how codemirror-vim's adapter keeps a bookmark; the jump list is its 100-slot ring with
+  the same pointer, head and tail, deleted entries skipped the same way.
+- **`J`, `>` and `<` became one edit per line**, the joint or the indentation alone, instead
+  of one replacement of every line, which would have deleted every mark inside them.
+  CodeMirror edits per line for both. The case operators and `r` still replace their range
+  whole, as codemirror-vim does, so a mark inside one is gone.
+- **What is not there**: `:marks`, which prints a table to a dialog; `gv`, which reselects
+  codemirror-vim's last selection rather than `<` and `>`; and the `]<character>` symbol
+  motions beside `` ]` ``.
+
+Tested in `scoria-text`: the mapping, the names and the jump ring in `marks.rs`; every mark,
+motion, operator, the visual and special marks, edits from outside Vim and two buffers under
+one `Vim` in `vim.rs`.
+
 ### Window zoom with a popout open, 2026-12-12
 
 GitHub issue #73: Zoom in scaled the vault window and left an open popout at its old scale. A

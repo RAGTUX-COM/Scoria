@@ -8636,6 +8636,52 @@ which is the editor Obsidian's Live Preview and Source mode are. Built on
   every caret solid. It is an environment variable rather than a key in
   `app.json`, which has no such key.
 
+## Vim marks, from codemirror-vim's source
+
+Not probed in Obsidian: written from the source of codemirror-vim
+(`replit/codemirror-vim`, `packages/codemirror-vim-core/vim.js` and its CodeMirror 6
+adapter), the Vim mode Obsidian's editor runs. Built on 2026-12-24; see
+[[Development#Vim marks, 2026-12-24]]. Where it differs from Vim's own marks, Scoria
+follows codemirror-vim.
+
+- **`m{name}` sets a mark** at the cursor, in normal or visual mode (visual mode marks the
+  moving end). A name is any word character, `a`–`z`, `A`–`Z`, `0`–`9` and `_`, or `<` and
+  `>`; any other character sets nothing. Upper-case and digit marks are this note's like
+  the rest: codemirror-vim keeps every mark on the editor, not across files.
+- **`` `{name} `` goes to the mark, `'{name}` to the first non-blank of its line.** Both are
+  motions: `` ` `` is exclusive and `'` linewise, so `d'a` deletes whole lines and
+  ``y`a`` the text up to the mark. A mark at the start of a line keeps `` ` `` exclusive
+  rather than turning the range linewise, as Vim would. An unset or deleted mark goes
+  nowhere and cancels the operator. A count changes nothing.
+- **The special marks are `` ` `` and `'`, `.`, `<` and `>`.** `` `` `` and `''` go to the
+  jump list's previous entry, or to the start of the note when there is none, and are
+  jumps themselves, so a second one comes back. `` `. `` is where the last change ended
+  (the end of the text it wrote; an undo is a change), and the start of the note before
+  any change. `<` and `>` are the start and end of the visual selection, set by every key
+  that changes one, a mouse selection's included. codemirror-vim has no `[`, `]`, `^` or
+  `"` marks.
+- **`` ]` `` and `` [` `` go to the next and previous lower-case mark**, `]'` and `['` to
+  the first non-blank of the next and previous line holding one; with none they stay
+  (`]'` still goes to the line's first non-blank). They are motions, linewise for `'`, and
+  not jumps.
+- **The jump list** holds the 100 latest jumps: `gg`, `G`, `{`, `}`, `%`, `/`, `?`, `n`,
+  `N`, `*`, `#` and the mark motions, whether they move the cursor or serve an operator.
+  `*` and `#` jump from where the cursor was, not from their word's start; `:12` is no
+  jump. `Ctrl-O` and `Ctrl-I` walk back and forward along it outside visual mode, past
+  entries whose text was deleted. On Windows and Linux Ctrl+O and Ctrl+I are the quick
+  switcher's and italics' hotkeys, which take them first.
+- **Marks move with the text** as CodeMirror bookmarks do: text inserted at a mark goes
+  after it, a change that starts at a mark leaves it there, one that ends at it carries it
+  along, and one that spans it deletes it. So `dd` keeps a mark at the line's start (on
+  the next line now) and loses one further along. A deleted mark stays deleted, even when
+  an undo brings its text back, until it is set again. Every edit moves them, typing in
+  insert mode, the editor's commands, an undo and a write from another view included.
+- **`:delmarks`** (`:delm`) forgets the letters it is given, singly or as same-case ranges
+  (`:delm a c-f`), and stops at the first argument that is neither. `:marks` is not there:
+  it prints to a dialog Scoria's Vim has no place for.
+- **Marks belong to the note.** Another file opened in the same editor starts with none,
+  the jump list included.
+
 ## Observed editor context menu and view header actions, Obsidian 1.14.5 (installer build 1.13.7)
 
 Run on 2026-10-30 over CDP (`tools/obsidian-probe/editor-menus.mjs`, raw run in

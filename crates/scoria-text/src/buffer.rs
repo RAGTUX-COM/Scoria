@@ -9,6 +9,7 @@
 use crate::autopair;
 use crate::format;
 use crate::lists;
+use crate::marks::Marks;
 use crate::plan::{indent_plan, newline_plan, shifted};
 use crate::table;
 use scoria_markdown::HighlightColor;
@@ -199,6 +200,8 @@ pub struct TextBuffer {
     /// leaving a line forgets them, and a planted closer typed over or
     /// deleted drops out of the text and the list together.
     planted: Vec<usize>,
+    /// Vim's marks and jump list, moved by every edit below.
+    pub(crate) marks: Marks,
     history: History,
     dirty: bool,
     /// A fingerprint of the bytes last known to be on disk: what was
@@ -265,6 +268,7 @@ impl TextBuffer {
         self.goal = None;
         self.extra.clear();
         self.planted.clear();
+        self.marks = Marks::default();
         self.dirty = false;
         self.disk = fingerprint(raw);
         self.history = History::default();
@@ -714,6 +718,7 @@ impl TextBuffer {
         let old = self.text[range.clone()].to_string();
         self.text.replace_range(range.clone(), insert);
         self.rebuild_lines();
+        self.marks.map([(range.start, range.len(), insert.len())]);
         self.head = range.start + insert.len();
         self.anchor = self.head;
         self.marked = None;
@@ -972,6 +977,8 @@ impl TextBuffer {
             });
         }
         self.rebuild_lines();
+        self.marks
+            .map(recorded.iter().map(|e| (e.at, e.old.len(), e.new.len())));
         self.set_cursors(after);
         self.marked = None;
         self.dirty = true;
@@ -1017,6 +1024,9 @@ impl TextBuffer {
             self.text.replace_range(e.at..e.at + e.new.len(), &e.old);
         }
         self.rebuild_lines();
+        let steps = group.edits.iter().rev();
+        self.marks
+            .map(steps.map(|e| (e.at, e.new.len(), e.old.len())));
         self.set_cursors(group.before.clone());
         self.history.redo.push(group);
         self.finish_history_step();
@@ -1032,6 +1042,9 @@ impl TextBuffer {
             self.text.replace_range(e.at..e.at + e.old.len(), &e.new);
         }
         self.rebuild_lines();
+        let steps = group.edits.iter();
+        self.marks
+            .map(steps.map(|e| (e.at, e.old.len(), e.new.len())));
         self.set_cursors(group.after.clone());
         self.history.undo.push(group);
         self.finish_history_step();

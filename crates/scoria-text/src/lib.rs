@@ -22,6 +22,7 @@ pub mod find;
 pub mod format;
 pub mod gutter;
 pub mod lists;
+pub mod marks;
 mod plan;
 pub mod table;
 pub mod vim;

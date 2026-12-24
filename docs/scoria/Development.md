@@ -523,7 +523,7 @@ descendant.
   linked Outline and Bookmarks all draw with, says the role, the level, `expanded` from its
   fold, `selected` from its `active` and the flair as the description; each caller adds the
   name, the set and whether the row is the keyboard's. Files and the search results draw their
-  own rows and say all of it themselves. In `workspace.rs` that is eleven lines: `.a11y_tree()`
+  own rows and say all of it themselves. In `workspace.rs` that is additions only, 22 lines as rustfmt lays them out: `.a11y_tree()`
   on the three lists, a line counting the sets and a line naming the row in each loop, and one
   `label.clone()`.
 - **Where the keyboard is.** A pane that holds the keyboard has a node (Files and Bookmarks

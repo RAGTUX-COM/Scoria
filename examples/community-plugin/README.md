@@ -15,6 +15,9 @@ What it does:
   `data.json` (`pluginData`), to say how the total moved.
 - A ` ```chart ` fence of `label: value` lines is drawn in reading view as a table of bars;
   a line that is not one shows the block's source with the message.
+- It keeps a count of the vault's notes in `data.json` beside the word total, and posts a
+  notice when the number moves: its manifest lists the events `create`, `delete`, `rename`
+  and `resolved`, and its `events.handle` counts again when one arrives.
 
 ## Build it
 
@@ -40,6 +43,31 @@ plugin's folder, and implement the world's exports. Ask in the manifest's `scori
 for the access the plugin needs: `readActiveNote`, `writeActiveNote`, `readVault`,
 `writeVault`, `pluginData`. A key the host does not know stops the plugin loading.
 
+## Events
+
+A plugin that wants to hear of changes is a guest of the world `plugin-events` rather than
+`plugin` (the `world:` in `wit_bindgen::generate!`), implements `events::Guest::handle`, and
+lists the events it wants in the manifest: `"events": ["create", "modify", "delete", "rename",
+"changed", "deleted", "resolve", "resolved"]`, Obsidian's names for `vault.on` and
+`metadataCache.on`. A plugin with no list is a guest of `plugin` and is never called for one.
+
+- They need `readVault`. With `readActiveNote` alone the handler hears only of the note that
+  is active when the events are delivered.
+- `handle` gets a batch: what happened since the last call, oldest first, each event once
+  however often it happened, at most 1,024 at a time. Treat an event as "look again", and read
+  what is true now from `vault` and `metadata`, which already hold every change named.
+  `rename` is a file Scoria moved; one moved by another program is a `delete` and a `create`.
+- `resolved` also arrives once when the plugin loads: the place to catch up with what changed
+  while Scoria was closed.
+- The handler may do what a command may, and its changes are made when it returns. It runs
+  beside the window, not in it, so an edit to an open note is dropped (and reported) if the
+  note was typed into while the handler ran.
+- The handler is not told of its own writes: a `modify` for a file that still holds what the
+  handler last left there is kept from it, and so is the `resolved` after it. A command's
+  write is told like anybody's.
+- A batch has a command's time limit. A handler that traps or runs past it loses the batch
+  and the plugin is started again; three in a row and it hears no more until it is reloaded.
+
 Scoria keeps its enabled ids in the configuration folder's `scoria-community-plugins.json`. It
 does not run Obsidian's JS plugins or take Obsidian's enabled list as leave to run a component.
 The list is part of the vault and can sync, so enable only components you trust. After
@@ -48,7 +76,8 @@ replacing a component, disable and re-enable the plugin or reopen the vault.
 Command ids follow Obsidian's `<plugin-id>:<command-id>` (`example-plugin:count-words`).
 Built-in command ids and namespaces are reserved, and so are the fence languages `mermaid`,
 `query` and `base`; a plugin claiming one is not loaded. There is no network, WASI, settings
-tab or background work. A component has memory, size and time limits: a ticker advances the
-engine's epoch every 5 ms, a check has two ticks and a command or a code block twenty. A call
+tab or timer; the only work a plugin does unasked is its event handler's. A component has memory, size and time limits: a ticker advances the
+engine's epoch every 5 ms, a check has two ticks and a command, a code block or a batch of
+events twenty. A call
 that runs past its limit, or traps, is reported and the plugin is started again, so whatever it
 held in memory is gone. A command that fails changes nothing.

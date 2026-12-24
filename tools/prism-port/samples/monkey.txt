@@ -1,0 +1,19 @@
+' a comment
+#rem
+a block comment
+#end
+Strict
+Import mojo
+Class Game Extends App
+    Field x:Float = 1.5
+    Field count% = $FF
+    Method OnCreate:Int()
+        SetUpdateRate 60
+        Return 0
+    End
+    Method OnRender:Int()
+        Cls 0, 0, 0
+        DrawText "Hello " + count, 10, 10
+        Return 0
+    End
+End

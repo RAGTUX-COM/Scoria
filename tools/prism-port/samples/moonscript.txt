@@ -1,0 +1,10 @@
+-- a comment
+class Thing
+  new: (@name) =>
+  greet: => print "Hello #{@name}!"
+square = (x) -> x * x
+for i = 1, 10
+  if i % 2 == 0 and i != 4
+    print square i
+t = { a: 1, "b", nil, true }
+import insert from table

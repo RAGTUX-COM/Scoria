@@ -1,0 +1,5105 @@
+{
+ "sharedPluginFolder": {
+  "only": {
+   "fixtures": {
+    "startedAt": "2026-12-23T21:00:06.413Z",
+    "fixture": "only",
+    "trust": false,
+    "steps": {},
+    "vault": {
+     "app.json": {
+      "sha": "44136fa355b3678a",
+      "size": 2,
+      "mtimeMs": 1798059606412
+     },
+     "plugins/": "dir",
+     "plugins/scoria-only/": "dir",
+     "plugins/scoria-only/data.json": {
+      "sha": "4c2d401c9cf74898",
+      "size": 32,
+      "mtimeMs": 1798059606413
+     },
+     "plugins/scoria-only/manifest.json": {
+      "sha": "ff6530662d2cd131",
+      "size": 280,
+      "mtimeMs": 1798059606413
+     },
+     "plugins/scoria-only/scoria.wasm": {
+      "sha": "299d869d3962b601",
+      "size": 56886,
+      "mtimeMs": 1798059606413
+     },
+     "scoria-community-plugins.json": {
+      "sha": "34b6e40101436a58",
+      "size": 36,
+      "mtimeMs": 1798059606413
+     }
+    },
+    "udd": {
+     "obsidian.json": {
+      "sha": "60c696aeddcc9573",
+      "size": 158
+     }
+    }
+   },
+   "run": {
+    "startedAt": "2026-12-23T21:00:07.596Z",
+    "fixture": "only",
+    "trust": false,
+    "steps": {
+     "s00-first-launch": {
+      "files": {
+       "app.json": {
+        "sha": "44136fa355b3678a",
+        "size": 2,
+        "mtimeMs": 1798059606412
+       },
+       "plugins/": "dir",
+       "plugins/scoria-only/": "dir",
+       "plugins/scoria-only/data.json": {
+        "sha": "4c2d401c9cf74898",
+        "size": 32,
+        "mtimeMs": 1798059606413
+       },
+       "plugins/scoria-only/manifest.json": {
+        "sha": "ff6530662d2cd131",
+        "size": 280,
+        "mtimeMs": 1798059606413
+       },
+       "plugins/scoria-only/scoria.wasm": {
+        "sha": "299d869d3962b601",
+        "size": 56886,
+        "mtimeMs": 1798059606413
+       },
+       "scoria-community-plugins.json": {
+        "sha": "34b6e40101436a58",
+        "size": 36,
+        "mtimeMs": 1798059606413
+       }
+      },
+      "sinceFixtures": {
+       "added": [],
+       "removed": [],
+       "changed": [],
+       "touched": []
+      },
+      "configs": {
+       ".obsidian/community-plugins.json": null,
+       ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+       ".obsidian/app.json": "{}",
+       ".obsidian/core-plugins.json": null
+      },
+      "localStorage": {},
+      "plugins": {
+       "isEnabled": false,
+       "manifests": {
+        "scoria-only": {
+         "dir": ".obsidian/plugins/scoria-only",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        }
+       },
+       "enabledPlugins": [],
+       "loaded": [],
+       "dualLoaded": 0,
+       "commands": []
+      },
+      "obsidianJson": "{\"vaults\":{\"48e3b3905d4cd5b5\":{\"path\":\"/tmp/claude-1000/s/131231058893/scratchpad/vault-only\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true}",
+      "uddJson": {
+       "obsidian.json": {
+        "sha": "23f7d3cb97d24d6d",
+        "size": 149
+       }
+      },
+      "heard": {
+       "notices": [],
+       "errors": [],
+       "warns": []
+      },
+      "trustModal": {
+       "cls": "modal mod-lg mod-trust-folder",
+       "text": "Do you trust the author of this vault?You're opening this vault for the first time, and it comes with some plugins.If you obtained this vault from someone else, please note that plugins of unknown origin might pose security risks.If you do not fully trust the author of this vault, we recommend staying in Restricted Mode, so the plugins in this vault do not run.Browse vault in Restricted ModeTrust author and enable plugins",
+       "buttons": [
+        "Browse vault in Restricted Mode",
+        "Trust author and enable plugins"
+       ]
+      }
+     },
+     "s01-answer-modal": {
+      "trustModal": {
+       "cls": "modal mod-lg mod-trust-folder",
+       "text": "Do you trust the author of this vault?You're opening this vault for the first time, and it comes with some plugins.If you obtained this vault from someone else, please note that plugins of unknown origin might pose security risks.If you do not fully trust the author of this vault, we recommend staying in Restricted Mode, so the plugins in this vault do not run.Browse vault in Restricted ModeTrust author and enable plugins",
+       "buttons": [
+        "Browse vault in Restricted Mode",
+        "Trust author and enable plugins"
+       ]
+      },
+      "clicked": "Browse vault in Restricted Mode",
+      "effects": {
+       "vault": {
+        "added": [
+         "appearance.json",
+         "core-plugins.json",
+         "workspace.json"
+        ],
+        "removed": [],
+        "changed": [],
+        "touched": [
+         "app.json"
+        ]
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {},
+       "heard": {
+        "notices": [],
+        "errors": [],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": null,
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      },
+      "plugins": {
+       "isEnabled": false,
+       "manifests": {
+        "scoria-only": {
+         "dir": ".obsidian/plugins/scoria-only",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        }
+       },
+       "enabledPlugins": [],
+       "loaded": [],
+       "dualLoaded": 0,
+       "commands": []
+      },
+      "modalAfter": null,
+      "tab": {
+       "activeTab": "community-plugins",
+       "inMainDocument": false,
+       "headings": [],
+       "rows": [
+        {
+         "pluginId": null,
+         "name": "Community plugins, like any other software you install, could potentially cause data integrity and security issues. Plugin security is important to us. Here's what we do:",
+         "desc": "Code reviewPlugins in the official community directory are automatically reviewed after every update.Open sourceMost plugins are open source on GitHub, so you can inspect the code yourself.Peer auditWe have a large community of developers who watch out for each other.Report mechanismWe follow up and remove faulty plugins upon user report.",
+         "cls": "setting-item community-plugins-intro",
+         "buttons": [],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Allow community plugins",
+         "desc": "Plugins can execute arbitrary code on your device. We recommend backing up your data before enabling them.",
+         "cls": "setting-item",
+         "buttons": [
+          "Exit Restricted mode"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Learn more about plugin security",
+         "desc": "",
+         "cls": "setting-item community-plugins-learn-more-row",
+         "buttons": [],
+         "extra": [],
+         "toggle": null
+        }
+       ],
+       "modals": [
+        "Community pluginsOptionsGeneralAppearanceInterfaceEditorFiles and linksHotkeysKeychainCore pluginsCommunity pluginsCore pluginsBacklinksCanvasCommand paletteDaily notesFile recoveryNote composerPage previewQuick switcherSyncTemplatesCommunity pluginsCommunity plugins, like any other software you install, could potentially cause data integrity and security issues. Plugin security is important to us. Here's what we do:Code reviewPlugins in the official community directory are automatically reviewed after every update.Open sourceMost plugins are open source on GitHub, so you can inspect the code "
+       ]
+      },
+      "tabEffects": {
+       "vault": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {},
+       "heard": {
+        "notices": [],
+        "errors": [],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": null,
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      }
+     },
+     "s09-quit": {
+      "before": {
+       "configs": {
+        ".obsidian/community-plugins.json": null,
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       },
+       "files": {
+        "app.json": {
+         "sha": "44136fa355b3678a",
+         "size": 2,
+         "mtimeMs": 1798059608117
+        },
+        "appearance.json": {
+         "sha": "cdddd1dc7bd972e6",
+         "size": 24,
+         "mtimeMs": 1798059608118
+        },
+        "core-plugins.json": {
+         "sha": "79985eff638a8a3f",
+         "size": 666,
+         "mtimeMs": 1798059607686
+        },
+        "plugins/": "dir",
+        "plugins/scoria-only/": "dir",
+        "plugins/scoria-only/data.json": {
+         "sha": "4c2d401c9cf74898",
+         "size": 32,
+         "mtimeMs": 1798059606413
+        },
+        "plugins/scoria-only/manifest.json": {
+         "sha": "ff6530662d2cd131",
+         "size": 280,
+         "mtimeMs": 1798059606413
+        },
+        "plugins/scoria-only/scoria.wasm": {
+         "sha": "299d869d3962b601",
+         "size": 56886,
+         "mtimeMs": 1798059606413
+        },
+        "scoria-community-plugins.json": {
+         "sha": "34b6e40101436a58",
+         "size": 36,
+         "mtimeMs": 1798059606413
+        },
+        "workspace.json": {
+         "sha": "4e88b1e94fbfd500",
+         "size": 4843,
+         "mtimeMs": 1798059608310
+        }
+       }
+      },
+      "sinceBefore": {
+       "added": [],
+       "removed": [],
+       "changed": [],
+       "touched": []
+      },
+      "configs": {
+       ".obsidian/community-plugins.json": null,
+       ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+       ".obsidian/app.json": "{}",
+       ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+      }
+     }
+    },
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "vaultPath": "/tmp/claude-1000/s/131231058893/scratchpad/vault-only",
+    "appId": "48e3b3905d4cd5b5",
+    "obsidianVersion": "1.15.1"
+   },
+   "after-restart": {
+    "startedAt": "2026-12-23T21:00:21.834Z",
+    "fixture": "only",
+    "trust": false,
+    "steps": {
+     "r00-relaunched": {
+      "files": {
+       "app.json": {
+        "sha": "44136fa355b3678a",
+        "size": 2,
+        "mtimeMs": 1798059608117
+       },
+       "appearance.json": {
+        "sha": "cdddd1dc7bd972e6",
+        "size": 24,
+        "mtimeMs": 1798059608118
+       },
+       "core-plugins.json": {
+        "sha": "79985eff638a8a3f",
+        "size": 666,
+        "mtimeMs": 1798059607686
+       },
+       "plugins/": "dir",
+       "plugins/scoria-only/": "dir",
+       "plugins/scoria-only/data.json": {
+        "sha": "4c2d401c9cf74898",
+        "size": 32,
+        "mtimeMs": 1798059606413
+       },
+       "plugins/scoria-only/manifest.json": {
+        "sha": "ff6530662d2cd131",
+        "size": 280,
+        "mtimeMs": 1798059606413
+       },
+       "plugins/scoria-only/scoria.wasm": {
+        "sha": "299d869d3962b601",
+        "size": 56886,
+        "mtimeMs": 1798059606413
+       },
+       "scoria-community-plugins.json": {
+        "sha": "34b6e40101436a58",
+        "size": 36,
+        "mtimeMs": 1798059606413
+       },
+       "workspace.json": {
+        "sha": "4e88b1e94fbfd500",
+        "size": 4843,
+        "mtimeMs": 1798059608310
+       }
+      },
+      "sinceFixtures": {
+       "added": [
+        "appearance.json",
+        "core-plugins.json",
+        "workspace.json"
+       ],
+       "removed": [],
+       "changed": [],
+       "touched": [
+        "app.json"
+       ]
+      },
+      "configs": {
+       ".obsidian/community-plugins.json": null,
+       ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+       ".obsidian/app.json": "{}",
+       ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+      },
+      "localStorage": {},
+      "plugins": {
+       "isEnabled": false,
+       "manifests": {
+        "scoria-only": {
+         "dir": ".obsidian/plugins/scoria-only",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        }
+       },
+       "enabledPlugins": [],
+       "loaded": [],
+       "dualLoaded": 0,
+       "commands": []
+      },
+      "obsidianJson": "{\"vaults\":{\"48e3b3905d4cd5b5\":{\"path\":\"/tmp/claude-1000/s/131231058893/scratchpad/vault-only\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true}",
+      "uddJson": {
+       "48e3b3905d4cd5b5.json": {
+        "sha": "5f9b4a8151bbbf35",
+        "size": 437
+       },
+       "obsidian.json": {
+        "sha": "23f7d3cb97d24d6d",
+        "size": 149
+       }
+      },
+      "heard": {
+       "notices": [],
+       "errors": [],
+       "warns": []
+      },
+      "trustModal": {
+       "cls": "modal mod-lg mod-trust-folder",
+       "text": "Do you trust the author of this vault?You're opening this vault for the first time, and it comes with some plugins.If you obtained this vault from someone else, please note that plugins of unknown origin might pose security risks.If you do not fully trust the author of this vault, we recommend staying in Restricted Mode, so the plugins in this vault do not run.Browse vault in Restricted ModeTrust author and enable plugins",
+       "buttons": [
+        "Browse vault in Restricted Mode",
+        "Trust author and enable plugins"
+       ]
+      },
+      "sinceQuit": {
+       "added": [],
+       "removed": [],
+       "changed": [],
+       "touched": []
+      }
+     }
+    },
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "vaultPath": "/tmp/claude-1000/s/131231058893/scratchpad/vault-only",
+    "appId": "48e3b3905d4cd5b5",
+    "obsidianVersion": "1.15.1"
+   }
+  },
+  "bare": {
+   "fixtures": {
+    "startedAt": "2026-12-23T21:00:26.704Z",
+    "fixture": "bare",
+    "trust": false,
+    "steps": {},
+    "vault": {
+     "app.json": {
+      "sha": "44136fa355b3678a",
+      "size": 2,
+      "mtimeMs": 1798059626705
+     },
+     "plugins/": "dir",
+     "plugins/scoria-bare/": "dir",
+     "plugins/scoria-bare/scoria.wasm": {
+      "sha": "299d869d3962b601",
+      "size": 56886,
+      "mtimeMs": 1798059626705
+     },
+     "scoria-community-plugins.json": {
+      "sha": "34b6e40101436a58",
+      "size": 36,
+      "mtimeMs": 1798059626705
+     }
+    },
+    "udd": {
+     "obsidian.json": {
+      "sha": "0d0aeec453f66303",
+      "size": 158
+     }
+    }
+   },
+   "run": {
+    "startedAt": "2026-12-23T21:00:27.945Z",
+    "fixture": "bare",
+    "trust": false,
+    "steps": {
+     "s00-first-launch": {
+      "files": {
+       "app.json": {
+        "sha": "44136fa355b3678a",
+        "size": 2,
+        "mtimeMs": 1798059626705
+       },
+       "core-plugins.json": {
+        "sha": "79985eff638a8a3f",
+        "size": 666,
+        "mtimeMs": 1798059627930
+       },
+       "plugins/": "dir",
+       "plugins/scoria-bare/": "dir",
+       "plugins/scoria-bare/scoria.wasm": {
+        "sha": "299d869d3962b601",
+        "size": 56886,
+        "mtimeMs": 1798059626705
+       },
+       "scoria-community-plugins.json": {
+        "sha": "34b6e40101436a58",
+        "size": 36,
+        "mtimeMs": 1798059626705
+       }
+      },
+      "sinceFixtures": {
+       "added": [
+        "core-plugins.json"
+       ],
+       "removed": [],
+       "changed": [],
+       "touched": []
+      },
+      "configs": {
+       ".obsidian/community-plugins.json": null,
+       ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+       ".obsidian/app.json": "{}",
+       ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+      },
+      "localStorage": {},
+      "plugins": {
+       "isEnabled": false,
+       "manifests": {},
+       "enabledPlugins": [],
+       "loaded": [],
+       "dualLoaded": 0,
+       "commands": []
+      },
+      "obsidianJson": "{\"vaults\":{\"225215515d499fc7\":{\"path\":\"/tmp/claude-1000/s/131231058893/scratchpad/vault-bare\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true}",
+      "uddJson": {
+       "obsidian.json": {
+        "sha": "8280edf4cb364a64",
+        "size": 149
+       }
+      },
+      "heard": {
+       "notices": [],
+       "errors": [],
+       "warns": []
+      },
+      "trustModal": null
+     },
+     "s01-answer-modal": {
+      "trustModal": null,
+      "effects": {
+       "vault": {
+        "added": [
+         "appearance.json",
+         "workspace.json"
+        ],
+        "removed": [],
+        "changed": [],
+        "touched": [
+         "app.json"
+        ]
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {},
+       "heard": {
+        "notices": [],
+        "errors": [],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": null,
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      },
+      "plugins": {
+       "isEnabled": false,
+       "manifests": {},
+       "enabledPlugins": [],
+       "loaded": [],
+       "dualLoaded": 0,
+       "commands": []
+      },
+      "modalAfter": null,
+      "tab": {
+       "activeTab": "community-plugins",
+       "inMainDocument": false,
+       "headings": [],
+       "rows": [
+        {
+         "pluginId": null,
+         "name": "Community plugins, like any other software you install, could potentially cause data integrity and security issues. Plugin security is important to us. Here's what we do:",
+         "desc": "Code reviewPlugins in the official community directory are automatically reviewed after every update.Open sourceMost plugins are open source on GitHub, so you can inspect the code yourself.Peer auditWe have a large community of developers who watch out for each other.Report mechanismWe follow up and remove faulty plugins upon user report.",
+         "cls": "setting-item community-plugins-intro",
+         "buttons": [],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Allow community plugins",
+         "desc": "Plugins can execute arbitrary code on your device. We recommend backing up your data before enabling them.",
+         "cls": "setting-item",
+         "buttons": [
+          "Exit Restricted mode"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Learn more about plugin security",
+         "desc": "",
+         "cls": "setting-item community-plugins-learn-more-row",
+         "buttons": [],
+         "extra": [],
+         "toggle": null
+        }
+       ],
+       "modals": [
+        "Community pluginsOptionsGeneralAppearanceInterfaceEditorFiles and linksHotkeysKeychainCore pluginsCommunity pluginsCore pluginsBacklinksCanvasCommand paletteDaily notesFile recoveryNote composerPage previewQuick switcherSyncTemplatesCommunity pluginsCommunity plugins, like any other software you install, could potentially cause data integrity and security issues. Plugin security is important to us. Here's what we do:Code reviewPlugins in the official community directory are automatically reviewed after every update.Open sourceMost plugins are open source on GitHub, so you can inspect the code "
+       ]
+      },
+      "tabEffects": {
+       "vault": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {},
+       "heard": {
+        "notices": [],
+        "errors": [],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": null,
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      }
+     }
+    },
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "vaultPath": "/tmp/claude-1000/s/131231058893/scratchpad/vault-bare",
+    "appId": "225215515d499fc7",
+    "obsidianVersion": "1.15.1"
+   }
+  },
+  "empty": {
+   "fixtures": {
+    "startedAt": "2026-12-23T21:00:43.821Z",
+    "fixture": "empty",
+    "trust": false,
+    "steps": {},
+    "vault": {
+     "app.json": {
+      "sha": "44136fa355b3678a",
+      "size": 2,
+      "mtimeMs": 1798059643821
+     },
+     "plugins/": "dir"
+    },
+    "udd": {
+     "obsidian.json": {
+      "sha": "e7738a178c7904ca",
+      "size": 159
+     }
+    }
+   },
+   "run": {
+    "startedAt": "2026-12-23T21:00:45.012Z",
+    "fixture": "empty",
+    "trust": false,
+    "steps": {
+     "s00-first-launch": {
+      "files": {
+       "app.json": {
+        "sha": "44136fa355b3678a",
+        "size": 2,
+        "mtimeMs": 1798059643821
+       },
+       "plugins/": "dir"
+      },
+      "sinceFixtures": {
+       "added": [],
+       "removed": [],
+       "changed": [],
+       "touched": []
+      },
+      "configs": {
+       ".obsidian/community-plugins.json": null,
+       ".obsidian/scoria-community-plugins.json": null,
+       ".obsidian/app.json": "{}",
+       ".obsidian/core-plugins.json": null
+      },
+      "localStorage": {},
+      "plugins": {
+       "isEnabled": false,
+       "manifests": {},
+       "enabledPlugins": [],
+       "loaded": [],
+       "dualLoaded": 0,
+       "commands": []
+      },
+      "obsidianJson": "{\"vaults\":{\"5f28fecdb3c45780\":{\"path\":\"/tmp/claude-1000/s/131231058893/scratchpad/vault-empty\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true}",
+      "uddJson": {
+       "obsidian.json": {
+        "sha": "1b74590df6fad357",
+        "size": 150
+       }
+      },
+      "heard": {
+       "notices": [],
+       "errors": [],
+       "warns": []
+      },
+      "trustModal": null
+     },
+     "s01-answer-modal": {
+      "trustModal": null,
+      "effects": {
+       "vault": {
+        "added": [
+         "appearance.json",
+         "core-plugins.json",
+         "workspace.json"
+        ],
+        "removed": [],
+        "changed": [],
+        "touched": [
+         "app.json"
+        ]
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {},
+       "heard": {
+        "notices": [],
+        "errors": [],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": null,
+        ".obsidian/scoria-community-plugins.json": null,
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      },
+      "plugins": {
+       "isEnabled": false,
+       "manifests": {},
+       "enabledPlugins": [],
+       "loaded": [],
+       "dualLoaded": 0,
+       "commands": []
+      },
+      "modalAfter": null,
+      "tab": {
+       "activeTab": "community-plugins",
+       "inMainDocument": false,
+       "headings": [],
+       "rows": [
+        {
+         "pluginId": null,
+         "name": "Community plugins, like any other software you install, could potentially cause data integrity and security issues. Plugin security is important to us. Here's what we do:",
+         "desc": "Code reviewPlugins in the official community directory are automatically reviewed after every update.Open sourceMost plugins are open source on GitHub, so you can inspect the code yourself.Peer auditWe have a large community of developers who watch out for each other.Report mechanismWe follow up and remove faulty plugins upon user report.",
+         "cls": "setting-item community-plugins-intro",
+         "buttons": [],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Allow community plugins",
+         "desc": "Plugins can execute arbitrary code on your device. We recommend backing up your data before enabling them.",
+         "cls": "setting-item",
+         "buttons": [
+          "Exit Restricted mode"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Learn more about plugin security",
+         "desc": "",
+         "cls": "setting-item community-plugins-learn-more-row",
+         "buttons": [],
+         "extra": [],
+         "toggle": null
+        }
+       ],
+       "modals": [
+        "Community pluginsOptionsGeneralAppearanceInterfaceEditorFiles and linksHotkeysKeychainCore pluginsCommunity pluginsCore pluginsBacklinksCanvasCommand paletteDaily notesFile recoveryNote composerPage previewQuick switcherSyncTemplatesCommunity pluginsCommunity plugins, like any other software you install, could potentially cause data integrity and security issues. Plugin security is important to us. Here's what we do:Code reviewPlugins in the official community directory are automatically reviewed after every update.Open sourceMost plugins are open source on GitHub, so you can inspect the code "
+       ]
+      },
+      "tabEffects": {
+       "vault": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {},
+       "heard": {
+        "notices": [],
+        "errors": [],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": null,
+        ".obsidian/scoria-community-plugins.json": null,
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      }
+     }
+    },
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "vaultPath": "/tmp/claude-1000/s/131231058893/scratchpad/vault-empty",
+    "appId": "5f28fecdb3c45780",
+    "obsidianVersion": "1.15.1"
+   }
+  },
+  "none": {
+   "fixtures": {
+    "startedAt": "2026-12-23T21:01:00.936Z",
+    "fixture": "none",
+    "trust": false,
+    "steps": {},
+    "vault": {
+     "app.json": {
+      "sha": "44136fa355b3678a",
+      "size": 2,
+      "mtimeMs": 1798059660936
+     }
+    },
+    "udd": {
+     "obsidian.json": {
+      "sha": "7fca2f90cc25043d",
+      "size": 158
+     }
+    }
+   },
+   "run": {
+    "startedAt": "2026-12-23T21:01:02.145Z",
+    "fixture": "none",
+    "trust": false,
+    "steps": {
+     "s00-first-launch": {
+      "files": {
+       "app.json": {
+        "sha": "44136fa355b3678a",
+        "size": 2,
+        "mtimeMs": 1798059660936
+       }
+      },
+      "sinceFixtures": {
+       "added": [],
+       "removed": [],
+       "changed": [],
+       "touched": []
+      },
+      "configs": {
+       ".obsidian/community-plugins.json": null,
+       ".obsidian/scoria-community-plugins.json": null,
+       ".obsidian/app.json": "{}",
+       ".obsidian/core-plugins.json": null
+      },
+      "localStorage": {},
+      "plugins": {
+       "isEnabled": false,
+       "manifests": {},
+       "enabledPlugins": [],
+       "loaded": [],
+       "dualLoaded": 0,
+       "commands": []
+      },
+      "obsidianJson": "{\"vaults\":{\"f74a98688bb9eb36\":{\"path\":\"/tmp/claude-1000/s/131231058893/scratchpad/vault-none\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true}",
+      "uddJson": {
+       "obsidian.json": {
+        "sha": "86c6448262406470",
+        "size": 149
+       }
+      },
+      "heard": {
+       "notices": [],
+       "errors": [],
+       "warns": []
+      },
+      "trustModal": null
+     },
+     "s01-answer-modal": {
+      "trustModal": null,
+      "effects": {
+       "vault": {
+        "added": [
+         "appearance.json",
+         "core-plugins.json",
+         "workspace.json"
+        ],
+        "removed": [],
+        "changed": [],
+        "touched": [
+         "app.json"
+        ]
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {},
+       "heard": {
+        "notices": [],
+        "errors": [],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": null,
+        ".obsidian/scoria-community-plugins.json": null,
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      },
+      "plugins": {
+       "isEnabled": false,
+       "manifests": {},
+       "enabledPlugins": [],
+       "loaded": [],
+       "dualLoaded": 0,
+       "commands": []
+      },
+      "modalAfter": null,
+      "tab": {
+       "activeTab": "community-plugins",
+       "inMainDocument": false,
+       "headings": [],
+       "rows": [
+        {
+         "pluginId": null,
+         "name": "Community plugins, like any other software you install, could potentially cause data integrity and security issues. Plugin security is important to us. Here's what we do:",
+         "desc": "Code reviewPlugins in the official community directory are automatically reviewed after every update.Open sourceMost plugins are open source on GitHub, so you can inspect the code yourself.Peer auditWe have a large community of developers who watch out for each other.Report mechanismWe follow up and remove faulty plugins upon user report.",
+         "cls": "setting-item community-plugins-intro",
+         "buttons": [],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Allow community plugins",
+         "desc": "Plugins can execute arbitrary code on your device. We recommend backing up your data before enabling them.",
+         "cls": "setting-item",
+         "buttons": [
+          "Exit Restricted mode"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Learn more about plugin security",
+         "desc": "",
+         "cls": "setting-item community-plugins-learn-more-row",
+         "buttons": [],
+         "extra": [],
+         "toggle": null
+        }
+       ],
+       "modals": [
+        "Community pluginsOptionsGeneralAppearanceInterfaceEditorFiles and linksHotkeysKeychainCore pluginsCommunity pluginsCore pluginsBacklinksCanvasCommand paletteDaily notesFile recoveryNote composerPage previewQuick switcherSyncTemplatesCommunity pluginsCommunity plugins, like any other software you install, could potentially cause data integrity and security issues. Plugin security is important to us. Here's what we do:Code reviewPlugins in the official community directory are automatically reviewed after every update.Open sourceMost plugins are open source on GitHub, so you can inspect the code "
+       ]
+      },
+      "tabEffects": {
+       "vault": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {},
+       "heard": {
+        "notices": [],
+        "errors": [],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": null,
+        ".obsidian/scoria-community-plugins.json": null,
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      }
+     }
+    },
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "vaultPath": "/tmp/claude-1000/s/131231058893/scratchpad/vault-none",
+    "appId": "f74a98688bb9eb36",
+    "obsidianVersion": "1.15.1"
+   }
+  },
+  "listed": {
+   "fixtures": {
+    "startedAt": "2026-12-23T21:01:41.158Z",
+    "fixture": "listed",
+    "trust": true,
+    "steps": {},
+    "vault": {
+     "app.json": {
+      "sha": "44136fa355b3678a",
+      "size": 2,
+      "mtimeMs": 1798059701159
+     },
+     "community-plugins.json": {
+      "sha": "34b6e40101436a58",
+      "size": 36,
+      "mtimeMs": 1798059701160
+     },
+     "plugins/": "dir",
+     "plugins/scoria-bare/": "dir",
+     "plugins/scoria-bare/scoria.wasm": {
+      "sha": "299d869d3962b601",
+      "size": 56886,
+      "mtimeMs": 1798059701160
+     },
+     "plugins/scoria-dual/": "dir",
+     "plugins/scoria-dual/data.json": {
+      "sha": "4c2d401c9cf74898",
+      "size": 32,
+      "mtimeMs": 1798059701159
+     },
+     "plugins/scoria-dual/main.js": {
+      "sha": "bb0aabb558cac90d",
+      "size": 221,
+      "mtimeMs": 1798059701159
+     },
+     "plugins/scoria-dual/manifest.json": {
+      "sha": "43cd8650ee6e1f01",
+      "size": 280,
+      "mtimeMs": 1798059701159
+     },
+     "plugins/scoria-dual/scoria.wasm": {
+      "sha": "299d869d3962b601",
+      "size": 56886,
+      "mtimeMs": 1798059701159
+     },
+     "plugins/scoria-only/": "dir",
+     "plugins/scoria-only/data.json": {
+      "sha": "4c2d401c9cf74898",
+      "size": 32,
+      "mtimeMs": 1798059701159
+     },
+     "plugins/scoria-only/manifest.json": {
+      "sha": "ff6530662d2cd131",
+      "size": 280,
+      "mtimeMs": 1798059701159
+     },
+     "plugins/scoria-only/scoria.wasm": {
+      "sha": "299d869d3962b601",
+      "size": 56886,
+      "mtimeMs": 1798059701159
+     },
+     "scoria-community-plugins.json": {
+      "sha": "34b6e40101436a58",
+      "size": 36,
+      "mtimeMs": 1798059701160
+     }
+    },
+    "udd": {
+     "obsidian.json": {
+      "sha": "f79fdbddd67b400c",
+      "size": 160
+     }
+    }
+   },
+   "run": {
+    "startedAt": "2026-12-23T21:01:42.398Z",
+    "fixture": "listed",
+    "trust": true,
+    "steps": {
+     "s00-first-launch": {
+      "files": {
+       "app.json": {
+        "sha": "44136fa355b3678a",
+        "size": 2,
+        "mtimeMs": 1798059701159
+       },
+       "community-plugins.json": {
+        "sha": "34b6e40101436a58",
+        "size": 36,
+        "mtimeMs": 1798059701160
+       },
+       "core-plugins.json": {
+        "sha": "79985eff638a8a3f",
+        "size": 666,
+        "mtimeMs": 1798059702401
+       },
+       "plugins/": "dir",
+       "plugins/scoria-bare/": "dir",
+       "plugins/scoria-bare/scoria.wasm": {
+        "sha": "299d869d3962b601",
+        "size": 56886,
+        "mtimeMs": 1798059701160
+       },
+       "plugins/scoria-dual/": "dir",
+       "plugins/scoria-dual/data.json": {
+        "sha": "4c2d401c9cf74898",
+        "size": 32,
+        "mtimeMs": 1798059701159
+       },
+       "plugins/scoria-dual/main.js": {
+        "sha": "bb0aabb558cac90d",
+        "size": 221,
+        "mtimeMs": 1798059701159
+       },
+       "plugins/scoria-dual/manifest.json": {
+        "sha": "43cd8650ee6e1f01",
+        "size": 280,
+        "mtimeMs": 1798059701159
+       },
+       "plugins/scoria-dual/scoria.wasm": {
+        "sha": "299d869d3962b601",
+        "size": 56886,
+        "mtimeMs": 1798059701159
+       },
+       "plugins/scoria-only/": "dir",
+       "plugins/scoria-only/data.json": {
+        "sha": "4c2d401c9cf74898",
+        "size": 32,
+        "mtimeMs": 1798059701159
+       },
+       "plugins/scoria-only/manifest.json": {
+        "sha": "ff6530662d2cd131",
+        "size": 280,
+        "mtimeMs": 1798059701159
+       },
+       "plugins/scoria-only/scoria.wasm": {
+        "sha": "299d869d3962b601",
+        "size": 56886,
+        "mtimeMs": 1798059701159
+       },
+       "scoria-community-plugins.json": {
+        "sha": "34b6e40101436a58",
+        "size": 36,
+        "mtimeMs": 1798059701160
+       }
+      },
+      "sinceFixtures": {
+       "added": [
+        "core-plugins.json"
+       ],
+       "removed": [],
+       "changed": [],
+       "touched": []
+      },
+      "configs": {
+       ".obsidian/community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+       ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+       ".obsidian/app.json": "{}",
+       ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+      },
+      "localStorage": {},
+      "plugins": {
+       "isEnabled": false,
+       "manifests": {
+        "scoria-dual": {
+         "dir": ".obsidian/plugins/scoria-dual",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        },
+        "scoria-only": {
+         "dir": ".obsidian/plugins/scoria-only",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        }
+       },
+       "enabledPlugins": [
+        "scoria-only",
+        "scoria-dual"
+       ],
+       "loaded": [],
+       "dualLoaded": 0,
+       "commands": []
+      },
+      "obsidianJson": "{\"vaults\":{\"643fc73ba30155cf\":{\"path\":\"/tmp/claude-1000/s/131231058893/scratchpad/vault-listed\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true}",
+      "uddJson": {
+       "obsidian.json": {
+        "sha": "1ff9ce60f362dd6c",
+        "size": 151
+       }
+      },
+      "heard": {
+       "notices": [],
+       "errors": [],
+       "warns": []
+      },
+      "trustModal": {
+       "cls": "modal mod-lg mod-trust-folder",
+       "text": "Do you trust the author of this vault?You're opening this vault for the first time, and it comes with some plugins.If you obtained this vault from someone else, please note that plugins of unknown origin might pose security risks.If you do not fully trust the author of this vault, we recommend staying in Restricted Mode, so the plugins in this vault do not run.Browse vault in Restricted ModeTrust author and enable plugins",
+       "buttons": [
+        "Browse vault in Restricted Mode",
+        "Trust author and enable plugins"
+       ]
+      }
+     },
+     "s01-answer-modal": {
+      "trustModal": {
+       "cls": "modal mod-lg mod-trust-folder",
+       "text": "Do you trust the author of this vault?You're opening this vault for the first time, and it comes with some plugins.If you obtained this vault from someone else, please note that plugins of unknown origin might pose security risks.If you do not fully trust the author of this vault, we recommend staying in Restricted Mode, so the plugins in this vault do not run.Browse vault in Restricted ModeTrust author and enable plugins",
+       "buttons": [
+        "Browse vault in Restricted Mode",
+        "Trust author and enable plugins"
+       ]
+      },
+      "clicked": "Trust author and enable plugins",
+      "effects": {
+       "vault": {
+        "added": [
+         "appearance.json",
+         "workspace.json"
+        ],
+        "removed": [],
+        "changed": [],
+        "touched": [
+         "app.json"
+        ]
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {
+        "enable-plugin-643fc73ba30155cf": {
+         "before": null,
+         "after": "true"
+        }
+       },
+       "heard": {
+        "notices": [
+         "Failed to load plugin “scoria-only”"
+        ],
+        "errors": [
+         "Plugin failure: scoria-only Error: ENOENT: no such file or directory, open '/tmp/claude-1000/s/131231058893/scratchpad/vault-listed/.obsidian/plugins/scoria-only/main.js'\n    at async open (node:internal/original-fs/promises:640:25)\n    at async Object.readFile (node:internal/original-fs/promises:1290:14)\n    at async UI.loadPlugin (app://obsidian.md/app.js:574:8504)\n    at async UI.enablePlugin (app://obsidian.md/app.js:575:2872)\n    at async UI.setEnable (app://obsidian.md/app.js:575:4479)\n    at async app://obsidian.md/app.js:575:8343\n    at async app://obsidian.md/app.js:245:27511\n    at a"
+        ],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      },
+      "plugins": {
+       "isEnabled": true,
+       "manifests": {
+        "scoria-dual": {
+         "dir": ".obsidian/plugins/scoria-dual",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        },
+        "scoria-only": {
+         "dir": ".obsidian/plugins/scoria-only",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        }
+       },
+       "enabledPlugins": [
+        "scoria-only",
+        "scoria-dual"
+       ],
+       "loaded": [
+        "scoria-dual"
+       ],
+       "dualLoaded": 1,
+       "commands": [
+        "scoria-dual:hello"
+       ]
+      },
+      "modalAfter": null,
+      "tab": {
+       "activeTab": "community-plugins",
+       "inMainDocument": false,
+       "headings": [
+        "Installed plugins"
+       ],
+       "rows": [
+        {
+         "pluginId": null,
+         "name": "Restricted mode",
+         "desc": "Turn on Restricted mode to use the app without community plugins.",
+         "cls": "setting-item",
+         "buttons": [
+          "Turn on and reload"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Community plugins",
+         "desc": "Browse and install community plugins made by the community.",
+         "cls": "setting-item",
+         "buttons": [
+          "Browse"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Current plugins",
+         "desc": "You currently have 2 plugins installed. ",
+         "cls": "setting-item",
+         "buttons": [
+          "Check for updates"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Automatically check for plugin updates",
+         "desc": "Periodically check for plugin updates.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [],
+         "toggle": false
+        },
+        {
+         "pluginId": null,
+         "name": "Installed plugins",
+         "desc": "",
+         "cls": "setting-item setting-item-heading",
+         "buttons": [],
+         "extra": [
+          "Reload plugins",
+          "Open plugins folder"
+         ],
+         "toggle": null
+        },
+        {
+         "pluginId": "scoria-dual",
+         "name": "Scoria Dual v0.1.0 By Scoria probe",
+         "desc": "A fixture of the shared plugin folder probe.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [
+          "More options"
+         ],
+         "toggle": true
+        },
+        {
+         "pluginId": "scoria-only",
+         "name": "Scoria Only v0.1.0 By Scoria probe",
+         "desc": "A fixture of the shared plugin folder probe.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [
+          "More options"
+         ],
+         "toggle": false
+        }
+       ],
+       "modals": [
+        "Community pluginsOptionsGeneralAppearanceInterfaceEditorFiles and linksHotkeysKeychainCore pluginsCommunity pluginsCore pluginsBacklinksCanvasCommand paletteDaily notesFile recoveryNote composerPage previewQuick switcherSyncTemplatesCommunity pluginsRestricted modeTurn on Restricted mode to use the app without community plugins.Turn on and reloadCommunity pluginsBrowse and install community plugins made by the community.BrowseCurrent pluginsYou currently have 2 plugins installed. Check for updatesAutomatically check for plugin updatesPeriodically check for plugin updates.Installed pluginsScori"
+       ]
+      },
+      "tabEffects": {
+       "vault": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {},
+       "heard": {
+        "notices": [],
+        "errors": [],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      }
+     },
+     "s09-quit": {
+      "before": {
+       "configs": {
+        ".obsidian/community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       },
+       "files": {
+        "app.json": {
+         "sha": "44136fa355b3678a",
+         "size": 2,
+         "mtimeMs": 1798059702833
+        },
+        "appearance.json": {
+         "sha": "cdddd1dc7bd972e6",
+         "size": 24,
+         "mtimeMs": 1798059702834
+        },
+        "community-plugins.json": {
+         "sha": "34b6e40101436a58",
+         "size": 36,
+         "mtimeMs": 1798059701160
+        },
+        "core-plugins.json": {
+         "sha": "79985eff638a8a3f",
+         "size": 666,
+         "mtimeMs": 1798059702401
+        },
+        "plugins/": "dir",
+        "plugins/scoria-bare/": "dir",
+        "plugins/scoria-bare/scoria.wasm": {
+         "sha": "299d869d3962b601",
+         "size": 56886,
+         "mtimeMs": 1798059701160
+        },
+        "plugins/scoria-dual/": "dir",
+        "plugins/scoria-dual/data.json": {
+         "sha": "4c2d401c9cf74898",
+         "size": 32,
+         "mtimeMs": 1798059701159
+        },
+        "plugins/scoria-dual/main.js": {
+         "sha": "bb0aabb558cac90d",
+         "size": 221,
+         "mtimeMs": 1798059701159
+        },
+        "plugins/scoria-dual/manifest.json": {
+         "sha": "43cd8650ee6e1f01",
+         "size": 280,
+         "mtimeMs": 1798059701159
+        },
+        "plugins/scoria-dual/scoria.wasm": {
+         "sha": "299d869d3962b601",
+         "size": 56886,
+         "mtimeMs": 1798059701159
+        },
+        "plugins/scoria-only/": "dir",
+        "plugins/scoria-only/data.json": {
+         "sha": "4c2d401c9cf74898",
+         "size": 32,
+         "mtimeMs": 1798059701159
+        },
+        "plugins/scoria-only/manifest.json": {
+         "sha": "ff6530662d2cd131",
+         "size": 280,
+         "mtimeMs": 1798059701159
+        },
+        "plugins/scoria-only/scoria.wasm": {
+         "sha": "299d869d3962b601",
+         "size": 56886,
+         "mtimeMs": 1798059701159
+        },
+        "scoria-community-plugins.json": {
+         "sha": "34b6e40101436a58",
+         "size": 36,
+         "mtimeMs": 1798059701160
+        },
+        "workspace.json": {
+         "sha": "d20f0343ab6645f8",
+         "size": 4843,
+         "mtimeMs": 1798059703039
+        }
+       }
+      },
+      "sinceBefore": {
+       "added": [],
+       "removed": [],
+       "changed": [],
+       "touched": []
+      },
+      "configs": {
+       ".obsidian/community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+       ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+       ".obsidian/app.json": "{}",
+       ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+      }
+     }
+    },
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "vaultPath": "/tmp/claude-1000/s/131231058893/scratchpad/vault-listed",
+    "appId": "643fc73ba30155cf",
+    "obsidianVersion": "1.15.1"
+   },
+   "after-restart": {
+    "startedAt": "2026-12-23T21:01:56.542Z",
+    "fixture": "listed",
+    "trust": true,
+    "steps": {
+     "r00-relaunched": {
+      "files": {
+       "app.json": {
+        "sha": "44136fa355b3678a",
+        "size": 2,
+        "mtimeMs": 1798059702833
+       },
+       "appearance.json": {
+        "sha": "cdddd1dc7bd972e6",
+        "size": 24,
+        "mtimeMs": 1798059702834
+       },
+       "community-plugins.json": {
+        "sha": "34b6e40101436a58",
+        "size": 36,
+        "mtimeMs": 1798059701160
+       },
+       "core-plugins.json": {
+        "sha": "79985eff638a8a3f",
+        "size": 666,
+        "mtimeMs": 1798059702401
+       },
+       "plugins/": "dir",
+       "plugins/scoria-bare/": "dir",
+       "plugins/scoria-bare/scoria.wasm": {
+        "sha": "299d869d3962b601",
+        "size": 56886,
+        "mtimeMs": 1798059701160
+       },
+       "plugins/scoria-dual/": "dir",
+       "plugins/scoria-dual/data.json": {
+        "sha": "4c2d401c9cf74898",
+        "size": 32,
+        "mtimeMs": 1798059701159
+       },
+       "plugins/scoria-dual/main.js": {
+        "sha": "bb0aabb558cac90d",
+        "size": 221,
+        "mtimeMs": 1798059701159
+       },
+       "plugins/scoria-dual/manifest.json": {
+        "sha": "43cd8650ee6e1f01",
+        "size": 280,
+        "mtimeMs": 1798059701159
+       },
+       "plugins/scoria-dual/scoria.wasm": {
+        "sha": "299d869d3962b601",
+        "size": 56886,
+        "mtimeMs": 1798059701159
+       },
+       "plugins/scoria-only/": "dir",
+       "plugins/scoria-only/data.json": {
+        "sha": "4c2d401c9cf74898",
+        "size": 32,
+        "mtimeMs": 1798059701159
+       },
+       "plugins/scoria-only/manifest.json": {
+        "sha": "ff6530662d2cd131",
+        "size": 280,
+        "mtimeMs": 1798059701159
+       },
+       "plugins/scoria-only/scoria.wasm": {
+        "sha": "299d869d3962b601",
+        "size": 56886,
+        "mtimeMs": 1798059701159
+       },
+       "scoria-community-plugins.json": {
+        "sha": "34b6e40101436a58",
+        "size": 36,
+        "mtimeMs": 1798059701160
+       },
+       "workspace.json": {
+        "sha": "d20f0343ab6645f8",
+        "size": 4843,
+        "mtimeMs": 1798059703039
+       }
+      },
+      "sinceFixtures": {
+       "added": [
+        "appearance.json",
+        "core-plugins.json",
+        "workspace.json"
+       ],
+       "removed": [],
+       "changed": [],
+       "touched": [
+        "app.json"
+       ]
+      },
+      "configs": {
+       ".obsidian/community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+       ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+       ".obsidian/app.json": "{}",
+       ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+      },
+      "localStorage": {
+       "enable-plugin-643fc73ba30155cf": "true"
+      },
+      "plugins": {
+       "isEnabled": true,
+       "manifests": {
+        "scoria-dual": {
+         "dir": ".obsidian/plugins/scoria-dual",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        },
+        "scoria-only": {
+         "dir": ".obsidian/plugins/scoria-only",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        }
+       },
+       "enabledPlugins": [
+        "scoria-only",
+        "scoria-dual"
+       ],
+       "loaded": [
+        "scoria-dual"
+       ],
+       "dualLoaded": 1,
+       "commands": [
+        "scoria-dual:hello"
+       ]
+      },
+      "obsidianJson": "{\"vaults\":{\"643fc73ba30155cf\":{\"path\":\"/tmp/claude-1000/s/131231058893/scratchpad/vault-listed\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true}",
+      "uddJson": {
+       "643fc73ba30155cf.json": {
+        "sha": "5f9b4a8151bbbf35",
+        "size": 437
+       },
+       "obsidian.json": {
+        "sha": "1ff9ce60f362dd6c",
+        "size": 151
+       }
+      },
+      "heard": {
+       "notices": [
+        "Failed to load plugin “scoria-only”"
+       ],
+       "errors": [],
+       "warns": []
+      },
+      "trustModal": null,
+      "sinceQuit": {
+       "added": [],
+       "removed": [],
+       "changed": [],
+       "touched": []
+      }
+     },
+     "r01-tab": {
+      "tab": {
+       "activeTab": "community-plugins",
+       "inMainDocument": false,
+       "headings": [
+        "Installed plugins"
+       ],
+       "rows": [
+        {
+         "pluginId": null,
+         "name": "Restricted mode",
+         "desc": "Turn on Restricted mode to use the app without community plugins.",
+         "cls": "setting-item",
+         "buttons": [
+          "Turn on and reload"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Community plugins",
+         "desc": "Browse and install community plugins made by the community.",
+         "cls": "setting-item",
+         "buttons": [
+          "Browse"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Current plugins",
+         "desc": "You currently have 2 plugins installed. ",
+         "cls": "setting-item",
+         "buttons": [
+          "Check for updates"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Automatically check for plugin updates",
+         "desc": "Periodically check for plugin updates.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [],
+         "toggle": false
+        },
+        {
+         "pluginId": null,
+         "name": "Installed plugins",
+         "desc": "",
+         "cls": "setting-item setting-item-heading",
+         "buttons": [],
+         "extra": [
+          "Reload plugins",
+          "Open plugins folder"
+         ],
+         "toggle": null
+        },
+        {
+         "pluginId": "scoria-dual",
+         "name": "Scoria Dual v0.1.0 By Scoria probe",
+         "desc": "A fixture of the shared plugin folder probe.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [
+          "More options"
+         ],
+         "toggle": true
+        },
+        {
+         "pluginId": "scoria-only",
+         "name": "Scoria Only v0.1.0 By Scoria probe",
+         "desc": "A fixture of the shared plugin folder probe.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [
+          "More options"
+         ],
+         "toggle": false
+        }
+       ],
+       "modals": [
+        "Community pluginsOptionsGeneralAppearanceInterfaceEditorFiles and linksHotkeysKeychainCore pluginsCommunity pluginsCore pluginsBacklinksCanvasCommand paletteDaily notesFile recoveryNote composerPage previewQuick switcherSyncTemplatesCommunity pluginsRestricted modeTurn on Restricted mode to use the app without community plugins.Turn on and reloadCommunity pluginsBrowse and install community plugins made by the community.BrowseCurrent pluginsYou currently have 2 plugins installed. Check for updatesAutomatically check for plugin updatesPeriodically check for plugin updates.Installed pluginsScori"
+       ]
+      },
+      "effects": {
+       "vault": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": [
+         "app.json",
+         "appearance.json",
+         "community-plugins.json",
+         "core-plugins.json",
+         "workspace.json"
+        ]
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {},
+       "heard": {
+        "notices": [],
+        "errors": [],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      }
+     }
+    },
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "vaultPath": "/tmp/claude-1000/s/131231058893/scratchpad/vault-listed",
+    "appId": "643fc73ba30155cf",
+    "obsidianVersion": "1.15.1"
+   }
+  },
+  "listed-dual": {
+   "fixtures": {
+    "startedAt": "2026-12-23T21:02:06.410Z",
+    "fixture": "listed-dual",
+    "trust": true,
+    "steps": {},
+    "vault": {
+     "app.json": {
+      "sha": "44136fa355b3678a",
+      "size": 2,
+      "mtimeMs": 1798059726410
+     },
+     "community-plugins.json": {
+      "sha": "d270209af7ed7eaa",
+      "size": 19,
+      "mtimeMs": 1798059726411
+     },
+     "plugins/": "dir",
+     "plugins/scoria-bare/": "dir",
+     "plugins/scoria-bare/scoria.wasm": {
+      "sha": "299d869d3962b601",
+      "size": 56886,
+      "mtimeMs": 1798059726411
+     },
+     "plugins/scoria-dual/": "dir",
+     "plugins/scoria-dual/data.json": {
+      "sha": "4c2d401c9cf74898",
+      "size": 32,
+      "mtimeMs": 1798059726410
+     },
+     "plugins/scoria-dual/main.js": {
+      "sha": "bb0aabb558cac90d",
+      "size": 221,
+      "mtimeMs": 1798059726410
+     },
+     "plugins/scoria-dual/manifest.json": {
+      "sha": "43cd8650ee6e1f01",
+      "size": 280,
+      "mtimeMs": 1798059726410
+     },
+     "plugins/scoria-dual/scoria.wasm": {
+      "sha": "299d869d3962b601",
+      "size": 56886,
+      "mtimeMs": 1798059726410
+     },
+     "plugins/scoria-only/": "dir",
+     "plugins/scoria-only/data.json": {
+      "sha": "4c2d401c9cf74898",
+      "size": 32,
+      "mtimeMs": 1798059726410
+     },
+     "plugins/scoria-only/manifest.json": {
+      "sha": "ff6530662d2cd131",
+      "size": 280,
+      "mtimeMs": 1798059726410
+     },
+     "plugins/scoria-only/scoria.wasm": {
+      "sha": "299d869d3962b601",
+      "size": 56886,
+      "mtimeMs": 1798059726410
+     },
+     "scoria-community-plugins.json": {
+      "sha": "34b6e40101436a58",
+      "size": 36,
+      "mtimeMs": 1798059726411
+     }
+    },
+    "udd": {
+     "obsidian.json": {
+      "sha": "ce49d29cf362e52f",
+      "size": 165
+     }
+    }
+   },
+   "run": {
+    "startedAt": "2026-12-23T21:02:07.676Z",
+    "fixture": "listed-dual",
+    "trust": true,
+    "steps": {
+     "s00-first-launch": {
+      "files": {
+       "app.json": {
+        "sha": "44136fa355b3678a",
+        "size": 2,
+        "mtimeMs": 1798059726410
+       },
+       "community-plugins.json": {
+        "sha": "d270209af7ed7eaa",
+        "size": 19,
+        "mtimeMs": 1798059726411
+       },
+       "core-plugins.json": {
+        "sha": "79985eff638a8a3f",
+        "size": 666,
+        "mtimeMs": 1798059727681
+       },
+       "plugins/": "dir",
+       "plugins/scoria-bare/": "dir",
+       "plugins/scoria-bare/scoria.wasm": {
+        "sha": "299d869d3962b601",
+        "size": 56886,
+        "mtimeMs": 1798059726411
+       },
+       "plugins/scoria-dual/": "dir",
+       "plugins/scoria-dual/data.json": {
+        "sha": "4c2d401c9cf74898",
+        "size": 32,
+        "mtimeMs": 1798059726410
+       },
+       "plugins/scoria-dual/main.js": {
+        "sha": "bb0aabb558cac90d",
+        "size": 221,
+        "mtimeMs": 1798059726410
+       },
+       "plugins/scoria-dual/manifest.json": {
+        "sha": "43cd8650ee6e1f01",
+        "size": 280,
+        "mtimeMs": 1798059726410
+       },
+       "plugins/scoria-dual/scoria.wasm": {
+        "sha": "299d869d3962b601",
+        "size": 56886,
+        "mtimeMs": 1798059726410
+       },
+       "plugins/scoria-only/": "dir",
+       "plugins/scoria-only/data.json": {
+        "sha": "4c2d401c9cf74898",
+        "size": 32,
+        "mtimeMs": 1798059726410
+       },
+       "plugins/scoria-only/manifest.json": {
+        "sha": "ff6530662d2cd131",
+        "size": 280,
+        "mtimeMs": 1798059726410
+       },
+       "plugins/scoria-only/scoria.wasm": {
+        "sha": "299d869d3962b601",
+        "size": 56886,
+        "mtimeMs": 1798059726410
+       },
+       "scoria-community-plugins.json": {
+        "sha": "34b6e40101436a58",
+        "size": 36,
+        "mtimeMs": 1798059726411
+       }
+      },
+      "sinceFixtures": {
+       "added": [
+        "core-plugins.json"
+       ],
+       "removed": [],
+       "changed": [],
+       "touched": []
+      },
+      "configs": {
+       ".obsidian/community-plugins.json": "[\n  \"scoria-dual\"\n]",
+       ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+       ".obsidian/app.json": "{}",
+       ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+      },
+      "localStorage": {},
+      "plugins": {
+       "isEnabled": false,
+       "manifests": {
+        "scoria-dual": {
+         "dir": ".obsidian/plugins/scoria-dual",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        },
+        "scoria-only": {
+         "dir": ".obsidian/plugins/scoria-only",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        }
+       },
+       "enabledPlugins": [
+        "scoria-dual"
+       ],
+       "loaded": [],
+       "dualLoaded": 0,
+       "commands": []
+      },
+      "obsidianJson": "{\"vaults\":{\"3b668d9ffbd8a0cc\":{\"path\":\"/tmp/claude-1000/s/131231058893/scratchpad/vault-listed-dual\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true}",
+      "uddJson": {
+       "obsidian.json": {
+        "sha": "0dbe74d45992d879",
+        "size": 156
+       }
+      },
+      "heard": {
+       "notices": [],
+       "errors": [],
+       "warns": []
+      },
+      "trustModal": {
+       "cls": "modal mod-lg mod-trust-folder",
+       "text": "Do you trust the author of this vault?You're opening this vault for the first time, and it comes with some plugins.If you obtained this vault from someone else, please note that plugins of unknown origin might pose security risks.If you do not fully trust the author of this vault, we recommend staying in Restricted Mode, so the plugins in this vault do not run.Browse vault in Restricted ModeTrust author and enable plugins",
+       "buttons": [
+        "Browse vault in Restricted Mode",
+        "Trust author and enable plugins"
+       ]
+      }
+     },
+     "s01-answer-modal": {
+      "trustModal": {
+       "cls": "modal mod-lg mod-trust-folder",
+       "text": "Do you trust the author of this vault?You're opening this vault for the first time, and it comes with some plugins.If you obtained this vault from someone else, please note that plugins of unknown origin might pose security risks.If you do not fully trust the author of this vault, we recommend staying in Restricted Mode, so the plugins in this vault do not run.Browse vault in Restricted ModeTrust author and enable plugins",
+       "buttons": [
+        "Browse vault in Restricted Mode",
+        "Trust author and enable plugins"
+       ]
+      },
+      "clicked": "Trust author and enable plugins",
+      "effects": {
+       "vault": {
+        "added": [
+         "appearance.json",
+         "workspace.json"
+        ],
+        "removed": [],
+        "changed": [],
+        "touched": [
+         "app.json"
+        ]
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {
+        "enable-plugin-3b668d9ffbd8a0cc": {
+         "before": null,
+         "after": "true"
+        }
+       },
+       "heard": {
+        "notices": [],
+        "errors": [],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": "[\n  \"scoria-dual\"\n]",
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      },
+      "plugins": {
+       "isEnabled": true,
+       "manifests": {
+        "scoria-dual": {
+         "dir": ".obsidian/plugins/scoria-dual",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        },
+        "scoria-only": {
+         "dir": ".obsidian/plugins/scoria-only",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        }
+       },
+       "enabledPlugins": [
+        "scoria-dual"
+       ],
+       "loaded": [
+        "scoria-dual"
+       ],
+       "dualLoaded": 1,
+       "commands": [
+        "scoria-dual:hello"
+       ]
+      },
+      "modalAfter": null,
+      "tab": {
+       "activeTab": "community-plugins",
+       "inMainDocument": false,
+       "headings": [
+        "Installed plugins"
+       ],
+       "rows": [
+        {
+         "pluginId": null,
+         "name": "Restricted mode",
+         "desc": "Turn on Restricted mode to use the app without community plugins.",
+         "cls": "setting-item",
+         "buttons": [
+          "Turn on and reload"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Community plugins",
+         "desc": "Browse and install community plugins made by the community.",
+         "cls": "setting-item",
+         "buttons": [
+          "Browse"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Current plugins",
+         "desc": "You currently have 2 plugins installed. ",
+         "cls": "setting-item",
+         "buttons": [
+          "Check for updates"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Automatically check for plugin updates",
+         "desc": "Periodically check for plugin updates.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [],
+         "toggle": false
+        },
+        {
+         "pluginId": null,
+         "name": "Installed plugins",
+         "desc": "",
+         "cls": "setting-item setting-item-heading",
+         "buttons": [],
+         "extra": [
+          "Reload plugins",
+          "Open plugins folder"
+         ],
+         "toggle": null
+        },
+        {
+         "pluginId": "scoria-dual",
+         "name": "Scoria Dual v0.1.0 By Scoria probe",
+         "desc": "A fixture of the shared plugin folder probe.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [
+          "More options"
+         ],
+         "toggle": true
+        },
+        {
+         "pluginId": "scoria-only",
+         "name": "Scoria Only v0.1.0 By Scoria probe",
+         "desc": "A fixture of the shared plugin folder probe.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [
+          "More options"
+         ],
+         "toggle": false
+        }
+       ],
+       "modals": [
+        "Community pluginsOptionsGeneralAppearanceInterfaceEditorFiles and linksHotkeysKeychainCore pluginsCommunity pluginsCore pluginsBacklinksCanvasCommand paletteDaily notesFile recoveryNote composerPage previewQuick switcherSyncTemplatesCommunity pluginsRestricted modeTurn on Restricted mode to use the app without community plugins.Turn on and reloadCommunity pluginsBrowse and install community plugins made by the community.BrowseCurrent pluginsYou currently have 2 plugins installed. Check for updatesAutomatically check for plugin updatesPeriodically check for plugin updates.Installed pluginsScori"
+       ]
+      },
+      "tabEffects": {
+       "vault": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {},
+       "heard": {
+        "notices": [],
+        "errors": [],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": "[\n  \"scoria-dual\"\n]",
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      }
+     },
+     "s09-quit": {
+      "before": {
+       "configs": {
+        ".obsidian/community-plugins.json": "[\n  \"scoria-dual\"\n]",
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       },
+       "files": {
+        "app.json": {
+         "sha": "44136fa355b3678a",
+         "size": 2,
+         "mtimeMs": 1798059728112
+        },
+        "appearance.json": {
+         "sha": "cdddd1dc7bd972e6",
+         "size": 24,
+         "mtimeMs": 1798059728113
+        },
+        "community-plugins.json": {
+         "sha": "d270209af7ed7eaa",
+         "size": 19,
+         "mtimeMs": 1798059726411
+        },
+        "core-plugins.json": {
+         "sha": "79985eff638a8a3f",
+         "size": 666,
+         "mtimeMs": 1798059727681
+        },
+        "plugins/": "dir",
+        "plugins/scoria-bare/": "dir",
+        "plugins/scoria-bare/scoria.wasm": {
+         "sha": "299d869d3962b601",
+         "size": 56886,
+         "mtimeMs": 1798059726411
+        },
+        "plugins/scoria-dual/": "dir",
+        "plugins/scoria-dual/data.json": {
+         "sha": "4c2d401c9cf74898",
+         "size": 32,
+         "mtimeMs": 1798059726410
+        },
+        "plugins/scoria-dual/main.js": {
+         "sha": "bb0aabb558cac90d",
+         "size": 221,
+         "mtimeMs": 1798059726410
+        },
+        "plugins/scoria-dual/manifest.json": {
+         "sha": "43cd8650ee6e1f01",
+         "size": 280,
+         "mtimeMs": 1798059726410
+        },
+        "plugins/scoria-dual/scoria.wasm": {
+         "sha": "299d869d3962b601",
+         "size": 56886,
+         "mtimeMs": 1798059726410
+        },
+        "plugins/scoria-only/": "dir",
+        "plugins/scoria-only/data.json": {
+         "sha": "4c2d401c9cf74898",
+         "size": 32,
+         "mtimeMs": 1798059726410
+        },
+        "plugins/scoria-only/manifest.json": {
+         "sha": "ff6530662d2cd131",
+         "size": 280,
+         "mtimeMs": 1798059726410
+        },
+        "plugins/scoria-only/scoria.wasm": {
+         "sha": "299d869d3962b601",
+         "size": 56886,
+         "mtimeMs": 1798059726410
+        },
+        "scoria-community-plugins.json": {
+         "sha": "34b6e40101436a58",
+         "size": 36,
+         "mtimeMs": 1798059726411
+        },
+        "workspace.json": {
+         "sha": "f7699988cf4e759d",
+         "size": 4843,
+         "mtimeMs": 1798059728309
+        }
+       }
+      },
+      "sinceBefore": {
+       "added": [],
+       "removed": [],
+       "changed": [],
+       "touched": []
+      },
+      "configs": {
+       ".obsidian/community-plugins.json": "[\n  \"scoria-dual\"\n]",
+       ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+       ".obsidian/app.json": "{}",
+       ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+      }
+     }
+    },
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "vaultPath": "/tmp/claude-1000/s/131231058893/scratchpad/vault-listed-dual",
+    "appId": "3b668d9ffbd8a0cc",
+    "obsidianVersion": "1.15.1"
+   },
+   "after-restart": {
+    "startedAt": "2026-12-23T21:02:21.776Z",
+    "fixture": "listed-dual",
+    "trust": true,
+    "steps": {
+     "r00-relaunched": {
+      "files": {
+       "app.json": {
+        "sha": "44136fa355b3678a",
+        "size": 2,
+        "mtimeMs": 1798059728112
+       },
+       "appearance.json": {
+        "sha": "cdddd1dc7bd972e6",
+        "size": 24,
+        "mtimeMs": 1798059728113
+       },
+       "community-plugins.json": {
+        "sha": "d270209af7ed7eaa",
+        "size": 19,
+        "mtimeMs": 1798059726411
+       },
+       "core-plugins.json": {
+        "sha": "79985eff638a8a3f",
+        "size": 666,
+        "mtimeMs": 1798059727681
+       },
+       "plugins/": "dir",
+       "plugins/scoria-bare/": "dir",
+       "plugins/scoria-bare/scoria.wasm": {
+        "sha": "299d869d3962b601",
+        "size": 56886,
+        "mtimeMs": 1798059726411
+       },
+       "plugins/scoria-dual/": "dir",
+       "plugins/scoria-dual/data.json": {
+        "sha": "4c2d401c9cf74898",
+        "size": 32,
+        "mtimeMs": 1798059726410
+       },
+       "plugins/scoria-dual/main.js": {
+        "sha": "bb0aabb558cac90d",
+        "size": 221,
+        "mtimeMs": 1798059726410
+       },
+       "plugins/scoria-dual/manifest.json": {
+        "sha": "43cd8650ee6e1f01",
+        "size": 280,
+        "mtimeMs": 1798059726410
+       },
+       "plugins/scoria-dual/scoria.wasm": {
+        "sha": "299d869d3962b601",
+        "size": 56886,
+        "mtimeMs": 1798059726410
+       },
+       "plugins/scoria-only/": "dir",
+       "plugins/scoria-only/data.json": {
+        "sha": "4c2d401c9cf74898",
+        "size": 32,
+        "mtimeMs": 1798059726410
+       },
+       "plugins/scoria-only/manifest.json": {
+        "sha": "ff6530662d2cd131",
+        "size": 280,
+        "mtimeMs": 1798059726410
+       },
+       "plugins/scoria-only/scoria.wasm": {
+        "sha": "299d869d3962b601",
+        "size": 56886,
+        "mtimeMs": 1798059726410
+       },
+       "scoria-community-plugins.json": {
+        "sha": "34b6e40101436a58",
+        "size": 36,
+        "mtimeMs": 1798059726411
+       },
+       "workspace.json": {
+        "sha": "f7699988cf4e759d",
+        "size": 4843,
+        "mtimeMs": 1798059728309
+       }
+      },
+      "sinceFixtures": {
+       "added": [
+        "appearance.json",
+        "core-plugins.json",
+        "workspace.json"
+       ],
+       "removed": [],
+       "changed": [],
+       "touched": [
+        "app.json"
+       ]
+      },
+      "configs": {
+       ".obsidian/community-plugins.json": "[\n  \"scoria-dual\"\n]",
+       ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+       ".obsidian/app.json": "{}",
+       ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+      },
+      "localStorage": {
+       "enable-plugin-3b668d9ffbd8a0cc": "true"
+      },
+      "plugins": {
+       "isEnabled": true,
+       "manifests": {
+        "scoria-dual": {
+         "dir": ".obsidian/plugins/scoria-dual",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        },
+        "scoria-only": {
+         "dir": ".obsidian/plugins/scoria-only",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        }
+       },
+       "enabledPlugins": [
+        "scoria-dual"
+       ],
+       "loaded": [
+        "scoria-dual"
+       ],
+       "dualLoaded": 1,
+       "commands": [
+        "scoria-dual:hello"
+       ]
+      },
+      "obsidianJson": "{\"vaults\":{\"3b668d9ffbd8a0cc\":{\"path\":\"/tmp/claude-1000/s/131231058893/scratchpad/vault-listed-dual\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true}",
+      "uddJson": {
+       "3b668d9ffbd8a0cc.json": {
+        "sha": "5f9b4a8151bbbf35",
+        "size": 437
+       },
+       "obsidian.json": {
+        "sha": "0dbe74d45992d879",
+        "size": 156
+       }
+      },
+      "heard": {
+       "notices": [],
+       "errors": [],
+       "warns": []
+      },
+      "trustModal": null,
+      "sinceQuit": {
+       "added": [],
+       "removed": [],
+       "changed": [],
+       "touched": []
+      }
+     },
+     "r01-tab": {
+      "tab": {
+       "activeTab": "community-plugins",
+       "inMainDocument": false,
+       "headings": [
+        "Installed plugins"
+       ],
+       "rows": [
+        {
+         "pluginId": null,
+         "name": "Restricted mode",
+         "desc": "Turn on Restricted mode to use the app without community plugins.",
+         "cls": "setting-item",
+         "buttons": [
+          "Turn on and reload"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Community plugins",
+         "desc": "Browse and install community plugins made by the community.",
+         "cls": "setting-item",
+         "buttons": [
+          "Browse"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Current plugins",
+         "desc": "You currently have 2 plugins installed. ",
+         "cls": "setting-item",
+         "buttons": [
+          "Check for updates"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Automatically check for plugin updates",
+         "desc": "Periodically check for plugin updates.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [],
+         "toggle": false
+        },
+        {
+         "pluginId": null,
+         "name": "Installed plugins",
+         "desc": "",
+         "cls": "setting-item setting-item-heading",
+         "buttons": [],
+         "extra": [
+          "Reload plugins",
+          "Open plugins folder"
+         ],
+         "toggle": null
+        },
+        {
+         "pluginId": "scoria-dual",
+         "name": "Scoria Dual v0.1.0 By Scoria probe",
+         "desc": "A fixture of the shared plugin folder probe.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [
+          "More options"
+         ],
+         "toggle": true
+        },
+        {
+         "pluginId": "scoria-only",
+         "name": "Scoria Only v0.1.0 By Scoria probe",
+         "desc": "A fixture of the shared plugin folder probe.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [
+          "More options"
+         ],
+         "toggle": false
+        }
+       ],
+       "modals": [
+        "Community pluginsOptionsGeneralAppearanceInterfaceEditorFiles and linksHotkeysKeychainCore pluginsCommunity pluginsCore pluginsBacklinksCanvasCommand paletteDaily notesFile recoveryNote composerPage previewQuick switcherSyncTemplatesCommunity pluginsRestricted modeTurn on Restricted mode to use the app without community plugins.Turn on and reloadCommunity pluginsBrowse and install community plugins made by the community.BrowseCurrent pluginsYou currently have 2 plugins installed. Check for updatesAutomatically check for plugin updatesPeriodically check for plugin updates.Installed pluginsScori"
+       ]
+      },
+      "effects": {
+       "vault": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": [
+         "app.json",
+         "appearance.json",
+         "community-plugins.json",
+         "core-plugins.json",
+         "workspace.json"
+        ]
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {},
+       "heard": {
+        "notices": [],
+        "errors": [],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": "[\n  \"scoria-dual\"\n]",
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      }
+     }
+    },
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "vaultPath": "/tmp/claude-1000/s/131231058893/scratchpad/vault-listed-dual",
+    "appId": "3b668d9ffbd8a0cc",
+    "obsidianVersion": "1.15.1"
+   }
+  },
+  "full": {
+   "fixtures": {
+    "startedAt": "2026-12-23T21:02:31.641Z",
+    "fixture": "full",
+    "trust": false,
+    "steps": {},
+    "vault": {
+     "app.json": {
+      "sha": "44136fa355b3678a",
+      "size": 2,
+      "mtimeMs": 1798059751642
+     },
+     "plugins/": "dir",
+     "plugins/scoria-bare/": "dir",
+     "plugins/scoria-bare/scoria.wasm": {
+      "sha": "299d869d3962b601",
+      "size": 56886,
+      "mtimeMs": 1798059751643
+     },
+     "plugins/scoria-dual/": "dir",
+     "plugins/scoria-dual/data.json": {
+      "sha": "4c2d401c9cf74898",
+      "size": 32,
+      "mtimeMs": 1798059751642
+     },
+     "plugins/scoria-dual/main.js": {
+      "sha": "bb0aabb558cac90d",
+      "size": 221,
+      "mtimeMs": 1798059751642
+     },
+     "plugins/scoria-dual/manifest.json": {
+      "sha": "43cd8650ee6e1f01",
+      "size": 280,
+      "mtimeMs": 1798059751642
+     },
+     "plugins/scoria-dual/scoria.wasm": {
+      "sha": "299d869d3962b601",
+      "size": 56886,
+      "mtimeMs": 1798059751642
+     },
+     "plugins/scoria-only/": "dir",
+     "plugins/scoria-only/data.json": {
+      "sha": "4c2d401c9cf74898",
+      "size": 32,
+      "mtimeMs": 1798059751642
+     },
+     "plugins/scoria-only/manifest.json": {
+      "sha": "ff6530662d2cd131",
+      "size": 280,
+      "mtimeMs": 1798059751642
+     },
+     "plugins/scoria-only/scoria.wasm": {
+      "sha": "299d869d3962b601",
+      "size": 56886,
+      "mtimeMs": 1798059751642
+     },
+     "scoria-community-plugins.json": {
+      "sha": "34b6e40101436a58",
+      "size": 36,
+      "mtimeMs": 1798059751643
+     }
+    },
+    "udd": {
+     "obsidian.json": {
+      "sha": "70f5aac25c3d1335",
+      "size": 158
+     }
+    }
+   },
+   "run": {
+    "startedAt": "2026-12-23T21:02:32.822Z",
+    "fixture": "full",
+    "trust": false,
+    "steps": {
+     "s00-first-launch": {
+      "files": {
+       "app.json": {
+        "sha": "44136fa355b3678a",
+        "size": 2,
+        "mtimeMs": 1798059751642
+       },
+       "plugins/": "dir",
+       "plugins/scoria-bare/": "dir",
+       "plugins/scoria-bare/scoria.wasm": {
+        "sha": "299d869d3962b601",
+        "size": 56886,
+        "mtimeMs": 1798059751643
+       },
+       "plugins/scoria-dual/": "dir",
+       "plugins/scoria-dual/data.json": {
+        "sha": "4c2d401c9cf74898",
+        "size": 32,
+        "mtimeMs": 1798059751642
+       },
+       "plugins/scoria-dual/main.js": {
+        "sha": "bb0aabb558cac90d",
+        "size": 221,
+        "mtimeMs": 1798059751642
+       },
+       "plugins/scoria-dual/manifest.json": {
+        "sha": "43cd8650ee6e1f01",
+        "size": 280,
+        "mtimeMs": 1798059751642
+       },
+       "plugins/scoria-dual/scoria.wasm": {
+        "sha": "299d869d3962b601",
+        "size": 56886,
+        "mtimeMs": 1798059751642
+       },
+       "plugins/scoria-only/": "dir",
+       "plugins/scoria-only/data.json": {
+        "sha": "4c2d401c9cf74898",
+        "size": 32,
+        "mtimeMs": 1798059751642
+       },
+       "plugins/scoria-only/manifest.json": {
+        "sha": "ff6530662d2cd131",
+        "size": 280,
+        "mtimeMs": 1798059751642
+       },
+       "plugins/scoria-only/scoria.wasm": {
+        "sha": "299d869d3962b601",
+        "size": 56886,
+        "mtimeMs": 1798059751642
+       },
+       "scoria-community-plugins.json": {
+        "sha": "34b6e40101436a58",
+        "size": 36,
+        "mtimeMs": 1798059751643
+       }
+      },
+      "sinceFixtures": {
+       "added": [],
+       "removed": [],
+       "changed": [],
+       "touched": []
+      },
+      "configs": {
+       ".obsidian/community-plugins.json": null,
+       ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+       ".obsidian/app.json": "{}",
+       ".obsidian/core-plugins.json": null
+      },
+      "localStorage": {},
+      "plugins": {
+       "isEnabled": false,
+       "manifests": {
+        "scoria-dual": {
+         "dir": ".obsidian/plugins/scoria-dual",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        },
+        "scoria-only": {
+         "dir": ".obsidian/plugins/scoria-only",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        }
+       },
+       "enabledPlugins": [],
+       "loaded": [],
+       "dualLoaded": 0,
+       "commands": []
+      },
+      "obsidianJson": "{\"vaults\":{\"7f9989984efd49c7\":{\"path\":\"/tmp/claude-1000/s/131231058893/scratchpad/vault-full\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true}",
+      "uddJson": {
+       "obsidian.json": {
+        "sha": "0925cd5843115328",
+        "size": 149
+       }
+      },
+      "heard": {
+       "notices": [],
+       "errors": [],
+       "warns": []
+      },
+      "trustModal": {
+       "cls": "modal mod-lg mod-trust-folder",
+       "text": "Do you trust the author of this vault?You're opening this vault for the first time, and it comes with some plugins.If you obtained this vault from someone else, please note that plugins of unknown origin might pose security risks.If you do not fully trust the author of this vault, we recommend staying in Restricted Mode, so the plugins in this vault do not run.Browse vault in Restricted ModeTrust author and enable plugins",
+       "buttons": [
+        "Browse vault in Restricted Mode",
+        "Trust author and enable plugins"
+       ]
+      }
+     },
+     "s01-answer-modal": {
+      "trustModal": {
+       "cls": "modal mod-lg mod-trust-folder",
+       "text": "Do you trust the author of this vault?You're opening this vault for the first time, and it comes with some plugins.If you obtained this vault from someone else, please note that plugins of unknown origin might pose security risks.If you do not fully trust the author of this vault, we recommend staying in Restricted Mode, so the plugins in this vault do not run.Browse vault in Restricted ModeTrust author and enable plugins",
+       "buttons": [
+        "Browse vault in Restricted Mode",
+        "Trust author and enable plugins"
+       ]
+      },
+      "clicked": "Browse vault in Restricted Mode",
+      "effects": {
+       "vault": {
+        "added": [
+         "appearance.json",
+         "core-plugins.json",
+         "workspace.json"
+        ],
+        "removed": [],
+        "changed": [],
+        "touched": [
+         "app.json"
+        ]
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {},
+       "heard": {
+        "notices": [],
+        "errors": [],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": null,
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      },
+      "plugins": {
+       "isEnabled": false,
+       "manifests": {
+        "scoria-dual": {
+         "dir": ".obsidian/plugins/scoria-dual",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        },
+        "scoria-only": {
+         "dir": ".obsidian/plugins/scoria-only",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        }
+       },
+       "enabledPlugins": [],
+       "loaded": [],
+       "dualLoaded": 0,
+       "commands": []
+      },
+      "modalAfter": null,
+      "tab": {
+       "activeTab": "community-plugins",
+       "inMainDocument": false,
+       "headings": [],
+       "rows": [
+        {
+         "pluginId": null,
+         "name": "Community plugins, like any other software you install, could potentially cause data integrity and security issues. Plugin security is important to us. Here's what we do:",
+         "desc": "Code reviewPlugins in the official community directory are automatically reviewed after every update.Open sourceMost plugins are open source on GitHub, so you can inspect the code yourself.Peer auditWe have a large community of developers who watch out for each other.Report mechanismWe follow up and remove faulty plugins upon user report.",
+         "cls": "setting-item community-plugins-intro",
+         "buttons": [],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Allow community plugins",
+         "desc": "Plugins can execute arbitrary code on your device. We recommend backing up your data before enabling them.",
+         "cls": "setting-item",
+         "buttons": [
+          "Exit Restricted mode"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Learn more about plugin security",
+         "desc": "",
+         "cls": "setting-item community-plugins-learn-more-row",
+         "buttons": [],
+         "extra": [],
+         "toggle": null
+        }
+       ],
+       "modals": [
+        "Community pluginsOptionsGeneralAppearanceInterfaceEditorFiles and linksHotkeysKeychainCore pluginsCommunity pluginsCore pluginsBacklinksCanvasCommand paletteDaily notesFile recoveryNote composerPage previewQuick switcherSyncTemplatesCommunity pluginsCommunity plugins, like any other software you install, could potentially cause data integrity and security issues. Plugin security is important to us. Here's what we do:Code reviewPlugins in the official community directory are automatically reviewed after every update.Open sourceMost plugins are open source on GitHub, so you can inspect the code "
+       ]
+      },
+      "tabEffects": {
+       "vault": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {},
+       "heard": {
+        "notices": [],
+        "errors": [],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": null,
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      }
+     },
+     "s02-exit-restricted": {
+      "clicked": "Exit Restricted mode",
+      "afterClick": {
+       "activeTab": "community-plugins",
+       "inMainDocument": false,
+       "headings": [
+        "Installed plugins"
+       ],
+       "rows": [
+        {
+         "pluginId": null,
+         "name": "Restricted mode",
+         "desc": "Turn on Restricted mode to use the app without community plugins.",
+         "cls": "setting-item",
+         "buttons": [
+          "Turn on and reload"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Community plugins",
+         "desc": "Browse and install community plugins made by the community.",
+         "cls": "setting-item",
+         "buttons": [
+          "Browse"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Current plugins",
+         "desc": "You currently have 2 plugins installed. ",
+         "cls": "setting-item",
+         "buttons": [
+          "Check for updates"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Automatically check for plugin updates",
+         "desc": "Periodically check for plugin updates.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [],
+         "toggle": false
+        },
+        {
+         "pluginId": null,
+         "name": "Installed plugins",
+         "desc": "",
+         "cls": "setting-item setting-item-heading",
+         "buttons": [],
+         "extra": [
+          "Reload plugins",
+          "Open plugins folder"
+         ],
+         "toggle": null
+        },
+        {
+         "pluginId": "scoria-dual",
+         "name": "Scoria Dual v0.1.0 By Scoria probe",
+         "desc": "A fixture of the shared plugin folder probe.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [
+          "More options"
+         ],
+         "toggle": false
+        },
+        {
+         "pluginId": "scoria-only",
+         "name": "Scoria Only v0.1.0 By Scoria probe",
+         "desc": "A fixture of the shared plugin folder probe.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [
+          "More options"
+         ],
+         "toggle": false
+        }
+       ],
+       "modals": [
+        "Community pluginsOptionsGeneralAppearanceInterfaceEditorFiles and linksHotkeysKeychainCore pluginsCommunity pluginsCore pluginsBacklinksCanvasCommand paletteDaily notesFile recoveryNote composerPage previewQuick switcherSyncTemplatesCommunity pluginsRestricted modeTurn on Restricted mode to use the app without community plugins.Turn on and reloadCommunity pluginsBrowse and install community plugins made by the community.BrowseCurrent pluginsYou currently have 2 plugins installed. Check for updatesAutomatically check for plugin updatesPeriodically check for plugin updates.Installed pluginsScori"
+       ]
+      },
+      "effects": {
+       "vault": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {
+        "enable-plugin-7f9989984efd49c7": {
+         "before": null,
+         "after": "true"
+        }
+       },
+       "heard": {
+        "notices": [],
+        "errors": [],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": null,
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      },
+      "plugins": {
+       "isEnabled": true,
+       "manifests": {
+        "scoria-dual": {
+         "dir": ".obsidian/plugins/scoria-dual",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        },
+        "scoria-only": {
+         "dir": ".obsidian/plugins/scoria-only",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        }
+       },
+       "enabledPlugins": [],
+       "loaded": [],
+       "dualLoaded": 0,
+       "commands": []
+      }
+     },
+     "s03-check-for-updates": {
+      "clicked": "Check for updates",
+      "updatesKnown": {},
+      "tab": {
+       "activeTab": "community-plugins",
+       "inMainDocument": false,
+       "headings": [
+        "Installed plugins"
+       ],
+       "rows": [
+        {
+         "pluginId": null,
+         "name": "Restricted mode",
+         "desc": "Turn on Restricted mode to use the app without community plugins.",
+         "cls": "setting-item",
+         "buttons": [
+          "Turn on and reload"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Community plugins",
+         "desc": "Browse and install community plugins made by the community.",
+         "cls": "setting-item",
+         "buttons": [
+          "Browse"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Current plugins",
+         "desc": "You currently have 2 plugins installed. ",
+         "cls": "setting-item",
+         "buttons": [
+          "Check for updates"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Automatically check for plugin updates",
+         "desc": "Periodically check for plugin updates.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [],
+         "toggle": false
+        },
+        {
+         "pluginId": null,
+         "name": "Installed plugins",
+         "desc": "",
+         "cls": "setting-item setting-item-heading",
+         "buttons": [],
+         "extra": [
+          "Reload plugins",
+          "Open plugins folder"
+         ],
+         "toggle": null
+        },
+        {
+         "pluginId": "scoria-dual",
+         "name": "Scoria Dual v0.1.0 By Scoria probe",
+         "desc": "A fixture of the shared plugin folder probe.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [
+          "More options"
+         ],
+         "toggle": false
+        },
+        {
+         "pluginId": "scoria-only",
+         "name": "Scoria Only v0.1.0 By Scoria probe",
+         "desc": "A fixture of the shared plugin folder probe.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [
+          "More options"
+         ],
+         "toggle": false
+        }
+       ],
+       "modals": [
+        "Community pluginsOptionsGeneralAppearanceInterfaceEditorFiles and linksHotkeysKeychainCore pluginsCommunity pluginsCore pluginsBacklinksCanvasCommand paletteDaily notesFile recoveryNote composerPage previewQuick switcherSyncTemplatesCommunity pluginsRestricted modeTurn on Restricted mode to use the app without community plugins.Turn on and reloadCommunity pluginsBrowse and install community plugins made by the community.BrowseCurrent pluginsYou currently have 2 plugins installed. Check for updatesAutomatically check for plugin updatesPeriodically check for plugin updates.Installed pluginsScori"
+       ]
+      },
+      "effects": {
+       "vault": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {
+        "7f9989984efd49c7-last-plugin-update-check": {
+         "before": null,
+         "after": "1798059770744"
+        }
+       },
+       "heard": {
+        "notices": [
+         "[settings window] Checking for updates..."
+        ],
+        "errors": [],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": null,
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      }
+     },
+     "s04-toggles": {
+      "scoria-only": {
+       "on": "clicked",
+       "onEffects": {
+        "vault": {
+         "added": [
+          "community-plugins.json"
+         ],
+         "removed": [],
+         "changed": [],
+         "touched": []
+        },
+        "udd": {
+         "added": [],
+         "removed": [],
+         "changed": [],
+         "touched": []
+        },
+        "localStorage": {},
+        "heard": {
+         "notices": [
+          "[settings window] Failed to load plugin “scoria-only”"
+         ],
+         "errors": [
+          "Plugin failure: scoria-only Error: ENOENT: no such file or directory, open '/tmp/claude-1000/s/131231058893/scratchpad/vault-full/.obsidian/plugins/scoria-only/main.js'\n    at async open (node:internal/original-fs/promises:640:25)\n    at async Object.readFile (node:internal/original-fs/promises:1290:14)\n    at async UI.loadPlugin (app://obsidian.md/app.js:574:8504)\n    at async UI.enablePlugin (app://obsidian.md/app.js:575:2872)\n    at async UI.enablePluginAndSave (app://obsidian.md/app.js:575:3353)\n    at async Us.changeCallback (app://obsidian.md/app.js:669:1609)"
+         ],
+         "warns": []
+        },
+        "configs": {
+         ".obsidian/community-plugins.json": "[]",
+         ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+         ".obsidian/app.json": "{}",
+         ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+        }
+       },
+       "onPlugins": {
+        "isEnabled": true,
+        "manifests": {
+         "scoria-dual": {
+          "dir": ".obsidian/plugins/scoria-dual",
+          "version": "0.1.0",
+          "keys": [
+           "id",
+           "name",
+           "version",
+           "minAppVersion",
+           "description",
+           "author",
+           "scoria",
+           "dir"
+          ]
+         },
+         "scoria-only": {
+          "dir": ".obsidian/plugins/scoria-only",
+          "version": "0.1.0",
+          "keys": [
+           "id",
+           "name",
+           "version",
+           "minAppVersion",
+           "description",
+           "author",
+           "scoria",
+           "dir"
+          ]
+         }
+        },
+        "enabledPlugins": [],
+        "loaded": [],
+        "dualLoaded": 0,
+        "commands": []
+       },
+       "onDir": {
+        "data.json": {
+         "sha": "4c2d401c9cf74898",
+         "size": 32,
+         "mtimeMs": 1798059751642
+        },
+        "manifest.json": {
+         "sha": "ff6530662d2cd131",
+         "size": 280,
+         "mtimeMs": 1798059751642
+        },
+        "scoria.wasm": {
+         "sha": "299d869d3962b601",
+         "size": 56886,
+         "mtimeMs": 1798059751642
+        }
+       },
+       "rowOn": {
+        "toggleOn": false,
+        "name": "Scoria Only v0.1.0 By Scoria probe"
+       },
+       "rowOnReopened": {
+        "toggleOn": false,
+        "name": "Scoria Only v0.1.0 By Scoria probe"
+       }
+      },
+      "scoria-dual": {
+       "on": "clicked",
+       "onEffects": {
+        "vault": {
+         "added": [],
+         "removed": [],
+         "changed": [
+          "community-plugins.json"
+         ],
+         "touched": []
+        },
+        "udd": {
+         "added": [],
+         "removed": [],
+         "changed": [],
+         "touched": []
+        },
+        "localStorage": {},
+        "heard": {
+         "notices": [],
+         "errors": [],
+         "warns": []
+        },
+        "configs": {
+         ".obsidian/community-plugins.json": "[\n  \"scoria-dual\"\n]",
+         ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+         ".obsidian/app.json": "{}",
+         ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+        }
+       },
+       "onPlugins": {
+        "isEnabled": true,
+        "manifests": {
+         "scoria-dual": {
+          "dir": ".obsidian/plugins/scoria-dual",
+          "version": "0.1.0",
+          "keys": [
+           "id",
+           "name",
+           "version",
+           "minAppVersion",
+           "description",
+           "author",
+           "scoria",
+           "dir"
+          ]
+         },
+         "scoria-only": {
+          "dir": ".obsidian/plugins/scoria-only",
+          "version": "0.1.0",
+          "keys": [
+           "id",
+           "name",
+           "version",
+           "minAppVersion",
+           "description",
+           "author",
+           "scoria",
+           "dir"
+          ]
+         }
+        },
+        "enabledPlugins": [
+         "scoria-dual"
+        ],
+        "loaded": [
+         "scoria-dual"
+        ],
+        "dualLoaded": 1,
+        "commands": [
+         "scoria-dual:hello"
+        ]
+       },
+       "onDir": {
+        "data.json": {
+         "sha": "4c2d401c9cf74898",
+         "size": 32,
+         "mtimeMs": 1798059751642
+        },
+        "main.js": {
+         "sha": "bb0aabb558cac90d",
+         "size": 221,
+         "mtimeMs": 1798059751642
+        },
+        "manifest.json": {
+         "sha": "43cd8650ee6e1f01",
+         "size": 280,
+         "mtimeMs": 1798059751642
+        },
+        "scoria.wasm": {
+         "sha": "299d869d3962b601",
+         "size": 56886,
+         "mtimeMs": 1798059751642
+        }
+       },
+       "rowOn": {
+        "toggleOn": true,
+        "name": "Scoria Dual v0.1.0 By Scoria probe"
+       },
+       "rowOnReopened": {
+        "toggleOn": true,
+        "name": "Scoria Dual v0.1.0 By Scoria probe"
+       },
+       "off": "clicked",
+       "offEffects": {
+        "vault": {
+         "added": [],
+         "removed": [],
+         "changed": [
+          "community-plugins.json"
+         ],
+         "touched": []
+        },
+        "udd": {
+         "added": [],
+         "removed": [],
+         "changed": [],
+         "touched": []
+        },
+        "localStorage": {},
+        "heard": {
+         "notices": [],
+         "errors": [],
+         "warns": []
+        },
+        "configs": {
+         ".obsidian/community-plugins.json": "[]",
+         ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+         ".obsidian/app.json": "{}",
+         ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+        }
+       },
+       "offPlugins": {
+        "isEnabled": true,
+        "manifests": {
+         "scoria-dual": {
+          "dir": ".obsidian/plugins/scoria-dual",
+          "version": "0.1.0",
+          "keys": [
+           "id",
+           "name",
+           "version",
+           "minAppVersion",
+           "description",
+           "author",
+           "scoria",
+           "dir"
+          ]
+         },
+         "scoria-only": {
+          "dir": ".obsidian/plugins/scoria-only",
+          "version": "0.1.0",
+          "keys": [
+           "id",
+           "name",
+           "version",
+           "minAppVersion",
+           "description",
+           "author",
+           "scoria",
+           "dir"
+          ]
+         }
+        },
+        "enabledPlugins": [],
+        "loaded": [],
+        "dualLoaded": 1,
+        "commands": []
+       }
+      }
+     },
+     "s05-list-from-outside": {
+      "written": "[\n  \"scoria-only\",\n  \"ghost-plugin\",\n  \"scoria-bare\",\n  \"scoria-dual\"\n]",
+      "beforeReload": {
+       "effects": {
+        "vault": {
+         "added": [],
+         "removed": [],
+         "changed": [
+          "community-plugins.json"
+         ],
+         "touched": []
+        },
+        "udd": {
+         "added": [],
+         "removed": [],
+         "changed": [],
+         "touched": []
+        },
+        "localStorage": {},
+        "heard": {
+         "notices": [],
+         "errors": [],
+         "warns": []
+        },
+        "configs": {
+         ".obsidian/community-plugins.json": "[\n  \"scoria-only\",\n  \"ghost-plugin\",\n  \"scoria-bare\",\n  \"scoria-dual\"\n]",
+         ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+         ".obsidian/app.json": "{}",
+         ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+        }
+       },
+       "plugins": {
+        "isEnabled": true,
+        "manifests": {
+         "scoria-dual": {
+          "dir": ".obsidian/plugins/scoria-dual",
+          "version": "0.1.0",
+          "keys": [
+           "id",
+           "name",
+           "version",
+           "minAppVersion",
+           "description",
+           "author",
+           "scoria",
+           "dir"
+          ]
+         },
+         "scoria-only": {
+          "dir": ".obsidian/plugins/scoria-only",
+          "version": "0.1.0",
+          "keys": [
+           "id",
+           "name",
+           "version",
+           "minAppVersion",
+           "description",
+           "author",
+           "scoria",
+           "dir"
+          ]
+         }
+        },
+        "enabledPlugins": [],
+        "loaded": [],
+        "dualLoaded": 1,
+        "commands": []
+       }
+      },
+      "afterReload": {
+       "plugins": {
+        "isEnabled": true,
+        "manifests": {
+         "scoria-dual": {
+          "dir": ".obsidian/plugins/scoria-dual",
+          "version": "0.1.0",
+          "keys": [
+           "id",
+           "name",
+           "version",
+           "minAppVersion",
+           "description",
+           "author",
+           "scoria",
+           "dir"
+          ]
+         },
+         "scoria-only": {
+          "dir": ".obsidian/plugins/scoria-only",
+          "version": "0.1.0",
+          "keys": [
+           "id",
+           "name",
+           "version",
+           "minAppVersion",
+           "description",
+           "author",
+           "scoria",
+           "dir"
+          ]
+         }
+        },
+        "enabledPlugins": [
+         "scoria-only",
+         "ghost-plugin",
+         "scoria-bare",
+         "scoria-dual"
+        ],
+        "loaded": [
+         "scoria-dual"
+        ],
+        "dualLoaded": 1,
+        "commands": [
+         "scoria-dual:hello"
+        ]
+       },
+       "effects": {
+        "vault": {
+         "added": [],
+         "removed": [],
+         "changed": [],
+         "touched": [
+          "app.json",
+          "appearance.json",
+          "community-plugins.json",
+          "core-plugins.json",
+          "workspace.json"
+         ]
+        },
+        "udd": {
+         "added": [],
+         "removed": [],
+         "changed": [],
+         "touched": []
+        },
+        "localStorage": {},
+        "heard": {
+         "notices": [
+          "Failed to load plugin “scoria-only”"
+         ],
+         "errors": [],
+         "warns": []
+        },
+        "configs": {
+         ".obsidian/community-plugins.json": "[\n  \"scoria-only\",\n  \"ghost-plugin\",\n  \"scoria-bare\",\n  \"scoria-dual\"\n]",
+         ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+         ".obsidian/app.json": "{}",
+         ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+        }
+       }
+      },
+      "listAfterReload": "[\n  \"scoria-only\",\n  \"ghost-plugin\",\n  \"scoria-bare\",\n  \"scoria-dual\"\n]",
+      "tab": {
+       "activeTab": "community-plugins",
+       "inMainDocument": false,
+       "headings": [
+        "Installed plugins"
+       ],
+       "rows": [
+        {
+         "pluginId": null,
+         "name": "Restricted mode",
+         "desc": "Turn on Restricted mode to use the app without community plugins.",
+         "cls": "setting-item",
+         "buttons": [
+          "Turn on and reload"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Community plugins",
+         "desc": "Browse and install community plugins made by the community.",
+         "cls": "setting-item",
+         "buttons": [
+          "Browse"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Current plugins",
+         "desc": "You currently have 2 plugins installed. ",
+         "cls": "setting-item",
+         "buttons": [
+          "Check for updates"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Automatically check for plugin updates",
+         "desc": "Periodically check for plugin updates.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [],
+         "toggle": false
+        },
+        {
+         "pluginId": null,
+         "name": "Installed plugins",
+         "desc": "",
+         "cls": "setting-item setting-item-heading",
+         "buttons": [],
+         "extra": [
+          "Reload plugins",
+          "Open plugins folder"
+         ],
+         "toggle": null
+        },
+        {
+         "pluginId": "scoria-dual",
+         "name": "Scoria Dual v0.1.0 By Scoria probe",
+         "desc": "A fixture of the shared plugin folder probe.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [
+          "More options"
+         ],
+         "toggle": true
+        },
+        {
+         "pluginId": "scoria-only",
+         "name": "Scoria Only v0.1.0 By Scoria probe",
+         "desc": "A fixture of the shared plugin folder probe.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [
+          "More options"
+         ],
+         "toggle": false
+        }
+       ],
+       "modals": [
+        "Community pluginsOptionsGeneralAppearanceInterfaceEditorFiles and linksHotkeysKeychainCore pluginsCommunity pluginsCore pluginsBacklinksCanvasCommand paletteDaily notesFile recoveryNote composerPage previewQuick switcherSyncTemplatesCommunity pluginsRestricted modeTurn on Restricted mode to use the app without community plugins.Turn on and reloadCommunity pluginsBrowse and install community plugins made by the community.BrowseCurrent pluginsYou currently have 2 plugins installed. Check for updatesAutomatically check for plugin updatesPeriodically check for plugin updates.Installed pluginsScori"
+       ]
+      },
+      "dualOff": "clicked",
+      "dualOffEffects": {
+       "vault": {
+        "added": [],
+        "removed": [],
+        "changed": [
+         "community-plugins.json"
+        ],
+        "touched": []
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {},
+       "heard": {
+        "notices": [],
+        "errors": [],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": "[\n  \"scoria-only\",\n  \"ghost-plugin\",\n  \"scoria-bare\"\n]",
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      },
+      "dualOn": "clicked",
+      "dualOnEffects": {
+       "vault": {
+        "added": [],
+        "removed": [],
+        "changed": [
+         "community-plugins.json"
+        ],
+        "touched": []
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {},
+       "heard": {
+        "notices": [],
+        "errors": [],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": "[\n  \"scoria-only\",\n  \"ghost-plugin\",\n  \"scoria-bare\",\n  \"scoria-dual\"\n]",
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      },
+      "plugins": {
+       "isEnabled": true,
+       "manifests": {
+        "scoria-dual": {
+         "dir": ".obsidian/plugins/scoria-dual",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        },
+        "scoria-only": {
+         "dir": ".obsidian/plugins/scoria-only",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        }
+       },
+       "enabledPlugins": [
+        "scoria-only",
+        "ghost-plugin",
+        "scoria-bare",
+        "scoria-dual"
+       ],
+       "loaded": [
+        "scoria-dual"
+       ],
+       "dualLoaded": 2,
+       "commands": [
+        "scoria-dual:hello"
+       ]
+      }
+     },
+     "s06-updater": {
+      "install": {
+       "manifest": {
+        "id": "obsidian-hider",
+        "name": "Hider",
+        "version": "1.6.2",
+        "minAppVersion": "1.11.1",
+        "description": "Hide UI elements such as tooltips, status, titlebar and more.",
+        "author": "@kepano",
+        "authorUrl": "https://www.twitter.com/kepano",
+        "fundingUrl": "https://www.buymeacoffee.com/kepano",
+        "isDesktopOnly": false
+       },
+       "returned": true
+      },
+      "installedDir": {
+       "main.js": {
+        "sha": "ea4d3f343d9a62e8",
+        "size": 6031,
+        "mtimeMs": 1798059818395
+       },
+       "manifest.json": {
+        "sha": "ace1658437f19537",
+        "size": 325,
+        "mtimeMs": 1798059818396
+       },
+       "styles.css": {
+        "sha": "6b6cd096c1751a5f",
+        "size": 1538,
+        "mtimeMs": 1798059818395
+       }
+      },
+      "installEffects": {
+       "vault": {
+        "added": [
+         "plugins/obsidian-hider/",
+         "plugins/obsidian-hider/main.js",
+         "plugins/obsidian-hider/manifest.json",
+         "plugins/obsidian-hider/styles.css"
+        ],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {},
+       "heard": {
+        "notices": [
+         "[settings window] Installing plugin “Hider”..."
+        ],
+        "errors": [],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": "[\n  \"scoria-only\",\n  \"ghost-plugin\",\n  \"scoria-bare\",\n  \"scoria-dual\"\n]",
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      },
+      "dirBefore": {
+       "assets/": "dir",
+       "assets/icon.svg": {
+        "sha": "d4dc56669143034f",
+        "size": 6,
+        "mtimeMs": 1798059820902
+       },
+       "data.json": {
+        "sha": "4c2d401c9cf74898",
+        "size": 32,
+        "mtimeMs": 1798059820902
+       },
+       "main.js": {
+        "sha": "ea4d3f343d9a62e8",
+        "size": 6031,
+        "mtimeMs": 1798059818395
+       },
+       "manifest.json": {
+        "sha": "51e479cb9f60976e",
+        "size": 445,
+        "mtimeMs": 1798059820901
+       },
+       "notes.txt": {
+        "sha": "c2f47254648645da",
+        "size": 16,
+        "mtimeMs": 1798059820902
+       },
+       "scoria.wasm": {
+        "sha": "299d869d3962b601",
+        "size": 56886,
+        "mtimeMs": 1798059820902
+       },
+       "styles.css": {
+        "sha": "6b6cd096c1751a5f",
+        "size": 1538,
+        "mtimeMs": 1798059818395
+       }
+      },
+      "manifestBefore": "{\n  \"id\": \"obsidian-hider\",\n  \"name\": \"Hider\",\n  \"version\": \"1.6.2\",\n  \"minAppVersion\": \"1.11.1\",\n  \"description\": \"Hide UI elements such as tooltips, status, titlebar and more.\",\n  \"author\": \"@kepano\",\n  \"authorUrl\": \"https://www.twitter.com/kepano\",\n  \"fundingUrl\": \"https://www.buymeacoffee.com/kepano\",\n  \"isDesktopOnly\": false,\n  \"scoria\": {\n    \"apiVersion\": 1,\n    \"readVault\": true,\n    \"pluginData\": true\n  },\n  \"unknownKey\": \"kept?\"\n}\n",
+      "check": "Check for updates",
+      "tabAfterCheck": {
+       "activeTab": "community-plugins",
+       "inMainDocument": false,
+       "headings": [
+        "Installed plugins"
+       ],
+       "rows": [
+        {
+         "pluginId": null,
+         "name": "Restricted mode",
+         "desc": "Turn on Restricted mode to use the app without community plugins.",
+         "cls": "setting-item",
+         "buttons": [
+          "Turn on and reload"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Community plugins",
+         "desc": "Browse and install community plugins made by the community.",
+         "cls": "setting-item",
+         "buttons": [
+          "Browse"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Current plugins",
+         "desc": "You currently have 3 plugins installed. Found 1 plugin to update.",
+         "cls": "setting-item",
+         "buttons": [
+          "Update all"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Automatically check for plugin updates",
+         "desc": "Periodically check for plugin updates.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [],
+         "toggle": false
+        },
+        {
+         "pluginId": null,
+         "name": "Installed plugins",
+         "desc": "",
+         "cls": "setting-item setting-item-heading",
+         "buttons": [],
+         "extra": [
+          "Reload plugins",
+          "Open plugins folder"
+         ],
+         "toggle": null
+        },
+        {
+         "pluginId": "obsidian-hider",
+         "name": "Hider v1.6.2 By @kepano",
+         "desc": "Hide UI elements such as tooltips, status, titlebar and more.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [
+          "Update"
+         ],
+         "extra": [
+          "More options"
+         ],
+         "toggle": false
+        },
+        {
+         "pluginId": "scoria-dual",
+         "name": "Scoria Dual v0.1.0 By Scoria probe",
+         "desc": "A fixture of the shared plugin folder probe.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [
+          "More options"
+         ],
+         "toggle": true
+        },
+        {
+         "pluginId": "scoria-only",
+         "name": "Scoria Only v0.1.0 By Scoria probe",
+         "desc": "A fixture of the shared plugin folder probe.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [
+          "More options"
+         ],
+         "toggle": false
+        }
+       ],
+       "modals": [
+        "Community pluginsOptionsGeneralAppearanceInterfaceEditorFiles and linksHotkeysKeychainCore pluginsCommunity pluginsCore pluginsBacklinksCanvasCommand paletteDaily notesFile recoveryNote composerPage previewQuick switcherSyncTemplatesCommunity pluginsRestricted modeTurn on Restricted mode to use the app without community plugins.Turn on and reloadCommunity pluginsBrowse and install community plugins made by the community.BrowseCurrent pluginsYou currently have 3 plugins installed. Found 1 plugin to update.Update allAutomatically check for plugin updatesPeriodically check for plugin updates.Inst"
+       ]
+      },
+      "updatesKnown": {
+       "obsidian-hider": {
+        "repo": "kepano/obsidian-hider",
+        "version": "1.7.1",
+        "manifest": {
+         "id": "obsidian-hider",
+         "name": "Hider",
+         "version": "1.7.1",
+         "minAppVersion": "1.13.1",
+         "description": "Hide UI elements such as tooltips, status, titlebar and more.",
+         "author": "kepano",
+         "authorUrl": "https://stephango.com/",
+         "isDesktopOnly": false
+        }
+       }
+      },
+      "updateAll": "Update all",
+      "tabAfterUpdate": {
+       "activeTab": "community-plugins",
+       "inMainDocument": false,
+       "headings": [
+        "Installed plugins"
+       ],
+       "rows": [
+        {
+         "pluginId": null,
+         "name": "Restricted mode",
+         "desc": "Turn on Restricted mode to use the app without community plugins.",
+         "cls": "setting-item",
+         "buttons": [
+          "Turn on and reload"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Community plugins",
+         "desc": "Browse and install community plugins made by the community.",
+         "cls": "setting-item",
+         "buttons": [
+          "Browse"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Current plugins",
+         "desc": "You currently have 3 plugins installed. ",
+         "cls": "setting-item",
+         "buttons": [
+          "Check for updates"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Automatically check for plugin updates",
+         "desc": "Periodically check for plugin updates.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [],
+         "toggle": false
+        },
+        {
+         "pluginId": null,
+         "name": "Installed plugins",
+         "desc": "",
+         "cls": "setting-item setting-item-heading",
+         "buttons": [],
+         "extra": [
+          "Reload plugins",
+          "Open plugins folder"
+         ],
+         "toggle": null
+        },
+        {
+         "pluginId": "obsidian-hider",
+         "name": "Hider v1.7.1 By kepano",
+         "desc": "Hide UI elements such as tooltips, status, titlebar and more.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [
+          "More options"
+         ],
+         "toggle": false
+        },
+        {
+         "pluginId": "scoria-dual",
+         "name": "Scoria Dual v0.1.0 By Scoria probe",
+         "desc": "A fixture of the shared plugin folder probe.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [
+          "More options"
+         ],
+         "toggle": true
+        },
+        {
+         "pluginId": "scoria-only",
+         "name": "Scoria Only v0.1.0 By Scoria probe",
+         "desc": "A fixture of the shared plugin folder probe.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [
+          "More options"
+         ],
+         "toggle": false
+        }
+       ],
+       "modals": [
+        "Community pluginsOptionsGeneralAppearanceInterfaceEditorFiles and linksHotkeysKeychainCore pluginsCommunity pluginsCore pluginsBacklinksCanvasCommand paletteDaily notesFile recoveryNote composerPage previewQuick switcherSyncTemplatesCommunity pluginsRestricted modeTurn on Restricted mode to use the app without community plugins.Turn on and reloadCommunity pluginsBrowse and install community plugins made by the community.BrowseCurrent pluginsYou currently have 3 plugins installed. Check for updatesAutomatically check for plugin updatesPeriodically check for plugin updates.Installed pluginsHider"
+       ]
+      },
+      "dirAfter": {
+       "assets/": "dir",
+       "assets/icon.svg": {
+        "sha": "d4dc56669143034f",
+        "size": 6,
+        "mtimeMs": 1798059820902
+       },
+       "data.json": {
+        "sha": "4c2d401c9cf74898",
+        "size": 32,
+        "mtimeMs": 1798059820902
+       },
+       "main.js": {
+        "sha": "78824c322e2ca53b",
+        "size": 4324,
+        "mtimeMs": 1798059834806
+       },
+       "manifest.json": {
+        "sha": "98af5d65438368ad",
+        "size": 262,
+        "mtimeMs": 1798059834807
+       },
+       "notes.txt": {
+        "sha": "c2f47254648645da",
+        "size": 16,
+        "mtimeMs": 1798059820902
+       },
+       "scoria.wasm": {
+        "sha": "299d869d3962b601",
+        "size": 56886,
+        "mtimeMs": 1798059820902
+       },
+       "styles.css": {
+        "sha": "feea610c7da9b46c",
+        "size": 1653,
+        "mtimeMs": 1798059834806
+       }
+      },
+      "dirDiff": {
+       "added": [],
+       "removed": [],
+       "changed": [
+        "main.js",
+        "manifest.json",
+        "styles.css"
+       ],
+       "touched": []
+      },
+      "manifestAfter": "{\n\t\"id\": \"obsidian-hider\",\n\t\"name\": \"Hider\",\n\t\"version\": \"1.7.1\",\n\t\"minAppVersion\": \"1.13.1\",\n\t\"description\": \"Hide UI elements such as tooltips, status, titlebar and more.\",\n\t\"author\": \"kepano\",\n\t\"authorUrl\": \"https://stephango.com/\",\n\t\"isDesktopOnly\": false\n}\n",
+      "dataAfter": "{\"kept\":  \"as written\",\n \"n\": 1}",
+      "effects": {
+       "vault": {
+        "added": [],
+        "removed": [],
+        "changed": [
+         "plugins/obsidian-hider/main.js",
+         "plugins/obsidian-hider/manifest.json",
+         "plugins/obsidian-hider/styles.css"
+        ],
+        "touched": []
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {
+        "7f9989984efd49c7-last-plugin-update-check": {
+         "before": "1798059770744",
+         "after": "1798059825314"
+        }
+       },
+       "heard": {
+        "notices": [
+         "[settings window] Checking for updates...",
+         "[settings window] Installing plugin “Hider”..."
+        ],
+        "errors": [],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": "[\n  \"scoria-only\",\n  \"ghost-plugin\",\n  \"scoria-bare\",\n  \"scoria-dual\"\n]",
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      }
+     },
+     "s07-uninstall": {
+      "obsidian-hider": {
+       "dirBefore": {
+        "assets/": "dir",
+        "assets/icon.svg": {
+         "sha": "d4dc56669143034f",
+         "size": 6,
+         "mtimeMs": 1798059820902
+        },
+        "data.json": {
+         "sha": "4c2d401c9cf74898",
+         "size": 32,
+         "mtimeMs": 1798059820902
+        },
+        "main.js": {
+         "sha": "78824c322e2ca53b",
+         "size": 4324,
+         "mtimeMs": 1798059834806
+        },
+        "manifest.json": {
+         "sha": "98af5d65438368ad",
+         "size": 262,
+         "mtimeMs": 1798059834807
+        },
+        "notes.txt": {
+         "sha": "c2f47254648645da",
+         "size": 16,
+         "mtimeMs": 1798059820902
+        },
+        "scoria.wasm": {
+         "sha": "299d869d3962b601",
+         "size": 56886,
+         "mtimeMs": 1798059820902
+        },
+        "styles.css": {
+         "sha": "feea610c7da9b46c",
+         "size": 1653,
+         "mtimeMs": 1798059834806
+        }
+       },
+       "listBefore": "[\n  \"scoria-only\",\n  \"ghost-plugin\",\n  \"scoria-bare\",\n  \"scoria-dual\"\n]",
+       "menu": {
+        "menu": [
+         "View details",
+         "Open community page",
+         "Show in system explorer",
+         "Uninstall"
+        ],
+        "picked": "Uninstall"
+       },
+       "modal": [
+        "Uninstall pluginAre you sure you want to uninstall this plugin? This will delete the folder of the plugin.UninstallCancel"
+       ],
+       "confirmed": "Uninstall",
+       "dirAfter": {},
+       "folderExists": false,
+       "effects": {
+        "vault": {
+         "added": [],
+         "removed": [
+          "plugins/obsidian-hider/",
+          "plugins/obsidian-hider/assets/",
+          "plugins/obsidian-hider/assets/icon.svg",
+          "plugins/obsidian-hider/data.json",
+          "plugins/obsidian-hider/main.js",
+          "plugins/obsidian-hider/manifest.json",
+          "plugins/obsidian-hider/notes.txt",
+          "plugins/obsidian-hider/scoria.wasm",
+          "plugins/obsidian-hider/styles.css"
+         ],
+         "changed": [],
+         "touched": [
+          "community-plugins.json"
+         ]
+        },
+        "udd": {
+         "added": [],
+         "removed": [],
+         "changed": [],
+         "touched": []
+        },
+        "localStorage": {},
+        "heard": {
+         "notices": [],
+         "errors": [],
+         "warns": []
+        },
+        "configs": {
+         ".obsidian/community-plugins.json": "[\n  \"scoria-only\",\n  \"ghost-plugin\",\n  \"scoria-bare\",\n  \"scoria-dual\"\n]",
+         ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+         ".obsidian/app.json": "{}",
+         ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+        }
+       },
+       "manifestsKnown": [
+        "scoria-dual",
+        "scoria-only"
+       ]
+      },
+      "scoria-only": {
+       "dirBefore": {
+        "data.json": {
+         "sha": "4c2d401c9cf74898",
+         "size": 32,
+         "mtimeMs": 1798059751642
+        },
+        "manifest.json": {
+         "sha": "ff6530662d2cd131",
+         "size": 280,
+         "mtimeMs": 1798059751642
+        },
+        "scoria.wasm": {
+         "sha": "299d869d3962b601",
+         "size": 56886,
+         "mtimeMs": 1798059751642
+        }
+       },
+       "listBefore": "[\n  \"scoria-only\",\n  \"ghost-plugin\",\n  \"scoria-bare\",\n  \"scoria-dual\"\n]",
+       "menu": {
+        "menu": [
+         "View details",
+         "Open community page",
+         "Show in system explorer",
+         "Uninstall"
+        ],
+        "picked": "Uninstall"
+       },
+       "modal": [
+        "Uninstall pluginAre you sure you want to uninstall this plugin? This will delete the folder of the plugin.UninstallCancel"
+       ],
+       "confirmed": "Uninstall",
+       "dirAfter": {},
+       "folderExists": false,
+       "effects": {
+        "vault": {
+         "added": [],
+         "removed": [
+          "plugins/scoria-only/",
+          "plugins/scoria-only/data.json",
+          "plugins/scoria-only/manifest.json",
+          "plugins/scoria-only/scoria.wasm"
+         ],
+         "changed": [
+          "community-plugins.json"
+         ],
+         "touched": []
+        },
+        "udd": {
+         "added": [],
+         "removed": [],
+         "changed": [],
+         "touched": []
+        },
+        "localStorage": {},
+        "heard": {
+         "notices": [],
+         "errors": [],
+         "warns": []
+        },
+        "configs": {
+         ".obsidian/community-plugins.json": "[\n  \"ghost-plugin\",\n  \"scoria-bare\",\n  \"scoria-dual\"\n]",
+         ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+         ".obsidian/app.json": "{}",
+         ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+        }
+       },
+       "manifestsKnown": [
+        "scoria-dual"
+       ]
+      }
+     },
+     "s09-quit": {
+      "before": {
+       "configs": {
+        ".obsidian/community-plugins.json": "[\n  \"ghost-plugin\",\n  \"scoria-bare\",\n  \"scoria-dual\"\n]",
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       },
+       "files": {
+        "app.json": {
+         "sha": "44136fa355b3678a",
+         "size": 2,
+         "mtimeMs": 1798059803204
+        },
+        "appearance.json": {
+         "sha": "cdddd1dc7bd972e6",
+         "size": 24,
+         "mtimeMs": 1798059803205
+        },
+        "community-plugins.json": {
+         "sha": "5ec306d92bf77712",
+         "size": 54,
+         "mtimeMs": 1798059859276
+        },
+        "core-plugins.json": {
+         "sha": "79985eff638a8a3f",
+         "size": 666,
+         "mtimeMs": 1798059802743
+        },
+        "plugins/": "dir",
+        "plugins/scoria-bare/": "dir",
+        "plugins/scoria-bare/scoria.wasm": {
+         "sha": "299d869d3962b601",
+         "size": 56886,
+         "mtimeMs": 1798059751643
+        },
+        "plugins/scoria-dual/": "dir",
+        "plugins/scoria-dual/data.json": {
+         "sha": "4c2d401c9cf74898",
+         "size": 32,
+         "mtimeMs": 1798059751642
+        },
+        "plugins/scoria-dual/main.js": {
+         "sha": "bb0aabb558cac90d",
+         "size": 221,
+         "mtimeMs": 1798059751642
+        },
+        "plugins/scoria-dual/manifest.json": {
+         "sha": "43cd8650ee6e1f01",
+         "size": 280,
+         "mtimeMs": 1798059751642
+        },
+        "plugins/scoria-dual/scoria.wasm": {
+         "sha": "299d869d3962b601",
+         "size": 56886,
+         "mtimeMs": 1798059751642
+        },
+        "scoria-community-plugins.json": {
+         "sha": "34b6e40101436a58",
+         "size": 36,
+         "mtimeMs": 1798059751643
+        },
+        "workspace.json": {
+         "sha": "321d67ad5da22aca",
+         "size": 4843,
+         "mtimeMs": 1798059803267
+        }
+       }
+      },
+      "sinceBefore": {
+       "added": [],
+       "removed": [],
+       "changed": [],
+       "touched": []
+      },
+      "configs": {
+       ".obsidian/community-plugins.json": "[\n  \"ghost-plugin\",\n  \"scoria-bare\",\n  \"scoria-dual\"\n]",
+       ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+       ".obsidian/app.json": "{}",
+       ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+      }
+     }
+    },
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "vaultPath": "/tmp/claude-1000/s/131231058893/scratchpad/vault-full",
+    "appId": "7f9989984efd49c7",
+    "obsidianVersion": "1.15.1"
+   },
+   "after-restart": {
+    "startedAt": "2026-12-23T21:04:26.397Z",
+    "fixture": "full",
+    "trust": false,
+    "steps": {
+     "r00-relaunched": {
+      "files": {
+       "app.json": {
+        "sha": "44136fa355b3678a",
+        "size": 2,
+        "mtimeMs": 1798059803204
+       },
+       "appearance.json": {
+        "sha": "cdddd1dc7bd972e6",
+        "size": 24,
+        "mtimeMs": 1798059803205
+       },
+       "community-plugins.json": {
+        "sha": "5ec306d92bf77712",
+        "size": 54,
+        "mtimeMs": 1798059859276
+       },
+       "core-plugins.json": {
+        "sha": "79985eff638a8a3f",
+        "size": 666,
+        "mtimeMs": 1798059802743
+       },
+       "plugins/": "dir",
+       "plugins/scoria-bare/": "dir",
+       "plugins/scoria-bare/scoria.wasm": {
+        "sha": "299d869d3962b601",
+        "size": 56886,
+        "mtimeMs": 1798059751643
+       },
+       "plugins/scoria-dual/": "dir",
+       "plugins/scoria-dual/data.json": {
+        "sha": "4c2d401c9cf74898",
+        "size": 32,
+        "mtimeMs": 1798059751642
+       },
+       "plugins/scoria-dual/main.js": {
+        "sha": "bb0aabb558cac90d",
+        "size": 221,
+        "mtimeMs": 1798059751642
+       },
+       "plugins/scoria-dual/manifest.json": {
+        "sha": "43cd8650ee6e1f01",
+        "size": 280,
+        "mtimeMs": 1798059751642
+       },
+       "plugins/scoria-dual/scoria.wasm": {
+        "sha": "299d869d3962b601",
+        "size": 56886,
+        "mtimeMs": 1798059751642
+       },
+       "scoria-community-plugins.json": {
+        "sha": "34b6e40101436a58",
+        "size": 36,
+        "mtimeMs": 1798059751643
+       },
+       "workspace.json": {
+        "sha": "321d67ad5da22aca",
+        "size": 4843,
+        "mtimeMs": 1798059803267
+       }
+      },
+      "sinceFixtures": {
+       "added": [
+        "appearance.json",
+        "community-plugins.json",
+        "core-plugins.json",
+        "workspace.json"
+       ],
+       "removed": [
+        "plugins/scoria-only/",
+        "plugins/scoria-only/data.json",
+        "plugins/scoria-only/manifest.json",
+        "plugins/scoria-only/scoria.wasm"
+       ],
+       "changed": [],
+       "touched": [
+        "app.json"
+       ]
+      },
+      "configs": {
+       ".obsidian/community-plugins.json": "[\n  \"ghost-plugin\",\n  \"scoria-bare\",\n  \"scoria-dual\"\n]",
+       ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+       ".obsidian/app.json": "{}",
+       ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+      },
+      "localStorage": {
+       "7f9989984efd49c7-last-plugin-update-check": "1798059825314",
+       "enable-plugin-7f9989984efd49c7": "true"
+      },
+      "plugins": {
+       "isEnabled": true,
+       "manifests": {
+        "scoria-dual": {
+         "dir": ".obsidian/plugins/scoria-dual",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        }
+       },
+       "enabledPlugins": [
+        "ghost-plugin",
+        "scoria-bare",
+        "scoria-dual"
+       ],
+       "loaded": [
+        "scoria-dual"
+       ],
+       "dualLoaded": 1,
+       "commands": [
+        "scoria-dual:hello"
+       ]
+      },
+      "obsidianJson": "{\"vaults\":{\"7f9989984efd49c7\":{\"path\":\"/tmp/claude-1000/s/131231058893/scratchpad/vault-full\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true}",
+      "uddJson": {
+       "7f9989984efd49c7.json": {
+        "sha": "5f9b4a8151bbbf35",
+        "size": 437
+       },
+       "obsidian.json": {
+        "sha": "0925cd5843115328",
+        "size": 149
+       }
+      },
+      "heard": {
+       "notices": [],
+       "errors": [],
+       "warns": []
+      },
+      "trustModal": null,
+      "sinceQuit": {
+       "added": [],
+       "removed": [],
+       "changed": [],
+       "touched": []
+      }
+     },
+     "r01-tab": {
+      "tab": {
+       "activeTab": "community-plugins",
+       "inMainDocument": false,
+       "headings": [
+        "Installed plugins"
+       ],
+       "rows": [
+        {
+         "pluginId": null,
+         "name": "Restricted mode",
+         "desc": "Turn on Restricted mode to use the app without community plugins.",
+         "cls": "setting-item",
+         "buttons": [
+          "Turn on and reload"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Community plugins",
+         "desc": "Browse and install community plugins made by the community.",
+         "cls": "setting-item",
+         "buttons": [
+          "Browse"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Current plugins",
+         "desc": "You currently have 1 plugin installed. ",
+         "cls": "setting-item",
+         "buttons": [
+          "Check for updates"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Automatically check for plugin updates",
+         "desc": "Periodically check for plugin updates.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [],
+         "toggle": false
+        },
+        {
+         "pluginId": null,
+         "name": "Installed plugins",
+         "desc": "",
+         "cls": "setting-item setting-item-heading",
+         "buttons": [],
+         "extra": [
+          "Reload plugins",
+          "Open plugins folder"
+         ],
+         "toggle": null
+        },
+        {
+         "pluginId": "scoria-dual",
+         "name": "Scoria Dual v0.1.0 By Scoria probe",
+         "desc": "A fixture of the shared plugin folder probe.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [
+          "More options"
+         ],
+         "toggle": true
+        }
+       ],
+       "modals": [
+        "Community pluginsOptionsGeneralAppearanceInterfaceEditorFiles and linksHotkeysKeychainCore pluginsCommunity pluginsCore pluginsBacklinksCanvasCommand paletteDaily notesFile recoveryNote composerPage previewQuick switcherSyncTemplatesCommunity pluginsRestricted modeTurn on Restricted mode to use the app without community plugins.Turn on and reloadCommunity pluginsBrowse and install community plugins made by the community.BrowseCurrent pluginsYou currently have 1 plugin installed. Check for updatesAutomatically check for plugin updatesPeriodically check for plugin updates.Installed pluginsScoria"
+       ]
+      },
+      "effects": {
+       "vault": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": [
+         "app.json",
+         "appearance.json",
+         "community-plugins.json",
+         "core-plugins.json",
+         "workspace.json"
+        ]
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {},
+       "heard": {
+        "notices": [],
+        "errors": [],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": "[\n  \"ghost-plugin\",\n  \"scoria-bare\",\n  \"scoria-dual\"\n]",
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      }
+     },
+     "r02-restrict-again": {
+      "pluginsBefore": {
+       "isEnabled": true,
+       "manifests": {
+        "scoria-dual": {
+         "dir": ".obsidian/plugins/scoria-dual",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        }
+       },
+       "enabledPlugins": [
+        "ghost-plugin",
+        "scoria-bare",
+        "scoria-dual"
+       ],
+       "loaded": [
+        "scoria-dual"
+       ],
+       "dualLoaded": 1,
+       "commands": [
+        "scoria-dual:hello"
+       ]
+      },
+      "clicked": "Turn on and reload",
+      "effects": {
+       "vault": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": [
+         "app.json",
+         "appearance.json",
+         "core-plugins.json",
+         "workspace.json"
+        ]
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {
+        "enable-plugin-7f9989984efd49c7": {
+         "before": "true",
+         "after": "false"
+        }
+       },
+       "heard": {
+        "notices": [],
+        "errors": [],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": "[\n  \"ghost-plugin\",\n  \"scoria-bare\",\n  \"scoria-dual\"\n]",
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      },
+      "plugins": {
+       "isEnabled": false,
+       "manifests": {
+        "scoria-dual": {
+         "dir": ".obsidian/plugins/scoria-dual",
+         "version": "0.1.0",
+         "keys": [
+          "id",
+          "name",
+          "version",
+          "minAppVersion",
+          "description",
+          "author",
+          "scoria",
+          "dir"
+         ]
+        }
+       },
+       "enabledPlugins": [
+        "ghost-plugin",
+        "scoria-bare",
+        "scoria-dual"
+       ],
+       "loaded": [],
+       "dualLoaded": 0,
+       "commands": []
+      },
+      "trustModal": null,
+      "tab": {
+       "activeTab": "community-plugins",
+       "inMainDocument": false,
+       "headings": [],
+       "rows": [
+        {
+         "pluginId": null,
+         "name": "Community plugins, like any other software you install, could potentially cause data integrity and security issues. Plugin security is important to us. Here's what we do:",
+         "desc": "Code reviewPlugins in the official community directory are automatically reviewed after every update.Open sourceMost plugins are open source on GitHub, so you can inspect the code yourself.Peer auditWe have a large community of developers who watch out for each other.Report mechanismWe follow up and remove faulty plugins upon user report.",
+         "cls": "setting-item community-plugins-intro",
+         "buttons": [],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Allow community plugins",
+         "desc": "Plugins can execute arbitrary code on your device. We recommend backing up your data before enabling them.",
+         "cls": "setting-item",
+         "buttons": [
+          "Exit Restricted mode"
+         ],
+         "extra": [],
+         "toggle": null
+        },
+        {
+         "pluginId": null,
+         "name": "Re-enable installed plugins",
+         "desc": "Restore 1 previously installed plugin.",
+         "cls": "setting-item mod-toggle",
+         "buttons": [],
+         "extra": [
+          "Show plugin info"
+         ],
+         "toggle": true
+        },
+        {
+         "pluginId": null,
+         "name": "Learn more about plugin security",
+         "desc": "",
+         "cls": "setting-item community-plugins-learn-more-row",
+         "buttons": [],
+         "extra": [],
+         "toggle": null
+        }
+       ],
+       "modals": [
+        "Community pluginsOptionsGeneralAppearanceInterfaceEditorFiles and linksHotkeysKeychainCore pluginsCommunity pluginsCore pluginsBacklinksCanvasCommand paletteDaily notesFile recoveryNote composerPage previewQuick switcherSyncTemplatesCommunity pluginsCommunity plugins, like any other software you install, could potentially cause data integrity and security issues. Plugin security is important to us. Here's what we do:Code reviewPlugins in the official community directory are automatically reviewed after every update.Open sourceMost plugins are open source on GitHub, so you can inspect the code "
+       ]
+      },
+      "tabEffects": {
+       "vault": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "udd": {
+        "added": [],
+        "removed": [],
+        "changed": [],
+        "touched": []
+       },
+       "localStorage": {},
+       "heard": {
+        "notices": [],
+        "errors": [],
+        "warns": []
+       },
+       "configs": {
+        ".obsidian/community-plugins.json": "[\n  \"ghost-plugin\",\n  \"scoria-bare\",\n  \"scoria-dual\"\n]",
+        ".obsidian/scoria-community-plugins.json": "[\n  \"scoria-only\",\n  \"scoria-dual\"\n]",
+        ".obsidian/app.json": "{}",
+        ".obsidian/core-plugins.json": "{\n  \"file-explorer\": true,\n  \"global-search\": true,\n  \"switcher\": true,\n  \"graph\": true,\n  \"backlink\": true,\n  \"canvas\": true,\n  \"outgoing-link\": true,\n  \"tag-pane\": true,\n  \"footnotes\": false,\n  \"properties\": true,\n  \"page-preview\": true,\n  \"daily-notes\": true,\n  \"templates\": true,\n  \"note-composer\": true,\n  \"command-palette\": true,\n  \"slash-command\": false,\n  \"editor-status\": true,\n  \"bookmarks\": true,\n  \"zk-prefixer\": false,\n  \"random-note\": false,\n  \"outline\": true,\n  \"word-count\": true,\n  \"slides\": false,\n  \"audio-recorder\": false,\n  \"workspaces\": false,\n  \"file-recovery\": true,\n  \"publish\": false,\n  \"sync\": true,\n  \"bases\": true,\n  \"webviewer\": false\n}"
+       }
+      }
+     },
+     "r03-leveldb": {
+      "leveldb": {
+       "dir": "Local Storage/leveldb",
+       "files": [
+        "000003.log",
+        "CURRENT",
+        "LOCK",
+        "LOG",
+        "LOG.old",
+        "MANIFEST-000001"
+       ],
+       "found": [
+        {
+         "file": "000003.log",
+         "at": 71,
+         "bytes": "\\x00\\x00\\x012_app://obsidian.md\\x00\\x01enable-plugin-7f9989984efd49c7\\x05\\x01true\\x01\\x1cME"
+        },
+        {
+         "file": "000003.log",
+         "at": 509,
+         "bytes": "\\x00\\x00\\x012_app://obsidian.md\\x00\\x01enable-plugin-7f9989984efd49c7\\x06\\x01false\\x01\\x1cM"
+        }
+       ]
+      }
+     }
+    },
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "vaultPath": "/tmp/claude-1000/s/131231058893/scratchpad/vault-full",
+    "appId": "7f9989984efd49c7",
+    "obsidianVersion": "1.15.1"
+   }
+  }
+ }
+}

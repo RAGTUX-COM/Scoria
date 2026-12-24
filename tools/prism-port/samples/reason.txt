@@ -1,0 +1,16 @@
+/* a comment */
+type shape =
+  | Circle(float)
+  | Square(float);
+let area = shape =>
+  switch (shape) {
+  | Circle(r) => 3.14 *. r *. r
+  | Square(s) => s *. s
+  };
+let greet = (~name="world", ()) => "Hello " ++ name;
+module Counter = {
+  let count = ref(0);
+  let incr = () => count := count^ + 1;
+};
+Js.log(greet(~name="Reason", ()));
+let c = 'x';

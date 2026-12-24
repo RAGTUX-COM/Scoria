@@ -1,0 +1,15 @@
+#!/usr/bin/env qore
+# a comment
+%new-style
+%require-types
+class Greeter {
+    private { string name; }
+    constructor(string name) { self.name = name; }
+    string greet() { return sprintf("Hello %s!", name); }
+}
+/* block */
+int count = 0x1F;
+hash<auto> h = {"a": 1, "b": 2.5};
+foreach string k in (keys h) {
+    if (h{k} > 1 && count != 0) printf("%s\n", k);
+}

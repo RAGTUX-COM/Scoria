@@ -1,0 +1,12 @@
+$ORIGIN example.com.
+$TTL 3600
+; a comment
+@       IN  SOA   ns1.example.com. admin.example.com. (
+                  2024010101 ; serial
+                  7200       ; refresh
+                  3600 )
+        IN  NS    ns1.example.com.
+        IN  MX    10 mail.example.com.
+www     IN  A     192.0.2.1
+        IN  AAAA  2001:db8::1
+text    IN  TXT   "v=spf1 -all"

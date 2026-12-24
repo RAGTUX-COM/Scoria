@@ -4331,8 +4331,11 @@ fn view_subscriptions(
                 }
                 CanvasEvent::EditNote(path) => this.begin_card_note(&canvas, path, cx),
                 CanvasEvent::NoteEdited => this.schedule_save(cx),
-                CanvasEvent::SaveNote(path, write) => {
-                    this.write_card_note(path, write, cx);
+                CanvasEvent::SaveNote(path, write, card) => {
+                    let saved = this.write_card_note(path, write, card.is_some(), cx);
+                    if let Some(id) = card {
+                        canvas.update(cx, |c, cx| c.note_close_settled(id, saved, cx));
+                    }
                 }
             },
         ),
@@ -11407,7 +11410,7 @@ impl Workspace {
             let Some((path, text, write)) = canvas.read(cx).note_write(cx) else {
                 continue;
             };
-            if self.write_card_note(&path, &write, cx) {
+            if self.write_card_note(&path, &write, true, cx) {
                 canvas.update(cx, |c, _| c.note_saved(&path, &text, &write.contents));
             }
         }
@@ -11420,20 +11423,30 @@ impl Workspace {
     /// under it. Otherwise every editor holding the note takes the bytes as
     /// one step of its own history, as it takes a Bases cell's (observed:
     /// the tab's Ctrl+Z took the card's edit back), and the index follows
-    /// at once. False after saying why nothing was written.
+    /// at once. False after saying why nothing was written; `kept` says
+    /// whether the card still holds the edit then (it is open, or opens
+    /// again with it), which the notice tells.
     fn write_card_note(
         &mut self,
         path: &str,
         write: &scoria_canvas::note_edit::NoteWrite,
+        kept: bool,
         cx: &mut Context<Self>,
     ) -> bool {
         let Some(state) = self.state.clone() else {
             return false;
         };
+        let tail = if kept {
+            "your edit is still in the card"
+        } else {
+            "the card's edit is lost"
+        };
         let holders = self.editors_holding(path, cx);
         if holders.iter().any(|e| e.read(cx).is_dirty()) {
             self.report(
-                format!("{path} has unsaved edits in a tab; the card's edit was not written"),
+                format!(
+                    "{path} has unsaved edits in a tab; the card's edit was not written, {tail}"
+                ),
                 cx,
             );
             return false;
@@ -11441,7 +11454,7 @@ impl Workspace {
         let absolute = match state.write_card_note(path, write) {
             Ok(absolute) => absolute,
             Err(err) => {
-                self.report(err, cx);
+                self.report(format!("{err}, {tail}"), cx);
                 return false;
             }
         };

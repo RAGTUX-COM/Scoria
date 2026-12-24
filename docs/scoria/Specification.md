@@ -1756,7 +1756,15 @@ byte order mark and `\r\n` are kept** — the one place this follows Scoria's
 ground rule over the observation, as every editor of Scoria's does. The
 stale write above cannot happen: a card whose file changed underneath it
 re-reads it when it has nothing unwritten, and is refused its write when it
-has.
+has. **A refused write never takes the edit with it.** While the editor is
+open the edit stays in it; when it closes (Escape, a press elsewhere) the
+editor is held until the workspace answers, and a refused write opens it
+again in its card with the edit, the caret and its history, the notice
+saying so (`CanvasView::note_close_settled`). Undoing back to what the card
+read, or copying the text out, is the way to let it close. The one way an
+edit refused at that moment is still lost is the canvas itself going away
+(its tab shows another file or closes, the vault closes), as a tab's
+refused buffer is, and the notice says that too.
 
 **One buffer per note, by the save rather than by the keystroke.** Before
 the card opens, an editor that holds the note with unsaved edits is written

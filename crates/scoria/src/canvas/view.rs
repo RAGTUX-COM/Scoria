@@ -223,8 +223,11 @@ pub enum CanvasEvent {
     NoteEdited,
     /// A card's editor closed holding an edit not yet written: the note's
     /// vault path and the write, which the workspace carries out at once
-    /// (observed: leaving the card writes the note without waiting).
-    SaveNote(String, NoteWrite),
+    /// (observed: leaving the card writes the note without waiting). With
+    /// the card's id when the editor was closed on a canvas that stays: the
+    /// workspace answers with [`CanvasView::note_close_settled`], and a
+    /// refused write opens the editor again with the edit still in it.
+    SaveNote(String, NoteWrite, Option<String>),
 }
 
 /// Which files a vault pick offers. `Note` and `Media` make a card and go
@@ -389,6 +392,13 @@ pub struct CanvasView {
     note_request: Option<(String, Option<gpui::Point<Pixels>>)>,
     /// The double click the note editor about to open puts its caret at.
     note_click: Option<gpui::Point<Pixels>>,
+    /// Note editors closed with a write the workspace has not yet answered
+    /// ([`CanvasEvent::SaveNote`]), oldest first. Kept, not dropped, until
+    /// the write lands: a refused one comes back into its card.
+    closing_notes: Vec<CardEditor>,
+    /// A note editor whose closing write was refused, waiting for the next
+    /// frame to put it back in its card with the keyboard.
+    refused_note: Option<CardEditor>,
 }
 
 /// A card being typed into: a Live Preview editor laid out in the card's
@@ -518,6 +528,8 @@ impl CanvasView {
             link_fired: false,
             note_request: None,
             note_click: None,
+            closing_notes: Vec::new(),
+            refused_note: None,
         }
     }
 
@@ -758,6 +770,16 @@ impl CanvasView {
             self.editing = None;
             return;
         };
+        // A note editor whose write was refused as it closed comes back as
+        // it was, the edit, the caret and the history in it.
+        if let Some(card) = self.refused_note.take() {
+            if card.id == id {
+                window.focus(&card.editor.focus_handle(cx), cx);
+                self.card_editor = Some(card);
+                return;
+            }
+            self.refused_note = Some(card);
+        }
         if self
             .scene
             .node(&id)
@@ -997,6 +1019,25 @@ impl CanvasView {
         }
     }
 
+    /// The workspace's answer to a [`CanvasEvent::SaveNote`] that carried
+    /// card `id`: the editor closed then is let go once its write landed,
+    /// and opened again in its card, with the edit, when it was refused. A
+    /// canvas that has moved on, or a card since removed, keeps nothing to
+    /// open it in.
+    pub fn note_close_settled(&mut self, id: &str, saved: bool, cx: &mut Context<Self>) {
+        let Some(ix) = self.closing_notes.iter().position(|c| c.id == id) else {
+            return;
+        };
+        let card = self.closing_notes.remove(ix);
+        if saved || !self.editable() || self.scene.node(id).is_none() {
+            return;
+        }
+        self.scene.selection = Selection::only_node(id);
+        self.editing = Some(id.to_string());
+        self.refused_note = Some(card);
+        cx.notify();
+    }
+
     /// The vault path of the note open in a card, if one is.
     pub fn editing_note(&self) -> Option<&str> {
         self.card_editor
@@ -1010,9 +1051,11 @@ impl CanvasView {
     fn end_note_session(&mut self, cx: &mut Context<Self>) {
         self.note_request = None;
         self.note_click = None;
+        self.closing_notes.clear();
+        self.refused_note = None;
         if self.card_editor.as_ref().is_some_and(|c| c.note.is_some()) {
             if let Some((path, _, write)) = self.note_write(cx) {
-                cx.emit(CanvasEvent::SaveNote(path, write));
+                cx.emit(CanvasEvent::SaveNote(path, write, None));
             }
             self.card_editor = None;
             self.editing = None;
@@ -1078,11 +1121,20 @@ impl CanvasView {
         // in the file goes there now, and a note emptied here is an empty
         // file whose card stays (observed, both).
         if let Some(note) = &card.note {
-            if let Some(write) = note.edit.write(&text) {
-                cx.emit(CanvasEvent::SaveNote(note.path.clone(), write));
-            }
+            let write = note.edit.write(&text);
             if card.editor.read(cx).focus_handle_ref().is_focused(window) {
                 window.focus(&self.focus_handle, cx);
+            }
+            // The editor is held until the write is answered: one refused
+            // (the file changed on disk, a tab holds unsaved edits, the note
+            // is gone) must not take the edit with it.
+            if let Some(write) = write {
+                cx.emit(CanvasEvent::SaveNote(
+                    note.path.clone(),
+                    write,
+                    Some(card.id.clone()),
+                ));
+                self.closing_notes.push(card);
             }
             cx.notify();
             return;

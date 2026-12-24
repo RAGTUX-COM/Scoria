@@ -80,7 +80,7 @@ impl VaultState {
     ) -> Result<(String, Changes), String> {
         let setting = self.app().attachment_folder_path.clone();
         let mut folder = scoria_vault::ops::attachment_folder(setting.as_deref(), note);
-        let mut vault = self.vault.write().unwrap_or_else(|e| e.into_inner());
+        let mut vault = self.vault.write();
         // A setting that names a file, not a folder, puts the attachment at
         // the vault root (`Blocker.md`, 2026-10-18).
         if !folder.is_empty() && !vault.folders().contains(&folder) && vault.exists(&folder) {

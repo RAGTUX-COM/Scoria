@@ -2,9 +2,19 @@
 //! `just plugin-guest`, in a vault made for each test. `guest-0.8.wasm` is
 //! the same guest as releases 0.8.1 and 0.8.2 had it, byte for byte, and is
 //! never rebuilt: a component built for the world as it was then.
+//!
+//! The runtimes here have no ticker (`Runtime::load_by_hand`). A budget is
+//! counted in ticks of the wall clock, and on a machine with more to run
+//! than cores a call that needs microseconds can be kept off the processor
+//! for its whole budget, in whichever test is waiting when its ticks go by
+//! (the counts are in the development log). So the epoch stands still while
+//! a call that should return runs, and [`ticking`] turns it, as fast as it
+//! will go, around a call that should not. What the clock itself does is
+//! `the_ticker_counts_a_budget_by_the_clock`.
 
 use scoria_plugin::{Access, OpenNote, Outcome, RunContext, Runtime};
 use scoria_vault::Vault;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -29,17 +39,51 @@ fn vault_with(folder: &str, manifest: &str) -> (tempfile::TempDir, Vault) {
     (dir, vault)
 }
 
+/// Loads with no ticker and no cache of compiled code.
+fn load(
+    vault: &Vault,
+    enabled: &[String],
+    reserved: impl Fn(&str) -> bool,
+) -> (Runtime, Vec<String>) {
+    Runtime::load_by_hand(vault, enabled, reserved, None)
+}
+
+/// Runs `call`, which enters a guest that never returns, with the epoch
+/// ticking for as long as the call takes, and standing still again after.
+/// Every budget is spent at once while it ticks, so `call` must enter the
+/// guest for nothing that is meant to return.
+fn ticking<T>(runtime: &mut Runtime, call: impl FnOnce(&mut Runtime) -> T) -> T {
+    /// Stops the ticks when the call is over, a panic in it included.
+    struct Stop<'a>(&'a AtomicBool);
+    impl Drop for Stop<'_> {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::Relaxed);
+        }
+    }
+    let hand = runtime.epoch_hand().expect("an engine");
+    let over = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            while !over.load(Ordering::Relaxed) {
+                hand.tick();
+                std::thread::yield_now();
+            }
+        });
+        let _stop = Stop(&over);
+        call(runtime)
+    })
+}
+
 /// The guest's compiled code, kept for the whole run and made by the first
-/// test to ask. Compiling it afresh in every test at once kept the process
-/// busy enough for a check, which has 5 to 10 ms, to miss its limit in the
-/// test beside it; the tests that call `Runtime::load` still compile.
+/// test to ask, rather than compiled on every core by every test at once;
+/// the tests that call `load` still compile.
 fn compiled() -> std::path::PathBuf {
     static CACHE: std::sync::OnceLock<tempfile::TempDir> = std::sync::OnceLock::new();
     let cache = CACHE.get_or_init(|| {
         let cache = tempfile::tempdir().expect("a cache dir");
         let (_dir, vault) = vault_with(ID, &manifest(ID, ALL));
         let kept = Some(cache.path().to_path_buf());
-        let (_, errors) = Runtime::load_cached(&vault, &[ID.to_string()], |_| false, kept);
+        let (_, errors) = Runtime::load_by_hand(&vault, &[ID.to_string()], |_| false, kept);
         assert_eq!(errors, Vec::<String>::new());
         cache
     });
@@ -49,7 +93,7 @@ fn compiled() -> std::path::PathBuf {
 fn loaded(scoria: &str) -> (tempfile::TempDir, Runtime) {
     let (dir, vault) = vault_with(ID, &manifest(ID, scoria));
     let (runtime, errors) =
-        Runtime::load_cached(&vault, &[ID.to_string()], |_| false, Some(compiled()));
+        Runtime::load_by_hand(&vault, &[ID.to_string()], |_| false, Some(compiled()));
     assert_eq!(errors, Vec::<String>::new());
     (dir, runtime)
 }
@@ -105,7 +149,7 @@ fn commands_are_listed_under_the_plugin_id_and_name() {
 #[test]
 fn a_plugin_that_is_not_enabled_is_not_loaded() {
     let (_dir, vault) = vault_with(ID, &manifest(ID, ALL));
-    let (runtime, errors) = Runtime::load(&vault, &[], |_| false);
+    let (runtime, errors) = load(&vault, &[], |_| false);
     assert!(errors.is_empty());
     assert_eq!(runtime.commands().count(), 0);
 }
@@ -176,24 +220,64 @@ fn the_manifest_grants_reading_and_writing_separately() {
         .contains("read permission denied"));
 }
 
+/// The processor time this thread has had, where the system tells (Linux).
+fn on_processor() -> Option<Duration> {
+    let stat = std::fs::read_to_string("/proc/thread-self/schedstat").ok()?;
+    let nanos = stat.split_whitespace().next()?.parse().ok()?;
+    Some(Duration::from_nanos(nanos))
+}
+
+/// A command's twenty ticks of 5 ms are enough for the largest note, the
+/// first tick being free to come at once. The time is the processor's, not
+/// the wall's, where it can be had: what the command costs is the same on a
+/// machine that left it waiting, and the ticker would have counted the wait.
 #[test]
 fn a_large_note_is_within_the_budget() {
     let (_dir, mut runtime) = loaded(ALL);
     // Just under the 2 MiB a note may be.
     let text = "word ".repeat(400_000);
+    let (before, started) = (on_processor(), Instant::now());
     let outcome = runtime
         .run(&id("count-words"), note(&text, false))
         .expect("runs");
+    let spent = match (before, on_processor()) {
+        (Some(before), Some(after)) => after.saturating_sub(before),
+        _ => started.elapsed(),
+    };
     assert_eq!(outcome.notices, ["Note.md: 400000 words"]);
+    assert!(spent < Duration::from_millis(95), "{spent:?}");
+}
+
+/// The clock itself, in the one way a loaded machine cannot spoil: a guest
+/// that never returns is stopped whenever the ticks do come, and they cannot
+/// come sooner than 5 ms apart. A command has twenty, of which the first may
+/// come at once, and a check two.
+#[test]
+fn the_ticker_counts_a_budget_by_the_clock() {
+    let (_dir, mut runtime) = loaded(ALL);
+    runtime.start_ticker().expect("a ticker");
+    let started = Instant::now();
+    let error = runtime
+        .run(&id("spin"), note("one", true))
+        .expect_err("stopped");
+    assert!(error.contains("time limit"), "{error}");
+    assert!(started.elapsed() >= Duration::from_millis(95));
+    // A plugin of its own, so that nothing but the check has to happen.
+    let (_dir, mut runtime) = loaded(ALL);
+    runtime.start_ticker().expect("a ticker");
+    let started = Instant::now();
+    assert!(!runtime.can_run(&id("slow-check"), Some("Note.md")));
+    assert!(started.elapsed() >= Duration::from_millis(5));
 }
 
 #[test]
 fn a_command_that_never_returns_is_stopped_and_the_plugin_goes_on() {
     let (_dir, mut runtime) = loaded(ALL);
     let started = Instant::now();
-    let error = runtime
-        .run(&id("spin"), note("one", true))
-        .expect_err("stopped");
+    let error = ticking(&mut runtime, |runtime| {
+        runtime.run(&id("spin"), note("one", true))
+    })
+    .expect_err("stopped");
     assert!(error.contains("time limit"), "{error}");
     assert!(started.elapsed() < Duration::from_secs(5));
     let outcome = runtime
@@ -224,7 +308,9 @@ fn a_command_that_traps_leaves_the_others_running() {
 fn a_check_that_never_answers_hides_its_command_only() {
     let (_dir, mut runtime) = loaded(ALL);
     let started = Instant::now();
-    assert!(!runtime.can_run(&id("slow-check"), Some("Note.md")));
+    assert!(!ticking(&mut runtime, |runtime| {
+        runtime.can_run(&id("slow-check"), Some("Note.md"))
+    }));
     assert!(started.elapsed() < Duration::from_secs(5));
     assert!(runtime.can_run(&id("count-words"), Some("Note.md")));
     assert!(runtime.run(&id("count-words"), note("one", false)).is_ok());
@@ -234,7 +320,7 @@ fn a_check_that_never_answers_hides_its_command_only() {
 fn a_plugin_that_cannot_be_loaded_is_reported_and_skipped() {
     let load = |folder: &str, manifest: &str, enabled: &str| {
         let (_dir, vault) = vault_with(folder, manifest);
-        let (runtime, errors) = Runtime::load(&vault, &[enabled.to_string()], |_| false);
+        let (runtime, errors) = load(&vault, &[enabled.to_string()], |_| false);
         assert_eq!(runtime.commands().count(), 0, "{errors:?}");
         errors
     };
@@ -265,7 +351,7 @@ fn a_component_that_is_not_one_is_reported() {
         b"not wasm",
     )
     .expect("the file");
-    let (runtime, errors) = Runtime::load(&vault, &[ID.to_string()], |_| false);
+    let (runtime, errors) = load(&vault, &[ID.to_string()], |_| false);
     assert_eq!(runtime.commands().count(), 0);
     assert_eq!(errors.len(), 1);
 }
@@ -273,7 +359,7 @@ fn a_component_that_is_not_one_is_reported() {
 #[test]
 fn a_plugin_claiming_a_reserved_command_is_rejected_whole() {
     let (_dir, vault) = vault_with(ID, &manifest(ID, ALL));
-    let (runtime, errors) = Runtime::load(&vault, &[ID.to_string()], |id| id == "test-guest:spin");
+    let (runtime, errors) = load(&vault, &[ID.to_string()], |id| id == "test-guest:spin");
     assert_eq!(runtime.commands().count(), 0);
     assert_eq!(errors.len(), 1);
     assert!(errors[0].contains("test-guest:spin"), "{errors:?}");
@@ -524,7 +610,7 @@ fn compiled_code_is_kept_outside_the_vault_and_used_again() {
     let (dir, vault) = vault_with(ID, &manifest(ID, ALL));
     let cache = tempfile::tempdir().expect("a cache dir");
     let load = || {
-        let (mut runtime, errors) = Runtime::load_cached(
+        let (mut runtime, errors) = Runtime::load_by_hand(
             &vault,
             &[ID.to_string()],
             |_| false,
@@ -597,15 +683,15 @@ fn a_processor_sees_no_vault_whatever_it_was_granted() {
 fn a_processor_that_never_returns_is_stopped_once() {
     let (_dir, mut runtime) = loaded(ALL);
     let started = Instant::now();
-    let error = runtime
-        .process("test-spin", "x", "N.md")
-        .expect("claimed")
-        .expect_err("stopped");
+    let error = ticking(&mut runtime, |runtime| {
+        runtime.process("test-spin", "x", "N.md")
+    })
+    .expect("claimed")
+    .expect_err("stopped");
     assert!(error.contains("time limit"), "{error}");
-    // The same block drawn again is not run again.
-    let again = Instant::now();
+    // The same block drawn again is not run again: nothing ticks now, so a
+    // second run would never come back.
     assert_eq!(runtime.process("test-spin", "x", "N.md"), Some(Err(error)));
-    assert!(again.elapsed() < Duration::from_millis(50));
     assert!(started.elapsed() < Duration::from_secs(5));
     // And the plugin goes on.
     assert!(runtime.process("test-list", "a", "N.md").unwrap().is_ok());
@@ -622,7 +708,7 @@ fn a_language_is_claimed_once() {
     }
     let vault = Vault::open(dir.path()).expect("a vault");
     let enabled = ["first".to_string(), "second".to_string()];
-    let (runtime, errors) = Runtime::load(&vault, &enabled, |_| false);
+    let (runtime, errors) = load(&vault, &enabled, |_| false);
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(
         errors[0].starts_with("second: code-block language"),
@@ -730,7 +816,7 @@ fn a_change_is_saved_to_data_json_and_the_tab_follows_it() {
     );
     // A plugin started afresh reads the same values back from the file.
     let vault = Vault::open(dir.path()).expect("the vault");
-    let (mut again, errors) = Runtime::load(&vault, &[ID.to_string()], |_| false);
+    let (mut again, errors) = load(&vault, &[ID.to_string()], |_| false);
     assert_eq!(errors, Vec::<String>::new());
     let after = rows(&mut again, &dir);
     let Control::Text(label) = setting(&after, "label").control else {
@@ -828,8 +914,14 @@ fn a_change_that_fails_traps_or_never_returns_saves_nothing() {
     assert_eq!(error, "failed after the save");
     let error = change(&mut runtime, &dir, "crash", Value::Click).expect_err("traps");
     assert!(error.contains("the plugin stopped"), "{error}");
+    // The tab is displayed again, as Settings does after a change, so the
+    // click that never returns is the only thing run while the epoch ticks.
+    rows(&mut runtime, &dir);
     let started = Instant::now();
-    let error = change(&mut runtime, &dir, "spin", Value::Click).expect_err("spins");
+    let error = ticking(&mut runtime, |runtime| {
+        change(runtime, &dir, "spin", Value::Click)
+    })
+    .expect_err("spins");
     assert!(
         error.contains("the setting's change ran past its time limit"),
         "{error}"
@@ -894,7 +986,7 @@ fn a_component_built_for_the_0_8_world_loads_and_has_no_settings_tab() {
     let (dir, vault) = vault_with(ID, &manifest(ID, DATA_AND_VAULT));
     let component = dir.path().join(".obsidian/plugins/test-guest/scoria.wasm");
     std::fs::write(component, GUEST_0_8).expect("the component");
-    let (mut runtime, errors) = Runtime::load(&vault, &[ID.to_string()], |_| false);
+    let (mut runtime, errors) = load(&vault, &[ID.to_string()], |_| false);
     assert_eq!(errors, Vec::<String>::new());
     assert_eq!(runtime.commands().count(), 13);
     let outcome = runtime
@@ -941,7 +1033,7 @@ fn a_tab_may_list_no_rows_and_one_that_spins_says_so() {
     assert!(error.contains("displays no setting"), "{error}");
     std::fs::write(data_json(&dir), r#"{"tab": "spin"}"#).expect("data.json");
     let started = Instant::now();
-    let tab = tab(&mut runtime, &dir);
+    let tab = ticking(&mut runtime, |runtime| tab(runtime, &dir));
     assert_eq!(
         tab.settings,
         Err("the settings tab ran past its time limit".to_string())

@@ -8340,10 +8340,81 @@ settings tab and Settings draws it. What the app reads, writes and draws is in
   ticks (5 to 10 ms), began missing its limit in the tests beside them: 12 runs in 30 failed on
   a machine that was also building, against 1 in 30 before. With the cache 2 runs in 20 failed,
   on the same machine under a heavier load (a load average over 250), each in one of the two
-  tests that time a check; alone or on one thread they did not fail in 30. The check's budget
-  is the same, and those two tests can still miss it on a starved machine, as they could before.
+  tests that time a check; alone or on one thread they did not fail in 30. (What was behind
+  that, and what was done, is the next entry.)
   The guest also keeps its slider's value in tenths, as an integer,
   because parsing and printing a float alone took the component to 111 KB.
+
+### The host tests and the clock, 2026-12-24
+
+`a_check_that_never_answers_hides_its_command_only` and
+`a_command_that_traps_leaves_the_others_running` failed now and then on a busy machine, and so,
+it turned out, could every test in `crates/scoria-plugin/tests/host.rs`.
+
+- **The cause.** A budget is a number of epochs, and `EpochTicker` counts them off by the wall
+  clock, one every 5 ms, whether or not the thread inside the guest was given a processor in
+  that time. A check has two (5 to 10 ms) and everything else twenty (95 to 100 ms). The guest
+  needs microseconds; on a machine with more to run than cores the thread calling it can wait
+  longer than that for its turn, and the call that comes back is `Trap::Interrupt`. Nothing
+  about the two named tests is special except that each makes a two-tick check straight after
+  a restart, the coldest call there is. Compile time is not counted (the deadline is set after
+  `load_one` has compiled), and the ticks do not bunch (`recv_timeout` never returns early, so
+  they are at least 5 ms apart).
+- **Measured.** 512 busy loops (`stress-ng --cpu 512`) on the 128 cores, load average 590 to
+  890, the test binary run 300 times, four at once. Before: **153 runs of 300 failed**, in
+  twelve different tests; the two named ones 29 and 7 times, and the commonest was
+  `a_large_note_is_within_the_budget` (99), a word count of 2 MiB that takes 17 ms of processor
+  and was given less than that in 100 ms. Every failure was a call that should have returned
+  being stopped: "the command ran past its time limit", a check answering false, and at load
+  `wasm trap: interrupt`. The two named tests run alone, 300 times under the same load:
+  **none of them failed** before either; what starved them in the whole file was mostly the
+  file's other tests, three dozen threads in one process. After: **0 of 300** for the whole file, **0 of 300** for the two alone,
+  and 0 of 700 more runs of the whole file.
+- **The tests turn the clock themselves.** `Runtime::load_by_hand` (hidden from the docs, for
+  tests) loads without a ticker, so the epoch stands still and a call that should return cannot
+  run out of time however long it waits. Around a call that should not return, the helper
+  `ticking` advances the epoch from a second thread (`Runtime::epoch_hand`, `EpochHand::tick`)
+  as fast as it will go until the call is back: the guest really is inside its loop when the
+  deadline passes, and is stopped by the same `Trap::Interrupt` on the same path. Nothing a
+  test asserted was taken out except one wall-clock bound, that a code block's kept answer
+  comes back within 50 ms; with no tick coming, a second run of that block would never come
+  back at all. While the epoch ticks every budget is spent at once, so the call inside
+  `ticking` must enter the guest for nothing that is meant to return: the settings test
+  displays the tab before it clicks the button that spins, where `change_setting` would have
+  displayed it itself.
+- **What the clock does is tested where a busy machine cannot spoil it.**
+  `the_ticker_counts_a_budget_by_the_clock` starts the real ticker (`Runtime::start_ticker`) on
+  a plugin loaded by hand and runs only calls that never return: they are stopped whenever the
+  ticks do come, and no sooner than 95 ms for a command and 5 ms for a check, which is asserted.
+  `a_large_note_is_within_the_budget` now measures the thread's processor time
+  (`/proc/thread-self/schedstat` on Linux, the wall clock elsewhere) against 95 ms: the cost
+  of the command, which is what the budget has to cover, not the wait.
+- **A real fault, found by turning the clock fast: a restart can fail, and did so silently.**
+  `Loaded::restart` instantiates the component again under a command's twenty ticks, and
+  instantiating runs the component's start-up code. When that missed its ticks (seen in 3 of the
+  900 runs made under that load before the change, and in each of the four tests that stop a guest, the first time they were run with a clock turned by hand) the error
+  was dropped and the plugin kept the instance that had trapped, so its next call failed with
+  `wasm trap: cannot enter component instance` and only that failure started it again. Now a
+  restart that fails leaves the plugin marked stopped with the reason, and every way into the
+  guest (`can_run`, `run`, `process`, a tab's `display`, `change_setting`) first starts a
+  stopped plugin (`Loaded::started`): the next call works if the plugin can be started, and
+  says "the plugin could not be started again: ..." if it cannot. A code block's answer of that
+  kind is not kept. This is the only change to what the app does; no budget changed.
+- **Still true in the app, and not changed here.** The budgets are wall-clock, so on a machine
+  busy enough a healthy plugin's check can answer false (its command drops out of the palette
+  for that keystroke, or `run` says "plugin command is unavailable"), a command or a tab can be
+  reported as past its time limit, the plugin is then restarted and loses what it held in
+  memory, a plugin can fail to load with `wasm trap: interrupt`, and a code block's "ran past
+  its time limit" is kept for that block until the plugins are loaded again. It takes a
+  machine several times oversubscribed, but a developer's while it builds is one. The remedy
+  proposed is to count the thread's processor time: keep the ticker, and when a deadline
+  passes (`Store::epoch_deadline_callback` in place of `epoch_deadline_trap`) stop the guest
+  only if the thread has had its budget of processor since the call began, else give it
+  another tick. That needs a thread clock on three systems (`clock_gettime` with
+  `CLOCK_THREAD_CPUTIME_ID` on Linux and macOS, `GetThreadTimes` on Windows, which is coarse)
+  and a ceiling in wall time besides, since a host call that waits on a slow disk uses no
+  processor; it is a change to what a budget means, so it is left for a decision
+  ([[Plugin SDK#Open questions]], Budgets).
 
 ## Spike gates
 

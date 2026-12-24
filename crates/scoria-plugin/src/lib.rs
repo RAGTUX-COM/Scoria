@@ -867,6 +867,9 @@ struct Loaded {
     settings_at: Option<tab::GuestIndices>,
     /// That export of the running instance.
     settings: Option<tab::Guest>,
+    /// Why the plugin could not be started again after a trap, while it
+    /// could not: its next call starts it ([`Loaded::started`]).
+    stopped: Option<String>,
     commands: Vec<RegisteredCommand>,
     /// The fence languages its code-block processor renders.
     languages: Vec<String>,
@@ -916,7 +919,28 @@ pub struct Runtime {
     /// call into the plugin again: a processor sees no vault, so its block's
     /// language, source and note are all its answer can depend on.
     processed: std::collections::HashMap<Processed, Result<String, String>>,
+    /// The engine the plugins run on, whose epoch is their clock.
+    engine: Option<Engine>,
     _ticker: Option<EpochTicker>,
+}
+
+/// A runtime's epoch, to advance by hand: the clock of a runtime loaded with
+/// [`Runtime::load_by_hand`], which has no ticker. For tests. A budget is a
+/// number of epochs, and the ticker counts them off by the wall clock,
+/// whether or not the thread inside the guest was given the processor
+/// meanwhile; on a machine with more to run than cores, a call that needs
+/// microseconds can sit out its whole budget waiting. A test that turns the
+/// clock itself is not at the mercy of that: no tick comes while a call
+/// that should return is running, and they come without end while one that
+/// should not is.
+#[doc(hidden)]
+#[derive(Clone)]
+pub struct EpochHand(Engine);
+impl EpochHand {
+    /// One tick: what the ticker does every 5 ms.
+    pub fn tick(&self) {
+        self.0.increment_epoch();
+    }
 }
 
 /// The budget of one call into a guest: a number of the ticker's epochs.
@@ -1204,6 +1228,7 @@ fn load_one(
         store,
         settings_at,
         settings,
+        stopped: None,
         commands,
         languages,
     })
@@ -1212,6 +1237,12 @@ impl Loaded {
     /// Starts the plugin again after a trap, so one command that failed does
     /// not take the plugin's others with it. The commands stay as they were
     /// registered; whatever the guest held in memory is gone.
+    ///
+    /// Starting runs the component's own start-up code under a command's
+    /// time limit, and that can be missed too, by a plugin that is slow to
+    /// start or on a machine too busy to run it. The instance that trapped
+    /// cannot be entered again, so the plugin is then left stopped and
+    /// started at its next call.
     fn restart(&mut self) {
         let engine = self.store.engine().clone();
         let data_path = self.store.data().data_path.clone();
@@ -1222,10 +1253,26 @@ impl Loaded {
             &data_path,
             self.settings_at.as_ref(),
         );
-        if let Ok((instance, store, settings)) = restarted {
-            self.instance = instance;
-            self.store = store;
-            self.settings = settings;
+        match restarted {
+            Ok((instance, store, settings)) => {
+                self.instance = instance;
+                self.store = store;
+                self.settings = settings;
+                self.stopped = None;
+            }
+            Err(error) => self.stopped = Some(error),
+        }
+    }
+
+    /// Before a call into the plugin: starts one that could not be started
+    /// when it last trapped, or says why it still cannot be.
+    fn started(&mut self) -> Result<(), String> {
+        if self.stopped.is_some() {
+            self.restart();
+        }
+        match &self.stopped {
+            None => Ok(()),
+            Some(error) => Err(format!("the plugin could not be started again: {error}")),
         }
     }
 }
@@ -1234,6 +1281,10 @@ impl Loaded {
     /// the next change to be checked against. `None` for a plugin whose
     /// component has no tab.
     fn display(&mut self, access: Option<Arc<dyn Access>>) -> Option<Result<Vec<Setting>, String>> {
+        self.settings_at.as_ref()?;
+        if let Err(error) = self.started() {
+            return Some(Err(error));
+        }
         let tab = self.settings.clone()?;
         arm(&mut self.store, RUN_EPOCHS);
         let host = self.store.data_mut();
@@ -1275,6 +1326,47 @@ impl Runtime {
         reserved: impl Fn(&str) -> bool,
         cache: Option<PathBuf>,
     ) -> (Self, Vec<String>) {
+        Self::load_with(vault, enabled, reserved, cache, true)
+    }
+
+    /// [`Runtime::load_cached`] without the ticker, for tests: the epoch
+    /// stands still, so nothing runs out of time, until
+    /// [`Runtime::epoch_hand`] moves it or [`Runtime::start_ticker`] hands
+    /// it to the clock. A guest that never returns is then never stopped
+    /// either.
+    #[doc(hidden)]
+    pub fn load_by_hand(
+        vault: &Vault,
+        enabled: &[String],
+        reserved: impl Fn(&str) -> bool,
+        cache: Option<PathBuf>,
+    ) -> (Self, Vec<String>) {
+        Self::load_with(vault, enabled, reserved, cache, false)
+    }
+
+    /// The epoch of this runtime's engine, to advance by hand; `None` for a
+    /// runtime with no plugin enabled, which has no engine.
+    #[doc(hidden)]
+    pub fn epoch_hand(&self) -> Option<EpochHand> {
+        self.engine.clone().map(EpochHand)
+    }
+
+    /// Starts the ticker of a runtime loaded without one.
+    #[doc(hidden)]
+    pub fn start_ticker(&mut self) -> Result<(), String> {
+        if let (None, Some(engine)) = (&self._ticker, &self.engine) {
+            self._ticker = Some(EpochTicker::start(engine)?);
+        }
+        Ok(())
+    }
+
+    fn load_with(
+        vault: &Vault,
+        enabled: &[String],
+        reserved: impl Fn(&str) -> bool,
+        cache: Option<PathBuf>,
+        ticking: bool,
+    ) -> (Self, Vec<String>) {
         let mut runtime = Self::default();
         let mut errors = Vec::new();
         if enabled.is_empty() {
@@ -1284,10 +1376,12 @@ impl Runtime {
             Ok(engine) => engine,
             Err(error) => return (runtime, vec![error]),
         };
-        runtime._ticker = match EpochTicker::start(&engine) {
-            Ok(ticker) => Some(ticker),
-            Err(error) => return (runtime, vec![error]),
-        };
+        runtime.engine = Some(engine.clone());
+        if ticking {
+            if let Err(error) = runtime.start_ticker() {
+                return (runtime, vec![error]);
+            }
+        }
         if enabled.len() > 32 {
             errors.push("Only the first 32 enabled plugins will be loaded".into());
         }
@@ -1346,6 +1440,10 @@ impl Runtime {
             return Some(done.clone());
         }
         let p = self.plugins.get_mut(plugin_id)?;
+        // Not kept: the block is tried again when it is next drawn.
+        if let Err(error) = p.started() {
+            return Some(Err(error));
+        }
         let result = if source.len() > MAX_NOTE {
             Err("the code block is larger than 2 MiB".to_string())
         } else {
@@ -1398,6 +1496,9 @@ impl Runtime {
         if !c.has_check {
             return true;
         }
+        if p.started().is_err() {
+            return false;
+        }
         p.store.data_mut().clear();
         arm(&mut p.store, CHECK_EPOCHS);
         match p.instance.call_check(&mut p.store, &c.guest_id, active) {
@@ -1420,6 +1521,9 @@ impl Runtime {
             .into_iter()
             .filter(|note| note.text.len() <= MAX_NOTE)
             .collect();
+        if let Some((p, _)) = self.find(id) {
+            p.started()?;
+        }
         if !self.can_run(id, active.as_deref()) {
             return Err("plugin command is unavailable".into());
         }
@@ -1463,7 +1567,7 @@ impl Runtime {
     pub fn has_setting_tab(&self, plugin: &str) -> bool {
         self.plugins
             .get(plugin)
-            .is_some_and(|p| p.settings.is_some())
+            .is_some_and(|p| p.settings_at.is_some())
     }
 
     /// Every loaded plugin's settings tab, by plugin id. A plugin whose
@@ -1513,10 +1617,14 @@ impl Runtime {
             .plugins
             .get_mut(plugin)
             .ok_or("the plugin is not loaded")?;
-        let tab = p.settings.clone().ok_or("the plugin has no settings tab")?;
+        if p.settings_at.is_none() {
+            return Err("the plugin has no settings tab".into());
+        }
+        p.started()?;
         if p.tab.is_empty() {
             p.display(access.clone()).transpose()?;
         }
+        let tab = p.settings.clone().ok_or("the plugin is not running")?;
         let setting = p
             .tab
             .iter()

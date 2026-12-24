@@ -14144,7 +14144,10 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
     edited. A slider is cells to click rather than a thumb to drag, like Scoria's own.
 - **Budgets.** A ticker advances the engine's epoch every 5 ms. A check callback has two ticks, a
   command, a code block, a settings tab's `display`, a setting's `change` and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
-  the plugin is started again so its other commands stay available. A component is at most 8 MiB,
+  the plugin is started again so its other commands stay available; if it cannot be started
+  within its ticks it is started at its next call instead, and that call says why when it
+  still cannot. The ticks are of the wall clock, so a machine too busy to run a plugin can
+  make a healthy one miss them. A component is at most 8 MiB,
   a note handed to one at most 2 MiB, a plugin's memory at most 32 MiB.
 - **Compiled code.** Kept outside the vault, in Scoria's configuration folder (the one
   `scoria.json` is in): `plugin-cache/<name>.cwasm`, the name the SHA-256 of the component's

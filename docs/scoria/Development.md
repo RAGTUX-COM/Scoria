@@ -6815,6 +6815,7 @@ Nothing that crosses the socket may panic.
 | `scroll_to` | `line` | `{"ok"}` |
 | `focus` | `set?`: workspace, editor, reading, graph | `{"name","context_stack"}` |
 | `window` | `activate?`, `width?`, `height?` | `{"width","height","scale","active","title"}` |
+| `a11y_tree` | `raw?`, `window?` | `{"active","frame","tree","focus","outline"}`: the accessibility tree the window last built, nested, with the node the platform is told has the focus; `tree` is null until assistive technology listens (added 2026-12-24, [[#Accessibility, the focus and the trees, 2026-12-24]]) |
 | `read_file` | `path` | `{"text","bytes"}` |
 | `write_file` | `path`, `text` | `{"bytes"}` |
 | `list_files` | `folder?` | path, kind and size per file |

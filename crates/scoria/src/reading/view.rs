@@ -2511,7 +2511,7 @@ impl<'a> Renderer<'a> {
     /// A cell's content widths: its longest line (max-content) and its
     /// longest word (min-content).
     fn cell_extent(&self, cell: &RichText, font_size: f32, bold: bool) -> (f32, f32) {
-        let mono = cell.runs.iter().any(|(_, s)| s.code || s.kbd);
+        let mono = cell.runs.iter().any(|(_, s)| s.code || s.kbd || s.mono);
         // A picture in the cell is as wide as its box, and is a word no
         // narrower than itself; its placeholder is not text to measure.
         let pictures: Vec<f32> = cell
@@ -4918,8 +4918,7 @@ impl<'a> Renderer<'a> {
                         range: start..shaped.len(),
                         text: SharedString::from(own.to_string()),
                         highlight: self.highlight(*style),
-                        family: (style.code || style.kbd || style.html)
-                            .then(|| t.mono_font.clone()),
+                        family: style.monospace().then(|| t.mono_font.clone()),
                         script: *script,
                     });
                 }
@@ -4962,7 +4961,7 @@ impl<'a> Renderer<'a> {
     fn measure_styled(&self, text: &str, size: f32, s: InlineStyle) -> f32 {
         let t = self.theme;
         let font = Font {
-            family: if s.code || s.kbd || s.html {
+            family: if s.monospace() {
                 t.mono_font.clone()
             } else {
                 t.text_font.clone()
@@ -5101,7 +5100,7 @@ impl<'a> Renderer<'a> {
             .collect();
         let mono: Vec<_> = runs
             .iter()
-            .filter(|(_, s)| s.code || s.kbd || s.html)
+            .filter(|(_, s)| s.monospace())
             .map(|(range, _)| (range.clone(), t.mono_font.clone()))
             .collect();
         // The selection is a background behind whatever styles the runs
@@ -5163,7 +5162,7 @@ impl<'a> Renderer<'a> {
         let mono: Vec<_> = text
             .runs
             .iter()
-            .filter(|(_, s)| s.code || s.kbd || s.html)
+            .filter(|(_, s)| s.monospace())
             .map(|(range, _)| (range.clone(), self.theme.mono_font.clone()))
             .collect();
         let remap = (base > 0).then(|| {
@@ -5235,11 +5234,12 @@ impl<'a> Renderer<'a> {
         // An inline `style`'s colour and background (or `<font color>`):
         // after the tags' own looks, as an author's style attribute wins
         // over the stylesheet, and before a link's colour, since in
-        // Obsidian `a { color }` is the anchor's own rule.
-        if let Some(c) = s.color {
+        // Obsidian `a { color }` is the anchor's own rule. A `var(--…)` is
+        // read from this theme, so it is the light or dark one's as drawn.
+        if let Some(c) = s.color.and_then(|c| c.resolve(&t.vars)) {
             h.color = Some(rgba_hsla(c));
         }
-        if let Some(c) = s.background {
+        if let Some(c) = s.background.and_then(|c| c.resolve(&t.vars)) {
             h.background_color = Some(rgba_hsla(c));
         }
         if s.math {

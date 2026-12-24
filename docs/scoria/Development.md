@@ -8392,6 +8392,21 @@ handler, so IME works.
 
 The native plugin SDK. The design study is [[Plugin SDK]].
 
+### The shared plugin folder beside Obsidian, 2026-12-23
+
+The probes [[Plugin SDK#Open questions]] had waited on, run against Obsidian 1.15.1 with
+`tools/obsidian-probe/shared-plugin-folder.mjs`: seven runs on throwaway vaults, each under a
+data directory of its own in a private headless sway, the record in
+`tools/obsidian-probe/results/2026-12-23-shared-plugin-folder.json`. Obsidian lists a Scoria
+plugin as an installed plugin whose toggle fails, raises its trust modal for a vault that holds
+one, keeps `scoria.wasm` and `data.json` through an update but replaces `manifest.json` whole,
+and deletes the whole folder on Uninstall. Restricted mode is not in the vault: it is the local
+storage key `enable-plugin-<vault id>` in Obsidian's data directory. The table, what it means
+for the design and what was not run are in [[Plugin SDK#Beside Obsidian, probed 2026-12-23]];
+the facts Scoria's formats rest on are in [[Specification#Scoria plugins (experimental)]].
+The first run downloaded Obsidian 1.16.2 into its data directory; the recorded runs start from
+an `obsidian.json` with `updateDisabled`, which kept them on 1.15.1.
+
 ### Plugin runtime spike, 2026-11-16
 
 Milestone step 2 (commands with a check callback, calling `vault.read`,

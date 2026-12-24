@@ -66,6 +66,7 @@ mod settings;
 mod slides;
 mod spellcheck;
 mod suggest;
+mod superseded;
 mod switcher;
 mod text_input;
 mod theme;

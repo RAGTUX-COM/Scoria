@@ -6,8 +6,8 @@
 //! its matches, each match wrapping with the matched text highlighted.
 //!
 //! Each change to the query runs the compiled search over every indexed
-//! note on the background executor; a generation counter drops results of
-//! superseded runs. Changing the sort order re-sorts the list it has, the
+//! note on the background executor. A newer run, or the pane closing, stops
+//! the one in flight between files and drops what it had (a [`Generation`]). Changing the sort order re-sorts the list it has, the
 //! way Obsidian's `setSortOrder` does, without running the query again.
 //!
 //! The six keys Obsidian serialises for the leaf (`query`, `matchingCase`,
@@ -18,6 +18,7 @@
 use crate::assets::icon;
 use crate::canvas::menu::tooltip;
 use crate::explorer::SortOrder;
+use crate::superseded::{Generation, Ticket};
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme::{Theme, FONT_UI_SMALL, FONT_UI_SMALLER, ICON_SIZE};
 use crate::workspace::VaultState;
@@ -185,7 +186,7 @@ pub struct SearchPane {
     focused: Option<usize>,
     list: ListState,
     error: Option<SharedString>,
-    generation: u64,
+    generation: Generation,
     count_menu_open: bool,
     sort_menu_open: bool,
     menu_at: Point<Pixels>,
@@ -251,7 +252,7 @@ impl SearchPane {
             focused: None,
             list: ListState::new(0, ListAlignment::Top, px(400.)),
             error: None,
-            generation: 0,
+            generation: Generation::default(),
             count_menu_open: false,
             sort_menu_open: false,
             menu_at: Point::default(),
@@ -391,8 +392,7 @@ impl SearchPane {
 
     fn run(&mut self, cx: &mut Context<Self>) {
         let query = self.input.read(cx).text().trim().to_string();
-        self.generation += 1;
-        let generation = self.generation;
+        let ticket = self.generation.next();
         let Some(state) = self.state.clone() else {
             return;
         };
@@ -432,19 +432,20 @@ impl SearchPane {
         }
         self.error = None;
         let order = self.sort;
+        let on_arrival = ticket.clone();
         cx.spawn(async move |this, cx| {
             let results = cx
                 .background_executor()
                 .spawn(async move {
-                    let mut results = run_search(&search, &state);
+                    let mut results = run_search(&search, &state, &ticket)?;
                     sort_results(&mut results, order);
-                    results
+                    Some(results)
                 })
                 .await;
             this.update(cx, |pane, cx| {
-                if pane.generation != generation {
+                let Some(results) = results.filter(|_| !on_arrival.superseded()) else {
                     return;
-                }
+                };
                 pane.results = results;
                 pane.replace_rows();
                 cx.notify();
@@ -1536,8 +1537,9 @@ pub fn inputs(meta: &CachedMetadata, text: &str) -> Inputs {
     (tags, blocks, sections, tasks)
 }
 
-/// Runs `search` over every note; results in file name order.
-pub fn run_search(search: &Search, state: &VaultState) -> Vec<FileResult> {
+/// Runs `search` over every note; results in file name order. `None` when
+/// `ticket` was superseded before it was done: each file looks at it first.
+pub fn run_search(search: &Search, state: &VaultState, ticket: &Ticket) -> Option<Vec<FileResult>> {
     let cache = state.cache();
     let texts = state.texts();
     let times: HashMap<String, (u64, u64)> = state
@@ -1556,6 +1558,9 @@ pub fn run_search(search: &Search, state: &VaultState) -> Vec<FileResult> {
     let mut results: Vec<FileResult> = files
         .par_iter()
         .filter_map(|(path, meta)| {
+            if ticket.superseded() {
+                return None;
+            }
             let text = texts.get(*path)?;
             let (tags, blocks, sections, tasks) = inputs(meta, text);
             let file = SearchFile {
@@ -1599,11 +1604,17 @@ pub fn run_search(search: &Search, state: &VaultState) -> Vec<FileResult> {
         (vault.root().to_path_buf(), canvases)
     };
     results.par_extend(canvases.par_iter().filter_map(|(path, mtime, ctime)| {
+        if ticket.superseded() {
+            return None;
+        }
         let json = std::fs::read_to_string(root.join(path)).ok()?;
         canvas_result(search, path, &json, *mtime, *ctime)
     }));
+    if ticket.superseded() {
+        return None;
+    }
     sort_results(&mut results, SortOrder::Alphabetical);
-    results
+    Some(results)
 }
 
 /// Searches a canvas the way Obsidian 1.15 does (`canvas-search.mjs`, see
@@ -1865,13 +1876,30 @@ mod tests {
     fn excluded_files_are_not_searched_even_by_path() {
         let (_dir, state) = excluding_vault();
         let paths = |q: &str| -> Vec<String> {
-            run_search(&Search::new(q).unwrap(), &state)
+            run_search(&Search::new(q).unwrap(), &state, &Ticket::never())
+                .unwrap()
                 .into_iter()
                 .map(|r| r.path)
                 .collect()
         };
         assert_eq!(paths("zebra"), ["Archived note.md", "Keep.md"]);
         assert_eq!(paths("path:Archive zebra"), ["Archived note.md"]);
+    }
+
+    #[test]
+    fn a_superseded_search_or_one_whose_pane_closed_gives_nothing() {
+        let (_dir, state) = excluding_vault();
+        let search = Search::new("zebra").unwrap();
+        let pane = Generation::default();
+        let ticket = pane.next();
+        assert_eq!(
+            run_search(&search, &state, &ticket).map(|r| r.len()),
+            Some(2)
+        );
+        let newer = pane.next();
+        assert!(run_search(&search, &state, &ticket).is_none());
+        drop(pane);
+        assert!(run_search(&search, &state, &newer).is_none());
     }
 
     fn result(path: &str) -> FileResult {

@@ -39,6 +39,7 @@ use crate::reading::{
 use crate::ribbon;
 use crate::search::{CopyEntry, SearchEvent, SearchPane};
 use crate::settings::{self, SettingChange, SettingsEvent, SettingsView, SettingsWindow};
+use crate::superseded::{Generation, Ticket};
 use crate::switcher::{QuickSwitcher, SwitcherEvent};
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme::{
@@ -4183,7 +4184,9 @@ pub struct Workspace {
     file_properties_hover: Rc<Cell<Option<(usize, usize)>>>,
     /// Matcher over every note name and alias, rebuilt when files change.
     name_finder: Option<Arc<Finder>>,
-    mention_generation: u64,
+    /// The open note's unlinked mentions in flight: a newer note, a
+    /// closed one or a context toggle stops the older search.
+    mention_generation: Generation,
     /// What the status bar says about the vault and the open file: it is
     /// true until something makes it untrue, so nothing expires it.
     status: SharedString,
@@ -5142,7 +5145,7 @@ impl Workspace {
             file_properties_focus,
             file_properties_hover: Rc::new(Cell::new(None)),
             name_finder: None,
-            mention_generation: 0,
+            mention_generation: Generation::default(),
             status: "Pass a vault folder as the first argument".into(),
             notices: Notices::default(),
             words: 0,
@@ -9059,6 +9062,7 @@ impl Workspace {
         self.outline_state.focused = None;
         self.backlink_sections.clear();
         self.outgoing_sections.clear();
+        self.mention_generation.stop();
         let current = self.current.clone();
         self.bookmarks.update(cx, |b, cx| b.set_active(current, cx));
         cx.notify();
@@ -9411,8 +9415,8 @@ impl Workspace {
 
     /// Finds unlinked mentions in both directions on the background executor.
     fn compute_mentions(&mut self, path: &str, state: &Arc<VaultState>, cx: &mut Context<Self>) {
-        self.mention_generation += 1;
-        let generation = self.mention_generation;
+        let ticket = self.mention_generation.next();
+        let on_arrival = ticket.clone();
         let state = state.clone();
         let on_ui = state.clone();
         let path = path.to_string();
@@ -9431,15 +9435,17 @@ impl Workspace {
                         Finder::new(&refs).map(Arc::new)
                     });
                     (
-                        mention_sections(&state, &path, finder.as_deref(), extra),
+                        mention_sections(&state, &path, finder.as_deref(), extra, &ticket),
                         finder,
                     )
                 })
                 .await;
             this.update(cx, |ws, cx| {
                 ws.name_finder = finder;
-                if ws.mention_generation != generation || ws.current.as_deref() != Some(&rows.path)
-                {
+                let Some(rows) = rows.filter(|_| !on_arrival.superseded()) else {
+                    return;
+                };
+                if ws.current.as_deref() != Some(&rows.path) {
                     return;
                 }
                 ws.doc_mentions
@@ -21048,7 +21054,8 @@ fn mention_sections(
     path: &str,
     finder: Option<&Finder>,
     extra: bool,
-) -> MentionSections {
+    ticket: &Ticket,
+) -> Option<MentionSections> {
     let texts = state.texts();
     let cache = state.cache();
     let base = path
@@ -21063,17 +21070,23 @@ fn mention_sections(
     }
     let own_refs: Vec<Name<'_>> = own.iter().map(|t| Name { text: t, path }).collect();
     let own_finder = Finder::new(&own_refs);
-    let incoming =
-        backlinks::unlinked_incoming(&texts, path, own_finder.as_ref(), &state.excluded(), extra);
+    let incoming = backlinks::unlinked_incoming(
+        &texts,
+        path,
+        own_finder.as_ref(),
+        &state.excluded(),
+        extra,
+        ticket,
+    )?;
     let outgoing = match texts.get(path) {
         Some(text) => backlinks::unlinked_outgoing(text, path, finder, extra),
         None => Section::empty(backlinks::UNLINKED),
     };
-    MentionSections {
+    Some(MentionSections {
         path: path.to_string(),
         incoming,
         outgoing,
-    }
+    })
 }
 
 /// An absolute path inside `root` for a vault-relative one, refusing
@@ -25376,7 +25389,7 @@ mod tests {
             let reader = state.clone();
             let mentions = read.clone();
             std::thread::spawn(move || {
-                mention_sections(&reader, "A.md", None, false);
+                mention_sections(&reader, "A.md", None, false, &Ticket::never());
                 mentions.send(()).unwrap();
             });
             let reader = state.clone();

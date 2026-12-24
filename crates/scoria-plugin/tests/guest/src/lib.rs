@@ -1,6 +1,14 @@
 //! The guest of `tests/host.rs`: commands that behave, one for each thing a
-//! plugin should not do, and the vault calls each capability gates.
+//! plugin should not do, and the vault calls each capability gates. With the
+//! `events` feature (the default) it is a guest of the `plugin-events` world
+//! and handles events too; without it, of `plugin` alone (`guest-plain.wasm`).
 
+#[cfg(feature = "events")]
+wit_bindgen::generate!({
+    world: "plugin-events",
+    path: "../../wit",
+});
+#[cfg(not(feature = "events"))]
 wit_bindgen::generate!({
     world: "plugin",
     path: "../../wit",
@@ -167,6 +175,77 @@ impl Guest for TestGuest {
                 Err(error) => format!("refused: {error}"),
             }),
             other => Err(format!("unknown language {other}")),
+        }
+    }
+}
+
+/// What a test asks of the handler it asks by the file an event names:
+/// `Spin.md` never returns, `Crash.md` traps, `Fail.md` is an error, a
+/// `modify` of `Loop.md` appends a line to it, a `changed` of `Meta.md`
+/// reads its record, and a `resolved` appends a line to `Stamp.md` if the
+/// vault has one. Every batch is told in one notice and, where the plugin
+/// may keep data, counted in `data.json`.
+#[cfg(feature = "events")]
+mod events {
+    use super::exports::scoria::plugin::events::{Event, Guest};
+    use super::scoria::plugin::{data, metadata, vault, workspace};
+    use super::{append, spin, TestGuest};
+
+    fn told(event: &Event) -> String {
+        match event {
+            Event::Create(p) => format!("create {p}"),
+            Event::Modify(p) => format!("modify {p}"),
+            Event::Delete(p) => format!("delete {p}"),
+            Event::Rename(r) => format!("rename {} -> {}", r.old_path, r.path),
+            Event::Changed(p) => format!("changed {p}"),
+            Event::Deleted(p) => format!("deleted {p}"),
+            Event::Resolve(p) => format!("resolve {p}"),
+            Event::Resolved => "resolved".to_string(),
+            Event::Rescan => "rescan".to_string(),
+        }
+    }
+
+    impl Guest for TestGuest {
+        fn handle(batch: Vec<Event>) -> Result<(), String> {
+            if batch.len() <= 8 {
+                let all: Vec<String> = batch.iter().map(told).collect();
+                workspace::notice(&format!("events: {}", all.join(", ")));
+            } else {
+                workspace::notice(&format!(
+                    "events: {} from {} to {}",
+                    batch.len(),
+                    told(&batch[0]),
+                    told(&batch[batch.len() - 1])
+                ));
+            }
+            for event in &batch {
+                match event {
+                    Event::Modify(p) if p == "Spin.md" => spin(),
+                    Event::Modify(p) if p == "Crash.md" => unreachable!("the handler's trap"),
+                    Event::Modify(p) if p == "Fail.md" => {
+                        append("Other.md")?;
+                        return Err("the handler failed".into());
+                    }
+                    Event::Modify(p) if p == "Loop.md" => append(p)?,
+                    Event::Changed(p) if p == "Meta.md" => {
+                        let meta = metadata::file(p)?.ok_or("Meta.md has no metadata")?;
+                        workspace::notice(&format!("Meta.md: {} headings", meta.headings.len()));
+                    }
+                    Event::Resolved if vault::read("Stamp.md").is_ok() => append("Stamp.md")?,
+                    _ => {}
+                }
+            }
+            // `{"events":N}`, where the manifest grants `pluginData`.
+            if let Ok(json) = data::load() {
+                let digits: String = json
+                    .unwrap_or_default()
+                    .chars()
+                    .filter(char::is_ascii_digit)
+                    .collect();
+                let seen = digits.parse::<usize>().unwrap_or(0) + batch.len();
+                data::save(&format!("{{\"events\":{seen}}}"))?;
+            }
+            Ok(())
         }
     }
 }

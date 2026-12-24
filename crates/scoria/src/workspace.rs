@@ -131,6 +131,10 @@ mod audio_recorder;
 // Export to PDF and Export as image: pages and pixels without gpui.
 mod exports;
 
+// The long readers of the index, timed on the bench vault.
+#[cfg(test)]
+mod long_readers;
+
 actions!(
     workspace,
     [ToggleMode, GoBack, GoForward, OpenSearch, OpenGraph]

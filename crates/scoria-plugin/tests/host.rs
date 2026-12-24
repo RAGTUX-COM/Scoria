@@ -971,3 +971,106 @@ fn a_handler_keeps_its_count_in_data_json() {
         b"{\"events\":3}"
     );
 }
+
+#[test]
+fn a_handler_that_writes_on_resolved_alone_is_not_called_by_its_own_write() {
+    // It lists `resolved` and nothing a write is told by, so the echo of
+    // its write reaches its queue as a `resolved` with nothing before it.
+    let (dir, mut runtime) =
+        loaded(r#"{"apiVersion":1,"readVault":true,"writeVault":true,"events":["resolved"]}"#);
+    let path = dir.path().join("Stamp.md");
+    std::fs::write(&path, "one\n").expect("Stamp.md");
+    let report = |runtime: &mut Runtime| {
+        runtime.queue_events([
+            modify("Stamp.md"),
+            Event::Changed("Stamp.md".into()),
+            Event::Resolve("Stamp.md".into()),
+            Event::Resolved,
+        ]);
+    };
+    runtime.queue_events([Event::Resolved]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.written, ["Stamp.md"]);
+    let after = "one\nAppended by the test guest.\n";
+    // The watcher reports that write, perhaps twice: not a call, or the
+    // handler would write again for as long as the vault is open.
+    for _ in 0..2 {
+        report(&mut runtime);
+        assert!(runtime.deliver_events(ID, vault_only(&dir)).is_none());
+        assert!(runtime.pending_events().is_empty());
+    }
+    assert_eq!(std::fs::read_to_string(&path).expect("read"), after);
+    // Somebody else's change to the same file is told, as a `resolved`.
+    std::fs::write(&path, "two\n").expect("Stamp.md");
+    report(&mut runtime);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 1);
+    assert_eq!(outcome.notices, ["events: resolved"]);
+    assert_eq!(outcome.written, ["Stamp.md"]);
+}
+
+/// The host's `Event` is derived by hand and the handler is looked up by
+/// name, so both are held against the world's own text: a case added, moved
+/// or renamed there, or a new package version, fails here rather than when a
+/// plugin built from the new world is loaded.
+#[test]
+fn the_hosts_events_are_the_worlds_in_its_order_and_under_its_name() {
+    let wit = include_str!("../wit/plugin.wit");
+    let package = wit
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("package "))
+        .expect("the package line")
+        .trim_end_matches(';');
+    let (name, version) = package.split_once('@').expect("a versioned package");
+    let renamed = Renamed {
+        path: "New.md".into(),
+        old_path: "Old.md".into(),
+    };
+    // One of each, in the order the enum declares them.
+    let cases = [
+        Event::Create("A.md".into()),
+        Event::Modify("A.md".into()),
+        Event::Delete("A.md".into()),
+        Event::Rename(renamed),
+        Event::Changed("A.md".into()),
+        Event::Deleted("A.md".into()),
+        Event::Resolve("A.md".into()),
+        Event::Resolved,
+    ];
+    let declared: Vec<&str> = cases.iter().map(Event::name).collect();
+    assert_eq!(declared, scoria_plugin::EVENT_NAMES);
+    let variant = wit
+        .split_once("variant event {")
+        .and_then(|(_, rest)| rest.split_once('}'))
+        .expect("the event variant")
+        .0;
+    let in_world: Vec<&str> = variant
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with("//"))
+        .map(|line| line.split(['(', ',']).next().expect("a case name"))
+        .collect();
+    assert_eq!(in_world, scoria_plugin::EVENT_NAMES);
+    // The built guest is of this world: it takes one of each, and the host
+    // looks for the handler under the package's name and version.
+    let (dir, mut runtime) = loaded(&listening(r#""readVault":true"#));
+    runtime.queue_events(cases);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 8);
+    assert_eq!(
+        outcome.notices,
+        [
+            "events: create A.md, modify A.md, delete A.md, rename Old.md -> New.md, \
+          changed A.md, deleted A.md, resolve A.md, resolved"
+        ]
+    );
+    let export = format!("{name}/events@{version}");
+    let (dir, vault) = vault_with(ID, &manifest(ID, &listening(r#""readVault":true"#)));
+    std::fs::write(
+        dir.path().join(".obsidian/plugins/test-guest/scoria.wasm"),
+        PLAIN,
+    )
+    .expect("the component");
+    let (_, errors) = Runtime::load(&vault, &[ID.to_string()], |_| false);
+    assert!(errors[0].contains(&export), "{errors:?}");
+}

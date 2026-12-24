@@ -1127,6 +1127,11 @@ impl Loaded {
         }
     }
 
+    /// Whether the manifest lists this event.
+    fn listens_for(&self, event: &Event) -> bool {
+        self.permissions.events.iter().any(|n| n == event.name())
+    }
+
     /// Up to [`MAX_BATCH`] of the waiting events this delivery may hand over.
     /// Without `readVault` only the active note's are; and a write's events
     /// are left out when the file still holds what this plugin's handler
@@ -1158,6 +1163,10 @@ impl Loaded {
                         continue;
                     }
                 }
+            }
+            // Queued only to tell whose write it was (`queue_events`).
+            if !self.listens_for(&event) {
+                continue;
             }
             batch.push(event);
         }
@@ -1360,7 +1369,15 @@ impl Runtime {
                 continue;
             }
             for event in &events {
-                if !p.permissions.events.iter().any(|n| n == event.name())
+                // An event the plugin does not list still waits with the
+                // rest when it is about a file the plugin's handler wrote:
+                // it is never handed over, but it is how the `resolved`
+                // behind it is known for the echo of that write.
+                let own = || {
+                    let written = event.written();
+                    written.is_some_and(|path| p.inbox.own.contains_key(path))
+                };
+                if !(p.listens_for(event) || own())
                     || (event.path().is_none() && !p.permissions.read_vault)
                     || p.inbox.queued.contains(event)
                 {

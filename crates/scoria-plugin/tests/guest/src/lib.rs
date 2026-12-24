@@ -181,13 +181,14 @@ impl Guest for TestGuest {
 
 /// What a test asks of the handler it asks by the file an event names:
 /// `Spin.md` never returns, `Crash.md` traps, `Fail.md` is an error, a
-/// `modify` of `Loop.md` appends a line to it, and a `changed` of `Meta.md`
-/// reads its record. Every batch is told in one notice and, where the plugin
+/// `modify` of `Loop.md` appends a line to it, a `changed` of `Meta.md`
+/// reads its record, and a `resolved` appends a line to `Stamp.md` if the
+/// vault has one. Every batch is told in one notice and, where the plugin
 /// may keep data, counted in `data.json`.
 #[cfg(feature = "events")]
 mod events {
     use super::exports::scoria::plugin::events::{Event, Guest};
-    use super::scoria::plugin::{data, metadata, workspace};
+    use super::scoria::plugin::{data, metadata, vault, workspace};
     use super::{append, spin, TestGuest};
 
     fn told(event: &Event) -> String {
@@ -229,6 +230,7 @@ mod events {
                         let meta = metadata::file(p)?.ok_or("Meta.md has no metadata")?;
                         workspace::notice(&format!("Meta.md: {} headings", meta.headings.len()));
                     }
+                    Event::Resolved if vault::read("Stamp.md").is_ok() => append("Stamp.md")?,
                     _ => {}
                 }
             }

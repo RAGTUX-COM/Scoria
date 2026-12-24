@@ -1,0 +1,18 @@
+' a comment
+REM another comment
+Option Explicit
+Public Function Greet(ByVal name As String) As String
+    Dim count As Integer
+    count = &HFF
+    If count > 10 And name <> "" Then
+        Greet = "Hello " & name
+    Else
+        Greet = vbNullString
+    End If
+End Function
+Sub Main()
+    MsgBox Greet("World"), vbOKOnly, "Title"
+    #If DEBUG Then
+    Debug.Print #1/1/2024#
+    #End If
+End Sub

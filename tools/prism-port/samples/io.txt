@@ -1,0 +1,12 @@
+// a comment
+# another
+Account := Object clone
+Account balance := 0
+Account deposit := method(amount,
+    balance = balance + amount
+)
+/* block */
+a := Account clone
+a deposit(10.5)
+"Balance: " print; a balance println
+list(1, 2, 3) foreach(i, v, (v * 2) println)

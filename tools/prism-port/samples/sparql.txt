@@ -1,0 +1,15 @@
+# a comment
+PREFIX foaf: <http://xmlns.com/foaf/0.1/>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+SELECT DISTINCT ?name (COUNT(?friend) AS ?count)
+WHERE {
+  ?person a foaf:Person ;
+          foaf:name ?name ;
+          foaf:knows ?friend .
+  OPTIONAL { ?person foaf:age ?age }
+  FILTER (?age > 18 && lang(?name) = "en")
+  BIND ("2024-01-01"^^xsd:date AS ?d)
+}
+GROUP BY ?name
+ORDER BY DESC(?count)
+LIMIT 10

@@ -1,0 +1,10 @@
+// a comment
+db.users.find(
+  { age: { $gt: 18, $lte: 65 }, status: "active" },
+  { name: 1, _id: 0 }
+).sort({ name: -1 }).limit(10);
+db.orders.aggregate([
+  { $match: { total: { $gte: 100 } } },
+  { $group: { _id: "$customer", sum: { $sum: "$total" } } }
+]);
+ObjectId("507f1f77bcf86cd799439011");

@@ -595,4 +595,28 @@ mod tests {
         assert_eq!((p.start.line, p.start.col), (1, 3));
         assert_eq!((p.end.line, p.end.col), (1, 8));
     }
+
+    /// A note that starts with a byte order mark indexes its first heading
+    /// (and its frontmatter, when the block comes first). Positions are
+    /// offsets into the file's text, the mark's three bytes included, so an
+    /// edit planned from them lands on the bytes they name; Obsidian counts
+    /// from after the mark (see Specification, "Byte order mark").
+    #[test]
+    fn a_bom_note_indexes_its_first_line() {
+        let m = index_markdown("\u{feff}# Heading\n\nBody #tag\n");
+        assert_eq!(m.headings.len(), 1, "{:?}", m.sections);
+        assert_eq!(m.headings[0].heading, "Heading");
+        let p = m.headings[0].position;
+        assert_eq!((p.start.line, p.start.col, p.start.offset), (0, 3, 3));
+        assert_eq!(m.sections[0].kind, SectionKind::Heading);
+        assert_eq!(m.sections[0].position.start.offset, 3);
+
+        let m = index_markdown("\u{feff}[[Link]] first\n");
+        assert_eq!(m.sections[0].position.start.offset, 3);
+        assert_eq!(m.links[0].position.start.offset, 3);
+
+        let m = index_markdown("\u{feff}---\r\ntitle: Hi\r\n---\r\n# After\r\n");
+        assert_eq!(m.frontmatter_position.unwrap().start.offset, 3);
+        assert_eq!(m.headings[0].heading, "After");
+    }
 }

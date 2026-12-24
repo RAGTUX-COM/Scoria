@@ -3411,6 +3411,37 @@ mod tests {
         assert_eq!(para_text(&segs[4].as_text()).text, " after");
     }
 
+    /// A note read from disk with a byte order mark draws its first line
+    /// like any other: in the reading view, embedded whole or by its
+    /// heading, and as the section a canvas file card or an export shows.
+    #[test]
+    fn a_bom_note_draws_its_first_heading() {
+        const BOM: &str = "\u{feff}# Heading\nbody\n# Next\nmore\n";
+        let mut s = stub();
+        s.files.insert("Bom.md", BOM);
+        let heading = |b: &RBlock| matches!(b, RBlock::Heading { plain, .. } if plain == "Heading");
+
+        let m = build("Bom.md", BOM, &s);
+        assert!(heading(&m.blocks[0]), "{:?}", m.blocks[0]);
+        assert_eq!(m.starts[0], 3);
+
+        let m = build("Self.md", "![[Bom]]\n\n![[Bom#Heading]]", &s);
+        for block in &m.blocks[..2] {
+            let EmbedKind::Note { blocks, .. } = &first_embed(block).kind else {
+                panic!("{block:?}")
+            };
+            assert!(heading(&blocks[0]), "{blocks:?}");
+        }
+        let EmbedKind::Note { blocks, .. } = &first_embed(&m.blocks[1]).kind else {
+            panic!()
+        };
+        assert_eq!(blocks.len(), 2, "the section stops before # Next");
+
+        let sub = Subpath::Headings(vec!["Heading"]);
+        let m = build_section("Bom.md", BOM, &sub, &s, BuildOptions::default()).unwrap();
+        assert!(heading(&m.blocks[0]), "{:?}", m.blocks);
+    }
+
     /// The text of a paragraph that is one run, and its pictures as
     /// `(placeholder offset, link)`.
     fn flowing(block: &RBlock) -> (&RichText, Vec<(usize, &str)>) {

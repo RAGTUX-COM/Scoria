@@ -2,7 +2,7 @@
   "id": "example-plugin",
   "name": "Example Plugin",
   "version": "0.3.0",
-  "description": "Count words, append a line to the active note, draw chart fences as bars, and keep a count of the vault's notes.",
+  "description": "Count words, append a line to the active note, draw chart fences as bars, keep a count of the vault's notes, and keep the options in a settings tab.",
   "author": "Scoria community",
   "scoria": {
     "apiVersion": 1,

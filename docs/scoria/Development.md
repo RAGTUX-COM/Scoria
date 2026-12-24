@@ -9492,6 +9492,154 @@ the facts Scoria's formats rest on are in [[Specification#Scoria plugins (experi
 The first run downloaded Obsidian 1.16.2 into its data directory; the recorded runs start from
 an `obsidian.json` with `updateDisabled`, which kept them on 1.15.1.
 
+### Settings tabs as data, 2026-12-24
+
+The first thing after the milestone ([[Plugin SDK#Built so far]]): a plugin describes its
+settings tab and Settings draws it. What the app reads, writes and draws is in
+[[Specification#Scoria plugins (experimental)]], under "Settings tabs".
+
+- **The world.** `crates/scoria-plugin/wit/plugin.wit` gains an interface `settings`, the
+  first a plugin exports rather than imports: its records and variants (`setting`, `control`,
+  `value` and the components) and the two functions, `display` and `change`. `world plugin` is
+  not touched; `world plugin-settings { include plugin; export settings; }` stands before it,
+  with the interface, so a branch that appends to the file (the events branch does) merges
+  without a conflict there. A guest with a tab generates its bindings for `plugin-settings` and
+  implements `exports::scoria::plugin::settings::Guest` beside the world's own `Guest`.
+- **The export is optional.** It was first a required export of `plugin`, which stopped every
+  component built for 0.8.1 or 0.8.2 loading, and was reworked the same day. The host still
+  binds `plugin` (`bindgen!`), and binds `plugin-settings` a second time in a private module
+  (`tab`) with every interface the two share mapped onto the first binding (`with:`), which
+  leaves that module holding the generated `settings` types and its `GuestIndices` and `Guest`.
+  `load_one` asks the compiled component whether it exports `scoria:plugin/settings@0.1.0`
+  (`Component::get_export_index`, nothing instantiated), resolves the two functions
+  (`GuestIndices::new`) and keeps the result on the plugin; `instantiate` loads the typed
+  functions of each new instance from it, a restart included. `Runtime::has_setting_tab` answers
+  from that. No hand-written `ComponentType` mirrors the WIT: the types are the generated ones,
+  and an export of the right name with the wrong shape fails the load with the reason. The
+  manifest has no key for a tab; why is in [[Plugin SDK#Built so far]].
+- **The old component.** `tests/guest-0.8.wasm` is `tests/guest.wasm` as tags `v0.8.1` and
+  `v0.8.2` have it (the same blob), copied and never rebuilt: `just plugin-guest` does not write
+  it. A guest rebuilt without its tab would pass for as long as it still compiled against
+  `plugin`, which is exactly what a change to `plugin` would be made to keep true; the shipped
+  bytes fail when `plugin` stops being what 0.8 had. The other way round was checked by hand:
+  0.8.2's host and its 29 host tests pass against today's `guest.wasm`, export and all. The
+  guest's tab is behind a cargo feature, `settings`, on by default; without it the guest is one
+  of `plugin` alone.
+- **Driven.** A debug build in a private headless sway over the control socket, on a scratch
+  vault. With the sample plugin built from tag `v0.8.2`'s source and world, installed under
+  another id and enabled alone: no notice at load, its three commands listed, *Count words* and
+  *Count words in the vault* run (`data.json` written), and `--settings` with its id opens
+  Community plugins, since it has no tab. With today's sample enabled: `--settings
+  example-plugin` opens its tab under the Community plugins heading with its seven rows. (The
+  two cannot be enabled together: both claim the `chart` fence, and the second is refused for
+  that, after it has loaded.)
+- **The host.** `Runtime::setting_tabs` and `setting_tab` call `display` under a command's
+  twenty ticks, with a `Call` in the `Display` phase (reads answered, `data.save` and
+  `vault.modify` refused), check the rows (`checked_settings`) and keep them on the plugin.
+  `Runtime::change_setting` looks the row up in what was kept (`checked_value`), calls `change`
+  in the `Change` phase and commits `data.json` through the same `commit` a command's changes
+  go through, then forgets the kept rows, so the next change is checked against a tab displayed
+  after this one. A trap or a missed deadline in either restarts the plugin, as for a command.
+- **The app.** `crates/scoria/src/plugin_tab.rs` holds the rows in shapes of the app's own, so
+  `settings.rs` is built the same with the `plugins` feature off. `Tab::Community(&'static str)`
+  carries the plugin's id: `Tab` is `Copy` and compared every frame, so the id is interned
+  (`plugin_tab::interned`: ids of a plugin's shape only, each once, at most 256). A plugin row is
+  an `Item` like any other with a `PluginCell` on it, drawn by `render_plugin_control` from the
+  same faces (`toggle_face`, `dropdown_face`, `text_face`, cut out of `render_control` for it).
+  A control emits `SettingsEvent::PluginSetting`; the workspace calls the runtime, reports the
+  plugin's notices or its error, asks that plugin for its tab again and hands it back
+  (`SettingsView::set_plugin_tab`). The open dropdown and the open text field reuse the view's
+  `menu` and `editing` under one sentinel key each (`PLUGIN_MENU`, `PLUGIN_FIELD`), so every rule
+  about a click with a popover up or a field open covers a plugin's controls unchanged.
+- **Tests.** The guest (`tests/guest`) has a tab with one row of each kind, a row that is there
+  only while a toggle is on, and buttons that fail, trap and spin; `tests/host.rs` covers the
+  rows, a change saved and read back by a plugin loaded afresh, the byte rules, each refusal, a
+  failed change writing nothing, `display` being read-only, a plugin without `pluginData`, a
+  component with no tab (the 0.8 guest: loaded, its commands, `data.json` and code blocks run,
+  no tab before or after a restart), a tab with no rows and one that never answers. `settings.rs` tests the rows as `Item`s, the two
+  rows that are the host's own, the gear, and `Tab::parse`.
+- **The tests' compiled guest.** `tests/host.rs` now compiles the guest once per run and loads
+  it from a cache in every test that uses the `loaded` helper. The guest grew from 57 KB to 77 KB
+  and the tests from 29 to 37, each compiling it on all cores at once, and a check, which has two
+  ticks (5 to 10 ms), began missing its limit in the tests beside them: 12 runs in 30 failed on
+  a machine that was also building, against 1 in 30 before. With the cache 2 runs in 20 failed,
+  on the same machine under a heavier load (a load average over 250), each in one of the two
+  tests that time a check; alone or on one thread they did not fail in 30. (What was behind
+  that, and what was done, is the next entry.)
+  The guest also keeps its slider's value in tenths, as an integer,
+  because parsing and printing a float alone took the component to 111 KB.
+
+### The host tests and the clock, 2026-12-24
+
+`a_check_that_never_answers_hides_its_command_only` and
+`a_command_that_traps_leaves_the_others_running` failed now and then on a busy machine, and so,
+it turned out, could every test in `crates/scoria-plugin/tests/host.rs`.
+
+- **The cause.** A budget is a number of epochs, and `EpochTicker` counts them off by the wall
+  clock, one every 5 ms, whether or not the thread inside the guest was given a processor in
+  that time. A check has two (5 to 10 ms) and everything else twenty (95 to 100 ms). The guest
+  needs microseconds; on a machine with more to run than cores the thread calling it can wait
+  longer than that for its turn, and the call that comes back is `Trap::Interrupt`. Nothing
+  about the two named tests is special except that each makes a two-tick check straight after
+  a restart, the coldest call there is. Compile time is not counted (the deadline is set after
+  `load_one` has compiled), and the ticks do not bunch (`recv_timeout` never returns early, so
+  they are at least 5 ms apart).
+- **Measured.** 512 busy loops (`stress-ng --cpu 512`) on the 128 cores, load average 590 to
+  890, the test binary run 300 times, four at once. Before: **153 runs of 300 failed**, in
+  twelve different tests; the two named ones 29 and 7 times, and the commonest was
+  `a_large_note_is_within_the_budget` (99), a word count of 2 MiB that takes 17 ms of processor
+  and was given less than that in 100 ms. Every failure was a call that should have returned
+  being stopped: "the command ran past its time limit", a check answering false, and at load
+  `wasm trap: interrupt`. The two named tests run alone, 300 times under the same load:
+  **none of them failed** before either; what starved them in the whole file was mostly the
+  file's other tests, three dozen threads in one process. After: **0 of 300** for the whole file, **0 of 300** for the two alone,
+  and 0 of 700 more runs of the whole file.
+- **The tests turn the clock themselves.** `Runtime::load_by_hand` (hidden from the docs, for
+  tests) loads without a ticker, so the epoch stands still and a call that should return cannot
+  run out of time however long it waits. Around a call that should not return, the helper
+  `ticking` advances the epoch from a second thread (`Runtime::epoch_hand`, `EpochHand::tick`)
+  as fast as it will go until the call is back: the guest really is inside its loop when the
+  deadline passes, and is stopped by the same `Trap::Interrupt` on the same path. Nothing a
+  test asserted was taken out except one wall-clock bound, that a code block's kept answer
+  comes back within 50 ms; with no tick coming, a second run of that block would never come
+  back at all. While the epoch ticks every budget is spent at once, so the call inside
+  `ticking` must enter the guest for nothing that is meant to return: the settings test
+  displays the tab before it clicks the button that spins, where `change_setting` would have
+  displayed it itself.
+- **What the clock does is tested where a busy machine cannot spoil it.**
+  `the_ticker_counts_a_budget_by_the_clock` starts the real ticker (`Runtime::start_ticker`) on
+  a plugin loaded by hand and runs only calls that never return: they are stopped whenever the
+  ticks do come, and no sooner than 95 ms for a command and 5 ms for a check, which is asserted.
+  `a_large_note_is_within_the_budget` now measures the thread's processor time
+  (`/proc/thread-self/schedstat` on Linux, the wall clock elsewhere) against 95 ms: the cost
+  of the command, which is what the budget has to cover, not the wait.
+- **A real fault, found by turning the clock fast: a restart can fail, and did so silently.**
+  `Loaded::restart` instantiates the component again under a command's twenty ticks, and
+  instantiating runs the component's start-up code. When that missed its ticks (seen in 3 of the
+  900 runs made under that load before the change, and in each of the four tests that stop a guest, the first time they were run with a clock turned by hand) the error
+  was dropped and the plugin kept the instance that had trapped, so its next call failed with
+  `wasm trap: cannot enter component instance` and only that failure started it again. Now a
+  restart that fails leaves the plugin marked stopped with the reason, and every way into the
+  guest (`can_run`, `run`, `process`, a tab's `display`, `change_setting`) first starts a
+  stopped plugin (`Loaded::started`): the next call works if the plugin can be started, and
+  says "the plugin could not be started again: ..." if it cannot. A code block's answer of that
+  kind is not kept. This is the only change to what the app does; no budget changed.
+- **Still true in the app, and not changed here.** The budgets are wall-clock, so on a machine
+  busy enough a healthy plugin's check can answer false (its command drops out of the palette
+  for that keystroke, or `run` says "plugin command is unavailable"), a command or a tab can be
+  reported as past its time limit, the plugin is then restarted and loses what it held in
+  memory, a plugin can fail to load with `wasm trap: interrupt`, and a code block's "ran past
+  its time limit" is kept for that block until the plugins are loaded again. It takes a
+  machine several times oversubscribed, but a developer's while it builds is one. The remedy
+  proposed is to count the thread's processor time: keep the ticker, and when a deadline
+  passes (`Store::epoch_deadline_callback` in place of `epoch_deadline_trap`) stop the guest
+  only if the thread has had its budget of processor since the call began, else give it
+  another tick. That needs a thread clock on three systems (`clock_gettime` with
+  `CLOCK_THREAD_CPUTIME_ID` on Linux and macOS, `GetThreadTimes` on Windows, which is coarse)
+  and a ceiling in wall time besides, since a host call that waits on a slow disk uses no
+  processor; it is a change to what a budget means, so it is left for a decision
+  ([[Plugin SDK#Open questions]], Budgets).
+
 ### Vault and metadata events, 2026-12-24
 
 The first thing after the milestone: a plugin hears of changes to the vault, under Obsidian's
@@ -9748,6 +9896,98 @@ dropped when everything else in its batch is the plugin's own echo; and `resolve
 place of the first one waiting, so a batch built from several changes may not end in it. The
 probe that found the lock orders is not in the tree: as a check in debug builds it fails
 twenty-two tests on orders that the two rules above make harmless.
+
+### Settings tabs and events together, 2026-12-24
+
+The two sections above were written on two branches, each from `main`, and say "the first thing
+after the milestone" each for its own. This is their merge: the settings branch with the events
+branch merged into it, so that whoever merges the second of the two has it done. The reasons
+are in [[Plugin SDK#Built so far]], "The two together"; the rules in
+[[Specification#Scoria plugins (experimental)]], "A tab and events together".
+
+**The conflicts** were thirteen files, all of them both branches adding at the same place: the
+host's `instantiate`, `Loaded` and `restart` (it now returns a `Started` with both lookups, the
+tab's and the handler's), its constants and imports; the test guest and its build; the host
+tests; `load_native_plugins` in the workspace, which ends by handing the tabs to Settings and
+then starting a delivery; the sample; and the notes. `git rerere` replayed a trial merge made
+against an older events branch for four of them.
+
+**By hand, where no conflict asked:**
+
+- `world plugin-events-settings` at the end of `wit/plugin.wit`.
+- `Runtime::deliver_events` starts a stopped plugin before it calls the handler
+  (`Loaded::started`) and takes the handler of the instance that is then running: the one it
+  held was the old instance's and cannot be called in the new store. A plugin that cannot
+  be started has lost the batch (`Loaded::strike`, which the trap's path now shares): a strike
+  and `rescan` owed. Without that the workspace's "more events wait" kept asking for a round
+  that could deliver nothing.
+- The events branch's host tests on the settings branch's clock. They loaded with
+  `Runtime::load`, whose ticker the other tests no longer have; they use `load` now. The
+  handler that never returns is inside `ticking`, or it never ends. The flood's "three calls,
+  each within a command's limit" had been a five-second wall-clock bound over all three, which
+  says nothing with no tick to stop a call: each call's processor time is now held under 95 ms,
+  as the large note's is. The two tests of `SharedPlugins` in the app loaded with the ticker
+  too, and load by hand now.
+- The sample keeps one struct, `Options`, with the handler's `notes` in it; the events branch's
+  `Data` struct, which wrote two keys and would have dropped the settings, is gone.
+- The test guest is built four ways, not two: `events` and `settings` are separate cargo
+  features, and `just plugin-guest` writes `guest.wasm` (both, the new world),
+  `guest-events.wasm`, `guest-settings.wasm` and `guest-plain.wasm` (neither).
+  `guest-plain.wasm` is the events branch's file, byte for byte: its source did not change, and
+  a rebuild gives the same size and other bytes, as its builds always have. `guest-0.8.wasm` is
+  untouched. The guest's handler used to write `{"events":N}` over `data.json`, which is where
+  its tab keeps its settings; it now sets that key in the object that is there, and the tab
+  keeps the key when it writes.
+- `Runtime::fail_restarts` (hidden, for tests) makes a plugin's restarts fail. A restart fails
+  in earnest when start-up misses its ticks, which a test can make likely with `ticking` and
+  cannot make certain.
+
+**Tests added.** Host, in `tests/host.rs`:
+`a_plugin_with_both_exports_has_its_tab_and_hears_its_events` (a change queues nothing and
+calls no handler; the count and the settings in one `data.json`; events waiting through a
+`display`, a `change` and a change that traps; the tab after a handler's trap),
+`a_component_may_have_one_of_the_two_exports_or_neither` (the four builds and the 0.8 guest,
+each with and without events listed),
+`a_plugin_that_will_not_start_loses_its_batches_and_then_its_events` (strikes, `rescan`, the
+other ways in, the three that end it, commands and tab back afterwards) and
+`the_world_with_both_exports_is_in_the_wit`; a unit test of `Permissions::grants` with both.
+App: `a_settings_tab_is_asked_of_the_runtime_that_is_loaded` (a round of the old generation
+dropped, a change checked against the new runtime's rows, the watcher's report of `data.json`
+no event, the vault closed).
+
+**Checked.** `cargo test --workspace`, `cargo fmt --all`, `cargo clippy --workspace
+--all-targets`, `cargo build --locked -p scoria` and `cargo check -p scoria
+--no-default-features`: clean; 61 host tests and 11 unit tests in `scoria-plugin`, 900 in the
+app. The host's test file and the app's four plugin tests 100 times each under
+`stress-ng --cpu 256` on 128 cores with other builds beside it (load average 450 to 700): no
+failure in either.
+
+**Driven.** The debug build in a private headless sway over the control socket, on a scratch
+vault of two notes with today's sample and the test guest enabled (every event, `readVault`,
+`writeVault`, `pluginData`).
+
+- At load each handler got `resolved`; the sample wrote its options at their defaults with
+  `"notes": 2`, the guest `{"events":1}`.
+- A note written from outside: `create C.md, changed C.md, resolve C.md, resolved`, the
+  sample's count 3 and the guest's 5. Deleted: `delete C.md, deleted C.md, resolved`, 2 and 8.
+- Settings opened: both plugins under the Community plugins heading. On the sample's tab,
+  *Show reading time* clicked: `"readingTime": true` in `data.json` with `"notes": 2` still
+  beside it, the *Reading speed* slider listed, and the guest's count still 8, so nobody was
+  called for the save.
+- With Settings still up, a note written from outside: the four events, the guest's count 12,
+  the sample's `"notes": 3` and its `"readingTime": true` kept.
+- Started again with `--settings example-plugin`: the tab with the toggle on.
+- The sample built from tag `v0.8.2`'s source and world, under another id, enabled alone: no
+  notice at load, three commands, *Count words* and *Count words in the vault* run
+  (`{"lastTotal": 6}` written), `--settings` with its id opens Community plugins, and a note
+  written from outside calls nothing.
+
+**Not checked, not built.** A control other than a toggle in the running app since the merge;
+Settings in its own window; a handler's trap with Settings open, in the app; Windows and
+macOS. A tab is not asked again when the plugin's handler saves `data.json` while Settings is
+up. The budgets are still the wall clock's in the app ([[Plugin SDK#Open questions]], Budgets
+in whose time), and the versioning question has changed shape ([[Plugin SDK#Open questions]],
+Versioning): three worlds for two additions is the last step that way.
 
 ### Plugin runtime spike, 2026-11-16
 

@@ -1,12 +1,28 @@
 //! The host against a real component: `guest.wasm`, built from `guest/` by
-//! `jig plugin-guest`, in a vault made for each test.
+//! `jig plugin-guest`, in a vault made for each test. It has both optional
+//! exports, the event handler and the settings tab; `guest-events.wasm`,
+//! `guest-settings.wasm` and `guest-plain.wasm` are the same guest built with
+//! one of them and with neither. `guest-0.8.wasm` is
+//! the same guest as releases 0.8.1 and 0.8.2 had it, byte for byte, and is
+//! never rebuilt: a component built for the world as it was then.
+//!
+//! The runtimes here have no ticker (`Runtime::load_by_hand`). A budget is
+//! counted in ticks of the wall clock, and on a machine with more to run
+//! than cores a call that needs microseconds can be kept off the processor
+//! for its whole budget, in whichever test is waiting when its ticks go by
+//! (the counts are in the development log). So the epoch stands still while
+//! a call that should return runs, and [`ticking`] turns it, as fast as it
+//! will go, around a call that should not. What the clock itself does is
+//! `the_ticker_counts_a_budget_by_the_clock`.
 
 use scoria_plugin::{Access, OpenNote, Outcome, RunContext, Runtime};
 use scoria_vault::Vault;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const GUEST: &[u8] = include_bytes!("guest.wasm");
+const GUEST_0_8: &[u8] = include_bytes!("guest-0.8.wasm");
 const ID: &str = "test-guest";
 
 fn manifest(id: &str, scoria: &str) -> String {
@@ -26,9 +42,61 @@ fn vault_with(folder: &str, manifest: &str) -> (tempfile::TempDir, Vault) {
     (dir, vault)
 }
 
+/// Loads with no ticker and no cache of compiled code.
+fn load(
+    vault: &Vault,
+    enabled: &[String],
+    reserved: impl Fn(&str) -> bool,
+) -> (Runtime, Vec<String>) {
+    Runtime::load_by_hand(vault, enabled, reserved, None)
+}
+
+/// Runs `call`, which enters a guest that never returns, with the epoch
+/// ticking for as long as the call takes, and standing still again after.
+/// Every budget is spent at once while it ticks, so `call` must enter the
+/// guest for nothing that is meant to return.
+fn ticking<T>(runtime: &mut Runtime, call: impl FnOnce(&mut Runtime) -> T) -> T {
+    /// Stops the ticks when the call is over, a panic in it included.
+    struct Stop<'a>(&'a AtomicBool);
+    impl Drop for Stop<'_> {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::Relaxed);
+        }
+    }
+    let hand = runtime.epoch_hand().expect("an engine");
+    let over = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            while !over.load(Ordering::Relaxed) {
+                hand.tick();
+                std::thread::yield_now();
+            }
+        });
+        let _stop = Stop(&over);
+        call(runtime)
+    })
+}
+
+/// The guest's compiled code, kept for the whole run and made by the first
+/// test to ask, rather than compiled on every core by every test at once;
+/// the tests that call `load` still compile.
+fn compiled() -> std::path::PathBuf {
+    static CACHE: std::sync::OnceLock<tempfile::TempDir> = std::sync::OnceLock::new();
+    let cache = CACHE.get_or_init(|| {
+        let cache = tempfile::tempdir().expect("a cache dir");
+        let (_dir, vault) = vault_with(ID, &manifest(ID, ALL));
+        let kept = Some(cache.path().to_path_buf());
+        let (_, errors) = Runtime::load_by_hand(&vault, &[ID.to_string()], |_| false, kept);
+        assert_eq!(errors, Vec::<String>::new());
+        cache
+    });
+    cache.path().to_path_buf()
+}
+
 fn loaded(scoria: &str) -> (tempfile::TempDir, Runtime) {
     let (dir, vault) = vault_with(ID, &manifest(ID, scoria));
-    let (runtime, errors) = Runtime::load(&vault, &[ID.to_string()], |_| false);
+    let (runtime, errors) =
+        Runtime::load_by_hand(&vault, &[ID.to_string()], |_| false, Some(compiled()));
     assert_eq!(errors, Vec::<String>::new());
     (dir, runtime)
 }
@@ -84,7 +152,7 @@ fn commands_are_listed_under_the_plugin_id_and_name() {
 #[test]
 fn a_plugin_that_is_not_enabled_is_not_loaded() {
     let (_dir, vault) = vault_with(ID, &manifest(ID, ALL));
-    let (runtime, errors) = Runtime::load(&vault, &[], |_| false);
+    let (runtime, errors) = load(&vault, &[], |_| false);
     assert!(errors.is_empty());
     assert_eq!(runtime.commands().count(), 0);
 }
@@ -155,24 +223,64 @@ fn the_manifest_grants_reading_and_writing_separately() {
         .contains("read permission denied"));
 }
 
+/// The processor time this thread has had, where the system tells (Linux).
+fn on_processor() -> Option<Duration> {
+    let stat = std::fs::read_to_string("/proc/thread-self/schedstat").ok()?;
+    let nanos = stat.split_whitespace().next()?.parse().ok()?;
+    Some(Duration::from_nanos(nanos))
+}
+
+/// A command's twenty ticks of 5 ms are enough for the largest note, the
+/// first tick being free to come at once. The time is the processor's, not
+/// the wall's, where it can be had: what the command costs is the same on a
+/// machine that left it waiting, and the ticker would have counted the wait.
 #[test]
 fn a_large_note_is_within_the_budget() {
     let (_dir, mut runtime) = loaded(ALL);
     // Just under the 2 MiB a note may be.
     let text = "word ".repeat(400_000);
+    let (before, started) = (on_processor(), Instant::now());
     let outcome = runtime
         .run(&id("count-words"), note(&text, false))
         .expect("runs");
+    let spent = match (before, on_processor()) {
+        (Some(before), Some(after)) => after.saturating_sub(before),
+        _ => started.elapsed(),
+    };
     assert_eq!(outcome.notices, ["Note.md: 400000 words"]);
+    assert!(spent < Duration::from_millis(95), "{spent:?}");
+}
+
+/// The clock itself, in the one way a loaded machine cannot spoil: a guest
+/// that never returns is stopped whenever the ticks do come, and they cannot
+/// come sooner than 5 ms apart. A command has twenty, of which the first may
+/// come at once, and a check two.
+#[test]
+fn the_ticker_counts_a_budget_by_the_clock() {
+    let (_dir, mut runtime) = loaded(ALL);
+    runtime.start_ticker().expect("a ticker");
+    let started = Instant::now();
+    let error = runtime
+        .run(&id("spin"), note("one", true))
+        .expect_err("stopped");
+    assert!(error.contains("time limit"), "{error}");
+    assert!(started.elapsed() >= Duration::from_millis(95));
+    // A plugin of its own, so that nothing but the check has to happen.
+    let (_dir, mut runtime) = loaded(ALL);
+    runtime.start_ticker().expect("a ticker");
+    let started = Instant::now();
+    assert!(!runtime.can_run(&id("slow-check"), Some("Note.md")));
+    assert!(started.elapsed() >= Duration::from_millis(5));
 }
 
 #[test]
 fn a_command_that_never_returns_is_stopped_and_the_plugin_goes_on() {
     let (_dir, mut runtime) = loaded(ALL);
     let started = Instant::now();
-    let error = runtime
-        .run(&id("spin"), note("one", true))
-        .expect_err("stopped");
+    let error = ticking(&mut runtime, |runtime| {
+        runtime.run(&id("spin"), note("one", true))
+    })
+    .expect_err("stopped");
     assert!(error.contains("time limit"), "{error}");
     assert!(started.elapsed() < Duration::from_secs(5));
     let outcome = runtime
@@ -203,7 +311,9 @@ fn a_command_that_traps_leaves_the_others_running() {
 fn a_check_that_never_answers_hides_its_command_only() {
     let (_dir, mut runtime) = loaded(ALL);
     let started = Instant::now();
-    assert!(!runtime.can_run(&id("slow-check"), Some("Note.md")));
+    assert!(!ticking(&mut runtime, |runtime| {
+        runtime.can_run(&id("slow-check"), Some("Note.md"))
+    }));
     assert!(started.elapsed() < Duration::from_secs(5));
     assert!(runtime.can_run(&id("count-words"), Some("Note.md")));
     assert!(runtime.run(&id("count-words"), note("one", false)).is_ok());
@@ -213,7 +323,7 @@ fn a_check_that_never_answers_hides_its_command_only() {
 fn a_plugin_that_cannot_be_loaded_is_reported_and_skipped() {
     let load = |folder: &str, manifest: &str, enabled: &str| {
         let (_dir, vault) = vault_with(folder, manifest);
-        let (runtime, errors) = Runtime::load(&vault, &[enabled.to_string()], |_| false);
+        let (runtime, errors) = load(&vault, &[enabled.to_string()], |_| false);
         assert_eq!(runtime.commands().count(), 0, "{errors:?}");
         errors
     };
@@ -244,7 +354,7 @@ fn a_component_that_is_not_one_is_reported() {
         b"not wasm",
     )
     .expect("the file");
-    let (runtime, errors) = Runtime::load(&vault, &[ID.to_string()], |_| false);
+    let (runtime, errors) = load(&vault, &[ID.to_string()], |_| false);
     assert_eq!(runtime.commands().count(), 0);
     assert_eq!(errors.len(), 1);
 }
@@ -252,7 +362,7 @@ fn a_component_that_is_not_one_is_reported() {
 #[test]
 fn a_plugin_claiming_a_reserved_command_is_rejected_whole() {
     let (_dir, vault) = vault_with(ID, &manifest(ID, ALL));
-    let (runtime, errors) = Runtime::load(&vault, &[ID.to_string()], |id| id == "test-guest:spin");
+    let (runtime, errors) = load(&vault, &[ID.to_string()], |id| id == "test-guest:spin");
     assert_eq!(runtime.commands().count(), 0);
     assert_eq!(errors.len(), 1);
     assert!(errors[0].contains("test-guest:spin"), "{errors:?}");
@@ -522,7 +632,7 @@ fn compiled_code_is_kept_outside_the_vault_and_used_again() {
     let (dir, vault) = vault_with(ID, &manifest(ID, ALL));
     let cache = tempfile::tempdir().expect("a cache dir");
     let load = || {
-        let (mut runtime, errors) = Runtime::load_cached(
+        let (mut runtime, errors) = Runtime::load_by_hand(
             &vault,
             &[ID.to_string()],
             |_| false,
@@ -595,15 +705,15 @@ fn a_processor_sees_no_vault_whatever_it_was_granted() {
 fn a_processor_that_never_returns_is_stopped_once() {
     let (_dir, mut runtime) = loaded(ALL);
     let started = Instant::now();
-    let error = runtime
-        .process("test-spin", "x", "N.md")
-        .expect("claimed")
-        .expect_err("stopped");
+    let error = ticking(&mut runtime, |runtime| {
+        runtime.process("test-spin", "x", "N.md")
+    })
+    .expect("claimed")
+    .expect_err("stopped");
     assert!(error.contains("time limit"), "{error}");
-    // The same block drawn again is not run again.
-    let again = Instant::now();
+    // The same block drawn again is not run again: nothing ticks now, so a
+    // second run would never come back.
     assert_eq!(runtime.process("test-spin", "x", "N.md"), Some(Err(error)));
-    assert!(again.elapsed() < Duration::from_millis(50));
     assert!(started.elapsed() < Duration::from_secs(5));
     // And the plugin goes on.
     assert!(runtime.process("test-list", "a", "N.md").unwrap().is_ok());
@@ -620,7 +730,7 @@ fn a_language_is_claimed_once() {
     }
     let vault = Vault::open(dir.path()).expect("a vault");
     let enabled = ["first".to_string(), "second".to_string()];
-    let (runtime, errors) = Runtime::load(&vault, &enabled, |_| false);
+    let (runtime, errors) = load(&vault, &enabled, |_| false);
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(
         errors[0].starts_with("second: code-block language"),
@@ -630,11 +740,337 @@ fn a_language_is_claimed_once() {
     assert!(!runtime.contains_command("second:count-words"));
 }
 
+// ----- the settings tab ------------------------------------------------------
+
+use scoria_plugin::settings::{Control, Setting, Value};
+use scoria_plugin::SettingTab;
+
+const DATA_AND_VAULT: &str =
+    r#"{"apiVersion":1,"pluginData":true,"readVault":true,"writeVault":true}"#;
+
+fn access(dir: &tempfile::TempDir) -> Option<Arc<dyn Access>> {
+    Some(Arc::new(Vault::open(dir.path()).expect("the vault")) as Arc<dyn Access>)
+}
+
+/// The guest's tab as it stands.
+fn tab(runtime: &mut Runtime, dir: &tempfile::TempDir) -> SettingTab {
+    runtime.setting_tab(ID, access(dir)).expect("a tab")
+}
+
+fn rows(runtime: &mut Runtime, dir: &tempfile::TempDir) -> Vec<Setting> {
+    tab(runtime, dir).settings.expect("rows")
+}
+
+fn setting(rows: &[Setting], id: &str) -> Setting {
+    let found = rows.iter().find(|s| s.id == id && !s.heading);
+    found.unwrap_or_else(|| panic!("no setting {id}")).clone()
+}
+
+fn change(
+    runtime: &mut Runtime,
+    dir: &tempfile::TempDir,
+    id: &str,
+    value: Value,
+) -> Result<Outcome, String> {
+    runtime.change_setting(ID, id, value, access(dir))
+}
+
+#[test]
+fn a_plugin_describes_its_settings_tab_as_rows() {
+    let (dir, mut runtime) = loaded(DATA);
+    let tabs = runtime.setting_tabs(access(&dir));
+    assert_eq!(tabs.len(), 1);
+    assert_eq!(
+        (tabs[0].plugin.as_str(), tabs[0].name.as_str()),
+        (ID, "Test Guest")
+    );
+    assert!(tabs[0].keeps_data);
+    let rows = tabs[0].settings.clone().expect("rows");
+    assert!(rows[0].heading && rows[0].name == "Test settings");
+    let loud = setting(&rows, "loud");
+    assert_eq!(
+        (loud.name.as_str(), loud.desc.as_str()),
+        ("Loud", "Shout the count.")
+    );
+    assert_eq!(loud.control, Control::Toggle(false));
+    assert!(matches!(
+        setting(&rows, "notes").control,
+        Control::TextArea(_)
+    ));
+    let Control::Dropdown(mode) = setting(&rows, "mode").control else {
+        panic!("a dropdown");
+    };
+    assert_eq!(mode.value, "words");
+    assert_eq!(mode.options[1].display, "Characters");
+    let Control::Slider(size) = setting(&rows, "size").control else {
+        panic!("a slider");
+    };
+    assert_eq!(
+        (size.min, size.max, size.step, size.value),
+        (0.0, 10.0, 0.5, 3.0)
+    );
+    assert!(setting(&rows, "locked").disabled);
+    let Control::Button(reset) = setting(&rows, "reset").control else {
+        panic!("a button");
+    };
+    assert!(reset.warning && !reset.cta && reset.text == "Reset");
+    // Asking for the tab wrote nothing.
+    assert!(!data_json(&dir).exists());
+}
+
+#[test]
+fn a_change_is_saved_to_data_json_and_the_tab_follows_it() {
+    let (dir, mut runtime) = loaded(DATA);
+    // The Label row is there only while Loud is on.
+    assert!(!rows(&mut runtime, &dir).iter().any(|s| s.id == "label"));
+    let outcome = change(&mut runtime, &dir, "loud", Value::Toggle(true)).expect("changed");
+    assert_eq!(outcome.written, [".obsidian/plugins/test-guest/data.json"]);
+    let after = rows(&mut runtime, &dir);
+    assert_eq!(setting(&after, "loud").control, Control::Toggle(true));
+    assert!(after.iter().any(|s| s.id == "label"));
+    change(&mut runtime, &dir, "label", Value::Text("a \"b\"".into())).expect("text");
+    change(&mut runtime, &dir, "notes", Value::Text("one\ntwo".into())).expect("text area");
+    change(&mut runtime, &dir, "mode", Value::Dropdown("chars".into())).expect("dropdown");
+    change(&mut runtime, &dir, "size", Value::Slider(7.5)).expect("slider");
+    assert_eq!(
+        std::fs::read_to_string(data_json(&dir)).expect("written"),
+        r#"{"loud": true, "label": "a \"b\"", "notes": "one\ntwo", "mode": "chars", "size": 7.5}"#
+    );
+    // A plugin started afresh reads the same values back from the file.
+    let vault = Vault::open(dir.path()).expect("the vault");
+    let (mut again, errors) = load(&vault, &[ID.to_string()], |_| false);
+    assert_eq!(errors, Vec::<String>::new());
+    let after = rows(&mut again, &dir);
+    let Control::Text(label) = setting(&after, "label").control else {
+        panic!("a text field");
+    };
+    assert_eq!(
+        (label.value.as_str(), label.placeholder.as_str()),
+        ("a \"b\"", "Label")
+    );
+    let Control::TextArea(notes) = setting(&after, "notes").control else {
+        panic!("a text area");
+    };
+    assert_eq!(notes.value, "one\ntwo");
+    // A button is a change too, and may post a notice.
+    let outcome = change(&mut again, &dir, "reset", Value::Click).expect("reset");
+    assert_eq!(outcome.notices, ["Settings reset"]);
+    assert_eq!(std::fs::read(data_json(&dir)).expect("written"), b"{}");
+}
+
+#[test]
+fn a_change_that_leaves_the_bytes_alone_writes_nothing_and_a_bom_is_kept() {
+    let (dir, mut runtime) = loaded(DATA);
+    let path = data_json(&dir);
+    let theirs = "\u{feff}{\"loud\": false, \"label\": \"\", \"notes\": \"\", \"mode\": \"words\", \"size\": 3}";
+    std::fs::write(&path, theirs).expect("data.json");
+    let mut permissions = std::fs::metadata(&path).expect("meta").permissions();
+    permissions.set_readonly(true);
+    std::fs::set_permissions(&path, permissions.clone()).expect("read-only");
+    // Set to what it already is: the same bytes, so no write is tried.
+    let outcome = change(&mut runtime, &dir, "mode", Value::Dropdown("words".into())).expect("ok");
+    assert!(
+        outcome.written.is_empty() && outcome.errors.is_empty(),
+        "{outcome:?}"
+    );
+    #[allow(clippy::permissions_set_readonly_false)]
+    permissions.set_readonly(false);
+    std::fs::set_permissions(&path, permissions).expect("writable");
+    change(&mut runtime, &dir, "size", Value::Slider(4.0)).expect("changed");
+    let written = std::fs::read_to_string(&path).expect("written");
+    assert!(written.starts_with("\u{feff}{\"loud\": false"), "{written}");
+    assert!(written.ends_with("\"size\": 4}"), "{written}");
+}
+
+#[test]
+fn the_host_refuses_a_change_the_tab_could_not_have_made() {
+    let (dir, mut runtime) = loaded(DATA);
+    let refused = [
+        ("nothing", Value::Toggle(true), "displays no setting"),
+        ("label", Value::Text("x".into()), "displays no setting"),
+        ("locked", Value::Toggle(true), "disabled"),
+        (
+            "loud",
+            Value::Text("yes".into()),
+            "not one the setting's control holds",
+        ),
+        (
+            "mode",
+            Value::Dropdown("lines".into()),
+            "not one of the dropdown's options",
+        ),
+        ("size", Value::Slider(11.0), "outside the slider's limits"),
+        (
+            "size",
+            Value::Slider(f64::NAN),
+            "outside the slider's limits",
+        ),
+        ("notes", Value::Text("a\r\nb".into()), "LF text"),
+        (
+            "reset",
+            Value::Toggle(true),
+            "not one the setting's control holds",
+        ),
+    ];
+    for (id, value, why) in refused {
+        let error = change(&mut runtime, &dir, id, value).expect_err(id);
+        assert!(error.contains(why), "{id}: {error}");
+    }
+    assert!(!data_json(&dir).exists());
+    // A slider's value lands on one of its steps.
+    change(&mut runtime, &dir, "size", Value::Slider(7.3)).expect("changed");
+    let Control::Slider(size) = setting(&rows(&mut runtime, &dir), "size").control else {
+        panic!("a slider");
+    };
+    assert_eq!(size.value, 7.5);
+    // A one-line field takes no line break.
+    change(&mut runtime, &dir, "loud", Value::Toggle(true)).expect("changed");
+    let error = change(&mut runtime, &dir, "label", Value::Text("a\nb".into())).expect_err("\\n");
+    assert!(error.contains("one line"), "{error}");
+}
+
+#[test]
+fn a_change_that_fails_traps_or_never_returns_saves_nothing() {
+    let (dir, mut runtime) = with_other(DATA_AND_VAULT, b"line\n");
+    let error = change(&mut runtime, &dir, "fail", Value::Click).expect_err("fails");
+    assert_eq!(error, "failed after the save");
+    let error = change(&mut runtime, &dir, "crash", Value::Click).expect_err("traps");
+    assert!(error.contains("the plugin stopped"), "{error}");
+    // The tab is displayed again, as Settings does after a change, so the
+    // click that never returns is the only thing run while the epoch ticks.
+    rows(&mut runtime, &dir);
+    let started = Instant::now();
+    let error = ticking(&mut runtime, |runtime| {
+        change(runtime, &dir, "spin", Value::Click)
+    })
+    .expect_err("spins");
+    assert!(
+        error.contains("the setting's change ran past its time limit"),
+        "{error}"
+    );
+    assert!(started.elapsed() < Duration::from_secs(5));
+    assert!(!data_json(&dir).exists());
+    // The plugin was started again each time, and goes on.
+    assert_eq!(
+        setting(&rows(&mut runtime, &dir), "loud").control,
+        Control::Toggle(false)
+    );
+    change(&mut runtime, &dir, "loud", Value::Toggle(true)).expect("changed");
+    assert!(data_json(&dir).exists());
+    // A change reads the vault as granted, and leaves its files to commands.
+    let error = change(&mut runtime, &dir, "touch", Value::Click).expect_err("refused");
+    assert!(error.contains("change the vault from a command"), "{error}");
+    assert_eq!(other(&dir), b"line\n");
+}
+
+#[test]
+fn a_tab_changes_nothing_while_it_is_displayed() {
+    let (dir, mut runtime) = with_other(DATA_AND_VAULT, b"line\n");
+    let rows = rows(&mut runtime, &dir);
+    let said = &rows
+        .iter()
+        .find(|s| s.name == "While displayed")
+        .expect("the row")
+        .desc;
+    assert_eq!(
+        said,
+        "save: a settings tab changes nothing while it is displayed; \
+         modify: a settings tab changes nothing while it is displayed"
+    );
+    assert!(!data_json(&dir).exists());
+    assert_eq!(other(&dir), b"line\n");
+}
+
+#[test]
+fn without_plugin_data_a_setting_lasts_until_the_plugin_starts_again() {
+    let (dir, mut runtime) = loaded(ALL);
+    assert!(!tab(&mut runtime, &dir).keeps_data);
+    let outcome = change(&mut runtime, &dir, "loud", Value::Toggle(true)).expect("changed");
+    assert!(outcome.written.is_empty(), "{outcome:?}");
+    assert!(!data_json(&dir).exists());
+    assert_eq!(
+        setting(&rows(&mut runtime, &dir), "loud").control,
+        Control::Toggle(true)
+    );
+    // A trap starts the plugin again, and what it held in memory is gone.
+    change(&mut runtime, &dir, "crash", Value::Click).expect_err("traps");
+    assert_eq!(
+        setting(&rows(&mut runtime, &dir), "loud").control,
+        Control::Toggle(false)
+    );
+}
+
+/// A component built before the world had a `settings` interface, and so
+/// for `plugin` alone, loads as it did, runs its commands and its code
+/// blocks, and has no settings tab: the host asks it for none.
+#[test]
+fn a_component_built_for_the_0_8_world_loads_and_has_no_settings_tab() {
+    let (dir, vault) = vault_with(ID, &manifest(ID, DATA_AND_VAULT));
+    let component = dir.path().join(".obsidian/plugins/test-guest/scoria.wasm");
+    std::fs::write(component, GUEST_0_8).expect("the component");
+    let (mut runtime, errors) = load(&vault, &[ID.to_string()], |_| false);
+    assert_eq!(errors, Vec::<String>::new());
+    assert_eq!(runtime.commands().count(), 13);
+    let outcome = runtime
+        .run(&id("count-words"), in_vault(&dir, "one two three", false))
+        .expect("runs");
+    assert_eq!(outcome.notices, ["Note.md: 3 words"]);
+    let outcome = runtime
+        .run(&id("count-runs"), in_vault(&dir, "", false))
+        .expect("runs");
+    assert_eq!(outcome.written, [".obsidian/plugins/test-guest/data.json"]);
+    assert_eq!(
+        runtime.process("test-list", "a", "N.md"),
+        Some(Ok("- a\n\nIn *N.md*\n".to_string()))
+    );
+    // No tab, and nothing of it is asked of the plugin.
+    assert!(!runtime.has_setting_tab(ID));
+    assert_eq!(runtime.setting_tab(ID, access(&dir)), None);
+    assert!(runtime.setting_tabs(access(&dir)).is_empty());
+    let error = change(&mut runtime, &dir, "loud", Value::Toggle(true)).expect_err("no tab");
+    assert_eq!(error, "the plugin has no settings tab");
+    // A trap starts it again as what it was.
+    runtime
+        .run(&id("crash"), in_vault(&dir, "", false))
+        .expect_err("traps");
+    assert!(!runtime.has_setting_tab(ID));
+    assert!(runtime
+        .run(&id("count-words"), in_vault(&dir, "one", false))
+        .is_ok());
+    // The guest built today is the one with the export.
+    let (_dir, runtime) = loaded(DATA);
+    assert!(runtime.has_setting_tab(ID));
+    assert!(!runtime.has_setting_tab("not-loaded"));
+}
+
+#[test]
+fn a_tab_may_list_no_rows_and_one_that_spins_says_so() {
+    let (dir, mut runtime) = loaded(DATA);
+    // The tab is the export: one that lists nothing is still a tab.
+    std::fs::write(data_json(&dir), r#"{"tab": "none"}"#).expect("data.json");
+    assert_eq!(tab(&mut runtime, &dir).settings, Ok(Vec::new()));
+    assert_eq!(runtime.setting_tabs(access(&dir)).len(), 1);
+    assert_eq!(runtime.setting_tab("not-loaded", access(&dir)), None);
+    let error = change(&mut runtime, &dir, "loud", Value::Toggle(true)).expect_err("no row");
+    assert!(error.contains("displays no setting"), "{error}");
+    std::fs::write(data_json(&dir), r#"{"tab": "spin"}"#).expect("data.json");
+    let started = Instant::now();
+    let tab = ticking(&mut runtime, |runtime| tab(runtime, &dir));
+    assert_eq!(
+        tab.settings,
+        Err("the settings tab ran past its time limit".to_string())
+    );
+    assert!(started.elapsed() < Duration::from_secs(5));
+    // The plugin's commands are still there.
+    assert!(runtime.can_run(&id("append-line"), None));
+}
+
 // ---- Events ---------------------------------------------------------------
 
 use scoria_plugin::{Delivery, Event, Renamed};
 
-/// The guest built without its event handler: a component of `plugin` alone.
+/// The guest built without its event handler and its settings tab: a
+/// component of `plugin` alone.
 const PLAIN: &[u8] = include_bytes!("guest-plain.wasm");
 
 const EVERY_EVENT: &str =
@@ -730,20 +1166,20 @@ fn a_plugin_hears_only_the_events_its_manifest_lists() {
 
 #[test]
 fn a_component_without_the_handler_loads_unless_it_lists_events() {
-    let load = |scoria: &str| {
+    let plain = |scoria: &str| {
         let (dir, vault) = vault_with(ID, &manifest(ID, scoria));
         std::fs::write(
             dir.path().join(".obsidian/plugins/test-guest/scoria.wasm"),
             PLAIN,
         )
         .expect("the component");
-        Runtime::load(&vault, &[ID.to_string()], |_| false)
+        load(&vault, &[ID.to_string()], |_| false)
     };
-    let (mut runtime, errors) = load(ALL);
+    let (mut runtime, errors) = plain(ALL);
     assert_eq!(errors, Vec::<String>::new());
     assert!(!runtime.wants_events());
     assert!(runtime.run(&id("count-words"), note("one", false)).is_ok());
-    let (runtime, errors) = load(&listening(r#""readVault":true"#));
+    let (runtime, errors) = plain(&listening(r#""readVault":true"#));
     assert_eq!(runtime.commands().count(), 0);
     assert!(errors[0].contains("does not export"), "{errors:?}");
 }
@@ -752,7 +1188,7 @@ fn a_component_without_the_handler_loads_unless_it_lists_events() {
 fn a_manifest_lists_known_events_once_and_with_a_read_grant() {
     let refused = |scoria: &str| {
         let (_dir, vault) = vault_with(ID, &manifest(ID, scoria));
-        let (runtime, errors) = Runtime::load(&vault, &[ID.to_string()], |_| false);
+        let (runtime, errors) = load(&vault, &[ID.to_string()], |_| false);
         assert_eq!(runtime.commands().count(), 0, "{scoria}");
         errors.join("; ")
     };
@@ -801,25 +1237,35 @@ fn events_that_repeat_are_one_and_a_flood_arrives_in_batches() {
     let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
     assert_eq!(events, 2);
     assert_eq!(outcome.notices, ["events: modify A.md, changed A.md"]);
-    // 3000 files arriving at once: three calls, each within a command's limit.
+    // 3000 files arriving at once: three calls, each within a command's
+    // limit. No tick comes here to stop one that was not, so each call's
+    // cost is measured against the limit, as the large note's is.
     runtime.queue_events((0..3000).map(|n| Event::Create(format!("N{n:04}.md"))));
-    let started = Instant::now();
-    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    let within_the_limit = |runtime: &mut Runtime| {
+        let (before, started) = (on_processor(), Instant::now());
+        let delivery = delivered(runtime, vault_only(&dir));
+        let spent = match (before, on_processor()) {
+            (Some(before), Some(after)) => after.saturating_sub(before),
+            _ => started.elapsed(),
+        };
+        assert!(spent < Duration::from_millis(95), "{spent:?}");
+        delivery
+    };
+    let (events, outcome) = within_the_limit(&mut runtime);
     assert_eq!(events, 1024);
     assert_eq!(
         outcome.notices,
         ["events: 1024 from create N0000.md to create N1023.md"]
     );
     assert_eq!(runtime.pending_events(), [ID]);
-    assert_eq!(delivered(&mut runtime, vault_only(&dir)).0, 1024);
-    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(within_the_limit(&mut runtime).0, 1024);
+    let (events, outcome) = within_the_limit(&mut runtime);
     assert_eq!(events, 952);
     assert_eq!(
         outcome.notices,
         ["events: 952 from create N2048.md to create N2999.md"]
     );
     assert!(runtime.pending_events().is_empty());
-    assert!(started.elapsed() < Duration::from_secs(5));
 }
 
 /// What a handler is told last about a file is what happened to it last. An
@@ -956,7 +1402,7 @@ fn a_handler_is_told_to_look_again_after_events_were_lost() {
             r#"{"apiVersion":1,"readVault":true,"events":["rescan"]}"#,
         ),
     );
-    let (_, errors) = Runtime::load(&vault, &[ID.to_string()], |_| false);
+    let (_, errors) = load(&vault, &[ID.to_string()], |_| false);
     assert!(
         errors[0].contains("unknown or repeated event"),
         "{errors:?}"
@@ -1063,12 +1509,18 @@ fn a_handler_that_never_returns_is_stopped_at_a_commands_limit() {
     let (dir, mut runtime) = loaded(&listening(r#""readVault":true"#));
     runtime.queue_events([modify("Spin.md")]);
     let started = Instant::now();
-    let error = undelivered(&mut runtime, vault_only(&dir));
+    // The epoch ticks around the one call that is meant never to return.
+    let error = ticking(&mut runtime, |runtime| {
+        undelivered(runtime, vault_only(&dir))
+    });
     assert!(
         error.contains("event handler ran past its time limit"),
         "{error}"
     );
     assert!(started.elapsed() < Duration::from_secs(5));
+    // The plugin was started again, there and then or at this delivery
+    // (a restart made while the epoch ticks may miss its own ticks), and
+    // the handler called is the new instance's.
     runtime.queue_events([modify("B.md")]);
     let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
     assert_eq!(outcome.notices, ["events: rescan, modify B.md"]);
@@ -1218,6 +1670,247 @@ fn the_hosts_events_are_the_worlds_in_its_order_and_under_its_name() {
         PLAIN,
     )
     .expect("the component");
-    let (_, errors) = Runtime::load(&vault, &[ID.to_string()], |_| false);
+    let (_, errors) = load(&vault, &[ID.to_string()], |_| false);
     assert!(errors[0].contains(&export), "{errors:?}");
+}
+
+// ---- Events and the settings tab together -----------------------------------
+
+/// The guest built with one of its two optional exports: a component of
+/// `plugin-events`, and one of `plugin-settings`.
+const EVENTS_ONLY: &[u8] = include_bytes!("guest-events.wasm");
+const SETTINGS_ONLY: &[u8] = include_bytes!("guest-settings.wasm");
+
+/// `pluginData` for the tab's settings and the handler's count, `readVault`
+/// for the events.
+const DATA_AND_EVENTS: &str =
+    r#"{"apiVersion":1,"pluginData":true,"readVault":true,"events":["modify"]}"#;
+
+/// `component` installed as the test guest with that manifest, loaded by hand.
+fn with_component(component: &[u8], scoria: &str) -> (tempfile::TempDir, Runtime, Vec<String>) {
+    let (dir, vault) = vault_with(ID, &manifest(ID, scoria));
+    std::fs::write(
+        dir.path().join(".obsidian/plugins/test-guest/scoria.wasm"),
+        component,
+    )
+    .expect("the component");
+    let (runtime, errors) = load(&vault, &[ID.to_string()], |_| false);
+    (dir, runtime, errors)
+}
+
+fn data(dir: &tempfile::TempDir) -> String {
+    std::fs::read_to_string(data_json(dir)).expect("data.json")
+}
+
+/// A component of `plugin-events-settings` has its tab and hears its events,
+/// and the two do not get in each other's way: a setting's change is no
+/// event and calls no handler, a tab asked for leaves the waiting events
+/// waiting, and what each keeps in `data.json` the other leaves there.
+#[test]
+fn a_plugin_with_both_exports_has_its_tab_and_hears_its_events() {
+    let (dir, mut runtime) = loaded(DATA_AND_EVENTS);
+    assert!(runtime.has_setting_tab(ID));
+    assert!(runtime.wants_events());
+    // A change saves `data.json`. The host queues nothing for it: events
+    // are what the app tells of the vault's files, and the configuration
+    // folder holds none of them.
+    let outcome = change(&mut runtime, &dir, "loud", Value::Toggle(true)).expect("changed");
+    assert_eq!(outcome.written, [".obsidian/plugins/test-guest/data.json"]);
+    assert!(runtime.pending_events().is_empty());
+    assert!(runtime.deliver_events(ID, vault_only(&dir)).is_none());
+    // The handler counts its events in the same file, beside the settings.
+    runtime.queue_events([modify("A.md"), modify("B.md")]);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 2);
+    assert_eq!(outcome.written, [".obsidian/plugins/test-guest/data.json"]);
+    assert_eq!(
+        data(&dir),
+        r#"{"events":2, "loud": true, "label": "", "notes": "", "mode": "words", "size": 3}"#
+    );
+    // The tab asked again shows the settings as they are, and its next
+    // change keeps the handler's count.
+    let after = rows(&mut runtime, &dir);
+    assert_eq!(setting(&after, "loud").control, Control::Toggle(true));
+    change(&mut runtime, &dir, "mode", Value::Dropdown("chars".into())).expect("changed");
+    assert_eq!(
+        data(&dir),
+        r#"{"events":2, "loud": true, "label": "", "notes": "", "mode": "chars", "size": 3}"#
+    );
+    // Events that wait while the tab is displayed or changed still wait:
+    // neither is a delivery.
+    runtime.queue_events([modify("C.md")]);
+    rows(&mut runtime, &dir);
+    change(&mut runtime, &dir, "size", Value::Slider(4.0)).expect("changed");
+    assert_eq!(runtime.pending_events(), [ID]);
+    // A change that traps starts the plugin again. The events waiting are
+    // the host's to keep, none was lost, and the trap is not held against
+    // the handler: no `rescan`, no strike.
+    change(&mut runtime, &dir, "crash", Value::Click).expect_err("traps");
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["events: modify C.md"]);
+    assert!(data(&dir).starts_with(r#"{"events":3, "loud": true"#));
+    // And a handler that traps starts it again too: the tab is the new
+    // instance's, with the settings the file holds.
+    runtime.queue_events([modify("Crash.md")]);
+    let error = undelivered(&mut runtime, vault_only(&dir));
+    assert!(error.contains("the plugin stopped"), "{error}");
+    let after = rows(&mut runtime, &dir);
+    assert_eq!(setting(&after, "loud").control, Control::Toggle(true));
+    change(&mut runtime, &dir, "loud", Value::Toggle(false)).expect("changed");
+    assert!(data(&dir).starts_with(r#"{"events":3, "loud": false"#));
+    // The handler is still owed the word that it lost a batch.
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["events: rescan"]);
+}
+
+/// Each optional export is looked for on its own. A component with the
+/// handler alone hears events and has no tab; one with the tab alone has
+/// its tab and, listing events, is refused for the handler it lacks; a
+/// component of `plugin` alone -- today's, or the one releases 0.8.1 and
+/// 0.8.2 shipped -- has neither and loads all the same.
+#[test]
+fn a_component_may_have_one_of_the_two_exports_or_neither() {
+    // The handler alone.
+    let (dir, mut runtime, errors) = with_component(EVENTS_ONLY, DATA_AND_EVENTS);
+    assert_eq!(errors, Vec::<String>::new());
+    assert!(runtime.wants_events());
+    assert!(!runtime.has_setting_tab(ID));
+    assert!(runtime.setting_tabs(access(&dir)).is_empty());
+    let error = change(&mut runtime, &dir, "loud", Value::Toggle(true)).expect_err("no tab");
+    assert_eq!(error, "the plugin has no settings tab");
+    runtime.queue_events([modify("A.md")]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["events: modify A.md"]);
+    assert_eq!(data(&dir), r#"{"events":1}"#);
+    // The tab alone.
+    let (dir, mut runtime, errors) = with_component(SETTINGS_ONLY, DATA);
+    assert_eq!(errors, Vec::<String>::new());
+    assert!(runtime.has_setting_tab(ID));
+    assert!(!runtime.wants_events());
+    change(&mut runtime, &dir, "loud", Value::Toggle(true)).expect("changed");
+    assert!(data(&dir).starts_with(r#"{"loud": true"#));
+    runtime.queue_events([modify("A.md")]);
+    assert!(runtime.pending_events().is_empty());
+    assert!(runtime.deliver_events(ID, vault_only(&dir)).is_none());
+    // A manifest that lists events asks for the handler, whatever else the
+    // component exports.
+    for component in [SETTINGS_ONLY, PLAIN, GUEST_0_8] {
+        let (_dir, runtime, errors) = with_component(component, DATA_AND_EVENTS);
+        assert_eq!(runtime.commands().count(), 0);
+        assert!(
+            errors[0].contains("does not export scoria:plugin/events@0.1.0"),
+            "{errors:?}"
+        );
+    }
+    // Neither: a component of `plugin` alone.
+    for component in [PLAIN, GUEST_0_8] {
+        let (dir, mut runtime, errors) = with_component(component, DATA_AND_VAULT);
+        assert_eq!(errors, Vec::<String>::new());
+        assert_eq!(runtime.commands().count(), 13);
+        assert!(!runtime.has_setting_tab(ID));
+        assert!(!runtime.wants_events());
+        runtime.queue_events([modify("A.md")]);
+        assert!(runtime.pending_events().is_empty());
+        assert!(runtime
+            .run(&id("count-words"), in_vault(&dir, "one", false))
+            .is_ok());
+    }
+    // Both exports and no events listed: the tab, and a handler that is
+    // never looked for.
+    let (dir, mut runtime) = loaded(DATA);
+    assert!(runtime.has_setting_tab(ID));
+    assert!(!runtime.wants_events());
+    runtime.queue_events([modify("A.md")]);
+    assert!(runtime.deliver_events(ID, vault_only(&dir)).is_none());
+}
+
+/// A plugin that could not be started again after a trap is started at its
+/// next call, and a delivery is such a call. While it cannot be started
+/// each batch it would have been given is lost like one it trapped on: a
+/// strike, `rescan` owed, and after three in a row no more events, so the
+/// rounds of a plugin that will not start come to an end.
+#[test]
+fn a_plugin_that_will_not_start_loses_its_batches_and_then_its_events() {
+    const CANNOT: &str = "the plugin could not be started again";
+    let (dir, mut runtime) = loaded(DATA_AND_EVENTS);
+    runtime.fail_restarts(ID, true);
+    runtime.queue_events([modify("Crash.md")]);
+    let error = undelivered(&mut runtime, vault_only(&dir));
+    assert!(error.contains("the plugin stopped"), "{error}");
+    // Stopped, and still not to be started: the next batch is lost too.
+    runtime.queue_events([modify("B.md")]);
+    let error = undelivered(&mut runtime, vault_only(&dir));
+    assert!(error.contains(CANNOT), "{error}");
+    assert!(!error.contains("no more events"), "{error}");
+    // Nothing waits but the word that events were lost.
+    assert_eq!(runtime.pending_events(), [ID]);
+    // The other ways in say the same, and are no strikes.
+    let error = runtime
+        .run(&id("count-words"), in_vault(&dir, "one", false))
+        .expect_err("stopped");
+    assert!(error.contains(CANNOT), "{error}");
+    assert!(runtime.has_setting_tab(ID));
+    let error = tab(&mut runtime, &dir).settings.expect_err("stopped");
+    assert!(error.contains(CANNOT), "{error}");
+    // Once it can be started, the delivery starts it: the handler called
+    // is the new instance's, and is told to look again.
+    runtime.fail_restarts(ID, false);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 1);
+    assert_eq!(outcome.notices, ["events: rescan"]);
+    assert!(runtime.pending_events().is_empty());
+    // That delivery came back, so the count starts over. A trap and two
+    // failures to start are three in a row.
+    runtime.fail_restarts(ID, true);
+    runtime.queue_events([modify("Crash.md")]);
+    undelivered(&mut runtime, vault_only(&dir));
+    for round in 2..=3 {
+        // Only `rescan` waits: that alone is a batch to lose.
+        assert_eq!(runtime.pending_events(), [ID]);
+        let error = undelivered(&mut runtime, vault_only(&dir));
+        assert!(error.contains(CANNOT), "{round}: {error}");
+        assert_eq!(
+            error.contains("no more events"),
+            round == 3,
+            "{round}: {error}"
+        );
+    }
+    assert!(!runtime.wants_events());
+    assert!(runtime.pending_events().is_empty());
+    runtime.queue_events([modify("B.md")]);
+    assert!(runtime.pending_events().is_empty());
+    assert!(runtime.deliver_events(ID, vault_only(&dir)).is_none());
+    // Its commands and its tab are back with the next call that can start
+    // it; its events are not, until it is loaded again.
+    runtime.fail_restarts(ID, false);
+    assert!(runtime
+        .run(&id("count-words"), in_vault(&dir, "one", false))
+        .is_ok());
+    change(&mut runtime, &dir, "loud", Value::Toggle(true)).expect("changed");
+    assert_eq!(
+        setting(&rows(&mut runtime, &dir), "loud").control,
+        Control::Toggle(true)
+    );
+    assert!(!runtime.wants_events());
+}
+
+/// The two optional exports are looked up under the package's name and
+/// version, and the world that has both is in the world's text.
+#[test]
+fn the_world_with_both_exports_is_in_the_wit() {
+    let wit = include_str!("../wit/plugin.wit");
+    let world = wit
+        .split_once("world plugin-events-settings {")
+        .and_then(|(_, rest)| rest.split_once('}'))
+        .expect("the world")
+        .0;
+    let lines: Vec<&str> = world
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    assert_eq!(
+        lines,
+        ["include plugin;", "export events;", "export settings;"]
+    );
 }

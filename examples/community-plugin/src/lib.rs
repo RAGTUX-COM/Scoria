@@ -1,16 +1,21 @@
-//! The sample plugin: three commands and a `chart` fence.
+//! The sample plugin: three commands, a `chart` fence and a settings tab.
 //!
 //! - *Count words* reads the active note and posts a notice.
 //! - *Append a line* changes the active note through its editor.
 //! - *Count words in the vault* reads every note, and keeps the last total in
 //!   the plugin's `data.json` to say how it moved.
 //! - A ` ```chart ` fence of `label: value` lines is drawn as a table of bars.
+//! - The settings tab holds the commands' options, kept in `data.json` too.
 
 wit_bindgen::generate!({
     world: "plugin",
     path: "../../crates/scoria-plugin/wit",
 });
 
+use exports::scoria::plugin::settings::{
+    ButtonComponent, Control, DropdownComponent, DropdownOption, Guest as SettingsGuest, Setting,
+    SliderComponent, TextComponent, Value,
+};
 use scoria::plugin::{data, vault, workspace};
 
 struct Example;
@@ -27,15 +32,116 @@ fn words(text: &str) -> usize {
     text.split_whitespace().count()
 }
 
-/// The number after `"lastTotal":` in the plugin's JSON, if it has one.
-fn last_total(json: &str) -> Option<usize> {
-    let rest = json.split("\"lastTotal\"").nth(1)?;
-    let digits: String = rest
-        .trim_start_matches([':', ' ', '\n', '\t'])
-        .chars()
-        .take_while(char::is_ascii_digit)
-        .collect();
-    digits.parse().ok()
+// ----- data.json ---------------------------------------------------------------
+//
+// One flat JSON object, written by `Options::json` and read back by `raw`.
+// A plugin with more to keep would bring a JSON crate; this one stays small.
+
+const DEFAULT_LINE: &str = "Appended by the example plugin.";
+
+/// What the plugin keeps: the settings tab's values and the last vault total.
+struct Options {
+    /// Count characters rather than words.
+    characters: bool,
+    reading_time: bool,
+    words_per_minute: usize,
+    appended_line: String,
+    last_total: Option<usize>,
+}
+
+/// The token after `"key":` in the object: a string with its quotes, or a
+/// bare word.
+fn raw<'a>(json: &'a str, key: &str) -> Option<&'a str> {
+    let rest = json.split_once(&format!("\"{key}\""))?.1.trim_start();
+    let rest = rest.strip_prefix(':')?.trim_start();
+    if let Some(body) = rest.strip_prefix('"') {
+        let mut escaped = false;
+        for (at, c) in body.char_indices() {
+            match c {
+                '\\' if !escaped => escaped = true,
+                '"' if !escaped => return Some(&rest[..at + 2]),
+                _ => escaped = false,
+            }
+        }
+        return None;
+    }
+    let end = rest.find([',', '}', '\n']).unwrap_or(rest.len());
+    Some(rest[..end].trim())
+}
+
+fn quoted(text: &str) -> String {
+    let mut out = String::from("\"");
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// A string token without its quotes and escapes.
+fn unquoted(token: &str) -> Option<String> {
+    let body = token.strip_prefix('"')?.strip_suffix('"')?;
+    let mut out = String::new();
+    let mut chars = body.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => out.push(chars.next()?),
+            c => out.push(c),
+        }
+    }
+    Some(out)
+}
+
+impl Options {
+    /// The options `data.json` holds; a key it lacks is at its default.
+    fn load() -> Result<Options, String> {
+        let json = data::load()?.unwrap_or_default();
+        let number = |key: &str| raw(&json, key).and_then(|n| n.parse::<usize>().ok());
+        Ok(Options {
+            characters: raw(&json, "unit") == Some("\"characters\""),
+            reading_time: raw(&json, "readingTime") == Some("true"),
+            words_per_minute: number("wordsPerMinute").unwrap_or(200).clamp(100, 400),
+            appended_line: raw(&json, "appendedLine")
+                .and_then(unquoted)
+                .unwrap_or_else(|| DEFAULT_LINE.into()),
+            last_total: number("lastTotal"),
+        })
+    }
+
+    fn save(&self) -> Result<(), String> {
+        let mut json = format!(
+            "{{\n  \"unit\": {},\n  \"readingTime\": {},\n  \"wordsPerMinute\": {},\n  \"appendedLine\": {}",
+            quoted(self.unit()),
+            self.reading_time,
+            self.words_per_minute,
+            quoted(&self.appended_line)
+        );
+        if let Some(total) = self.last_total {
+            json.push_str(&format!(",\n  \"lastTotal\": {total}"));
+        }
+        json.push_str("\n}");
+        data::save(&json)
+    }
+
+    fn unit(&self) -> &'static str {
+        if self.characters {
+            "characters"
+        } else {
+            "words"
+        }
+    }
+
+    fn count(&self, text: &str) -> usize {
+        if self.characters {
+            text.chars().count()
+        } else {
+            words(text)
+        }
+    }
 }
 
 /// `label: value` lines as a Markdown table with a bar per row, scaled so
@@ -97,11 +203,17 @@ impl Guest for Example {
     }
 
     fn run(id: String, active_path: Option<String>) -> Result<(), String> {
+        let mut options = Options::load()?;
         match id.as_str() {
             "count-words" => {
                 let path = active_path.ok_or("no active note")?;
-                let n = words(&vault::read(&path)?);
-                workspace::notice(&format!("{path}: {n} words"));
+                let text = vault::read(&path)?;
+                let mut notice = format!("{path}: {} {}", options.count(&text), options.unit());
+                if options.reading_time {
+                    let minutes = words(&text).div_ceil(options.words_per_minute);
+                    notice.push_str(&format!(", about {minutes} min to read"));
+                }
+                workspace::notice(&notice);
                 Ok(())
             }
             "append-line" => {
@@ -110,7 +222,8 @@ impl Guest for Example {
                 if !next.ends_with('\n') {
                     next.push('\n');
                 }
-                next.push_str("Appended by the example plugin.\n");
+                next.push_str(&options.appended_line);
+                next.push('\n');
                 vault::modify(&path, &next)?;
                 workspace::notice(&format!("Appended a line to {path}"));
                 Ok(())
@@ -120,20 +233,23 @@ impl Guest for Example {
                 let mut notes = 0;
                 for file in vault::files()? {
                     if file.path.ends_with(".md") {
-                        total += words(&vault::read(&file.path)?);
+                        total += options.count(&vault::read(&file.path)?);
                         notes += 1;
                     }
                 }
-                let before = data::load()?.as_deref().and_then(last_total);
-                data::save(&format!("{{\n  \"lastTotal\": {total}\n}}"))?;
-                let change = match before {
+                let change = match options.last_total {
                     Some(before) if before <= total => {
                         format!(", {} more than last time", total - before)
                     }
                     Some(before) => format!(", {} fewer than last time", before - total),
                     None => String::new(),
                 };
-                workspace::notice(&format!("{total} words in {notes} notes{change}"));
+                options.last_total = Some(total);
+                options.save()?;
+                workspace::notice(&format!(
+                    "{total} {} in {notes} notes{change}",
+                    options.unit()
+                ));
                 Ok(())
             }
             other => Err(format!("unknown command {other}")),
@@ -149,6 +265,136 @@ impl Guest for Example {
             "chart" => chart(&source),
             other => Err(format!("unknown language {other}")),
         }
+    }
+}
+
+// ----- the settings tab --------------------------------------------------------
+//
+// `display` describes the rows and Scoria draws them; `change` is told which
+// row's control was used and what it holds now. Scoria asks `display` again
+// after every change, so a row can come and go with another's value.
+
+fn heading(name: &str) -> Setting {
+    Setting {
+        heading: true,
+        ..row("", name, "", Control::None)
+    }
+}
+
+fn row(id: &str, name: &str, desc: &str, control: Control) -> Setting {
+    Setting {
+        id: id.into(),
+        name: name.into(),
+        desc: desc.into(),
+        heading: false,
+        disabled: false,
+        control,
+    }
+}
+
+impl SettingsGuest for Example {
+    fn display() -> Vec<Setting> {
+        // A `data.json` that cannot be read shows the defaults.
+        let options = Options::load().unwrap_or(Options {
+            characters: false,
+            reading_time: false,
+            words_per_minute: 200,
+            appended_line: DEFAULT_LINE.into(),
+            last_total: None,
+        });
+        let units = ["words", "characters"].map(|unit| DropdownOption {
+            value: unit.into(),
+            display: format!("{}{}", unit[..1].to_uppercase(), &unit[1..]),
+        });
+        let mut rows = vec![
+            heading("Counting"),
+            row(
+                "unit",
+                "Count",
+                "What Count words and Count words in the vault count.",
+                Control::Dropdown(DropdownComponent {
+                    options: units.to_vec(),
+                    value: options.unit().into(),
+                }),
+            ),
+            row(
+                "readingTime",
+                "Show reading time",
+                "Add how long the note takes to read to Count words.",
+                Control::Toggle(options.reading_time),
+            ),
+        ];
+        // Shown only while the toggle above is on.
+        if options.reading_time {
+            rows.push(row(
+                "wordsPerMinute",
+                "Reading speed",
+                "Words read in a minute.",
+                Control::Slider(SliderComponent {
+                    min: 100.0,
+                    max: 400.0,
+                    step: 25.0,
+                    value: options.words_per_minute as f64,
+                }),
+            ));
+        }
+        rows.push(heading("Append a line"));
+        rows.push(row(
+            "appendedLine",
+            "Line",
+            "What Append a line adds to the end of the active note.",
+            Control::Text(TextComponent {
+                value: options.appended_line.clone(),
+                placeholder: DEFAULT_LINE.into(),
+            }),
+        ));
+        rows.push(heading("Vault total"));
+        rows.push(Setting {
+            disabled: options.last_total.is_none(),
+            ..row(
+                "forgetTotal",
+                "Last total",
+                &match options.last_total {
+                    Some(total) => format!("{total} {} when last counted.", options.unit()),
+                    None => "The vault has not been counted yet.".into(),
+                },
+                Control::Button(ButtonComponent {
+                    text: "Forget".into(),
+                    cta: false,
+                    warning: true,
+                }),
+            )
+        });
+        rows
+    }
+
+    fn change(id: String, value: Value) -> Result<(), String> {
+        let mut options = Options::load()?;
+        match (id.as_str(), value) {
+            ("unit", Value::Dropdown(unit)) => {
+                let characters = unit == "characters";
+                // A total in the other unit is nothing to compare with.
+                if characters != options.characters {
+                    options.last_total = None;
+                }
+                options.characters = characters;
+            }
+            ("readingTime", Value::Toggle(on)) => options.reading_time = on,
+            ("wordsPerMinute", Value::Slider(speed)) => options.words_per_minute = speed as usize,
+            ("appendedLine", Value::Text(line)) => {
+                options.appended_line = if line.trim().is_empty() {
+                    DEFAULT_LINE.into()
+                } else {
+                    line
+                }
+            }
+            ("forgetTotal", Value::Click) => {
+                options.last_total = None;
+                workspace::notice("Forgot the last vault total");
+            }
+            (other, _) => return Err(format!("unknown setting {other}")),
+        }
+        options.save()
     }
 }
 

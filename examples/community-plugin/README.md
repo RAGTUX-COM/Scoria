@@ -15,6 +15,10 @@ What it does:
   `data.json` (`pluginData`), to say how the total moved.
 - A ` ```chart ` fence of `label: value` lines is drawn in reading view as a table of bars;
   a line that is not one shows the block's source with the message.
+- A **settings tab** (Settings > Community plugins > Example Plugin, or the gear on the
+  plugin's row) holds the commands' options in the same `data.json`: what is counted (words
+  or characters), whether *Count words* adds a reading time and at what speed, the line
+  *Append a line* appends, and a button that forgets the last vault total.
 
 ## Build it
 
@@ -45,10 +49,41 @@ does not run Obsidian's JS plugins or take Obsidian's enabled list as leave to r
 The list is part of the vault and can sync, so enable only components you trust. After
 replacing a component, disable and re-enable the plugin or reopen the vault.
 
+## The settings tab
+
+A plugin does not draw its tab. It exports the world's `settings` interface, and Scoria draws
+what it describes with the controls every other Settings tab uses:
+
+- `display()` returns the rows, top to bottom. A row is a `setting`: an `id`, a `name`, a
+  `desc`, `heading` and `disabled`, and a `control`, one of `none`, `toggle`, `text`,
+  `text-area`, `dropdown`, `slider` and `button`, each carrying its value. The names follow
+  Obsidian's `Setting` (`setName`, `setDesc`, `setHeading`, `setDisabled`, `addToggle`,
+  `addText`, `addTextArea`, `addDropdown` with its options, `addSlider` with `setLimits`,
+  `addButton` with `setCta` and `setWarning`). A plugin with no tab returns no rows.
+- `change(id, value)` is called when a control is used, with the row's `id` and what it holds
+  now (`click` for a button). Save the value with `data.save`; it is written when `change`
+  returns `ok`, and an `err` is shown to the user and writes nothing.
+
+Scoria asks `display` when Settings opens and again after every `change`, so the rows may
+depend on the values: here the *Reading speed* slider is listed only while *Show reading time*
+is on, and the *Forget* button is disabled until the vault has been counted. `display` reads
+(`data.load`, and the vault as granted) and changes nothing; `change` may save the plugin's
+data and cannot modify the vault, which is a command's to do. A control's `id` is ASCII
+letters, digits, `-` and `_`, unique in the tab; Scoria refuses a change that names a row the
+tab did not show, a disabled row, or a value the control could not hold, so `change` need not
+check for those. A text field tells its value when it is left or Enter is pressed, not at
+every keystroke, and a text area is a one-line field for now: a value with line breaks in it
+is shown and cannot be edited. A tab has at most 256 rows and a dropdown 256 options; a
+slider's limits make at most 10,000 steps, and its track offers up to 60 of them to click.
+
+Without `pluginData` in the manifest a plugin may still show a tab, and Scoria says on it that
+nothing is kept: the plugin can hold a value in memory until it is next started, and no longer.
+
 Command ids follow Obsidian's `<plugin-id>:<command-id>` (`example-plugin:count-words`).
 Built-in command ids and namespaces are reserved, and so are the fence languages `mermaid`,
-`query` and `base`; a plugin claiming one is not loaded. There is no network, WASI, settings
-tab or background work. A component has memory, size and time limits: a ticker advances the
-engine's epoch every 5 ms, a check has two ticks and a command or a code block twenty. A call
+`query` and `base`; a plugin claiming one is not loaded. There is no network, WASI or
+background work. A component has memory, size and time limits: a ticker advances the
+engine's epoch every 5 ms, a check has two ticks and a command, a code block, a tab's
+`display` or a setting's `change` twenty. A call
 that runs past its limit, or traps, is reported and the plugin is started again, so whatever it
 held in memory is gone. A command that fails changes nothing.

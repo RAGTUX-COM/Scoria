@@ -2,7 +2,7 @@
 # Rebuilds ../guest.wasm, the component tests/host.rs loads, and
 # ../guest-plain.wasm, the same guest without the event handler. Needs cargo with
 # the wasm32-unknown-unknown target, lld and wasm-tools on the path; on NixOS,
-# inside the repo's nix-shell: `nix-shell -p lld wasm-tools --run 'just plugin-guest'`.
+# inside the repo's nix-shell: `nix-shell -p lld wasm-tools --run 'jig plugin-guest'`.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 target="${PLUGIN_GUEST_TARGET_DIR:-$here/target}"

@@ -4,7 +4,7 @@ The icon inside the executables and the site's favicon, cut from `docs/img/marks
 the way the two SVG copies of the logo are:
 
 ```
-just icons                                             # or, without just:
+jig icons                                              # or, without jig:
 nix-shell -p imagemagick --run tools/app-icons/cut.py
 ```
 
@@ -15,7 +15,7 @@ It writes three committed icon sets, because no platform can be handed an SVG, a
 | `crates/scoria/resources/windows/scoria.ico` | `crates/scoria/build.rs` embeds it as resource 1 of `scoria.exe`, which is where gpui's window class looks for the window and taskbar icon and where Explorer looks for the file's |
 | `crates/scoria/resources/macos/scoria.icns` | `tools/macos-app/bundle.sh` puts it in `Scoria.app/Contents/Resources`, and `Info.plist`'s `CFBundleIconFile` names it |
 | `crates/scoria/resources/linux/icons/hicolor/` | `tools/linux-desktop/install.sh` copies the theme into the XDG data directory, where `scoria.desktop`'s `Icon=scoria` finds it |
-| `docs/img/marks/favicon.svg` | the scoria-site repository's `just marks` copies it to `sites/scoria/assets/favicon.svg`, which every page of scoria.cc links as its icon |
+| `docs/img/marks/favicon.svg` | the scoria-site repository's `jig marks` copies it to `sites/scoria/assets/favicon.svg`, which every page of scoria.cc links as its icon |
 
 Two drawings go in, because no single one survives the range from 16 px to 1024 px. At 48 px and
 up it is the master itself on a rounded square of paper — the same 7/32 corner radius at every

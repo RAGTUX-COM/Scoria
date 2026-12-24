@@ -12,8 +12,8 @@ dirt. This keeps the master's silhouette and inks and simplifies the rest:
     read as two eyes and a mouth;
   * the chip, the crack and the two smallest vesicles are left out.
 
-The site's `logo-small.svg` is a copy of it, made by the scoria-site repository's `just marks`.
-Run by `just marks`, after cut.py, or on its own:
+The site's `logo-small.svg` is a copy of it, made by the scoria-site repository's `jig marks`.
+Run by `jig marks`, after cut.py, or on its own:
 
     nix-shell -p 'python3.withPackages (ps: [ ps.shapely ])' --run tools/marks/small.py
 """

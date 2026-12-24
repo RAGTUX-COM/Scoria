@@ -142,6 +142,11 @@ cargo run --release -p scoria -- "/path/to/vault" --frame native   # the desktop
 cargo test --workspace
 ```
 
+The repository's `jigfile` wraps these and the other development commands as recipes: `jig`
+lists them, `jig run <vault>` opens a vault and `jig test` runs the tests.
+[jig](https://github.com/RAGTUX-COM/jig) is a command runner in the spirit of `just`, with typed
+arguments ([its documentation](https://jig.ragtux.com)).
+
 The argument is a vault folder, a file inside one (`scoria Rocks/Basalt.md` opens the vault above
 it and then the note), or an `obsidian://` URI; with none at all Scoria opens the vault manager.
 `scoria --help` prints every flag. One vault means one window: a second `scoria` on a vault that

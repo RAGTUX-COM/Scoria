@@ -1,179 +1,269 @@
-# Scoria task runner. `just` lists the recipes; `just <recipe>` runs one.
+# Scoria task runner. `jig` lists the recipes; `jig <recipe>` runs one, and
+# `jig <recipe> --help` shows its arguments.
 #
 # On NixOS run the gpui recipes (check, build, run, ...) inside `nix-shell`,
-# which supplies the X11, Wayland and Vulkan libraries: `nix-shell --run 'just run <vault>'`.
+# which supplies the X11, Wayland and Vulkan libraries: `nix-shell --run 'jig run <vault>'`.
+#
+# jig: https://github.com/RAGTUX-COM/jig (the language: https://jig.ragtux.com/jigfile)
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
 
 # The recipes below name the binaries through this, so it is always set.
-export CARGO_TARGET_DIR := env("CARGO_TARGET_DIR", justfile_directory() / "target")
+export CARGO_TARGET_DIR := env("CARGO_TARGET_DIR", jigfile_dir() / "target")
 
-docs_vault := justfile_directory() / "docs/scoria"
+# The spec and design notes, the vault `jig docs` opens
+docs_vault := jigfile_dir() / "docs/scoria"
+
+# The Writer gate's vault. Variables are evaluated only when a recipe uses them,
+# so the other recipes run when SCORIA_GATE_VAULT is not set.
+gate_vault := if env("SCORIA_GATE_VAULT", "") == "" {
+    error("gate-check: set SCORIA_GATE_VAULT to the gate vault")
+} else {
+    env("SCORIA_GATE_VAULT")
+}
 
 # List the recipes
+[default]
+[group("help")]
 default:
-    @just --list --unsorted
+    jig --list
 
 # ---- Tests ---------------------------------------------------------------
 
 # All tests in the workspace, the gpui app included
+[group("tests")]
 test:
     cargo test --workspace
 
 # The library tests only: every crate but the gpui app (fast, no Metal or Vulkan)
+[group("tests")]
 test-lib:
     cargo test --workspace --exclude scoria
 
 # The Writer gate: round-trip the test corpus and a real vault through the text model
-roundtrip vault:
+#
+# Reads the vault in place and writes nothing to it; `roundtrip-copy` runs over a copy.
+[group("tests")]
+[example("jig roundtrip ~/notes")]
+roundtrip(
+    vault: path(dir),    # The vault to round-trip
+):
     SCORIA_ROUNDTRIP_VAULT="{{vault}}" cargo test -p scoria-text --test writer_roundtrip
 
 # The same over a throwaway copy of the vault, so your own is only ever read by `cp`
-roundtrip-copy vault:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    [ -d "{{vault}}" ] || { echo "roundtrip-copy: no folder at {{vault}}" >&2; exit 1; }
+[group("tests")]
+[example("jig roundtrip-copy ~/notes")]
+roundtrip-copy(
+    vault: path(dir),    # The vault to copy and round-trip
+):
     copy="$(mktemp -d)"
     trap 'rm -rf -- "$copy"' EXIT
     cp -a -- "{{vault}}/." "$copy/"
     echo "round-tripping a copy of {{vault}} in $copy"
     SCORIA_ROUNDTRIP_VAULT="$copy" cargo test -p scoria-text --test writer_roundtrip
 
-# Read with a default: just evaluates every variable on every run, so a required
-# env() here would break all the other recipes when the gate vault is not set.
-gate_vault := env("SCORIA_GATE_VAULT", "")
-
 # The Writer gate's daily check: the harness, then what moved in both vaults
-gate-check:
-    @[ -n "{{gate_vault}}" ] || { echo "gate-check: set SCORIA_GATE_VAULT to the gate vault" >&2; exit 1; }
-    just roundtrip "{{gate_vault}}"
+#
+# The harness runs over SCORIA_GATE_VAULT, which must be set.
+[group("tests")]
+gate-check: (roundtrip gate_vault)
     bash tools/writer-gate/gate.sh check
 
 # The Writer gate's baseline snapshot of the deciding vault (run after a day's check)
+[group("tests")]
 gate-baseline:
     bash tools/writer-gate/gate.sh baseline
 
 # What the Writer gate run has snapshotted so far, and whether it can run at all
+[group("tests")]
 gate-status:
     bash tools/writer-gate/gate.sh status
 
 # ---- Build ---------------------------------------------------------------
 
 # Type-check the app crate (pulls gpui; slow the first time)
+[group("build")]
 check:
     cargo check -p scoria
 
 # Release build of every binary: scoria, scoria-mcp, scoria-llm-mcp, scoria-bench
+[group("build")]
 build:
     cargo build --release --workspace
-    @echo "binaries in $CARGO_TARGET_DIR/release"
+    echo "binaries in $CARGO_TARGET_DIR/release"
 
 # Release build of the MCP server alone, for the entry in .mcp.json
+[group("build")]
 mcp:
     cargo build --release -p scoria-mcp
-    @echo "$CARGO_TARGET_DIR/release/scoria-mcp"
+    echo "$CARGO_TARGET_DIR/release/scoria-mcp"
 
 # Release build of the local-model MCP server, the other entry in .mcp.json
+[group("build")]
 llm-mcp:
     cargo build --release -p scoria-llm-mcp
-    @echo "$CARGO_TARGET_DIR/release/scoria-llm-mcp"
+    echo "$CARGO_TARGET_DIR/release/scoria-llm-mcp"
 
-# Candidate OFM probes for one AREA (see probe-areas): generate, render, triage
-probe AREA ROUNDS="3":
-    tools/probe-gen/probe_gen.py generate --area {{AREA}} --rounds {{ROUNDS}}
+# Candidate OFM probes for one area (see probe-areas): generate, render, triage
+[group("build")]
+[example("jig probe callout")]
+[example("jig probe wikilink 5", "Five rounds instead of three")]
+probe(
+    area: string,             # The syntax area, one of those `jig probe-areas` lists
+    rounds: int(1..) = 3,     # Rounds of generation
+):
+    tools/probe-gen/probe_gen.py generate --area {{area}} --rounds {{rounds}}
     tools/probe-gen/probe_gen.py render
     tools/probe-gen/probe_gen.py triage
 
 # The syntax areas `probe` can generate for
+[group("build")]
 probe-areas:
     tools/probe-gen/probe_gen.py areas
 
 # Remove the build output
+[group("build")]
 clean:
     cargo clean
 
 # ---- Packaging -----------------------------------------------------------
 
 # Re-cut the app icons and the favicon (docs/img/marks/favicon.svg) from the logo master (docs/img/marks/clast-orange.svg)
+[group("packaging")]
 icons:
     nix-shell -p imagemagick --run tools/app-icons/cut.py
 
 # Re-cut every mark in docs/img/marks from Anya's sheet (docs/img/marks/Scoria_draft3.pdf)
+[group("packaging")]
 marks:
     nix-shell -p inkscape --run tools/marks/cut.py
     nix-shell -p 'python3.withPackages (ps: [ ps.shapely ])' --run tools/marks/small.py
 
 # Rebuild crates/scoria-plugin/tests/guest.wasm and guest-plain.wasm, the components the plugin host's tests load
+[group("packaging")]
 plugin-guest:
     nix-shell -p lld wasm-tools --run 'bash crates/scoria-plugin/tests/guest/build.sh'
 
 # Wrap a release build in Scoria.app, the only place macOS looks for an icon (run on a Mac)
+[group("packaging")]
 macos-app:
     cargo build --release -p scoria
     tools/macos-app/bundle.sh "$CARGO_TARGET_DIR/release/scoria" "$CARGO_TARGET_DIR/release"
 
 # Put a menu entry and a task bar icon for the release build in ~/.local/share (Linux)
+[group("packaging")]
 desktop-install:
     cargo build --release -p scoria
     tools/linux-desktop/install.sh --binary "$CARGO_TARGET_DIR/release/scoria"
 
 # Take the menu entry and the icons back out again
+[group("packaging")]
 desktop-uninstall:
     tools/linux-desktop/install.sh --uninstall
 
 # ---- Run -----------------------------------------------------------------
 
-# Open a vault (release: the editor reparses on every edit). Extra args go to the app.
-run vault *args:
+# Open a vault (release: the editor reparses on every edit)
+#
+# Arguments after the vault go to the app; put `--` before the first one that
+# starts with a dash, so jig does not read it as its own option.
+[group("run")]
+[example("jig run ~/notes")]
+[example("jig run ~/notes -- --new-window", "Flags for the app go after `--`")]
+run(
+    vault: path,                  # The vault folder, or a file inside one
+    args: [string] = [],          # More arguments for the app
+):
     cargo run --release -p scoria -- "{{vault}}" {{args}}
 
 # Open a vault with the desktop's own title bar instead of the hidden frame
-run-native vault *args:
+[group("run")]
+[example("jig run-native ~/notes")]
+run-native(
+    vault: path,                  # The vault folder, or a file inside one
+    args: [string] = [],          # More arguments for the app (after `--` if they start with a dash)
+):
     cargo run --release -p scoria -- "{{vault}}" --frame native {{args}}
 
-# Open a vault at a note, optionally at a heading: `just note <vault> "Name#Heading"`
-note vault note *args:
+# Open a vault at a note, optionally at a heading
+[group("run")]
+[example("jig note ~/notes \"Name#Heading\"")]
+note(
+    vault: path(dir),             # The vault
+    note: string,                 # The note, optionally with #Heading
+    args: [string] = [],          # More arguments for the app (after `--` if they start with a dash)
+):
     cargo run --release -p scoria -- "{{vault}}" --note "{{note}}" {{args}}
 
-# Open the autocompletion popup in a note's source view for a screenshot, e.g. `just popup <vault> Welcome '[[al'`
-popup vault note typed *args:
+# Open the autocompletion popup in a note's source view for a screenshot
+[group("run")]
+[example("jig popup ~/notes Welcome '[[al'")]
+[example("jig popup ~/notes Welcome '[[al' -- --accept enter", "Then press the popup's keys")]
+popup(
+    vault: path(dir),             # The vault
+    note: string,                 # The note to open in source view
+    typed: string,                # What to type there
+    args: [string] = [],          # More arguments for the app (after `--` if they start with a dash)
+):
     cargo run --release -p scoria -- "{{vault}}" --note "{{note}}" --source --type "{{typed}}" {{args}}
 
 # Dogfood: open the docs/scoria vault, the spec and design notes
-docs *args:
+[group("run")]
+[example("jig docs")]
+docs(
+    args: [string] = [],          # Arguments for the app (after `--` if they start with a dash)
+):
     cargo run --release -p scoria -- "{{docs_vault}}" {{args}}
 
 # Editor spike: self-driven edits over a synthetic 50k-note vault, prints timings
-stress vault:
+[group("run")]
+[example("jig stress docs/scoria")]
+stress(
+    vault: path(dir),             # The vault to open beside the synthetic one
+):
     cargo run --release -p scoria -- "{{vault}}" --synthetic 50000 --stress
 
 # ---- Benchmarks ----------------------------------------------------------
 
 # Generate a synthetic 20k-note vault into a directory
-generate dir:
+[group("benchmarks")]
+[example("jig generate /tmp/synthetic")]
+generate(
+    dir: path,                    # Where to write it
+):
     cargo run --release -p scoria-bench -- generate "{{dir}}"
 
 # Time scan, read, index and resolve over a vault and check the 2 s gate
-index vault:
+[group("benchmarks")]
+[example("jig index /tmp/synthetic")]
+index(
+    vault: path(dir),             # The vault to time
+):
     cargo run --release -p scoria-bench -- index "{{vault}}"
 
 # ---- Lint ----------------------------------------------------------------
 
 # Format the workspace
+[group("lint")]
 fmt:
     cargo fmt --all
 
 # Lint the workspace, tests included
+[group("lint")]
 clippy:
     cargo clippy --workspace --all-targets
 
-# Clippy as CI runs it: the current stable toolchain (CI installs it fresh, so its clippy is
-# often newer than the machine's rustc and has lints this one does not) with warnings as errors.
-# The toolchain lives in SCORIA_RUSTUP_HOME (default ~/.cache/scoria-rustup) and is updated
-# to the newest stable on each run; rustup itself comes from nixpkgs when it is not on PATH.
-# The build goes to its own target directory, since another toolchain rebuilds everything.
-# Run it inside `nix-shell`: the app's build scripts need the libraries shell.nix supplies.
+# Clippy as CI runs it: the current stable toolchain, with warnings as errors
+#
+# CI installs the toolchain fresh, so its clippy is often newer than the
+# machine's rustc and has lints this one does not. The toolchain lives in
+# SCORIA_RUSTUP_HOME (default ~/.cache/scoria-rustup) and is updated to the
+# newest stable on each run; rustup itself comes from nixpkgs when it is not on
+# PATH. The build goes to its own target directory, since another toolchain
+# rebuilds everything. Run it inside `nix-shell`: the app's build scripts need
+# the libraries shell.nix supplies.
+[group("lint")]
 clippy-ci:
-    #!/usr/bin/env bash
-    set -euo pipefail
     export RUSTUP_HOME="${SCORIA_RUSTUP_HOME:-$HOME/.cache/scoria-rustup}"
     rustup="$(command -v rustup || echo "$(nix-build '<nixpkgs>' -A rustup --no-out-link)/bin/rustup")"
     "$rustup" toolchain install stable --profile minimal -c clippy -c rustfmt --no-self-update
@@ -193,8 +283,8 @@ clippy-ci:
         cargo clippy --workspace --all-targets
 
 # The CI lint job, step for step: formatting, the library tests, clippy without the app
+[group("lint")]
 ci:
     cargo fmt --all -- --check
     cargo test --workspace --exclude scoria
     cargo clippy --workspace --exclude scoria --all-targets
-

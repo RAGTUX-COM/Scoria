@@ -8877,8 +8877,8 @@ Not covered here, by design: link rewriting on rename
 (`scoria-cache/tests/properties_corpus.rs`) have their own corpus ratchets;
 this harness drives the writer's path into them rather than their internals.
 
-**Running it over your own vault.** `just roundtrip <vault>` reads the
-vault in place and writes nothing to it; `just roundtrip-copy <vault>`
+**Running it over your own vault.** `jig roundtrip <vault>` reads the
+vault in place and writes nothing to it; `jig roundtrip-copy <vault>`
 copies it to a temporary folder first and runs over the copy, which is the
 one to use on a vault you care about. Either way, a failure names the file
 and the bytes; open an issue with the smallest file that still fails

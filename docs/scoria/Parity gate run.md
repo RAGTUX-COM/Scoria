@@ -18,7 +18,7 @@ it needs two kinds of evidence at once:
 
 1. **Bytes, as before.** Every file either app writes during the run is held to the Writer
    gate's rule: nothing moves that nobody touched. `tools/writer-gate/gate.sh` is reused
-   unchanged (`just gate-check`, `just gate-baseline`), and its baselines carry on from
+   unchanged (`jig gate-check`, `jig gate-baseline`), and its baselines carry on from
    `snapshot-2026-11-09g`.
 2. **Behavior, side by side.** Each day does the same gestures in both apps on the same
    notes, and writes down every difference a person would notice: a row, a count, an order,
@@ -71,11 +71,11 @@ them. Each of those has a probe of its own on record in [[Development]].
 ## How a day runs
 
 ```
-just gate-check        # the harness, then what has moved since the last baseline
+jig gate-check         # the harness, then what has moved since the last baseline
 #   the Scoria half: the day's gestures, noting what Scoria shows
 #   the Obsidian half: the same gestures by hand, noting every difference
-just gate-check        # the bytes, attributed as on the Writer gate
-just gate-baseline     # the day's snapshot
+jig gate-check         # the bytes, attributed as on the Writer gate
+jig gate-baseline      # the day's snapshot
 ```
 
 The Scoria half can be driven over the control socket in a headless sway (as the Writer gate's

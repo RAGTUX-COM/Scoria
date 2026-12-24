@@ -190,7 +190,7 @@ Milestone steps 1 and 2, in part, as an experiment (2026-12, from a contribution
 
 ## Spike, 2026-11-16
 
-The two open questions that had to be answered before anything enters the workspace — what wasmtime costs in binary size and build time, and WIT components or extism — were settled with a spike of milestone step 2 on both routes. It lives in `tools/plugin-spike`, outside the cargo workspace like `docs/anya_scoria_gen` (each crate has its own empty `[workspace]` table), and `tools/plugin-spike/run.sh` rebuilds and re-measures everything; `run-windows.ps1` is its Windows half.
+The two open questions that had to be answered before anything enters the workspace — what wasmtime costs in binary size and build time, and WIT components or extism — were settled with a spike of milestone step 2 on both routes. It lives in `tools/plugin-spike`, outside the cargo workspace like `examples/community-plugin` (each crate has its own empty `[workspace]` table), and `tools/plugin-spike/run.sh` rebuilds and re-measures everything; `run-windows.ps1` is its Windows half.
 
 ### What was built
 

@@ -11600,12 +11600,60 @@ and the first write puts the plugin's whole options in `file-recovery.json`:
 
 Two spaces, no trailing newline, numbers as JavaScript writes them.
 
+### File recovery's Show changes folds
+
+Read on Obsidian 1.15.1 (the data folder's asar, updates disabled) on 2026-12-24 by
+`tools/obsidian-probe/recovery-diff.mjs` in a private headless sway, after the Parity gate's
+day 3 found Scoria showing the whole snapshot where Obsidian folds (D37). With the snapshot
+interval at 0 (`file-recovery.json`), each case note was opened (a snapshot of its first text),
+rewritten through `app.vault.modify` (a snapshot of the second), the modal opened on it, the
+newest snapshot picked, Show changes switched on with a real click, and `div.file-recovery-diff`
+read, then each fold row clicked in turn (`results/2026-12-24-recovery-diff.json`).
+
+- **What is compared.** A snapshot is shown against **the snapshot before it**, not the file
+  now: with the file equal to its newest snapshot, the newest showed the change from the one
+  before. The oldest is shown against nothing: as many empty removed rows as it has lines, then
+  every line added (Scoria draws the added lines alone). A first run at the
+  default 5-minute interval had one snapshot per note and showed exactly that.
+- **The markup.** `div.file-recovery-diff > div.diff-view`, a flat list of `div.diff-line` rows
+  (unchanged), `div.diff-line.mod-left` (removed) and `div.diff-line.mod-right` (added), each
+  its text and a `<br>`, and `div.diff-collapsed` rows whose text is `N lines folded`. A
+  changed line is its removed row and then its added row. Lines are 15 px, padded 0 8px, 20 px
+  tall, `pre-wrap`; removed rows are washed red and added ones green at 0.2 alpha. The fold row
+  is 13 px muted text, centred, 17 px tall, with a pointer.
+- **The context is three lines** each side of a change, and the rest of a run of unchanged
+  lines is one fold row:
+
+| Run of unchanged lines | Folded from | Seen |
+| --- | --- | --- |
+| at the start or the end, touching one change | 6 lines: 3 folded, 3 kept | 5 lines shown whole (line 6 changed of 12: `L1`..`L5` then the change), 6 folded to `3 lines folded` (line 7 changed) |
+| between two changes | 11 lines: 5 folded, 3 kept each side | 10 lines shown whole (lines 8 and 19 of 40), 11 folded to `5 lines folded` (lines 8 and 20) |
+
+  Thirty lines with line 15 changed read `11 lines folded`, `L12`..`L14`, the change,
+  `L16`..`L18`, `12 lines folded`; line 1 changed, the change, `L2`..`L4`, `26 lines folded`;
+  line 30, `26 lines folded`, `L27`..`L29`, the change. The final newline makes no row. The
+  smallest fold seen was three lines, so the singular never came up.
+- **A click on a fold row** puts its lines in its place and leaves the other folds as they
+  were.
+- **The diff is not quite by lines.** When only the end of a line changed, or a line was put in
+  or taken out, the rows came from a diff of the characters: `L8` → `L8 changed` once read as
+  an unchanged `L8`, an empty removed row and an added ` changed`; a line put in read as an empty
+  removed row and the new line; a line taken out as the line and an empty added row; and an
+  empty unchanged row could follow a change. The same change on another line came out whole, so
+  which one a change gets depends on the text around it. The context counts these partial rows
+  as lines, and so `L8 changed` after seven unchanged lines folded five, not four.
+
+Scoria folds the same way over its line diff since 2026-12-24 (`scoria_vault::recovery::
+fold_unchanged`), and compares a snapshot with the one before it. The character diff is not
+copied: a changed line is always its whole removed and added rows.
+
 ### Not settled: File recovery
 - The validation rule behind the table: why an emptied "History length" wrote `0` while a typed
   `0` and `0.5` were refused (an emptied interval, already 0, can be read either way).
 - Whether a snapshot is kept on every open or only when the last one is older than the interval;
   what "History length" prunes and when; whether a canvas or a base is always snapshotted.
-- The diff view's markup with "Show changes" on; Copy's clipboard text; the modal's keyboard.
+- Copy's clipboard text; the modal's keyboard. (The diff view with "Show changes" on is read:
+  [[#File recovery's Show changes folds]].)
 - Whether Clear empties `backups`: it does (2026-11-15, 25 records to 0, the notice "Local
   history cleared."), see [[#Observed tab title bar, new-tab focus, extraction Ctrl+Enter, File recovery's buttons and the file picker, Obsidian 1.15.0]].
 - Scoria's own store (not Obsidian's): `file-recovery/<vault id>.jsonl` under Scoria's

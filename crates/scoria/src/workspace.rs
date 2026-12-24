@@ -25146,11 +25146,15 @@ mod tests {
 
     /// A note edited from its canvas card: the edit reaches the note under
     /// the vault's byte rules (a byte order mark and `\r\n` kept, which is
-    /// where Scoria leaves Obsidian), the `.canvas` keeps its bytes and its
-    /// scene has nothing to save or undo, an unchanged note is not written,
-    /// and a note changed underneath is left alone.
+    /// where Scoria leaves Obsidian), an unchanged note is not written, and
+    /// a note changed underneath is left alone. The canvas goes through each
+    /// card's session the way the view drives it (`Scene::card_session` and
+    /// the three calls after it, the only places a card's editor touches the
+    /// scene), and comes out with nothing to save or undo and the bytes it
+    /// would write still the file's.
     #[test]
     fn editing_a_file_card_writes_the_note_and_leaves_the_canvas_alone() {
+        use scoria_canvas::card_session::CardSession;
         use scoria_canvas::note_edit::NoteEdit;
         let (dir, state) = vault();
         let board = "{\n\t\"nodes\":[\n\t\t{\"id\":\"f1\",\"type\":\"file\",\"file\":\"Card.md\",\"x\":0,\"y\":0,\"width\":400,\"height\":400},\n\t\t{\"id\":\"f2\",\"type\":\"file\",\"file\":\"Card.md\",\"subpath\":\"#Goals\",\"x\":500,\"y\":0,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[]\n}";
@@ -25158,9 +25162,21 @@ mod tests {
         fs::write(dir.path().join("Board.canvas"), board).unwrap();
         fs::write(dir.path().join("Card.md"), note).unwrap();
         let read = |name: &str| fs::read_to_string(dir.path().join(name)).unwrap();
-        let scene = scoria_canvas::Scene::new(
+        let mut scene = scoria_canvas::Scene::new(
             scoria_formats::canvas::Canvas::from_json(&read("Board.canvas")).unwrap(),
         );
+        // What the view does to the scene over one card's session: opens
+        // it, hands it every text the editor held, closes it.
+        let session = |scene: &mut scoria_canvas::Scene, id: &str, texts: &[&str]| {
+            let kind = scene.card_session(id);
+            assert_eq!(kind, Some(CardSession::Note), "{id}");
+            let kind = kind.unwrap();
+            scene.begin_card_session(kind);
+            for text in texts {
+                scene.card_session_edited(kind, id, text);
+            }
+            scene.end_card_session(kind, id, texts.last().copied().unwrap_or_default());
+        };
 
         // The whole note, through the first card.
         let mut whole = NoteEdit::whole(&read("Card.md"));
@@ -25173,6 +25189,7 @@ mod tests {
         let write = whole.write(edited).unwrap();
         state.write_card_note("Card.md", &write).unwrap();
         whole.saved(edited, &write.contents);
+        session(&mut scene, "f1", &["# Card\n\nBody, \n", edited]);
         assert_eq!(
             read("Card.md"),
             "\u{feff}# Card\r\n\r\nBody, edited.\r\n\r\n## Goals\r\n\r\n- one\r\n\r\n## Risks\r\n"
@@ -25188,7 +25205,8 @@ mod tests {
         assert_eq!(part.text(), "\n- one\n\n");
         let write = part.write("\n- one\n- two\n\n").unwrap();
         state.write_card_note("Card.md", &write).unwrap();
-        let after = "\u{feff}# Card\r\n\r\nBody, edited.\r\n\r\n## Goals\r\n\r\n- one\r\n- two\r\n\r\n## Risks\r\n";
+        session(&mut scene, "f2", &["\n- one\n- \n", "\n- one\n- two\n\n"]);
+        let after ="\u{feff}# Card\r\n\r\nBody, edited.\r\n\r\n## Goals\r\n\r\n- one\r\n- two\r\n\r\n## Risks\r\n";
         assert_eq!(read("Card.md"), after);
 
         // The first card's session never saw that write: its own is refused
@@ -25207,10 +25225,16 @@ mod tests {
         assert!(err.contains("deleted"), "{err}");
         assert!(!dir.path().join("Card.md").exists());
 
-        // The canvas: the same bytes on disk, nothing to save, nothing to undo.
-        assert_eq!(read("Board.canvas"), board);
+        // An emptied note's card stays.
+        session(&mut scene, "f1", &[""]);
+        assert!(scene.node("f1").is_some());
+
+        // The canvas: the autosave writes it only when it is dirty, and it
+        // is not; were it written, the bytes would be the file's.
         assert!(!scene.is_dirty());
         assert!(!scene.can_undo());
+        assert_eq!(scene.to_json(), board);
+        assert_eq!(read("Board.canvas"), board);
     }
 
     /// A CRLF note keeps its own endings when an id is written into it,

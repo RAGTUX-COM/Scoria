@@ -30,6 +30,7 @@ use gpui::{
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, PinchEvent, Pixels,
     Render, ScrollEvent, SharedString, Subscription, TextAlign, Window,
 };
+use scoria_canvas::card_session::CardSession;
 use scoria_canvas::menus::{self as menu_lists, Target as ContextTarget};
 use scoria_canvas::note_edit::{DiskChange, NoteEdit, NoteWrite};
 use scoria_canvas::options::{self as canvas_options, Guide, ModDrag, Options};
@@ -753,13 +754,10 @@ impl CanvasView {
     /// window the editor needs, so a double click, Enter, the menus and an
     /// edge dropped on empty space all just set `editing`.
     fn sync_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let wanted = self.editing.clone().filter(|id| {
-            !self.read_only
-                && self
-                    .scene
-                    .node(id)
-                    .is_some_and(|n| n.kind == NodeType::Text || menu_lists::is_note(n))
-        });
+        let wanted = self
+            .editing
+            .clone()
+            .filter(|id| !self.read_only && self.scene.card_session(id).is_some());
         if self.card_editor.as_ref().map(|c| &c.id) == wanted.as_ref() {
             return;
         }
@@ -780,11 +778,7 @@ impl CanvasView {
             }
             self.refused_note = Some(card);
         }
-        if self
-            .scene
-            .node(&id)
-            .is_some_and(|n| n.kind == NodeType::File)
-        {
+        if self.scene.card_session(&id) == Some(CardSession::Note) {
             if !self.open_note_editor(id, window, cx) {
                 self.editing = None;
             }
@@ -816,8 +810,8 @@ impl CanvasView {
             move |this, editor, event: &EditorEvent, cx| match event {
                 EditorEvent::Edited => {
                     let text = editor.read(cx).text().to_string();
-                    this.scene.set_text(&card, &text);
-                    this.scene.mark_dirty();
+                    this.scene
+                        .card_session_edited(CardSession::Text, &card, &text);
                     this.edited(cx);
                 }
                 EditorEvent::OpenLink(target) | EditorEvent::OpenLinkInNewTab(target) => {
@@ -827,7 +821,7 @@ impl CanvasView {
             },
         )];
         // The session is one undo step, closed when the editor goes.
-        self.scene.begin();
+        self.scene.begin_card_session(CardSession::Text);
         window.focus(&editor.focus_handle(cx), cx);
         self.card_editor = Some(CardEditor {
             id,
@@ -917,20 +911,27 @@ impl CanvasView {
             e.set_text(session.path.clone(), text, cx);
             e.set_selection_range(start, start, window, cx);
         });
-        let subscriptions =
-            vec![
-                cx.subscribe(&editor, move |_, _, event: &EditorEvent, cx| match event {
-                    EditorEvent::Edited => {
-                        cx.emit(CanvasEvent::NoteEdited);
-                        cx.notify();
-                    }
-                    EditorEvent::OpenLink(target) => cx.emit(CanvasEvent::OpenLink(target.clone())),
-                    EditorEvent::OpenLinkInNewTab(target) => {
-                        cx.emit(CanvasEvent::OpenLinkInNewTab(target.clone()))
-                    }
-                    _ => {}
-                }),
-            ];
+        let card = id.clone();
+        let subscriptions = vec![cx.subscribe(
+            &editor,
+            move |this, editor, event: &EditorEvent, cx| match event {
+                EditorEvent::Edited => {
+                    this.scene.card_session_edited(
+                        CardSession::Note,
+                        &card,
+                        editor.read(cx).text(),
+                    );
+                    cx.emit(CanvasEvent::NoteEdited);
+                    cx.notify();
+                }
+                EditorEvent::OpenLink(target) => cx.emit(CanvasEvent::OpenLink(target.clone())),
+                EditorEvent::OpenLinkInNewTab(target) => {
+                    cx.emit(CanvasEvent::OpenLinkInNewTab(target.clone()))
+                }
+                _ => {}
+            },
+        )];
+        self.scene.begin_card_session(CardSession::Note);
         window.focus(&editor.focus_handle(cx), cx);
         // A double click puts the caret where it landed in the editor's own
         // layout, once there is one (observed: the editor's `posAtCoords`
@@ -1117,6 +1118,8 @@ impl CanvasView {
         // in the file goes there now, and a note emptied here is an empty
         // file whose card stays (observed, both).
         if let Some(note) = &card.note {
+            self.scene
+                .end_card_session(CardSession::Note, &card.id, &text);
             let write = note.edit.write(&text);
             if card.editor.read(cx).focus_handle_ref().is_focused(window) {
                 window.focus(&self.focus_handle, cx);
@@ -1135,16 +1138,8 @@ impl CanvasView {
             cx.notify();
             return;
         }
-        if text.trim().is_empty() {
-            let keep = std::mem::take(&mut self.scene.selection);
-            self.scene.selection = Selection::only_node(&card.id);
-            self.scene.delete_selection();
-            self.scene.selection = keep;
-            self.scene.selection.retain_present(&self.scene.canvas);
-        } else {
-            self.scene.set_text(&card.id, &text);
-        }
-        self.scene.commit();
+        self.scene
+            .end_card_session(CardSession::Text, &card.id, &text);
         if card.editor.read(cx).focus_handle_ref().is_focused(window) {
             window.focus(&self.focus_handle, cx);
         }

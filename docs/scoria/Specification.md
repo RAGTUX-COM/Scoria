@@ -14043,12 +14043,14 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
 
 - **The plugin.** A folder `plugins/<id>/` under the vault's configuration folder, holding
   `manifest.json` (Obsidian's manifest, plus a `scoria` object) and `scoria.wasm`, a WebAssembly
-  component of the world `scoria:plugin@0.1.0` (`crates/scoria-plugin/wit/plugin.wit`). The id is
+  component of the world `plugin` of `scoria:plugin@0.1.0` (`crates/scoria-plugin/wit/plugin.wit`),
+  or of `plugin-events`, which is `plugin` and the exported `events` interface. The id is
   ASCII letters, digits, `-` and `_`, at most 64 bytes, and equals the folder's name.
 - **The `scoria` object.** `apiVersion` (1), and the capabilities, each false when absent:
   `readActiveNote` and `writeActiveNote` (the active note only), `readVault` and `writeVault`
-  (any file the vault lists), and `pluginData` (the plugin's `data.json`). A key the host does not know makes the plugin fail to load, so a
-  capability is never granted by being ignored.
+  (any file the vault lists), and `pluginData` (the plugin's `data.json`); and `events`, a list of
+  the event names the plugin's handler is called for (below), none when absent. A key the host does
+  not know makes the plugin fail to load, so a capability is never granted by being ignored.
 - **The enabled list.** `scoria-community-plugins.json` in the configuration folder: an array of
   ids, written only when a toggle in Settings > Community plugins changes it. It is separate from
   Obsidian's `community-plugins.json` on purpose: an id listed there tells Obsidian to load a
@@ -14118,7 +14120,8 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
     (`lucide-settings`) that opens the tab, as Obsidian's has. `--settings <plugin id>` opens it;
     an id no enabled plugin with a tab has opens Community plugins.
   - *When it is asked.* When Settings opens, when the enabled list changes while it is up, and
-    after every change made on the tab, that plugin alone. Not when `data.json` changes on disk.
+    after every change made on the tab, that plugin alone. Not when `data.json` changes on disk,
+    the plugin's own event handler or command saving it included.
     While it is asked the plugin may `data.load` and read the vault as granted, from the files;
     `data.save` and `vault.modify` are refused, so opening Settings writes nothing.
   - *A change.* Using a control calls `settings.change(id, value)`: a toggle its new state, a
@@ -14142,8 +14145,106 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   - *Not drawn yet.* A text area is the one-line field, wider; a value already holding a line
     break is shown with a mark for each break, tagged "not in Scoria yet", and cannot be
     edited. A slider is cells to click rather than a thumb to drag, like Scoria's own.
+- **Events** (2026-12-24). The names are Obsidian's: `create`, `modify`, `delete` and `rename`
+  (`vault.on`), `changed`, `deleted`, `resolve` and `resolved` (`metadataCache.on`), and one of
+  Scoria's own, `rescan`, which no manifest lists (below, *When events are lost*). A manifest
+  lists the ones it wants in `scoria.events`; a name that is not one of the eight, a name listed
+  twice, a list with neither `readVault` nor `readActiveNote`, or a list in the manifest of a
+  component that does not export `scoria:plugin/events@0.1.0` stops the plugin loading. The export
+  is looked for only when the list is not empty, so a component of `plugin` alone loads as before,
+  and a plugin that lists nothing is never called and has nothing queued for it.
+  - *What is told.* Every change the index takes in, by whatever road: a save from an editor, a
+    command of Scoria's or of a plugin, a rename with its link rewrites, a file changed by another
+    program. They are told from one place, after the file list and the metadata cache hold the
+    change, so the two kinds cannot be told apart and `metadata.file` of a path in a `changed`
+    answers with the new record (Obsidian's `modify` comes before its cache is updated; Scoria's
+    comes after, which no handler can be harmed by). One batch of changes is told as: a `rename`
+    for each file Scoria moved (the record `renamed`: `path`, `old-path`; a folder's files each
+    their own), then `delete`, `create` and `modify` by path, then `deleted` for each note gone
+    from the cache, `changed` and then `resolve` for each note indexed again, then one `resolved`.
+    `resolved` is also told once when the plugin loads, the vault being indexed by then.
+  - *What is not.* Folders: the events are about files. A file moved by another program: the
+    watcher sees a removal and an addition, so that is a `delete` and a `create`, as is a save
+    that replaces the file if the two halves reach the watcher apart. Obsidian's `create` for
+    every file at startup. A note written back as the index already had it (the watcher's report
+    of a write Scoria indexed when it made it) is no event at all; an attachment so reported is
+    still a `modify`, its bytes not being kept to compare.
+  - *Who hears.* With `readVault`, everything listed. With `readActiveNote` alone, the events
+    whose file is the note active when they are delivered (a renamed note under its new path),
+    and never `resolved`; the rest are discarded, not kept for when the note becomes active.
+  - *How.* Events wait in a queue per plugin, in the order they happened. One that only repeats
+    the last one waiting about the same file is not queued again: ten saves of a note between
+    deliveries are one `modify`. One that differs from it is: a note made, deleted and made
+    again is `create`, `delete`, `create` (it was `create`, `delete` until 2026-12-24, which left
+    a handler holding a note for gone). "About the same file" is by kind, the file itself
+    (`create`, `modify`, `delete`), its record in the cache (`changed`, `deleted`) and its links
+    (`resolve`), so a `changed` between two saves does not make the second `modify` new; a
+    `rename` is never a repeat, and after one nothing said of either name repeats what was said
+    before it; `resolved` is queued once while one waits. So an event says that something
+    happened at least once, the last event waiting about a file is the last thing that happened
+    to it, and what is true now is in the vault. The handler, `events.handle(batch)`, is called
+    on a background thread with the oldest 1,024, and again while more wait, the window taking
+    input between calls and during them. At most 65,536 wait for one plugin: more are dropped,
+    and the next delivery reports how many.
+  - *When events are lost.* Past that limit, and when a handler's call trapped or ran out of
+    time with its batch, the handler's next batch starts with `rescan`: whatever the plugin
+    keeps from events is short of some and is to be made again from `vault` and `metadata`. It
+    is given to every handler, whatever the manifest lists and whichever grant it reads by, on
+    its own if nothing else waits, and once for however many were lost. A handler that answers
+    with an error of its own was given its batch and lost nothing.
+  - *What a handler may do.* What a command may: the same calls under the same grants, the open
+    notes read as their editors hold them when the delivery starts, changes made when the handler
+    returns, and none made by one that returns an error, traps or runs out of time. A delivery
+    starts only after the editors have taken in the change it tells of, so a handler told that
+    another program wrote an open note reads the new text, not the text the editor held before. An edit to an
+    open note is made only if the note is still the text the handler was shown; if it was typed
+    into meanwhile the edit is dropped and reported.
+  - *Its own writes.* The host remembers, for 60 s, the text a handler left in each file. A
+    `modify`, `changed` or `resolve` for a file that still holds that text is not handed to that
+    plugin, however many times the watcher reports it, and neither is a `resolved` with nothing
+    before it but such events, whether or not the plugin lists them (a plugin that lists `resolved`
+    alone and writes when it hears one is not called by that write); once the file holds anything
+    else the events arrive again. A command's write is not so remembered: the plugin's handler hears of
+    it, as in Obsidian. Two plugins that each answer the other's write are not stopped by this,
+    only slowed to the watcher's pace.
+  - *Failure.* A handler that traps or runs past its ticks loses that batch, which is not tried
+    again, and the plugin is started anew as after a command, with `rescan` the first thing its
+    handler hears next. A plugin that could not be started again (*Budgets*, below) is started
+    by its next delivery, as by any other call; if it still cannot be, the batch it would have
+    been given is lost in the same way. Three such deliveries in a row and the plugin hears no
+    more events until it is loaded again; its commands, code blocks and settings tab stay.
+  - *Loaded again.* When the plugins are loaded again or the vault is closed, the events still
+    waiting and a round of deliveries still under way belong to what was loaded before. The
+    round stops the next time it takes the runtime, before a handler is called: no plugin of the
+    new set is told of them, no file is written on their account, and what the handlers already
+    called had to say to the window is dropped.
+  - *The window.* A round of deliveries draws the window only for what it put there: a notice,
+    an error, an edit to an open note. A handler that says nothing costs the window nothing.
+  - *Beside a command.* One call into the runtime is made at a time. A command run while a handler
+    is running waits for it, and so does a command's check: the palette opened during a delivery
+    lists a plugin's commands as it would at any other moment, after at most one handler of each
+    listening plugin.
+- **A tab and events together** (2026-12-24). The two are apart in the component and in the
+  host: a component may export either interface, both (the world `plugin-events-settings`:
+  `plugin` and the two exports) or neither, and each is looked for on its own, the tab in every
+  component, the handler in one whose manifest lists events.
+  - *A setting's change is no event.* `data.json` is in the configuration folder, which is not
+    among the vault's files, so saving it, from a tab, a handler or a command, is told to no
+    plugin, the one that saved it included.
+  - *One call at a time.* A tab's `display` and `change` wait for a handler that is running,
+    as a command does, and events that happen meanwhile wait their turn. Each call reads
+    `data.json` from the disk and writes it when it returns, so a plugin that loads the file in
+    the call that saves it loses nothing another of its calls kept there.
+  - *Started again.* Whichever call trapped or ran out of time, the plugin is started again
+    whole: its tab and its handler are the new instance's, and what it held in memory is gone.
+    Events waiting for it are kept. Only a batch of events that was lost counts toward the
+    three after which a plugin hears no more, and only then is `rescan` owed: a tab's or a
+    command's trap is neither.
+  - *Loaded again.* A tab is asked, and a change made, of the plugins as loaded now. A change
+    made on rows drawn before the plugins were loaded again is checked against the rows the
+    plugin displays now.
 - **Budgets.** A ticker advances the engine's epoch every 5 ms. A check callback has two ticks, a
-  command, a code block, a settings tab's `display`, a setting's `change` and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
+  command, a code block, a batch of events, a settings tab's `display`, a setting's `change` and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
   the plugin is started again so its other commands stay available; if it cannot be started
   within its ticks it is started at its next call instead, and that call says why when it
   still cannot. The ticks are of the wall clock, so a machine too busy to run a plugin can

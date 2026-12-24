@@ -5,15 +5,15 @@ use scoria_text::FileText;
 use scoria_vault::{Vault, VaultFile};
 use serde::Deserialize;
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashMap, VecDeque},
     fs::File,
     io::Read,
     path::{Path, PathBuf},
     sync::{mpsc, Arc},
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
-use wasmtime::component::{Component, HasSelf, Instance, Linker};
+use wasmtime::component::{Component, ComponentType, HasSelf, Instance, Linker, Lower, TypedFunc};
 use wasmtime::{Config, Engine, Store, StoreLimits, StoreLimitsBuilder};
 
 wasmtime::component::bindgen!({
@@ -74,6 +74,16 @@ const MAX_SETTING_DESC: usize = 4096;
 const MAX_SETTING_TEXT: usize = 64 * 1024;
 /// The most steps a slider's limits may make.
 const MAX_SLIDER_STEPS: f64 = 10_000.0;
+/// The events one call of a plugin's handler is given, and how many may wait
+/// for it: past that, new ones are dropped and the next delivery says so.
+const MAX_BATCH: usize = 1024;
+const MAX_PENDING: usize = 65_536;
+/// How long the host remembers what a handler wrote to a file, to tell that
+/// write's own `modify` from somebody else's.
+const OWN_WRITE: Duration = Duration::from_secs(60);
+/// A handler that traps or runs out of time this many deliveries in a row
+/// hears no more events until the plugin is loaded again.
+const MAX_STRIKES: u8 = 3;
 
 /// The fence languages Obsidian renders itself, which a plugin cannot claim:
 /// `mermaid` diagrams, the Search plugin's `query` and the Bases plugin's
@@ -102,6 +112,11 @@ pub struct Permissions {
     /// `data.load` and `data.save` of the plugin's own `data.json`.
     #[serde(default)]
     pub plugin_data: bool,
+    /// The events the plugin's handler is called for, by Obsidian's names
+    /// ([`EVENT_NAMES`]). They need `readVault`, or `readActiveNote` to hear
+    /// of the active note alone.
+    #[serde(default)]
+    pub events: Vec<String>,
 }
 impl Permissions {
     /// What the capabilities let a plugin do, in words, for the toggle that
@@ -120,6 +135,13 @@ impl Permissions {
         }
         if self.plugin_data {
             out.push("keep its settings");
+        }
+        if !self.events.is_empty() {
+            out.push(if self.read_vault {
+                "run when files change"
+            } else {
+                "run when the active note changes"
+            });
         }
         out
     }
@@ -233,6 +255,163 @@ pub struct RunContext {
     pub open: Vec<OpenNote>,
     /// The vault, for a plugin granted `readVault` or `writeVault`.
     pub access: Option<Arc<dyn Access>>,
+}
+
+/// The events a manifest may list under `scoria.events`: Obsidian's names for
+/// `vault.on` (`create`, `modify`, `delete`, `rename`) and `metadataCache.on`
+/// (`changed`, `deleted`, `resolve`, `resolved`).
+pub const EVENT_NAMES: &[&str] = &[
+    "create", "modify", "delete", "rename", "changed", "deleted", "resolve", "resolved",
+];
+
+/// The export a plugin that lists events must have: the world's `events`
+/// interface and its `handle` function. It is looked up by name rather than
+/// bound with the rest of the world, so a component without it still loads.
+const EVENTS_INTERFACE: &str = "scoria:plugin/events@0.1.0";
+const EVENTS_HANDLER: &str = "handle";
+
+/// A file that moved: the world's `renamed`.
+#[derive(ComponentType, Lower, Clone, Debug, PartialEq, Eq, Hash)]
+#[component(record)]
+pub struct Renamed {
+    pub path: String,
+    #[component(name = "old-path")]
+    pub old_path: String,
+}
+
+/// Something that happened in the vault or its metadata cache: the world's
+/// `event`, its cases in the world's order. Paths are vault-relative.
+#[derive(ComponentType, Lower, Clone, Debug, PartialEq, Eq, Hash)]
+#[component(variant)]
+pub enum Event {
+    #[component(name = "create")]
+    Create(String),
+    #[component(name = "modify")]
+    Modify(String),
+    #[component(name = "delete")]
+    Delete(String),
+    #[component(name = "rename")]
+    Rename(Renamed),
+    #[component(name = "changed")]
+    Changed(String),
+    #[component(name = "deleted")]
+    Deleted(String),
+    #[component(name = "resolve")]
+    Resolve(String),
+    #[component(name = "resolved")]
+    Resolved,
+    /// Not one a manifest lists: the host's word to a handler that events
+    /// it was owed were lost, and that it should look at the vault again.
+    #[component(name = "rescan")]
+    Rescan,
+}
+
+impl Event {
+    /// The name a manifest subscribes to it by.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Event::Create(_) => "create",
+            Event::Modify(_) => "modify",
+            Event::Delete(_) => "delete",
+            Event::Rename(_) => "rename",
+            Event::Changed(_) => "changed",
+            Event::Deleted(_) => "deleted",
+            Event::Resolve(_) => "resolve",
+            Event::Resolved => "resolved",
+            Event::Rescan => "rescan",
+        }
+    }
+    /// The file it is about, a renamed one under its new path; `resolved`
+    /// is about the whole vault.
+    pub fn path(&self) -> Option<&str> {
+        match self {
+            Event::Create(p)
+            | Event::Modify(p)
+            | Event::Delete(p)
+            | Event::Changed(p)
+            | Event::Deleted(p)
+            | Event::Resolve(p) => Some(p),
+            Event::Rename(renamed) => Some(&renamed.path),
+            Event::Resolved | Event::Rescan => None,
+        }
+    }
+    /// Which of a file's histories the event belongs to, with the file: an
+    /// event is a repeat only of the last one waiting in the same history.
+    /// A `rename` is in none, being about two files.
+    fn strand(&self) -> Option<(String, Strand)> {
+        let (path, strand) = match self {
+            Event::Create(p) | Event::Modify(p) | Event::Delete(p) => (p, Strand::File),
+            Event::Changed(p) | Event::Deleted(p) => (p, Strand::Record),
+            Event::Resolve(p) => (p, Strand::Links),
+            Event::Resolved => return Some((String::new(), Strand::Whole)),
+            Event::Rename(_) | Event::Rescan => return None,
+        };
+        Some((path.clone(), strand))
+    }
+    /// The path of an event a write to a file causes: the ones a handler's
+    /// own write would bring back to it.
+    fn written(&self) -> Option<&str> {
+        match self {
+            Event::Modify(p) | Event::Changed(p) | Event::Resolve(p) => Some(p),
+            _ => None,
+        }
+    }
+}
+
+/// The histories a file has in the events: the file itself in the vault
+/// (`create`, `modify`, `delete`), its record in the metadata cache
+/// (`changed`, `deleted`) and its links (`resolve`); and the vault's one
+/// `resolved`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Strand {
+    File,
+    Record,
+    Links,
+    Whole,
+}
+const STRANDS: [Strand; 3] = [Strand::File, Strand::Record, Strand::Links];
+
+type Handler = TypedFunc<(Vec<Event>,), (Result<(), String>,)>;
+
+/// What one call of a plugin's event handler came to.
+#[derive(Debug)]
+pub struct Delivery {
+    pub plugin: String,
+    /// How many events the handler was given.
+    pub events: usize,
+    /// What the handler changed, or why it changed nothing.
+    pub result: Result<Outcome, String>,
+}
+
+/// The events waiting for one plugin's handler.
+#[derive(Default)]
+struct Inbox {
+    /// Each with the number it was queued under.
+    queue: VecDeque<(u64, Event)>,
+    /// The last event waiting in each history of each file, and its number:
+    /// an event that only repeats it is not queued again, and one that
+    /// differs is, so the last event waiting about a file is always the
+    /// last thing that happened to it.
+    latest: HashMap<(String, Strand), (u64, Event)>,
+    queued: u64,
+    /// The text a handler last left in each file, hashed, and when: the
+    /// `modify` that write causes is not handed back to the plugin.
+    own: HashMap<String, ([u8; 32], Instant)>,
+    /// Events dropped because [`MAX_PENDING`] were waiting.
+    dropped: usize,
+    /// Events were lost -- dropped, or in a batch whose call did not come
+    /// back -- and the handler has not been told: its next batch starts
+    /// with [`Event::Rescan`].
+    rescan: bool,
+    /// Deliveries in a row that ended in a trap or past the time limit.
+    strikes: u8,
+    /// Set after [`MAX_STRIKES`]: the handler is not called again.
+    off: bool,
+}
+
+fn text_hash(text: &str) -> [u8; 32] {
+    use sha2::Digest;
+    sha2::Sha256::digest(text.as_bytes()).into()
 }
 
 /// What a command did, once it returned.
@@ -870,9 +1049,14 @@ struct Loaded {
     /// Why the plugin could not be started again after a trap, while it
     /// could not: its next call starts it ([`Loaded::started`]).
     stopped: Option<String>,
+    /// For tests ([`Runtime::fail_restarts`]): every restart fails.
+    restarts_fail: bool,
     commands: Vec<RegisteredCommand>,
     /// The fence languages its code-block processor renders.
     languages: Vec<String>,
+    /// The event handler, for a plugin whose manifest lists events.
+    handler: Option<Handler>,
+    inbox: Inbox,
 }
 // One ticker per loaded runtime, not per plugin. Dropping the runtime stops
 // its ticker, including when a vault closes or plugins are reloaded.
@@ -950,6 +1134,15 @@ fn arm(store: &mut Store<Host>, epochs: u64) {
     store.set_epoch_deadline(epochs);
 }
 
+/// A plugin as started: its store and instance, and the two exports the
+/// host looks up rather than binds, each only for a plugin that has it.
+struct Started {
+    instance: Plugin,
+    store: Store<Host>,
+    settings: Option<tab::Guest>,
+    handler: Option<Handler>,
+}
+
 /// A store and an instance of a plugin, as new: what loading makes, and what
 /// a trap is answered with, because a component that trapped cannot be
 /// entered again.
@@ -959,7 +1152,8 @@ fn instantiate(
     permissions: Permissions,
     data_path: &str,
     settings_at: Option<&tab::GuestIndices>,
-) -> Result<(Plugin, Store<Host>, Option<tab::Guest>), String> {
+) -> Result<Started, String> {
+    let wants_events = !permissions.events.is_empty();
     let mut host = Host::new(permissions);
     host.data_path = data_path.to_string();
     let mut store = Store::new(engine, host);
@@ -975,7 +1169,33 @@ fn instantiate(
         Some(at) => Some(settings_export(at, &instance, &mut store)?),
         None => None,
     };
-    Ok((plugin, store, settings))
+    let handler = match wants_events {
+        true => Some(event_handler(&instance, &mut store)?),
+        false => None,
+    };
+    Ok(Started {
+        instance: plugin,
+        store,
+        settings,
+        handler,
+    })
+}
+
+/// The `events` interface's `handle`, of a component that exports it with
+/// the world's types.
+fn event_handler(instance: &Instance, store: &mut Store<Host>) -> Result<Handler, String> {
+    let missing = || {
+        format!("the manifest lists events but the component does not export {EVENTS_INTERFACE}")
+    };
+    let interface = instance
+        .get_export_index(&mut *store, None, EVENTS_INTERFACE)
+        .ok_or_else(missing)?;
+    let handle = instance
+        .get_export_index(&mut *store, Some(&interface), EVENTS_HANDLER)
+        .ok_or_else(missing)?;
+    instance
+        .get_typed_func(&mut *store, handle)
+        .map_err(|e| format!("the component's event handler is not the world's: {e}"))
 }
 
 /// Where a component exports the `settings` interface, or `None` for one
@@ -1171,8 +1391,22 @@ fn load_one(
     )
     .map_err(|e| e.to_string())?;
     let settings_at = settings_indices(&component, &pre)?;
+    let events = &manifest.scoria.events;
+    for (ix, name) in events.iter().enumerate() {
+        if !EVENT_NAMES.contains(&name.as_str()) || events[..ix].contains(name) {
+            return Err(format!("unknown or repeated event {name:?}"));
+        }
+    }
+    if !events.is_empty() && !(manifest.scoria.read_vault || manifest.scoria.read_active_note) {
+        return Err("events need readVault or readActiveNote".into());
+    }
     let data_path = format!("{folder}/data.json");
-    let (instance, mut store, settings) = instantiate(
+    let Started {
+        instance,
+        mut store,
+        settings,
+        handler,
+    } = instantiate(
         engine,
         &pre,
         manifest.scoria.clone(),
@@ -1229,8 +1463,11 @@ fn load_one(
         settings_at,
         settings,
         stopped: None,
+        restarts_fail: false,
         commands,
         languages,
+        handler,
+        inbox: Inbox::default(),
     })
 }
 impl Loaded {
@@ -1246,18 +1483,22 @@ impl Loaded {
     fn restart(&mut self) {
         let engine = self.store.engine().clone();
         let data_path = self.store.data().data_path.clone();
-        let restarted = instantiate(
-            &engine,
-            &self.pre,
-            self.permissions.clone(),
-            &data_path,
-            self.settings_at.as_ref(),
-        );
+        let restarted = match self.restarts_fail {
+            true => Err("a test's failure to start".to_string()),
+            false => instantiate(
+                &engine,
+                &self.pre,
+                self.permissions.clone(),
+                &data_path,
+                self.settings_at.as_ref(),
+            ),
+        };
         match restarted {
-            Ok((instance, store, settings)) => {
-                self.instance = instance;
-                self.store = store;
-                self.settings = settings;
+            Ok(started) => {
+                self.instance = started.instance;
+                self.store = started.store;
+                self.settings = started.settings;
+                self.handler = started.handler;
                 self.stopped = None;
             }
             Err(error) => self.stopped = Some(error),
@@ -1306,6 +1547,103 @@ impl Loaded {
         self.tab = settings.clone().unwrap_or_default();
         Some(settings)
     }
+
+    /// A batch of events was lost to this plugin: its handler trapped or ran
+    /// out of time on it, or the plugin could not be started to be given
+    /// it. The next batch starts with [`Event::Rescan`], and after
+    /// [`MAX_STRIKES`] in a row the plugin hears no more events. Returns
+    /// `message` with that added when it is so.
+    fn strike(&mut self, mut message: String) -> String {
+        self.inbox.strikes += 1;
+        self.inbox.rescan = true;
+        if self.inbox.strikes >= MAX_STRIKES || self.handler.is_none() {
+            self.inbox = Inbox {
+                off: true,
+                ..Inbox::default()
+            };
+            message.push_str("; it gets no more events until it is loaded again");
+        }
+        message
+    }
+
+    /// Whether the manifest lists this event.
+    fn listens_for(&self, event: &Event) -> bool {
+        self.permissions.events.iter().any(|n| n == event.name())
+    }
+
+    /// Up to [`MAX_BATCH`] of the waiting events this delivery may hand over.
+    /// Without `readVault` only the active note's are; and a write's events
+    /// are left out when the file still holds what this plugin's handler
+    /// last wrote there, so a handler is not called for its own change.
+    fn next_batch(&mut self, context: &RunContext) -> Vec<Event> {
+        let now = Instant::now();
+        self.inbox
+            .own
+            .retain(|_, (_, at)| now.duration_since(*at) < OWN_WRITE);
+        let mut batch = Vec::new();
+        let rescan = std::mem::take(&mut self.inbox.rescan);
+        // Whether each file this plugin wrote still holds that, read once.
+        let mut still_own: HashMap<String, bool> = HashMap::new();
+        let mut echoed = false;
+        while batch.len() + usize::from(rescan) < MAX_BATCH {
+            let Some((number, event)) = self.inbox.queue.pop_front() else {
+                break;
+            };
+            if let Some(strand) = event.strand() {
+                if (self.inbox.latest.get(&strand)).is_some_and(|(last, _)| *last == number) {
+                    self.inbox.latest.remove(&strand);
+                }
+            }
+            if !self.permissions.read_vault && event.path() != context.active.as_deref() {
+                continue;
+            }
+            if let Some(path) = event.written() {
+                if let Some((hash, _)) = self.inbox.own.get(path) {
+                    let own = *still_own.entry(path.to_string()).or_insert_with(|| {
+                        current_text(context, path).is_some_and(|t| text_hash(&t) == *hash)
+                    });
+                    if own {
+                        echoed = true;
+                        continue;
+                    }
+                }
+            }
+            // Queued only to tell whose write it was (`queue_events`).
+            if !self.listens_for(&event) {
+                continue;
+            }
+            batch.push(event);
+        }
+        // The `resolved` that closes a batch of nothing but the plugin's own
+        // writes is theirs too: a handler that writes when it hears one
+        // would otherwise be called by each of its writes.
+        if echoed && batch.iter().all(|event| *event == Event::Resolved) {
+            batch.clear();
+        }
+        if rescan {
+            batch.insert(0, Event::Rescan);
+        }
+        for (path, own) in still_own {
+            if !own {
+                self.inbox.own.remove(&path);
+            }
+        }
+        batch
+    }
+}
+
+/// A file's text as a plugin would read it now: from the editor holding it,
+/// or from disk without its byte order mark and carriage returns.
+fn current_text(context: &RunContext, path: &str) -> Option<String> {
+    if let Some(note) = context.open.iter().find(|note| note.path == path) {
+        return Some(note.text.clone());
+    }
+    let access = context.access.as_ref()?;
+    if !access.is_file(path) {
+        return None;
+    }
+    let bytes = bounded_file(&access.read_path(path), MAX_NOTE).ok()?;
+    Some(FileText::parse(&String::from_utf8(bytes).ok()?).text)
 }
 impl Runtime {
     /// Loads the enabled plugins, compiling each component afresh.
@@ -1349,6 +1687,16 @@ impl Runtime {
     #[doc(hidden)]
     pub fn epoch_hand(&self) -> Option<EpochHand> {
         self.engine.clone().map(EpochHand)
+    }
+
+    /// Makes every restart of `plugin` fail, or lets them work again. For
+    /// tests: a restart fails in earnest when the component's start-up code
+    /// misses a command's ticks, which a test cannot bring about on cue.
+    #[doc(hidden)]
+    pub fn fail_restarts(&mut self, plugin: &str, fail: bool) {
+        if let Some(p) = self.plugins.get_mut(plugin) {
+            p.restarts_fail = fail;
+        }
     }
 
     /// Starts the ticker of a runtime loaded without one.
@@ -1509,6 +1857,187 @@ impl Runtime {
             }
         }
     }
+    /// Whether any loaded plugin hears events. When none does, nothing
+    /// needs to be queued or delivered.
+    pub fn wants_events(&self) -> bool {
+        self.plugins
+            .values()
+            .any(|p| p.handler.is_some() && !p.inbox.off)
+    }
+
+    /// Queues what happened for every plugin subscribed to it. Cheap, and
+    /// calls no guest. An event that repeats the last one waiting about its
+    /// file is not queued again, so a file saved ten times between
+    /// deliveries is one `modify`; one that differs from it is, so a file
+    /// made, deleted and made again is `create`, `delete`, `create`, and
+    /// the last event a handler is given about a file is what last happened
+    /// to it. `resolved`, which names no file, is for `readVault` only.
+    pub fn queue_events(&mut self, events: impl IntoIterator<Item = Event>) {
+        let events: Vec<Event> = events.into_iter().collect();
+        for p in self.plugins.values_mut() {
+            if p.handler.is_none() || p.inbox.off {
+                continue;
+            }
+            for event in &events {
+                // An event the plugin does not list still waits with the
+                // rest when it is about a file the plugin's handler wrote:
+                // it is never handed over, but it is how the `resolved`
+                // behind it is known for the echo of that write.
+                let own = || {
+                    let written = event.written();
+                    written.is_some_and(|path| p.inbox.own.contains_key(path))
+                };
+                if !(p.listens_for(event) || own())
+                    || (event.path().is_none() && !p.permissions.read_vault)
+                {
+                    continue;
+                }
+                let strand = event.strand();
+                match (&strand, event) {
+                    (Some(strand), _) => {
+                        let last = p.inbox.latest.get(strand);
+                        if last.is_some_and(|(_, last)| last == event) {
+                            continue;
+                        }
+                    }
+                    // A file that moved is never a repeat, and nothing said
+                    // of either name after the move repeats what was said
+                    // of it before.
+                    (None, Event::Rename(moved)) => {
+                        for path in [&moved.path, &moved.old_path] {
+                            for strand in STRANDS {
+                                p.inbox.latest.remove(&(path.clone(), strand));
+                            }
+                        }
+                    }
+                    (None, _) => {}
+                }
+                if p.inbox.queue.len() >= MAX_PENDING {
+                    p.inbox.dropped += 1;
+                    p.inbox.rescan = true;
+                    continue;
+                }
+                p.inbox.queued += 1;
+                let number = p.inbox.queued;
+                if let Some(strand) = strand {
+                    p.inbox.latest.insert(strand, (number, event.clone()));
+                }
+                p.inbox.queue.push_back((number, event.clone()));
+            }
+        }
+    }
+
+    /// The plugins with events waiting, by id.
+    pub fn pending_events(&self) -> Vec<String> {
+        self.plugins
+            .iter()
+            .filter(|(_, p)| !p.inbox.queue.is_empty() || p.inbox.dropped > 0 || p.inbox.rescan)
+            .map(|(id, _)| id.clone())
+            .collect()
+    }
+
+    /// Calls one plugin's handler with the oldest of its waiting events, at
+    /// most [`MAX_BATCH`] of them, under a command's time limit and with a
+    /// command's host calls; the rest wait for the next call. What the
+    /// handler changed is made only once it returns `Ok`. `None` when the
+    /// plugin had nothing it may hear.
+    ///
+    /// A handler that traps or runs past its limit loses that batch -- it
+    /// is not tried again -- and the plugin is started anew, as after a
+    /// command, with [`Event::Rescan`] the first thing its handler is told
+    /// next; after [`MAX_STRIKES`] such deliveries in a row the plugin
+    /// hears no more events.
+    pub fn deliver_events(&mut self, plugin: &str, context: RunContext) -> Option<Delivery> {
+        let p = self.plugins.get_mut(plugin)?;
+        p.handler?;
+        let batch = p.next_batch(&context);
+        let dropped = std::mem::take(&mut p.inbox.dropped);
+        let overflow = (dropped > 0)
+            .then(|| format!("{dropped} events were dropped: {MAX_PENDING} were already waiting"));
+        let delivery = |events, result| {
+            Some(Delivery {
+                plugin: plugin.to_string(),
+                events,
+                result,
+            })
+        };
+        if batch.is_empty() {
+            return delivery(0, Err(overflow?));
+        }
+        let events = batch.len();
+        // A plugin left stopped by its last trap is started here, as at any
+        // other call, and the handler is the new instance's. One that still
+        // cannot be started has lost the batch like one that trapped on it:
+        // a round that only waited would be called for again without end.
+        let handler = match p.started() {
+            Ok(()) => p.handler,
+            Err(error) => return delivery(events, Err(p.strike(error))),
+        };
+        let handler = handler?;
+        let RunContext {
+            active,
+            open,
+            access,
+        } = context;
+        let open = open
+            .into_iter()
+            .filter(|note| note.text.len() <= MAX_NOTE)
+            .collect();
+        arm(&mut p.store, RUN_EPOCHS);
+        let host = p.store.data_mut();
+        host.clear();
+        host.call = Some(Call {
+            active,
+            open,
+            access,
+            ..Call::default()
+        });
+        let result = handler.call(&mut p.store, (batch,));
+        let host = p.store.data_mut();
+        let call = host.call.take();
+        let data_path = host.data_path.clone();
+        let mut outcome = Outcome {
+            notices: std::mem::take(&mut host.notices),
+            ..Outcome::default()
+        };
+        host.clear();
+        match result {
+            Ok((Ok(()),)) => p.inbox.strikes = 0,
+            Ok((Err(error),)) => {
+                p.inbox.strikes = 0;
+                return delivery(events, Err(error));
+            }
+            Err(error) => {
+                p.restart();
+                let message = match error.downcast_ref::<wasmtime::Trap>() {
+                    Some(wasmtime::Trap::Interrupt) => {
+                        "the event handler ran past its time limit".to_string()
+                    }
+                    _ => failure(&error),
+                };
+                return delivery(events, Err(p.strike(message)));
+            }
+        }
+        if let Some(call) = call {
+            let wrote: Vec<(String, [u8; 32])> = call
+                .changes
+                .iter()
+                .map(|change| (change.path.clone(), text_hash(&change.text)))
+                .collect();
+            commit(call, &data_path, &mut outcome);
+            // Remember what was really changed, to know its echo.
+            let now = Instant::now();
+            for (path, hash) in wrote {
+                if outcome.written.contains(&path) || outcome.edits.iter().any(|(p, _)| *p == path)
+                {
+                    p.inbox.own.insert(path, (hash, now));
+                }
+            }
+        }
+        outcome.errors.extend(overflow);
+        delivery(events, Ok(outcome))
+    }
+
     /// Runs a command. What it changed is made only once it returns `Ok`:
     /// an error, a trap or the time limit discards every change it asked for.
     pub fn run(&mut self, id: &str, context: RunContext) -> Result<Outcome, String> {
@@ -1681,6 +2210,7 @@ mod tests {
             read_vault: vault,
             write_vault: vault,
             plugin_data: false,
+            events: Vec::new(),
         }
     }
 
@@ -1703,6 +2233,51 @@ mod tests {
             "example-plugin:count-words"
         );
         assert!(!Runtime::default().contains_command("example-plugin:count-words"));
+    }
+    /// The toggle's words for a plugin with events and a settings tab. The
+    /// tab asks for nothing: what it keeps is `pluginData`'s, and a plugin
+    /// without that grant has a tab that keeps nothing.
+    #[test]
+    fn the_grants_of_a_plugin_with_events_and_a_tab() {
+        let both = Permissions {
+            plugin_data: true,
+            events: vec!["create".into(), "resolved".into()],
+            ..permissions(false, false, true)
+        };
+        assert_eq!(
+            both.grants(),
+            [
+                "read the vault",
+                "edit the vault",
+                "keep its settings",
+                "run when files change"
+            ]
+        );
+        let active = Permissions {
+            events: vec!["modify".into()],
+            ..permissions(true, false, false)
+        };
+        assert_eq!(
+            active.grants(),
+            ["read the active note", "run when the active note changes"]
+        );
+        let manifest: Manifest = serde_json::from_str(
+            r#"{"id":"p","name":"P","scoria":{"apiVersion":1,"pluginData":true,"readVault":true,"events":["delete"]}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            manifest.scoria.grants(),
+            [
+                "read the vault",
+                "keep its settings",
+                "run when files change"
+            ]
+        );
+        // A tab is not a key of the manifest: the export says it.
+        assert!(serde_json::from_str::<Manifest>(
+            r#"{"id":"p","name":"P","scoria":{"apiVersion":1,"settings":true}}"#
+        )
+        .is_err());
     }
     #[test]
     fn epoch_ticker_can_start_and_stop() {

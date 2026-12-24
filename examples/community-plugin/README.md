@@ -19,6 +19,9 @@ What it does:
   plugin's row) holds the commands' options in the same `data.json`: what is counted (words
   or characters), whether *Count words* adds a reading time and at what speed, the line
   *Append a line* appends, and a button that forgets the last vault total.
+- It keeps a count of the vault's notes in `data.json` beside the word total, and posts a
+  notice when the number moves: its manifest lists the events `create`, `delete`, `rename`
+  and `resolved`, and its `events.handle` counts again when one arrives.
 
 ## Build it
 
@@ -41,12 +44,45 @@ palette under "Example Plugin".
 
 Copy this directory, choose an id of ASCII letters, digits, `-` and `_` that matches the
 plugin's folder, and implement the world's exports. The world is named in `src/lib.rs`
-(`wit_bindgen::generate!`): `plugin` is commands and code blocks, and `plugin-settings`, which
-this example uses, is `plugin` and a settings tab. A plugin without a tab names `plugin` and
-leaves the `settings` interface out; a component built for `plugin` before there were tabs
-loads unchanged. Ask in the manifest's `scoria` object only
-for the access the plugin needs: `readActiveNote`, `writeActiveNote`, `readVault`,
+(`wit_bindgen::generate!`): `plugin` is commands and code blocks, `plugin-settings` is
+`plugin` and a settings tab, `plugin-events` is `plugin` and an event handler, and
+`plugin-events-settings`, which this example uses, has both. A plugin names the smallest
+world that holds what it does and leaves the other interfaces out; a component built for
+`plugin` before there were tabs or events loads unchanged. Ask in the manifest's `scoria`
+object only for the access the plugin needs: `readActiveNote`, `writeActiveNote`, `readVault`,
 `writeVault`, `pluginData`. A key the host does not know stops the plugin loading.
+
+## Events
+
+A plugin that wants to hear of changes is a guest of the world `plugin-events` (or
+`plugin-events-settings`) rather than `plugin` (the `world:` in `wit_bindgen::generate!`),
+implements `events::Guest::handle`, and lists the events it wants in the manifest: `"events": ["create", "modify", "delete", "rename",
+"changed", "deleted", "resolve", "resolved"]`, Obsidian's names for `vault.on` and
+`metadataCache.on`. A plugin with no list is a guest of `plugin` and is never called for one.
+
+- They need `readVault`. With `readActiveNote` alone the handler hears only of the note that
+  is active when the events are delivered.
+- `handle` gets a batch: what happened since the last call, oldest first, at most 1,024 at a
+  time. An event that only repeats the last one waiting about the same file is left out, so
+  ten saves are one `modify`, and the last event about a file is what last happened to it.
+  Treat an event as "look again", and read what is true now from `vault` and `metadata`, which
+  already hold every change named.
+- `rescan` is the one event that is not Obsidian's and not in the manifest: the host could not
+  give you everything (more than 65,536 events waited, or your last call trapped or ran out of
+  time). It is first in its batch. If you keep anything from events, make it again from the
+  vault; this plugin counts the vault's notes on every call, so it has nothing to make again.
+  `rename` is a file Scoria moved; one moved by another program is a `delete` and a `create`.
+- `resolved` also arrives once when the plugin loads: the place to catch up with what changed
+  while Scoria was closed.
+- The handler may do what a command may, and its changes are made when it returns. It runs
+  beside the window, not in it, so an edit to an open note is dropped (and reported) if the
+  note was typed into while the handler ran.
+- The handler is not told of its own writes: a `modify` for a file that still holds what the
+  handler last left there is kept from it, and so is the `resolved` after it. A command's
+  write is told like anybody's.
+- A batch has a command's time limit. A handler that traps or runs past it loses the batch
+  and the plugin is started again, with `rescan` first in its next batch; three in a row and
+  it hears no more until it is reloaded.
 
 Scoria keeps its enabled ids in the configuration folder's `scoria-community-plugins.json`. It
 does not run Obsidian's JS plugins or take Obsidian's enabled list as leave to run a component.
@@ -85,11 +121,19 @@ slider's limits make at most 10,000 steps, and its track offers up to 60 of them
 Without `pluginData` in the manifest a plugin may still show a tab, and Scoria says on it that
 nothing is kept: the plugin can hold a value in memory until it is next started, and no longer.
 
+`data.json` is one file for the commands, the tab and the event handler. Scoria runs one of a
+plugin's calls at a time and each reads the file as it is then, so load it in the call that
+saves it, write back everything it held (this plugin's `Options` carries the handler's note
+count for that reason), and keep no copy in memory between calls. Saving it is not an event:
+the file is in the configuration folder, which is not among the vault's files, so the handler
+is not called for a setting's change.
+
 Command ids follow Obsidian's `<plugin-id>:<command-id>` (`example-plugin:count-words`).
 Built-in command ids and namespaces are reserved, and so are the fence languages `mermaid`,
 `query` and `base`; a plugin claiming one is not loaded. There is no network, WASI or
-background work. A component has memory, size and time limits: a ticker advances the
-engine's epoch every 5 ms, a check has two ticks and a command, a code block, a tab's
-`display` or a setting's `change` twenty. A call
+timer; the only work a plugin does unasked is its event handler's. A component has memory,
+size and time limits: a ticker advances the engine's epoch every 5 ms, a check has two ticks
+and a command, a code block, a batch of events, a tab's `display` or a setting's `change`
+twenty. A call
 that runs past its limit, or traps, is reported and the plugin is started again, so whatever it
 held in memory is gone. A command that fails changes nothing.

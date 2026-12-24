@@ -1,14 +1,28 @@
 //! The guest of `tests/host.rs`: commands that behave, one for each thing a
-//! plugin should not do, and the vault calls each capability gates. With the
-//! `settings` feature (the default) it is a guest of the `plugin-settings`
-//! world and has a settings tab; without it, of `plugin` alone.
+//! plugin should not do, and the vault calls each capability gates. Two
+//! features, both on by default, add the two optional exports: `events` the
+//! event handler of the `plugin-events` world, `settings` the settings tab of
+//! `plugin-settings`. With both the guest is one of `plugin-events-settings`
+//! (`guest.wasm`), with one of that one's world (`guest-events.wasm`,
+//! `guest-settings.wasm`), and with neither of `plugin` alone
+//! (`guest-plain.wasm`).
 
-#[cfg(feature = "settings")]
+#[cfg(all(feature = "events", feature = "settings"))]
+wit_bindgen::generate!({
+    world: "plugin-events-settings",
+    path: "../../wit",
+});
+#[cfg(all(feature = "events", not(feature = "settings")))]
+wit_bindgen::generate!({
+    world: "plugin-events",
+    path: "../../wit",
+});
+#[cfg(all(feature = "settings", not(feature = "events")))]
 wit_bindgen::generate!({
     world: "plugin-settings",
     path: "../../wit",
 });
-#[cfg(not(feature = "settings"))]
+#[cfg(not(any(feature = "events", feature = "settings")))]
 wit_bindgen::generate!({
     world: "plugin",
     path: "../../wit",
@@ -269,6 +283,8 @@ mod settings {
         /// The slider's value in tenths. A float is neither parsed nor written
         /// here: that code alone would double the component.
         size: i64,
+        /// The event handler's count, which shares the file: kept as found.
+        events: Option<String>,
     }
 
     /// `7.5` as 75, `7` as 70.
@@ -299,11 +315,16 @@ mod settings {
                 notes: text("notes", ""),
                 mode: text("mode", "words"),
                 size: raw(json, "size").and_then(tenths).unwrap_or(30),
+                events: raw(json, "events").map(str::to_string),
             }
         }
         fn json(&self) -> String {
+            let events = match &self.events {
+                Some(count) => format!("\"events\":{count}, "),
+                None => String::new(),
+            };
             format!(
-                "{{\"loud\": {}, \"label\": {}, \"notes\": {}, \"mode\": {}, \"size\": {}}}",
+                "{{{events}\"loud\": {}, \"label\": {}, \"notes\": {}, \"mode\": {}, \"size\": {}}}",
                 self.loud,
                 quoted(&self.label),
                 quoted(&self.notes),
@@ -445,6 +466,100 @@ mod settings {
                 (other, _) => return Err(format!("unknown setting {other}")),
             }
             store(options.json())
+        }
+    }
+}
+
+/// What a test asks of the handler it asks by the file an event names:
+/// `Spin.md` never returns, `Crash.md` traps, `Fail.md` is an error, a
+/// `modify` of `Loop.md` appends a line to it, a `changed` of `Meta.md`
+/// reads its record, and a `resolved` appends a line to `Stamp.md` if the
+/// vault has one. Every batch is told in one notice and, where the plugin
+/// may keep data, counted in `data.json`.
+#[cfg(feature = "events")]
+mod events {
+    use super::exports::scoria::plugin::events::{Event, Guest};
+    use super::scoria::plugin::{data, metadata, vault, workspace};
+    use super::{append, spin, TestGuest};
+
+    fn told(event: &Event) -> String {
+        match event {
+            Event::Create(p) => format!("create {p}"),
+            Event::Modify(p) => format!("modify {p}"),
+            Event::Delete(p) => format!("delete {p}"),
+            Event::Rename(r) => format!("rename {} -> {}", r.old_path, r.path),
+            Event::Changed(p) => format!("changed {p}"),
+            Event::Deleted(p) => format!("deleted {p}"),
+            Event::Resolve(p) => format!("resolve {p}"),
+            Event::Resolved => "resolved".to_string(),
+            Event::Rescan => "rescan".to_string(),
+        }
+    }
+
+    const KEY: &str = "\"events\":";
+
+    /// The count `data.json` holds, and the bytes its digits are at.
+    fn count(json: &str) -> Option<(usize, std::ops::Range<usize>)> {
+        let start = json.find(KEY)? + KEY.len();
+        let digits = json[start..].bytes().take_while(u8::is_ascii_digit).count();
+        let n = json[start..start + digits].parse().ok()?;
+        Some((n, start..start + digits))
+    }
+
+    fn seen(json: &str) -> usize {
+        count(json).map_or(0, |(n, _)| n)
+    }
+
+    /// `json` with the count set to `seen`, everything else as it was.
+    fn counted(json: &str, seen: usize) -> String {
+        if let Some((_, at)) = count(json) {
+            return format!("{}{seen}{}", &json[..at.start], &json[at.end..]);
+        }
+        match json.trim().strip_prefix('{').map(str::trim_start) {
+            Some(rest) if rest != "}" => format!("{{{KEY}{seen}, {rest}"),
+            _ => format!("{{{KEY}{seen}}}"),
+        }
+    }
+
+    impl Guest for TestGuest {
+        fn handle(batch: Vec<Event>) -> Result<(), String> {
+            if batch.len() <= 8 {
+                let all: Vec<String> = batch.iter().map(told).collect();
+                workspace::notice(&format!("events: {}", all.join(", ")));
+            } else {
+                workspace::notice(&format!(
+                    "events: {} from {} to {}",
+                    batch.len(),
+                    told(&batch[0]),
+                    told(&batch[batch.len() - 1])
+                ));
+            }
+            for event in &batch {
+                match event {
+                    Event::Modify(p) if p == "Spin.md" => spin(),
+                    Event::Modify(p) if p == "Crash.md" => unreachable!("the handler's trap"),
+                    Event::Modify(p) if p == "Fail.md" => {
+                        append("Other.md")?;
+                        return Err("the handler failed".into());
+                    }
+                    Event::Modify(p) if p == "Loop.md" => append(p)?,
+                    Event::Changed(p) if p == "Meta.md" => {
+                        let meta = metadata::file(p)?.ok_or("Meta.md has no metadata")?;
+                        workspace::notice(&format!("Meta.md: {} headings", meta.headings.len()));
+                    }
+                    Event::Resolved if vault::read("Stamp.md").is_ok() => append("Stamp.md")?,
+                    _ => {}
+                }
+            }
+            // `"events":N` in `data.json`, where the manifest grants
+            // `pluginData`: alone there, or first among the settings the
+            // tab keeps in the same object.
+            if let Ok(json) = data::load() {
+                let json = json.unwrap_or_default();
+                let seen = seen(&json) + batch.len();
+                data::save(&counted(&json, seen))?;
+            }
+            Ok(())
         }
     }
 }

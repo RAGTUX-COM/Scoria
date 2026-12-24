@@ -1,4 +1,5 @@
-# The guest the host's tests load, built into ../guest.wasm by ./build.sh
+# The guest the host's tests load, built into ../guest.wasm and its three
+# variants by ./build.sh
 # (`just plugin-guest`). Outside the workspace: it compiles for wasm32 only.
 [workspace]
 
@@ -12,8 +13,11 @@ publish = false
 crate-type = ["cdylib"]
 
 [features]
-default = ["settings"]
-# The `plugin-settings` world: off, the guest is one of `plugin` alone.
+default = ["events", "settings"]
+# The `plugin-events` world's handler and the `plugin-settings` world's tab:
+# with both the guest is one of `plugin-events-settings`, with neither of
+# `plugin` alone.
+events = []
 settings = []
 
 [dependencies]

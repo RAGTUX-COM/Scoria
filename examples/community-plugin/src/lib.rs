@@ -1,4 +1,5 @@
-//! The sample plugin: three commands, a `chart` fence and a settings tab.
+//! The sample plugin: three commands, a `chart` fence, a settings tab and an
+//! event handler.
 //!
 //! - *Count words* reads the active note and posts a notice.
 //! - *Append a line* changes the active note through its editor.
@@ -6,12 +7,20 @@
 //!   the plugin's `data.json` to say how it moved.
 //! - A ` ```chart ` fence of `label: value` lines is drawn as a table of bars.
 //! - The settings tab holds the commands' options, kept in `data.json` too.
+//! - When files come, go or move, it counts the vault's notes again, keeps
+//!   the number in `data.json` beside the options and says how it moved.
+//!
+//! It is a guest of the world `plugin-events-settings`, which has both
+//! optional exports. A plugin with a tab and no handler names
+//! `plugin-settings`, one with a handler and no tab `plugin-events`, and one
+//! with neither `plugin`.
 
 wit_bindgen::generate!({
-    world: "plugin-settings",
+    world: "plugin-events-settings",
     path: "../../crates/scoria-plugin/wit",
 });
 
+use exports::scoria::plugin::events::{self, Event};
 use exports::scoria::plugin::settings::{
     ButtonComponent, Control, DropdownComponent, DropdownOption, Guest as SettingsGuest, Setting,
     SliderComponent, TextComponent, Value,
@@ -39,7 +48,10 @@ fn words(text: &str) -> usize {
 
 const DEFAULT_LINE: &str = "Appended by the example plugin.";
 
-/// What the plugin keeps: the settings tab's values and the last vault total.
+/// What the plugin keeps: the settings tab's values, the last vault total and
+/// the number of notes its event handler last counted. The tab, the commands
+/// and the handler all read the whole object and write the whole object, so
+/// none of them loses what another keeps there.
 struct Options {
     /// Count characters rather than words.
     characters: bool,
@@ -47,6 +59,8 @@ struct Options {
     words_per_minute: usize,
     appended_line: String,
     last_total: Option<usize>,
+    /// The vault's notes as the event handler last counted them.
+    notes: Option<usize>,
 }
 
 /// The token after `"key":` in the object: a string with its quotes, or a
@@ -109,6 +123,7 @@ impl Options {
                 .and_then(unquoted)
                 .unwrap_or_else(|| DEFAULT_LINE.into()),
             last_total: number("lastTotal"),
+            notes: number("notes"),
         })
     }
 
@@ -122,6 +137,9 @@ impl Options {
         );
         if let Some(total) = self.last_total {
             json.push_str(&format!(",\n  \"lastTotal\": {total}"));
+        }
+        if let Some(notes) = self.notes {
+            json.push_str(&format!(",\n  \"notes\": {notes}"));
         }
         json.push_str("\n}");
         data::save(&json)
@@ -301,6 +319,7 @@ impl SettingsGuest for Example {
             words_per_minute: 200,
             appended_line: DEFAULT_LINE.into(),
             last_total: None,
+            notes: None,
         });
         let units = ["words", "characters"].map(|unit| DropdownOption {
             value: unit.into(),
@@ -395,6 +414,38 @@ impl SettingsGuest for Example {
             (other, _) => return Err(format!("unknown setting {other}")),
         }
         options.save()
+    }
+}
+
+/// The manifest lists `create`, `delete`, `rename` and `resolved`: the events
+/// after which the vault may hold another number of notes. An event says that
+/// something happened, at least once; what is true now is in the vault, so
+/// the handler counts rather than adding and subtracting. `resolved` arrives
+/// once when the plugin loads, which is when changes made while Scoria was
+/// closed are caught up with.
+impl events::Guest for Example {
+    fn handle(batch: Vec<Event>) -> Result<(), String> {
+        let notes = vault::files()?
+            .iter()
+            .filter(|file| file.path.ends_with(".md"))
+            .count();
+        let mut options = Options::load()?;
+        let before = options.notes.replace(notes);
+        if before == Some(notes) {
+            return Ok(());
+        }
+        options.save()?;
+        // Say so when a file came or went while the plugin watched, not when
+        // it only caught up.
+        // (`rescan` is the host saying events were lost; the count above is
+        // made from the vault each time, so there is nothing to make again.)
+        let watched = batch
+            .iter()
+            .any(|e| !matches!(e, Event::Resolved | Event::Rescan));
+        if let (Some(before), true) = (before, watched) {
+            workspace::notice(&format!("{notes} notes in the vault (was {before})"));
+        }
+        Ok(())
     }
 }
 

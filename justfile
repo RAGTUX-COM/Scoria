@@ -101,7 +101,7 @@ marks:
     nix-shell -p inkscape --run tools/marks/cut.py
     nix-shell -p 'python3.withPackages (ps: [ ps.shapely ])' --run tools/marks/small.py
 
-# Rebuild crates/scoria-plugin/tests/guest.wasm, the component the plugin host's tests load
+# Rebuild the components the plugin host's tests load from crates/scoria-plugin/tests/guest: guest.wasm, guest-events.wasm, guest-settings.wasm and guest-plain.wasm (never guest-0.8.wasm)
 plugin-guest:
     nix-shell -p lld wasm-tools --run 'bash crates/scoria-plugin/tests/guest/build.sh'
 

@@ -1,5 +1,8 @@
 //! The host against a real component: `guest.wasm`, built from `guest/` by
-//! `just plugin-guest`, in a vault made for each test. `guest-0.8.wasm` is
+//! `just plugin-guest`, in a vault made for each test. It has both optional
+//! exports, the event handler and the settings tab; `guest-events.wasm`,
+//! `guest-settings.wasm` and `guest-plain.wasm` are the same guest built with
+//! one of them and with neither. `guest-0.8.wasm` is
 //! the same guest as releases 0.8.1 and 0.8.2 had it, byte for byte, and is
 //! never rebuilt: a component built for the world as it was then.
 //!
@@ -1041,4 +1044,854 @@ fn a_tab_may_list_no_rows_and_one_that_spins_says_so() {
     assert!(started.elapsed() < Duration::from_secs(5));
     // The plugin's commands are still there.
     assert!(runtime.can_run(&id("append-line"), None));
+}
+
+// ---- Events ---------------------------------------------------------------
+
+use scoria_plugin::{Delivery, Event, Renamed};
+
+/// The guest built without its event handler and its settings tab: a
+/// component of `plugin` alone.
+const PLAIN: &[u8] = include_bytes!("guest-plain.wasm");
+
+const EVERY_EVENT: &str =
+    r#"["create","modify","delete","rename","changed","deleted","resolve","resolved"]"#;
+
+/// A manifest's `scoria` object with `grants` and every event listed.
+fn listening(grants: &str) -> String {
+    format!(r#"{{"apiVersion":1,{grants},"events":{EVERY_EVENT}}}"#)
+}
+
+fn modify(path: &str) -> Event {
+    Event::Modify(path.to_string())
+}
+
+/// The vault at `dir` with nothing open: what a delivery runs against.
+fn vault_only(dir: &tempfile::TempDir) -> RunContext {
+    RunContext {
+        active: None,
+        open: Vec::new(),
+        access: Some(Arc::new(Vault::open(dir.path()).expect("the vault")) as Arc<dyn Access>),
+    }
+}
+
+/// One delivery to the test guest that its handler answered `Ok`.
+fn delivered(runtime: &mut Runtime, context: RunContext) -> (usize, Outcome) {
+    let Delivery {
+        plugin,
+        events,
+        result,
+    } = runtime.deliver_events(ID, context).expect("a delivery");
+    assert_eq!(plugin, ID);
+    (events, result.expect("the handler returns"))
+}
+
+/// One delivery that the handler did not answer `Ok`: what went wrong.
+fn undelivered(runtime: &mut Runtime, context: RunContext) -> String {
+    let delivery = runtime.deliver_events(ID, context).expect("a delivery");
+    delivery.result.expect_err("the handler fails")
+}
+
+#[test]
+fn a_handler_is_given_what_happened_in_order_and_may_call_the_host() {
+    let (dir, mut runtime) = loaded(&listening(r#""readVault":true"#));
+    std::fs::write(dir.path().join("Meta.md"), "# One\n\n## Two\n").expect("Meta.md");
+    assert!(runtime.wants_events());
+    assert!(runtime.pending_events().is_empty());
+    runtime.queue_events([
+        Event::Delete("Gone.md".into()),
+        Event::Rename(Renamed {
+            path: "New.md".into(),
+            old_path: "Old.md".into(),
+        }),
+        Event::Create("Meta.md".into()),
+        Event::Deleted("Gone.md".into()),
+        Event::Changed("Meta.md".into()),
+        Event::Resolve("Meta.md".into()),
+        Event::Resolved,
+    ]);
+    assert_eq!(runtime.pending_events(), [ID]);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 7);
+    assert_eq!(
+        outcome.notices,
+        [
+            "events: delete Gone.md, rename Old.md -> New.md, create Meta.md, deleted Gone.md, \
+             changed Meta.md, resolve Meta.md, resolved",
+            "Meta.md: 2 headings",
+        ]
+    );
+    assert!(runtime.pending_events().is_empty());
+    assert!(runtime.deliver_events(ID, vault_only(&dir)).is_none());
+}
+
+#[test]
+fn a_plugin_hears_only_the_events_its_manifest_lists() {
+    let (dir, mut runtime) = loaded(r#"{"apiVersion":1,"readVault":true,"events":["modify"]}"#);
+    runtime.queue_events([
+        Event::Create("A.md".into()),
+        modify("A.md"),
+        Event::Changed("A.md".into()),
+        Event::Resolved,
+    ]);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 1);
+    assert_eq!(outcome.notices, ["events: modify A.md"]);
+    // No events listed: nothing is queued, and the handler is never called.
+    let (dir, mut runtime) = loaded(VAULT);
+    assert!(!runtime.wants_events());
+    runtime.queue_events([modify("A.md")]);
+    assert!(runtime.pending_events().is_empty());
+    assert!(runtime.deliver_events(ID, vault_only(&dir)).is_none());
+}
+
+#[test]
+fn a_component_without_the_handler_loads_unless_it_lists_events() {
+    let plain = |scoria: &str| {
+        let (dir, vault) = vault_with(ID, &manifest(ID, scoria));
+        std::fs::write(
+            dir.path().join(".obsidian/plugins/test-guest/scoria.wasm"),
+            PLAIN,
+        )
+        .expect("the component");
+        load(&vault, &[ID.to_string()], |_| false)
+    };
+    let (mut runtime, errors) = plain(ALL);
+    assert_eq!(errors, Vec::<String>::new());
+    assert!(!runtime.wants_events());
+    assert!(runtime.run(&id("count-words"), note("one", false)).is_ok());
+    let (runtime, errors) = plain(&listening(r#""readVault":true"#));
+    assert_eq!(runtime.commands().count(), 0);
+    assert!(errors[0].contains("does not export"), "{errors:?}");
+}
+
+#[test]
+fn a_manifest_lists_known_events_once_and_with_a_read_grant() {
+    let refused = |scoria: &str| {
+        let (_dir, vault) = vault_with(ID, &manifest(ID, scoria));
+        let (runtime, errors) = load(&vault, &[ID.to_string()], |_| false);
+        assert_eq!(runtime.commands().count(), 0, "{scoria}");
+        errors.join("; ")
+    };
+    assert!(
+        refused(r#"{"apiVersion":1,"readVault":true,"events":["file-open"]}"#)
+            .contains("unknown or repeated event")
+    );
+    assert!(
+        refused(r#"{"apiVersion":1,"readVault":true,"events":["modify","modify"]}"#)
+            .contains("unknown or repeated event")
+    );
+    assert!(
+        refused(r#"{"apiVersion":1,"writeVault":true,"events":["modify"]}"#)
+            .contains("events need readVault or readActiveNote")
+    );
+}
+
+#[test]
+fn the_active_note_grant_hears_of_the_active_note_alone() {
+    let (dir, mut runtime) = loaded(&listening(r#""readActiveNote":true"#));
+    let queue = |runtime: &mut Runtime| {
+        runtime.queue_events([
+            modify("Other.md"),
+            modify("Note.md"),
+            Event::Changed("Note.md".into()),
+            Event::Create("New.md".into()),
+            Event::Resolved,
+        ]);
+    };
+    queue(&mut runtime);
+    let (events, outcome) = delivered(&mut runtime, in_vault(&dir, "one", true));
+    assert_eq!(events, 2);
+    assert_eq!(outcome.notices, ["events: modify Note.md, changed Note.md"]);
+    // With no note active there is nothing it may hear, and nothing waits.
+    queue(&mut runtime);
+    assert!(runtime.deliver_events(ID, vault_only(&dir)).is_none());
+    assert!(runtime.pending_events().is_empty());
+}
+
+#[test]
+fn events_that_repeat_are_one_and_a_flood_arrives_in_batches() {
+    let (dir, mut runtime) = loaded(&listening(r#""readVault":true"#));
+    for _ in 0..10 {
+        runtime.queue_events([modify("A.md"), Event::Changed("A.md".into())]);
+    }
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 2);
+    assert_eq!(outcome.notices, ["events: modify A.md, changed A.md"]);
+    // 3000 files arriving at once: three calls, each within a command's
+    // limit. No tick comes here to stop one that was not, so each call's
+    // cost is measured against the limit, as the large note's is.
+    runtime.queue_events((0..3000).map(|n| Event::Create(format!("N{n:04}.md"))));
+    let within_the_limit = |runtime: &mut Runtime| {
+        let (before, started) = (on_processor(), Instant::now());
+        let delivery = delivered(runtime, vault_only(&dir));
+        let spent = match (before, on_processor()) {
+            (Some(before), Some(after)) => after.saturating_sub(before),
+            _ => started.elapsed(),
+        };
+        assert!(spent < Duration::from_millis(95), "{spent:?}");
+        delivery
+    };
+    let (events, outcome) = within_the_limit(&mut runtime);
+    assert_eq!(events, 1024);
+    assert_eq!(
+        outcome.notices,
+        ["events: 1024 from create N0000.md to create N1023.md"]
+    );
+    assert_eq!(runtime.pending_events(), [ID]);
+    assert_eq!(within_the_limit(&mut runtime).0, 1024);
+    let (events, outcome) = within_the_limit(&mut runtime);
+    assert_eq!(events, 952);
+    assert_eq!(
+        outcome.notices,
+        ["events: 952 from create N2048.md to create N2999.md"]
+    );
+    assert!(runtime.pending_events().is_empty());
+}
+
+/// What a handler is told last about a file is what happened to it last. An
+/// event is left out only when it repeats the one waiting before it in the
+/// same history of the same file -- the file, its record, its links -- so a
+/// note made, deleted and made again while its events wait is not left as
+/// `create`, `delete`, which is a note that is gone.
+#[test]
+fn the_last_event_waiting_about_a_file_is_what_last_happened_to_it() {
+    let create = |p: &str| Event::Create(p.to_string());
+    let delete = |p: &str| Event::Delete(p.to_string());
+    let changed = |p: &str| Event::Changed(p.to_string());
+    let deleted = |p: &str| Event::Deleted(p.to_string());
+    let moved = |from: &str, to: &str| {
+        Event::Rename(Renamed {
+            path: to.to_string(),
+            old_path: from.to_string(),
+        })
+    };
+    let (dir, mut runtime) = loaded(&listening(r#""readVault":true"#));
+    let told = |runtime: &mut Runtime| delivered(runtime, vault_only(&dir)).1.notices;
+    runtime.queue_events([create("X.md"), changed("X.md")]);
+    runtime.queue_events([delete("X.md"), deleted("X.md")]);
+    runtime.queue_events([create("X.md"), changed("X.md")]);
+    // Repeats of the last one are still one.
+    runtime.queue_events([create("X.md"), changed("X.md"), changed("X.md")]);
+    assert_eq!(
+        told(&mut runtime),
+        ["events: create X.md, changed X.md, delete X.md, deleted X.md, create X.md, changed X.md"]
+    );
+    // One history does not hide another: the record is indexed again
+    // between two writes, and both writes are one `modify`.
+    runtime.queue_events([modify("X.md"), changed("X.md"), modify("X.md")]);
+    assert_eq!(told(&mut runtime), ["events: modify X.md, changed X.md"]);
+    // A file moved there and back and there again is three moves, and what
+    // is said of a name after a move is not a repeat of what was said of
+    // it before.
+    runtime.queue_events([
+        create("B.md"),
+        moved("B.md", "C.md"),
+        create("B.md"),
+        moved("C.md", "B2.md"),
+        moved("B2.md", "C.md"),
+        moved("C.md", "B2.md"),
+    ]);
+    assert_eq!(
+        told(&mut runtime),
+        [
+            "events: create B.md, rename B.md -> C.md, create B.md, rename C.md -> B2.md, \
+          rename B2.md -> C.md, rename C.md -> B2.md"
+        ]
+    );
+    // An event delivered is no longer waiting, so the next one is told.
+    runtime.queue_events([create("X.md")]);
+    assert_eq!(told(&mut runtime), ["events: create X.md"]);
+    // The flood is still bounded: a file flapping for ever is two events a
+    // turn and stops at the limit like anything else.
+    for _ in 0..40_000 {
+        runtime.queue_events([create("F.md"), delete("F.md")]);
+    }
+    let mut calls = 0;
+    let mut errors = Vec::new();
+    while !runtime.pending_events().is_empty() {
+        let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+        assert!(events <= 1024);
+        errors.extend(outcome.errors);
+        calls += 1;
+    }
+    // The 65,536 that waited, and before them the word that some were lost.
+    assert_eq!(calls, 65);
+    assert_eq!(
+        errors,
+        ["7232 events were dropped: 65536 were already waiting"]
+    );
+}
+
+#[test]
+fn more_events_than_may_wait_are_dropped_and_said_so() {
+    let (dir, mut runtime) = loaded(&listening(r#""readVault":true"#));
+    runtime.queue_events((0..70_000).map(|n| Event::Create(format!("N{n}.md"))));
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 1024);
+    assert_eq!(
+        outcome.errors,
+        ["4464 events were dropped: 65536 were already waiting"]
+    );
+    // The handler is told too, before anything else: what it keeps from
+    // events is short of some.
+    assert_eq!(
+        outcome.notices,
+        ["events: 1024 from rescan to create N1022.md"]
+    );
+    // Said once, to both.
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert!(outcome.errors.is_empty());
+    assert_eq!(
+        outcome.notices,
+        ["events: 1024 from create N1023.md to create N2046.md"]
+    );
+}
+
+/// `rescan` is the host's, not the vault's: a handler is given it whatever
+/// its manifest lists and whichever grant it reads by, alone if nothing else
+/// waits, and a manifest cannot ask for it.
+#[test]
+fn a_handler_is_told_to_look_again_after_events_were_lost() {
+    let scoria = r#"{"apiVersion":1,"readActiveNote":true,"events":["modify"]}"#;
+    let (dir, mut runtime) = loaded(scoria);
+    let active = |dir: &tempfile::TempDir| RunContext {
+        active: Some("Crash.md".to_string()),
+        ..vault_only(dir)
+    };
+    runtime.queue_events([modify("Crash.md")]);
+    let error = undelivered(&mut runtime, active(&dir));
+    assert!(error.contains("the plugin stopped"), "{error}");
+    assert_eq!(runtime.pending_events(), [ID]);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 1);
+    assert_eq!(outcome.notices, ["events: rescan"]);
+    assert!(runtime.pending_events().is_empty());
+    // A handler that fails with an error of its own lost nothing: it was
+    // given the batch and answered.
+    runtime.queue_events([modify("Fail.md")]);
+    let failing = RunContext {
+        active: Some("Fail.md".to_string()),
+        ..vault_only(&dir)
+    };
+    undelivered(&mut runtime, failing);
+    assert!(runtime.pending_events().is_empty());
+    let (_dir, vault) = vault_with(
+        ID,
+        &manifest(
+            ID,
+            r#"{"apiVersion":1,"readVault":true,"events":["rescan"]}"#,
+        ),
+    );
+    let (_, errors) = load(&vault, &[ID.to_string()], |_| false);
+    assert!(
+        errors[0].contains("unknown or repeated event"),
+        "{errors:?}"
+    );
+}
+
+#[test]
+fn a_handlers_own_write_is_not_handed_back_to_it() {
+    let (dir, mut runtime) = loaded(&listening(r#""readVault":true,"writeVault":true"#));
+    let path = dir.path().join("Loop.md");
+    std::fs::write(&path, "one\r\n").expect("Loop.md");
+    // Somebody changed Loop.md; the handler answers by appending a line.
+    runtime.queue_events([modify("Loop.md"), Event::Changed("Loop.md".into())]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.written, ["Loop.md"]);
+    let after = "one\r\nAppended by the test guest.\r\n";
+    assert_eq!(std::fs::read_to_string(&path).expect("read"), after);
+    // The watcher reports that write, perhaps twice. The file holds what
+    // the handler left there, so the handler is not called again.
+    for _ in 0..2 {
+        runtime.queue_events([
+            modify("Loop.md"),
+            Event::Changed("Loop.md".into()),
+            Event::Resolve("Loop.md".into()),
+            Event::Resolved,
+        ]);
+        assert!(runtime.deliver_events(ID, vault_only(&dir)).is_none());
+        assert!(runtime.pending_events().is_empty());
+    }
+    assert_eq!(std::fs::read_to_string(&path).expect("read"), after);
+    // Anything else in the batch still arrives.
+    runtime.queue_events([modify("Loop.md"), modify("B.md")]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["events: modify B.md"]);
+    // A change that is somebody else's does, and is answered again.
+    std::fs::write(&path, "two\n").expect("Loop.md");
+    runtime.queue_events([modify("Loop.md")]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.written, ["Loop.md"]);
+    assert_eq!(
+        std::fs::read_to_string(&path).expect("read"),
+        "two\nAppended by the test guest.\n"
+    );
+}
+
+#[test]
+fn a_handlers_edit_of_an_open_note_is_not_handed_back_either() {
+    let (dir, mut runtime) = loaded(&listening(r#""readVault":true,"writeVault":true"#));
+    let open = |text: &str| RunContext {
+        active: Some("Loop.md".to_string()),
+        open: vec![OpenNote {
+            path: "Loop.md".to_string(),
+            text: text.to_string(),
+            editable: true,
+        }],
+        ..vault_only(&dir)
+    };
+    runtime.queue_events([modify("Loop.md")]);
+    let (_, outcome) = delivered(&mut runtime, open("one\n"));
+    let edited = "one\nAppended by the test guest.\n";
+    assert_eq!(outcome.edits, [("Loop.md".to_string(), edited.to_string())]);
+    // The editor saves the edit, and the save comes back as a `modify`.
+    runtime.queue_events([modify("Loop.md")]);
+    assert!(runtime.deliver_events(ID, open(edited)).is_none());
+    // The user typed on before the save: that is theirs.
+    runtime.queue_events([modify("Loop.md")]);
+    let typed = "one\nAppended by the test guest.\nmore\n";
+    let (_, outcome) = delivered(&mut runtime, open(typed));
+    assert_eq!(outcome.edits.len(), 1);
+}
+
+#[test]
+fn a_handler_that_fails_changes_nothing() {
+    let grants = listening(r#""readVault":true,"writeVault":true"#);
+    let (dir, mut runtime) = with_other(&grants, b"a\n");
+    runtime.queue_events([modify("Fail.md")]);
+    assert_eq!(
+        undelivered(&mut runtime, vault_only(&dir)),
+        "the handler failed"
+    );
+    assert_eq!(other(&dir), b"a\n");
+}
+
+#[test]
+fn a_handler_that_traps_loses_its_batch_and_the_plugin_goes_on() {
+    let (dir, mut runtime) = loaded(&listening(r#""readVault":true"#));
+    runtime.queue_events([modify("A.md"), modify("Crash.md")]);
+    let error = undelivered(&mut runtime, vault_only(&dir));
+    assert!(error.contains("the plugin stopped"), "{error}");
+    // The batch is not tried again: the handler is told it lost one, the
+    // next one arrives, and commands run.
+    assert_eq!(runtime.pending_events(), [ID]);
+    runtime.queue_events([modify("B.md")]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["events: rescan, modify B.md"]);
+    assert!(runtime.pending_events().is_empty());
+    assert!(runtime
+        .run(&id("count-words"), in_vault(&dir, "one", false))
+        .is_ok());
+}
+
+#[test]
+fn a_handler_that_never_returns_is_stopped_at_a_commands_limit() {
+    let (dir, mut runtime) = loaded(&listening(r#""readVault":true"#));
+    runtime.queue_events([modify("Spin.md")]);
+    let started = Instant::now();
+    // The epoch ticks around the one call that is meant never to return.
+    let error = ticking(&mut runtime, |runtime| {
+        undelivered(runtime, vault_only(&dir))
+    });
+    assert!(
+        error.contains("event handler ran past its time limit"),
+        "{error}"
+    );
+    assert!(started.elapsed() < Duration::from_secs(5));
+    // The plugin was started again, there and then or at this delivery
+    // (a restart made while the epoch ticks may miss its own ticks), and
+    // the handler called is the new instance's.
+    runtime.queue_events([modify("B.md")]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["events: rescan, modify B.md"]);
+}
+
+#[test]
+fn a_handler_that_keeps_trapping_gets_no_more_events() {
+    let (dir, mut runtime) = loaded(&listening(r#""readVault":true"#));
+    for round in 1..=3 {
+        runtime.queue_events([modify("Crash.md")]);
+        let error = undelivered(&mut runtime, vault_only(&dir));
+        assert_eq!(
+            error.contains("no more events"),
+            round == 3,
+            "{round}: {error}"
+        );
+    }
+    assert!(!runtime.wants_events());
+    runtime.queue_events([modify("B.md")]);
+    assert!(runtime.pending_events().is_empty());
+    // Its commands are still there.
+    assert!(runtime
+        .run(&id("count-words"), in_vault(&dir, "one", false))
+        .is_ok());
+    // A trap between two deliveries that return is not held against it.
+    let (dir, mut runtime) = loaded(&listening(r#""readVault":true"#));
+    for path in ["Crash.md", "Crash.md", "B.md", "Crash.md", "Crash.md"] {
+        runtime.queue_events([modify(path)]);
+        runtime
+            .deliver_events(ID, vault_only(&dir))
+            .expect("a delivery");
+    }
+    assert!(runtime.wants_events());
+}
+
+#[test]
+fn a_handler_keeps_its_count_in_data_json() {
+    let (dir, mut runtime) = loaded(&listening(r#""readVault":true,"pluginData":true"#));
+    runtime.queue_events([modify("A.md"), modify("B.md")]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.written, [".obsidian/plugins/test-guest/data.json"]);
+    runtime.queue_events([modify("A.md")]);
+    delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(
+        std::fs::read(data_json(&dir)).expect("written"),
+        b"{\"events\":3}"
+    );
+}
+
+#[test]
+fn a_handler_that_writes_on_resolved_alone_is_not_called_by_its_own_write() {
+    // It lists `resolved` and nothing a write is told by, so the echo of
+    // its write reaches its queue as a `resolved` with nothing before it.
+    let (dir, mut runtime) =
+        loaded(r#"{"apiVersion":1,"readVault":true,"writeVault":true,"events":["resolved"]}"#);
+    let path = dir.path().join("Stamp.md");
+    std::fs::write(&path, "one\n").expect("Stamp.md");
+    let report = |runtime: &mut Runtime| {
+        runtime.queue_events([
+            modify("Stamp.md"),
+            Event::Changed("Stamp.md".into()),
+            Event::Resolve("Stamp.md".into()),
+            Event::Resolved,
+        ]);
+    };
+    runtime.queue_events([Event::Resolved]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.written, ["Stamp.md"]);
+    let after = "one\nAppended by the test guest.\n";
+    // The watcher reports that write, perhaps twice: not a call, or the
+    // handler would write again for as long as the vault is open.
+    for _ in 0..2 {
+        report(&mut runtime);
+        assert!(runtime.deliver_events(ID, vault_only(&dir)).is_none());
+        assert!(runtime.pending_events().is_empty());
+    }
+    assert_eq!(std::fs::read_to_string(&path).expect("read"), after);
+    // Somebody else's change to the same file is told, as a `resolved`.
+    std::fs::write(&path, "two\n").expect("Stamp.md");
+    report(&mut runtime);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 1);
+    assert_eq!(outcome.notices, ["events: resolved"]);
+    assert_eq!(outcome.written, ["Stamp.md"]);
+}
+
+/// The host's `Event` is derived by hand and the handler is looked up by
+/// name, so both are held against the world's own text: a case added, moved
+/// or renamed there, or a new package version, fails here rather than when a
+/// plugin built from the new world is loaded.
+#[test]
+fn the_hosts_events_are_the_worlds_in_its_order_and_under_its_name() {
+    let wit = include_str!("../wit/plugin.wit");
+    let package = wit
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("package "))
+        .expect("the package line")
+        .trim_end_matches(';');
+    let (name, version) = package.split_once('@').expect("a versioned package");
+    let renamed = Renamed {
+        path: "New.md".into(),
+        old_path: "Old.md".into(),
+    };
+    // One of each, in the order the enum declares them.
+    let cases = [
+        Event::Create("A.md".into()),
+        Event::Modify("A.md".into()),
+        Event::Delete("A.md".into()),
+        Event::Rename(renamed),
+        Event::Changed("A.md".into()),
+        Event::Deleted("A.md".into()),
+        Event::Resolve("A.md".into()),
+        Event::Resolved,
+        Event::Rescan,
+    ];
+    // The ones a manifest may list, and after them the host's own.
+    let declared: Vec<&str> = cases.iter().map(Event::name).collect();
+    let listed = scoria_plugin::EVENT_NAMES;
+    assert_eq!(declared, [listed, &["rescan"]].concat());
+    let variant = wit
+        .split_once("variant event {")
+        .and_then(|(_, rest)| rest.split_once('}'))
+        .expect("the event variant")
+        .0;
+    let in_world: Vec<&str> = variant
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with("//"))
+        .map(|line| line.split(['(', ',']).next().expect("a case name"))
+        .collect();
+    assert_eq!(in_world, declared);
+    // The built guest is of this world: it takes one of each (`rescan`,
+    // which nothing but the host queues, after a batch lost to a trap),
+    // and the host looks for the handler under the package's name and
+    // version.
+    let (dir, mut runtime) = loaded(&listening(r#""readVault":true"#));
+    runtime.queue_events([modify("Crash.md")]);
+    undelivered(&mut runtime, vault_only(&dir));
+    runtime.queue_events(cases);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 9);
+    assert_eq!(outcome.notices, ["events: 9 from rescan to resolved"]);
+    let export = format!("{name}/events@{version}");
+    let (dir, vault) = vault_with(ID, &manifest(ID, &listening(r#""readVault":true"#)));
+    std::fs::write(
+        dir.path().join(".obsidian/plugins/test-guest/scoria.wasm"),
+        PLAIN,
+    )
+    .expect("the component");
+    let (_, errors) = load(&vault, &[ID.to_string()], |_| false);
+    assert!(errors[0].contains(&export), "{errors:?}");
+}
+
+// ---- Events and the settings tab together -----------------------------------
+
+/// The guest built with one of its two optional exports: a component of
+/// `plugin-events`, and one of `plugin-settings`.
+const EVENTS_ONLY: &[u8] = include_bytes!("guest-events.wasm");
+const SETTINGS_ONLY: &[u8] = include_bytes!("guest-settings.wasm");
+
+/// `pluginData` for the tab's settings and the handler's count, `readVault`
+/// for the events.
+const DATA_AND_EVENTS: &str =
+    r#"{"apiVersion":1,"pluginData":true,"readVault":true,"events":["modify"]}"#;
+
+/// `component` installed as the test guest with that manifest, loaded by hand.
+fn with_component(component: &[u8], scoria: &str) -> (tempfile::TempDir, Runtime, Vec<String>) {
+    let (dir, vault) = vault_with(ID, &manifest(ID, scoria));
+    std::fs::write(
+        dir.path().join(".obsidian/plugins/test-guest/scoria.wasm"),
+        component,
+    )
+    .expect("the component");
+    let (runtime, errors) = load(&vault, &[ID.to_string()], |_| false);
+    (dir, runtime, errors)
+}
+
+fn data(dir: &tempfile::TempDir) -> String {
+    std::fs::read_to_string(data_json(dir)).expect("data.json")
+}
+
+/// A component of `plugin-events-settings` has its tab and hears its events,
+/// and the two do not get in each other's way: a setting's change is no
+/// event and calls no handler, a tab asked for leaves the waiting events
+/// waiting, and what each keeps in `data.json` the other leaves there.
+#[test]
+fn a_plugin_with_both_exports_has_its_tab_and_hears_its_events() {
+    let (dir, mut runtime) = loaded(DATA_AND_EVENTS);
+    assert!(runtime.has_setting_tab(ID));
+    assert!(runtime.wants_events());
+    // A change saves `data.json`. The host queues nothing for it: events
+    // are what the app tells of the vault's files, and the configuration
+    // folder holds none of them.
+    let outcome = change(&mut runtime, &dir, "loud", Value::Toggle(true)).expect("changed");
+    assert_eq!(outcome.written, [".obsidian/plugins/test-guest/data.json"]);
+    assert!(runtime.pending_events().is_empty());
+    assert!(runtime.deliver_events(ID, vault_only(&dir)).is_none());
+    // The handler counts its events in the same file, beside the settings.
+    runtime.queue_events([modify("A.md"), modify("B.md")]);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 2);
+    assert_eq!(outcome.written, [".obsidian/plugins/test-guest/data.json"]);
+    assert_eq!(
+        data(&dir),
+        r#"{"events":2, "loud": true, "label": "", "notes": "", "mode": "words", "size": 3}"#
+    );
+    // The tab asked again shows the settings as they are, and its next
+    // change keeps the handler's count.
+    let after = rows(&mut runtime, &dir);
+    assert_eq!(setting(&after, "loud").control, Control::Toggle(true));
+    change(&mut runtime, &dir, "mode", Value::Dropdown("chars".into())).expect("changed");
+    assert_eq!(
+        data(&dir),
+        r#"{"events":2, "loud": true, "label": "", "notes": "", "mode": "chars", "size": 3}"#
+    );
+    // Events that wait while the tab is displayed or changed still wait:
+    // neither is a delivery.
+    runtime.queue_events([modify("C.md")]);
+    rows(&mut runtime, &dir);
+    change(&mut runtime, &dir, "size", Value::Slider(4.0)).expect("changed");
+    assert_eq!(runtime.pending_events(), [ID]);
+    // A change that traps starts the plugin again. The events waiting are
+    // the host's to keep, none was lost, and the trap is not held against
+    // the handler: no `rescan`, no strike.
+    change(&mut runtime, &dir, "crash", Value::Click).expect_err("traps");
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["events: modify C.md"]);
+    assert!(data(&dir).starts_with(r#"{"events":3, "loud": true"#));
+    // And a handler that traps starts it again too: the tab is the new
+    // instance's, with the settings the file holds.
+    runtime.queue_events([modify("Crash.md")]);
+    let error = undelivered(&mut runtime, vault_only(&dir));
+    assert!(error.contains("the plugin stopped"), "{error}");
+    let after = rows(&mut runtime, &dir);
+    assert_eq!(setting(&after, "loud").control, Control::Toggle(true));
+    change(&mut runtime, &dir, "loud", Value::Toggle(false)).expect("changed");
+    assert!(data(&dir).starts_with(r#"{"events":3, "loud": false"#));
+    // The handler is still owed the word that it lost a batch.
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["events: rescan"]);
+}
+
+/// Each optional export is looked for on its own. A component with the
+/// handler alone hears events and has no tab; one with the tab alone has
+/// its tab and, listing events, is refused for the handler it lacks; a
+/// component of `plugin` alone -- today's, or the one releases 0.8.1 and
+/// 0.8.2 shipped -- has neither and loads all the same.
+#[test]
+fn a_component_may_have_one_of_the_two_exports_or_neither() {
+    // The handler alone.
+    let (dir, mut runtime, errors) = with_component(EVENTS_ONLY, DATA_AND_EVENTS);
+    assert_eq!(errors, Vec::<String>::new());
+    assert!(runtime.wants_events());
+    assert!(!runtime.has_setting_tab(ID));
+    assert!(runtime.setting_tabs(access(&dir)).is_empty());
+    let error = change(&mut runtime, &dir, "loud", Value::Toggle(true)).expect_err("no tab");
+    assert_eq!(error, "the plugin has no settings tab");
+    runtime.queue_events([modify("A.md")]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["events: modify A.md"]);
+    assert_eq!(data(&dir), r#"{"events":1}"#);
+    // The tab alone.
+    let (dir, mut runtime, errors) = with_component(SETTINGS_ONLY, DATA);
+    assert_eq!(errors, Vec::<String>::new());
+    assert!(runtime.has_setting_tab(ID));
+    assert!(!runtime.wants_events());
+    change(&mut runtime, &dir, "loud", Value::Toggle(true)).expect("changed");
+    assert!(data(&dir).starts_with(r#"{"loud": true"#));
+    runtime.queue_events([modify("A.md")]);
+    assert!(runtime.pending_events().is_empty());
+    assert!(runtime.deliver_events(ID, vault_only(&dir)).is_none());
+    // A manifest that lists events asks for the handler, whatever else the
+    // component exports.
+    for component in [SETTINGS_ONLY, PLAIN, GUEST_0_8] {
+        let (_dir, runtime, errors) = with_component(component, DATA_AND_EVENTS);
+        assert_eq!(runtime.commands().count(), 0);
+        assert!(
+            errors[0].contains("does not export scoria:plugin/events@0.1.0"),
+            "{errors:?}"
+        );
+    }
+    // Neither: a component of `plugin` alone.
+    for component in [PLAIN, GUEST_0_8] {
+        let (dir, mut runtime, errors) = with_component(component, DATA_AND_VAULT);
+        assert_eq!(errors, Vec::<String>::new());
+        assert_eq!(runtime.commands().count(), 13);
+        assert!(!runtime.has_setting_tab(ID));
+        assert!(!runtime.wants_events());
+        runtime.queue_events([modify("A.md")]);
+        assert!(runtime.pending_events().is_empty());
+        assert!(runtime
+            .run(&id("count-words"), in_vault(&dir, "one", false))
+            .is_ok());
+    }
+    // Both exports and no events listed: the tab, and a handler that is
+    // never looked for.
+    let (dir, mut runtime) = loaded(DATA);
+    assert!(runtime.has_setting_tab(ID));
+    assert!(!runtime.wants_events());
+    runtime.queue_events([modify("A.md")]);
+    assert!(runtime.deliver_events(ID, vault_only(&dir)).is_none());
+}
+
+/// A plugin that could not be started again after a trap is started at its
+/// next call, and a delivery is such a call. While it cannot be started
+/// each batch it would have been given is lost like one it trapped on: a
+/// strike, `rescan` owed, and after three in a row no more events, so the
+/// rounds of a plugin that will not start come to an end.
+#[test]
+fn a_plugin_that_will_not_start_loses_its_batches_and_then_its_events() {
+    const CANNOT: &str = "the plugin could not be started again";
+    let (dir, mut runtime) = loaded(DATA_AND_EVENTS);
+    runtime.fail_restarts(ID, true);
+    runtime.queue_events([modify("Crash.md")]);
+    let error = undelivered(&mut runtime, vault_only(&dir));
+    assert!(error.contains("the plugin stopped"), "{error}");
+    // Stopped, and still not to be started: the next batch is lost too.
+    runtime.queue_events([modify("B.md")]);
+    let error = undelivered(&mut runtime, vault_only(&dir));
+    assert!(error.contains(CANNOT), "{error}");
+    assert!(!error.contains("no more events"), "{error}");
+    // Nothing waits but the word that events were lost.
+    assert_eq!(runtime.pending_events(), [ID]);
+    // The other ways in say the same, and are no strikes.
+    let error = runtime
+        .run(&id("count-words"), in_vault(&dir, "one", false))
+        .expect_err("stopped");
+    assert!(error.contains(CANNOT), "{error}");
+    assert!(runtime.has_setting_tab(ID));
+    let error = tab(&mut runtime, &dir).settings.expect_err("stopped");
+    assert!(error.contains(CANNOT), "{error}");
+    // Once it can be started, the delivery starts it: the handler called
+    // is the new instance's, and is told to look again.
+    runtime.fail_restarts(ID, false);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 1);
+    assert_eq!(outcome.notices, ["events: rescan"]);
+    assert!(runtime.pending_events().is_empty());
+    // That delivery came back, so the count starts over. A trap and two
+    // failures to start are three in a row.
+    runtime.fail_restarts(ID, true);
+    runtime.queue_events([modify("Crash.md")]);
+    undelivered(&mut runtime, vault_only(&dir));
+    for round in 2..=3 {
+        // Only `rescan` waits: that alone is a batch to lose.
+        assert_eq!(runtime.pending_events(), [ID]);
+        let error = undelivered(&mut runtime, vault_only(&dir));
+        assert!(error.contains(CANNOT), "{round}: {error}");
+        assert_eq!(
+            error.contains("no more events"),
+            round == 3,
+            "{round}: {error}"
+        );
+    }
+    assert!(!runtime.wants_events());
+    assert!(runtime.pending_events().is_empty());
+    runtime.queue_events([modify("B.md")]);
+    assert!(runtime.pending_events().is_empty());
+    assert!(runtime.deliver_events(ID, vault_only(&dir)).is_none());
+    // Its commands and its tab are back with the next call that can start
+    // it; its events are not, until it is loaded again.
+    runtime.fail_restarts(ID, false);
+    assert!(runtime
+        .run(&id("count-words"), in_vault(&dir, "one", false))
+        .is_ok());
+    change(&mut runtime, &dir, "loud", Value::Toggle(true)).expect("changed");
+    assert_eq!(
+        setting(&rows(&mut runtime, &dir), "loud").control,
+        Control::Toggle(true)
+    );
+    assert!(!runtime.wants_events());
+}
+
+/// The two optional exports are looked up under the package's name and
+/// version, and the world that has both is in the world's text.
+#[test]
+fn the_world_with_both_exports_is_in_the_wit() {
+    let wit = include_str!("../wit/plugin.wit");
+    let world = wit
+        .split_once("world plugin-events-settings {")
+        .and_then(|(_, rest)| rest.split_once('}'))
+        .expect("the world")
+        .0;
+    let lines: Vec<&str> = world
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    assert_eq!(
+        lines,
+        ["include plugin;", "export events;", "export settings;"]
+    );
 }

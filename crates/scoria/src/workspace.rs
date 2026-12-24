@@ -5679,8 +5679,11 @@ impl Workspace {
                 self.report(format!("Community plugin: {plugin}: {error}"), cx);
             }
         }
+        // Nothing is drawn for a round as such. A notice, an error and an
+        // edit to an open note each ask for the window to be drawn; a round
+        // that brought none of them changed nothing on screen, and a burst
+        // of files is many rounds.
         self.deliver_plugin_events(cx);
-        cx.notify();
     }
 
     /// The notes the editors hold, the active group's first: what a

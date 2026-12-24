@@ -187,7 +187,7 @@ impl Focusable for QuickSwitcher {
 
 impl QuickSwitcher {
     pub fn new(cx: &mut Context<Self>) -> QuickSwitcher {
-        let input = cx.new(|cx| TextInput::new("Find or create a note…", cx));
+        let input = cx.new(|cx| TextInput::new("Find or create a note...", cx));
         let subscriptions =
             vec![
                 cx.subscribe(&input, |this, _, event: &InputEvent, cx| match event {

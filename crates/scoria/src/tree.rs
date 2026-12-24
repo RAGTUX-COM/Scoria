@@ -253,6 +253,7 @@ pub fn label(text: impl Into<SharedString>) -> gpui::AnyElement {
 pub fn filter_input(cx: &mut Context<TextInput>) -> TextInput {
     let mut input = TextInput::new("Search...", cx);
     input.set_pad_left(px(30.));
+    input.set_search();
     input
 }
 

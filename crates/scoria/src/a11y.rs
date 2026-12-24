@@ -21,8 +21,14 @@
 //! describes; focus order and what Enter and Space do stay the element's own
 //! business, and are held to what Obsidian does on the same element.
 
-use gpui::{Orientation, Role, SharedString, StatefulInteractiveElement, Toggled};
+use accesskit::{ActionData, Node, NodeId, TextPosition, TextSelection};
+use gpui::{
+    AccessibleAction, App, Orientation, Role, SharedString, StatefulInteractiveElement, Toggled,
+    Window,
+};
 use serde_json::{json, Value};
+use std::cell::RefCell;
+use std::rc::Rc;
 
 /// The role, name and state of an element, for the ones Scoria draws itself.
 ///
@@ -49,6 +55,205 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
     fn a11y_toolbar(self, orientation: Orientation) -> Self {
         self.role(Role::Toolbar).aria_orientation(orientation)
     }
+
+    /// A one-line text field: its name, what it holds, and where the caret
+    /// and the selection are in it. See [`TextField`].
+    ///
+    /// The text is told twice, as the node's value and as text runs under
+    /// it. The runs are what makes a platform's text interface (AT-SPI's
+    /// `Text`, UI Automation's text pattern) answer for the field at all:
+    /// AccessKit offers it only for a text input that has them, and a screen
+    /// reader reads a character, a word or the selection through it. The
+    /// runs are not elements, so they are synthetic children, and the
+    /// selection, which gpui has no builder for, is set on the raw node from
+    /// the same place.
+    ///
+    /// `on_select` is a client moving the caret or the selection (AT-SPI's
+    /// `SetCaretOffset` and `SetSelection`, which a screen reader's review
+    /// commands and a braille display's routing keys use): it is handed the
+    /// new anchor and head as byte offsets into the text this frame told.
+    fn a11y_text_field(
+        self,
+        field: TextField,
+        on_select: impl Fn(usize, usize, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        let TextField {
+            search,
+            name,
+            text,
+            anchor,
+            head,
+        } = field;
+        let mut element = self
+            .role(if search {
+                Role::SearchInput
+            } else {
+                Role::TextInput
+            })
+            .aria_value(text.clone());
+        if !name.is_empty() {
+            element = element.aria_label(name.clone()).aria_placeholder(name);
+        }
+        // The runs' node ids exist only once the field's own node does, at
+        // prepaint; the request for a selection names them, long after.
+        let told: Rc<RefCell<Vec<(NodeId, TextRun)>>> = Rc::default();
+        let asked = told.clone();
+        element = element.on_a11y_action(
+            AccessibleAction::SetTextSelection,
+            move |data, window, cx| {
+                let Some(ActionData::SetTextSelection(selection)) = data else {
+                    return;
+                };
+                let offsets = {
+                    let told = asked.borrow();
+                    let offset = |position: &TextPosition| {
+                        let run = told.iter().position(|(id, _)| *id == position.node)?;
+                        let runs: Vec<&TextRun> = told.iter().map(|(_, run)| run).collect();
+                        Some(text_offset(&runs, run, position.character_index))
+                    };
+                    offset(&selection.anchor).zip(offset(&selection.focus))
+                };
+                if let Some((anchor, head)) = offsets {
+                    on_select(anchor, head, window, cx);
+                }
+            },
+        );
+        element.a11y_synthetic_children(move |builder| {
+            let runs = text_runs(&text);
+            // A run has no box of its own to measure; it is given the
+            // field's, so a client asking where the text is gets the field.
+            let bounds = builder.parent_node().bounds();
+            let ids: Vec<NodeId> = (0..runs.len())
+                .map(|ix| builder.synthetic_node_id(("text-run", ix)))
+                .collect();
+            let position = |offset: usize| {
+                let (run, character_index) = text_position(&runs, offset);
+                TextPosition {
+                    node: ids[run],
+                    character_index,
+                }
+            };
+            let selection = TextSelection {
+                anchor: position(anchor),
+                focus: position(head),
+            };
+            for (id, run) in ids.iter().zip(&runs) {
+                let mut node = Node::new(Role::TextRun);
+                node.set_value(run.value.clone());
+                node.set_character_lengths(run.character_lengths.clone());
+                node.set_word_starts(run.word_starts.clone());
+                if let Some(bounds) = bounds {
+                    node.set_bounds(bounds);
+                }
+                builder.push_child(*id, node);
+            }
+            builder.parent_node().set_text_selection(selection);
+            *told.borrow_mut() = ids.into_iter().zip(runs).collect();
+        })
+    }
+}
+
+/// What a text field tells assistive technology.
+///
+/// `name` is the field's placeholder, because that is the name Obsidian's
+/// fields have: none of its inputs carries an `aria-label` or a `<label>`,
+/// and Chromium names an unlabelled input by its placeholder ("Select a
+/// command...", "Search...", probe of 2026-12-24). It is told as the
+/// placeholder too, as Chromium tells it. A field without a placeholder has
+/// no name, in Obsidian and here. `search` is an `<input type="search">`,
+/// the panes' filters and the Search pane's field, which Chromium calls a
+/// search box. `anchor` and `head` are byte offsets into `text`, the head
+/// being where the caret is.
+pub struct TextField {
+    pub search: bool,
+    pub name: SharedString,
+    pub text: String,
+    pub anchor: usize,
+    pub head: usize,
+}
+
+/// One AccessKit text run: a stretch of a field's text with the byte length
+/// of each of its characters and the characters its words start at.
+#[derive(Debug, PartialEq)]
+struct TextRun {
+    value: String,
+    character_lengths: Vec<u8>,
+    word_starts: Vec<u8>,
+}
+
+/// AccessKit indexes a run's characters with a byte, so a run holds at most
+/// this many; a longer text is told as several runs in a row.
+const RUN_CHARACTERS: usize = 255;
+
+/// A field's text as text runs: always at least one, an empty one for an
+/// empty field, since a field with no run has no text interface. A character
+/// is a `char`, the unit the field's own Left and Right step by; a word
+/// starts at the first character and at every character that follows
+/// whitespace, so trailing spaces belong to the word before them, which is
+/// AccessKit's convention and the stops the field's Ctrl+Right makes less
+/// the spaces.
+fn text_runs(text: &str) -> Vec<TextRun> {
+    let chars: Vec<char> = text.chars().collect();
+    let starts_word =
+        |ix: usize| ix == 0 || (chars[ix - 1].is_whitespace() && !chars[ix].is_whitespace());
+    let mut runs: Vec<TextRun> = chars
+        .chunks(RUN_CHARACTERS)
+        .enumerate()
+        .map(|(chunk, run)| TextRun {
+            value: run.iter().collect(),
+            character_lengths: run.iter().map(|c| c.len_utf8() as u8).collect(),
+            word_starts: (0..run.len())
+                .filter(|ix| starts_word(chunk * RUN_CHARACTERS + ix))
+                .map(|ix| ix as u8)
+                .collect(),
+        })
+        .collect();
+    if runs.is_empty() {
+        runs.push(TextRun {
+            value: String::new(),
+            character_lengths: Vec::new(),
+            word_starts: Vec::new(),
+        });
+    }
+    runs
+}
+
+/// The byte offset in the whole text of a character of a run: the inverse of
+/// [`text_position`], for a selection a client asks for. A character past
+/// the run's end is the run's end.
+fn text_offset(runs: &[&TextRun], run: usize, character: usize) -> usize {
+    let before: usize = runs[..run].iter().map(|run| run.value.len()).sum();
+    let within: usize = runs[run]
+        .character_lengths
+        .iter()
+        .take(character)
+        .map(|len| *len as usize)
+        .sum();
+    before + within
+}
+
+/// The run and the character in it that the byte `offset` of the whole text
+/// falls on. The end of one run is told as the start of the next, and the
+/// end of the text as one past the last run's last character.
+fn text_position(runs: &[TextRun], offset: usize) -> (usize, usize) {
+    let mut before = 0;
+    for (ix, run) in runs.iter().enumerate() {
+        let last = ix + 1 == runs.len();
+        if offset < before + run.value.len() || last {
+            let mut bytes = before;
+            let character = run
+                .character_lengths
+                .iter()
+                .take_while(|len| {
+                    bytes += **len as usize;
+                    bytes <= offset
+                })
+                .count();
+            return (ix, character);
+        }
+        before += run.value.len();
+    }
+    (0, 0)
 }
 
 impl<E: StatefulInteractiveElement> Accessible for E {}
@@ -230,6 +435,128 @@ mod tests {
             assert_eq!(report["outline"], "");
         }
         assert!(tree_report(true, Some("not json"), false)["tree"].is_null());
+    }
+
+    /// The 2026-12-24 probe of what Obsidian 1.15.1 tells assistive
+    /// technology about its text fields, trees and suggestion lists
+    /// (`tools/obsidian-probe/accessibility-trees.mjs`).
+    const AX: &str =
+        include_str!("../../../tools/obsidian-probe/results/2026-12-24-accessibility-trees.json");
+
+    /// A field's accessible name is its placeholder, in Obsidian because
+    /// Chromium falls back to it and in Scoria because [`TextField`] is
+    /// given it. So the placeholders Scoria's fields are made with have to
+    /// be the names in Obsidian's tree, and the two kinds of field the roles
+    /// there: a text box, and a search box for the panes' fields.
+    #[test]
+    fn the_fields_are_named_as_obsidians_tree_names_them() {
+        let probe: Value = serde_json::from_str(AX).unwrap();
+        let field = |node: &Value| {
+            assert_eq!(node["nameFrom"], json!(["placeholder"]), "{node}");
+            (
+                node["role"].as_str().unwrap().to_string(),
+                node["name"].as_str().unwrap().to_string(),
+            )
+        };
+        let observed = [
+            (
+                field(&probe["s07-palette"]["field"][0]["ax"]),
+                include_str!("palette.rs"),
+            ),
+            (
+                field(&probe["s08-switcher"]["field"][0]["ax"]),
+                include_str!("switcher.rs"),
+            ),
+        ];
+        assert_eq!(observed[0].0 .1, "Select a command...");
+        assert_eq!(observed[1].0 .1, "Find or create a note...");
+        for ((role, name), source) in observed {
+            assert_eq!(role, "textbox");
+            assert!(
+                source.contains(&format!("TextInput::new(\"{name}\", cx)")),
+                "no field is made with the placeholder {name:?}"
+            );
+        }
+        // The panes' filters and the Search pane's field: `type="search"`.
+        for (step, key) in [
+            ("s06-fields", "outline"),
+            ("s06-fields", "tag"),
+            ("s06-fields", "bookmarks"),
+            ("s06-fields", "search"),
+        ] {
+            let (role, name) = field(&probe[step][key]["fields"][0]["ax"]);
+            assert_eq!((role.as_str(), name.as_str()), ("searchbox", "Search..."));
+        }
+        for source in [include_str!("tree.rs"), include_str!("search.rs")] {
+            let made = source.find("TextInput::new(\"Search...\", cx)").unwrap();
+            assert!(
+                source[made..]
+                    .lines()
+                    .take(8)
+                    .any(|l| l.contains("set_search()")),
+                "a Search... field is not a search box"
+            );
+        }
+    }
+
+    #[test]
+    fn a_field_is_one_run_with_a_length_per_character_and_its_word_starts() {
+        let runs = text_runs("na\u{ef}ve  caf\u{e9} x");
+        assert_eq!(runs.len(), 1);
+        assert_eq!(runs[0].value, "na\u{ef}ve  caf\u{e9} x");
+        assert_eq!(
+            runs[0].character_lengths,
+            [1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1]
+        );
+        // The sum of the lengths is the value's length in bytes, which
+        // AccessKit requires.
+        let bytes: usize = runs[0].character_lengths.iter().map(|l| *l as usize).sum();
+        assert_eq!(bytes, runs[0].value.len());
+        // "naive" with its two spaces, "cafe" with its one, "x".
+        assert_eq!(runs[0].word_starts, [0, 7, 12]);
+        // Offsets are bytes; positions are characters.
+        assert_eq!(text_position(&runs, 0), (0, 0));
+        assert_eq!(text_position(&runs, 4), (0, 3));
+        assert_eq!(text_position(&runs, runs[0].value.len()), (0, 13));
+        // And back, for a selection a client asks for.
+        let by_ref: Vec<&TextRun> = runs.iter().collect();
+        assert_eq!(text_offset(&by_ref, 0, 3), 4);
+        assert_eq!(text_offset(&by_ref, 0, 13), runs[0].value.len());
+        assert_eq!(text_offset(&by_ref, 0, 99), runs[0].value.len());
+    }
+
+    #[test]
+    fn an_empty_field_still_has_a_run_for_the_caret_to_be_in() {
+        let runs = text_runs("");
+        assert_eq!(runs.len(), 1);
+        assert!(runs[0].value.is_empty() && runs[0].character_lengths.is_empty());
+        assert_eq!(text_position(&runs, 0), (0, 0));
+    }
+
+    #[test]
+    fn a_long_text_is_split_where_a_byte_can_no_longer_index_it() {
+        let text = "ab ".repeat(100);
+        let runs = text_runs(&text);
+        assert_eq!(runs.len(), 2);
+        assert_eq!(runs[0].character_lengths.len(), 255);
+        assert_eq!(runs[1].character_lengths.len(), 45);
+        assert_eq!(
+            runs.iter().map(|r| r.value.as_str()).collect::<String>(),
+            text
+        );
+        // 255 is a multiple of three, so the second run opens on a word.
+        assert_eq!(runs[1].word_starts[..2], [0, 3]);
+        // The seam is the start of the second run, the end the last run's.
+        assert_eq!(text_position(&runs, 254), (0, 254));
+        assert_eq!(text_position(&runs, 255), (1, 0));
+        assert_eq!(text_position(&runs, 300), (1, 45));
+        let by_ref: Vec<&TextRun> = runs.iter().collect();
+        assert_eq!(text_offset(&by_ref, 1, 0), 255);
+        assert_eq!(text_offset(&by_ref, 1, 45), 300);
+        // A run that opens inside a word does not claim a word start.
+        let runs = text_runs(&"a".repeat(300));
+        assert_eq!(runs[0].word_starts, [0]);
+        assert!(runs[1].word_starts.is_empty());
     }
 
     #[test]

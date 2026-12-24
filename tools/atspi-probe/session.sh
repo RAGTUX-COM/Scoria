@@ -5,7 +5,9 @@
 # apart from the person's desktop. Nothing here opens a window on their screen,
 # talks to their session bus or changes their screen reader settings.
 #
-#   session.sh start            start sway and the bus (returns once both are up)
+#   session.sh start            start sway, the bus and a virtual keyboard, so
+#                               the app's window has the keyboard focus
+#                               (returns once sway and the bus are up)
 #   session.sh on               turn accessibility on in the session: sets
 #                               org.a11y.Status.IsEnabled, which is what makes
 #                               AccessKit (and so gpui) build a tree at all
@@ -53,6 +55,14 @@ EOF
       > "$DIR/sway.log" 2>&1 &
     for _ in $(seq 1 120); do [ -s "$DIR/dbus.addr" ] && break; sleep 0.5; done
     [ -s "$DIR/dbus.addr" ] || { echo "sway did not come up; see $DIR/sway.log" >&2; exit 1; }
+    # A headless seat has no keyboard, so no window is ever given the
+    # keyboard focus, and AccessKit tells a client that an unfocused window
+    # has no focused object: every `focused` state would be missing. wtype
+    # asked to wait (it types nothing) holds a virtual keyboard on the seat
+    # for as long as it runs, which is until `stop`.
+    KBD=$(nix-build '<nixpkgs>' -A wtype --no-out-link)/bin/wtype
+    inside setsid nohup sh -c 'echo $$ > "$1/keyboard.pid"; exec "$2" -s 2000000000' sh "$DIR" "$KBD" \
+      > "$DIR/keyboard.log" 2>&1 &
     echo "session up in $DIR (display $(cat "$DIR/wayland.name"))"
     ;;
   on|off)
@@ -84,9 +94,10 @@ EOF
   stop)
     inside swaymsg exit 2>/dev/null || inside nix-shell -p sway --run 'swaymsg exit' 2>/dev/null || true
     [ -s "$DIR/registryd.pid" ] && kill "$(cat "$DIR/registryd.pid")" 2>/dev/null || true
-    rm -f "$DIR/dbus.addr" "$DIR/wayland.name" "$DIR/registryd.pid"
+    [ -s "$DIR/keyboard.pid" ] && kill "$(cat "$DIR/keyboard.pid")" 2>/dev/null || true
+    rm -f "$DIR/dbus.addr" "$DIR/wayland.name" "$DIR/registryd.pid" "$DIR/keyboard.pid"
     ;;
   *)
-    sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 2
+    sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 2
     ;;
 esac

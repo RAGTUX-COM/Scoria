@@ -207,6 +207,7 @@ impl SearchPane {
             // Obsidian's `search-input-container`: the text starts 30 px
             // in, behind the magnifier.
             input.set_pad_left(px(30.));
+            input.set_search();
             input
         });
         let subscriptions = vec![cx.subscribe(&input, |this, _, event: &InputEvent, cx| {

@@ -141,6 +141,11 @@ gpui_platform = { version = "=0.3.0", features = ["font-kit", "wayland", "x11"] 
 # whatever client the app sets, and the default one refuses every request. Scoria's client is
 # `crates/scoria/src/remote.rs`, over ureq.
 http_client = { package = "gpui_http_client", version = "=0.3.0" }
+# The accessibility tree's node type. Already in the tree through gpui, which re-exports the
+# role and the toggle but not `Node`: a text field's text run, its selection and a list's active
+# descendant are set on the raw node (`crates/scoria/src/a11y.rs`). Pinned to the version gpui
+# 0.3.0 resolves, since the two must be the same crate; move it with the gpui pin.
+accesskit = "=0.24.1"
 # Fetches remote images (`![alt](https://...)`) for gpui's `img()`: blocking, one thread per
 # request, rustls on ring with the webpki roots, so no system TLS library and no cmake.
 ureq = "3"

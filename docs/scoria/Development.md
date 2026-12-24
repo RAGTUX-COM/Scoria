@@ -1373,6 +1373,63 @@ release's notes on the site's releases page, which is also what *Show release no
 The gate on the branch: 80 test binaries and 2,001 tests passed, `cargo fmt --check` and
 `just clippy-ci` clean, and the site built with every link resolving.
 
+### Clicks and selection in right-to-left reading-view paragraphs, 2026-12-24
+
+[[#Line numbers, indentation guides and right-to-left, 2026-11-15]] left the reading view's
+right-to-left paragraphs deaf: `RtlText` painted its rows and took no mouse at all, so a link in
+a Hebrew or Arabic paragraph did not follow and its text could not be selected or copied. It now
+takes what a left-to-right paragraph takes, through the same handlers. No probe: Obsidian's
+reading view is Chromium's, and a selection there is the browser's own.
+
+- **The hit tests are `rtl.rs`'s, pure and tested.** `RowGeometry` is one laid-out row: the
+  paragraph's bytes it holds, its left edge (rows are right-aligned) and its glyphs left to right
+  with their clusters. `caret_at` maps a point to the nearest caret (a row's `VisualRow`, so the
+  right half of a Hebrew letter is before it and the left half after; right of a row is its
+  start, left of it its end, past its trailing space); `glyph_at` is the glyph under the point or
+  nothing, which is what a link answers to; `caret_point` is where a byte's caret stands, for the
+  page preview's anchor; `range_rects` washes a logical byte range as a browser does, one
+  rectangle per run of selected glyphs standing side by side, so a selection from Arabic into a
+  Latin link is drawn in two pieces with the unselected letters between them bare. An empty line
+  whose line break is selected gets a sliver at its right edge.
+- **`RtlText` is interactive the way `InteractiveText` is.** It has an element id, an
+  `on_click(ranges, listener)` that fires when a left press and its release land in the same
+  range, and the hand cursor over one; `RtlLayout`, its handle, answers the hit tests once the
+  frame is painted, as gpui's `TextLayout` does for a left-to-right run. Each `\n` in the text
+  starts a row of its own: before, only the first line of a paragraph with hard line breaks was
+  laid out. Backgrounds (`==mark==`, inline code) and the selection are painted from
+  `range_rects`, since gpui's background painting assumes x rises with the byte and drew them
+  wrong on a right-to-left row.
+- **The reading view hands it the left-to-right path's handlers.** `TextHit` is the run's layout,
+  gpui's or `RtlLayout`, and `selectable` (press, drag, double click for a word, triple for the
+  paragraph) and `LinkMenu` (right-click menu, page-preview hover) hit-test through it instead of
+  `TextLayout`; `link_clicks` is the click-to-follow both paths build their text with, so a click
+  follows, Mod+click opens a new tab, a tag opens its search and a footnote reference jumps to its
+  footnote. The selection is the view's own, in logical offsets, so it crosses paragraph boundaries
+  and copies in logical order with nothing new; a paragraph flowing around pictures keeps its
+  pieces' offsets through the same `Remap`.
+
+**Checked in the app**, the release build on a scratch vault of Hebrew and Arabic notes in a
+private headless sway (scale 1), driven over the control socket with press and release a frame
+apart, screenshots by grim: a click on `Other` at the end of a wrapped Hebrew paragraph opened
+`Other.md`; Ctrl+click on `[[Target|קישור פנימי]]` opened `Target.md` in a second tab; a click
+on `#תגית` searched `tag:#תגית`; a click on `[1]` scrolled to the footnote; a right click on
+`Target` in an Arabic paragraph raised the link menu for `Target.md`; a drag across three rows of
+a wrapped Hebrew paragraph selected bytes 39–274 and washed the first row from the press
+leftwards, the second whole and the third from its right edge to the release; a drag from Arabic
+into `Target` selected ` 123 هذه فقرة عربية مع رابط Ta` and washed it in two pieces, `Ta` apart
+on the left; a double click took `פסקה`, a triple click the whole paragraph; a drag from a
+Hebrew paragraph into the English one below covered four runs and read them back in logical
+order, a line each. `==הדגשה==` and inline `code` keep their backgrounds, now in the right place.
+Not checked: the page preview's hover (a synthetic move over a link, left-to-right or right-to-left,
+raised no pending preview in the headless session) and the clipboard itself (Ctrl+C was handled,
+but the headless compositor had no seat to hold the selection); both go through the same code as
+a left-to-right paragraph.
+
+**Left.** Underlines in a right-to-left paragraph are still painted by gpui, which drew some and
+not others (`Other` had one, the resolved `Target` in the Arabic paragraph none); each line of a
+paragraph is reordered by its own first strong character rather than the paragraph's; the Search pane's match line in a right-to-left note
+renders mostly empty.
+
 ### Bases cell undo, 2026-11-16
 
 A paste over a range of a base's cells, or a Delete emptying one, could not be undone: the
@@ -2700,7 +2757,8 @@ column 0 going to the line above.
 **Left.** Scoria's caret on a line of mixed direction moves by the line's direction, not
 visually through each run (Obsidian walked the Hebrew run of an LTR line backwards); a link in a
 right-to-left reading-view paragraph does not follow and its text cannot be selected (`RtlText`
-takes no clicks); inline math in an RTL reading-view paragraph keeps gpui's path; under
+takes no clicks; done on 2026-12-24, see
+[[#Clicks and selection in right-to-left reading-view paragraphs, 2026-12-24]]); inline math in an RTL reading-view paragraph keeps gpui's path; under
 `rightToLeft` the reading view's code blocks stay left-aligned; Scoria's Live Preview tab is
 narrower than Obsidian's 36 px unit, so the guide stands a quarter em into the unit (under
 Scoria's bullet) rather than 0.85 em; and a wrapped list line's guide stops with its first row,

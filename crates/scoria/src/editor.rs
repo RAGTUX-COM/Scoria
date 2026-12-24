@@ -1494,11 +1494,28 @@ impl Editor {
     /// goes to the widget's first line, which is what a click on any other
     /// widget does (observed: the button put the caret at the embed's line
     /// and opened no surface, `s22-fix-embed` `livePreview.controls`).
+    ///
+    /// Over a rendered fence the button selects the fence's content instead,
+    /// the caret at its start (observed on a plugin's block and a Mermaid
+    /// diagram: from the line after the opening fence to the end of the
+    /// line before the closing one, `plugin-fences-live.mjs` `s05`).
     fn edit_block(&mut self, line: usize, cx: &mut Context<Self>) {
         let line = line.min(self.line_count() - 1);
         self.buf.collapse_cursors();
         self.buf.head = self.buf.line_starts()[line];
         self.buf.anchor = self.buf.head;
+        let fence = self.widgets.iter().find(|(l, w)| {
+            l.start == line && (is_mermaid_block(&w.block) || is_processed_block(&w.block))
+        });
+        if let Some((lines, _)) = fence.filter(|(l, _)| l.len() >= 2 && l.end <= self.line_count())
+        {
+            let last = lines.end - 2;
+            self.buf.head = self.buf.line_starts()[line + 1];
+            self.buf.anchor = self.buf.head.max(
+                self.buf.line_starts()[last]
+                    + self.buf.line_text(last).trim_end_matches('\r').len(),
+            );
+        }
         self.buf.goal = None;
         self.buf.marked = None;
         cx.notify();
@@ -2166,6 +2183,16 @@ impl Editor {
             // Each fenced block's flair in Live Preview: its opening line and
             // the label it shows (empty for a fence with no info string).
             "flairs": self.flairs.iter().map(|f| serde_json::json!({"line": f.line, "label": f.label.to_string()})).collect::<Vec<_>>(),
+            // Each Live Preview widget the last frame painted: the lines it
+            // stands for and its box in window pixels, where `click` aims.
+            "widgets": self.layout.widgets.iter().map(|w| serde_json::json!({
+                "lines": [w.lines.start, w.lines.end],
+                "x": f32::from(w.bounds.origin.x),
+                "y": f32::from(w.bounds.origin.y),
+                "width": f32::from(w.bounds.size.width),
+                "height": f32::from(w.bounds.size.height),
+                "embed": w.embed,
+            })).collect::<Vec<_>>(),
             // The squiggled words, as text, in order.
             "misspelled": self.spelling.ranges.iter().filter_map(|r| self.buf.text().get(r.clone())).collect::<Vec<_>>(),
             "field": self.field_kind(),
@@ -6863,6 +6890,12 @@ fn is_mermaid_block(block: &RBlock) -> bool {
     matches!(block, RBlock::Code { language, .. } if scoria_mermaid::is_mermaid(language.as_deref()))
 }
 
+/// Whether a widget is a fence a plugin's code-block processor renders:
+/// what it made of the block, or the block's source under its failure.
+fn is_processed_block(block: &RBlock) -> bool {
+    matches!(block, RBlock::Processed(_) | RBlock::ProcessorError { .. })
+}
+
 /// The display of the bytes before a nested embed on its line -- `- `,
 /// `1. `, `- [ ] `, `> `, `  ` -- or `None` for a widget that starts its
 /// line. Built from the line's own highlight spans with no cursor on it,
@@ -8477,8 +8510,17 @@ impl Element for EditorElement {
             let current_match = editor.find.current;
             let on_link: LinkHandler = Rc::new({
                 let entity = entity.clone();
-                move |target, _, cx| {
-                    entity.update(cx, |_, cx| cx.emit(EditorEvent::OpenLink(target)));
+                // A link in a widget (an embed, a plugin's block): Mod+click
+                // opens it in a new tab, as a link in the text does.
+                move |target, window, cx| {
+                    let new_tab = crate::keys::mod_held(&window.modifiers());
+                    entity.update(cx, |_, cx| {
+                        cx.emit(if new_tab {
+                            EditorEvent::OpenLinkInNewTab(target)
+                        } else {
+                            EditorEvent::OpenLink(target)
+                        })
+                    });
                 }
             });
             let on_toggle: ToggleHandler = Rc::new({
@@ -8682,8 +8724,12 @@ impl Element for EditorElement {
                     }
                     // An embed keeps its clicks so its links work, and a
                     // table keeps them because its cells take their own:
-                    // neither ever unfolds to its source.
-                    let embed = matches!(widget.block, RBlock::Paragraph(_) | RBlock::Table { .. });
+                    // neither ever unfolds to its source. Nor does a
+                    // rendered fence: Obsidian follows a link in it and
+                    // leaves the caret alone on any other click.
+                    let embed = matches!(widget.block, RBlock::Paragraph(_) | RBlock::Table { .. })
+                        || is_mermaid_block(&widget.block)
+                        || is_processed_block(&widget.block);
                     // An embed alone in a list item or a quote starts after
                     // the line's marker, which is painted beside it the way
                     // the line would show it: `- ` as its bullet, `- [ ] `
@@ -8716,8 +8762,22 @@ impl Element for EditorElement {
                             false,
                         )
                     });
+                    // A rendered fence in a list item starts at its
+                    // backticks, and what comes before them on the line
+                    // stays a line of its own above the widget, which then
+                    // takes the full width (observed: the indent as a
+                    // `HyperMD-list-line-nobullet` line, `plugin-fences-live.mjs`
+                    // `s07`).
+                    let lead = if prefix.is_some()
+                        && (is_mermaid_block(&widget.block) || is_processed_block(&widget.block))
+                    {
+                        lh
+                    } else {
+                        px(0.)
+                    };
                     let indent = prefix
                         .as_ref()
+                        .filter(|_| lead == px(0.))
                         .map(|p| p.line.unwrapped_layout.width)
                         .unwrap_or_default();
                     // The properties block keeps the whole column, gutter
@@ -8732,7 +8792,13 @@ impl Element for EditorElement {
                     let width = (content_width - indent).max(px(0.));
                     let mut element = if crate::bases::embed::is_base_embed(&widget.block)
                         || is_mermaid_block(&widget.block)
+                        || is_processed_block(&widget.block)
                     {
+                        // A fence a plugin renders is the same kind of block
+                        // in Obsidian, a `cm-preview-code-block` with the
+                        // button, so it gets the button at the same place;
+                        // that place is Mermaid's measurement, not one made
+                        // on a plugin's block.
                         // Obsidian's `embed-action edit-block-button` over
                         // an embedded base: `lucide-code-2` (the current
                         // `code-xml`), 28 by 24, 8 px down and 4 px in from
@@ -8791,6 +8857,9 @@ impl Element for EditorElement {
                             .child(renderer.block(&widget.block, tight))
                             .into_any_element()
                     };
+                    if lead > px(0.) {
+                        element = div().w(width).pt(lead).child(element).into_any_element();
+                    }
                     let measured = element.layout_as_root(
                         size(AvailableSpace::Definite(width), AvailableSpace::MinContent),
                         window,
@@ -8843,7 +8912,8 @@ impl Element for EditorElement {
                             decor_quads
                                 .push(fill(Bounds::new(point(x, y), size(px(2.), height)), bar));
                         }
-                        (point(content_x, y + height - lh), shaped)
+                        let foot = if lead > px(0.) { y } else { y + height - lh };
+                        (point(content_x, foot), shaped)
                     });
                     widgets.push(WidgetPaint {
                         lines: wlines.clone(),
@@ -8853,7 +8923,12 @@ impl Element for EditorElement {
                             rows: 1,
                             row_height: height,
                         },
-                        bounds: Bounds::new(point(content_x + indent, y), size(width, height)),
+                        // The widget's own box: a lead line above it is
+                        // the line's, and a click there opens the source.
+                        bounds: Bounds::new(
+                            point(content_x + indent, y + lead),
+                            size(width, height - lead),
+                        ),
                         embed,
                         element,
                         prefix,
@@ -9216,7 +9291,7 @@ impl Element for EditorElement {
                 line += 1;
             }
             for w in &widgets {
-                let height = w.bounds.size.height;
+                let height = w.visible.row_height;
                 let previous = editor.widget_heights.insert(w.lines.start, height);
                 // Whatever the reveal that got us here was computed from
                 // has to be what the measurement is checked against, or the

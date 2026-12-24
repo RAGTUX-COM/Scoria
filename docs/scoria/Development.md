@@ -8276,6 +8276,81 @@ cargo feature. Cranelift adds about 13.7 MB to a stripped binary and a check
 callback costs 0.4 µs. Linux and Windows measured; macOS still to be taken.
 Re-run with `nix-shell tools/plugin-spike/shell.nix --run 'tools/plugin-spike/run.sh all'`.
 
+### Vault and metadata events, 2026-12-24
+
+The first thing after the milestone: a plugin hears of changes to the vault, under Obsidian's
+names. The rules are [[Specification#Scoria plugins (experimental)]], the reasons
+[[Plugin SDK#Built so far]]; this is where the code is and how it was checked.
+
+**The host** (`crates/scoria-plugin`). `wit/plugin.wit` gains the `events` interface (the
+`event` variant, `renamed`, `handle`) and the world `plugin-events`; `plugin` is untouched.
+`Permissions::events` is the manifest's list, checked in `load_one`. `instantiate` now goes
+through `PluginPre::instance_pre` to keep the `Instance`, and `event_handler` looks the export
+up on it by name and types it with `get_typed_func`; a restart after a trap looks it up again.
+`Runtime::queue_events` filters by subscription and puts each event in a plugin's `Inbox` once;
+`pending_events` names the plugins with any; `deliver_events(plugin, context)` takes one batch
+(`Loaded::next_batch`, which applies the active-note rule and leaves out the echo of the
+handler's own writes), calls the handler as `run` calls a command, commits as `run` commits, and
+remembers what was written. `Event` and `Renamed` derive wasmtime's `ComponentType` and `Lower`
+by hand: keep their cases in the WIT's order.
+
+**The app** (`crates/scoria/src/workspace.rs`). `Changes` gains `renamed` (set by
+`VaultState::rename`) and `same` (set by `absorb` for a note read back as the index held it).
+`plugin_events(&Changes)` is the whole translation. `after_changes` calls
+`queue_plugin_events`; `deliver_plugin_events` runs a round on the background executor and
+`finish_plugin_events` applies it in the main window and starts the next. `PluginEvents::wanted`
+is read once when the plugins load, so with no listener a change costs one branch.
+
+**The test guest** is built twice by `just plugin-guest`: `tests/guest.wasm` with its `events`
+feature, a component of `plugin-events`, and `tests/guest-plain.wasm` without, a component of
+`plugin` alone, which is what proves a component with no handler still loads. Its handler does
+what a test asks by the file an event names (`Spin.md`, `Crash.md`, `Fail.md`, `Loop.md`,
+`Meta.md`).
+
+**Tests.** `crates/scoria-plugin/tests/host.rs` gains fourteen, each in a `tempfile::tempdir()`
+vault: the order of a batch and a host call from the handler; the manifest's list as the
+filter, and no list as no queue; the plain component loading, and refused once it lists events;
+unknown, repeated and ungranted lists; the active-note grant; repeats as one event and 3,000
+events as three calls; the 65,536 limit; the handler's own write not coming back (twice
+reported, then somebody else's change arriving), the same through an editor; an error changing
+nothing; a trap losing its batch and the plugin going on; the time limit; three strikes; and
+the count kept in `data.json`. `workspace::tests::changes_become_obsidians_events_for_plugins`
+checks the translation on a real rename with link rewrites, the watcher's report of it (no
+events), and a write, a new note, an attachment and a deletion from outside.
+
+**Driven.** A debug build in a private headless sway (pixman, its own `XDG_RUNTIME_DIR` and
+`SCORIA_CONFIG_DIR`) over the control socket, on a scratch vault of two notes with the sample
+plugin and the test guest (every event, `readVault` and `writeVault`) enabled; the test guest's
+notice is the batch it was given, read back from `state.status`.
+
+- On load each handler got `resolved`, and the sample wrote `{"notes": 2}`.
+- A note written from outside: `create C.md, changed C.md, resolve C.md, resolved`, and the
+  sample's count went to 3. Deleted from outside: `delete C.md, deleted C.md, resolved`.
+- Typed into `A.md` in its editor: two seconds later, after "A.md saved", `modify A.md,
+  changed A.md, resolve A.md, resolved`, the same four a write from outside gives.
+- `Loop.md` written from outside: the guest appended its line once and was not called again.
+  Then typed into in its editor: after the save the guest's line arrived as an edit in the
+  editor, that edit was saved two seconds later, and the guest was not called for it. The first
+  run of this showed a lone `resolved` delivered after each of the guest's own writes, which a
+  handler that writes on `resolved` would have looped on; `next_batch` now drops it.
+- `B.md` renamed with *Rename file* and its link updated: one batch, `rename B.md ->
+  Renamed.md, modify A.md, changed Renamed.md, changed A.md, resolve Renamed.md, resolve A.md,
+  resolved`, and nothing when the watcher reported the same files a moment later.
+- 3,000 notes written into a new folder from outside: the guest got them in seven or eight
+  calls of at most 1,024 events over about a second, and the sample's count read 3,003. The
+  first run told the folder's first files as `modify` with no `create`: a file in a new folder
+  reaches `absorb` twice, added by the folder's walk and modified by its own path, and the last
+  one won. An arrival now stays an arrival, which also means links to such a note are resolved
+  in that batch (`reresolve` used to be skipped for it). While the burst was absorbed a `state`
+  round trip over the socket took 7.4 ms at the median and 134 to 345 ms at worst over three
+  runs, against 5.9 ms and 105 ms with no plugin enabled; a debug build on a machine other
+  builds were loading, so the worst cases are not attributed.
+
+Not checked: a release build's timings, Windows and macOS, a vault of 20,000 notes, two plugins
+writing in answer to each other, and a handler's edit refused because its note was typed into
+(the rule is in `finish_plugin_events`; nothing drives a keystroke into the 100 ms a handler
+may run).
+
 ## Spike gates
 
 The [[Specification]] sets three gates before any reader or writer work starts.

@@ -14043,12 +14043,14 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
 
 - **The plugin.** A folder `plugins/<id>/` under the vault's configuration folder, holding
   `manifest.json` (Obsidian's manifest, plus a `scoria` object) and `scoria.wasm`, a WebAssembly
-  component of the world `scoria:plugin@0.1.0` (`crates/scoria-plugin/wit/plugin.wit`). The id is
+  component of the world `plugin` of `scoria:plugin@0.1.0` (`crates/scoria-plugin/wit/plugin.wit`),
+  or of `plugin-events`, which is `plugin` and the exported `events` interface. The id is
   ASCII letters, digits, `-` and `_`, at most 64 bytes, and equals the folder's name.
 - **The `scoria` object.** `apiVersion` (1), and the capabilities, each false when absent:
   `readActiveNote` and `writeActiveNote` (the active note only), `readVault` and `writeVault`
-  (any file the vault lists), and `pluginData` (the plugin's `data.json`). A key the host does not know makes the plugin fail to load, so a
-  capability is never granted by being ignored.
+  (any file the vault lists), and `pluginData` (the plugin's `data.json`); and `events`, a list of
+  the event names the plugin's handler is called for (below), none when absent. A key the host does
+  not know makes the plugin fail to load, so a capability is never granted by being ignored.
 - **The enabled list.** `scoria-community-plugins.json` in the configuration folder: an array of
   ids, written only when a toggle in Settings > Community plugins changes it. It is separate from
   Obsidian's `community-plugins.json` on purpose: an id listed there tells Obsidian to load a
@@ -14095,8 +14097,55 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   and posts no notice, so its answer depends on the block alone, and each answer is kept (up to
   512, then all are dropped) until the plugins are loaded again. Live Preview still shows such a
   fence as source, and an export draws what the reading view draws.
+- **Events** (2026-12-24). The names are Obsidian's: `create`, `modify`, `delete` and `rename`
+  (`vault.on`), `changed`, `deleted`, `resolve` and `resolved` (`metadataCache.on`). A manifest
+  lists the ones it wants in `scoria.events`; a name that is not one of the eight, a name listed
+  twice, a list with neither `readVault` nor `readActiveNote`, or a list in the manifest of a
+  component that does not export `scoria:plugin/events@0.1.0` stops the plugin loading. The export
+  is looked for only when the list is not empty, so a component of `plugin` alone loads as before,
+  and a plugin that lists nothing is never called and has nothing queued for it.
+  - *What is told.* Every change the index takes in, by whatever road: a save from an editor, a
+    command of Scoria's or of a plugin, a rename with its link rewrites, a file changed by another
+    program. They are told from one place, after the file list and the metadata cache hold the
+    change, so the two kinds cannot be told apart and `metadata.file` of a path in a `changed`
+    answers with the new record (Obsidian's `modify` comes before its cache is updated; Scoria's
+    comes after, which no handler can be harmed by). One batch of changes is told as: a `rename`
+    for each file Scoria moved (the record `renamed`: `path`, `old-path`; a folder's files each
+    their own), then `delete`, `create` and `modify` by path, then `deleted` for each note gone
+    from the cache, `changed` and then `resolve` for each note indexed again, then one `resolved`.
+    `resolved` is also told once when the plugin loads, the vault being indexed by then.
+  - *What is not.* Folders: the events are about files. A file moved by another program: the
+    watcher sees a removal and an addition, so that is a `delete` and a `create`, as is a save
+    that replaces the file if the two halves reach the watcher apart. Obsidian's `create` for
+    every file at startup. A note written back as the index already had it (the watcher's report
+    of a write Scoria indexed when it made it) is no event at all; an attachment so reported is
+    still a `modify`, its bytes not being kept to compare.
+  - *Who hears.* With `readVault`, everything listed. With `readActiveNote` alone, the events
+    whose file is the note active when they are delivered (a renamed note under its new path),
+    and never `resolved`; the rest are discarded, not kept for when the note becomes active.
+  - *How.* Events wait in a queue per plugin, where one already waiting is not queued again:
+    ten saves of a note between deliveries are one `modify`. The handler, `events.handle(batch)`,
+    is called on a background thread with the oldest 1,024, and again while more wait, the
+    window taking input between calls and during them. The order is the order of first
+    happening; an event says that something happened at least once, and what is true now is in
+    the vault. At most 65,536 wait for one plugin: more are dropped, and the next delivery
+    reports how many.
+  - *What a handler may do.* What a command may: the same calls under the same grants, the open
+    notes read as their editors hold them when the delivery starts, changes made when the handler
+    returns, and none made by one that returns an error, traps or runs out of time. An edit to an
+    open note is made only if the note is still the text the handler was shown; if it was typed
+    into meanwhile the edit is dropped and reported.
+  - *Its own writes.* The host remembers, for 60 s, the text a handler left in each file. A
+    `modify`, `changed` or `resolve` for a file that still holds that text is not handed to that
+    plugin, however many times the watcher reports it, and neither is a `resolved` with nothing
+    before it but such events; once the file holds anything else the events arrive again. A command's write is not so remembered: the plugin's handler hears of
+    it, as in Obsidian. Two plugins that each answer the other's write are not stopped by this,
+    only slowed to the watcher's pace.
+  - *Failure.* A handler that traps or runs past its ticks loses that batch, which is not tried
+    again, and the plugin is started anew as after a command. Three such deliveries in a row and
+    the plugin hears no more events until it is loaded again; its commands and code blocks stay.
 - **Budgets.** A ticker advances the engine's epoch every 5 ms. A check callback has two ticks, a
-  command, a code block and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
+  command, a code block, a batch of events and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
   the plugin is started again so its other commands stay available. A component is at most 8 MiB,
   a note handed to one at most 2 MiB, a plugin's memory at most 32 MiB.
 - **Compiled code.** Kept outside the vault, in Scoria's configuration folder (the one

@@ -5730,6 +5730,7 @@ name = "scoria-canvas"
 version = "0.8.2"
 dependencies = [
  "scoria-formats",
+ "scoria-text",
  "serde_json",
 ]
 

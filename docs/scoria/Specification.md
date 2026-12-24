@@ -1526,7 +1526,9 @@ followed on the same day, from the second pass.
 an `embed-iframe`, and Scoria's file card is a reading view with no editor
 in it); *Reload page* on a link card (Scoria draws the address, not the
 page); the custom colour swatch, the eighth of *Set color* (Scoria has no
-colour picker for it). `Canvas::raise_selection` has no menu row, as
+colour picker for it). (*Edit* was built and *Reload page* taken out of
+the list on 2026-12-24, see
+[[#Observed editing a note in its canvas card, Obsidian 1.15.1]].) `Canvas::raise_selection` has no menu row, as
 observed.
 
 **Inferred rather than observed:** the read-only lists other than a text
@@ -1610,7 +1612,9 @@ Scoria does not draw.
 
 **Edit** on a Markdown file card puts the card in `is-editing` and focus in
 an `iframe.embed-iframe` inside it: the note is edited in place. Escape
-did not end it.
+did not end it. (Read off the node's class alone: the 2026-12-24 probe saw
+Escape take the editor away and the class linger, see
+[[#Observed editing a note in its canvas card, Obsidian 1.15.1]].)
 
 **Align on a single group** lays out **the group's members**, the group
 itself staying put, in the group's frame **inset by 20** on every side (at
@@ -1656,7 +1660,131 @@ tests. **Inferred rather than observed:** the gap between the scales tried
 its two cases, *Swap file...*'s list holding notes and media alike (only
 "Other" and "second" were typed), and *Remove background* leaving a
 `backgroundStyle` in place. **Not built:** *Edit* on a Markdown card,
-*Reload page*, and the swapped image card's resize to its new image.
+*Reload page*, and the swapped image card's resize to its new image. (*Edit*
+was built and *Reload page* taken out of the list on 2026-12-24, see
+[[#Observed editing a note in its canvas card, Obsidian 1.15.1]].)
+
+## Observed editing a note in its canvas card, Obsidian 1.15.1
+
+Observed on 2026-12-24 over CDP on Linux —
+`tools/obsidian-probe/canvas-card-edit.mjs` through `run-block.sh`, in a
+private headless sway with a data directory of its own, raw results in
+`tools/obsidian-probe/results/2026-12-24-canvas-card-edit.json` — the row
+the two menu passes left: *Edit* on a Markdown file card. The second pass
+had seen the card gain `is-editing` and an `iframe.embed-iframe` and no
+more. Every way in was a real click or key, and every write was read back
+from disk.
+
+**The ways in.** The floating row's *Edit*, the right-click list's *Edit*,
+and a **double click** on the card. **Enter on the selected card does
+nothing** (it opens a text card). With *Read-only* on, a double click
+selects the card and opens nothing.
+
+**What the card becomes.** The rendered note is hidden
+(`.markdown-embed-content`, `display: none`) and an iframe the card's size
+holds an editor on the note: `markdown-source-view mod-cm6 is-live-preview
+show-properties`, with no view header. It is the note as a tab's Live
+Preview shows it: the **inline title** is there (`Plan`, 31 px), and a note
+with frontmatter has its **properties block** (`status`, `tags`) with the
+text under it. The resting card shows both too. The card stays the
+selection, and the floating row stays as it was.
+
+**The caret.** *Edit* leaves it at the start of the text: line 0, or the
+first line after the frontmatter (line 5 under four lines of YAML and
+their two fences). A double click puts it where the click lands **in the
+editor's own layout** (`posAtCoords` of the click in the new editor): a
+double click on the rendered paragraph of `# Shared⏎⏎Open in a tab too.`
+gave line 1, column 0, the empty line the editor draws at that height, not
+the paragraph the card had drawn there.
+
+**A card with a `subpath` edits its part of the note.** Under `#Goals` the
+editor holds `"\n- one\n- two\n\n"`: what follows the heading's line, up to
+the next heading of the **same or a higher level** (a deeper heading and
+its text are part of it; the last section runs to the end of the note).
+The heading's own line is not in the editor; its text is the inline title
+(`Goals`). Under `#^risk1` the editor holds the block alone, `A paragraph
+with a block id. ^risk1`, and the title is empty. `S` typed at the start of
+the `#Goals` card wrote `## Goals⏎S⏎- one`.
+
+**Where the edit goes.** Into the note, two seconds after the last
+keystroke (1.6 to 2.0 s over six writes), and **at once on the way out**
+(the file held the edit by the time the Escape or the click had returned).
+The `.canvas` is not written, and the canvas's history does not move
+(`history.current` 0 of 1 before and after), so **Ctrl+Z on the canvas
+does not take the edit back**; Ctrl+Z in the card's editor does, and the
+note is written again. A note emptied in the card is written empty (zero
+bytes); the file and the card both stay, where a text card left empty is
+removed.
+
+**The ways out.** *Escape* closes the editor and leaves the card selected
+(the iframe is gone and the rendered note is back, showing the edit; the
+node's `is-editing` class and flag linger, which is what the second pass
+read as "Escape did not end it"). A press on the background closes it and
+clears the selection; a press on another card closes it and selects that
+card.
+
+**The same note open in a tab.** The tab's editor showed the card's
+keystroke before it reached the disk, and **Ctrl+Z in the tab took the
+card's edit back**, in the card's editor too: the two are one document
+with one history.
+
+**Line endings.** A note of `\r\n` lines came back all `\n` after one
+character typed in the card, as it does from a tab
+([[Development#Line endings and the byte order mark, 2026-10-18]]).
+
+**Seen in passing, and not followed.** A second card over the same note
+keeps the text around its part as it was at the note's last *modification
+it heard of*: after `ZZ` was typed in one card, saved, and undone and saved
+again, the `#Goals` card's first write put `ZZ` back at the top of the
+note, in both runs. That is a stale copy written over the file.
+
+**Scoria, 2026-12-24.** *Edit* and a double click open the card's note in
+the card (`CanvasView::request_note_edit`, `open_note_editor`): an editor
+set up as a tab's is, in Live Preview (Source mode when the vault's default
+editing mode is), with the properties block, and the note's name or the
+section's heading as a title drawn where the inline title is. The session
+is `scoria_canvas::note_edit::NoteEdit`: the file's bytes as read, the text
+around the part in the editor (`reading::model::section_span`, the same
+blocks the card draws, less the heading's line), and the write for what the
+editor holds. The scene is not touched, so the canvas has nothing to save
+or undo. The write goes through `VaultState::write_card_note` two seconds
+after the last edit and at once when the editor closes (Escape, a press
+elsewhere on the canvas, the canvas leaving the tab), under the vault's
+rules: the file must still be the bytes the card read or last wrote, a
+missing file is not made again, an unchanged text writes nothing, and **the
+byte order mark and `\r\n` are kept** — the one place this follows Scoria's
+ground rule over the observation, as every editor of Scoria's does. The
+stale write above cannot happen: a card whose file changed underneath it
+re-reads it when it has nothing unwritten, and is refused its write when it
+has.
+
+**One buffer per note, by the save rather than by the keystroke.** Before
+the card opens, an editor that holds the note with unsaved edits is written
+(`Workspace::begin_card_note`), so the card starts from them. Each write
+from the card is handed to every editor holding the note as one step of its
+own history (`Editor::absorb`, as a Bases cell's is), so the tab's Ctrl+Z
+takes the card's edit back; and a write from the tab reaches the card
+through the watcher, which reloads a card with nothing unwritten. **What
+differs:** the other view follows at the save, up to two seconds late,
+where Obsidian's follows at the keystroke; and if the tab and the card are
+both typed into inside those two seconds, the second write is refused with
+a notice and nothing is overwritten, where Obsidian has no second buffer to
+disagree. The title in the card is not a field: a click on it does not open
+it for a rename (whether Obsidian's renames from a card was not probed).
+
+***Reload page* is not in Scoria's list.** It reloads the page in the link
+card's `webview`. Scoria has no web engine — the reason the Web viewer's
+commands are left out — and its link card draws the address and fetches
+nothing, so there is no page and nothing a reload could act on. The row,
+drawn greyed since the first pass, is taken out: the link card's list is
+Obsidian's less that one row, and no row of any canvas menu is drawn
+without being built.
+
+**Unprobed:** what *Edit* does on a card whose heading or block is gone;
+whether the card's inline title renames the note; a card's editor under a
+vault whose default editing mode is Source mode; folding and the
+properties block's own edits from a card; what a second window showing the
+same canvas does.
 
 ## Observed editing command behavior, Obsidian 1.14.5 (installer build 1.13.7)
 

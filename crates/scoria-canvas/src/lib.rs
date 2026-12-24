@@ -15,6 +15,7 @@ use scoria_formats::canvas::{BackgroundStyle, Canvas, Edge, EndStyle, Node, Node
 
 pub mod menus;
 pub mod minimap;
+pub mod note_edit;
 pub mod options;
 
 // ---- constants ---------------------------------------------------------------

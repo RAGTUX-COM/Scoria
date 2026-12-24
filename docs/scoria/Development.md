@@ -483,6 +483,38 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Link with tab | done 2026-11-22: **Link with tab...** and **Unlink tab** after Pin on every tab menu, the pick of the tab to link with (the target group washed in the accent, a press of any button links, the source or outside ends it), the link icon in the tab header, and linked tabs following each other's files both ways on the leaves' `group`, as Obsidian 1.15.1 does; Pin pins the whole link and a restored link settles on its last tab, see [[#Link with tab, 2026-11-22]] and [[Specification#Observed Link with tab, Obsidian 1.15.1]] |
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
 
+### Dashes and callout icons in Export to PDF, 2026-12-24
+
+Two of the differences the manual lists for Export to PDF are gone.
+
+- **A Mermaid diagram's dashed lines print dashed.** `Item::Path` carries a dash array (dash
+  and gap lengths in turn, empty for solid). `Flow::diagram` hands it the stroke's own
+  `Stroke.dash` from `scoria-mermaid`, scaled with the diagram; `dash_array` repeats an odd
+  count, as SVG does, and turns an array with a negative length or no length above zero into
+  solid. The PDF sets it as krilla's `StrokeDash`, the PNG as tiny-skia's. Every other path
+  (math, the done task's tick) stays solid.
+- **A callout's icon prints beside its title.** `Block::Callout` has an `icon`, the SVG of the
+  Lucide drawing the reading view uses; `workspace::exports` fills it from
+  `assets::callout_icon` and the bundled `icons/*.svg`. The layout draws it 16 px square in
+  the callout's colour, at the content's left edge and centred on the title's first line,
+  and sets the title 8 px after it, as the reading view's row does. The icon is not embedded
+  as a picture: `icon_paths` parses it with usvg and turns each stroke into the filled outline
+  it paints (its own width, caps and joins, round in Lucide's), so the PDF holds vectors, the zero-length
+  dot of `info` is drawn, and the PDF and the PNG draw the same shape. An SVG that does not
+  parse leaves the title where it was.
+- **Export as image gets both.** A canvas card's note text goes through the same layout and
+  the PNG backend draws the same items, so a dashed diagram or a callout in a card exports the
+  same way.
+
+**Checked.** Unit tests in `scoria-export`: a `-.->` edge lays out with a dash array and a
+`-->` edge without one; a dashed line written to a PDF and rendered back by `scoria-pdf` reads
+as ten runs of ink where the solid line reads as one; the callout's title moves 24 px over
+with an icon and not without, the `info` circle's outline lands in the 16 px box centred on
+the title's line, and the PDF rendered back has ink in the callout's blue where the icon
+goes. In the app crate, a callout of four types carries the same SVG bytes the reading view
+loads. Not checked: a PDF opened by eye in a viewer, and a multi-line title, whose icon sits
+on the first line where the reading view centres it on the whole row.
+
 ### Window zoom with a popout open, 2026-12-12
 
 GitHub issue #73: Zoom in scaled the vault window and left an open popout at its old scale. A

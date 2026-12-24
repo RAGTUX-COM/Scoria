@@ -8,6 +8,7 @@ const BOLD: &[u8] = include_bytes!("../../scoria/assets/fonts/Inter-Bold.ttf");
 const BOLD_ITALIC: &[u8] = include_bytes!("../../scoria/assets/fonts/Inter-BoldItalic.ttf");
 const SEMIBOLD: &[u8] = include_bytes!("../../scoria/assets/fonts/Inter-SemiBold.ttf");
 const DISPLAY: &[u8] = include_bytes!("../../scoria/assets/fonts/Rubik-Black.ttf");
+const INFO: &str = include_str!("../../scoria/assets/icons/info.svg");
 
 pub(crate) fn fonts() -> Fonts {
     Fonts::new(FontFiles {
@@ -349,6 +350,101 @@ fn a_dash_array_is_scaled_made_even_and_solid_when_it_cannot_dash() {
     assert!(layout::dash_array(&[3.0, -1.0], 1.0).is_empty());
 }
 
+/// The left edge of the first run of text, and the bounding box of the
+/// paths filled in `color`.
+fn callout_parts(page: &Page, color: Color) -> (f32, Option<(f32, f32, f32, f32)>) {
+    let x = page
+        .items
+        .iter()
+        .find_map(|i| match i {
+            Item::Text(r) => Some(r.x),
+            _ => None,
+        })
+        .unwrap();
+    let mut b: Option<(f32, f32, f32, f32)> = None;
+    for item in &page.items {
+        if let Item::Path {
+            ops,
+            fill: true,
+            color: c,
+            ..
+        } = item
+        {
+            assert_eq!(*c, color);
+            for op in ops {
+                let (x, y) = match *op {
+                    PathOp::Move(x, y) | PathOp::Line(x, y) => (x, y),
+                    PathOp::Quad(_, _, x, y) | PathOp::Cubic(_, _, _, _, x, y) => (x, y),
+                    PathOp::Close => continue,
+                };
+                let (x0, y0, x1, y1) = b.get_or_insert((x, y, x, y));
+                *x0 = x0.min(x);
+                *y0 = y0.min(y);
+                *x1 = x1.max(x);
+                *y1 = y1.max(y);
+            }
+        }
+    }
+    (x, b)
+}
+
+#[test]
+fn a_callout_draws_its_icon_in_its_colour_before_the_title() {
+    let fonts = fonts();
+    let palette = Palette::light();
+    let blue = Color::rgb(0x086ddd);
+    let callout = |icon: Option<&str>| Block::Callout {
+        color: blue,
+        icon: icon.map(str::to_string),
+        title: vec![Inline::plain("Info")],
+        children: vec![para("Body")],
+    };
+    let (pages, _) = layout::layout(&[callout(None)], None, 500.0, None, &fonts, &palette);
+    let (bare, none) = callout_parts(&pages[0], blue);
+    assert!(none.is_none());
+
+    let (pages, _) = layout::layout(&[callout(Some(INFO))], None, 500.0, None, &fonts, &palette);
+    let (x, icon) = callout_parts(&pages[0], blue);
+    // The title moves over by the icon and the reading view's 8 px gap.
+    assert!((x - bare - 24.0).abs() < 0.01, "{bare} {x}");
+    // The icon is 16 square from the column's left, centred on the
+    // title's line; its circle (radius 10 on the 24 grid, 2 wide) reaches
+    // to 1 unit, two thirds of a pixel, from the box's edges.
+    let (x0, y0, x1, y1) = icon.unwrap();
+    let unit = 16.0 / 24.0;
+    let top = 12.0 + (layout::BASE * layout::LINE_HEIGHT - 16.0) / 2.0;
+    let near = |a: f32, b: f32| (a - b).abs() < 0.3;
+    assert!(
+        near(x0, bare + unit) && near(x1, bare + 23.0 * unit),
+        "{icon:?}"
+    );
+    assert!(
+        near(y0, top + unit) && near(y1, top + 23.0 * unit),
+        "{icon:?}"
+    );
+
+    // A drawing that does not parse leaves the title where it was.
+    let (pages, _) = layout::layout(
+        &[callout(Some("not svg"))],
+        None,
+        500.0,
+        None,
+        &fonts,
+        &palette,
+    );
+    assert_eq!(callout_parts(&pages[0], blue), (bare, None));
+}
+
+#[test]
+fn every_stroke_of_an_icon_becomes_a_filled_outline() {
+    // info: a circle and two lines, the dot a zero-length line that only
+    // its round caps draw.
+    let paths = layout::icon_paths(INFO);
+    assert_eq!(paths.len(), 3);
+    assert!(paths.iter().all(|p| p.len() > 2));
+    assert!(layout::icon_paths("<svg").is_empty());
+}
+
 #[test]
 fn a_container_broken_across_pages_paints_its_bar_on_both() {
     let fonts = fonts();
@@ -458,6 +554,47 @@ fn a_dashed_path_prints_dashed_in_the_pdf() {
         .render(0, 1.0)
         .unwrap();
     assert_eq!(ink_runs(&bitmap, y, x0, x1 + 1).len(), 1);
+}
+
+#[test]
+fn a_callouts_icon_prints_in_the_pdf_in_its_colour() {
+    let fonts = fonts();
+    let palette = Palette::light();
+    let settings = PdfSettings::default();
+    let geometry = settings.geometry();
+    let blue = Color::rgb(0x086ddd);
+    // Where the icon sits: the callout's content edge, 24 px in, and the
+    // title's line, 12 px down. The title is empty, so only the icon can
+    // ink it.
+    let inked = |icon: Option<&str>| {
+        let blocks = vec![Block::Callout {
+            color: blue,
+            icon: icon.map(str::to_string),
+            title: Vec::new(),
+            children: Vec::new(),
+        }];
+        let bytes = export_pdf("x", &blocks, &settings, &fonts, &palette).unwrap();
+        let bitmap = scoria_pdf::Document::open(bytes)
+            .unwrap()
+            .render(0, 2.0)
+            .unwrap();
+        let (ox, oy) = geometry.origin;
+        let k = geometry.scale * 2.0;
+        let px = |v: f32| v as u32;
+        let mut n = 0;
+        for y in px(oy * 2.0 + 12.0 * k)..px(oy * 2.0 + 36.0 * k) {
+            for x in px(ox * 2.0 + 24.0 * k)..px(ox * 2.0 + 40.0 * k) {
+                let i = ((y * bitmap.width + x) * 4) as usize;
+                let (r, b) = (bitmap.rgba[i], bitmap.rgba[i + 2]);
+                if r < 100 && b > 150 {
+                    n += 1;
+                }
+            }
+        }
+        n
+    };
+    assert_eq!(inked(None), 0);
+    assert!(inked(Some(INFO)) > 50);
 }
 
 #[test]

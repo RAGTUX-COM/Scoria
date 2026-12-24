@@ -5474,14 +5474,20 @@ impl Workspace {
     }
 
     /// Keeps what `changes` is to the plugins that listen, and starts a
-    /// delivery unless one is under way.
+    /// delivery, unless one is under way, once this update is over. Not
+    /// before: a handler reads an open note as its editor holds it, and the
+    /// editors take these changes in after this is called -- a note
+    /// another program wrote is read again, a renamed one gets its new
+    /// name. A delivery started here would show the handler the text from
+    /// before the change it is being told of.
     #[cfg(feature = "plugins")]
     fn queue_plugin_events(&mut self, changes: &Changes, cx: &mut Context<Self>) {
         if !self.plugin_events.wanted {
             return;
         }
         self.plugin_events.waiting.extend(plugin_events(changes));
-        self.deliver_plugin_events(cx);
+        let this = cx.entity();
+        cx.defer(move |cx| this.update(cx, |ws, cx| ws.deliver_plugin_events(cx)));
     }
 
     /// Hands the waiting events to the plugins' handlers on a background

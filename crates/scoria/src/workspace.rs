@@ -25696,6 +25696,45 @@ mod tests {
         delivery.join().unwrap();
     }
 
+    /// A note in a new folder reaches the watcher twice in one batch, by
+    /// the folder and by its own path. It is one arrival, not a change to
+    /// a note that was there: the Files tree is drawn again, and the links
+    /// to it and from it are resolved in that batch.
+    #[test]
+    fn a_note_in_a_new_folder_is_one_arrival_and_its_links_are_resolved() {
+        let (dir, state) = vault();
+        fs::write(dir.path().join("A.md"), "[[In]] and [[B]]\n").unwrap();
+        state.apply(&[dir.path().join("A.md")]);
+        assert_eq!(state.cache().backlinks("Shelf/In.md").len(), 0);
+        let linking = state.cache().backlinks("B.md").len();
+        fs::create_dir_all(dir.path().join("Shelf")).unwrap();
+        fs::write(dir.path().join("Shelf/In.md"), "[[B]]\n").unwrap();
+        let changes = state.apply(&[dir.path().join("Shelf"), dir.path().join("Shelf/In.md")]);
+        assert_eq!(changes.files, [FileChange::Added("Shelf/In.md".into())]);
+        assert!(changes.structural());
+        assert_eq!(changes.notes, ["Shelf/In.md"]);
+        assert!(changes.same.is_empty());
+        assert_eq!(state.cache().backlinks("Shelf/In.md").len(), 1);
+        assert_eq!(state.cache().backlinks("B.md").len(), linking + 1);
+        // Seen again by its own path alone it is a change, and one that
+        // changed nothing.
+        let again = state.apply(&[dir.path().join("Shelf/In.md")]);
+        assert_eq!(again.files, [FileChange::Modified("Shelf/In.md".into())]);
+        assert_eq!(again.same, ["Shelf/In.md"]);
+        // An arrival that is gone by the end of the batch is a removal.
+        fs::write(dir.path().join("Brief.md"), "x\n").unwrap();
+        let mut seen = Vec::new();
+        {
+            let mut vault = state.vault.write().unwrap();
+            seen.extend(vault.refresh_path(&dir.path().join("Brief.md")));
+            fs::remove_file(dir.path().join("Brief.md")).unwrap();
+            seen.extend(vault.refresh_path(&dir.path().join("Brief.md")));
+        }
+        let gone = state.absorb(seen);
+        assert_eq!(gone.files, [FileChange::Removed("Brief.md".into())]);
+        assert!(state.cache().file("Brief.md").is_none());
+    }
+
     #[test]
     fn rename_without_updating_links_leaves_them_dangling() {
         let (dir, state) = vault();

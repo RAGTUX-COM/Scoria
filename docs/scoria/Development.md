@@ -8681,6 +8681,98 @@ place of the first one waiting, so a batch built from several changes may not en
 probe that found the lock orders is not in the tree: as a check in debug builds it fails
 twenty-two tests on orders that the two rules above make harmless.
 
+### Settings tabs and events together, 2026-12-24
+
+The two sections above were written on two branches, each from `main`, and say "the first thing
+after the milestone" each for its own. This is their merge: the settings branch with the events
+branch merged into it, so that whoever merges the second of the two has it done. The reasons
+are in [[Plugin SDK#Built so far]], "The two together"; the rules in
+[[Specification#Scoria plugins (experimental)]], "A tab and events together".
+
+**The conflicts** were thirteen files, all of them both branches adding at the same place: the
+host's `instantiate`, `Loaded` and `restart` (it now returns a `Started` with both lookups, the
+tab's and the handler's), its constants and imports; the test guest and its build; the host
+tests; `load_native_plugins` in the workspace, which ends by handing the tabs to Settings and
+then starting a delivery; the sample; and the notes. `git rerere` replayed a trial merge made
+against an older events branch for four of them.
+
+**By hand, where no conflict asked:**
+
+- `world plugin-events-settings` at the end of `wit/plugin.wit`.
+- `Runtime::deliver_events` starts a stopped plugin before it calls the handler
+  (`Loaded::started`) and takes the handler of the instance that is then running: the one it
+  held was the old instance's and cannot be called in the new store. A plugin that cannot
+  be started has lost the batch (`Loaded::strike`, which the trap's path now shares): a strike
+  and `rescan` owed. Without that the workspace's "more events wait" kept asking for a round
+  that could deliver nothing.
+- The events branch's host tests on the settings branch's clock. They loaded with
+  `Runtime::load`, whose ticker the other tests no longer have; they use `load` now. The
+  handler that never returns is inside `ticking`, or it never ends. The flood's "three calls,
+  each within a command's limit" had been a five-second wall-clock bound over all three, which
+  says nothing with no tick to stop a call: each call's processor time is now held under 95 ms,
+  as the large note's is. The two tests of `SharedPlugins` in the app loaded with the ticker
+  too, and load by hand now.
+- The sample keeps one struct, `Options`, with the handler's `notes` in it; the events branch's
+  `Data` struct, which wrote two keys and would have dropped the settings, is gone.
+- The test guest is built four ways, not two: `events` and `settings` are separate cargo
+  features, and `just plugin-guest` writes `guest.wasm` (both, the new world),
+  `guest-events.wasm`, `guest-settings.wasm` and `guest-plain.wasm` (neither).
+  `guest-plain.wasm` is the events branch's file, byte for byte: its source did not change, and
+  a rebuild gives the same size and other bytes, as its builds always have. `guest-0.8.wasm` is
+  untouched. The guest's handler used to write `{"events":N}` over `data.json`, which is where
+  its tab keeps its settings; it now sets that key in the object that is there, and the tab
+  keeps the key when it writes.
+- `Runtime::fail_restarts` (hidden, for tests) makes a plugin's restarts fail. A restart fails
+  in earnest when start-up misses its ticks, which a test can make likely with `ticking` and
+  cannot make certain.
+
+**Tests added.** Host, in `tests/host.rs`:
+`a_plugin_with_both_exports_has_its_tab_and_hears_its_events` (a change queues nothing and
+calls no handler; the count and the settings in one `data.json`; events waiting through a
+`display`, a `change` and a change that traps; the tab after a handler's trap),
+`a_component_may_have_one_of_the_two_exports_or_neither` (the four builds and the 0.8 guest,
+each with and without events listed),
+`a_plugin_that_will_not_start_loses_its_batches_and_then_its_events` (strikes, `rescan`, the
+other ways in, the three that end it, commands and tab back afterwards) and
+`the_world_with_both_exports_is_in_the_wit`; a unit test of `Permissions::grants` with both.
+App: `a_settings_tab_is_asked_of_the_runtime_that_is_loaded` (a round of the old generation
+dropped, a change checked against the new runtime's rows, the watcher's report of `data.json`
+no event, the vault closed).
+
+**Checked.** `cargo test --workspace`, `cargo fmt --all`, `cargo clippy --workspace
+--all-targets`, `cargo build --locked -p scoria` and `cargo check -p scoria
+--no-default-features`: clean; 61 host tests and 11 unit tests in `scoria-plugin`, 900 in the
+app. The host's test file and the app's four plugin tests 100 times each under
+`stress-ng --cpu 256` on 128 cores with other builds beside it (load average 450 to 700): no
+failure in either.
+
+**Driven.** The debug build in a private headless sway over the control socket, on a scratch
+vault of two notes with today's sample and the test guest enabled (every event, `readVault`,
+`writeVault`, `pluginData`).
+
+- At load each handler got `resolved`; the sample wrote its options at their defaults with
+  `"notes": 2`, the guest `{"events":1}`.
+- A note written from outside: `create C.md, changed C.md, resolve C.md, resolved`, the
+  sample's count 3 and the guest's 5. Deleted: `delete C.md, deleted C.md, resolved`, 2 and 8.
+- Settings opened: both plugins under the Community plugins heading. On the sample's tab,
+  *Show reading time* clicked: `"readingTime": true` in `data.json` with `"notes": 2` still
+  beside it, the *Reading speed* slider listed, and the guest's count still 8, so nobody was
+  called for the save.
+- With Settings still up, a note written from outside: the four events, the guest's count 12,
+  the sample's `"notes": 3` and its `"readingTime": true` kept.
+- Started again with `--settings example-plugin`: the tab with the toggle on.
+- The sample built from tag `v0.8.2`'s source and world, under another id, enabled alone: no
+  notice at load, three commands, *Count words* and *Count words in the vault* run
+  (`{"lastTotal": 6}` written), `--settings` with its id opens Community plugins, and a note
+  written from outside calls nothing.
+
+**Not checked, not built.** A control other than a toggle in the running app since the merge;
+Settings in its own window; a handler's trap with Settings open, in the app; Windows and
+macOS. A tab is not asked again when the plugin's handler saves `data.json` while Settings is
+up. The budgets are still the wall clock's in the app ([[Plugin SDK#Open questions]], Budgets
+in whose time), and the versioning question has changed shape ([[Plugin SDK#Open questions]],
+Versioning): three worlds for two additions is the last step that way.
+
 ## Spike gates
 
 The [[Specification]] sets three gates before any reader or writer work starts.

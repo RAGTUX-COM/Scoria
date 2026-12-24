@@ -179,6 +179,69 @@ impl DisplayLine {
         self
     }
 
+    /// The line with its source from `from` to the end, `source_len`,
+    /// hidden: a fenced block's opening or closing fence while no cursor
+    /// or selection is in the block, which Obsidian draws as an empty line
+    /// (the opening one carrying only the flair). What comes before `from`
+    /// -- a quote's marker, a list item's indent -- keeps its rendering; a
+    /// substitution `from` falls inside is hidden whole.
+    ///
+    /// A click on the hidden line lands at its end after a quote's marker (a
+    /// zero-width substitution), but before the fence after a list item's
+    /// indent, which is a copied piece `to_source` prefers; either way it is
+    /// on a line of the block, so the block opens.
+    pub fn hide_fence(mut self, from: usize, source_len: usize) -> DisplayLine {
+        let cut = self
+            .pieces
+            .iter()
+            .find_map(|p| match p {
+                Piece::Sub { source, .. } if source.start < from && from < source.end => {
+                    Some(source.start)
+                }
+                _ => None,
+            })
+            .unwrap_or(from);
+        let mut end = 0;
+        self.pieces.retain_mut(|p| match p {
+            Piece::Copy {
+                display,
+                source,
+                len,
+            } => {
+                if *source >= cut {
+                    return false;
+                }
+                *len = (*len).min(cut - *source);
+                end = end.max(*display + *len);
+                true
+            }
+            Piece::Sub {
+                display,
+                source,
+                len,
+                ..
+            } => {
+                if source.end > cut {
+                    return false;
+                }
+                end = end.max(*display + *len);
+                true
+            }
+        });
+        self.text.truncate(end);
+        self.pieces.push(Piece::Sub {
+            display: end,
+            source: cut..source_len,
+            len: 0,
+            kind: HighlightKind::CodeBlock,
+        });
+        self.math.retain(|m| m.display.end <= end);
+        self.html.retain(|h| h.display.end <= end);
+        self.tasks.retain(|t| t.display.end <= end);
+        self.images.retain(|i| i.display.end <= end);
+        self
+    }
+
     /// The source line unchanged (source mode, or nothing to hide).
     pub fn verbatim(text: &str, scale: f32, decor: Decor) -> DisplayLine {
         DisplayLine {
@@ -847,6 +910,29 @@ mod tests {
         let line = src.lines().nth(at).unwrap_or("");
         let touch: Vec<Range<usize>> = touch.into_iter().collect();
         display_line(line, &lines[at], &touch)
+    }
+
+    #[test]
+    fn a_hidden_fence_leaves_an_empty_line_that_maps_to_its_end() {
+        // Issue #109: ```bash and its closing ``` stayed on screen.
+        let src = "```bash\ncurl https://sh.rustup.rs | sh\n```\n";
+        for (at, len) in [(0, 7), (2, 3)] {
+            let d = render_at(src, at, None).hide_fence(0, len);
+            assert_eq!(d.text, "", "line {at}");
+            assert!(d.decor.code_block, "line {at} keeps its band");
+            assert_eq!(d.to_display(0), 0);
+            assert_eq!(d.to_source(0), len, "a click lands at the line's end");
+        }
+    }
+
+    #[test]
+    fn a_hidden_fence_keeps_the_quote_before_it() {
+        let src = "> ```js\n> x\n> ```\n";
+        let shown = render_at(src, 0, None);
+        let hidden = shown.clone().hide_fence(2, 7);
+        assert_eq!(hidden.decor, shown.decor, "the quote's bar stays");
+        assert_eq!(hidden.text, shown.text[..shown.to_display(2)]);
+        assert_eq!(hidden.to_source(hidden.text.len()), 7);
     }
 
     #[test]

@@ -2472,14 +2472,18 @@ impl Editor {
                     },
                 ))
             };
-            preview::display_line_pictured(
+            let display = preview::display_line_pictured(
                 text,
                 spans,
                 &self.touches_on_line(line),
                 &math,
                 &script,
                 &picture,
-            )
+            );
+            match self.hidden_fence(line) {
+                Some(from) => display.hide_fence(from, text.len()),
+                None => display,
+            }
         } else {
             let spans = self.highlights.get(line).map(Vec::as_slice).unwrap_or(&[]);
             source_display(text, spans)
@@ -2767,14 +2771,32 @@ impl Editor {
             return true;
         }
         let span = self.buf.line_starts()[entry.0.start]..self.buf.line_range(entry.0.end - 1).end;
+        !self.selection_touches(&span)
+    }
+
+    /// Whether any selection or cursor meets `span`, ends included.
+    fn selection_touches(&self, span: &Range<usize>) -> bool {
         let primary = Sel {
             anchor: self.buf.anchor,
             head: self.buf.head,
             goal: None,
         };
-        !std::iter::once(&primary)
+        std::iter::once(&primary)
             .chain(self.buf.extra.iter())
-            .any(|s| preview::touches(&[s.range()], &span))
+            .any(|s| preview::touches(&[s.range()], span))
+    }
+
+    /// Where Live Preview hides `line` from: the opening or closing fence of
+    /// a fenced block that no cursor or selection is in. A caret on any of
+    /// the block's lines reveals both fences, the way Obsidian shows them
+    /// while the block is being edited.
+    fn hidden_fence(&self, line: usize) -> Option<usize> {
+        let (col, flair) = fence_on_line(&self.flairs, line, self.buf.line_text(line))?;
+        if flair.last >= self.line_count() {
+            return None;
+        }
+        let span = self.buf.line_starts()[flair.line]..self.buf.line_range(flair.last).end;
+        (!self.selection_touches(&span)).then_some(col)
     }
 
     /// Shapes `line` the way the last frame did (same style and wrap width).
@@ -3514,7 +3536,17 @@ impl Editor {
                     None => return (head, goal_x),
                 }
             };
-            let col = self.buf.clamp_col(line, shaped.index_at(goal, row));
+            let mut col = self.buf.clamp_col(line, shaped.index_at(goal, row));
+            // A hidden fence is one replaced range, and a step into it
+            // lands on the near edge: observed in Obsidian 1.15.1, a goal
+            // within about 16 px of the line's start puts the caret at the
+            // start of the fence, anything further at its end, at every
+            // font size from 12 to 28 px.
+            if let Some(from) = self.hidden_fence(line) {
+                if goal < px(FENCE_NEAR_EDGE_PX) {
+                    col = from;
+                }
+            }
             self.buf.line_starts()[line] + col
         };
         (target, Some(f32::from(goal)))
@@ -6888,6 +6920,20 @@ fn widget_lines(text: &str, widgets: Vec<Widget>) -> Vec<(Range<usize>, Widget)>
 struct Flair {
     /// The line the opening fence is on.
     line: usize,
+    /// The block's last line: its closing fence when it has one, else the
+    /// last line of its body.
+    last: usize,
+    /// The fence's character, `` ` `` or `~`, and how many of it open the
+    /// block: what a closing fence must repeat at least as many times.
+    marker: u8,
+    fence_len: usize,
+    /// Whether the block ends in a closing fence. An unclosed block's last
+    /// line is body text, whatever it holds.
+    closed: bool,
+    /// The byte column its container's content starts at on the fence's
+    /// lines (a quote's `> `, a list item's indent), where the parser's
+    /// "at most three spaces" indent limit is counted from.
+    base: usize,
     /// The language's display name, the info string verbatim when there is
     /// no name for it, empty when the fence carries no info string.
     label: SharedString,
@@ -7117,12 +7163,8 @@ fn code_flairs(text: &str, doc: &Document<'_>) -> Vec<Flair> {
     let starts: Vec<usize> = std::iter::once(0)
         .chain(text.match_indices('\n').map(|(i, _)| i + 1))
         .collect();
-    let line_of = |offset: usize| match starts.binary_search(&offset) {
-        Ok(i) => i,
-        Err(i) => i - 1,
-    };
     let mut out = Vec::new();
-    collect_flairs(&doc.blocks, &line_of, &mut out);
+    collect_flairs(&doc.blocks, text, &starts, &mut out);
     // The label reads the info string as written. The parser's trims Unicode
     // whitespace and decodes escapes and entities (`c\\+\\+` is `c++` to it),
     // and Obsidian does neither: observed 2026-12-18. What stands before the
@@ -7140,6 +7182,63 @@ fn code_flairs(text: &str, doc: &Document<'_>) -> Vec<Flair> {
     out.sort_by_key(|f| f.line);
     out
 }
+
+/// Where a fence of `marker` starts on `text`, one line without its
+/// newline, and how long its run is: nothing but container markup and
+/// whitespace before it, and no more than three columns of indent past
+/// `base`, the way the parser reads a fence (`block.rs`). A tab counts four.
+fn fence_run(text: &str, marker: u8, base: usize) -> Option<(usize, usize)> {
+    let col = text.find(marker as char)?;
+    let before = &text[..col];
+    if !before.bytes().all(|b| {
+        matches!(
+            b,
+            b' ' | b'\t' | b'>' | b'-' | b'+' | b'*' | b'.' | b')' | b'0'..=b'9'
+        )
+    }) {
+        return None;
+    }
+    // Container markup past the container's own column is body text, not
+    // indent: `> ```` in a block is no closing fence.
+    let past = before.get(base.min(col)..)?;
+    if !past.bytes().all(|b| b == b' ' || b == b'\t') {
+        return None;
+    }
+    let indent: usize = past.bytes().map(|b| if b == b'\t' { 4 } else { 1 }).sum();
+    let run = text[col..].bytes().take_while(|&b| b == marker).count();
+    (indent <= 3).then_some((col, run))
+}
+
+/// The fenced block whose opening or closing fence `line` is, and the byte
+/// of `text` (that line's) the fence starts at. Whatever stands before it
+/// -- a quote's `>`, a list item's indent -- holds no fence character. The
+/// text is checked as well as the line number, so a parse that has not
+/// caught up with an edit yet hides nothing that is no longer a fence; an
+/// unclosed block's last line is body, not a fence, and keeps its text.
+fn fence_on_line<'f>(flairs: &'f [Flair], line: usize, text: &str) -> Option<(usize, &'f Flair)> {
+    let ix = flairs.partition_point(|f| f.line <= line).checked_sub(1)?;
+    let flair = &flairs[ix];
+    let opens = line == flair.line;
+    if !opens && !(flair.closed && line == flair.last) {
+        return None;
+    }
+    let text = text.trim_end_matches(['\r', '\n']);
+    let (col, run) = fence_run(text, flair.marker, flair.base)?;
+    let rest = &text[col + run..];
+    let fits = if opens {
+        // A backtick fence's info string holds no backtick: ``a```b`` is
+        // inline code, not an opening.
+        run >= flair.fence_len && (flair.marker != b'`' || !rest.contains('`'))
+    } else {
+        run >= flair.fence_len && rest.trim_end_matches([' ', '\t']).is_empty()
+    };
+    fits.then_some((col, flair))
+}
+
+/// How far from a hidden fence line's start, in pixels, a vertical step still
+/// lands before the fence rather than after it. Obsidian switches between
+/// 15.5 and 17.4 px whatever the font size.
+const FENCE_NEAR_EDGE_PX: f32 = 16.;
 
 /// The Source mode display of a line: its text as written, at its
 /// heading's size when it is a heading line. Obsidian 1.15.1 sizes
@@ -7265,11 +7364,15 @@ fn collect_code_runs(
     }
 }
 
-fn collect_flairs(blocks: &[Block<'_>], line_of: &dyn Fn(usize) -> usize, out: &mut Vec<Flair>) {
+fn collect_flairs(blocks: &[Block<'_>], text: &str, starts: &[usize], out: &mut Vec<Flair>) {
+    let line_of = |offset: usize| match starts.binary_search(&offset) {
+        Ok(i) => i,
+        Err(i) => i - 1,
+    };
     for block in blocks {
         match &block.kind {
             BlockKind::CodeBlock {
-                fence: Some(_),
+                fence: Some(fence),
                 info,
                 content,
             } => {
@@ -7280,19 +7383,49 @@ fn collect_flairs(blocks: &[Block<'_>], line_of: &dyn Fn(usize) -> usize, out: &
                     true => content.replace("\r\n", "\n"),
                     false => content.to_string(),
                 };
+                let line = line_of(block.span.start);
+                let mut last = line_of(block.span.end.saturating_sub(1).max(block.span.start));
+                let line_text = |n: usize| {
+                    let to = starts.get(n + 1).map_or(text.len(), |&next| next - 1);
+                    text[starts[n]..to].trim_end_matches('\r')
+                };
+                // Where the container's content starts on the fence's lines:
+                // the opening fence's column less its own indent.
+                let open = line_text(line);
+                let base = open
+                    .find(fence.marker as char)
+                    .map_or(0, |c| c.saturating_sub(fence.indent));
+                let closed = last > line
+                    && fence_run(line_text(last), fence.marker, base).is_some_and(|(col, run)| {
+                        run >= fence.length
+                            && line_text(last)[col + run..]
+                                .trim_end_matches([' ', '\t'])
+                                .is_empty()
+                    });
+                // A block that runs to the end of the note holds the blank
+                // lines after its body too, the one a new line just opened
+                // included: the caret there is in the block.
+                if !closed && text[block.span.end.min(text.len())..].trim().is_empty() {
+                    last = last.max(line_of(text.len()));
+                }
                 out.push(Flair {
-                    line: line_of(block.span.start),
+                    line,
+                    last,
+                    marker: fence.marker,
+                    fence_len: fence.length,
+                    closed,
+                    base,
                     label: language_display_name(info.as_deref().unwrap_or("")),
                     copy: body.strip_suffix('\n').unwrap_or(&body).to_string(),
                 });
             }
             BlockKind::CodeBlock { .. } => {}
             BlockKind::BlockQuote { children } | BlockKind::Callout { children, .. } => {
-                collect_flairs(children, line_of, out)
+                collect_flairs(children, text, starts, out)
             }
             BlockKind::List { items, .. } => {
                 for item in items {
-                    collect_flairs(&item.children, line_of, out);
+                    collect_flairs(&item.children, text, starts, out);
                 }
             }
             _ => {}
@@ -10206,6 +10339,121 @@ mod tests {
             flairs("```\n```\n"),
             vec![(0, String::new(), String::new())]
         );
+    }
+
+    /// Which lines of `src` are fences Live Preview may hide, as
+    /// `(line, column)`.
+    fn fences(src: &str) -> Vec<(usize, usize)> {
+        let doc = scoria_markdown::parse(src);
+        let flairs = code_flairs(src, &doc);
+        src.lines()
+            .enumerate()
+            .filter_map(|(line, text)| fence_on_line(&flairs, line, text).map(|(c, _)| (line, c)))
+            .collect()
+    }
+
+    #[test]
+    fn both_fences_of_a_block_are_found_whatever_its_language() {
+        // Issue #109: the fence lines of a ```bash block stayed visible.
+        for info in ["bash", "js", "scoria-made-up", ""] {
+            let src = format!("before\n```{info}\ncurl x | sh\n```\nafter\n");
+            assert_eq!(fences(&src), vec![(1, 0), (3, 0)], "{info:?}");
+        }
+        // A tilde fence, a longer closing run, a closing fence with
+        // trailing spaces, and CRLF.
+        assert_eq!(fences("~~~py\nx\n~~~~  \n"), vec![(0, 0), (2, 0)]);
+        assert_eq!(fences("```\r\nx\r\n```\r\n"), vec![(0, 0), (2, 0)]);
+        // Nested in a quote and in a list, the fence starts after the
+        // container's own markup.
+        assert_eq!(fences("> ```\n> x\n> ```\n"), vec![(0, 2), (2, 2)]);
+        assert_eq!(
+            fences("- item\n\n  ```js\n  x\n  ```\n"),
+            vec![(2, 2), (4, 2)]
+        );
+        // An empty block is its two fences.
+        assert_eq!(fences("```\n```\n"), vec![(0, 0), (1, 0)]);
+    }
+
+    #[test]
+    fn an_unclosed_block_hides_only_its_opening_fence() {
+        // Its last line is body text, and a body line holding backticks is
+        // not a fence either.
+        assert_eq!(fences("```js\nlet a = 1;\n``x\n"), vec![(0, 0)]);
+        assert_eq!(fences("```\n"), vec![(0, 0)]);
+        // An indented block has no fence at all.
+        assert_eq!(fences("    code\n"), vec![]);
+    }
+
+    #[test]
+    fn a_stale_parse_hides_no_line_that_is_no_longer_a_fence() {
+        let src = "```js\nx\n```\n";
+        let doc = scoria_markdown::parse(src);
+        let flairs = code_flairs(src, &doc);
+        assert!(fence_on_line(&flairs, 0, "typed over").is_none());
+        assert!(fence_on_line(&flairs, 2, "``` and more").is_none());
+    }
+
+    #[test]
+    fn an_unclosed_blocks_last_line_keeps_its_text_whatever_it_ends_in() {
+        // Review of #110: none of these is a closing fence, so only the
+        // opening one hides.
+        for src in [
+            "```\nfoo ```\n",
+            "```\nx\n    ```\n",
+            "```\nx\n\t```\n",
+            "- ```\n  x\n      ```\n",
+        ] {
+            assert_eq!(
+                fences(src),
+                vec![(0, if src.starts_with('-') { 2 } else { 0 })],
+                "{src:?}"
+            );
+        }
+        // Container markup past the container's own column is body text.
+        for (src, open) in [
+            ("```\n> ```\n", 0),
+            ("```\n- ```\n", 0),
+            ("```\n1. ```\n", 0),
+            ("> ```\n> > ```\n", 0),
+            ("- ```\n  - ```\n", 0),
+            ("1. ```\n   1. ```\n", 0),
+        ] {
+            let hidden = fences(src);
+            assert_eq!(hidden.len(), 1, "{src:?}");
+            assert_eq!(hidden[0].0, open, "{src:?}");
+        }
+        // Three columns past the container still close it.
+        assert_eq!(fences("```\nx\n   ```\n"), vec![(0, 0), (2, 3)]);
+        assert_eq!(fences("- ```\n  x\n     ```\n"), vec![(0, 2), (2, 5)]);
+    }
+
+    #[test]
+    fn an_opening_line_is_checked_for_what_may_open_a_fence() {
+        let src = "```js\nx\n```\n";
+        let doc = scoria_markdown::parse(src);
+        let flairs = code_flairs(src, &doc);
+        // A stale parse: the line is inline code now, or prose.
+        assert!(fence_on_line(&flairs, 0, "use ```a``` here").is_none());
+        assert!(fence_on_line(&flairs, 0, "```a``` here").is_none());
+        assert!(fence_on_line(&flairs, 0, "```rust").is_some());
+    }
+
+    /// The last line of each flair in `src`.
+    fn last_lines(src: &str) -> Vec<usize> {
+        let doc = scoria_markdown::parse(src);
+        code_flairs(src, &doc).iter().map(|f| f.last).collect()
+    }
+
+    #[test]
+    fn a_block_to_the_end_of_the_note_covers_the_lines_after_its_body() {
+        // Review of #110: the line a new Enter opens is in the block.
+        assert_eq!(last_lines("abc\n```js\n"), vec![2]);
+        assert_eq!(last_lines("```\nx\n\n\n"), vec![4]);
+        assert_eq!(last_lines("```js"), vec![0]);
+        // A closed block ends at its closing fence, and an unclosed one
+        // that something follows (outside its quote) ends before it.
+        assert_eq!(last_lines("```\nx\n```\n"), vec![2]);
+        assert_eq!(last_lines("> ```\n> x\n\nafter\n"), vec![1]);
     }
 
     #[test]

@@ -51,7 +51,11 @@ function Launch {
   $script:proc = Start-Process -FilePath $Exe -ArgumentList "--user-data-dir=`"$Udd`"", "--remote-debugging-port=$Port" -PassThru
   # The answer is printed rather than given as the exit status: node on Windows
   # can abort in libuv (UV_HANDLE_CLOSING) when it exits with a socket closing.
+  # Windows PowerShell 5.1 turns node's stderr (the libuv abort above) into a
+  # terminating error under 'Stop' even with 2>$null; the answer is read below.
+  $ErrorActionPreference = 'Continue'
   $said = node -e "import('file:///$cdp').then(async (m) => { await m.waitForObsidian(90000); const c = await m.connect(); const p = await c.vaultPath(); const n = (s) => s.replace(/[\\/]+$/, '').toLowerCase(); console.log(n(p) === n(process.env.VAULT) ? 'OURS' : 'WRONG ' + p); process.exit(0); }).catch((e) => { console.log('FAILED ' + e.message); process.exit(1); })" 2>$null
+  $ErrorActionPreference = 'Stop'
   if (-not ($said -contains 'OURS')) { throw "[run-block] Obsidian did not open $Vault ($said)" }
 }
 function Gone { try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 1 "$env:CDP_BASE/json" | Out-Null; return $false } catch { return $true } }

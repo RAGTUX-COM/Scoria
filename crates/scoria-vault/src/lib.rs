@@ -66,23 +66,23 @@ pub struct VaultFile {
     pub ctime: u64,
 }
 
-/// A file's modification time in milliseconds since the Unix epoch.
-fn mtime_ms(meta: &std::fs::Metadata) -> u64 {
-    meta.modified()
-        .ok()
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
-}
-
-/// A file's creation time in milliseconds since the Unix epoch, or its
-/// modification time where the filesystem records no birth time.
-fn ctime_ms(meta: &std::fs::Metadata) -> u64 {
-    meta.created()
-        .ok()
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or_else(|| mtime_ms(meta))
+/// A file's modification and creation times in milliseconds since the Unix
+/// epoch, from what its metadata's `modified()` and `created()` answered: the
+/// scan reads walkdir's `Metadata` and a refresh `std::fs`'s, and the two
+/// types share no trait. A modification time the filesystem does not say is
+/// zero, and the modification time stands in for a birth time it does not
+/// record.
+fn times_ms(
+    modified: std::io::Result<std::time::SystemTime>,
+    created: std::io::Result<std::time::SystemTime>,
+) -> (u64, u64) {
+    let epoch_ms = |time: std::io::Result<std::time::SystemTime>| {
+        time.ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_millis() as u64)
+    };
+    let mtime = epoch_ms(modified).unwrap_or(0);
+    (mtime, epoch_ms(created).unwrap_or(mtime))
 }
 
 /// What [`Vault::refresh_path`] found; paths are vault-relative.
@@ -434,7 +434,10 @@ impl Vault {
             }
             let (size, mtime, ctime) = entry
                 .metadata()
-                .map(|m| (m.len(), mtime_ms(&m), ctime_ms(&m)))
+                .map(|m| {
+                    let (mtime, ctime) = times_ms(m.modified(), m.created());
+                    (m.len(), mtime, ctime)
+                })
                 .unwrap_or((0, 0, 0));
             files.push(VaultFile {
                 kind: FileKind::from_path(&rel),
@@ -471,12 +474,13 @@ impl Vault {
         match std::fs::metadata(path) {
             Ok(meta) if meta.is_file() => {
                 self.add_ancestors(&rel);
+                let (mtime, ctime) = times_ms(meta.modified(), meta.created());
                 let file = VaultFile {
                     kind: FileKind::from_path(&rel),
                     path: rel.clone(),
                     size: meta.len(),
-                    mtime: mtime_ms(&meta),
-                    ctime: ctime_ms(&meta),
+                    mtime,
+                    ctime,
                 };
                 match self.files.binary_search_by(|f| f.path.cmp(&rel)) {
                     Ok(ix) => {
@@ -568,7 +572,13 @@ impl Vault {
         };
         // A byte order mark is not JSON. Windows editors leave one, and a
         // file carrying one is otherwise perfectly readable.
-        serde_json::from_str(text.strip_prefix('\u{feff}').unwrap_or(&text))
+        let body = text.strip_prefix('\u{feff}').unwrap_or(&text);
+        // A zero-byte file (one a crash or a tool left behind) says nothing,
+        // so it is read as the missing file it amounts to.
+        if body.trim().is_empty() {
+            return Ok(None);
+        }
+        serde_json::from_str(body)
             .map(Some)
             .map_err(|source| VaultError::Json { path, source })
     }
@@ -632,33 +642,39 @@ impl Vault {
             Ok(text) => {
                 let bom = text.starts_with('\u{feff}');
                 let body = text.strip_prefix('\u{feff}').unwrap_or(&text);
-                match serde_json::from_str::<serde_json::Value>(body) {
-                    // A value that says what the file already says is not a
-                    // change, and the file is not Scoria's to rewrite: one
-                    // indented with tabs or four spaces, ending in a
-                    // newline, with CRLF endings, a number spelled `2.50` or
-                    // an escaped `\/` would otherwise be reformatted by a
-                    // write that changed nothing. Objects compare without
-                    // regard to key order; nothing Scoria writes reorders
-                    // a map on purpose.
-                    Ok(old) => {
-                        let new = if merge {
-                            merge_config(old.clone(), fresh)
-                        } else {
-                            fresh
-                        };
-                        if new == old {
-                            return Ok(());
+                // An empty file has nothing in it a write could lose: it
+                // read as missing, and it is written as a new one.
+                if body.trim().is_empty() {
+                    (bom, fresh)
+                } else {
+                    match serde_json::from_str::<serde_json::Value>(body) {
+                        // A value that says what the file already says is not a
+                        // change, and the file is not Scoria's to rewrite: one
+                        // indented with tabs or four spaces, ending in a
+                        // newline, with CRLF endings, a number spelled `2.50` or
+                        // an escaped `\/` would otherwise be reformatted by a
+                        // write that changed nothing. Objects compare without
+                        // regard to key order; nothing Scoria writes reorders
+                        // a map on purpose.
+                        Ok(old) => {
+                            let new = if merge {
+                                merge_config(old.clone(), fresh)
+                            } else {
+                                fresh
+                            };
+                            if new == old {
+                                return Ok(());
+                            }
+                            (bom, new)
                         }
-                        (bom, new)
+                        // A file nobody can parse is a file nobody may
+                        // overwrite. Reading it gave defaults, so writing it
+                        // would put those defaults on disk in place of
+                        // everything the user had -- the one thing the vault
+                        // being the source of truth forbids. The bytes stay as
+                        // they are and the caller is told which file it was.
+                        Err(_) => return Err(VaultError::Unparseable(path)),
                     }
-                    // A file nobody can parse is a file nobody may
-                    // overwrite. Reading it gave defaults, so writing it
-                    // would put those defaults on disk in place of
-                    // everything the user had -- the one thing the vault
-                    // being the source of truth forbids. The bytes stay as
-                    // they are and the caller is told which file it was.
-                    Err(_) => return Err(VaultError::Unparseable(path)),
                 }
             }
             Err(_) => (false, fresh),
@@ -1163,6 +1179,23 @@ mod tests {
         assert!(!order(&vault).iter().any(|p| p == "Aaa new.md"));
     }
 
+    /// The scan reads a file's size and times through walkdir's `Metadata`
+    /// and a refresh through `std::fs`'s; a file neither touched must come
+    /// out of both the same, or every refresh would reorder the lists that
+    /// sort by time.
+    #[test]
+    fn a_scan_and_a_refresh_read_the_same_size_and_times() {
+        let dir = sample_vault();
+        let mut vault = Vault::open(dir.path()).unwrap();
+        let scanned = vault.files().to_vec();
+        assert!(!scanned.is_empty());
+        assert!(scanned.iter().all(|f| f.mtime > 0 && f.ctime > 0));
+        for file in &scanned {
+            vault.refresh_path(&dir.path().join(&file.path));
+        }
+        assert_eq!(vault.files(), scanned);
+    }
+
     #[test]
     fn refresh_path_tracks_files_folders_and_removals() {
         let dir = sample_vault();
@@ -1512,6 +1545,28 @@ mod tests {
         let err = vault.replace_config("types.json", &types).unwrap_err();
         assert!(matches!(err, VaultError::Unparseable(_)), "{err:?}");
         assert_eq!(fs::read_to_string(&path).unwrap(), broken, "bytes changed");
+    }
+
+    /// A zero-byte config file is not an unparseable one: there is nothing
+    /// in it to keep. It reads as missing, and a setting written to it is
+    /// written as to a new file, where refusing would leave the setting
+    /// unwritable for good. A mark on its own stays the file's.
+    #[test]
+    fn an_empty_config_file_reads_as_missing_and_takes_a_write() {
+        let dir = sample_vault();
+        let path = dir.path().join(".obsidian/types.json");
+        let vault = Vault::open(dir.path()).unwrap();
+        let mut types = PropertyTypes::default();
+        types.types.insert("owner".into(), "text".into());
+        for (empty, mark) in [("", ""), ("\n", ""), ("\u{feff}", "\u{feff}")] {
+            fs::write(&path, empty).unwrap();
+            let read: Option<PropertyTypes> = vault.read_config("types.json").unwrap();
+            assert!(read.is_none(), "{empty:?} read as {read:?}");
+            vault.write_config("types.json", &types).unwrap();
+            let written = fs::read_to_string(&path).unwrap();
+            assert!(written.starts_with(&format!("{mark}{{")), "{written:?}");
+            assert!(written.contains("\"owner\": \"text\""), "{written}");
+        }
     }
 
     /// A key taken out of `types.json` (a property set back to Automatic,

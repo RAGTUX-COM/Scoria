@@ -610,3 +610,278 @@ fn a_language_is_claimed_once() {
     assert!(runtime.contains_command("first:count-words"));
     assert!(!runtime.contains_command("second:count-words"));
 }
+
+// ----- the settings tab ------------------------------------------------------
+
+use scoria_plugin::settings::{Control, Setting, Value};
+use scoria_plugin::SettingTab;
+
+const DATA_AND_VAULT: &str =
+    r#"{"apiVersion":1,"pluginData":true,"readVault":true,"writeVault":true}"#;
+
+fn access(dir: &tempfile::TempDir) -> Option<Arc<dyn Access>> {
+    Some(Arc::new(Vault::open(dir.path()).expect("the vault")) as Arc<dyn Access>)
+}
+
+/// The guest's tab as it stands.
+fn tab(runtime: &mut Runtime, dir: &tempfile::TempDir) -> SettingTab {
+    runtime.setting_tab(ID, access(dir)).expect("a tab")
+}
+
+fn rows(runtime: &mut Runtime, dir: &tempfile::TempDir) -> Vec<Setting> {
+    tab(runtime, dir).settings.expect("rows")
+}
+
+fn setting(rows: &[Setting], id: &str) -> Setting {
+    let found = rows.iter().find(|s| s.id == id && !s.heading);
+    found.unwrap_or_else(|| panic!("no setting {id}")).clone()
+}
+
+fn change(
+    runtime: &mut Runtime,
+    dir: &tempfile::TempDir,
+    id: &str,
+    value: Value,
+) -> Result<Outcome, String> {
+    runtime.change_setting(ID, id, value, in_vault(dir, "", false))
+}
+
+#[test]
+fn a_plugin_describes_its_settings_tab_as_rows() {
+    let (dir, mut runtime) = loaded(DATA);
+    let tabs = runtime.setting_tabs(access(&dir));
+    assert_eq!(tabs.len(), 1);
+    assert_eq!(
+        (tabs[0].plugin.as_str(), tabs[0].name.as_str()),
+        (ID, "Test Guest")
+    );
+    assert!(tabs[0].keeps_data);
+    let rows = tabs[0].settings.clone().expect("rows");
+    assert!(rows[0].heading && rows[0].name == "Test settings");
+    let loud = setting(&rows, "loud");
+    assert_eq!(
+        (loud.name.as_str(), loud.desc.as_str()),
+        ("Loud", "Shout the count.")
+    );
+    assert_eq!(loud.control, Control::Toggle(false));
+    assert!(matches!(
+        setting(&rows, "notes").control,
+        Control::TextArea(_)
+    ));
+    let Control::Dropdown(mode) = setting(&rows, "mode").control else {
+        panic!("a dropdown");
+    };
+    assert_eq!(mode.value, "words");
+    assert_eq!(mode.options[1].display, "Characters");
+    let Control::Slider(size) = setting(&rows, "size").control else {
+        panic!("a slider");
+    };
+    assert_eq!(
+        (size.min, size.max, size.step, size.value),
+        (0.0, 10.0, 0.5, 3.0)
+    );
+    assert!(setting(&rows, "locked").disabled);
+    let Control::Button(reset) = setting(&rows, "reset").control else {
+        panic!("a button");
+    };
+    assert!(reset.warning && !reset.cta && reset.text == "Reset");
+    // Asking for the tab wrote nothing.
+    assert!(!data_json(&dir).exists());
+}
+
+#[test]
+fn a_change_is_saved_to_data_json_and_the_tab_follows_it() {
+    let (dir, mut runtime) = loaded(DATA);
+    // The Label row is there only while Loud is on.
+    assert!(!rows(&mut runtime, &dir).iter().any(|s| s.id == "label"));
+    let outcome = change(&mut runtime, &dir, "loud", Value::Toggle(true)).expect("changed");
+    assert_eq!(outcome.written, [".obsidian/plugins/test-guest/data.json"]);
+    let after = rows(&mut runtime, &dir);
+    assert_eq!(setting(&after, "loud").control, Control::Toggle(true));
+    assert!(after.iter().any(|s| s.id == "label"));
+    change(&mut runtime, &dir, "label", Value::Text("a \"b\"".into())).expect("text");
+    change(&mut runtime, &dir, "notes", Value::Text("one\ntwo".into())).expect("text area");
+    change(&mut runtime, &dir, "mode", Value::Dropdown("chars".into())).expect("dropdown");
+    change(&mut runtime, &dir, "size", Value::Slider(7.5)).expect("slider");
+    assert_eq!(
+        std::fs::read_to_string(data_json(&dir)).expect("written"),
+        r#"{"loud": true, "label": "a \"b\"", "notes": "one\ntwo", "mode": "chars", "size": 7.5}"#
+    );
+    // A plugin started afresh reads the same values back from the file.
+    let vault = Vault::open(dir.path()).expect("the vault");
+    let (mut again, errors) = Runtime::load(&vault, &[ID.to_string()], |_| false);
+    assert_eq!(errors, Vec::<String>::new());
+    let after = rows(&mut again, &dir);
+    let Control::Text(label) = setting(&after, "label").control else {
+        panic!("a text field");
+    };
+    assert_eq!(
+        (label.value.as_str(), label.placeholder.as_str()),
+        ("a \"b\"", "Label")
+    );
+    let Control::TextArea(notes) = setting(&after, "notes").control else {
+        panic!("a text area");
+    };
+    assert_eq!(notes.value, "one\ntwo");
+    // A button is a change too, and may post a notice.
+    let outcome = change(&mut again, &dir, "reset", Value::Click).expect("reset");
+    assert_eq!(outcome.notices, ["Settings reset"]);
+    assert_eq!(std::fs::read(data_json(&dir)).expect("written"), b"{}");
+}
+
+#[test]
+fn a_change_that_leaves_the_bytes_alone_writes_nothing_and_a_bom_is_kept() {
+    let (dir, mut runtime) = loaded(DATA);
+    let path = data_json(&dir);
+    let theirs = "\u{feff}{\"loud\": false, \"label\": \"\", \"notes\": \"\", \"mode\": \"words\", \"size\": 3}";
+    std::fs::write(&path, theirs).expect("data.json");
+    let mut permissions = std::fs::metadata(&path).expect("meta").permissions();
+    permissions.set_readonly(true);
+    std::fs::set_permissions(&path, permissions.clone()).expect("read-only");
+    // Set to what it already is: the same bytes, so no write is tried.
+    let outcome = change(&mut runtime, &dir, "mode", Value::Dropdown("words".into())).expect("ok");
+    assert!(
+        outcome.written.is_empty() && outcome.errors.is_empty(),
+        "{outcome:?}"
+    );
+    #[allow(clippy::permissions_set_readonly_false)]
+    permissions.set_readonly(false);
+    std::fs::set_permissions(&path, permissions).expect("writable");
+    change(&mut runtime, &dir, "size", Value::Slider(4.0)).expect("changed");
+    let written = std::fs::read_to_string(&path).expect("written");
+    assert!(written.starts_with("\u{feff}{\"loud\": false"), "{written}");
+    assert!(written.ends_with("\"size\": 4}"), "{written}");
+}
+
+#[test]
+fn the_host_refuses_a_change_the_tab_could_not_have_made() {
+    let (dir, mut runtime) = loaded(DATA);
+    let refused = [
+        ("nothing", Value::Toggle(true), "displays no setting"),
+        ("label", Value::Text("x".into()), "displays no setting"),
+        ("locked", Value::Toggle(true), "disabled"),
+        (
+            "loud",
+            Value::Text("yes".into()),
+            "not one the setting's control holds",
+        ),
+        (
+            "mode",
+            Value::Dropdown("lines".into()),
+            "not one of the dropdown's options",
+        ),
+        ("size", Value::Slider(11.0), "outside the slider's limits"),
+        (
+            "size",
+            Value::Slider(f64::NAN),
+            "outside the slider's limits",
+        ),
+        ("notes", Value::Text("a\r\nb".into()), "LF text"),
+        (
+            "reset",
+            Value::Toggle(true),
+            "not one the setting's control holds",
+        ),
+    ];
+    for (id, value, why) in refused {
+        let error = change(&mut runtime, &dir, id, value).expect_err(id);
+        assert!(error.contains(why), "{id}: {error}");
+    }
+    assert!(!data_json(&dir).exists());
+    // A slider's value lands on one of its steps.
+    change(&mut runtime, &dir, "size", Value::Slider(7.3)).expect("changed");
+    let Control::Slider(size) = setting(&rows(&mut runtime, &dir), "size").control else {
+        panic!("a slider");
+    };
+    assert_eq!(size.value, 7.5);
+    // A one-line field takes no line break.
+    change(&mut runtime, &dir, "loud", Value::Toggle(true)).expect("changed");
+    let error = change(&mut runtime, &dir, "label", Value::Text("a\nb".into())).expect_err("\\n");
+    assert!(error.contains("one line"), "{error}");
+}
+
+#[test]
+fn a_change_that_fails_traps_or_never_returns_saves_nothing() {
+    let (dir, mut runtime) = with_other(DATA_AND_VAULT, b"line\n");
+    let error = change(&mut runtime, &dir, "fail", Value::Click).expect_err("fails");
+    assert_eq!(error, "failed after the save");
+    let error = change(&mut runtime, &dir, "crash", Value::Click).expect_err("traps");
+    assert!(error.contains("the plugin stopped"), "{error}");
+    let started = Instant::now();
+    let error = change(&mut runtime, &dir, "spin", Value::Click).expect_err("spins");
+    assert!(
+        error.contains("the setting's change ran past its time limit"),
+        "{error}"
+    );
+    assert!(started.elapsed() < Duration::from_secs(5));
+    assert!(!data_json(&dir).exists());
+    // The plugin was started again each time, and goes on.
+    assert_eq!(
+        setting(&rows(&mut runtime, &dir), "loud").control,
+        Control::Toggle(false)
+    );
+    change(&mut runtime, &dir, "loud", Value::Toggle(true)).expect("changed");
+    assert!(data_json(&dir).exists());
+    // A change reaches the vault as a command does, by what was granted.
+    let outcome = change(&mut runtime, &dir, "touch", Value::Click).expect("touched");
+    assert_eq!(outcome.written, ["Other.md"]);
+    assert_eq!(other(&dir), b"line\nAppended by the test guest.\n");
+}
+
+#[test]
+fn a_tab_changes_nothing_while_it_is_displayed() {
+    let (dir, mut runtime) = with_other(DATA_AND_VAULT, b"line\n");
+    let rows = rows(&mut runtime, &dir);
+    let said = &rows
+        .iter()
+        .find(|s| s.name == "While displayed")
+        .expect("the row")
+        .desc;
+    assert_eq!(
+        said,
+        "save: a settings tab changes nothing while it is displayed; \
+         modify: a settings tab changes nothing while it is displayed"
+    );
+    assert!(!data_json(&dir).exists());
+    assert_eq!(other(&dir), b"line\n");
+}
+
+#[test]
+fn without_plugin_data_a_setting_lasts_until_the_plugin_starts_again() {
+    let (dir, mut runtime) = loaded(ALL);
+    assert!(!tab(&mut runtime, &dir).keeps_data);
+    let outcome = change(&mut runtime, &dir, "loud", Value::Toggle(true)).expect("changed");
+    assert!(outcome.written.is_empty(), "{outcome:?}");
+    assert!(!data_json(&dir).exists());
+    assert_eq!(
+        setting(&rows(&mut runtime, &dir), "loud").control,
+        Control::Toggle(true)
+    );
+    // A trap starts the plugin again, and what it held in memory is gone.
+    change(&mut runtime, &dir, "crash", Value::Click).expect_err("traps");
+    assert_eq!(
+        setting(&rows(&mut runtime, &dir), "loud").control,
+        Control::Toggle(false)
+    );
+}
+
+#[test]
+fn a_plugin_that_displays_no_rows_has_no_tab_and_one_that_spins_says_so() {
+    let (dir, mut runtime) = loaded(DATA);
+    std::fs::write(data_json(&dir), r#"{"tab": "none"}"#).expect("data.json");
+    assert_eq!(runtime.setting_tab(ID, access(&dir)), None);
+    assert!(runtime.setting_tabs(access(&dir)).is_empty());
+    assert_eq!(runtime.setting_tab("not-loaded", access(&dir)), None);
+    let error = change(&mut runtime, &dir, "loud", Value::Toggle(true)).expect_err("no tab");
+    assert!(error.contains("displays no setting"), "{error}");
+    std::fs::write(data_json(&dir), r#"{"tab": "spin"}"#).expect("data.json");
+    let started = Instant::now();
+    let tab = tab(&mut runtime, &dir);
+    assert_eq!(
+        tab.settings,
+        Err("the settings tab ran past its time limit".to_string())
+    );
+    assert!(started.elapsed() < Duration::from_secs(5));
+    // The plugin's commands are still there.
+    assert!(runtime.can_run(&id("append-line"), None));
+}

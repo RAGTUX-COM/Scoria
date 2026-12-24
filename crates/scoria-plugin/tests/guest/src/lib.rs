@@ -171,4 +171,255 @@ impl Guest for TestGuest {
     }
 }
 
+// ----- the settings tab ------------------------------------------------------
+
+use exports::scoria::plugin::settings::{
+    ButtonComponent, Control, DropdownComponent, DropdownOption, Guest as SettingsGuest, Setting,
+    SliderComponent, TextComponent, Value,
+};
+
+/// Where the settings live when the manifest grants no `pluginData`: the
+/// instance's memory, gone when the plugin is started again.
+static MEMORY: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+fn stored() -> String {
+    match data::load() {
+        Ok(json) => json.unwrap_or_default(),
+        Err(_) => MEMORY.lock().unwrap().clone().unwrap_or_default(),
+    }
+}
+
+fn store(json: String) -> Result<(), String> {
+    if data::load().is_ok() {
+        data::save(&json)
+    } else {
+        *MEMORY.lock().unwrap() = Some(json);
+        Ok(())
+    }
+}
+
+/// The token after `"key":` in the flat object this guest writes: a string
+/// with its quotes, or a bare word.
+fn raw<'a>(json: &'a str, key: &str) -> Option<&'a str> {
+    let rest = json.split_once(&format!("\"{key}\""))?.1.trim_start();
+    let rest = rest.strip_prefix(':')?.trim_start();
+    if let Some(body) = rest.strip_prefix('"') {
+        let mut escaped = false;
+        for (at, c) in body.char_indices() {
+            match c {
+                '\\' if !escaped => escaped = true,
+                '"' if !escaped => return Some(&rest[..at + 2]),
+                _ => escaped = false,
+            }
+        }
+        return None;
+    }
+    let end = rest.find([',', '}', '\n']).unwrap_or(rest.len());
+    Some(rest[..end].trim())
+}
+
+fn quoted(text: &str) -> String {
+    let mut out = String::from("\"");
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+fn unquoted(token: &str) -> String {
+    let body = &token[1..token.len() - 1];
+    let mut out = String::new();
+    let mut chars = body.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => match chars.next() {
+                Some('n') => out.push('\n'),
+                Some(c) => out.push(c),
+                None => {}
+            },
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+struct Options {
+    loud: bool,
+    label: String,
+    notes: String,
+    mode: String,
+    size: f64,
+}
+
+impl Options {
+    fn read(json: &str) -> Options {
+        let text = |key: &str, default: &str| {
+            raw(json, key)
+                .filter(|token| token.len() >= 2 && token.starts_with('"'))
+                .map(unquoted)
+                .unwrap_or_else(|| default.to_string())
+        };
+        Options {
+            loud: raw(json, "loud") == Some("true"),
+            label: text("label", ""),
+            notes: text("notes", ""),
+            mode: text("mode", "words"),
+            size: raw(json, "size")
+                .and_then(|n| n.parse().ok())
+                .unwrap_or(3.0),
+        }
+    }
+    fn json(&self) -> String {
+        format!(
+            "{{\"loud\": {}, \"label\": {}, \"notes\": {}, \"mode\": {}, \"size\": {}}}",
+            self.loud,
+            quoted(&self.label),
+            quoted(&self.notes),
+            quoted(&self.mode),
+            self.size
+        )
+    }
+}
+
+fn row(id: &str, name: &str, desc: &str, control: Control) -> Setting {
+    Setting {
+        id: id.into(),
+        name: name.into(),
+        desc: desc.into(),
+        heading: false,
+        disabled: false,
+        control,
+    }
+}
+
+fn press(id: &str, name: &str, warning: bool) -> Setting {
+    let button = ButtonComponent {
+        text: name.into(),
+        cta: false,
+        warning,
+    };
+    row(id, name, "", Control::Button(button))
+}
+
+impl SettingsGuest for TestGuest {
+    fn display() -> Vec<Setting> {
+        let json = stored();
+        if json.contains("\"tab\": \"none\"") {
+            return Vec::new();
+        }
+        if json.contains("\"tab\": \"spin\"") {
+            spin();
+        }
+        let options = Options::read(&json);
+        let field = |value: &str, placeholder: &str| TextComponent {
+            value: value.into(),
+            placeholder: placeholder.into(),
+        };
+        let mut rows = vec![
+            Setting {
+                heading: true,
+                ..row("", "Test settings", "", Control::None)
+            },
+            row(
+                "loud",
+                "Loud",
+                "Shout the count.",
+                Control::Toggle(options.loud),
+            ),
+        ];
+        // A row that is there only while another is on.
+        if options.loud {
+            let label = field(&options.label, "Label");
+            rows.push(row("label", "Label", "", Control::Text(label)));
+        }
+        let modes = [("words", "Words"), ("chars", "Characters")];
+        rows.extend([
+            row(
+                "notes",
+                "Notes",
+                "",
+                Control::TextArea(field(&options.notes, "Notes")),
+            ),
+            row(
+                "mode",
+                "Count",
+                "",
+                Control::Dropdown(DropdownComponent {
+                    options: modes
+                        .iter()
+                        .map(|(value, display)| DropdownOption {
+                            value: value.to_string(),
+                            display: display.to_string(),
+                        })
+                        .collect(),
+                    value: options.mode.clone(),
+                }),
+            ),
+            row(
+                "size",
+                "Size",
+                "",
+                Control::Slider(SliderComponent {
+                    min: 0.0,
+                    max: 10.0,
+                    step: 0.5,
+                    value: options.size,
+                }),
+            ),
+            Setting {
+                disabled: true,
+                ..row("locked", "Locked", "", Control::Toggle(false))
+            },
+            press("reset", "Reset", true),
+            press("fail", "Save, then fail", false),
+            press("touch", "Append a line to Other.md", false),
+            press("spin", "Never return", false),
+            press("crash", "Trap", false),
+        ]);
+        // What a tab is answered when it tries to change something.
+        let save = data::save("{}").err().unwrap_or_else(|| "saved".into());
+        let modify = vault::modify("Other.md", "changed\n")
+            .err()
+            .unwrap_or_else(|| "modified".into());
+        rows.push(row(
+            "",
+            "While displayed",
+            &format!("save: {save}; modify: {modify}"),
+            Control::None,
+        ));
+        rows
+    }
+
+    fn change(id: String, value: Value) -> Result<(), String> {
+        let mut options = Options::read(&stored());
+        match (id.as_str(), value) {
+            ("loud", Value::Toggle(on)) => options.loud = on,
+            ("label", Value::Text(text)) => options.label = text,
+            ("notes", Value::Text(text)) => options.notes = text,
+            ("mode", Value::Dropdown(mode)) => options.mode = mode,
+            ("size", Value::Slider(size)) => options.size = size,
+            ("reset", Value::Click) => {
+                workspace::notice("Settings reset");
+                return store("{}".into());
+            }
+            ("fail", Value::Click) => {
+                options.loud = !options.loud;
+                store(options.json())?;
+                return Err("failed after the save".into());
+            }
+            ("touch", Value::Click) => return append("Other.md"),
+            ("spin", Value::Click) => spin(),
+            ("crash", Value::Click) => unreachable!("the test guest's trap"),
+            (other, _) => return Err(format!("unknown setting {other}")),
+        }
+        store(options.json())
+    }
+}
+
 export!(TestGuest);

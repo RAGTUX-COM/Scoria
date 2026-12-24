@@ -16,7 +16,21 @@ use std::{
 use wasmtime::component::{Component, HasSelf, Linker};
 use wasmtime::{Config, Engine, Store, StoreLimits, StoreLimitsBuilder};
 
-wasmtime::component::bindgen!({ world: "plugin", path: "wit" });
+wasmtime::component::bindgen!({
+    world: "plugin",
+    path: "wit",
+    additional_derives: [PartialEq],
+});
+
+/// A settings tab as a plugin describes it: the world's `settings`
+/// interface, in the shapes the app draws from.
+pub mod settings {
+    pub use super::exports::scoria::plugin::settings::{
+        ButtonComponent, Control, DropdownComponent, DropdownOption, Setting, SliderComponent,
+        TextComponent, Value,
+    };
+}
+use settings::{Control, Setting, Value};
 
 const EPOCH_TICK: Duration = Duration::from_millis(5);
 // Relative epochs, not exact wall-clock deadlines: scheduling can add jitter.
@@ -27,6 +41,15 @@ const MAX_NOTE: usize = 2 * 1024 * 1024;
 /// A plugin's fence languages, and the code-block results kept per runtime.
 const MAX_LANGUAGES: usize = 16;
 const MAX_PROCESSED: usize = 512;
+/// A settings tab's rows, a dropdown's options, and the bytes of a row's
+/// name, its description and a text control's value.
+const MAX_SETTINGS: usize = 256;
+const MAX_OPTIONS: usize = 256;
+const MAX_SETTING_NAME: usize = 256;
+const MAX_SETTING_DESC: usize = 4096;
+const MAX_SETTING_TEXT: usize = 64 * 1024;
+/// The most steps a slider's limits may make.
+const MAX_SLIDER_STEPS: f64 = 10_000.0;
 
 /// The fence languages Obsidian renders itself, which a plugin cannot claim:
 /// `mermaid` diagrams, the Search plugin's `query` and the Bases plugin's
@@ -224,7 +247,13 @@ struct Call {
     changes: Vec<Change>,
     /// `data.json` as the command last saved it, written when it returns.
     data: Option<String>,
+    /// Set while a settings tab is asked for its rows: it reads what the
+    /// manifest grants and changes nothing.
+    read_only: bool,
 }
+
+/// What `vault.modify` and `data.save` answer while a tab is displayed.
+const DISPLAY_IS_READ_ONLY: &str = "a settings tab changes nothing while it is displayed";
 
 impl Call {
     fn open_note(&self, path: &str) -> Option<&OpenNote> {
@@ -327,6 +356,9 @@ impl scoria::plugin::vault::Host for Host {
                 "write permission denied".into()
             });
         }
+        if call.read_only {
+            return Err(DISPLAY_IS_READ_ONLY.into());
+        }
         if text.len() > MAX_NOTE || text.contains('\r') || text.contains('\0') {
             return Err("invalid note replacement (use LF text within 2 MiB)".into());
         }
@@ -388,6 +420,9 @@ impl scoria::plugin::data::Host for Host {
     }
     fn save(&mut self, json: String) -> Result<(), String> {
         self.data_access()?;
+        if self.call.as_ref().is_some_and(|call| call.read_only) {
+            return Err(DISPLAY_IS_READ_ONLY.into());
+        }
         if json.len() > MAX_NOTE {
             return Err("plugin data is larger than 2 MiB".into());
         }
@@ -637,7 +672,149 @@ pub struct RegisteredCommand {
     guest_id: String,
     has_check: bool,
 }
+/// A plugin's settings tab, for the Settings window to draw.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SettingTab {
+    /// The plugin's id and its manifest's name, which titles the tab.
+    pub plugin: String,
+    pub name: String,
+    /// Whether the manifest grants `pluginData`. Without it the plugin has
+    /// nowhere to keep a value, and a setting lasts only until the plugin
+    /// is next started.
+    pub keeps_data: bool,
+    /// The rows, or why they could not be had.
+    pub settings: Result<Vec<Setting>, String>,
+}
+
+/// Whether a row carries something to change.
+fn has_control(setting: &Setting) -> bool {
+    !setting.heading && setting.control != Control::None
+}
+
+/// The rows a plugin displayed, if the host can draw them and name each
+/// control back to the plugin: otherwise what is wrong with which row.
+fn checked_settings(settings: Vec<Setting>) -> Result<Vec<Setting>, String> {
+    if settings.len() > MAX_SETTINGS {
+        return Err(format!("more than {MAX_SETTINGS} settings"));
+    }
+    for (ix, setting) in settings.iter().enumerate() {
+        let row = if setting.id.is_empty() {
+            format!("setting {}", ix + 1)
+        } else {
+            format!("setting {:?}", setting.id)
+        };
+        if setting.name.len() > MAX_SETTING_NAME || setting.desc.len() > MAX_SETTING_DESC {
+            return Err(format!("{row}: its name or description is too long"));
+        }
+        if !has_control(setting) {
+            continue;
+        }
+        if !valid_id(&setting.id) {
+            return Err(format!(
+                "{row}: a control needs an id of letters, digits, - and _"
+            ));
+        }
+        if settings[..ix]
+            .iter()
+            .any(|old| has_control(old) && old.id == setting.id)
+        {
+            return Err(format!("{row}: the id is used twice"));
+        }
+        match &setting.control {
+            Control::None | Control::Toggle(_) => {}
+            Control::Text(text) | Control::TextArea(text) => {
+                if text.value.len() > MAX_SETTING_TEXT || text.placeholder.len() > MAX_SETTING_NAME
+                {
+                    return Err(format!("{row}: its text is too long"));
+                }
+            }
+            Control::Dropdown(dropdown) => {
+                let options = &dropdown.options;
+                if options.is_empty() || options.len() > MAX_OPTIONS {
+                    return Err(format!("{row}: a dropdown has 1 to {MAX_OPTIONS} options"));
+                }
+                for (n, option) in options.iter().enumerate() {
+                    if option.value.len() > MAX_SETTING_NAME
+                        || option.display.len() > MAX_SETTING_NAME
+                    {
+                        return Err(format!("{row}: an option is too long"));
+                    }
+                    if options[..n].iter().any(|old| old.value == option.value) {
+                        return Err(format!("{row}: option {:?} is listed twice", option.value));
+                    }
+                }
+            }
+            Control::Slider(slider) => {
+                let finite = [slider.min, slider.max, slider.step, slider.value]
+                    .iter()
+                    .all(|n| n.is_finite());
+                if !finite
+                    || slider.min >= slider.max
+                    || slider.step <= 0.0
+                    || (slider.max - slider.min) / slider.step > MAX_SLIDER_STEPS
+                {
+                    return Err(format!(
+                        "{row}: a slider needs min < max and a step making at most {MAX_SLIDER_STEPS} steps"
+                    ));
+                }
+            }
+            Control::Button(button) => {
+                if button.text.trim().is_empty() || button.text.len() > MAX_SETTING_NAME {
+                    return Err(format!("{row}: a button needs a text"));
+                }
+            }
+        }
+    }
+    Ok(settings)
+}
+
+/// The value a slider holds for `value`: the nearest of its steps, within
+/// its limits.
+pub fn slider_step(slider: &settings::SliderComponent, value: f64) -> f64 {
+    let steps = ((value - slider.min) / slider.step).round();
+    (slider.min + steps * slider.step).clamp(slider.min, slider.max)
+}
+
+/// `value` as the control of `setting` can hold it, or why it cannot: the
+/// plugin is only ever told of a change its own tab could have made.
+fn checked_value(setting: &Setting, value: Value) -> Result<Value, String> {
+    match (&setting.control, value) {
+        (Control::Toggle(_), Value::Toggle(on)) => Ok(Value::Toggle(on)),
+        (Control::Text(_), Value::Text(text)) => {
+            if text.len() > MAX_SETTING_TEXT || text.chars().any(char::is_control) {
+                return Err("a text setting takes one line within 64 KiB".into());
+            }
+            Ok(Value::Text(text))
+        }
+        (Control::TextArea(_), Value::Text(text)) => {
+            if text.len() > MAX_SETTING_TEXT || text.contains(['\r', '\0']) {
+                return Err("a text area takes LF text within 64 KiB".into());
+            }
+            Ok(Value::Text(text))
+        }
+        (Control::Dropdown(dropdown), Value::Dropdown(picked)) => {
+            if !dropdown.options.iter().any(|o| o.value == picked) {
+                return Err(format!("{picked:?} is not one of the dropdown's options"));
+            }
+            Ok(Value::Dropdown(picked))
+        }
+        (Control::Slider(slider), Value::Slider(n)) => {
+            if !n.is_finite() || n < slider.min || n > slider.max {
+                return Err("the value is outside the slider's limits".into());
+            }
+            Ok(Value::Slider(slider_step(slider, n)))
+        }
+        (Control::Button(_), Value::Click) => Ok(Value::Click),
+        _ => Err("the value is not one the setting's control holds".into()),
+    }
+}
+
 struct Loaded {
+    /// The manifest's name.
+    name: String,
+    /// The settings tab as last displayed, which a change is checked
+    /// against; empty until it is first asked for.
+    tab: Vec<Setting>,
     /// The linked component and what its manifest was granted, kept to
     /// start it again after a trap.
     pre: PluginPre<Host>,
@@ -724,8 +901,13 @@ fn instantiate(
 
 /// What a call that did not come back says to the user.
 fn failure(error: &wasmtime::Error) -> String {
+    stopped(error, "the command")
+}
+
+/// The same for a call that is not a command's: `what` names it.
+fn stopped(error: &wasmtime::Error, what: &str) -> String {
     match error.downcast_ref::<wasmtime::Trap>() {
-        Some(wasmtime::Trap::Interrupt) => "the command ran past its time limit".into(),
+        Some(wasmtime::Trap::Interrupt) => format!("{what} ran past its time limit"),
         Some(trap) => format!("the plugin stopped: {trap}"),
         None => format!("the plugin stopped: {}", error.root_cause()),
     }
@@ -923,6 +1105,8 @@ fn load_one(
         }
     }
     Ok(Loaded {
+        name: manifest.name,
+        tab: Vec::new(),
         pre,
         permissions: manifest.scoria,
         instance,
@@ -943,6 +1127,34 @@ impl Loaded {
             self.instance = instance;
             self.store = store;
         }
+    }
+}
+impl Loaded {
+    /// Asks the plugin for its settings tab and keeps what it answered, for
+    /// the next change to be checked against.
+    fn display(&mut self, access: Option<Arc<dyn Access>>) -> Result<Vec<Setting>, String> {
+        arm(&mut self.store, RUN_EPOCHS);
+        let host = self.store.data_mut();
+        host.clear();
+        host.call = Some(Call {
+            access,
+            read_only: true,
+            ..Call::default()
+        });
+        let result = self
+            .instance
+            .scoria_plugin_settings()
+            .call_display(&mut self.store);
+        self.store.data_mut().clear();
+        let settings = match result {
+            Ok(settings) => checked_settings(settings),
+            Err(error) => {
+                self.restart();
+                Err(stopped(&error, "the settings tab"))
+            }
+        };
+        self.tab = settings.clone().unwrap_or_default();
+        settings
     }
 }
 impl Runtime {
@@ -1145,6 +1357,113 @@ impl Runtime {
         }
         Ok(outcome)
     }
+
+    /// Every loaded plugin's settings tab, by plugin id: those that
+    /// display at least one row, and those whose rows could not be had.
+    pub fn setting_tabs(&mut self, access: Option<Arc<dyn Access>>) -> Vec<SettingTab> {
+        let ids: Vec<String> = self.plugins.keys().cloned().collect();
+        ids.iter()
+            .filter_map(|id| self.setting_tab(id, access.clone()))
+            .collect()
+    }
+
+    /// One plugin's settings tab as it stands now, asked of the plugin
+    /// under a command's time limit: `None` for a plugin that is not
+    /// loaded or displays no rows. The plugin reads its `data.json` and the
+    /// vault as its manifest grants, and can change neither.
+    pub fn setting_tab(
+        &mut self,
+        plugin: &str,
+        access: Option<Arc<dyn Access>>,
+    ) -> Option<SettingTab> {
+        let p = self.plugins.get_mut(plugin)?;
+        let settings = p.display(access);
+        if matches!(&settings, Ok(rows) if rows.is_empty()) {
+            return None;
+        }
+        Some(SettingTab {
+            plugin: plugin.to_string(),
+            name: p.name.clone(),
+            keeps_data: p.permissions.plugin_data,
+            settings,
+        })
+    }
+
+    /// Tells a plugin that a control of its settings tab was used. The row
+    /// is looked up in the tab the plugin last displayed (asked for now if
+    /// it never was), and a row that is missing or disabled, or a value its
+    /// control cannot hold, is refused before the plugin hears of it. The
+    /// call then runs as a command does: what it saved and changed is made
+    /// only once it returns `Ok`, and a trap or the time limit starts the
+    /// plugin again.
+    pub fn change_setting(
+        &mut self,
+        plugin: &str,
+        id: &str,
+        value: Value,
+        context: RunContext,
+    ) -> Result<Outcome, String> {
+        let RunContext {
+            active,
+            open,
+            access,
+        } = context;
+        let p = self
+            .plugins
+            .get_mut(plugin)
+            .ok_or("the plugin is not loaded")?;
+        if p.tab.is_empty() {
+            p.display(access.clone())?;
+        }
+        let setting = p
+            .tab
+            .iter()
+            .find(|s| has_control(s) && s.id == id)
+            .ok_or_else(|| format!("the plugin displays no setting {id:?}"))?;
+        if setting.disabled {
+            return Err(format!("setting {id:?} is disabled"));
+        }
+        let value = checked_value(setting, value).map_err(|e| format!("setting {id:?}: {e}"))?;
+        let open = open
+            .into_iter()
+            .filter(|note| note.text.len() <= MAX_NOTE)
+            .collect();
+        arm(&mut p.store, RUN_EPOCHS);
+        let host = p.store.data_mut();
+        host.clear();
+        host.call = Some(Call {
+            active,
+            open,
+            access,
+            ..Call::default()
+        });
+        let result = p
+            .instance
+            .scoria_plugin_settings()
+            .call_change(&mut p.store, id, &value);
+        // The rows may depend on what just changed: the next change is
+        // checked against a tab displayed after this one.
+        p.tab.clear();
+        let host = p.store.data_mut();
+        let call = host.call.take();
+        let data_path = host.data_path.clone();
+        let mut outcome = Outcome {
+            notices: std::mem::take(&mut host.notices),
+            ..Outcome::default()
+        };
+        host.clear();
+        match result {
+            Ok(answer) => answer?,
+            Err(error) => {
+                p.restart();
+                return Err(stopped(&error, "the setting's change"));
+            }
+        }
+        if let Some(call) = call {
+            commit(call, &data_path, &mut outcome);
+        }
+        Ok(outcome)
+    }
 }
 
 #[cfg(test)]
@@ -1234,6 +1553,106 @@ mod tests {
         for language in ["", "two words", "tab\there", "a`b", &"x".repeat(65)] {
             assert!(!valid_language(language), "{language}");
         }
+    }
+    fn setting(id: &str, control: Control) -> Setting {
+        Setting {
+            id: id.into(),
+            name: "Name".into(),
+            desc: String::new(),
+            heading: false,
+            disabled: false,
+            control,
+        }
+    }
+    fn slider(min: f64, max: f64, step: f64) -> Control {
+        Control::Slider(settings::SliderComponent {
+            min,
+            max,
+            step,
+            value: min,
+        })
+    }
+    fn dropdown(values: &[&str]) -> Control {
+        Control::Dropdown(settings::DropdownComponent {
+            options: values
+                .iter()
+                .map(|v| settings::DropdownOption {
+                    value: v.to_string(),
+                    display: v.to_uppercase(),
+                })
+                .collect(),
+            value: String::new(),
+        })
+    }
+    #[test]
+    fn a_settings_tab_is_checked_row_by_row() {
+        let heading = Setting {
+            heading: true,
+            ..setting("", Control::None)
+        };
+        let fine = vec![
+            heading.clone(),
+            setting("", Control::None),
+            setting("on", Control::Toggle(true)),
+            setting("pick", dropdown(&["a", "b"])),
+            setting("size", slider(0.0, 1.0, 0.1)),
+            // A heading's id is nobody's, so it clashes with none.
+            Setting {
+                id: "on".into(),
+                ..heading.clone()
+            },
+        ];
+        assert_eq!(checked_settings(fine.clone()), Ok(fine));
+        let button = |text: &str| {
+            Control::Button(settings::ButtonComponent {
+                text: text.into(),
+                cta: false,
+                warning: false,
+            })
+        };
+        let wrong = [
+            (vec![setting("", Control::Toggle(true))], "needs an id"),
+            (vec![setting("a b", Control::Toggle(true))], "needs an id"),
+            (
+                vec![
+                    setting("on", Control::Toggle(true)),
+                    setting("on", Control::Toggle(false)),
+                ],
+                "used twice",
+            ),
+            (vec![setting("pick", dropdown(&[]))], "1 to 256 options"),
+            (vec![setting("pick", dropdown(&["a", "a"]))], "listed twice"),
+            (vec![setting("size", slider(1.0, 1.0, 0.1))], "min < max"),
+            (vec![setting("size", slider(0.0, 1.0, 0.0))], "min < max"),
+            (vec![setting("size", slider(0.0, 1e9, 1.0))], "steps"),
+            (
+                vec![setting("size", slider(0.0, f64::NAN, 1.0))],
+                "min < max",
+            ),
+            (vec![setting("go", button(" "))], "needs a text"),
+            (
+                vec![Setting {
+                    name: "x".repeat(MAX_SETTING_NAME + 1),
+                    ..heading.clone()
+                }],
+                "too long",
+            ),
+            (vec![heading; MAX_SETTINGS + 1], "more than 256"),
+        ];
+        for (rows, why) in wrong {
+            let error = checked_settings(rows).expect_err(why);
+            assert!(error.contains(why), "{error}");
+        }
+    }
+    #[test]
+    fn a_slider_value_lands_on_a_step_within_the_limits() {
+        let Control::Slider(s) = slider(1.0, 10.0, 2.5) else {
+            unreachable!()
+        };
+        assert_eq!(slider_step(&s, 1.0), 1.0);
+        assert_eq!(slider_step(&s, 4.9), 6.0);
+        assert_eq!(slider_step(&s, 9.9), 10.0);
+        assert_eq!(slider_step(&s, 99.0), 10.0);
     }
     #[test]
     fn the_vault_grant_reaches_no_vault_when_none_is_open() {

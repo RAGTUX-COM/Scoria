@@ -1,0 +1,5182 @@
+{
+ "run": {
+  "startedAt": "2026-12-24T11:54:01.517Z",
+  "steps": {
+   "s00": {
+    "title": "New tab - scoria-probe-vault.fnsM7z - Obsidian 1.15.1",
+    "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "switcher": true,
+    "bookmarks": true,
+    "options": {
+     "showExistingOnly": false,
+     "showAttachments": true,
+     "showAllFileTypes": false
+    },
+    "focusNewTab": true,
+    "showUnsupportedFiles": false,
+    "files": [
+     "Alpha.md",
+     "Board.canvas",
+     "Doc.pdf",
+     "Folder/Beta.md",
+     "Folder/Sub/Gamma.md",
+     "Home.md",
+     "Image.png",
+     "Links.md",
+     "Table.base",
+     "Tech Stack.md",
+     "data.xyz"
+    ],
+    "lastOpen": []
+   },
+   "s01": {
+    "lastOpen": [],
+    "prompt": {
+     "placeholder": "Find or create a note...",
+     "value": "",
+     "rows": [],
+     "empty": "No recent files found. Type to search...",
+     "instructions": [
+      {
+       "command": "ctrl ↵",
+       "text": "to open in new tab"
+      },
+      {
+       "command": "ctrl alt ↵",
+       "text": "to open to the right"
+      },
+      {
+       "command": "shift ↵",
+       "text": "to create"
+      }
+     ],
+     "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+    },
+    "styles": {
+     "prompt": {
+      "fontSize": "15px",
+      "color": "rgb(218, 218, 218)",
+      "fontWeight": "400",
+      "display": "flex",
+      "flexDirection": "column",
+      "h": 147.09375,
+      "w": 700
+     },
+     "item": null,
+     "content": null,
+     "title": null,
+     "note": null,
+     "aux": null,
+     "flair": null,
+     "hotkey": null,
+     "instructions": {
+      "fontSize": "12px",
+      "color": "rgb(179, 179, 179)",
+      "fontWeight": "400",
+      "display": "flex",
+      "flexDirection": "row",
+      "h": 31.59375,
+      "w": 698
+     },
+     "instruction": {
+      "fontSize": "12px",
+      "color": "rgb(179, 179, 179)",
+      "fontWeight": "400",
+      "display": "block",
+      "flexDirection": "row",
+      "h": 15.59375,
+      "w": 143.90625
+     },
+     "command": {
+      "fontSize": "12px",
+      "color": "rgb(179, 179, 179)",
+      "fontWeight": "600",
+      "display": "inline",
+      "flexDirection": "row",
+      "h": 17,
+      "w": 34.671875
+     }
+    }
+   },
+   "s02": {
+    "opened": [
+     "Alpha.md",
+     "Folder/Beta.md",
+     "Tech Stack.md",
+     "Board.canvas",
+     "Home.md"
+    ],
+    "lastOpen": [
+     "Board.canvas",
+     "Tech Stack.md",
+     "Folder/Beta.md",
+     "Alpha.md",
+     "Home.md"
+    ],
+    "prompt": {
+     "placeholder": "Find or create a note...",
+     "value": "",
+     "rows": [
+      {
+       "cls": "suggestion-item mod-complex is-selected",
+       "text": "Board.canvas",
+       "selected": true,
+       "title": "Board.canvas",
+       "note": null,
+       "aux": "",
+       "icons": [],
+       "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\">Board.canvas</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div></div>"
+      },
+      {
+       "cls": "suggestion-item mod-complex",
+       "text": "Tech Stack",
+       "selected": false,
+       "title": "Tech Stack",
+       "note": null,
+       "aux": "",
+       "icons": [],
+       "html": "<div class=\"suggestion-item mod-complex\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\">Tech Stack</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div></div>"
+      },
+      {
+       "cls": "suggestion-item mod-complex",
+       "text": "Folder/Beta",
+       "selected": false,
+       "title": "Folder/Beta",
+       "note": null,
+       "aux": "",
+       "icons": [],
+       "html": "<div class=\"suggestion-item mod-complex\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\">Folder/Beta</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div></div>"
+      },
+      {
+       "cls": "suggestion-item mod-complex",
+       "text": "Alpha",
+       "selected": false,
+       "title": "Alpha",
+       "note": null,
+       "aux": "",
+       "icons": [],
+       "html": "<div class=\"suggestion-item mod-complex\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\">Alpha</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div></div>"
+      },
+      {
+       "cls": "suggestion-item mod-complex",
+       "text": "Home",
+       "selected": false,
+       "title": "Home",
+       "note": null,
+       "aux": "",
+       "icons": [],
+       "html": "<div class=\"suggestion-item mod-complex\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\">Home</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div></div>"
+      }
+     ],
+     "empty": null,
+     "instructions": [
+      {
+       "command": "ctrl ↵",
+       "text": "to open in new tab"
+      },
+      {
+       "command": "ctrl alt ↵",
+       "text": "to open to the right"
+      },
+      {
+       "command": "shift ↵",
+       "text": "to create"
+      }
+     ],
+     "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+    }
+   },
+   "s02b": {
+    "seq": [
+     {
+      "what": "reset to Home",
+      "lastOpen": [
+       "Home.md",
+       "Board.canvas",
+       "Tech Stack.md",
+       "Folder/Beta.md",
+       "Alpha.md"
+      ],
+      "active": "Home.md"
+     },
+     {
+      "what": "open Alpha.md",
+      "lastOpen": [
+       "Home.md",
+       "Board.canvas",
+       "Tech Stack.md",
+       "Folder/Beta.md",
+       "Alpha.md"
+      ],
+      "active": "Alpha.md"
+     },
+     {
+      "what": "open Folder/Beta.md",
+      "lastOpen": [
+       "Alpha.md",
+       "Home.md",
+       "Board.canvas",
+       "Tech Stack.md",
+       "Folder/Beta.md"
+      ],
+      "active": "Folder/Beta.md"
+     },
+     {
+      "what": "open Tech Stack.md",
+      "lastOpen": [
+       "Folder/Beta.md",
+       "Alpha.md",
+       "Home.md",
+       "Board.canvas",
+       "Tech Stack.md"
+      ],
+      "active": "Tech Stack.md"
+     },
+     {
+      "what": "open Alpha.md",
+      "lastOpen": [
+       "Tech Stack.md",
+       "Folder/Beta.md",
+       "Alpha.md",
+       "Home.md",
+       "Board.canvas"
+      ],
+      "active": "Alpha.md"
+     },
+     {
+      "what": "new tab Gamma",
+      "lastOpen": [
+       "Alpha.md",
+       "Tech Stack.md",
+       "Folder/Beta.md",
+       "Home.md",
+       "Board.canvas"
+      ],
+      "active": "Folder/Sub/Gamma.md"
+     },
+     {
+      "what": "back to the first tab",
+      "lastOpen": [
+       "Folder/Sub/Gamma.md",
+       "Alpha.md",
+       "Tech Stack.md",
+       "Folder/Beta.md",
+       "Home.md",
+       "Board.canvas"
+      ],
+      "active": "Alpha.md"
+     }
+    ],
+    "rows": [
+     "Folder/Sub/Gamma",
+     "Alpha",
+     "Tech Stack",
+     "Folder/Beta",
+     "Home",
+     "Board.canvas"
+    ]
+   },
+   "s03": {
+    "runs": [
+     {
+      "query": "alp",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "alp",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "Alpha",
+         "selected": true,
+         "title": "Alpha",
+         "note": null,
+         "aux": "",
+         "icons": [],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Alp</span>ha</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div></div>"
+        },
+        {
+         "cls": "suggestion-item mod-complex",
+         "text": "AlphaAlpha",
+         "selected": false,
+         "title": "Alpha",
+         "note": "Alpha",
+         "aux": "",
+         "icons": [
+          "svg-icon lucide-bookmark"
+         ],
+         "html": "<div class=\"suggestion-item mod-complex\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Alp</span>ha</div><div class=\"suggestion-note\">Alpha</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-bookmark\"></svg></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      }
+     },
+     {
+      "query": "beta",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "beta",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "Folder/Beta",
+         "selected": true,
+         "title": "Folder/Beta",
+         "note": null,
+         "aux": "",
+         "icons": [],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\">Folder/<span class=\"suggestion-highlight\">Beta</span></div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div></div>"
+        },
+        {
+         "cls": "suggestion-item mod-complex",
+         "text": "Beta titledFolder/Beta",
+         "selected": false,
+         "title": "Beta titled",
+         "note": "Folder/Beta",
+         "aux": "",
+         "icons": [
+          "svg-icon lucide-bookmark"
+         ],
+         "html": "<div class=\"suggestion-item mod-complex\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Beta</span> titled</div><div class=\"suggestion-note\">Folder/Beta</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-bookmark\"></svg></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      }
+     },
+     {
+      "query": "gam",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "gam",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "Folder/Sub/Gamma",
+         "selected": true,
+         "title": "Folder/Sub/Gamma",
+         "note": null,
+         "aux": "",
+         "icons": [],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\">Folder/Sub/<span class=\"suggestion-highlight\">Gam</span>ma</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div></div>"
+        },
+        {
+         "cls": "suggestion-item mod-complex",
+         "text": "Gamma aliasFolder/Sub/Gamma",
+         "selected": false,
+         "title": "Gamma alias",
+         "note": "Folder/Sub/Gamma",
+         "aux": "",
+         "icons": [
+          "svg-icon lucide-forward"
+         ],
+         "html": "<div class=\"suggestion-item mod-complex\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Gam</span>ma alias</div><div class=\"suggestion-note\">Folder/Sub/Gamma</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\" aria-label=\"Alias\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-forward\"></svg></span></div></div>"
+        },
+        {
+         "cls": "suggestion-item mod-complex",
+         "text": "Group one/GammaFolder/Sub/Gamma",
+         "selected": false,
+         "title": "Group one/Gamma",
+         "note": "Folder/Sub/Gamma",
+         "aux": "",
+         "icons": [
+          "svg-icon lucide-bookmark"
+         ],
+         "html": "<div class=\"suggestion-item mod-complex\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\">Group one/<span class=\"suggestion-highlight\">Gam</span>ma</div><div class=\"suggestion-note\">Folder/Sub/Gamma</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-bookmark\"></svg></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      }
+     },
+     {
+      "query": "gee",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "gee",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "GeeFolder/Sub/Gamma",
+         "selected": true,
+         "title": "Gee",
+         "note": "Folder/Sub/Gamma",
+         "aux": "",
+         "icons": [
+          "svg-icon lucide-forward"
+         ],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Gee</span></div><div class=\"suggestion-note\">Folder/Sub/Gamma</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\" aria-label=\"Alias\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-forward\"></svg></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      },
+      "styles": {
+       "prompt": {
+        "fontSize": "15px",
+        "color": "rgb(218, 218, 218)",
+        "fontWeight": "400",
+        "display": "flex",
+        "flexDirection": "column",
+        "h": 154.6875,
+        "w": 700
+       },
+       "item": {
+        "fontSize": "15px",
+        "color": "rgb(218, 218, 218)",
+        "fontWeight": "400",
+        "display": "flex",
+        "flexDirection": "row",
+        "h": 47.09375,
+        "w": 674
+       },
+       "content": {
+        "fontSize": "15px",
+        "color": "rgb(218, 218, 218)",
+        "fontWeight": "400",
+        "display": "flex",
+        "flexDirection": "column",
+        "h": 35.09375,
+        "w": 110.65625
+       },
+       "title": {
+        "fontSize": "15px",
+        "color": "rgb(218, 218, 218)",
+        "fontWeight": "400",
+        "display": "block",
+        "flexDirection": "row",
+        "h": 19.5,
+        "w": 110.65625
+       },
+       "note": {
+        "fontSize": "12px",
+        "color": "rgb(179, 179, 179)",
+        "fontWeight": "400",
+        "display": "block",
+        "flexDirection": "row",
+        "h": 15.59375,
+        "w": 110.65625
+       },
+       "aux": {
+        "fontSize": "15px",
+        "color": "rgb(218, 218, 218)",
+        "fontWeight": "400",
+        "display": "flex",
+        "flexDirection": "row",
+        "h": 16,
+        "w": 32
+       },
+       "flair": {
+        "fontSize": "15px",
+        "color": "rgb(179, 179, 179)",
+        "fontWeight": "400",
+        "display": "flex",
+        "flexDirection": "row",
+        "h": 16,
+        "w": 16
+       },
+       "hotkey": null,
+       "instructions": {
+        "fontSize": "12px",
+        "color": "rgb(179, 179, 179)",
+        "fontWeight": "400",
+        "display": "flex",
+        "flexDirection": "row",
+        "h": 31.59375,
+        "w": 698
+       },
+       "instruction": {
+        "fontSize": "12px",
+        "color": "rgb(179, 179, 179)",
+        "fontWeight": "400",
+        "display": "block",
+        "flexDirection": "row",
+        "h": 15.59375,
+        "w": 143.90625
+       },
+       "command": {
+        "fontSize": "12px",
+        "color": "rgb(179, 179, 179)",
+        "fontWeight": "600",
+        "display": "inline",
+        "flexDirection": "row",
+        "h": 17,
+        "w": 34.671875
+       }
+      }
+     },
+     {
+      "query": "gamma alias",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "gamma alias",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "Gamma aliasFolder/Sub/Gamma",
+         "selected": true,
+         "title": "Gamma alias",
+         "note": "Folder/Sub/Gamma",
+         "aux": "",
+         "icons": [
+          "svg-icon lucide-forward"
+         ],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Gamma</span> <span class=\"suggestion-highlight\">alias</span></div><div class=\"suggestion-note\">Folder/Sub/Gamma</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\" aria-label=\"Alias\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-forward\"></svg></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      }
+     },
+     {
+      "query": "missing",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "missing",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "Missing note",
+         "selected": true,
+         "title": "Missing note",
+         "note": null,
+         "aux": "",
+         "icons": [
+          "svg-icon lucide-file-plus"
+         ],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Missing</span> note</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\" aria-label=\"Not created yet, select to create\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-file-plus\"></svg></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      }
+     },
+     {
+      "query": "image",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "image",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "Image.png",
+         "selected": true,
+         "title": "Image.png",
+         "note": null,
+         "aux": "",
+         "icons": [],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Image</span>.png</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      }
+     },
+     {
+      "query": "doc",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "doc",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "Doc.pdf",
+         "selected": true,
+         "title": "Doc.pdf",
+         "note": null,
+         "aux": "",
+         "icons": [],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Doc</span>.pdf</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      }
+     },
+     {
+      "query": "board",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "board",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "Board.canvas",
+         "selected": true,
+         "title": "Board.canvas",
+         "note": null,
+         "aux": "",
+         "icons": [],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Board</span>.canvas</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      }
+     },
+     {
+      "query": "table",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "table",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "Table.base",
+         "selected": true,
+         "title": "Table.base",
+         "note": null,
+         "aux": "",
+         "icons": [],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Table</span>.base</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      }
+     },
+     {
+      "query": "data",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "data",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "Tech Stack#DatabasesTech Stack#Databases",
+         "selected": true,
+         "title": "Tech Stack#Databases",
+         "note": "Tech Stack#Databases",
+         "aux": "",
+         "icons": [
+          "svg-icon lucide-bookmark"
+         ],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\">Tech Stack#<span class=\"suggestion-highlight\">Data</span>bases</div><div class=\"suggestion-note\">Tech Stack#Databases</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-bookmark\"></svg></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      }
+     },
+     {
+      "query": "tech",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "tech",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "Tech Stack",
+         "selected": true,
+         "title": "Tech Stack",
+         "note": null,
+         "aux": "",
+         "icons": [],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Tech</span> Stack</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div></div>"
+        },
+        {
+         "cls": "suggestion-item mod-complex",
+         "text": "Tech Stack#^055971Tech Stack#^055971",
+         "selected": false,
+         "title": "Tech Stack#^055971",
+         "note": "Tech Stack#^055971",
+         "aux": "",
+         "icons": [
+          "svg-icon lucide-bookmark"
+         ],
+         "html": "<div class=\"suggestion-item mod-complex\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Tech</span> Stack#^055971</div><div class=\"suggestion-note\">Tech Stack#^055971</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-bookmark\"></svg></span></div></div>"
+        },
+        {
+         "cls": "suggestion-item mod-complex",
+         "text": "Tech Stack#DatabasesTech Stack#Databases",
+         "selected": false,
+         "title": "Tech Stack#Databases",
+         "note": "Tech Stack#Databases",
+         "aux": "",
+         "icons": [
+          "svg-icon lucide-bookmark"
+         ],
+         "html": "<div class=\"suggestion-item mod-complex\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Tech</span> Stack#Databases</div><div class=\"suggestion-note\">Tech Stack#Databases</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-bookmark\"></svg></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      },
+      "styles": {
+       "prompt": {
+        "fontSize": "15px",
+        "color": "rgb(218, 218, 218)",
+        "fontWeight": "400",
+        "display": "flex",
+        "flexDirection": "column",
+        "h": 235.28125,
+        "w": 700
+       },
+       "item": {
+        "fontSize": "15px",
+        "color": "rgb(218, 218, 218)",
+        "fontWeight": "400",
+        "display": "flex",
+        "flexDirection": "row",
+        "h": 31.5,
+        "w": 674
+       },
+       "content": {
+        "fontSize": "15px",
+        "color": "rgb(218, 218, 218)",
+        "fontWeight": "400",
+        "display": "flex",
+        "flexDirection": "column",
+        "h": 19.5,
+        "w": 75.25
+       },
+       "title": {
+        "fontSize": "15px",
+        "color": "rgb(218, 218, 218)",
+        "fontWeight": "400",
+        "display": "block",
+        "flexDirection": "row",
+        "h": 19.5,
+        "w": 75.25
+       },
+       "note": {
+        "fontSize": "12px",
+        "color": "rgb(179, 179, 179)",
+        "fontWeight": "400",
+        "display": "block",
+        "flexDirection": "row",
+        "h": 15.59375,
+        "w": 145
+       },
+       "aux": {
+        "fontSize": "15px",
+        "color": "rgb(218, 218, 218)",
+        "fontWeight": "400",
+        "display": "flex",
+        "flexDirection": "row",
+        "h": 0,
+        "w": 16
+       },
+       "flair": {
+        "fontSize": "15px",
+        "color": "rgb(179, 179, 179)",
+        "fontWeight": "400",
+        "display": "flex",
+        "flexDirection": "row",
+        "h": 0,
+        "w": 0
+       },
+       "hotkey": null,
+       "instructions": {
+        "fontSize": "12px",
+        "color": "rgb(179, 179, 179)",
+        "fontWeight": "400",
+        "display": "flex",
+        "flexDirection": "row",
+        "h": 31.59375,
+        "w": 698
+       },
+       "instruction": {
+        "fontSize": "12px",
+        "color": "rgb(179, 179, 179)",
+        "fontWeight": "400",
+        "display": "block",
+        "flexDirection": "row",
+        "h": 15.59375,
+        "w": 143.90625
+       },
+       "command": {
+        "fontSize": "12px",
+        "color": "rgb(179, 179, 179)",
+        "fontWeight": "600",
+        "display": "inline",
+        "flexDirection": "row",
+        "h": 17,
+        "w": 34.671875
+       }
+      }
+     },
+     {
+      "query": "055971",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "055971",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "Tech Stack#^055971Tech Stack#^055971",
+         "selected": true,
+         "title": "Tech Stack#^055971",
+         "note": "Tech Stack#^055971",
+         "aux": "",
+         "icons": [
+          "svg-icon lucide-bookmark"
+         ],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\">Tech Stack#^<span class=\"suggestion-highlight\">055971</span></div><div class=\"suggestion-note\">Tech Stack#^055971</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-bookmark\"></svg></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      }
+     },
+     {
+      "query": "databases",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "databases",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "Tech Stack#DatabasesTech Stack#Databases",
+         "selected": true,
+         "title": "Tech Stack#Databases",
+         "note": "Tech Stack#Databases",
+         "aux": "",
+         "icons": [
+          "svg-icon lucide-bookmark"
+         ],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\">Tech Stack#<span class=\"suggestion-highlight\">Databases</span></div><div class=\"suggestion-note\">Tech Stack#Databases</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-bookmark\"></svg></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      }
+     },
+     {
+      "query": "Tech Stack#",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "Tech Stack#",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "Tech Stack#^055971Tech Stack#^055971",
+         "selected": true,
+         "title": "Tech Stack#^055971",
+         "note": "Tech Stack#^055971",
+         "aux": "",
+         "icons": [
+          "svg-icon lucide-bookmark"
+         ],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Tech</span> <span class=\"suggestion-highlight\">Stack#</span>^055971</div><div class=\"suggestion-note\">Tech Stack#^055971</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-bookmark\"></svg></span></div></div>"
+        },
+        {
+         "cls": "suggestion-item mod-complex",
+         "text": "Tech Stack#DatabasesTech Stack#Databases",
+         "selected": false,
+         "title": "Tech Stack#Databases",
+         "note": "Tech Stack#Databases",
+         "aux": "",
+         "icons": [
+          "svg-icon lucide-bookmark"
+         ],
+         "html": "<div class=\"suggestion-item mod-complex\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Tech</span> <span class=\"suggestion-highlight\">Stack#</span>Databases</div><div class=\"suggestion-note\">Tech Stack#Databases</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-bookmark\"></svg></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      }
+     },
+     {
+      "query": "Tech Stack#Data",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "Tech Stack#Data",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "Tech Stack#DatabasesTech Stack#Databases",
+         "selected": true,
+         "title": "Tech Stack#Databases",
+         "note": "Tech Stack#Databases",
+         "aux": "",
+         "icons": [
+          "svg-icon lucide-bookmark"
+         ],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Tech</span> <span class=\"suggestion-highlight\">Stack#Data</span>bases</div><div class=\"suggestion-note\">Tech Stack#Databases</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-bookmark\"></svg></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      }
+     },
+     {
+      "query": "Tech Stack#^",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "Tech Stack#^",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "Tech Stack#^055971Tech Stack#^055971",
+         "selected": true,
+         "title": "Tech Stack#^055971",
+         "note": "Tech Stack#^055971",
+         "aux": "",
+         "icons": [
+          "svg-icon lucide-bookmark"
+         ],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Tech</span> <span class=\"suggestion-highlight\">Stack#^</span>055971</div><div class=\"suggestion-note\">Tech Stack#^055971</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-bookmark\"></svg></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      }
+     },
+     {
+      "query": "#",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "#",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "Tech Stack#^055971Tech Stack#^055971",
+         "selected": true,
+         "title": "Tech Stack#^055971",
+         "note": "Tech Stack#^055971",
+         "aux": "",
+         "icons": [
+          "svg-icon lucide-bookmark"
+         ],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\">Tech Stack<span class=\"suggestion-highlight\">#</span>^055971</div><div class=\"suggestion-note\">Tech Stack#^055971</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-bookmark\"></svg></span></div></div>"
+        },
+        {
+         "cls": "suggestion-item mod-complex",
+         "text": "Tech Stack#DatabasesTech Stack#Databases",
+         "selected": false,
+         "title": "Tech Stack#Databases",
+         "note": "Tech Stack#Databases",
+         "aux": "",
+         "icons": [
+          "svg-icon lucide-bookmark"
+         ],
+         "html": "<div class=\"suggestion-item mod-complex\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\">Tech Stack<span class=\"suggestion-highlight\">#</span>Databases</div><div class=\"suggestion-note\">Tech Stack#Databases</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-bookmark\"></svg></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      }
+     },
+     {
+      "query": "^",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "^",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "Tech Stack#^055971Tech Stack#^055971",
+         "selected": true,
+         "title": "Tech Stack#^055971",
+         "note": "Tech Stack#^055971",
+         "aux": "",
+         "icons": [
+          "svg-icon lucide-bookmark"
+         ],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\">Tech Stack#<span class=\"suggestion-highlight\">^</span>055971</div><div class=\"suggestion-note\">Tech Stack#^055971</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-bookmark\"></svg></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      }
+     },
+     {
+      "query": "folder",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "folder",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "FolderFolder",
+         "selected": true,
+         "title": "Folder",
+         "note": "Folder",
+         "aux": "",
+         "icons": [
+          "svg-icon lucide-bookmark"
+         ],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Folder</span></div><div class=\"suggestion-note\">Folder</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-bookmark\"></svg></span></div></div>"
+        },
+        {
+         "cls": "suggestion-item mod-complex",
+         "text": "Folder/Beta",
+         "selected": false,
+         "title": "Folder/Beta",
+         "note": null,
+         "aux": "",
+         "icons": [],
+         "html": "<div class=\"suggestion-item mod-complex\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Folder</span>/Beta</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div></div>"
+        },
+        {
+         "cls": "suggestion-item mod-complex",
+         "text": "Folder/Sub/Gamma",
+         "selected": false,
+         "title": "Folder/Sub/Gamma",
+         "note": null,
+         "aux": "",
+         "icons": [],
+         "html": "<div class=\"suggestion-item mod-complex\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Folder</span>/Sub/Gamma</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      }
+     },
+     {
+      "query": "postgres",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "postgres",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "postgrespostgres",
+         "selected": true,
+         "title": "postgres",
+         "note": "postgres",
+         "aux": "",
+         "icons": [
+          "svg-icon lucide-search"
+         ],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">postgres</span></div><div class=\"suggestion-note\">postgres</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-search\"></svg></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      }
+     },
+     {
+      "query": "example",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "example",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "Example sitehttps://example.com/",
+         "selected": true,
+         "title": "Example site",
+         "note": "https://example.com/",
+         "aux": "",
+         "icons": [
+          "svg-icon lucide-globe-2"
+         ],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Example</span> site</div><div class=\"suggestion-note\">https://example.com/</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-globe-2\"></svg></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      }
+     },
+     {
+      "query": "group",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "group",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "Group one/GammaFolder/Sub/Gamma",
+         "selected": true,
+         "title": "Group one/Gamma",
+         "note": "Folder/Sub/Gamma",
+         "aux": "",
+         "icons": [
+          "svg-icon lucide-bookmark"
+         ],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Group</span> one/Gamma</div><div class=\"suggestion-note\">Folder/Sub/Gamma</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-bookmark\"></svg></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      }
+     },
+     {
+      "query": "titled",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "titled",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "Beta titledFolder/Beta",
+         "selected": true,
+         "title": "Beta titled",
+         "note": "Folder/Beta",
+         "aux": "",
+         "icons": [
+          "svg-icon lucide-bookmark"
+         ],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\">Beta <span class=\"suggestion-highlight\">titled</span></div><div class=\"suggestion-note\">Folder/Beta</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-bookmark\"></svg></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      }
+     },
+     {
+      "query": "zzzq",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "zzzq",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "zzzqEnter to create",
+         "selected": true,
+         "title": "zzzq",
+         "note": null,
+         "aux": "Enter to create",
+         "icons": [],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\"><div class=\"suggestion-content\"><div class=\"suggestion-title\">zzzq</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-action\">Enter to create</span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      },
+      "styles": {
+       "prompt": {
+        "fontSize": "15px",
+        "color": "rgb(218, 218, 218)",
+        "fontWeight": "400",
+        "display": "flex",
+        "flexDirection": "column",
+        "h": 139.09375,
+        "w": 700
+       },
+       "item": {
+        "fontSize": "15px",
+        "color": "rgb(218, 218, 218)",
+        "fontWeight": "400",
+        "display": "flex",
+        "flexDirection": "row",
+        "h": 31.5,
+        "w": 674
+       },
+       "content": {
+        "fontSize": "15px",
+        "color": "rgb(218, 218, 218)",
+        "fontWeight": "400",
+        "display": "flex",
+        "flexDirection": "column",
+        "h": 19.5,
+        "w": 30.390625
+       },
+       "title": {
+        "fontSize": "15px",
+        "color": "rgb(218, 218, 218)",
+        "fontWeight": "400",
+        "display": "block",
+        "flexDirection": "row",
+        "h": 19.5,
+        "w": 30.390625
+       },
+       "note": null,
+       "aux": {
+        "fontSize": "15px",
+        "color": "rgb(218, 218, 218)",
+        "fontWeight": "400",
+        "display": "flex",
+        "flexDirection": "row",
+        "h": 15.59375,
+        "w": 83.0625
+       },
+       "flair": null,
+       "hotkey": null,
+       "instructions": {
+        "fontSize": "12px",
+        "color": "rgb(179, 179, 179)",
+        "fontWeight": "400",
+        "display": "flex",
+        "flexDirection": "row",
+        "h": 31.59375,
+        "w": 698
+       },
+       "instruction": {
+        "fontSize": "12px",
+        "color": "rgb(179, 179, 179)",
+        "fontWeight": "400",
+        "display": "block",
+        "flexDirection": "row",
+        "h": 15.59375,
+        "w": 143.90625
+       },
+       "command": {
+        "fontSize": "12px",
+        "color": "rgb(179, 179, 179)",
+        "fontWeight": "600",
+        "display": "inline",
+        "flexDirection": "row",
+        "h": 17,
+        "w": 34.671875
+       }
+      }
+     },
+     {
+      "query": "Folder/",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "Folder/",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "Folder/Beta",
+         "selected": true,
+         "title": "Folder/Beta",
+         "note": null,
+         "aux": "",
+         "icons": [],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Folder/</span>Beta</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div></div>"
+        },
+        {
+         "cls": "suggestion-item mod-complex",
+         "text": "Folder/Sub/Gamma",
+         "selected": false,
+         "title": "Folder/Sub/Gamma",
+         "note": null,
+         "aux": "",
+         "icons": [],
+         "html": "<div class=\"suggestion-item mod-complex\" draggable=\"true\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-highlight\">Folder/</span>Sub/Gamma</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-flair\"></span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      }
+     },
+     {
+      "query": "Folder/Sub/New",
+      "prompt": {
+       "placeholder": "Find or create a note...",
+       "value": "Folder/Sub/New",
+       "rows": [
+        {
+         "cls": "suggestion-item mod-complex is-selected",
+         "text": "Folder/Sub/NewEnter to create",
+         "selected": true,
+         "title": "Folder/Sub/New",
+         "note": null,
+         "aux": "Enter to create",
+         "icons": [],
+         "html": "<div class=\"suggestion-item mod-complex is-selected\"><div class=\"suggestion-content\"><div class=\"suggestion-title\">Folder/Sub/New</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-action\">Enter to create</span></div></div>"
+        }
+       ],
+       "empty": null,
+       "instructions": [
+        {
+         "command": "ctrl ↵",
+         "text": "to open in new tab"
+        },
+        {
+         "command": "ctrl alt ↵",
+         "text": "to open to the right"
+        },
+        {
+         "command": "shift ↵",
+         "text": "to create"
+        }
+       ],
+       "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+      }
+     }
+    ]
+   },
+   "s04": {
+    "runs": [
+     {
+      "kind": "file",
+      "mods": {},
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "alp",
+      "rows": [
+       {
+        "text": "Alpha",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       },
+       {
+        "text": "AlphaAlpha",
+        "selected": false,
+        "cls": "suggestion-item mod-complex"
+       }
+      ],
+      "created": [],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Alpha.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Alpha.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "file",
+      "mods": {
+       "ctrl": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "alp",
+      "rows": [
+       {
+        "text": "Alpha",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       },
+       {
+        "text": "AlphaAlpha",
+        "selected": false,
+        "cls": "suggestion-item mod-complex"
+       }
+      ],
+      "created": [],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           },
+           {
+            "file": "Alpha.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 1
+         }
+        ]
+       },
+       "activeFile": "Alpha.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "file",
+      "mods": {
+       "ctrl": true,
+       "alt": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "alp",
+      "rows": [
+       {
+        "text": "Alpha",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       },
+       {
+        "text": "AlphaAlpha",
+        "selected": false,
+        "cls": "suggestion-item mod-complex"
+       }
+      ],
+      "created": [],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           }
+          ],
+          "current": 0
+         },
+         {
+          "tabs": [
+           {
+            "file": "Alpha.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Alpha.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "file",
+      "mods": {
+       "shift": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "alp",
+      "rows": [
+       {
+        "text": "Alpha",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       },
+       {
+        "text": "AlphaAlpha",
+        "selected": false,
+        "cls": "suggestion-item mod-complex"
+       }
+      ],
+      "created": [
+       "alp.md"
+      ],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "alp.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "alp.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "file",
+      "mods": {
+       "ctrl": true,
+       "shift": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "alp",
+      "rows": [
+       {
+        "text": "Alpha",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       },
+       {
+        "text": "AlphaAlpha",
+        "selected": false,
+        "cls": "suggestion-item mod-complex"
+       }
+      ],
+      "created": [
+       "alp.md"
+      ],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           },
+           {
+            "file": "alp.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 1
+         }
+        ]
+       },
+       "activeFile": "alp.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "file",
+      "mods": {
+       "alt": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "alp",
+      "rows": [
+       {
+        "text": "Alpha",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       },
+       {
+        "text": "AlphaAlpha",
+        "selected": false,
+        "cls": "suggestion-item mod-complex"
+       }
+      ],
+      "created": [],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Alpha.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Alpha.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "file",
+      "mods": {
+       "alt": true,
+       "shift": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "alp",
+      "rows": [
+       {
+        "text": "Alpha",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       },
+       {
+        "text": "AlphaAlpha",
+        "selected": false,
+        "cls": "suggestion-item mod-complex"
+       }
+      ],
+      "created": [],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Alpha.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Alpha.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "file",
+      "mods": {
+       "ctrl": true,
+       "alt": true,
+       "shift": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "alp",
+      "rows": [
+       {
+        "text": "Alpha",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       },
+       {
+        "text": "AlphaAlpha",
+        "selected": false,
+        "cls": "suggestion-item mod-complex"
+       }
+      ],
+      "created": [],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Alpha.md",
+       "activeInRoot": false,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 1,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "create",
+      "mods": {},
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "Newnote K9",
+      "rows": [
+       {
+        "text": "Newnote K9Enter to create",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       }
+      ],
+      "created": [
+       "Newnote K9.md"
+      ],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Newnote K9.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Newnote K9.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "create",
+      "mods": {
+       "ctrl": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "Newnote K10",
+      "rows": [
+       {
+        "text": "Newnote K10Enter to create",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       }
+      ],
+      "created": [
+       "Newnote K10.md"
+      ],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           },
+           {
+            "file": "Newnote K10.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 1
+         }
+        ]
+       },
+       "activeFile": "Newnote K10.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "create",
+      "mods": {
+       "ctrl": true,
+       "alt": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "Newnote K11",
+      "rows": [
+       {
+        "text": "Newnote K11Enter to create",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       }
+      ],
+      "created": [
+       "Newnote K11.md"
+      ],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           }
+          ],
+          "current": 0
+         },
+         {
+          "tabs": [
+           {
+            "file": "Newnote K11.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Newnote K11.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "create",
+      "mods": {
+       "shift": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "Newnote K12",
+      "rows": [
+       {
+        "text": "Newnote K12Enter to create",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       }
+      ],
+      "created": [
+       "Newnote K12.md"
+      ],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Newnote K12.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Newnote K12.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "create",
+      "mods": {
+       "ctrl": true,
+       "shift": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "Newnote K13",
+      "rows": [
+       {
+        "text": "Newnote K13Enter to create",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       }
+      ],
+      "created": [
+       "Newnote K13.md"
+      ],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           },
+           {
+            "file": "Newnote K13.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 1
+         }
+        ]
+       },
+       "activeFile": "Newnote K13.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "create",
+      "mods": {
+       "alt": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "Newnote K14",
+      "rows": [
+       {
+        "text": "Newnote K14Enter to create",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       }
+      ],
+      "created": [
+       "Newnote K14.md"
+      ],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Newnote K14.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Newnote K14.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "create",
+      "mods": {
+       "alt": true,
+       "shift": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "Newnote K15",
+      "rows": [
+       {
+        "text": "Newnote K15Enter to create",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       }
+      ],
+      "created": [
+       "Newnote K15.md"
+      ],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Newnote K15.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Newnote K15.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "create",
+      "mods": {
+       "ctrl": true,
+       "alt": true,
+       "shift": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "Newnote K16",
+      "rows": [
+       {
+        "text": "Newnote K16Enter to create",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       }
+      ],
+      "created": [
+       "Newnote K16.md"
+      ],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Newnote K16.md",
+       "activeInRoot": false,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 1,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "unresolved",
+      "mods": {},
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "missing note",
+      "rows": [
+       {
+        "text": "Missing note",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       }
+      ],
+      "created": [
+       "Missing note.md"
+      ],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Missing note.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Missing note.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "unresolved",
+      "mods": {
+       "ctrl": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "missing note",
+      "rows": [
+       {
+        "text": "Missing note",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       }
+      ],
+      "created": [
+       "Missing note.md"
+      ],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           },
+           {
+            "file": "Missing note.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 1
+         }
+        ]
+       },
+       "activeFile": "Missing note.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "unresolved",
+      "mods": {
+       "ctrl": true,
+       "alt": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "missing note",
+      "rows": [
+       {
+        "text": "Missing note",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       }
+      ],
+      "created": [
+       "Missing note.md"
+      ],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           }
+          ],
+          "current": 0
+         },
+         {
+          "tabs": [
+           {
+            "file": "Missing note.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Missing note.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "unresolved",
+      "mods": {
+       "shift": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "missing note",
+      "rows": [
+       {
+        "text": "Missing note",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       }
+      ],
+      "created": [
+       "missing note.md"
+      ],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "missing note.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "missing note.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "unresolved",
+      "mods": {
+       "ctrl": true,
+       "shift": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "missing note",
+      "rows": [
+       {
+        "text": "Missing note",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       }
+      ],
+      "created": [
+       "missing note.md"
+      ],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           },
+           {
+            "file": "missing note.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 1
+         }
+        ]
+       },
+       "activeFile": "missing note.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "unresolved",
+      "mods": {
+       "alt": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "missing note",
+      "rows": [
+       {
+        "text": "Missing note",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       }
+      ],
+      "created": [
+       "Missing note.md"
+      ],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Missing note.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Missing note.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "unresolved",
+      "mods": {
+       "alt": true,
+       "shift": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "missing note",
+      "rows": [
+       {
+        "text": "Missing note",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       }
+      ],
+      "created": [
+       "Missing note.md"
+      ],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Missing note.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Missing note.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "unresolved",
+      "mods": {
+       "ctrl": true,
+       "alt": true,
+       "shift": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "missing note",
+      "rows": [
+       {
+        "text": "Missing note",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       }
+      ],
+      "created": [
+       "Missing note.md"
+      ],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Missing note.md",
+       "activeInRoot": false,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 1,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "bookmark-block",
+      "mods": {},
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "055971",
+      "rows": [
+       {
+        "text": "Tech Stack#^055971Tech Stack#^055971",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       }
+      ],
+      "created": [],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Tech Stack.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Tech Stack.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 4,
+          "ch": 0
+         },
+         "to": {
+          "line": 4,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 4,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "bookmark-block",
+      "mods": {
+       "ctrl": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "055971",
+      "rows": [
+       {
+        "text": "Tech Stack#^055971Tech Stack#^055971",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       }
+      ],
+      "created": [],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           },
+           {
+            "file": "Tech Stack.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 1
+         }
+        ]
+       },
+       "activeFile": "Tech Stack.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 4,
+          "ch": 0
+         },
+         "to": {
+          "line": 4,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 4,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "bookmark-block",
+      "mods": {
+       "ctrl": true,
+       "alt": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "055971",
+      "rows": [
+       {
+        "text": "Tech Stack#^055971Tech Stack#^055971",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       }
+      ],
+      "created": [],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           }
+          ],
+          "current": 0
+         },
+         {
+          "tabs": [
+           {
+            "file": "Tech Stack.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Tech Stack.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 4,
+          "ch": 0
+         },
+         "to": {
+          "line": 4,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 4,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "bookmark-block",
+      "mods": {
+       "shift": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "055971",
+      "rows": [
+       {
+        "text": "Tech Stack#^055971Tech Stack#^055971",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       }
+      ],
+      "created": [
+       "055971.md"
+      ],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "055971.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "055971.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "bookmark-block",
+      "mods": {
+       "ctrl": true,
+       "shift": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "055971",
+      "rows": [
+       {
+        "text": "Tech Stack#^055971Tech Stack#^055971",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       }
+      ],
+      "created": [
+       "055971.md"
+      ],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           },
+           {
+            "file": "055971.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 1
+         }
+        ]
+       },
+       "activeFile": "055971.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "bookmark-block",
+      "mods": {
+       "alt": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "055971",
+      "rows": [
+       {
+        "text": "Tech Stack#^055971Tech Stack#^055971",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       }
+      ],
+      "created": [],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Tech Stack.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Tech Stack.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 4,
+          "ch": 0
+         },
+         "to": {
+          "line": 4,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 4,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "bookmark-block",
+      "mods": {
+       "alt": true,
+       "shift": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "055971",
+      "rows": [
+       {
+        "text": "Tech Stack#^055971Tech Stack#^055971",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       }
+      ],
+      "created": [],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Tech Stack.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Tech Stack.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 4,
+          "ch": 0
+         },
+         "to": {
+          "line": 4,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 4,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "bookmark-block",
+      "mods": {
+       "ctrl": true,
+       "alt": true,
+       "shift": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "055971",
+      "rows": [
+       {
+        "text": "Tech Stack#^055971Tech Stack#^055971",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       }
+      ],
+      "created": [],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Home.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 1,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "file-with-match-shift",
+      "mods": {},
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "Alpha",
+      "rows": [
+       {
+        "text": "Alpha",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       },
+       {
+        "text": "AlphaAlpha",
+        "selected": false,
+        "cls": "suggestion-item mod-complex"
+       }
+      ],
+      "created": [],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Alpha.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Alpha.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "file-with-match-shift",
+      "mods": {
+       "ctrl": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "Alpha",
+      "rows": [
+       {
+        "text": "Alpha",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       },
+       {
+        "text": "AlphaAlpha",
+        "selected": false,
+        "cls": "suggestion-item mod-complex"
+       }
+      ],
+      "created": [],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           },
+           {
+            "file": "Alpha.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 1
+         }
+        ]
+       },
+       "activeFile": "Alpha.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "file-with-match-shift",
+      "mods": {
+       "ctrl": true,
+       "alt": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "Alpha",
+      "rows": [
+       {
+        "text": "Alpha",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       },
+       {
+        "text": "AlphaAlpha",
+        "selected": false,
+        "cls": "suggestion-item mod-complex"
+       }
+      ],
+      "created": [],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           }
+          ],
+          "current": 0
+         },
+         {
+          "tabs": [
+           {
+            "file": "Alpha.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Alpha.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "file-with-match-shift",
+      "mods": {
+       "shift": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "Alpha",
+      "rows": [
+       {
+        "text": "Alpha",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       },
+       {
+        "text": "AlphaAlpha",
+        "selected": false,
+        "cls": "suggestion-item mod-complex"
+       }
+      ],
+      "created": [],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Alpha.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Alpha.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "file-with-match-shift",
+      "mods": {
+       "ctrl": true,
+       "shift": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "Alpha",
+      "rows": [
+       {
+        "text": "Alpha",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       },
+       {
+        "text": "AlphaAlpha",
+        "selected": false,
+        "cls": "suggestion-item mod-complex"
+       }
+      ],
+      "created": [],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           },
+           {
+            "file": "Alpha.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 1
+         }
+        ]
+       },
+       "activeFile": "Alpha.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "file-with-match-shift",
+      "mods": {
+       "alt": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "Alpha",
+      "rows": [
+       {
+        "text": "Alpha",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       },
+       {
+        "text": "AlphaAlpha",
+        "selected": false,
+        "cls": "suggestion-item mod-complex"
+       }
+      ],
+      "created": [],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Alpha.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Alpha.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "file-with-match-shift",
+      "mods": {
+       "alt": true,
+       "shift": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "Alpha",
+      "rows": [
+       {
+        "text": "Alpha",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       },
+       {
+        "text": "AlphaAlpha",
+        "selected": false,
+        "cls": "suggestion-item mod-complex"
+       }
+      ],
+      "created": [],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Alpha.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Alpha.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "kind": "file-with-match-shift",
+      "mods": {
+       "ctrl": true,
+       "alt": true,
+       "shift": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "query": "Alpha",
+      "rows": [
+       {
+        "text": "Alpha",
+        "selected": true,
+        "cls": "suggestion-item mod-complex is-selected"
+       },
+       {
+        "text": "AlphaAlpha",
+        "selected": false,
+        "cls": "suggestion-item mod-complex"
+       }
+      ],
+      "created": [],
+      "modalOpen": false,
+      "inputValue": null,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Alpha.md",
+       "activeInRoot": false,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 1,
+       "focusInEditor": true
+      },
+      "notices": [],
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      }
+     }
+    ]
+   },
+   "s05": {
+    "runs": [
+     {
+      "target": "file",
+      "button": "left",
+      "mods": {},
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "created": [],
+      "modalOpen": false,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Alpha.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Alpha.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      }
+     },
+     {
+      "target": "file",
+      "button": "left",
+      "mods": {
+       "ctrl": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "created": [],
+      "modalOpen": false,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           },
+           {
+            "file": "Alpha.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 1
+         }
+        ]
+       },
+       "activeFile": "Alpha.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      }
+     },
+     {
+      "target": "file",
+      "button": "left",
+      "mods": {
+       "ctrl": true,
+       "alt": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "created": [],
+      "modalOpen": false,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           }
+          ],
+          "current": 0
+         },
+         {
+          "tabs": [
+           {
+            "file": "Alpha.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Alpha.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      }
+     },
+     {
+      "target": "file",
+      "button": "left",
+      "mods": {
+       "shift": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "created": [],
+      "modalOpen": false,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Alpha.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Alpha.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      }
+     },
+     {
+      "target": "file",
+      "button": "left",
+      "mods": {
+       "alt": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "created": [],
+      "modalOpen": false,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Alpha.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Alpha.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      }
+     },
+     {
+      "target": "file",
+      "button": "left",
+      "mods": {
+       "ctrl": true,
+       "shift": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "created": [],
+      "modalOpen": false,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           },
+           {
+            "file": "Alpha.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 1
+         }
+        ]
+       },
+       "activeFile": "Alpha.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      }
+     },
+     {
+      "target": "file",
+      "button": "middle",
+      "mods": {},
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "created": [],
+      "modalOpen": false,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           },
+           {
+            "file": "Alpha.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 1
+         }
+        ]
+       },
+       "activeFile": "Alpha.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      }
+     },
+     {
+      "target": "create",
+      "button": "left",
+      "mods": {},
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "created": [
+       "Clicked C8.md"
+      ],
+      "modalOpen": false,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Clicked C8.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Clicked C8.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      }
+     },
+     {
+      "target": "create",
+      "button": "left",
+      "mods": {
+       "ctrl": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "created": [
+       "Clicked C9.md"
+      ],
+      "modalOpen": false,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           },
+           {
+            "file": "Clicked C9.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 1
+         }
+        ]
+       },
+       "activeFile": "Clicked C9.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      }
+     },
+     {
+      "target": "create",
+      "button": "left",
+      "mods": {
+       "ctrl": true,
+       "alt": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "created": [
+       "Clicked C10.md"
+      ],
+      "modalOpen": false,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           }
+          ],
+          "current": 0
+         },
+         {
+          "tabs": [
+           {
+            "file": "Clicked C10.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Clicked C10.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      }
+     },
+     {
+      "target": "create",
+      "button": "left",
+      "mods": {
+       "shift": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "created": [
+       "Clicked C11.md"
+      ],
+      "modalOpen": false,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Clicked C11.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Clicked C11.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      }
+     },
+     {
+      "target": "create",
+      "button": "left",
+      "mods": {
+       "alt": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "created": [
+       "Clicked C12.md"
+      ],
+      "modalOpen": false,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Clicked C12.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 0
+         }
+        ]
+       },
+       "activeFile": "Clicked C12.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      }
+     },
+     {
+      "target": "create",
+      "button": "left",
+      "mods": {
+       "ctrl": true,
+       "shift": true
+      },
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "created": [
+       "Clicked C13.md"
+      ],
+      "modalOpen": false,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           },
+           {
+            "file": "Clicked C13.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 1
+         }
+        ]
+       },
+       "activeFile": "Clicked C13.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      }
+     },
+     {
+      "target": "create",
+      "button": "middle",
+      "mods": {},
+      "reset": {
+       "rootLeaves": 1,
+       "floating": 0
+      },
+      "created": [
+       "Clicked C14.md"
+      ],
+      "modalOpen": false,
+      "layout": {
+       "root": {
+        "split": "vertical",
+        "children": [
+         {
+          "tabs": [
+           {
+            "file": "Home.md",
+            "type": "markdown",
+            "active": false
+           },
+           {
+            "file": "Clicked C14.md",
+            "type": "markdown",
+            "active": true
+           }
+          ],
+          "current": 1
+         }
+        ]
+       },
+       "activeFile": "Clicked C14.md",
+       "activeInRoot": true,
+       "activeEphemeral": {
+        "cursor": {
+         "from": {
+          "line": 0,
+          "ch": 0
+         },
+         "to": {
+          "line": 0,
+          "ch": 0
+         }
+        }
+       },
+       "floating": 0,
+       "focusInEditor": true
+      }
+     }
+    ]
+   },
+   "s06": {
+    "runs": [
+     {
+      "query": "alp",
+      "selected": "Alpha",
+      "instructions": [
+       {
+        "command": "ctrl ↵",
+        "text": "to open in new tab"
+       },
+       {
+        "command": "ctrl alt ↵",
+        "text": "to open to the right"
+       },
+       {
+        "command": "shift ↵",
+        "text": "to create"
+       }
+      ]
+     },
+     {
+      "query": "gee",
+      "selected": "GeeFolder/Sub/Gamma",
+      "instructions": [
+       {
+        "command": "ctrl ↵",
+        "text": "to open in new tab"
+       },
+       {
+        "command": "ctrl alt ↵",
+        "text": "to open to the right"
+       },
+       {
+        "command": "shift ↵",
+        "text": "to create"
+       }
+      ]
+     },
+     {
+      "query": "missing",
+      "selected": "Missing note",
+      "instructions": [
+       {
+        "command": "ctrl ↵",
+        "text": "to open in new tab"
+       },
+       {
+        "command": "ctrl alt ↵",
+        "text": "to open to the right"
+       },
+       {
+        "command": "shift ↵",
+        "text": "to create"
+       }
+      ]
+     },
+     {
+      "query": "055971",
+      "selected": "Tech Stack#^055971Tech Stack#^055971",
+      "instructions": [
+       {
+        "command": "ctrl ↵",
+        "text": "to open in new tab"
+       },
+       {
+        "command": "ctrl alt ↵",
+        "text": "to open to the right"
+       },
+       {
+        "command": "shift ↵",
+        "text": "to create"
+       }
+      ]
+     },
+     {
+      "query": "zzzq",
+      "selected": "zzzqEnter to create",
+      "instructions": [
+       {
+        "command": "ctrl ↵",
+        "text": "to open in new tab"
+       },
+       {
+        "command": "ctrl alt ↵",
+        "text": "to open to the right"
+       },
+       {
+        "command": "shift ↵",
+        "text": "to create"
+       }
+      ]
+     },
+     {
+      "query": "",
+      "selected": "Home",
+      "instructions": [
+       {
+        "command": "ctrl ↵",
+        "text": "to open in new tab"
+       },
+       {
+        "command": "ctrl alt ↵",
+        "text": "to open to the right"
+       },
+       {
+        "command": "shift ↵",
+        "text": "to create"
+       }
+      ]
+     }
+    ]
+   },
+   "s07": {
+    "existingOnly": {
+     "placeholder": "Find or create a note...",
+     "value": "zzzq",
+     "rows": [
+      {
+       "cls": "suggestion-item mod-complex is-selected",
+       "text": "zzzqEnter to create",
+       "selected": true,
+       "title": "zzzq",
+       "note": null,
+       "aux": "Enter to create",
+       "icons": [],
+       "html": "<div class=\"suggestion-item mod-complex is-selected\"><div class=\"suggestion-content\"><div class=\"suggestion-title\">zzzq</div></div><div class=\"suggestion-aux\"><span class=\"suggestion-action\">Enter to create</span></div></div>"
+      }
+     ],
+     "empty": null,
+     "instructions": [
+      {
+       "command": "ctrl ↵",
+       "text": "to open in new tab"
+      },
+      {
+       "command": "ctrl alt ↵",
+       "text": "to open to the right"
+      },
+      {
+       "command": "shift ↵",
+       "text": "to create"
+      }
+     ],
+     "instructionsHtml": "<div class=\"prompt-instructions\"><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl ↵</span><span>to open in new tab</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">ctrl alt ↵</span><span>to open to the right</span></div><div class=\"prompt-instruction\"><span class=\"prompt-instruction-command\">shift ↵</span><span>to create</span></div></div>"
+    }
+   },
+   "s99": {
+    "title": "Home - scoria-probe-vault.fnsM7z - Obsidian 1.15.1"
+   },
+   "s08": {
+    "runs": [
+     {
+      "query": "folder",
+      "selected": "FolderFolder",
+      "modalOpen": false,
+      "after": {
+       "leftCollapsed": false,
+       "leftActive": "file-explorer",
+       "activeLeafType": "file-explorer",
+       "activeFile": "Home.md",
+       "searchQuery": "",
+       "explorerFocused": [
+        "Folder",
+        "Home"
+       ],
+       "opened": [],
+       "focus": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav auto-full-screen show-ribbon show-view-header"
+      }
+     },
+     {
+      "query": "postgres",
+      "selected": "postgrespostgres",
+      "modalOpen": false,
+      "after": {
+       "leftCollapsed": false,
+       "leftActive": "search",
+       "activeLeafType": "search",
+       "activeFile": "Home.md",
+       "searchQuery": "postgres",
+       "explorerFocused": [
+        "Folder",
+        "Home"
+       ],
+       "opened": [],
+       "focus": ""
+      }
+     },
+     {
+      "query": "example",
+      "selected": "Example sitehttps://example.com/",
+      "modalOpen": false,
+      "after": {
+       "leftCollapsed": false,
+       "leftActive": "search",
+       "activeLeafType": "markdown",
+       "activeFile": "Home.md",
+       "searchQuery": "postgres",
+       "explorerFocused": [
+        "Folder",
+        "Home"
+       ],
+       "opened": [
+        [
+         "window.open",
+         "https://example.com/"
+        ]
+       ],
+       "focus": "cm-content cm-lineWrapping"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "sessions": [
+  {
+   "steps": "s00-s07",
+   "start": "New tab - scoria-probe-vault.fnsM7z - Obsidian 1.15.1",
+   "end": "Home - scoria-probe-vault.fnsM7z - Obsidian 1.15.1"
+  },
+  {
+   "steps": "s08 (ONLY_STEPS=^(s00|s08)$, a fresh vault and data folder)",
+   "start": "New tab - scoria-probe-vault.2dMzdo - Obsidian 1.15.1",
+   "end": "Home - scoria-probe-vault.2dMzdo - Obsidian 1.15.1"
+  }
+ ]
+}

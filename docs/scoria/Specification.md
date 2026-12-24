@@ -416,8 +416,9 @@ What triggers, scanning back from the cursor on the cursor's line only:
 What each offers:
 
 - An **empty** `[[` query lists every file in the vault plus every alias,
-  ordered by the file's modification time, newest first — not by recency of
-  opening, which is what the quick switcher uses. A non-empty query is fuzzy
+  ordered by the file's modification time, newest first — not by recency,
+  which is what the quick switcher uses (the order files were last left in,
+  see [[#Observed the quick switcher's keys, rows and bookmarks, Obsidian 1.15.1]]). A non-empty query is fuzzy
   matched and an alias scores just below its file.
 - The list is `metadataCache.getLinkSuggestions()`: files and aliases, and
   **no unresolved link targets**, which is the other way the link suggester
@@ -12487,9 +12488,122 @@ keeps its extension and matches it.
 Scoria matches the template pickers and the merge modal since 2026-11-22
 ([[Development#A full path in the template file pickers, 2026-11-22]]):
 `scoria_search::fuzzy_match_path` matches the path and clips the ranges to the label. Scoria's
-quick switcher still matches the path with its `.md` (at a small penalty, nothing lit), so
-`Folder/Note.md` lists `Folder/Note` where Obsidian lists only the create row; Enter opens the
-same file either way.
+quick switcher matched the path with its `.md` (at a small penalty, nothing lit) until
+2026-12-24; it now matches the path as it shows it, without the `.md`, so `Folder/Note.md` lists
+only the create row there too ([[#Observed the quick switcher's keys, rows and bookmarks, Obsidian 1.15.1]]).
+
+## Observed the quick switcher's keys, rows and bookmarks, Obsidian 1.15.1
+
+`tools/obsidian-probe/switcher-keys.mjs` over CDP on 2026-12-24 in a private headless sway, a
+fresh `USER_DATA_DIR` whose `obsidian.json` carried `"updateDisabled": true` before the first
+launch, `CDP_PORT=9497`, a 1600 × 1000 output, dark theme. The window title read "… - Obsidian
+1.15.1" at the start and at the end of both sessions (the user agent `obsidian/1.13.7`, the
+installer build); results in `tools/obsidian-probe/results/2026-12-24-switcher-keys.json`, whose
+`sessions` key records the four titles. Steps `s00`–`s07` ran in one session; `s08` in a second
+on a fresh vault and data folder. A first session's `s04` and `s05` were thrown away: its reset
+left tabs behind and the files one case created were matched by the next, so the script now
+detaches every leaf, checks one is left (`reset` in each case's record) and deletes what a case
+created. The vault: `Home.md` (the tab every case starts from), `Alpha.md`, `Folder/Beta.md`,
+`Folder/Sub/Gamma.md` (aliases `Gee`, `Gamma alias`), `Tech Stack.md` (`## Databases`, a
+`^055971` block), `Links.md` linking `[[Missing note]]`, `Image.png`, `Doc.pdf`, `Board.canvas`,
+`Table.base`, `data.xyz`, and a `bookmarks.json` with a file, a titled file, a block, a heading,
+a folder, a search, a URL and a group holding a file. `switcher.json` absent (attachments shown,
+"Show all file types" off), `focusNewTab` on.
+
+**The field and the footer** (`s01`, `s06`). The placeholder is `Find or create a note...`, three
+full stops. Under the list, `.prompt-instructions` holds three instructions, the same whatever
+row is selected (a file, an alias, a not-created-yet target, a bookmark, the create row) and
+with an empty query:
+
+| `.prompt-instruction-command` | text |
+| --- | --- |
+| `ctrl ↵` | `to open in new tab` |
+| `ctrl alt ↵` | `to open to the right` |
+| `shift ↵` | `to create` |
+
+There is no "to navigate", "to open" or "to dismiss". The instructions are 12 px in
+`--text-muted` (`rgb(179, 179, 179)`), in a row; the command is weight 600. The prompt is 700 px
+wide. On macOS the commands were not read.
+
+**The empty query** lists recent files only, never a bookmark, an alias or a target. With none
+(`s01`, a fresh vault, one tab opened on `Home.md`), `.suggestion-empty` reads `No recent files
+found. Type to search...`. The list is `app.workspace.getLastOpenFiles()` as it stands (`s02`,
+`s02b`), and a file joins it when it is **left**, not when it opens: opening Alpha, Beta, Tech
+Stack and Alpha again from Home gave `Home`, then `Alpha, Home`, `Beta, Alpha, Home`,
+`Tech Stack, Beta, Alpha, Home`; a new tab on Gamma put Alpha (the file left) first; clicking
+back to Alpha's tab put Gamma first. So the first row is the file before this one, and the
+active file is listed where it was last left (`Gamma, Alpha, Tech Stack, …` with Alpha active).
+A canvas is a row like a note (`Board.canvas`).
+
+**Rows** (`s03`, every row `suggestion-item mod-complex`; the title `.suggestion-title`, the line
+under it `.suggestion-note`, 12 px muted; the right side `.suggestion-aux`, its icon in
+`.suggestion-flair`, 16 px, muted):
+
+| Row | Title | Note | Right side |
+| --- | --- | --- | --- |
+| a note | its path without `.md`, the folder in front (`Folder/Beta`, `Folder/Sub/Gamma`) | none | an empty flair |
+| another file | its path with the extension (`Image.png`, `Doc.pdf`, `Board.canvas`, `Table.base`) | none | an empty flair: no icon for any kind |
+| an alias | the alias (`Gee`) | its note's path without `.md` (`Folder/Sub/Gamma`) | `lucide-forward`, `aria-label="Alias"` |
+| a link target no file has | the link text (`Missing note`) | none | `lucide-file-plus`, `aria-label="Not created yet, select to create"` |
+| a file bookmark | its title, else the name and subpath (`Alpha`, `Beta titled`, `Tech Stack#^055971`, `Tech Stack#Databases`) | the path without `.md` and the subpath (`Alpha`, `Folder/Beta`, `Tech Stack#^055971`) | `lucide-bookmark` |
+| a bookmark in a group | the group's title, `/`, its own (`Group one/Gamma`); the group is no row | as above (`Folder/Sub/Gamma`) | `lucide-bookmark` |
+| a folder bookmark | `Folder` | `Folder` | `lucide-bookmark` |
+| a search bookmark | `postgres` | `postgres` | `lucide-search` |
+| a URL bookmark | `Example site` | `https://example.com/` | `lucide-globe-2` |
+| a query nothing matches | the query as typed (`zzzq`, `Folder/Sub/New`) | none | `.suggestion-action` `Enter to create`, no flair |
+
+A row with a note is 47 px high, one without 31.5 px; the title is 15 px. The matched characters
+are `.suggestion-highlight` in the title, and a query that runs into the folder lights it
+(`Folder/` in `Folder/Beta`). The create row is offered only when nothing else matches (`alp`,
+`missing` and `Tech Stack#` had none), and still with Show existing only on (`s07`). There is
+no heading or block mode: `Tech Stack#`, `Tech Stack#^`, `#` and `^` match those characters in
+the bookmarks' titles and nothing else. Bookmarks rank among the files: for `alp` the note
+`Alpha` came before the bookmark `Alpha`, for `tech` the note before the two `Tech Stack#…`
+bookmarks, for `folder` the folder bookmark (an exact title) before `Folder/Beta`; for `gam` the
+note, the alias `Gamma alias`, then `Group one/Gamma`.
+
+**Enter with modifiers** (`s04`): every combination of Ctrl, Alt and Shift on a file row (query
+`alp` over `Alpha`), the create row (`Newnote K…`), a not-created-yet row (`missing note` over
+`Missing note`), the block bookmark (`055971`) and a file row whose query is its name (`Alpha`).
+
+| Keys | Opens | Shift's create |
+| --- | --- | --- |
+| Enter, Alt+Enter, Alt+Shift+Enter | in the active tab, replacing its file | no: Alt+Shift+Enter on `alp` opened Alpha |
+| Ctrl+Enter | a new tab right after the active one, made active | — |
+| Ctrl+Alt+Enter | a new tab group to the right of the active one (`vertical` split), made active | — |
+| Ctrl+Alt+Shift+Enter | a new popout window, holding the note and active | no: on `alp` it opened Alpha |
+| Shift+Enter | the active tab | the query is created (`alp.md`, `055971.md`, `missing note.md` as typed, not the row's `Missing note`) |
+| Ctrl+Shift+Enter | a new tab after the active one | the query is created, in the new tab |
+
+On the create row and on a not-created-yet row every combination creates (the row's own name,
+`Missing note.md`, unless Shift asks for the query) and opens where the table says. On a file
+row whose query is its name, Shift+Enter and Ctrl+Shift+Enter opened that note and created
+nothing (D13). The block bookmark opened Tech Stack with the caret on the block's line (line 4)
+in the active tab, a new tab and the group to the right; Ctrl+Alt+Shift+Enter on it opened a
+popout window, and what that window held was not read (the active file stayed `Home.md`).
+
+**Clicks** (`s05`, on a file row and on the create row): a plain click, Shift+click and Alt+click
+open in the active tab; Ctrl+click, Ctrl+Shift+click and a middle click in a new tab after the
+active one; Ctrl+Alt+click in a group to the right. No click creates the query: Shift+click on
+`alp` opened Alpha. A click on the create row creates it, placed the same way. Ctrl+Alt+Shift+click
+was not tried.
+
+**Folder, search and URL bookmarks** (`s08`): Enter on the folder bookmark showed the Files pane
+with `Folder` focused; on the search bookmark the Search pane with `postgres`; on the URL bookmark
+`window.open("https://example.com/")`, the note left as it was.
+
+Scoria matches since 2026-12-24 ([[Development#The quick switcher's keys, footer, rows and bookmarks, 2026-12-24]]):
+the keys and clicks above, the footer's three instructions, the rows (paths with the folder in
+front, alias and bookmark notes, the icons, the create row, the empty text), bookmarks ranked
+with the files, and the `.md` left out of what a file row matches. Its empty query lists the
+workspace's `lastOpenFiles` with the active file moved down one place when it is first, and
+nothing when it is the only file: Scoria's list takes a file when it opens, so the order is
+Obsidian's when the active file was left just before the last one and not when it was left
+longer ago (A, B, C, A lists A second where Obsidian lists it last). **Unprobed:** the macOS
+footer (Scoria writes `⌘ ↵`, `⌘ ⌥ ↵`, `⇧ ↵`), a graph bookmark's row (Scoria lists none),
+modifiers on a folder, search or URL bookmark, what a popout opened on a block bookmark holds
+(Scoria opens the note at the top), the colour of a not-created-yet title (Scoria keeps it muted)
+and of the create row's `Enter to create`.
 
 
 ## Observed audio player extras, Obsidian 1.15.1

@@ -470,7 +470,7 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Paste and drop | done 2026-11-15: pasted HTML as Markdown, clipboard images and files saved as attachments, files dropped from a file manager, see [[#Paste and drop, 2026-11-15]] and [[Specification#Observed HTML paste and file drops, Obsidian 1.15.0]] |
 | Spellcheck | done 2026-11-15: probed in a headless sway, then `scoria-spell` (spellbook, a bundled `en-US`), squiggles in both editing modes, the corrections and "Add to dictionary" in the editor menu, the custom dictionary page and the languages row, see [[#Spellcheck, 2026-11-15]] and [[Specification#Observed spellcheck, Obsidian 1.15.0 (installer build 1.13.7)]] |
 | Excluded files | done 2026-11-16: `userIgnoreFilters` matched as Obsidian 1.15.1 does and applied to search, the graph, unlinked mentions, the switcher, link autocompletion, the Tags pane and Bases; the Settings row edits it, see [[#Excluded files, 2026-11-16]] and [[Specification#Observed Excluded files, Obsidian 1.15.1]] |
-| Some HTML in notes | 2026-11-15: `<sup>`, `<sub>`, `<small>` and `<big>` at their size and baseline, an inline `style`'s colour, background, weight, slant and line, and a raw table's `colspan`, `rowspan` and `<caption>`, see [[#Some HTML in notes: scripts, inline styles and spanned tables, 2026-11-15]] |
+| Some HTML in notes | 2026-11-15: `<sup>`, `<sub>`, `<small>` and `<big>` at their size and baseline, an inline `style`'s colour, background, weight, slant and line, and a raw table's `colspan`, `rowspan` and `<caption>`, see [[#Some HTML in notes: scripts, inline styles and spanned tables, 2026-11-15]]; 2026-12-24: `<samp>` and `<tt>` monospace, `<var>` italic, `<kbd>` and HTML `<code>` at the code size, and `var(--…)` colours read from the theme, see [[#Some HTML in notes: samp, tt, var, the code size and var() colours, 2026-12-24]] |
 | Settings rows and small gaps | done 2026-11-16: Show tab title bar and Always focus new tabs acted on, Ctrl+Enter in an extraction prompt, File recovery's View and Clear, and a file picker for the template rows, see [[#Tab title bar, new-tab focus, extraction Ctrl+Enter, File recovery's buttons and the template picker, 2026-11-16]] and [[Specification#Observed tab title bar, new-tab focus, extraction Ctrl+Enter, File recovery's buttons and the file picker, Obsidian 1.15.0]] |
 | Bases cell ranges and the Search result menu | done 2026-11-16: ranges by Shift and Ctrl+A, copied as tab-separated text, pasted over and emptied; a file row's and a match line's right-click menus, see [[#Bases cell selection and the Search result menu, 2026-11-16]], [[Specification#Observed Bases cell selection, Obsidian 1.15.1]] and [[Specification#Observed Search result menus, Obsidian 1.15.1]] |
 | Bases cell undo | done 2026-11-16: Ctrl+Z and Ctrl+Shift+Z over a paste, a Delete, a typed cell and a checkbox, one step per action, the selection put back, an open note's history taking the writes; see [[#Bases cell undo, 2026-11-16]] and [[Specification#Observed Bases cell undo, Obsidian 1.15.1]] |
@@ -1837,6 +1837,74 @@ its scripted runs at body size (`RtlText` has no placeholders), and Live Preview
 (12.8 px, raised 5.5 px) is still drawn at body size. Obsidian's cells have a minimum width (a
 one-letter column is 54.9 px) that neither Scoria's Markdown nor raw tables apply; that is an
 older gap, noted here because the probe measured it.
+
+### Some HTML in notes: samp, tt, var, the code size and var() colours, 2026-12-24
+
+Three of the gaps the section above left: `<samp>`, `<tt>` and `<var>` passed through as plain
+text, `<kbd>` and an HTML `<code>` were drawn at the text's size, and a `var(--…)` colour in a
+`style` was dropped, because `css_color` refused any `var(` and resolved against an empty table.
+Probed first, see [[Specification#The 2026-12-24 pass: the monospace tags, the code size and var() colours]].
+
+**The probe.** Most of it was on record already: the 2026-11-15 run's JSON has every computed
+style of the five tags, and two of the Specification's rows had read it wrong. `<var>` is
+italic there, not unstyled, and the reading view's `<code>` has a border of width 0, not
+`1px`; both rows are corrected. What was not recorded, `tools/obsidian-probe/html-samp-var.mjs`
+asked Obsidian 1.15.1 by `getComputedStyle` in a private headless sway (its own
+`XDG_RUNTIME_DIR`, `USER_DATA_DIR` and `TMPDIR` under one folder in `/run/user`,
+`CDP_PORT=9417`, `DISPLAY` unset): the code size is `.875em` and so relative (20.468 px in an H2,
+11.667 px in a `<sup>`); `<samp>` is the generic `monospace` at the parent's size; Live
+Preview's widget `<code>` is that too, at any size; and a `var()` colour takes its fallback,
+is case-sensitive in its name, works inside `rgba()`, and moves with a theme switch while the
+note stays open. `<font color="var(…)">` is HTML's legacy colour and comes out a garbled purple.
+
+**What was built.**
+- `reading::model`: `<samp>` and `<tt>` set a new `mono` flag, `<var>` sets `italic`, and
+  `<code>` sets `html_code` beside `code`. `InlineStyle::script()` sets `<kbd>` and
+  `html_code` at seven eighths of the size around them, compounding with `<sup>`, `<sub>`,
+  `<small>` and `<big>`, so they go through the same placeholders and overlay as a
+  superscript; Markdown's backticks do not. `InlineStyle::monospace()` is the one test of the
+  family. `html_inline_widget` turns an HTML `<code>` into `mono` for Live Preview, which is
+  what Obsidian draws there.
+- The colour of a run is a `CssColor`: a literal, or the declaration's value, interned so the
+  style stays `Copy`, for anything naming a custom property. `CssColor::resolve` reads it
+  against a table when the run is painted. A value keeps its case for this (`--Mine` is not
+  `--mine`); `<font color>` takes literals only.
+- Theme plumbing: `Theme::vars` is the mode's whole winning custom-property table, Obsidian's
+  defaults with the theme, the snippets and the accent over them, built once with the tokens
+  (`themed`). The reading view's `highlight` and Live Preview's `style_html_run` resolve
+  against it, so a reload of the theme or a light/dark switch repaints the colour without a
+  reparse. The resolver's colour functions now spread a `var()` that stands for several
+  channels (`rgba(var(--mono-rgb-100), 0.5)`), which a theme's own sheet relies on too.
+- Live Preview needed three small pass-throughs in `editor.rs`: the palette carries the
+  table, a `mono` run takes the monospace family, and the placeholder of a scripted run is
+  measured in it.
+
+**Checked.** `cargo test --workspace`, with model tests for each tag (`samp`, `tt`, `var`, a
+style over them), the code size over 16 px, 15 px and inside a `<sup>`, Live Preview's
+`<code>`, and a `var()` colour in both base themes, a snippet's mixed-case property, a
+fallback, a missing one, `rgba(var(…))` and `<font color>`; and a value-grammar test for the
+spread channels. Then a debug build in a private headless sway over the control socket, with
+grim, on a scratch vault with a snippet: in both views `<samp>` and `<tt>` monospace (in an H2
+and inside `<b>` too), `<var>` italic and its `style` upright, `<kbd>` and the reading view's
+`<code>` smaller in their box, Live Preview's `<code>` plain monospace, and the `var()`
+colours (accent, fallback, the snippet's property, a background) moving to the light values
+on `theme:toggle-light-dark` with the note open.
+
+**Traps.** The session scratchpad is shared by every agent of the session, and a log named
+`clippy.log` in its root is anyone's; keep a run's files in a folder of its own. At a
+heading's size DejaVu Sans Mono Bold and Inter Bold are hard to tell apart on `hs`: a longer
+run (`hshshs`) beside the same letters in the text font settles it. And a fresh Obsidian data
+folder can update itself mid-probe; this run read 1.15.1 from the window title at its start
+and never relaunched, but the next one should put `"updateDisabled": true` in that folder's
+`obsidian.json` first.
+
+**Left.** `<samp>` and `<tt>` take the vault's monospace font, where Obsidian's is the
+platform's generic `monospace` even with a code font set. The box of `<kbd>` and `<code>` has
+no padding or radius (an older gap) and Markdown's inline code is still the text's size,
+though Obsidian sets it at 14 px too. `defaults.rs` holds only the registry's closure, so
+`var(--mono-rgb-100)` and other Obsidian properties outside it resolve only when a theme
+declares them. `<font color>` with a value that is not a colour is ignored rather than read
+as HTML's legacy colour. Export to PDF draws `<samp>` and `<tt>` in the text font.
 
 ### Canvas embeds, the audio player and video, 2026-11-15
 

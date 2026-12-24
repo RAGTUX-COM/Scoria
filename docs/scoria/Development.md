@@ -2110,6 +2110,73 @@ steps against the `getFiles()` lists Obsidian printed),
 `settings::tests::the_file_suggester_lists_filters_and_writes_the_path` with two notes created
 after the vault opened.
 
+### The quick switcher's keys, footer, rows and bookmarks, 2026-12-24
+
+Parity gate D10, D11 and D12 were three halves of one modal: Obsidian's quick switcher lists
+bookmarks, opens a row in a new tab, to the right or in a window by its modifiers, names three of
+those keys in a footer, and draws its rows differently. What the gate run had not recorded was
+probed first (`tools/obsidian-probe/switcher-keys.mjs`, Obsidian 1.15.1 in a private headless
+sway, [[Specification#Observed the quick switcher's keys, rows and bookmarks, Obsidian 1.15.1]]):
+the footer's words, what Ctrl+Alt+Enter and Ctrl+Alt+Shift+Enter do, every combination of the
+three modifiers with Enter on four kinds of row, clicks with modifiers, the empty query's order,
+and what Enter does on a folder, a search and a URL bookmark. The data folder's `obsidian.json`
+was written with `"updateDisabled": true` before the first launch; the window title read 1.15.1
+at the start and the end of both sessions.
+
+All of it is in `switcher.rs`:
+
+- **Keys and clicks.** `Place` (here, a new tab, to the right, a new window) and a `Gesture`
+  (open the row, or create the query) for each Enter: Mod+Enter, Mod+Alt+Enter and
+  Mod+Alt+Shift+Enter open the row in a new tab, a new group to the right and a popout; Shift+Enter
+  and Mod+Shift+Enter create the query here or in a new tab; Alt and Alt+Shift are plain Enter,
+  bound so they never reach the field. A click takes Mod (new tab), Mod+Alt (to the right) and the
+  middle button (new tab); Shift and Alt change nothing, as Obsidian's did. `event_for` turns a row
+  and a gesture into the event; the bindings are spelled per platform (`ctrl-` or `cmd-`), since
+  `KeyBinding::new` panics on the menus' `secondary-`.
+- **The footer.** `ctrl ↵ to open in new tab`, `ctrl alt ↵ to open to the right`,
+  `shift ↵ to create`, 12 px, muted, the keys in weight 600. The macOS words were not seen; Scoria
+  writes `⌘ ↵`, `⌘ ⌥ ↵` and `⇧ ↵` there.
+- **Rows.** A file is its path as shown (`Folder/Beta`, `Board.canvas`): the name is matched first,
+  the whole path at a small penalty and lit where it matched, and the `.md` is no longer part of
+  what is matched, which also closes the difference
+  [[Specification#Observed a full path typed into the file pickers, Obsidian 1.15.0]] had left.
+  An alias is the alias over its note's path with the forward icon, a link target no file has
+  carries the file-plus icon, and a query nothing matches becomes the create row, `Enter to
+  create` on its right, where Scoria had a line of text. The list is a scrolled column rather
+  than a `uniform_list`, because a row with a note under it is taller.
+- **Bookmarks.** Every bookmark but a group or a graph is a row: its title, behind its group's,
+  over its path and subpath, query or address, with the bookmark, search or globe icon, ranked
+  with the files (a quarter point under a file of the same words) and never in the empty query's
+  list. They are rebuilt each time the switcher opens, since a bookmark edit changes no file.
+- **The empty query.** Obsidian lists `lastOpenFiles`, which takes a file when it is left. The
+  switcher took the active tab's history; it now takes the workspace's `lastOpenFiles` through
+  `recent_files`, which moves the active file down a place when it is first and drops it when it is
+  alone. Scoria's list takes a file when it opens, so that is Obsidian's order when the active file
+  was the one left just before the last and not otherwise; recording the file left instead would
+  change `workspace.json` and the Note composer's list too, and was left for its own change.
+- **Text.** The placeholder is `Find or create a note...` (three full stops, as the probe read it) and
+  the empty state `No recent files found. Type to search...`. The control socket's modal dump
+  gains `notes`, `empty` and `instructions`.
+
+`workspace.rs` changed where the events land: `open_switched` sends a row to `open_file`,
+`open_in_new_tab`, `open_to_right` (then to the subpath) or `open_path_in_new_window`; a create
+with a place goes through `new_note_file`, split out of `create_note_for`, and then the same
+call. Folder, search and URL bookmarks take the bookmarks pane's own calls.
+
+**Checked in the app**, a debug build on a copy of `docs/scoria-demo` with a `bookmarks.json`
+added (a block, a folder, a search, a group), in a private headless sway, driven over the control
+socket: `basalt` listed `Rocks/Basalt`, then the grouped bookmark `Trip/Basalt` over
+`Rocks/Basalt`, then two images with their folders; Enter, Alt+Enter, Ctrl+Enter,
+Ctrl+Alt+Enter and Ctrl+Alt+Shift+Enter put Basalt in the tab, the tab, a new tab after Home, a
+group to the right and a popout; Shift+Enter and Ctrl+Shift+Enter made `Check shift-enter.md` in
+the tab and `Check ctrl-shift-enter.md` in a new tab; `^vesicle` opened Glossary with the caret on
+the block's line; `Rocks` listed the folder bookmark first and Enter showed Files; `zzzq` and
+`Rocks/Basalt.md` listed only the create row; a click, Ctrl+click, Ctrl+Alt+click and Shift+click
+on `pumice` opened Pumice in the tab, a new tab, a group to the right and the tab, creating
+nothing; the empty query read "No recent files found. Type to search..." with only Home opened,
+and `Glossary, Rocks/Basalt, Home` after Home, Basalt, Glossary, Basalt, which is Obsidian's
+order. Not checked: macOS, a middle click, a URL bookmark (it would open a browser).
+
 ### The audio player's extras, 2026-11-16
 
 The manual's differences page listed what the 2026-11-15 player left out: Chromium's volume

@@ -41,7 +41,7 @@ use crate::ribbon;
 use crate::search::{CopyEntry, SearchEvent, SearchPane};
 use crate::settings::{self, SettingChange, SettingsEvent, SettingsView, SettingsWindow};
 use crate::superseded::{Generation, Ticket};
-use crate::switcher::{QuickSwitcher, SwitcherEvent};
+use crate::switcher::{Place as SwitcherPlace, QuickSwitcher, SwitcherEvent};
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme::{
     Theme, FONT_UI_SMALL, FONT_UI_SMALLER, HEADER_HEIGHT, ICON_SIZE, RIBBON_WIDTH, SIDEBAR_WIDTH,
@@ -5041,20 +5041,46 @@ impl Workspace {
                 &switcher,
                 window,
                 |this, _, event: &SwitcherEvent, window, cx| match event {
-                    SwitcherEvent::Open(path) => {
+                    SwitcherEvent::Open {
+                        path,
+                        subpath,
+                        place,
+                    } => {
                         this.close_modal(window, cx);
-                        this.open_file(path.clone(), None, cx);
+                        this.open_switched(path.clone(), subpath.as_deref(), *place, window, cx);
                     }
-                    SwitcherEvent::Create(name) => {
+                    SwitcherEvent::Create { name, place } => {
                         this.close_modal(window, cx);
                         let existing = this
                             .state
                             .as_ref()
                             .and_then(|state| state.switcher_existing(name));
                         match existing {
-                            Some(path) => this.open_file(path, None, cx),
-                            None => this.create_from_link(name, window, cx),
+                            Some(path) => this.open_switched(path, None, *place, window, cx),
+                            None if *place == SwitcherPlace::Here => {
+                                this.create_from_link(name, window, cx)
+                            }
+                            None => {
+                                if let Some(path) = this.new_note_file(name, cx) {
+                                    this.open_switched(path, None, *place, window, cx);
+                                }
+                            }
                         }
+                    }
+                    SwitcherEvent::Folder(path) => {
+                        this.close_modal(window, cx);
+                        this.left_tab = LeftTab::Files;
+                        let path = path.clone();
+                        this.explorer.update(cx, |e, cx| e.reveal_folder(&path, cx));
+                        cx.notify();
+                    }
+                    SwitcherEvent::Search(query) => {
+                        this.close_modal(window, cx);
+                        this.show_search(query, Some(window), cx);
+                    }
+                    SwitcherEvent::Url(url) => {
+                        this.close_modal(window, cx);
+                        cx.open_url(url);
                     }
                     SwitcherEvent::Close => this.close_modal(window, cx),
                 },
@@ -7109,12 +7135,7 @@ impl Workspace {
 
     /// Opens the quick switcher pre-filled with `query`.
     pub fn open_switcher(&mut self, query: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let mut recent: Vec<String> = Vec::new();
-        for entry in self.history.iter().rev() {
-            if !recent.contains(&entry.path) {
-                recent.push(entry.path.clone());
-            }
-        }
+        let recent = crate::switcher::recent_files(&self.last_open_files, self.current.as_deref());
         self.close_editor_suggest(cx);
         self.modal = Modal::Switcher;
         self.switcher
@@ -11878,9 +11899,19 @@ impl Workspace {
 
     /// Creates the note a link or the switcher names and opens it.
     fn create_note_for(&mut self, name: &str, window: Option<&mut Window>, cx: &mut Context<Self>) {
-        let Some(state) = self.state.clone() else {
-            return;
-        };
+        if let Some(path) = self.new_note_file(name, cx) {
+            self.open_file(path, None, cx);
+            if let Some(window) = window {
+                let mode = self.editing_mode();
+                self.set_mode(mode, window, cx);
+            }
+        }
+    }
+
+    /// Makes the empty note `name` names, where a new note goes, and says
+    /// so; the path it made, for the caller to open.
+    fn new_note_file(&mut self, name: &str, cx: &mut Context<Self>) -> Option<String> {
+        let state = self.state.clone()?;
         let mut path = state.new_note_path(name, self.current.as_deref());
         // A dangling link that names a canvas makes the canvas, empty, as
         // "“Missing.canvas” is not created yet. Click to create." offers
@@ -11894,14 +11925,39 @@ impl Workspace {
         match state.create_note(&path, "") {
             Ok(changes) => {
                 self.after_changes(changes, cx);
-                self.open_file(path.clone(), None, cx);
-                if let Some(window) = window {
-                    let mode = self.editing_mode();
-                    self.set_mode(mode, window, cx);
-                }
                 self.report(format!("Created {path}"), cx);
+                Some(path)
             }
-            Err(err) => self.report(err, cx),
+            Err(err) => {
+                self.report(err, cx);
+                None
+            }
+        }
+    }
+
+    /// A quick switcher row opened where its keys or click asked
+    /// (`switcher-keys.mjs`, 2026-12-24), through the same calls a link or
+    /// a bookmark takes.
+    fn open_switched(
+        &mut self,
+        path: String,
+        subpath: Option<&str>,
+        place: SwitcherPlace,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let link = format!("{path}{}", subpath.unwrap_or(""));
+        let sub = scoria_markdown::parse_linktext(&link).subpath;
+        match place {
+            SwitcherPlace::Here => self.open_file(path, sub, cx),
+            SwitcherPlace::NewTab => self.open_in_new_tab(path, sub, cx),
+            SwitcherPlace::Right => {
+                self.open_to_right(path.clone(), window, cx);
+                if sub.is_some() {
+                    self.open_file(path, sub, cx);
+                }
+            }
+            SwitcherPlace::NewWindow => self.open_path_in_new_window(path, window, cx),
         }
     }
 

@@ -5633,6 +5633,7 @@ name = "scoria"
 version = "0.8.2"
 dependencies = [
  "ab_glyph",
+ "accesskit",
  "anyhow",
  "async-channel",
  "chrono",
@@ -5649,6 +5650,7 @@ dependencies = [
  "raw-window-handle",
  "rayon",
  "regex",
+ "regex-syntax",
  "scoria-audio",
  "scoria-bases",
  "scoria-cache",

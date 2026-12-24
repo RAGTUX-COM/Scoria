@@ -28,6 +28,7 @@
 //! [`ExplorerEvent::RenameTo`] and the workspace closes the field only if
 //! the rename went through.
 
+use crate::a11y::Accessible;
 use crate::assets::icon;
 use crate::canvas::menu::tooltip;
 use crate::file_menu::{self, CopyAs, Menu, Pick, Target};
@@ -1605,11 +1606,18 @@ impl FileExplorer {
     fn render_rows(
         &mut self,
         range: Range<usize>,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<gpui::Stateful<gpui::Div>> {
         let theme = cx.global::<Theme>().clone();
         let focused_ix = self.focused_ix();
+        // Only the rows on screen are drawn, so each is told where it sits
+        // among its siblings; that takes every row's depth, and is only
+        // worked out while assistive technology is listening.
+        let sets = window
+            .is_a11y_active()
+            .then(|| crate::a11y::set_positions(self.tree.rows().map(|r| r.depth)));
+        let keyboard = self.focus_handle.is_focused(window);
         range
             .filter_map(|ix| {
                 let row = self.tree.row(ix)?;
@@ -1624,6 +1632,8 @@ impl FileExplorer {
                 });
                 let name: SharedString = row.name.clone().into();
                 let renaming = self.renaming.as_ref().is_some_and(|e| e.path == row.path);
+                let expanded = row.is_folder.then(|| !self.tree.is_collapsed(&row.path));
+                let set = sets.as_ref().and_then(|sets| sets.get(ix).copied());
                 let tag: Option<SharedString> = row.tag.clone().map(Into::into);
                 // A drag in progress: the dragged row is `is-being-dragged`
                 // (the accent fill, white text); the target folder's whole
@@ -1707,6 +1717,14 @@ impl FileExplorer {
                         .pr(px(6.))
                         .rounded(px(8.))
                         .cursor_pointer()
+                        // A tree item: the open file is the selected one,
+                        // the ringed row the one the keyboard is on, and a
+                        // file's extension tag is its description.
+                        .a11y_tree_item(row.depth + 1, expanded, active)
+                        .when_some(set, |d, set| {
+                            d.a11y_tree_row(name.clone(), set, focused && keyboard)
+                        })
+                        .when_some(tag.clone(), |d, tag| d.aria_description(tag))
                         .text_size(px(13.))
                         .text_color(if active {
                             t.nav_item_color_active
@@ -1969,7 +1987,12 @@ impl Render for FileExplorer {
         }
         let menu = self.render_menu(cx);
         let header = self.render_header(cx);
+        // The pane holds the keyboard, header and all, so it is the pane
+        // that has a node for the focus to be on; the keyboard's row is
+        // told through it.
         let root = div()
+            .id("files-pane")
+            .a11y_pane()
             .size_full()
             .flex()
             .flex_col()
@@ -1999,6 +2022,8 @@ impl Render for FileExplorer {
             // stops propagation so only one of the two menus opens.
             .child(
                 div()
+                    .id("files-tree")
+                    .a11y_tree()
                     .flex_1()
                     .w_full()
                     .min_h(px(0.))

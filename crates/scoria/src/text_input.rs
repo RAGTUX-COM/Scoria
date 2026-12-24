@@ -10,7 +10,14 @@
 //! are made of do: Shift with a motion extends it, Mod+A takes all of it,
 //! Mod+C/X/V go through the system clipboard (Mod is Cmd on macOS, Ctrl
 //! elsewhere), and typing replaces it.
+//!
+//! To assistive technology the field is a text input (a search box when
+//! [`TextInput::set_search`] says so) named by its placeholder, holding its
+//! text, with the caret and the selection in it; it is the node that has the
+//! focus while the field has the keyboard, and a client can move the caret
+//! and the selection.
 
+use crate::a11y::{Accessible, TextField};
 use crate::theme::Theme;
 use gpui::{
     actions, canvas, div, fill, point, prelude::*, px, size, App, Bounds, ClipboardItem, Context,
@@ -240,6 +247,15 @@ impl Content {
         }
     }
 
+    /// `at`, or the nearest character boundary before it, inside the text.
+    fn boundary_at(&self, at: usize) -> usize {
+        let mut i = at.min(self.text.len());
+        while !self.text.is_char_boundary(i) {
+            i -= 1;
+        }
+        i
+    }
+
     fn prev_boundary(&self, at: usize) -> usize {
         let mut i = at.saturating_sub(1);
         while i > 0 && !self.text.is_char_boundary(i) {
@@ -310,6 +326,9 @@ pub struct TextInput {
     content: Content,
     marked: Option<Range<usize>>,
     placeholder: SharedString,
+    /// Obsidian's `<input type="search">`, which assistive technology is
+    /// told is a search box.
+    search: bool,
     pad_left: Pixels,
     pad_right: Pixels,
     /// The box's height; 30 px is Obsidian's `--input-height`, and the
@@ -336,6 +355,7 @@ impl TextInput {
             content: Content::default(),
             marked: None,
             placeholder: placeholder.into(),
+            search: false,
             pad_left: px(8.),
             pad_right: px(8.),
             height: px(30.),
@@ -357,6 +377,12 @@ impl TextInput {
 
     pub fn set_placeholder(&mut self, placeholder: impl Into<SharedString>) {
         self.placeholder = placeholder.into();
+    }
+
+    /// Marks the field as a search box, for the fields Obsidian makes an
+    /// `<input type="search">`: the panes' filters and the Search pane's.
+    pub fn set_search(&mut self) {
+        self.search = true;
     }
 
     /// Room at the left for a glyph the owner draws over the field, the
@@ -384,6 +410,17 @@ impl TextInput {
 
     pub fn select_all(&mut self, cx: &mut Context<Self>) {
         self.content.select_all();
+        cx.notify();
+    }
+
+    /// Puts the selection where assistive technology asked for it. The
+    /// offsets were counted in the text of the frame it read, which may be a
+    /// frame old, so they are held to the text there is now.
+    fn select(&mut self, anchor: usize, head: usize, cx: &mut Context<Self>) {
+        self.content.anchor = self.content.boundary_at(anchor);
+        self.content.cursor = self.content.boundary_at(head);
+        self.marked = None;
+        self.blink.restart();
         cx.notify();
     }
 
@@ -747,9 +784,25 @@ impl Render for TextInput {
         let theme = cx.global::<Theme>().clone();
         let entity = cx.entity();
         let paint_entity = entity.clone();
+        let select_entity = entity.clone();
         div()
+            // An id, so the field can have a node in the accessibility
+            // tree; the view's own id above it keeps two fields apart.
+            .id("text-input")
             .key_context("TextInput")
             .track_focus(&self.focus_handle)
+            .a11y_text_field(
+                TextField {
+                    search: self.search,
+                    name: self.placeholder.clone(),
+                    text: self.content.text.clone(),
+                    anchor: self.content.anchor,
+                    head: self.content.cursor,
+                },
+                move |anchor, head, _, cx| {
+                    select_entity.update(cx, |input, cx| input.select(anchor, head, cx))
+                },
+            )
             .on_action(cx.listener(Self::left))
             .on_action(cx.listener(Self::right))
             .on_action(cx.listener(Self::home))
@@ -1041,6 +1094,15 @@ mod tests {
         assert_eq!(c.word_at(10), 6..10);
         assert_eq!(c.word_at(16), 11..16);
         assert_eq!(content("").word_at(0), 0..0);
+    }
+
+    #[test]
+    fn an_offset_from_outside_is_held_to_the_text_and_its_characters() {
+        let c = content("caf\u{e9}s");
+        assert_eq!(c.boundary_at(2), 2);
+        // Inside the two bytes of the e-acute: back to its start.
+        assert_eq!(c.boundary_at(4), 3);
+        assert_eq!(c.boundary_at(99), c.text.len());
     }
 
     #[test]

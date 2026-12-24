@@ -14704,10 +14704,76 @@ Escape leaves the focus on `<body>`.
   `generic` named by `aria-label`, an unnamed `image`, no state, out of the tab order. So are the
   window buttons (Minimize, Maximize, Close window), a tab's Close and the strip's New tab.
 
+### Text fields, trees and suggestion lists
+
+`tools/obsidian-probe/accessibility-trees.mjs`, 2026-12-24, the same way: 1.15.1 (the title says
+so in `s00`; the data directory's `obsidian.json` was written with `"updateDisabled": true`
+before the first launch), a private headless sway, CDP on 9347. Vault: `Alpha` with three
+headings and nested tags, `Beta`, `Rocks/Basalt`, `Rocks/Igneous/Scoria`, an empty folder, and
+a `bookmarks.json` with a file, a group of two and a search. Results in
+`results/2026-12-24-accessibility-trees.json`.
+
+**Text fields.** An `<input>` is the one thing here Chromium gives a real role, and none of them
+has an `aria-label`, a `<label>` or a `title`: the name is computed from the placeholder
+(`nameFrom: placeholder`), and a field without one has no name.
+
+| Field | Role | Name | Markup |
+| --- | --- | --- | --- |
+| The command palette | `textbox` | Select a command... | `input.prompt-input[type=text]` |
+| The quick switcher | `textbox` | Find or create a note... | the same |
+| The Search pane's field | `searchbox` | Search... | `input[type=search][enterkeyhint=search]` |
+| A pane's filter (Outline, Tags, Bookmarks, behind "Show search filter") | `searchbox` | Search... | the same |
+| "Edit bookmark" → Title | `textbox` | the note's name, its placeholder | `input[type=text]`; the visible "Title" beside it is a `div.setting-item-name` tied to nothing |
+| "Edit bookmark" → Path | `textbox`, `disabled` | none | `input[disabled]`, value the path |
+
+Every one is `focusable`, `editable: plaintext`, `settable`, single-line, with the typed text as
+its `value` and a `StaticText` child holding it; the focused one says `focused`. The three dots
+of every placeholder are three full stops, not an ellipsis character. The switcher's
+instructions under its list ("ctrl ↵ to open in new tab" …) are plain text tied to nothing.
+The view header's title and the inline title are `contenteditable` `div`s: `generic`, focusable,
+their text as `value`, no name. The editor is a `textbox` with `aria-multiline` and no name.
+"Clear search", which appears in a field holding text, is a `generic` named by `aria-label`
+like every other icon button.
+
+**Trees.** None is a tree. No pane has a `tree` or `treeitem` node, no row carries `role`,
+`aria-expanded`, `aria-selected`, `aria-level` or any other `aria-` attribute, and every row's
+`tabIndex` is −1.
+
+| Pane | A row in the tree | What says it is open, marked, the keyboard's |
+| --- | --- | --- |
+| Files (`.nav-files-container`) | `group` with no name, holding the name as `StaticText`; a folder's chevron is an unnamed `image` | `is-collapsed` on the folder's `.tree-item`; `is-active` on the open file's row; `has-focus` on the keyboard's row: classes only |
+| Bookmarks | the same `group` | `is-collapsed` on a group |
+| Outline | the same `group` | `is-collapsed`; `is-active` on the heading the caret is under |
+| Tags | nothing of its own: the name and the count are two `StaticText`s under `generic`s | `is-collapsed` |
+| Search results | a file's row is a `group` holding its name and its match count; each match is `StaticText` split at the highlight | `is-collapsed` on the result; `has-focus` on the keyboard's row |
+
+The `group` is what Chromium makes of a `draggable` `div`: Files, Bookmarks, Outline and the
+search results' file rows drag, a tag does not. Nesting is the DOM's
+(`.tree-item > .tree-item-children`), which the tree flattens: the rows of a pane are siblings,
+and a collapsed folder's children are simply absent. A row's name is its text and nothing more;
+a tag's count and a result's match count are separate text beside it.
+
+The keyboard never moves the document's focus onto a row. With a row ringed in the Search pane
+(Down from the field), `document.activeElement` is `<body>` and the row has the `has-focus`
+class. A screen reader is told nothing about where the keyboard is in any of these panes.
+
+The Search pane's sort is the one honest control: a `<select>`, so a `combobox` with its seven
+`option`s, one `selected`. It has no name.
+
+**Suggestion lists.** The palette's and the switcher's `.prompt` and the editor's
+`.suggestion-container` hold one `div.suggestion-item` per row: `generic`s with the row's text
+(a command's hotkey as separate text), no `listbox`, no `option`. The highlighted row has the
+`is-selected` class and nothing else: no `aria-selected`, and the input has no
+`aria-activedescendant`, no `aria-controls`, no `role="combobox"`. Down changes only the class.
+The focus stays in the input (in the editor, for the `[[` popup).
+
 ### What Scoria does with it
 
 Scoria takes the names and not the roles, see [[Accessibility#What Scoria exposes]]: a named
-`generic` cannot be said in gpui's tree at all, and it is not what the element is.
+`generic` cannot be said in gpui's tree at all, and it is not what the element is. A text field
+is the one place the two agree: Scoria's is a text input or a search box named by its
+placeholder, as Chromium's is. A pane's rows are a tree of tree items, which Obsidian's are not,
+named by the row's text, which is all Obsidian's have.
 
 ## Scoria plugins (experimental)
 
@@ -14717,12 +14783,14 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
 
 - **The plugin.** A folder `plugins/<id>/` under the vault's configuration folder, holding
   `manifest.json` (Obsidian's manifest, plus a `scoria` object) and `scoria.wasm`, a WebAssembly
-  component of the world `scoria:plugin@0.1.0` (`crates/scoria-plugin/wit/plugin.wit`). The id is
+  component of the world `plugin` of `scoria:plugin@0.1.0` (`crates/scoria-plugin/wit/plugin.wit`),
+  or of `plugin-events`, which is `plugin` and the exported `events` interface. The id is
   ASCII letters, digits, `-` and `_`, at most 64 bytes, and equals the folder's name.
 - **The `scoria` object.** `apiVersion` (1), and the capabilities, each false when absent:
   `readActiveNote` and `writeActiveNote` (the active note only), `readVault` and `writeVault`
-  (any file the vault lists), and `pluginData` (the plugin's `data.json`). A key the host does not know makes the plugin fail to load, so a
-  capability is never granted by being ignored.
+  (any file the vault lists), and `pluginData` (the plugin's `data.json`); and `events`, a list of
+  the event names the plugin's handler is called for (below), none when absent. A key the host does
+  not know makes the plugin fail to load, so a capability is never granted by being ignored.
 - **The enabled list.** `scoria-community-plugins.json` in the configuration folder: an array of
   ids, written only when a toggle in Settings > Community plugins changes it. It is separate from
   Obsidian's `community-plugins.json` on purpose: an id listed there tells Obsidian to load a
@@ -14769,8 +14837,85 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   and posts no notice, so its answer depends on the block alone, and each answer is kept (up to
   512, then all are dropped) until the plugins are loaded again. Live Preview still shows such a
   fence as source, and an export draws what the reading view draws.
+- **Events** (2026-12-24). The names are Obsidian's: `create`, `modify`, `delete` and `rename`
+  (`vault.on`), `changed`, `deleted`, `resolve` and `resolved` (`metadataCache.on`), and one of
+  Scoria's own, `rescan`, which no manifest lists (below, *When events are lost*). A manifest
+  lists the ones it wants in `scoria.events`; a name that is not one of the eight, a name listed
+  twice, a list with neither `readVault` nor `readActiveNote`, or a list in the manifest of a
+  component that does not export `scoria:plugin/events@0.1.0` stops the plugin loading. The export
+  is looked for only when the list is not empty, so a component of `plugin` alone loads as before,
+  and a plugin that lists nothing is never called and has nothing queued for it.
+  - *What is told.* Every change the index takes in, by whatever road: a save from an editor, a
+    command of Scoria's or of a plugin, a rename with its link rewrites, a file changed by another
+    program. They are told from one place, after the file list and the metadata cache hold the
+    change, so the two kinds cannot be told apart and `metadata.file` of a path in a `changed`
+    answers with the new record (Obsidian's `modify` comes before its cache is updated; Scoria's
+    comes after, which no handler can be harmed by). One batch of changes is told as: a `rename`
+    for each file Scoria moved (the record `renamed`: `path`, `old-path`; a folder's files each
+    their own), then `delete`, `create` and `modify` by path, then `deleted` for each note gone
+    from the cache, `changed` and then `resolve` for each note indexed again, then one `resolved`.
+    `resolved` is also told once when the plugin loads, the vault being indexed by then.
+  - *What is not.* Folders: the events are about files. A file moved by another program: the
+    watcher sees a removal and an addition, so that is a `delete` and a `create`, as is a save
+    that replaces the file if the two halves reach the watcher apart. Obsidian's `create` for
+    every file at startup. A note written back as the index already had it (the watcher's report
+    of a write Scoria indexed when it made it) is no event at all; an attachment so reported is
+    still a `modify`, its bytes not being kept to compare.
+  - *Who hears.* With `readVault`, everything listed. With `readActiveNote` alone, the events
+    whose file is the note active when they are delivered (a renamed note under its new path),
+    and never `resolved`; the rest are discarded, not kept for when the note becomes active.
+  - *How.* Events wait in a queue per plugin, in the order they happened. One that only repeats
+    the last one waiting about the same file is not queued again: ten saves of a note between
+    deliveries are one `modify`. One that differs from it is: a note made, deleted and made
+    again is `create`, `delete`, `create` (it was `create`, `delete` until 2026-12-24, which left
+    a handler holding a note for gone). "About the same file" is by kind, the file itself
+    (`create`, `modify`, `delete`), its record in the cache (`changed`, `deleted`) and its links
+    (`resolve`), so a `changed` between two saves does not make the second `modify` new; a
+    `rename` is never a repeat, and after one nothing said of either name repeats what was said
+    before it; `resolved` is queued once while one waits. So an event says that something
+    happened at least once, the last event waiting about a file is the last thing that happened
+    to it, and what is true now is in the vault. The handler, `events.handle(batch)`, is called
+    on a background thread with the oldest 1,024, and again while more wait, the window taking
+    input between calls and during them. At most 65,536 wait for one plugin: more are dropped,
+    and the next delivery reports how many.
+  - *When events are lost.* Past that limit, and when a handler's call trapped or ran out of
+    time with its batch, the handler's next batch starts with `rescan`: whatever the plugin
+    keeps from events is short of some and is to be made again from `vault` and `metadata`. It
+    is given to every handler, whatever the manifest lists and whichever grant it reads by, on
+    its own if nothing else waits, and once for however many were lost. A handler that answers
+    with an error of its own was given its batch and lost nothing.
+  - *What a handler may do.* What a command may: the same calls under the same grants, the open
+    notes read as their editors hold them when the delivery starts, changes made when the handler
+    returns, and none made by one that returns an error, traps or runs out of time. A delivery
+    starts only after the editors have taken in the change it tells of, so a handler told that
+    another program wrote an open note reads the new text, not the text the editor held before. An edit to an
+    open note is made only if the note is still the text the handler was shown; if it was typed
+    into meanwhile the edit is dropped and reported.
+  - *Its own writes.* The host remembers, for 60 s, the text a handler left in each file. A
+    `modify`, `changed` or `resolve` for a file that still holds that text is not handed to that
+    plugin, however many times the watcher reports it, and neither is a `resolved` with nothing
+    before it but such events, whether or not the plugin lists them (a plugin that lists `resolved`
+    alone and writes when it hears one is not called by that write); once the file holds anything
+    else the events arrive again. A command's write is not so remembered: the plugin's handler hears of
+    it, as in Obsidian. Two plugins that each answer the other's write are not stopped by this,
+    only slowed to the watcher's pace.
+  - *Failure.* A handler that traps or runs past its ticks loses that batch, which is not tried
+    again, and the plugin is started anew as after a command, with `rescan` the first thing its
+    handler hears next. Three such deliveries in a row and the plugin hears no more events until
+    it is loaded again; its commands and code blocks stay.
+  - *Loaded again.* When the plugins are loaded again or the vault is closed, the events still
+    waiting and a round of deliveries still under way belong to what was loaded before. The
+    round stops the next time it takes the runtime, before a handler is called: no plugin of the
+    new set is told of them, no file is written on their account, and what the handlers already
+    called had to say to the window is dropped.
+  - *The window.* A round of deliveries draws the window only for what it put there: a notice,
+    an error, an edit to an open note. A handler that says nothing costs the window nothing.
+  - *Beside a command.* One call into the runtime is made at a time. A command run while a handler
+    is running waits for it, and so does a command's check: the palette opened during a delivery
+    lists a plugin's commands as it would at any other moment, after at most one handler of each
+    listening plugin.
 - **Budgets.** A ticker advances the engine's epoch every 5 ms. A check callback has two ticks, a
-  command, a code block and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
+  command, a code block, a batch of events and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
   the plugin is started again so its other commands stay available. A component is at most 8 MiB,
   a note handed to one at most 2 MiB, a plugin's memory at most 32 MiB.
 - **Compiled code.** Kept outside the vault, in Scoria's configuration folder (the one

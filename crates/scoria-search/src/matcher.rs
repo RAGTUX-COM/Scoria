@@ -58,17 +58,23 @@ impl SearchFile<'_> {
 /// What a query matched in one file. Content ranges are byte ranges into
 /// `SearchFile::content`; name ranges are byte ranges into its base name,
 /// which Obsidian highlights in the result's title rather than in a match
-/// line, so the two kinds never mix.
+/// line, so the two kinds never mix. Path ranges are a `path:` term's hits,
+/// byte ranges into `SearchFile::path`: Obsidian keeps them apart from the
+/// name's (its result's `filepath` beside `filename` and `content`) and
+/// counts them in the number beside the file, where a name hit is not
+/// (`search-counts.mjs`, [[Specification#Search result counts]]).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MatchSet {
     pub content: Vec<Range<usize>>,
     pub name: Vec<Range<usize>>,
+    pub path: Vec<Range<usize>>,
 }
 
 impl MatchSet {
     fn extend(&mut self, other: MatchSet) {
         self.content.extend(other.content);
         self.name.extend(other.name);
+        self.path.extend(other.path);
     }
 }
 
@@ -118,8 +124,10 @@ impl Search {
         self.query.is_empty()
     }
 
-    /// Whether `file` matches; on success the ranges to highlight, sorted and
-    /// merged (both empty when only the path, tags or properties matched).
+    /// Whether `file` matches; on success the ranges to highlight, each kind
+    /// sorted and merged, touching hits into one as Obsidian merges them
+    /// (`PZ12PZ34` under `/PZ\d\d/` is one hit). All three are empty when
+    /// only tags' presence or properties matched.
     pub fn matches(&self, file: &SearchFile<'_>) -> Option<MatchSet> {
         self.run(file, true)
     }
@@ -147,6 +155,7 @@ impl Search {
         Some(MatchSet {
             content: merge(hits.content),
             name: merge(hits.name),
+            path: merge(hits.path),
         })
     }
 }
@@ -395,9 +404,10 @@ fn eval_inner(
                 found
             }
             Field::Path => {
+                // The child ran over the path, so its ranges are path ranges.
                 let mut local = MatchSet::default();
                 let path = file.path;
-                eval(
+                let found = eval(
                     child,
                     file,
                     Scope {
@@ -407,7 +417,11 @@ fn eval_inner(
                     },
                     case_sensitive,
                     &mut local,
-                )
+                );
+                if found {
+                    hits.path.extend(local.content);
+                }
+                found
             }
             Field::Tag => {
                 // A non-literal tag query (regex, group): match against each tag.
@@ -726,6 +740,66 @@ mod tests {
     fn names(q: &str) -> Option<Vec<String>> {
         let name = "Fox Note.md";
         hits(q).map(|m| m.name.iter().map(|r| name[r.clone()].to_string()).collect())
+    }
+
+    /// The matched substrings of the path, "Projects/Fox Note.md".
+    fn paths(q: &str) -> Option<Vec<String>> {
+        let path = "Projects/Fox Note.md";
+        hits(q).map(|m| m.path.iter().map(|r| path[r.clone()].to_string()).collect())
+    }
+
+    /// `path:` hits are kept apart from the name's and the content's, as
+    /// Obsidian's result keeps `filepath` beside `filename` and `content`
+    /// (`search-counts.mjs`): `path:echo` over `Echo/Echo echo.md` held
+    /// three ranges, and a bare word beside it still marked the name.
+    #[test]
+    fn path_hits_are_their_own_kind() {
+        assert_eq!(paths("path:fox"), Some(vec!["Fox".into()]));
+        assert_eq!(names("path:fox"), Some(vec![]));
+        assert_eq!(run("path:fox"), Some(vec![]));
+        assert_eq!(
+            paths("path:/o/"),
+            Some(vec!["o".into(), "o".into(), "o".into()]),
+            "every occurrence in the path"
+        );
+        assert_eq!(paths("path:fox fox"), Some(vec!["Fox".into()]));
+        assert_eq!(names("path:fox fox"), Some(vec!["Fox".into()]));
+        assert_eq!(run("path:fox fox"), Some(vec!["fox".into(), "fox".into()]));
+        assert_eq!(paths("path:zebra OR fox"), Some(vec![]));
+        assert_eq!(
+            paths("-path:zebra"),
+            Some(vec![]),
+            "a negation marks nothing"
+        );
+        assert_eq!(paths("file:fox"), Some(vec![]), "`file:` marks the name");
+    }
+
+    /// Hits that touch or overlap are one, as Obsidian merges them:
+    /// `/PZ\d\d/` over `PZ12PZ34` read one result, `needle "needle needle"`
+    /// over three `needle`s two (`search-counts.mjs`).
+    #[test]
+    fn touching_hits_are_one() {
+        let file = SearchFile {
+            path: "Overlap.md",
+            content: "Codes PZ12PZ34 and PZ56.\nneedle needle needle\n",
+            tags: &[],
+            frontmatter: None,
+            blocks: &[],
+            sections: &[],
+            tasks: &[],
+        };
+        let count = |q: &str| {
+            Search::new(q)
+                .unwrap()
+                .matches(&file)
+                .unwrap()
+                .content
+                .len()
+        };
+        assert_eq!(count("/PZ\\d\\d/"), 2);
+        assert_eq!(count("needle"), 3);
+        assert_eq!(count("\"needle needle\""), 1);
+        assert_eq!(count("needle \"needle needle\""), 2);
     }
 
     #[test]

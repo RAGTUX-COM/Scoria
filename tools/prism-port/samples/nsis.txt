@@ -1,0 +1,17 @@
+; a comment
+!include "MUI2.nsh"
+Name "Example"
+OutFile "setup.exe"
+InstallDir "$PROGRAMFILES\Example"
+# another comment
+Section "Install"
+  SetOutPath $INSTDIR
+  File "app.exe"
+  WriteRegStr HKLM "Software\Example" "Path" "$INSTDIR"
+  ${If} $0 == 1
+    MessageBox MB_OK "Done"
+  ${EndIf}
+SectionEnd
+Function .onInit
+  StrCpy $1 42
+FunctionEnd

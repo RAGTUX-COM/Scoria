@@ -1,0 +1,14 @@
+"Hello Deductible" by "Someone"
+
+The Kitchen is a room. "A small kitchen with a [bold type]stove[roman type]."
+
+A jar is a container in the Kitchen. The jar is closed.
+
+[A comment]
+
+Instead of taking the jar:
+	say "It is stuck.";
+	stop the action.
+
+Every turn when the player is in the Kitchen:
+	if the jar is open, say "Smells good."

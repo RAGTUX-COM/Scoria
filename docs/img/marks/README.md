@@ -45,4 +45,5 @@ the wordmark above it, so that cut has no chip rather than one put back by guess
 clast has no chip on the sheet either.
 
 The orange clast is the drawing `anya_v0_base.svg` is of, set 7% taller on this sheet; the
-procedural generator in `docs/anya_scoria_gen` still measures the earlier file.
+procedural generator, `anya_scoria_gen` in
+[scoria-extras](https://github.com/RAGTUX-COM/scoria-extras), still measures the earlier file.

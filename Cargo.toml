@@ -82,7 +82,7 @@ uds_windows = "1.2"
 # Order-preserving map: Obsidian writes types.json in insertion order, so a
 # sorted map would rewrite the file on every save.
 indexmap = { version = "2", features = ["serde"] }
-walkdir = "2"
+walkdir = "3"
 tempfile = "3"
 rayon = "1"
 regex = "1"
@@ -91,6 +91,7 @@ regex = "1"
 # for the rest. Only `scoria-highlight` needs it.
 fancy-regex = "0.16"
 notify = "9"
+parking_lot = "0.12"
 # Pure Rust PDF rasterizer for the PDF view and `![[x.pdf]]` embeds. The default
 # features embed the 14 standard fonts and the CMaps, so a PDF without its own
 # fonts renders the same on every machine without touching system fonts.
@@ -197,7 +198,7 @@ cpal = "0.18"
 # file Chromium, and so Obsidian, keeps the added words in.
 spellbook = "0.4"
 md-5 = "0.11"
-oxideav-aac = "=0.1.7"
+oxideav-aac = "=0.2.0"
 symphonia = { version = "0.6", default-features = false, features = ["aac", "isomp4", "mp3", "pcm", "wav", "adpcm", "flac", "ogg", "vorbis", "mkv", "id3v2"] }
 opus-decoder = "0.1.1"
 

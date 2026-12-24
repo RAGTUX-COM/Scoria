@@ -618,6 +618,34 @@ GitHub issue #62: the caret never blinked. It does now, on CodeMirror's 1200 ms 
 - **`--stress`** edits every 8 ms, so the caret is shown throughout; only the settle wait at
   the end adds a few blink frames to the editor's frame samples.
 
+### Vim marks, 2026-12-24
+
+The manual listed marks among Vim's missing keys. They are there now, as
+[[Specification#Vim marks, from codemirror-vim's source]] records: `m`, `` ` `` and `'`
+as motions, the `` ` ``/`'`, `.`, `<` and `>` specials, `` ]` `` and its three siblings,
+the jump list with `Ctrl-O` and `Ctrl-I`, and `:delmarks`.
+
+- **The marks live in the buffer, not in `Vim`**: `scoria_text::marks::Marks` is a field of
+  `TextBuffer`, and every place the buffer's text changes (`edit`, `apply_edits`, `undo`,
+  `redo`, and through `apply_edits` `absorb_file`) maps them over the replacements it
+  applied, as the planted auto-pair closers are. Typing in insert mode, the editor's own
+  commands and a Bases write move them without Vim seeing the key, and `load` clears them,
+  so a note opened in the editor starts with none. No change to the app crate.
+- **The mapping is CodeMirror's `mapPos` with `assoc` -1 and `MapMode.TrackDel`**, which is
+  how codemirror-vim's adapter keeps a bookmark; the jump list is its 100-slot ring with
+  the same pointer, head and tail, deleted entries skipped the same way.
+- **`J`, `>` and `<` became one edit per line**, the joint or the indentation alone, instead
+  of one replacement of every line, which would have deleted every mark inside them.
+  CodeMirror edits per line for both. The case operators and `r` still replace their range
+  whole, as codemirror-vim does, so a mark inside one is gone.
+- **What is not there**: `:marks`, which prints a table to a dialog; `gv`, which reselects
+  codemirror-vim's last selection rather than `<` and `>`; and the `]<character>` symbol
+  motions beside `` ]` ``.
+
+Tested in `scoria-text`: the mapping, the names and the jump ring in `marks.rs`; every mark,
+motion, operator, the visual and special marks, edits from outside Vim and two buffers under
+one `Vim` in `vim.rs`.
+
 ### Open linked view, 2026-11-22
 
 The view header's More options and the tab's menu carry "Open linked view" in Obsidian, and the

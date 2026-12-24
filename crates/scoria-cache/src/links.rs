@@ -821,6 +821,117 @@ fn heading_link_edits(
         }
         edits.push((range, written));
     }
+    edits.extend(frontmatter_heading_edits(
+        text, meta, source, target, old, new_link, resolver,
+    ));
+    edits
+}
+
+/// The property values that are one link and nothing else, as a heading
+/// rename sees them (2026-12-24 probe): a wikilink or a Markdown link that is
+/// the whole string. A link inside longer text, two links in one value and an
+/// embed are not.
+fn whole_value_links(value: &serde_yaml::Value, out: &mut Vec<(String, String)>) {
+    match value {
+        serde_yaml::Value::String(s) => {
+            let doc = scoria_markdown::parse(s);
+            let [block] = doc.blocks.as_slice() else {
+                return;
+            };
+            let scoria_markdown::BlockKind::Paragraph { content } = &block.kind else {
+                return;
+            };
+            let [inline] = content.as_slice() else {
+                return;
+            };
+            if inline.span.start != 0 || inline.span.end != s.len() {
+                return;
+            }
+            let link = match &inline.kind {
+                scoria_markdown::InlineKind::Wikilink { body, embed: false } => {
+                    scoria_markdown::link_target(body).to_string()
+                }
+                scoria_markdown::InlineKind::Link {
+                    destination,
+                    kind: scoria_markdown::LinkKind::Inline,
+                    ..
+                } if crate::is_vault_destination(destination) => crate::percent_decode(destination),
+                _ => return,
+            };
+            out.push((link, s.clone()));
+        }
+        serde_yaml::Value::Sequence(items) => {
+            for item in items {
+                whole_value_links(item, out);
+            }
+        }
+        serde_yaml::Value::Mapping(map) => {
+            for v in map.values() {
+                whole_value_links(v, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The edits that point `meta`'s property links to `target#old` at the new
+/// name. Only the subpath's bytes change, in place, as a file rename changes
+/// a property link: the rest of the block (comments, quoting, flow lists, key
+/// order, line endings) is left as written, where Obsidian re-serialises the
+/// whole block. A value is found again in the YAML as a quoted scalar, its
+/// quote on either side, which is how a link that is a whole value is written.
+fn frontmatter_heading_edits(
+    text: &str,
+    meta: &CachedMetadata,
+    source: &str,
+    target: &str,
+    old: &str,
+    new_link: &str,
+    resolver: &LinkResolver,
+) -> Vec<(std::ops::Range<usize>, String)> {
+    let (Some(fm), Some(value)) = (meta.frontmatter_position, meta.frontmatter.as_ref()) else {
+        return Vec::new();
+    };
+    let span = fm.start.offset..fm.end.offset.min(text.len());
+    let Some(yaml) = text.get(span.clone()) else {
+        return Vec::new();
+    };
+    let mut values = Vec::new();
+    whole_value_links(value, &mut values);
+    let mut seen: BTreeSet<usize> = BTreeSet::new();
+    let mut edits = Vec::new();
+    for (link, original) in values {
+        let parsed = scoria_markdown::parse_linktext(&link);
+        let Some(scoria_markdown::Subpath::Headings(headings)) = &parsed.subpath else {
+            continue;
+        };
+        if headings.len() != 1 || headings[0].to_lowercase() != old.to_lowercase() {
+            continue;
+        }
+        if resolver.resolve(&link, source) != Some(target) {
+            continue;
+        }
+        let Some((range, angle)) = subpath_range(&original) else {
+            continue;
+        };
+        let written = match angle {
+            Some(false) => new_link.replace(' ', "%20"),
+            _ => new_link.to_string(),
+        };
+        if original.get(range.clone()) == Some(written.as_str()) {
+            continue;
+        }
+        for (at, _) in yaml.match_indices(original.as_str()) {
+            let before = yaml[..at].chars().next_back();
+            let after = yaml[at + original.len()..].chars().next();
+            let quoted = matches!(before, Some('"' | '\'')) && before == after;
+            if !quoted || !seen.insert(at) {
+                continue;
+            }
+            let start = span.start + at;
+            edits.push((start + range.start..start + range.end, written.clone()));
+        }
+    }
     edits
 }
 
@@ -1422,6 +1533,99 @@ mod tests {
             "typed first\n# Parent\n\n## New\n\nSelf [[#New]].\n"
         );
         assert_eq!(plan.heading.line_start, buffer.find("## Old").unwrap());
+    }
+
+    // The 2026-12-24 probe (`tools/obsidian-probe/rename-heading-frontmatter.mjs`):
+    // links to the heading in properties.
+    const FM_TARGET: &str = "---\nself: \"[[#Old]]\"\nselfAlias: \"[[#Old|me]]\"\nselfNamed: \"[[Target#Old]]\"\nselfList:\n  - \"[[#Old]]\"\n---\n# A\n\n## Old\n\nBody [[#Old]].\n\n## Other\n\nMore.\n";
+    const FM_TARGET_ODD: &str = "---\n# own comment\nself: '[[#Old]]' # trailing\nflowSelf: [\"[[#Old]]\", \"[[#Other]]\"]\nzlast: 1\n---\n# A\n\n## Old\n\nBody [[#Old]].\n\n## Other\n";
+    const FM_LINKER: &str = "---\n# leading comment\nzfirst: keep order\nup: \"[[Target#Old]]\" # trailing comment\nsingle: '[[Target#Old|alias]]'\nnested: \"[[Target#A#Old]]\"\ncase: \"[[Target#old]]\"\nother: \"[[Target#Other]]\"\nnote: \"[[Target]]\"\nself: \"[[#Old]]\"\nembed: \"![[Target#Old]]\"\nmd: \"[x](Target.md#Old)\"\nplain: see [[Target#Old]] here\ntwo: \"[[Target#Old]] and [[Target#Old|b]]\"\nrelated:\n  - \"[[Target#Old]]\"\n  - \"[[Target#Old|alias]]\"\n  - \"[[Target#A#Old]]\"\n  - plain value\nflow: [\"[[Target#Old]]\", \"[[Target#Other]]\"]\nnest:\n  deeper: \"[[Target#Old]]\"\naliases:\n  - \"[[Target#Old]]\"\n  - Old\ntags:\n  - Old\nafirst: 1\n---\nBody [[Target#Old]] and [[Target#A#Old]].\n";
+    /// What Scoria writes over `FM_LINKER` for `New`: the links Obsidian
+    /// rewrote, and only their subpath's bytes.
+    const FM_LINKER_NEW: &str = "---\n# leading comment\nzfirst: keep order\nup: \"[[Target#New]]\" # trailing comment\nsingle: '[[Target#New|alias]]'\nnested: \"[[Target#A#Old]]\"\ncase: \"[[Target#New]]\"\nother: \"[[Target#Other]]\"\nnote: \"[[Target]]\"\nself: \"[[#Old]]\"\nembed: \"![[Target#Old]]\"\nmd: \"[x](Target.md#New)\"\nplain: see [[Target#Old]] here\ntwo: \"[[Target#Old]] and [[Target#Old|b]]\"\nrelated:\n  - \"[[Target#New]]\"\n  - \"[[Target#New|alias]]\"\n  - \"[[Target#A#Old]]\"\n  - plain value\nflow: [\"[[Target#New]]\", \"[[Target#Other]]\"]\nnest:\n  deeper: \"[[Target#New]]\"\naliases:\n  - \"[[Target#New]]\"\n  - Old\ntags:\n  - Old\nafirst: 1\n---\nBody [[Target#New]] and [[Target#A#Old]].\n";
+    const FM_ONLY: &str = "---\nup: \"[[Target#Old]]\"\nkeep: x # c\n---\nNo body links.\n";
+
+    fn fm_rename(
+        target: &str,
+        others: &[(&str, String)],
+        name: &str,
+    ) -> (String, HashMap<String, String>) {
+        let mut paths = vec!["Target.md".to_string()];
+        paths.extend(others.iter().map(|(p, _)| p.to_string()));
+        let cache = MetadataCache::new(
+            LinkResolver::new(paths.iter().map(String::as_str)),
+            std::iter::once(("Target.md", index_markdown(target)))
+                .chain(others.iter().map(|(p, t)| (*p, index_markdown(t)))),
+        );
+        let texts = |p: &str| others.iter().find(|(q, _)| *q == p).map(|(_, t)| t.clone());
+        let line = target.lines().position(|l| l == "## Old").unwrap() as u32;
+        let plan = cache
+            .plan_heading_rename("Target.md", target, line, name, &texts)
+            .unwrap();
+        let rewritten = plan
+            .rewrites
+            .iter()
+            .map(|r| (r.old_path.clone(), r.text.clone()))
+            .collect();
+        (apply_edits(target, &plan.own), rewritten)
+    }
+
+    #[test]
+    fn heading_rename_rewrites_the_links_obsidian_rewrites_in_properties() {
+        let (_, out) = fm_rename(FM_TARGET, &[("Linker.md", FM_LINKER.to_string())], "New");
+        assert_eq!(out["Linker.md"], FM_LINKER_NEW);
+    }
+
+    #[test]
+    fn heading_rename_follows_the_space_rule_in_properties() {
+        let (target, out) = fm_rename(
+            FM_TARGET,
+            &[("Linker.md", FM_LINKER.to_string())],
+            "Two#Words",
+        );
+        let linker = &out["Linker.md"];
+        assert!(linker.contains("up: \"[[Target#Two Words]]\" # trailing comment\n"));
+        assert!(linker.contains("md: \"[x](Target.md#Two%20Words)\"\n"));
+        assert!(linker.contains("single: '[[Target#Two Words|alias]]'\n"));
+        assert!(target.starts_with("---\nself: \"[[#Two Words]]\"\nselfAlias: \"[[#Two Words|me]]\"\nselfNamed: \"[[Target#Two Words]]\"\nselfList:\n  - \"[[#Two Words]]\"\n---\n# A\n\n## Two#Words\n"));
+    }
+
+    #[test]
+    fn heading_rename_rewrites_the_own_notes_properties_in_place() {
+        let (target, _) = fm_rename(FM_TARGET, &[], "New");
+        assert_eq!(
+            target,
+            "---\nself: \"[[#New]]\"\nselfAlias: \"[[#New|me]]\"\nselfNamed: \"[[Target#New]]\"\nselfList:\n  - \"[[#New]]\"\n---\n# A\n\n## New\n\nBody [[#New]].\n\n## Other\n\nMore.\n"
+        );
+        // Obsidian re-serialises this block (the comments go, the quotes turn
+        // double, the flow list becomes a block list); Scoria keeps it.
+        let (target, _) = fm_rename(FM_TARGET_ODD, &[], "New");
+        assert_eq!(
+            target,
+            "---\n# own comment\nself: '[[#New]]' # trailing\nflowSelf: [\"[[#New]]\", \"[[#Other]]\"]\nzlast: 1\n---\n# A\n\n## New\n\nBody [[#New]].\n\n## Other\n"
+        );
+    }
+
+    #[test]
+    fn heading_rename_reaches_a_note_linking_only_from_its_properties() {
+        let (_, out) = fm_rename(FM_TARGET, &[("FmOnly.md", FM_ONLY.to_string())], "New");
+        assert_eq!(
+            out["FmOnly.md"],
+            "---\nup: \"[[Target#New]]\"\nkeep: x # c\n---\nNo body links.\n"
+        );
+    }
+
+    #[test]
+    fn heading_rename_keeps_crlf_and_a_byte_order_mark_in_properties() {
+        let crlf = FM_LINKER.replace('\n', "\r\n");
+        let bom = format!("\u{feff}{FM_LINKER}");
+        let (_, out) = fm_rename(
+            FM_TARGET,
+            &[("LinkerCRLF.md", crlf), ("LinkerBOM.md", bom)],
+            "New",
+        );
+        assert_eq!(out["LinkerCRLF.md"], FM_LINKER_NEW.replace('\n', "\r\n"));
+        assert_eq!(out["LinkerBOM.md"], format!("\u{feff}{FM_LINKER_NEW}"));
     }
 
     #[test]

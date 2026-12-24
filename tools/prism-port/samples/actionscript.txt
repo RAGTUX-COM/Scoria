@@ -1,0 +1,13 @@
+package com.example {
+    import flash.display.Sprite;
+    // a comment
+    public class Main extends Sprite {
+        private var count:int = 0x1F;
+        public function Main() {
+            /* block */
+            trace("hello " + count);
+            var xml:XML = <root><item id="1">text</item></root>;
+            if (count >= 10 && !done) return;
+        }
+    }
+}

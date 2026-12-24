@@ -24,6 +24,7 @@ with the command inventory and bundle evidence.
 | Obsidian 1.13.7 reading view: 1008 of 1009 corpus notes render the same canonical HTML | `scoria-markdown/tests/corpus.rs` (ratchet; vault and expected HTML under `tests/corpus`) |
 | GFM tables (`\|` does not split a cell, even in code), strikethrough, task items with any single character, footnotes, bare URLs | `scoria-markdown::Options` |
 | Frontmatter only on line 1, closed by `---` alone (YAML's `...` does not close it), CRLF tolerated; a BOM before the fence is tolerated, which Obsidian 1.14.4 does not do | `scoria-markdown::extract_frontmatter` |
+| A UTF-8 byte order mark is not text: line 1 after it parses as line 1 (`\u{feff}# H` is a heading), and spans and `Pos` stay offsets into the file's text with the mark's three bytes counted; Obsidian's cache counts from after the mark (see [[#Observed Obsidian behavior]], the byte order mark) | `scoria-markdown::parse` |
 | Wikilink body grammar `path#heading#heading\|alias`, `#^block` | `scoria-markdown::parse_linktext` |
 | Wikilinks and embeds are not parsed inside code spans; `[[` needs `]]` on the same line | `scoria-markdown/tests/obsidian.rs` |
 | Tags need a non-numeric character; `# Heading` is not a tag; `#` after an alphanumeric is not a tag | `scoria-markdown/tests/obsidian.rs` |
@@ -296,6 +297,23 @@ order mark back, so it never introduces a difference; Obsidian's editor
 converts the file the first time it is edited there. A vault used in both
 therefore drifts towards LF with no mark, driven by Obsidian, and Scoria
 never drives it the other way.
+
+**What the mark is while reading.** It is the file's, not the text's: line 1
+after it parses as line 1, in every view and in the cache (a `\u{feff}# H`
+note has the heading `H`, embeds as one, previews as one, and its context
+rows in search and Backlinks do not show the mark). What Obsidian measures
+from is inferred, not probed directly: its metadata cache lists the
+frontmatter behind a mark, and its heading rename landed a body edit one
+character early in such a note (a heading-rename probe of Obsidian 1.15.1 on
+2026-12-24: `Body [[Target#Old]]` became `Body[[Target#New]]]`), so its cache counts offsets from after the mark
+while its file edit applies them to text that still holds it. Scoria's
+offsets are into the file's own text, the mark's three bytes counted, because
+every edit plan (a rename, a property write, a merge) is applied to those
+bytes; a note with a mark gets its edits on the bytes they name. That is a
+deliberate difference: an Obsidian-frame offset would reproduce the
+one-character slip. `metadata.file` hands a plugin the same offsets. A merge
+keeps the target's mark first and never carries the source's into the middle
+of the note.
 
 Note that this is the *editor's* save. The frontmatter API is not the same
 path and does not normalize: writing a property into a CRLF note leaves
@@ -1526,7 +1544,9 @@ followed on the same day, from the second pass.
 an `embed-iframe`, and Scoria's file card is a reading view with no editor
 in it); *Reload page* on a link card (Scoria draws the address, not the
 page); the custom colour swatch, the eighth of *Set color* (Scoria has no
-colour picker for it). `Canvas::raise_selection` has no menu row, as
+colour picker for it). (*Edit* was built and *Reload page* taken out of
+the list on 2026-12-24, see
+[[#Observed editing a note in its canvas card, Obsidian 1.15.1]].) `Canvas::raise_selection` has no menu row, as
 observed.
 
 **Inferred rather than observed:** the read-only lists other than a text
@@ -1610,7 +1630,9 @@ Scoria does not draw.
 
 **Edit** on a Markdown file card puts the card in `is-editing` and focus in
 an `iframe.embed-iframe` inside it: the note is edited in place. Escape
-did not end it.
+did not end it. (Read off the node's class alone: the 2026-12-24 probe saw
+Escape take the editor away and the class linger, see
+[[#Observed editing a note in its canvas card, Obsidian 1.15.1]].)
 
 **Align on a single group** lays out **the group's members**, the group
 itself staying put, in the group's frame **inset by 20** on every side (at
@@ -1656,7 +1678,147 @@ tests. **Inferred rather than observed:** the gap between the scales tried
 its two cases, *Swap file...*'s list holding notes and media alike (only
 "Other" and "second" were typed), and *Remove background* leaving a
 `backgroundStyle` in place. **Not built:** *Edit* on a Markdown card,
-*Reload page*, and the swapped image card's resize to its new image.
+*Reload page*, and the swapped image card's resize to its new image. (*Edit*
+was built and *Reload page* taken out of the list on 2026-12-24, see
+[[#Observed editing a note in its canvas card, Obsidian 1.15.1]].)
+
+## Observed editing a note in its canvas card, Obsidian 1.15.1
+
+Observed on 2026-12-24 over CDP on Linux —
+`tools/obsidian-probe/canvas-card-edit.mjs` through `run-block.sh`, in a
+private headless sway with a data directory of its own, raw results in
+`tools/obsidian-probe/results/2026-12-24-canvas-card-edit.json` — the row
+the two menu passes left: *Edit* on a Markdown file card. The second pass
+had seen the card gain `is-editing` and an `iframe.embed-iframe` and no
+more. Every way in was a real click or key, and every write was read back
+from disk.
+
+**The ways in.** The floating row's *Edit*, the right-click list's *Edit*,
+and a **double click** on the card. **Enter on the selected card does
+nothing** (it opens a text card). With *Read-only* on, a double click
+selects the card and opens nothing.
+
+**What the card becomes.** The rendered note is hidden
+(`.markdown-embed-content`, `display: none`) and an iframe the card's size
+holds an editor on the note: `markdown-source-view mod-cm6 is-live-preview
+show-properties`, with no view header. (Obsidian 1.16.2, which a first pass
+ran on by mistake, adds `show-inline-title` there and on the node's content;
+the title is drawn on both. Every other observation here was the same on
+both versions.) It is the note as a tab's Live
+Preview shows it: the **inline title** is there (`Plan`, 31 px), and a note
+with frontmatter has its **properties block** (`status`, `tags`) with the
+text under it. The resting card shows both too. The card stays the
+selection, and the floating row stays as it was.
+
+**The caret.** *Edit* leaves it at the start of the text: line 0, or the
+first line after the frontmatter (line 5 under four lines of YAML and
+their two fences). A double click puts it where the click lands **in the
+editor's own layout** (`posAtCoords` of the click in the new editor): a
+double click on the rendered paragraph of `# Shared⏎⏎Open in a tab too.`
+gave line 1, column 0, the empty line the editor draws at that height, not
+the paragraph the card had drawn there.
+
+**A card with a `subpath` edits its part of the note.** Under `#Goals` the
+editor holds `"\n- one\n- two\n\n"`: what follows the heading's line, up to
+the next heading of the **same or a higher level** (a deeper heading and
+its text are part of it; the last section runs to the end of the note).
+The heading's own line is not in the editor; its text is the inline title
+(`Goals`). Under `#^risk1` the editor holds the block alone, `A paragraph
+with a block id. ^risk1`, and the title is empty. `S` typed at the start of
+the `#Goals` card wrote `## Goals⏎S⏎- one`.
+
+**Where the edit goes.** Into the note, two seconds after the last
+keystroke (1.6 to 2.0 s over six writes), and **at once on the way out**
+(the file held the edit by the time the Escape or the click had returned).
+The `.canvas` is not written, and the canvas's history does not move
+(`history.current` 0 of 1 before and after), so **Ctrl+Z on the canvas
+does not take the edit back**; Ctrl+Z in the card's editor does, and the
+note is written again. A note emptied in the card is written empty (zero
+bytes); the file and the card both stay, where a text card left empty is
+removed.
+
+**The ways out.** *Escape* closes the editor and leaves the card selected
+(the iframe is gone and the rendered note is back, showing the edit; the
+node's `is-editing` class and flag linger, which is what the second pass
+read as "Escape did not end it"). A press on the background closes it and
+clears the selection; a press on another card closes it and selects that
+card.
+
+**The same note open in a tab.** The tab's editor showed the card's
+keystroke before it reached the disk, and **Ctrl+Z in the tab took the
+card's edit back**, in the card's editor too: the two are one document
+with one history.
+
+**Line endings.** A note of `\r\n` lines came back all `\n` after one
+character typed in the card, as it does from a tab
+([[Development#Line endings and the byte order mark, 2026-10-18]]).
+
+**Seen in passing, and not followed.** A second card over the same note
+keeps the text around its part as it was at the note's last *modification
+it heard of*: after `ZZ` was typed in one card, saved, and undone and saved
+again, the `#Goals` card's first write put `ZZ` back at the top of the
+note, in both runs. That is a stale copy written over the file.
+
+**Scoria, 2026-12-24.** *Edit* and a double click open the card's note in
+the card (`CanvasView::request_note_edit`, `open_note_editor`): an editor
+set up as a tab's is, in Live Preview (Source mode when the vault's default
+editing mode is), with the properties block, and the note's name or the
+section's heading as a title drawn where the inline title is. The session
+is `scoria_canvas::note_edit::NoteEdit`: the file's bytes as read, the text
+around the part in the editor (`reading::model::section_span`, the same
+blocks the card draws, less the heading's line), and the write for what the
+editor holds. The scene is not touched, so the canvas has nothing to save
+or undo. The write goes through `VaultState::write_card_note` two seconds
+after the last edit and at once when the editor closes (Escape, a press
+elsewhere on the canvas, the canvas leaving the tab), under the vault's
+rules: the file must still be the bytes the card read or last wrote, a
+missing file is not made again, an unchanged text writes nothing, and **the
+byte order mark and `\r\n` are kept** — the one place this follows Scoria's
+ground rule over the observation, as every editor of Scoria's does. The
+stale write above cannot happen: a card whose file changed underneath it
+re-reads it when it has nothing unwritten, and is refused its write when it
+has. **A refused write never takes the edit with it.** While the editor is
+open the edit stays in it; when it closes (Escape, a press elsewhere) the
+editor is held until the workspace answers, and a refused write opens it
+again in its card with the edit, the caret and its history, the notice
+saying so (`CanvasView::note_close_settled`). Undoing back to what the card
+read, or copying the text out, is the way to let it close. The one way an
+edit refused at that moment is still lost is the canvas itself going away
+(its tab shows another file or closes, the vault closes), as a tab's
+refused buffer is, and the notice says that too.
+
+**One buffer per note, by the save rather than by the keystroke.** Before
+the card opens, an editor that holds the note with unsaved edits is written
+(`Workspace::begin_card_note`), and so is another card's editor on the note,
+in the same canvas or another (`flush_card_notes`), so the card starts from
+both. Each write
+from the card is handed to every editor holding the note as one step of its
+own history (`Editor::absorb`, as a Bases cell's is), so the tab's Ctrl+Z
+takes the card's edit back; and a write from the tab, or from another card,
+reaches every canvas as it lands (`Workspace::note_written`), not through
+the watcher, so a card with nothing unwritten has re-read the note before
+the next keystroke can reach it. Tabs and cards find each other by the
+note's path without regard to case. **What
+differs:** the other view follows at the save, up to two seconds late,
+where Obsidian's follows at the keystroke; and if the tab and the card are
+both typed into inside those two seconds, the second write is refused with
+a notice and nothing is overwritten, where Obsidian has no second buffer to
+disagree. The title in the card is not a field: a click on it does not open
+it for a rename (whether Obsidian's renames from a card was not probed).
+
+***Reload page* is not in Scoria's list.** It reloads the page in the link
+card's `webview`. Scoria has no web engine — the reason the Web viewer's
+commands are left out — and its link card draws the address and fetches
+nothing, so there is no page and nothing a reload could act on. The row,
+drawn greyed since the first pass, is taken out: the link card's list is
+Obsidian's less that one row, and no row of any canvas menu is drawn
+without being built.
+
+**Unprobed:** what *Edit* does on a card whose heading or block is gone;
+whether the card's inline title renames the note; a card's editor under a
+vault whose default editing mode is Source mode; folding and the
+properties block's own edits from a card; what a second window showing the
+same canvas does.
 
 ## Observed editing command behavior, Obsidian 1.14.5 (installer build 1.13.7)
 
@@ -2908,8 +3070,9 @@ both views and both themes alike:
 | `<kbd>` | 14 px, the monospace stack, on `rgb(35, 35, 35)` (dark), padding `1.4px 3.5px` (0.1 em 0.25 em), radius 4 px, no border | on the baseline | 24 px |
 | `<mark>` | 16 px | on the baseline | reading view: the theme's `--text-highlight-bg`; Live Preview's widget: `rgb(255, 255, 0)` behind black text |
 | `<samp>`, `<tt>` | 16 px `monospace` (not the theme's code font), no background | | |
-| `<code>` written as HTML | reading view 14 px on the code background with a `1px solid` border; Live Preview's widget 16 px `monospace`, no background | | |
-| `<ins>`, `<var>` | unstyled | | |
+| `<code>` written as HTML | reading view 14 px on the code background, padding `2.1px 4.2px`, radius 4 px, a `solid` border of width 0 (`--code-border-width`; corrected 2026-12-24, this row first read `1px solid`); Live Preview's widget 16 px `monospace`, no background | | |
+| `<ins>` | unstyled | | |
+| `<var>` | italic, in the text font (corrected 2026-12-24: the run's own record has `fontStyle: italic`; this row first said unstyled) | | |
 
 These are Chromium's own rules, not the theme's: `font-size: smaller` is
 five sixths of the parent and `larger` six fifths; `vertical-align: super`
@@ -2956,6 +3119,43 @@ in Live Preview, as on 2026-11-04):
 - Columns otherwise size as for a Markdown table: three one-letter columns
   were 54.906 px each, and a `rowspan="3"` cell holding "tall cell with more
   words" set its column to 199.98 px on one line.
+
+### The 2026-12-24 pass: the monospace tags, the code size and var() colours
+
+`tools/obsidian-probe/html-samp-var.mjs` against **Obsidian 1.15.1**
+(installer build 1.13.7) in a private headless sway with its own data
+directory, results in `tools/obsidian-probe/results/2026-12-24-html-samp-var.json`.
+One note, read in both views and both themes by `getComputedStyle`, with a
+snippet declaring `--Mine: #123456`; then the dark theme again with Live
+Preview still open.
+
+- `<samp>` and `<tt>` are `font-family: monospace` (the generic family, not
+  `--font-monospace`) at the parent's size, 16 px in a paragraph and
+  23.392 px in an H2, no background, no padding, in both views. `<var>` is
+  `font-style: italic` in the text font at the parent's size;
+  `<var style="font-style: normal">` is upright. These are Chromium's own
+  rules; Obsidian's sheet adds nothing.
+- `<kbd>` and the reading view's HTML `<code>` are `--code-size`, `.875em`:
+  14 px in a paragraph, 20.468 px in the H2, 11.667 px inside a `<sup>`
+  (seven eighths of the superscript's 13.333 px). Their padding is in em too
+  (`kbd` 0.1 em 0.25 em, `code` 0.15 em 0.3 em). Markdown's own inline code
+  is the same: 14 px, 20.468 px in the H2.
+- In Live Preview's widget an HTML `<code>` is `monospace` at the parent's
+  size with no box: 16 px, 23.392 px in the H2, 13.333 px in a `<sup>`.
+  `<kbd>` there is themed as in the reading view.
+- `style="color: var(…)"` resolves against the body's custom properties,
+  identically in both views: `var(--text-accent)` is the accent and
+  `var(--text-normal)` the text colour, each the light or dark value as the
+  theme is; `var(--nope, #00ff00)` takes the fallback; `var(--nope)` with
+  none leaves the text colour; `var(--Mine)` is the snippet's `#123456` and
+  `var(--mine)` is missing (a custom property's name is case-sensitive);
+  `rgba(var(--mono-rgb-100), 0.5)` is `rgba(255, 255, 255, 0.5)` dark and
+  `rgba(0, 0, 0, 0.5)` light. `--text-highlight-bg` is empty in 1.15.1, so a
+  background of `var(--text-highlight-bg)` is no background.
+- `<font color="var(--nope, red)">` is `rgb(160, 0, 237)`: the attribute is
+  HTML's legacy colour, which reads the string as garbled hex, not CSS.
+- Switching to the dark theme with Live Preview open moved every `var()`
+  colour of the open widgets to the dark values with no other change.
 
 ## Observed remote image behavior, Obsidian 1.14.4 (installer build 1.13.7)
 
@@ -3478,6 +3678,73 @@ card to `https://example.com/needle` and an edge labelled `needle edge`; beside 
 Scoria does the same (`search::canvas_result`), reading each canvas from disk as a query runs.
 A click on a canvas's match row opens the canvas; where Obsidian then puts the view was not
 read.
+
+### Search result counts
+
+Read on Obsidian 1.15.1 (the data folder's asar, updates disabled) on 2026-12-24 by
+`tools/obsidian-probe/search-counts.mjs` in a private headless sway, after the Parity gate's
+day 1 found Scoria counting matching lines where Obsidian counts occurrences (D9). Each query
+was run through `openGlobalSearch`; the count text, `dom.getMatchCount()`, every row's title,
+number and highlighted pieces, and each result's own ranges were read back
+(`results/2026-12-24-search-counts.json`). The same queries on 1.16.2 gave the same numbers.
+The vault: `Alpha.md` (lines holding `needle` once, twice and three times, a line with `react`
+and `next` twice each, `PZ12 PZ34 PZ56`, `#probe` twice, a `## Section needle` and a line under
+it), `Needle name.md` (`A needle inside the named note.`), `Folder/Path only.md`, `Empty.md`,
+`Echo/Echo echo.md` (`One echo in the text.`), `Overlap.md` (`Codes PZ12PZ34 touch.`,
+`wordword here.`) and `Canvas/Needle board.canvas` (one card, `needle and needle`).
+
+**A result keeps three lists of ranges**: `content` (the text), `filename` (the name) and
+`filepath` (the path, for a `path:` term). The count is the total of the three; the number
+beside the file is `content` plus `filepath`, never `filename`, and is left out when that is 0.
+
+| Query | Count | Rows (number) |
+| --- | --- | --- |
+| `needle` | 11 | Alpha (8), Needle board.canvas (none), Needle name (1, its name lit) |
+| `Needle`, Match case | 2 | the two names alone, no number |
+| `"needle needle"` | 1 | Alpha (1): `needle needle needle` holds one, not two |
+| `line:(react next)`, `react next`, `react OR next` | 4 | Alpha (4) |
+| `section:(section needle)` | 4 | Alpha (4) |
+| `content:needle`, `block:(needle)` | 9 | as `needle`, no name lit |
+| `/PZ\d\d/` | 4 | Alpha (3), Overlap (1): `PZ12PZ34` is one |
+| `tag:#probe`, `#probe` | 2 | Alpha (2) |
+| `path:folder` | 1 | **Folder/Path only.md** (1) |
+| `path:alpha` | 1 | **Alpha.md** (1) |
+| `file:path` | 1 | Path only, no number |
+| `file:needle needle` | 3 | Needle board.canvas (none), Needle name (1) |
+| `path:folder nothing` | 2 | **Folder/Path only.md** (2) |
+| `-needle` | 0 | four files, no numbers |
+| `nothing -needle` | 1 | Path only (1) |
+| `name` | 2 | Needle name (1), `name` lit in the title |
+| `echo` | 3 | Echo echo (1), both words of the name lit |
+| `file:echo` | 2 | Echo echo, no number |
+| `path:echo` | 3 | **Echo/Echo echo.md** (3) |
+| `path:echo echo` | 8 | **Echo/Echo echo.md** (6) |
+| `needle "needle needle"` | 7 | Alpha (7) |
+| `/PZ\d\d/ touch`, `wordword word` | 2, 1 | Overlap (2), (1) |
+| `path:canvas` | 2 | **Canvas/Needle board.canvas** (2) |
+| `path:canvas needle` | 1 | Needle board.canvas, no number |
+| `task:needle` | 0 | none |
+
+- **Every occurrence counts**, in a line or not, and hits that touch or overlap are one
+  (`PZ12PZ34`, `wordword`, a phrase inside a longer run of its words).
+- **A name hit** (a bare word or `file:`) counts in the total and not in the number, as the
+  2026-10-19 run suggested. `content:`, `block:` and the other scopes do not look at the name.
+- **A `path:` hit counts in both**, and the row's title becomes the whole path with its
+  extension, the path's hits lit (bold above). Once there is a `filepath` list, the name's hits
+  are copied into it as well, shifted by the folder, without merging: `path:echo echo` kept five
+  path ranges (three of its own, the name's two again), the name's two and one in the text, so
+  8 and a number of 6.
+- **A canvas**: its card lines still add nothing, and its row no number
+  ([[#Search over canvases]]), while a `path:` match alone counts and numbers as on a note. With
+  a card matching too the path's hits were gone (`path:canvas needle` held only the name's).
+- **A negation** counts nothing: `-needle` listed four files under "0 results".
+- **One is singular**: the count reads "1 result" (`path:folder`), and "N results" for any
+  other N, "0 results" included. Scoria wrote "1 results" until this run.
+- **Collapse results** changes neither the count nor the numbers (`needle`: 11, with 8 and 1,
+  either way).
+
+Scoria does the same since 2026-12-24 (`search::FileResult::results`, `flair` and `title`;
+`scoria_search::MatchSet::path`).
 
 ### A half-typed query: tolerated, or nothing at all
 
@@ -5306,7 +5573,8 @@ read `16 results` over eleven rows whose flairs sum to 14; the two files whose
 names contain the term (`_needle`, `9 needle`) carry flair 1 each and render
 `needle` in their titles inside `search-result-file-matched-text`. That fits
 filename hits counting as results without adding to the file's flair — an
-inference from one count, since `getMatchCount` was not read. The same text
+inference from one count, since `getMatchCount` was not read; the 2026-12-24 probe
+confirmed it, see [[#Search result counts]]. The same text
 read `0 results` once the query had been emptied in-session, and an empty
 string right after a restart with no search run.
 
@@ -8636,6 +8904,52 @@ which is the editor Obsidian's Live Preview and Source mode are. Built on
   every caret solid. It is an environment variable rather than a key in
   `app.json`, which has no such key.
 
+## Vim marks, from codemirror-vim's source
+
+Not probed in Obsidian: written from the source of codemirror-vim
+(`replit/codemirror-vim`, `packages/codemirror-vim-core/vim.js` and its CodeMirror 6
+adapter), the Vim mode Obsidian's editor runs. Built on 2026-12-24; see
+[[Development#Vim marks, 2026-12-24]]. Where it differs from Vim's own marks, Scoria
+follows codemirror-vim.
+
+- **`m{name}` sets a mark** at the cursor, in normal or visual mode (visual mode marks the
+  moving end). A name is any word character, `a`–`z`, `A`–`Z`, `0`–`9` and `_`, or `<` and
+  `>`; any other character sets nothing. Upper-case and digit marks are this note's like
+  the rest: codemirror-vim keeps every mark on the editor, not across files.
+- **`` `{name} `` goes to the mark, `'{name}` to the first non-blank of its line.** Both are
+  motions: `` ` `` is exclusive and `'` linewise, so `d'a` deletes whole lines and
+  ``y`a`` the text up to the mark. A mark at the start of a line keeps `` ` `` exclusive
+  rather than turning the range linewise, as Vim would. An unset or deleted mark goes
+  nowhere and cancels the operator. A count changes nothing.
+- **The special marks are `` ` `` and `'`, `.`, `<` and `>`.** `` `` `` and `''` go to the
+  jump list's previous entry, or to the start of the note when there is none, and are
+  jumps themselves, so a second one comes back. `` `. `` is where the last change ended
+  (the end of the text it wrote; an undo is a change), and the start of the note before
+  any change. `<` and `>` are the start and end of the visual selection, set by every key
+  that changes one, a mouse selection's included. codemirror-vim has no `[`, `]`, `^` or
+  `"` marks.
+- **`` ]` `` and `` [` `` go to the next and previous lower-case mark**, `]'` and `['` to
+  the first non-blank of the next and previous line holding one; with none they stay
+  (`]'` still goes to the line's first non-blank). They are motions, linewise for `'`, and
+  not jumps.
+- **The jump list** holds the 100 latest jumps: `gg`, `G`, `{`, `}`, `%`, `/`, `?`, `n`,
+  `N`, `*`, `#` and the mark motions, whether they move the cursor or serve an operator.
+  `*` and `#` jump from where the cursor was, not from their word's start; `:12` is no
+  jump. `Ctrl-O` and `Ctrl-I` walk back and forward along it outside visual mode, past
+  entries whose text was deleted. On Windows and Linux Ctrl+O and Ctrl+I are the quick
+  switcher's and italics' hotkeys, which take them first.
+- **Marks move with the text** as CodeMirror bookmarks do: text inserted at a mark goes
+  after it, a change that starts at a mark leaves it there, one that ends at it carries it
+  along, and one that spans it deletes it. So `dd` keeps a mark at the line's start (on
+  the next line now) and loses one further along. A deleted mark stays deleted, even when
+  an undo brings its text back, until it is set again. Every edit moves them, typing in
+  insert mode, the editor's commands, an undo and a write from another view included.
+- **`:delmarks`** (`:delm`) forgets the letters it is given, singly or as same-case ranges
+  (`:delm a c-f`), and stops at the first argument that is neither. `:marks` is not there:
+  it prints to a dialog Scoria's Vim has no place for.
+- **Marks belong to the note.** Another file opened in the same editor starts with none,
+  the jump list included.
+
 ## Observed editor context menu and view header actions, Obsidian 1.14.5 (installer build 1.13.7)
 
 Run on 2026-10-30 over CDP (`tools/obsidian-probe/editor-menus.mjs`, raw run in
@@ -10587,6 +10901,131 @@ textarea and Enter kept the modal open (Save not focused) and wrote nothing to e
 **`alwaysUpdateLinks: false`.** No prompt: the modal closed on Enter and both files received
 exactly the bytes of the `true` run. The heading rename does not consult the setting.
 
+## Observed heading rename in properties, Obsidian 1.15.1 (installer build 1.13.7)
+
+`tools/obsidian-probe/rename-heading-frontmatter.mjs`, 2026-12-24, in a private headless sway
+with a data directory of its own (results in
+`tools/obsidian-probe/results/2026-12-24-rename-heading-frontmatter.json`). Every case
+re-seeded through `app.vault.modify`; the caret on `## Old` of `Target.md` in Live Preview,
+`editor:rename-heading`, the name typed, Enter; every note read from disk six seconds later.
+`Target.md` was
+
+```
+---\nself: "[[#Old]]"\nselfAlias: "[[#Old|me]]"\nselfNamed: "[[Target#Old]]"\nselfList:\n  - "[[#Old]]"\n---\n# A\n\n## Old\n\nBody [[#Old]].\n\n## Other\n\nMore.\n
+```
+
+and `Linker.md`
+
+```
+---
+# leading comment
+zfirst: keep order
+up: "[[Target#Old]]" # trailing comment
+single: '[[Target#Old|alias]]'
+nested: "[[Target#A#Old]]"
+case: "[[Target#old]]"
+other: "[[Target#Other]]"
+note: "[[Target]]"
+self: "[[#Old]]"
+embed: "![[Target#Old]]"
+md: "[x](Target.md#Old)"
+plain: see [[Target#Old]] here
+two: "[[Target#Old]] and [[Target#Old|b]]"
+related:
+  - "[[Target#Old]]"
+  - "[[Target#Old|alias]]"
+  - "[[Target#A#Old]]"
+  - plain value
+flow: ["[[Target#Old]]", "[[Target#Other]]"]
+nest:
+  deeper: "[[Target#Old]]"
+aliases:
+  - "[[Target#Old]]"
+  - Old
+tags:
+  - Old
+afirst: 1
+---
+Body [[Target#Old]] and [[Target#A#Old]].
+```
+
+with `LinkerCRLF.md` (the same with CRLF), `LinkerBOM.md` (the same after a byte order mark)
+and `FmOnly.md` (`---\nup: "[[Target#Old]]"\nkeep: x # c\n---\nNo body links.\n`, no link in
+the body).
+
+**Which links follow.** The metadata cache's `frontmatterLinks` decides it: a property value
+that is one wikilink or one Markdown link and nothing else is a link (`up`, `single`, `nested`,
+`case`, `other`, `note`, `self`, `md`, `related.0`–`.2`, `flow.0`/`.1`, `nest.deeper`,
+`aliases.0`); a link inside longer text (`plain`) and an embed (`embed`) are not in it at all,
+and `two` is one bogus entry whose link is `Target#Old]] and [[Target#Old`. Renamed to `New`,
+the links that follow are the body's rules applied to that list: `up`, `single` (its alias
+kept), `case` (matched ignoring case), `md` (`[x](Target.md#New)`), `related.0`, `related.1`,
+`flow.0`, `nest.deeper` and `aliases.0`. Left alone: the nested path `[[Target#A#Old]]`
+(`nested`, `related.2`), the other heading, the note link, `[[#Old]]` (which points into
+`Linker.md`), the embed, `plain` and `two`. In `Target.md` itself the frontmatter's
+`[[#Old]]`, `[[#Old|me]]`, `[[Target#Old]]` and the list's `[[#Old]]` all follow. `FmOnly.md`,
+linked only from a property, is rewritten too. The controls: a link in `aliases` follows like
+any other, and the plain `Old` in `aliases` and in `tags` is left as it was.
+
+**Names.** `Two#Words` gave `[[Target#Two Words]]`, `[[#Two Words|me]]` and
+`[x](Target.md#Two%20Words)`: the same `#` → space and `%20` rules as in the body.
+
+**How it is written: the block is re-serialised.** Whenever a note's frontmatter has a link to
+change, the whole block comes back in the properties serializer's form
+([[#Observed properties behavior, Obsidian 1.14.4]]): `Linker.md` became
+
+```
+---
+zfirst: keep order
+up: "[[Target#New]]"
+single: "[[Target#New|alias]]"
+nested: "[[Target#A#Old]]"
+case: "[[Target#New]]"
+…
+md: "[x](Target.md#New)"
+plain: see [[Target#Old]] here
+two: "[[Target#Old]] and [[Target#Old|b]]"
+related:
+  - "[[Target#New]]"
+  - "[[Target#New|alias]]"
+  - "[[Target#A#Old]]"
+  - plain value
+flow:
+  - "[[Target#New]]"
+  - "[[Target#Other]]"
+nest:
+  deeper: "[[Target#New]]"
+aliases:
+  - "[[Target#New]]"
+  - Old
+tags:
+  - Old
+afirst: 1
+---
+Body [[Target#New]] and [[Target#A#Old]].
+```
+
+— both comments gone, the single-quoted value double quoted, the flow list a block list; the
+keys keep their order. `FmOnly.md` lost its `# c`. The heading's own note goes the same way:
+seeded with `# own comment`, `self: '[[#Old]]' # trailing` and
+`flowSelf: ["[[#Old]]", "[[#Other]]"]`, it came back as `self: "[[#New]]"` and a block list,
+the comments gone. **CRLF:** `LinkerCRLF.md` kept `---\r\n` on both fences and its body's CRLF,
+and every line inside the block turned LF — a mixed file, as a property write leaves one.
+**Byte order mark:** `LinkerBOM.md`'s block was not touched at all (though the cache lists its
+frontmatter links), and its body edit landed one character early:
+`Body [[Target#Old]]` became `Body[[Target#New]]]`.
+
+**What Scoria does.** It rewrites the same links — a whole-value wikilink (not an embed) or
+Markdown link to the heading, by the body's rules, in the heading's own note and every note
+linking to it — and changes only the subpath's bytes, in place, as it already does for a
+property link after a file rename. Where Scoria deliberately differs, because Obsidian loses
+bytes: comments, single quotes, flow lists and every other byte of the block stay as written;
+a CRLF block stays CRLF; a note with a byte order mark has its property links rewritten like
+any other and keeps its mark, and its body edit lands on the link. One gap: Scoria's index
+does not list a Markdown link in a property as a link, so a note whose *only* link to the
+heading is one (`md: "[x](Target.md#Old)"` and nothing else) is not found to rewrite; one with
+any other link to the note is.
+
 ## Observed Add alias, Obsidian 1.15.0 (installer build 1.13.7)
 
 Same script, `SCEN=al`, on `Alias.md` re-seeded through `app.vault.modify` per case, the caret on
@@ -10648,8 +11087,10 @@ there; the bytes written are the same as in Live Preview.
   relaunch does with `"active"` naming a deleted layout, and layouts holding popout windows, were
   not run.
 - Rename heading: a newline in the name (the probe's Shift+Enter is a `rawKeyDown` and inserted
-  nothing, so the textarea's behaviour with a real one is unknown); CRLF notes; a heading
-  duplicated in the note; the brief's "`[[Note#Old]]` whose display …" case was read as `F`
+  nothing, so the textarea's behaviour with a real one is unknown); CRLF notes (a CRLF
+  *frontmatter* was watched on 1.15.1, see
+  [[#Observed heading rename in properties, Obsidian 1.15.1 (installer build 1.13.7)]]); a
+  heading duplicated in the note; the brief's "`[[Note#Old]]` whose display …" case was read as `F`
   (`|Old`) and `H` (`|Note > Old`).
 - Add alias: values with commas, quotes or `#`; a singular `alias:` key; a flow list with items
   (`aliases: [a, b]`). (Whether the File properties leaf is created or only revealed when one
@@ -11371,12 +11812,60 @@ and the first write puts the plugin's whole options in `file-recovery.json`:
 
 Two spaces, no trailing newline, numbers as JavaScript writes them.
 
+### File recovery's Show changes folds
+
+Read on Obsidian 1.15.1 (the data folder's asar, updates disabled) on 2026-12-24 by
+`tools/obsidian-probe/recovery-diff.mjs` in a private headless sway, after the Parity gate's
+day 3 found Scoria showing the whole snapshot where Obsidian folds (D37). With the snapshot
+interval at 0 (`file-recovery.json`), each case note was opened (a snapshot of its first text),
+rewritten through `app.vault.modify` (a snapshot of the second), the modal opened on it, the
+newest snapshot picked, Show changes switched on with a real click, and `div.file-recovery-diff`
+read, then each fold row clicked in turn (`results/2026-12-24-recovery-diff.json`).
+
+- **What is compared.** A snapshot is shown against **the snapshot before it**, not the file
+  now: with the file equal to its newest snapshot, the newest showed the change from the one
+  before. The oldest is shown against nothing: as many empty removed rows as it has lines, then
+  every line added (Scoria draws the added lines alone). A first run at the
+  default 5-minute interval had one snapshot per note and showed exactly that.
+- **The markup.** `div.file-recovery-diff > div.diff-view`, a flat list of `div.diff-line` rows
+  (unchanged), `div.diff-line.mod-left` (removed) and `div.diff-line.mod-right` (added), each
+  its text and a `<br>`, and `div.diff-collapsed` rows whose text is `N lines folded`. A
+  changed line is its removed row and then its added row. Lines are 15 px, padded 0 8px, 20 px
+  tall, `pre-wrap`; removed rows are washed red and added ones green at 0.2 alpha. The fold row
+  is 13 px muted text, centred, 17 px tall, with a pointer.
+- **The context is three lines** each side of a change, and the rest of a run of unchanged
+  lines is one fold row:
+
+| Run of unchanged lines | Folded from | Seen |
+| --- | --- | --- |
+| at the start or the end, touching one change | 6 lines: 3 folded, 3 kept | 5 lines shown whole (line 6 changed of 12: `L1`..`L5` then the change), 6 folded to `3 lines folded` (line 7 changed) |
+| between two changes | 11 lines: 5 folded, 3 kept each side | 10 lines shown whole (lines 8 and 19 of 40), 11 folded to `5 lines folded` (lines 8 and 20) |
+
+  Thirty lines with line 15 changed read `11 lines folded`, `L12`..`L14`, the change,
+  `L16`..`L18`, `12 lines folded`; line 1 changed, the change, `L2`..`L4`, `26 lines folded`;
+  line 30, `26 lines folded`, `L27`..`L29`, the change. The final newline makes no row. The
+  smallest fold seen was three lines, so the singular never came up.
+- **A click on a fold row** puts its lines in its place and leaves the other folds as they
+  were.
+- **The diff is not quite by lines.** When only the end of a line changed, or a line was put in
+  or taken out, the rows came from a diff of the characters: `L8` → `L8 changed` once read as
+  an unchanged `L8`, an empty removed row and an added ` changed`; a line put in read as an empty
+  removed row and the new line; a line taken out as the line and an empty added row; and an
+  empty unchanged row could follow a change. The same change on another line came out whole, so
+  which one a change gets depends on the text around it. The context counts these partial rows
+  as lines, and so `L8 changed` after seven unchanged lines folded five, not four.
+
+Scoria folds the same way over its line diff since 2026-12-24 (`scoria_vault::recovery::
+fold_unchanged`), and compares a snapshot with the one before it. The character diff is not
+copied: a changed line is always its whole removed and added rows.
+
 ### Not settled: File recovery
 - The validation rule behind the table: why an emptied "History length" wrote `0` while a typed
   `0` and `0.5` were refused (an emptied interval, already 0, can be read either way).
 - Whether a snapshot is kept on every open or only when the last one is older than the interval;
   what "History length" prunes and when; whether a canvas or a base is always snapshotted.
-- The diff view's markup with "Show changes" on; Copy's clipboard text; the modal's keyboard.
+- Copy's clipboard text; the modal's keyboard. (The diff view with "Show changes" on is read:
+  [[#File recovery's Show changes folds]].)
 - Whether Clear empties `backups`: it does (2026-11-15, 25 records to 0, the notice "Local
   history cleared."), see [[#Observed tab title bar, new-tab focus, extraction Ctrl+Enter, File recovery's buttons and the file picker, Obsidian 1.15.0]].
 - Scoria's own store (not Obsidian's): `file-recovery/<vault id>.jsonl` under Scoria's
@@ -14073,6 +14562,77 @@ unresolved links ask for.
 - A rename of a note that a canvas has a card of: what each app writes into the canvas was not
   tried on the day.
 
+## Observed accessibility tree, Obsidian 1.15.1
+
+`tools/obsidian-probe/accessibility-ribbon.mjs`, 2026-12-24, in a private headless sway with a
+data directory of its own and CDP on 9533 (`document.title` "… - Obsidian 1.15.1", installer
+1.13.7, Chrome 150). The tree is Chromium's own, read with `Accessibility.getFullAXTree`: what a
+screen reader is served, before the platform's API. Vault: two notes, `Alpha` open. Results in
+`results/2026-12-24-accessibility-ribbon.json`; `s01` holds the whole window's tree in outline
+for the surfaces after this one. The same script on 1.16.2, which a first run's data directory
+had updated itself to, is `results/2026-12-24-accessibility-ribbon-1.16.2.json`.
+
+### The window
+
+229 nodes, 152 of them not ignored: one `RootWebArea` named by the window's title, 63 `generic`,
+33 `image` (every icon, none with a name), 17 `StaticText`, 7 `group`, 4 `button`, one `textbox`,
+one `separator`. There is no landmark, toolbar, tab list, tab, tree or tree item anywhere in it.
+The four buttons are the only `<button>` elements of the shell, all in the view header (Navigate
+back, Navigate forward, the mode switch, More options); with the note's one link they are the
+only five things Tab reaches. The tab headers are `group`s named by their title ("Files",
+"Search", "Bookmarks", "Alpha").
+
+### The ribbon
+
+`div.workspace-ribbon.side-dock-ribbon.mod-primary` (`mod-left` until 1.14) holds the sidebar
+toggle, `div.side-dock-actions` with the buttons, and an empty `div.side-dock-settings`. All
+three containers and the ribbon itself are ignored ("uninteresting"): the buttons hang from the
+window's root with nothing saying they belong together.
+
+Each button is `div.clickable-icon.side-dock-ribbon-action` with `aria-label`,
+`data-tooltip-position="right"` and `data-tooltip-delay="300"`, no `role` and no `tabindex`:
+
+| | |
+| --- | --- |
+| Role | `generic` |
+| Name | the `aria-label` (the name's only source) |
+| Child | one `image` without a name, the `svg` |
+| States, properties | none: not focusable, nothing pressed, expanded or disabled |
+| Keyboard | `tabIndex` −1; `focus()` leaves the focus where it was; thirty presses of Tab and of Shift+Tab from the note never land on one |
+
+The names, with all eleven on: Open quick switcher, Open graph view, Create new canvas, Open
+today's daily note, Insert template, Open command palette, Create new base, Create new unique
+note, Open random note, Start/stop recording, Manage workspace layouts.
+
+A hovered button raises `div.tooltip.mod-right` at the end of `<body>` with the same string and a
+`div.tooltip-arrow`. In the tree it is a `generic` holding the text, with no `tooltip` role and
+nothing tying it to its button. A fresh window's first hover raised none.
+
+A click on "Open command palette" leaves the ribbon's nodes as they were. The palette is a
+`generic` holding a `textbox` named by its placeholder ("Select a command...", focused) and one
+`generic` per row with the row's text: no dialog, no list box, no option, no active descendant.
+Escape leaves the focus on `<body>`.
+
+### Beside the ribbon
+
+- **The sidebar toggles** (`div.sidebar-toggle-button`) carry `aria-label=""` on 1.15.1: a
+  `generic` with no name, out of the tab order. **1.16.2 changed them**: `role="button"`,
+  `tabindex="0"`, `aria-label` "Toggle left sidebar" and "Toggle right sidebar", so they are
+  `button`s, focusable, and the first two stops of the tab order. Nothing else in the ribbon
+  differs between the two versions.
+- **The vault profile**: the switcher is a `div` with `aria-label=""`, and Help and Settings are
+  `span.clickable-icon` with no label at all. Three `generic`s with no name; the vault's name is
+  the only text.
+- **A pane's header buttons** (`nav-action-button`, read on the Files pane: New note, New folder,
+  Change sort order, Auto-reveal current file, Expand all) are the ribbon's pattern again: a
+  `generic` named by `aria-label`, an unnamed `image`, no state, out of the tab order. So are the
+  window buttons (Minimize, Maximize, Close window), a tab's Close and the strip's New tab.
+
+### What Scoria does with it
+
+Scoria takes the names and not the roles, see [[Accessibility#What Scoria exposes]]: a named
+`generic` cannot be said in gpui's tree at all, and it is not what the element is.
+
 ## Scoria plugins (experimental)
 
 Not an Obsidian format: these are names of Scoria's own. Decided 2026-12-11: a Scoria plugin
@@ -14158,7 +14718,33 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   by the code. A file whose digest does not match is compiled again and replaced; past 64 files
   the oldest are removed. Nothing in the vault is written for it.
 
-Not on record, and still to be probed ([[Plugin SDK#Open questions]]): what Obsidian does with a
-plugin folder that has a manifest and no `main.js`, whether its updater keeps `scoria.wasm`, and
-where it keeps Restricted mode, which Scoria does not read yet. The first two bear on how the
-shared folder behaves beside Obsidian, not on whether it is shared.
+Observed beside Obsidian 1.15.1 on 2026-12-23 (`tools/obsidian-probe/shared-plugin-folder.mjs`,
+`results/2026-12-23-shared-plugin-folder.json`; the full table is
+[[Plugin SDK#Beside Obsidian, probed 2026-12-23]]):
+
+- **A folder with a manifest and no `main.js`** is listed under Installed plugins like any
+  plugin. Its toggle fails with the notice "Failed to load plugin “<id>”" and goes back to off,
+  and the id is not written to `community-plugins.json` (the file is created as `[]` if there was
+  none). An id put in that list from outside stays there and fails with the same notice at every
+  load. A folder with no `manifest.json` is ignored.
+- **The trust modal.** A vault holding a plugin manifest, Scoria's included, and no stored
+  Restricted mode switch opens in Obsidian with "Do you trust the author of this vault?", at
+  every launch until "Trust author and enable plugins" is chosen or the switch is set in Settings.
+- **What Obsidian leaves alone.** `scoria.wasm`, `data.json`, `scoria-community-plugins.json`
+  and a manifest's `scoria` object: no step but the two below changed their bytes or their
+  modification times.
+- **The updater** replaces `manifest.json`, `main.js` and `styles.css` with the release's files
+  and keeps every other file and subfolder. The manifest is replaced whole, so a `scoria` object
+  that is not in the released manifest is lost on update.
+- **Uninstall** deletes the plugin's folder with everything in it, `scoria.wasm` and
+  `data.json` included, and takes the id out of `community-plugins.json`;
+  `scoria-community-plugins.json` keeps the id.
+- **`community-plugins.json`** keeps ids Obsidian cannot load, in order; a toggle turned off
+  removes its id and one turned on appends it. With community plugins on, a load writes the file
+  again with unchanged bytes.
+- **Restricted mode** is not in the vault. Obsidian keeps it in local storage in its data
+  directory (`Local Storage/leveldb/`, origin `app://obsidian.md`), under the key
+  `enable-plugin-<vault id>`, the id being the vault's key in the data directory's
+  `obsidian.json`: `true` with community plugins on, `false` once Restricted mode is turned back
+  on, absent in a vault whose switch was never touched, which Obsidian treats as restricted.
+  Nothing under `.obsidian` changes with it. Scoria does not read it yet.

@@ -498,6 +498,8 @@ struct Palette {
     ui_font: SharedString,
     guide: Hsla,
     guide_active: Hsla,
+    /// The theme's custom properties, for an inline `style`'s `var(--…)`.
+    vars: Arc<crate::theme::value::Table>,
 }
 
 impl Palette {
@@ -550,6 +552,7 @@ impl Palette {
             ui_font: t.ui_font.clone(),
             guide: k.indentation_guide_color,
             guide_active: k.indentation_guide_color_active,
+            vars: t.vars.clone(),
         }
     }
 }
@@ -1065,6 +1068,9 @@ pub struct Editor {
     /// `showInlineTitle`: the note's name at h1 size above its first line,
     /// in the header the view reserves above line 0 (see `header_height`).
     show_inline_title: bool,
+    /// The title a canvas card's editor shows in place of the file's name,
+    /// and the title is then no rename field: see [`Editor::set_fixed_title`].
+    fixed_title: Option<SharedString>,
     /// Live Preview: markers hidden and constructs rendered in place,
     /// except where the cursor is.
     live_preview: bool,
@@ -1221,6 +1227,7 @@ impl Editor {
             parse_queued: false,
             readable_line_length: true,
             show_inline_title: true,
+            fixed_title: None,
             live_preview: false,
             smart_indent_list: true,
             use_tab: true,
@@ -1399,7 +1406,20 @@ impl Editor {
 
     /// The inline title over the text, if the setting and the file give one.
     fn inline_title(&self) -> Option<&str> {
+        if let Some(title) = self.fixed_title.as_deref() {
+            return (self.show_inline_title && !title.is_empty()).then_some(title);
+        }
         crate::reading::view::shown_title(self.show_inline_title, Some(&self.name))
+    }
+
+    /// Gives the editor a title of its own, drawn where the inline title is
+    /// and not editable: the editor in a canvas file card, whose title is the
+    /// note's name or, over one section of the note, that section's heading
+    /// (an empty one draws none). A click on it or Arrow Up from the first
+    /// line does not open it, so nothing typed there can rename the file.
+    pub fn set_fixed_title(&mut self, title: Option<SharedString>) {
+        self.fixed_title = title;
+        self.title_edit = None;
     }
 
     /// The header the view reserves above line 0: the top padding, and the
@@ -2456,7 +2476,7 @@ impl Editor {
                 if style.italic {
                     run_font.style = FontStyle::Italic;
                 }
-                if style.code || style.kbd {
+                if style.monospace() {
                     run_font.family = self.palette.mono.clone();
                 }
                 let run = TextRun {
@@ -5884,6 +5904,9 @@ impl Editor {
     /// The inline title opened with its text selected, which is where Arrow
     /// Up from the first line leaves it (probe of 2026-11-08).
     fn enter_title_from_above(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.fixed_title.is_some() {
+            return false;
+        }
         let Some(title) = self.inline_title().map(str::to_string) else {
             return false;
         };
@@ -5921,6 +5944,9 @@ impl Editor {
         let Some(bounds) = self.title_hit.get() else {
             return;
         };
+        if self.fixed_title.is_some() {
+            return;
+        }
         let Some(title) = self.inline_title().map(str::to_string) else {
             return;
         };
@@ -8067,14 +8093,17 @@ fn style_html_run(run: &mut TextRun, s: InlineStyle, p: &Palette) {
         };
         run.background_color = Some(p.code_bg);
     }
+    if s.mono {
+        run.font.family = p.mono.clone();
+    }
     if s.highlight {
         run.background_color = Some(gpui::rgb(0xffff00).into());
         run.color = gpui::black();
     }
-    if let Some(c) = s.color {
+    if let Some(c) = s.color.and_then(|c| c.resolve(&p.vars)) {
         run.color = crate::reading::view::rgba_hsla(c);
     }
-    if let Some(c) = s.background {
+    if let Some(c) = s.background.and_then(|c| c.resolve(&p.vars)) {
         run.background_color = Some(crate::reading::view::rgba_hsla(c));
     }
     if s.strike {

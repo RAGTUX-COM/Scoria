@@ -163,6 +163,13 @@ impl FileText {
         }
         if crlf {
             out.push_str(&text.replace('\n', "\r\n"));
+        } else if text.contains("\r\n") {
+            // A `\r\n` in the text is a lone `\r` the line kept before a
+            // CRLF ending ([`FileText::parse`] took the ending's `\r` and
+            // left this one). Written with a bare `\n` it would read back as
+            // the ending, and the line's own `\r` would be gone; that line
+            // keeps its CRLF instead.
+            out.push_str(&text.replace("\r\n", "\r\r\n"));
         } else {
             out.push_str(text);
         }
@@ -1791,6 +1798,34 @@ mod tests {
         );
         buf.undo();
         assert_eq!(buf.file_contents(), raw, "undo did not restore the bytes");
+    }
+
+    /// A lone `\r` is a character of the line, not an ending (a classic Mac
+    /// file, a paste from an old tool), and one right before a CRLF ending
+    /// in a Unix file used to be lost on the first save after an edit: the
+    /// line's `\r` and a bare `\n` read back as that CRLF.
+    #[test]
+    fn a_lone_carriage_return_survives_an_edited_save() {
+        for raw in [
+            "# Stray\nline one\r\r\nline two\nline three\n",
+            "# Old\rline\rmore\n",
+            "a\r\r\nb\r\nc\r\n",
+            "x\r\r\r\ny\nz\n",
+        ] {
+            let mut buf = TextBuffer::from_file(raw);
+            assert_eq!(buf.file_contents(), raw, "{raw:?}");
+            buf.set_cursor(buf.len(), None);
+            buf.insert_all("typed", EditKind::Typing);
+            let saved = buf.file_contents();
+            assert!(buf.matches_file(&saved), "{raw:?} saved as {saved:?}");
+            assert_eq!(
+                saved.matches('\r').count() - saved.matches("\r\n").count(),
+                raw.matches('\r').count() - raw.matches("\r\n").count(),
+                "a lone carriage return was dropped: {raw:?} saved as {saved:?}"
+            );
+            buf.undo();
+            assert_eq!(buf.file_contents(), raw, "{raw:?}");
+        }
     }
 
     #[test]

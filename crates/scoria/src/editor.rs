@@ -498,6 +498,8 @@ struct Palette {
     ui_font: SharedString,
     guide: Hsla,
     guide_active: Hsla,
+    /// The theme's custom properties, for an inline `style`'s `var(--…)`.
+    vars: Arc<crate::theme::value::Table>,
 }
 
 impl Palette {
@@ -550,6 +552,7 @@ impl Palette {
             ui_font: t.ui_font.clone(),
             guide: k.indentation_guide_color,
             guide_active: k.indentation_guide_color_active,
+            vars: t.vars.clone(),
         }
     }
 }
@@ -2429,7 +2432,7 @@ impl Editor {
                 if style.italic {
                     run_font.style = FontStyle::Italic;
                 }
-                if style.code || style.kbd {
+                if style.monospace() {
                     run_font.family = self.palette.mono.clone();
                 }
                 let run = TextRun {
@@ -8034,14 +8037,17 @@ fn style_html_run(run: &mut TextRun, s: InlineStyle, p: &Palette) {
         };
         run.background_color = Some(p.code_bg);
     }
+    if s.mono {
+        run.font.family = p.mono.clone();
+    }
     if s.highlight {
         run.background_color = Some(gpui::rgb(0xffff00).into());
         run.color = gpui::black();
     }
-    if let Some(c) = s.color {
+    if let Some(c) = s.color.and_then(|c| c.resolve(&p.vars)) {
         run.color = crate::reading::view::rgba_hsla(c);
     }
-    if let Some(c) = s.background {
+    if let Some(c) = s.background.and_then(|c| c.resolve(&p.vars)) {
         run.background_color = Some(crate::reading::view::rgba_hsla(c));
     }
     if s.strike {

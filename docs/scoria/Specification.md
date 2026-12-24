@@ -3479,6 +3479,73 @@ Scoria does the same (`search::canvas_result`), reading each canvas from disk as
 A click on a canvas's match row opens the canvas; where Obsidian then puts the view was not
 read.
 
+### Search result counts
+
+Read on Obsidian 1.15.1 (the data folder's asar, updates disabled) on 2026-12-24 by
+`tools/obsidian-probe/search-counts.mjs` in a private headless sway, after the Parity gate's
+day 1 found Scoria counting matching lines where Obsidian counts occurrences (D9). Each query
+was run through `openGlobalSearch`; the count text, `dom.getMatchCount()`, every row's title,
+number and highlighted pieces, and each result's own ranges were read back
+(`results/2026-12-24-search-counts.json`). The same queries on 1.16.2 gave the same numbers.
+The vault: `Alpha.md` (lines holding `needle` once, twice and three times, a line with `react`
+and `next` twice each, `PZ12 PZ34 PZ56`, `#probe` twice, a `## Section needle` and a line under
+it), `Needle name.md` (`A needle inside the named note.`), `Folder/Path only.md`, `Empty.md`,
+`Echo/Echo echo.md` (`One echo in the text.`), `Overlap.md` (`Codes PZ12PZ34 touch.`,
+`wordword here.`) and `Canvas/Needle board.canvas` (one card, `needle and needle`).
+
+**A result keeps three lists of ranges**: `content` (the text), `filename` (the name) and
+`filepath` (the path, for a `path:` term). The count is the total of the three; the number
+beside the file is `content` plus `filepath`, never `filename`, and is left out when that is 0.
+
+| Query | Count | Rows (number) |
+| --- | --- | --- |
+| `needle` | 11 | Alpha (8), Needle board.canvas (none), Needle name (1, its name lit) |
+| `Needle`, Match case | 2 | the two names alone, no number |
+| `"needle needle"` | 1 | Alpha (1): `needle needle needle` holds one, not two |
+| `line:(react next)`, `react next`, `react OR next` | 4 | Alpha (4) |
+| `section:(section needle)` | 4 | Alpha (4) |
+| `content:needle`, `block:(needle)` | 9 | as `needle`, no name lit |
+| `/PZ\d\d/` | 4 | Alpha (3), Overlap (1): `PZ12PZ34` is one |
+| `tag:#probe`, `#probe` | 2 | Alpha (2) |
+| `path:folder` | 1 | **Folder/Path only.md** (1) |
+| `path:alpha` | 1 | **Alpha.md** (1) |
+| `file:path` | 1 | Path only, no number |
+| `file:needle needle` | 3 | Needle board.canvas (none), Needle name (1) |
+| `path:folder nothing` | 2 | **Folder/Path only.md** (2) |
+| `-needle` | 0 | four files, no numbers |
+| `nothing -needle` | 1 | Path only (1) |
+| `name` | 2 | Needle name (1), `name` lit in the title |
+| `echo` | 3 | Echo echo (1), both words of the name lit |
+| `file:echo` | 2 | Echo echo, no number |
+| `path:echo` | 3 | **Echo/Echo echo.md** (3) |
+| `path:echo echo` | 8 | **Echo/Echo echo.md** (6) |
+| `needle "needle needle"` | 7 | Alpha (7) |
+| `/PZ\d\d/ touch`, `wordword word` | 2, 1 | Overlap (2), (1) |
+| `path:canvas` | 2 | **Canvas/Needle board.canvas** (2) |
+| `path:canvas needle` | 1 | Needle board.canvas, no number |
+| `task:needle` | 0 | none |
+
+- **Every occurrence counts**, in a line or not, and hits that touch or overlap are one
+  (`PZ12PZ34`, `wordword`, a phrase inside a longer run of its words).
+- **A name hit** (a bare word or `file:`) counts in the total and not in the number, as the
+  2026-10-19 run suggested. `content:`, `block:` and the other scopes do not look at the name.
+- **A `path:` hit counts in both**, and the row's title becomes the whole path with its
+  extension, the path's hits lit (bold above). Once there is a `filepath` list, the name's hits
+  are copied into it as well, shifted by the folder, without merging: `path:echo echo` kept five
+  path ranges (three of its own, the name's two again), the name's two and one in the text, so
+  8 and a number of 6.
+- **A canvas**: its card lines still add nothing, and its row no number
+  ([[#Search over canvases]]), while a `path:` match alone counts and numbers as on a note. With
+  a card matching too the path's hits were gone (`path:canvas needle` held only the name's).
+- **A negation** counts nothing: `-needle` listed four files under "0 results".
+- **One is singular**: the count reads "1 result" (`path:folder`), and "N results" for any
+  other N, "0 results" included. Scoria wrote "1 results" until this run.
+- **Collapse results** changes neither the count nor the numbers (`needle`: 11, with 8 and 1,
+  either way).
+
+Scoria does the same since 2026-12-24 (`search::FileResult::results`, `flair` and `title`;
+`scoria_search::MatchSet::path`).
+
 ### A half-typed query: tolerated, or nothing at all
 
 Result counts read from the search view's own `dom.resultDomLookup`, over a
@@ -5306,7 +5373,8 @@ read `16 results` over eleven rows whose flairs sum to 14; the two files whose
 names contain the term (`_needle`, `9 needle`) carry flair 1 each and render
 `needle` in their titles inside `search-result-file-matched-text`. That fits
 filename hits counting as results without adding to the file's flair — an
-inference from one count, since `getMatchCount` was not read. The same text
+inference from one count, since `getMatchCount` was not read; the 2026-12-24 probe
+confirmed it, see [[#Search result counts]]. The same text
 read `0 results` once the query had been emptied in-session, and an empty
 string right after a restart with no search run.
 

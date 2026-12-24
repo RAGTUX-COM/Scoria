@@ -705,6 +705,78 @@ pub struct Changes {
     /// deleted moves no file, so `files` alone would leave the Files tree
     /// showing the old name (Parity gate day 1, D2).
     pub folders: bool,
+    /// Files Scoria moved, old path then new: each is also a removal and
+    /// an addition in `files`, which is all the file watcher would see.
+    pub renamed: Vec<(String, String)>,
+    /// Notes among `files` whose text is what the index already held: the
+    /// watcher's report of a write that was indexed when Scoria made it.
+    pub same: Vec<String>,
+}
+
+/// What a batch of changes is to a plugin, in Obsidian's events: the vault's
+/// (`rename`, `delete`, `create`, `modify`) and then the metadata cache's
+/// (`deleted`, `changed`, `resolve` and one `resolved`), which by now holds
+/// all of them. A file Scoria moved is a `rename` alone, and a note written
+/// back as the index already had it is nothing.
+#[cfg(feature = "plugins")]
+fn plugin_events(changes: &Changes) -> Vec<scoria_plugin::Event> {
+    use scoria_plugin::Event;
+    let moved_from: HashSet<&str> = changes.renamed.iter().map(|(a, _)| a.as_str()).collect();
+    let moved_to: HashSet<&str> = changes.renamed.iter().map(|(_, b)| b.as_str()).collect();
+    let same: HashSet<&str> = changes.same.iter().map(String::as_str).collect();
+    let mut events: Vec<Event> = changes
+        .renamed
+        .iter()
+        .map(|(old, new)| {
+            Event::Rename(scoria_plugin::Renamed {
+                path: new.clone(),
+                old_path: old.clone(),
+            })
+        })
+        .collect();
+    for change in &changes.files {
+        match change {
+            FileChange::Removed(p) if !moved_from.contains(p.as_str()) => {
+                events.push(Event::Delete(p.clone()))
+            }
+            FileChange::Added(p) if !moved_to.contains(p.as_str()) => {
+                events.push(Event::Create(p.clone()))
+            }
+            FileChange::Modified(p) if !same.contains(p.as_str()) => {
+                events.push(Event::Modify(p.clone()))
+            }
+            _ => {}
+        }
+    }
+    let gone = changes.removed_notes.iter();
+    events.extend(
+        gone.filter(|p| !moved_from.contains(p.as_str()))
+            .map(|p| Event::Deleted(p.clone())),
+    );
+    let indexed = || changes.notes.iter().filter(|p| !same.contains(p.as_str()));
+    events.extend(indexed().map(|p| Event::Changed(p.clone())));
+    events.extend(indexed().map(|p| Event::Resolve(p.clone())));
+    if !events.is_empty() {
+        events.push(Event::Resolved);
+    }
+    events
+}
+
+/// The events on their way to the plugins that listen for them.
+#[cfg(feature = "plugins")]
+#[derive(Default)]
+struct PluginEvents {
+    /// Whether any loaded plugin listens: when none does, nothing is kept.
+    wanted: bool,
+    /// What happened since the last delivery took its events.
+    waiting: Vec<scoria_plugin::Event>,
+    /// A delivery is under way on a background thread.
+    delivering: bool,
+    /// The runtime still holds events the last delivery left for the next.
+    more: bool,
+    /// Counts the runtimes loaded, so a delivery that comes back to another
+    /// vault or another set of plugins is dropped.
+    generation: u64,
 }
 
 impl Changes {
@@ -1231,10 +1303,18 @@ impl VaultState {
     /// the file list) and re-resolves links when files came or went.
     fn absorb(&self, files: Vec<FileChange>) -> Changes {
         let mut changes = Changes::default();
-        // Keep one change per path, the last one seen.
+        // Keep one change per path, the last one seen -- but a file that
+        // arrived stays an arrival when it is also seen modified, as a file
+        // in a new folder is: once in the folder's walk, once by its own
+        // path. Links to it need resolving, and a plugin is told `create`.
         let mut last: HashMap<String, FileChange> = HashMap::new();
         for c in files {
-            last.insert(c.path().to_string(), c);
+            match last.get(c.path()) {
+                Some(FileChange::Added(_)) if matches!(c, FileChange::Modified(_)) => {}
+                _ => {
+                    last.insert(c.path().to_string(), c);
+                }
+            }
         }
         let mut files: Vec<FileChange> = last.into_values().collect();
         files.sort_by(|a, b| a.path().cmp(b.path()));
@@ -1266,6 +1346,11 @@ impl VaultState {
                         cache.forget_path(&path);
                     }
                     (_, Some((meta, text))) => {
+                        if matches!(c, FileChange::Modified(_))
+                            && texts.get(&path).is_some_and(|held| held == &text)
+                        {
+                            changes.same.push(path.clone());
+                        }
                         cache.insert_file(path.clone(), meta);
                         texts.insert(path.clone(), text);
                         changes.notes.push(path);
@@ -1527,6 +1612,7 @@ impl VaultState {
         }
         cache.reresolve();
         changes.folders = folders;
+        changes.renamed = moved.clone();
         Ok(RenameOutcome {
             changes,
             renamed: moved,
@@ -3821,6 +3907,8 @@ const LAST_OPEN_FILES_KEPT: usize = 10;
 pub struct Workspace {
     #[cfg(feature = "plugins")]
     native_plugins: SharedPlugins,
+    #[cfg(feature = "plugins")]
+    plugin_events: PluginEvents,
     focus_handle: FocusHandle,
     /// The keyboard of the right dock's Tags, All properties and Outline
     /// trees (whichever is on screen): Obsidian's active side leaf.
@@ -4968,6 +5056,8 @@ impl Workspace {
         let mut ws = Workspace {
             #[cfg(feature = "plugins")]
             native_plugins: SharedPlugins::default(),
+            #[cfg(feature = "plugins")]
+            plugin_events: PluginEvents::default(),
             focus_handle: cx.focus_handle(),
             dock_tree_focus: cx.focus_handle(),
             dock_tree_keyboard: false,
@@ -5212,6 +5302,10 @@ impl Workspace {
         #[cfg(feature = "plugins")]
         {
             *self.native_plugins.lock() = scoria_plugin::Runtime::default();
+            self.plugin_events = PluginEvents {
+                generation: self.plugin_events.generation + 1,
+                ..PluginEvents::default()
+            };
         }
         self.embed_views.set_state(None);
         self.embed_subscriptions.clear();
@@ -5362,10 +5456,156 @@ impl Workspace {
             |id| RUNNABLE.contains(&id) || builtins.reserves_command(id),
             cache,
         );
+        // The vault is indexed by the time its plugins load, so a plugin that
+        // listens for `resolved` hears it once now: its cue to look the
+        // vault over, as Obsidian's fires when its first indexing is done.
+        let wanted = runtime.wants_events();
         *self.native_plugins.lock() = runtime;
+        self.plugin_events = PluginEvents {
+            wanted,
+            waiting: Vec::from_iter(wanted.then_some(scoria_plugin::Event::Resolved)),
+            generation: self.plugin_events.generation + 1,
+            ..PluginEvents::default()
+        };
         for error in errors {
             self.report(format!("Community plugin: {error}"), cx);
         }
+        self.deliver_plugin_events(cx);
+    }
+
+    /// Keeps what `changes` is to the plugins that listen, and starts a
+    /// delivery unless one is under way.
+    #[cfg(feature = "plugins")]
+    fn queue_plugin_events(&mut self, changes: &Changes, cx: &mut Context<Self>) {
+        if !self.plugin_events.wanted {
+            return;
+        }
+        self.plugin_events.waiting.extend(plugin_events(changes));
+        self.deliver_plugin_events(cx);
+    }
+
+    /// Hands the waiting events to the plugins' handlers on a background
+    /// thread: one call for each plugin with events, then back here for what
+    /// the handlers changed, and round again while events remain. The
+    /// handlers see the open notes as they are now; the window is free to
+    /// take keys while they run.
+    #[cfg(feature = "plugins")]
+    fn deliver_plugin_events(&mut self, cx: &mut Context<Self>) {
+        let events = &mut self.plugin_events;
+        if events.delivering || !events.wanted || (events.waiting.is_empty() && !events.more) {
+            return;
+        }
+        events.delivering = true;
+        let waiting = std::mem::take(&mut events.waiting);
+        let generation = events.generation;
+        let open = self.open_notes(cx);
+        let active = self
+            .current
+            .clone()
+            .filter(|path| path.ends_with(".md") && open.first().is_some_and(|n| &n.path == path));
+        let context = scoria_plugin::RunContext {
+            active,
+            open,
+            access: self
+                .state
+                .clone()
+                .map(|state| state as Arc<dyn scoria_plugin::Access>),
+        };
+        let held = context.open.clone();
+        let plugins = self.native_plugins.clone();
+        let main = self.main_window;
+        cx.spawn(async move |this, cx| {
+            let (deliveries, more) = cx
+                .background_executor()
+                .spawn(async move {
+                    let ids = {
+                        let mut runtime = plugins.lock();
+                        runtime.queue_events(waiting);
+                        runtime.pending_events()
+                    };
+                    // The runtime is locked for one handler at a time, so a
+                    // command or a check waits for one at most.
+                    let deliveries: Vec<scoria_plugin::Delivery> = ids
+                        .iter()
+                        .filter_map(|id| plugins.lock().deliver_events(id, context.clone()))
+                        .collect();
+                    let more = !plugins.lock().pending_events().is_empty();
+                    (deliveries, more)
+                })
+                .await;
+            // An edit to an open note is made in its editor, which takes the
+            // window.
+            this.update(cx, |_, cx| {
+                let this = cx.entity();
+                cx.defer(move |cx| {
+                    main.update(cx, |_, window, cx| {
+                        this.update(cx, |ws, cx| {
+                            ws.finish_plugin_events(generation, held, deliveries, more, window, cx)
+                        })
+                    })
+                    .ok();
+                });
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Makes what the handlers of one delivery changed, and starts the next
+    /// if events are waiting. An edit to an open note is made only if the
+    /// note is still the text the handler was shown: typing that arrived
+    /// while it ran is never overwritten.
+    #[cfg(feature = "plugins")]
+    fn finish_plugin_events(
+        &mut self,
+        generation: u64,
+        held: Vec<scoria_plugin::OpenNote>,
+        deliveries: Vec<scoria_plugin::Delivery>,
+        more: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if generation != self.plugin_events.generation {
+            return;
+        }
+        self.plugin_events.delivering = false;
+        self.plugin_events.more = more;
+        for delivery in deliveries {
+            let plugin = delivery.plugin;
+            let outcome = match delivery.result {
+                Ok(outcome) => outcome,
+                Err(error) => {
+                    self.report(format!("Community plugin: {plugin}: {error}"), cx);
+                    continue;
+                }
+            };
+            for (path, text) in outcome.edits {
+                let shown = held.iter().find(|note| note.path == path);
+                let unchanged = std::iter::once(&self.editor)
+                    .chain(self.groups.iter().map(|g| &g.editor))
+                    .map(|editor| editor.read(cx))
+                    .find(|editor| editor.name.as_ref() == path)
+                    .is_some_and(|editor| shown.is_some_and(|note| editor.text() == note.text));
+                if unchanged {
+                    self.apply_plugin_edit(&path, &text, window, cx);
+                } else {
+                    self.report(
+                        format!(
+                            "Community plugin: {plugin}: {path} changed while its events were handled, so it was left alone"
+                        ),
+                        cx,
+                    );
+                }
+            }
+            for notice in outcome.notices {
+                self.report(notice, cx);
+            }
+            for error in outcome.errors {
+                self.report(format!("Community plugin: {plugin}: {error}"), cx);
+            }
+        }
+        self.deliver_plugin_events(cx);
+        cx.notify();
     }
 
     /// The notes the editors hold, the active group's first: what a
@@ -6496,6 +6736,10 @@ impl Workspace {
             return;
         }
         self.snapshot_changes(&changes);
+        // The index holds these changes already, whoever made them, so a
+        // plugin told of one finds it in the vault and the metadata cache.
+        #[cfg(feature = "plugins")]
+        self.queue_plugin_events(&changes, cx);
         let Some(state) = self.state.clone() else {
             return;
         };
@@ -25311,6 +25555,103 @@ mod tests {
             .iter()
             .all(|c| matches!(c, FileChange::Modified(_))));
         assert_eq!(state.cache().backlinks("Renamed A.md").len(), 4);
+    }
+
+    /// What a plugin is told of a rename, of the watcher's report of it, and
+    /// of files changed from outside: Obsidian's events, once the index
+    /// holds the change.
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn changes_become_obsidians_events_for_plugins() {
+        use scoria_plugin::{Event, Renamed};
+        let named = |events: &[Event]| -> Vec<String> {
+            let told = |e: &Event| match e {
+                Event::Rename(Renamed { path, old_path }) => format!("rename {old_path} > {path}"),
+                other => format!("{} {}", other.name(), other.path().unwrap_or("")),
+            };
+            events.iter().map(told).collect()
+        };
+        let (dir, state) = vault();
+        let outcome = state.rename("A.md", "Renamed A.md", true).unwrap();
+        // The moved file is a rename alone, not a delete and a create; the
+        // notes whose links were rewritten are modified; and the cache,
+        // which holds all of it, says so after.
+        assert_eq!(
+            named(&plugin_events(&outcome.changes)),
+            [
+                "rename A.md > Renamed A.md",
+                "modify B.md",
+                "modify Sub/S.md",
+                "changed Renamed A.md",
+                "changed B.md",
+                "changed Sub/S.md",
+                "resolve Renamed A.md",
+                "resolve B.md",
+                "resolve Sub/S.md",
+                "resolved ",
+            ]
+        );
+        assert!(state.cache().file("Renamed A.md").is_some());
+        // The watcher reports the same paths a moment later: nothing new.
+        let echo = state.apply(&[
+            dir.path().join("A.md"),
+            dir.path().join("Renamed A.md"),
+            dir.path().join("B.md"),
+        ]);
+        assert_eq!(named(&plugin_events(&echo)), Vec::<String>::new());
+        // Changes from outside, as the watcher brings them: a write, a new
+        // note, a deletion and an attachment.
+        fs::write(
+            dir.path().join("B.md"),
+            "# New
+",
+        )
+        .unwrap();
+        fs::write(dir.path().join("Fresh.md"), "[[B]]\n").unwrap();
+        fs::write(dir.path().join("pic.png"), [0u8; 4]).unwrap();
+        fs::remove_file(dir.path().join("Sub/S.md")).unwrap();
+        let outside = state.apply(&[
+            dir.path().join("B.md"),
+            dir.path().join("Fresh.md"),
+            dir.path().join("pic.png"),
+            dir.path().join("Sub/S.md"),
+        ]);
+        assert_eq!(
+            named(&plugin_events(&outside)),
+            [
+                "modify B.md",
+                "create Fresh.md",
+                "delete Sub/S.md",
+                "create pic.png",
+                "deleted Sub/S.md",
+                "changed B.md",
+                "changed Fresh.md",
+                "resolve B.md",
+                "resolve Fresh.md",
+                "resolved ",
+            ]
+        );
+        // A note in a new folder reaches the watcher twice, by the folder
+        // and by its own path: it is created once, not modified.
+        let linking = state.cache().backlinks("B.md").len();
+        fs::create_dir_all(dir.path().join("Shelf")).unwrap();
+        fs::write(dir.path().join("Shelf/In.md"), "[[B]]\n").unwrap();
+        let shelved = state.apply(&[dir.path().join("Shelf"), dir.path().join("Shelf/In.md")]);
+        assert_eq!(
+            named(&plugin_events(&shelved)),
+            [
+                "create Shelf/In.md",
+                "changed Shelf/In.md",
+                "resolve Shelf/In.md",
+                "resolved "
+            ]
+        );
+        assert_eq!(state.cache().backlinks("B.md").len(), linking + 1);
+        // A `changed` is told after the cache has the new record.
+        assert_eq!(
+            state.cache().file("B.md").unwrap().headings[0].heading,
+            "New"
+        );
     }
 
     #[test]

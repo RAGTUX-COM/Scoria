@@ -501,12 +501,24 @@ word allowed — so `[a](Other.md) [b](Sub/Deep.md)` is one link to `Other.md)`,
 `[[Other]] [x](Other.md)` one to `Other.md` with the text `[Other]] [x`. Forty-five narrower
 values pinned that down.
 
+The first run was on 1.16.2, not 1.15.1: on Linux `run-block.sh` wrote `updateDisabled` only on
+macOS, and the fresh data folder updated itself on first launch (its window title said so; the
+run was kept as `…-frontmatter-markdown-links-1.16.2.json`). Run again on 1.15.1 with
+`updateDisabled`, and a version step added at the end, every observation was the same but two
+values: `[x](<>)` is a link with the link `""`, the note itself, where 1.16.2 lists none; and
+`[x]()` as a whole value leaves the note with no cache at all on 1.15.1 (its body links,
+headings and tags with it), which `Shapes.md` hid by holding all forty-five at once, so the
+probe now also writes each value into a note of its own.
+
 `scoria-cache::value_link` is the one test now, for the index and through it for both renames:
 the one parser reads the value as a single wikilink (no embed) or a single inline link with a
-destination into the vault, the whole string. That drops what the index used to add, a wikilink
+destination into the vault, the whole string; an empty destination counts only when written
+`<>`. That drops what the index used to add, a wikilink
 inside longer text or an embed in a property, which Obsidian never listed. It is not Obsidian's
 looser pattern: the values only that pattern takes (eleven of the forty-five, `two` among them)
-stay text, written down as a difference rather than a second tokenizer. The heading rename's own
+stay text, written down as a difference rather than a second tokenizer. A `[x]()` value is no
+link and the note is indexed as 1.16.2 does: copying 1.15.1, which drops the whole note's
+metadata and so every rewrite a rename owes it, would lose links. The heading rename's own
 `whole_value_links` went, since the index's list is now the same list. A file rename rebuilds a
 property's Markdown link with the body's `rebuild_markdown_link` — the `.md` added, `<…>` or
 `%20` kept as written, a title and subpath kept — and every rewrite, and the line a backlink
@@ -514,9 +526,10 @@ shows, finds the value again only where it stands as a whole scalar: between two
 quote, or alone on its line as a block scalar's. Before, a file rename would also have rewritten
 the same text inside a longer value.
 
-Checked by seven tests in `scoria-cache` over the probe's notes: `Probe.md`'s list key by key,
-the unquoted and folded values, the forty-five shapes against Obsidian's entries (the eleven
-differences spelled out), `resolvedLinks` and the backlinks of a note linked only from a property,
+Checked by eight tests in `scoria-cache` over the probe's notes: `Probe.md`'s list key by key,
+the unquoted and folded values, the forty-five shapes and two more against 1.15.1's entries (the
+eleven differences spelled out), `[x](<>)` counted as the note's link to itself,
+`resolvedLinks` and the backlinks of a note linked only from a property,
 the heading rename on that note, and the three file renames' bytes in LF, CRLF and behind a byte
 order mark.
 

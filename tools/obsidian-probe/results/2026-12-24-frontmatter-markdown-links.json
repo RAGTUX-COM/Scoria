@@ -1,15 +1,15 @@
 {
  "fixtures": {
-  "startedAt": "2026-12-24T09:13:31.786Z",
+  "startedAt": "2026-12-24T09:46:34.578Z",
   "steps": {}
  },
  "run": {
-  "startedAt": "2026-12-24T09:13:36.418Z",
+  "startedAt": "2026-12-24T09:46:37.919Z",
   "steps": {
    "s00-context": {
     "ok": true,
     "versions": {
-     "title": "New tab - vault - Obsidian 1.16.2",
+     "title": "New tab - vault - Obsidian 1.15.1",
      "apiVersion": "undefined",
      "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36"
     },
@@ -328,292 +328,7 @@
        "Missing2": 1
       }
      },
-     "Shapes.md": {
-      "frontmatter": {
-       "s00": "[x](A B)",
-       "s01": "[x](A \"t\")",
-       "s02": "[x](A 't')",
-       "s03": "[x](A (t))",
-       "s04": "[x](A t)",
-       "s05": "[x](A) t)",
-       "s06": "[x](A)b)",
-       "s07": "[x](A)(B)",
-       "s08": "[x](<A B> \"t\")",
-       "s09": "[x](A  \"t\")",
-       "s10": "[x]( A)",
-       "s11": "[x](A )",
-       "s12": "[x]()",
-       "s13": "[x](<>)",
-       "s14": "[x](A(b).md)",
-       "s15": "[x](A\\)b)",
-       "s16": "[a]b](A)",
-       "s17": "[a\\]b](A)",
-       "s18": "[x] (A)",
-       "s19": "[[x]](A)",
-       "s20": "[x](A#h|y)",
-       "s21": "[x](A.md#^blk)",
-       "s22": "[x](./A.md)",
-       "s23": "[x](../A.md)",
-       "s24": "[x](/A.md)",
-       "s25": "[x](file:///A)",
-       "s26": "[x](obsidian://open?file=A)",
-       "s27": "[x](mailto:a@b.c)",
-       "s28": "[x](www.x.com)",
-       "s29": "[x](A.png)",
-       "s30": "[x](A.MD)",
-       "s31": "[x](A%zz)",
-       "s32": "[x](<A>)",
-       "s33": "[x](<A>b)",
-       "s34": "[x](A>)",
-       "s35": "[x](A]b)",
-       "s36": "[`c`](A)",
-       "s37": "[x](A#H#I)",
-       "s38": "[x](A \"t\" )",
-       "s39": "[x](A\t\"t\")",
-       "s40": "[x]\n(A)",
-       "s41": "[x](A\nB)",
-       "s42": "[x](A) ",
-       "s43": " [x](A)",
-       "s44": "[x](A%20B \"t\")"
-      },
-      "frontmatterLinks": [
-       {
-        "key": "s00",
-        "link": "A",
-        "original": "[x](A B)",
-        "displayText": "x"
-       },
-       {
-        "key": "s01",
-        "link": "A",
-        "original": "[x](A \"t\")",
-        "displayText": "x"
-       },
-       {
-        "key": "s02",
-        "link": "A",
-        "original": "[x](A 't')",
-        "displayText": "x"
-       },
-       {
-        "key": "s03",
-        "link": "A",
-        "original": "[x](A (t))",
-        "displayText": "x"
-       },
-       {
-        "key": "s04",
-        "link": "A",
-        "original": "[x](A t)",
-        "displayText": "x"
-       },
-       {
-        "key": "s05",
-        "link": "A)",
-        "original": "[x](A) t)",
-        "displayText": "x"
-       },
-       {
-        "key": "s06",
-        "link": "A)b",
-        "original": "[x](A)b)",
-        "displayText": "x"
-       },
-       {
-        "key": "s07",
-        "link": "A)(B",
-        "original": "[x](A)(B)",
-        "displayText": "x"
-       },
-       {
-        "key": "s08",
-        "link": "A B",
-        "original": "[x](<A B> \"t\")",
-        "displayText": "x"
-       },
-       {
-        "key": "s09",
-        "link": "A",
-        "original": "[x](A  \"t\")",
-        "displayText": "x"
-       },
-       {
-        "key": "s10",
-        "link": "A",
-        "original": "[x]( A)",
-        "displayText": "x"
-       },
-       {
-        "key": "s11",
-        "link": "A",
-        "original": "[x](A )",
-        "displayText": "x"
-       },
-       {
-        "key": "s14",
-        "link": "A(b).md",
-        "original": "[x](A(b).md)",
-        "displayText": "x"
-       },
-       {
-        "key": "s15",
-        "link": "A\\)b",
-        "original": "[x](A\\)b)",
-        "displayText": "x"
-       },
-       {
-        "key": "s16",
-        "link": "A",
-        "original": "[a]b](A)",
-        "displayText": "a]b"
-       },
-       {
-        "key": "s17",
-        "link": "A",
-        "original": "[a\\]b](A)",
-        "displayText": "a\\]b"
-       },
-       {
-        "key": "s19",
-        "link": "A",
-        "original": "[[x]](A)",
-        "displayText": "[x]"
-       },
-       {
-        "key": "s20",
-        "link": "A#h|y",
-        "original": "[x](A#h|y)",
-        "displayText": "x"
-       },
-       {
-        "key": "s21",
-        "link": "A.md#^blk",
-        "original": "[x](A.md#^blk)",
-        "displayText": "x"
-       },
-       {
-        "key": "s22",
-        "link": "./A.md",
-        "original": "[x](./A.md)",
-        "displayText": "x"
-       },
-       {
-        "key": "s23",
-        "link": "../A.md",
-        "original": "[x](../A.md)",
-        "displayText": "x"
-       },
-       {
-        "key": "s24",
-        "link": "/A.md",
-        "original": "[x](/A.md)",
-        "displayText": "x"
-       },
-       {
-        "key": "s28",
-        "link": "www.x.com",
-        "original": "[x](www.x.com)",
-        "displayText": "x"
-       },
-       {
-        "key": "s29",
-        "link": "A.png",
-        "original": "[x](A.png)",
-        "displayText": "x"
-       },
-       {
-        "key": "s30",
-        "link": "A.MD",
-        "original": "[x](A.MD)",
-        "displayText": "x"
-       },
-       {
-        "key": "s31",
-        "link": "A%zz",
-        "original": "[x](A%zz)",
-        "displayText": "x"
-       },
-       {
-        "key": "s32",
-        "link": "A",
-        "original": "[x](<A>)",
-        "displayText": "x"
-       },
-       {
-        "key": "s33",
-        "link": "<A>b",
-        "original": "[x](<A>b)",
-        "displayText": "x"
-       },
-       {
-        "key": "s34",
-        "link": "A>",
-        "original": "[x](A>)",
-        "displayText": "x"
-       },
-       {
-        "key": "s35",
-        "link": "A]b",
-        "original": "[x](A]b)",
-        "displayText": "x"
-       },
-       {
-        "key": "s36",
-        "link": "A",
-        "original": "[`c`](A)",
-        "displayText": "`c`"
-       },
-       {
-        "key": "s37",
-        "link": "A#H#I",
-        "original": "[x](A#H#I)",
-        "displayText": "x"
-       },
-       {
-        "key": "s38",
-        "link": "A",
-        "original": "[x](A \"t\" )",
-        "displayText": "x"
-       },
-       {
-        "key": "s39",
-        "link": "A",
-        "original": "[x](A\t\"t\")",
-        "displayText": "x"
-       },
-       {
-        "key": "s41",
-        "link": "A",
-        "original": "[x](A\nB)",
-        "displayText": "x"
-       },
-       {
-        "key": "s44",
-        "link": "A B",
-        "original": "[x](A%20B \"t\")",
-        "displayText": "x"
-       }
-      ],
-      "links": [],
-      "embeds": [],
-      "resolved": {
-       "A.md": 23,
-       "A B.md": 2
-      },
-      "unresolved": {
-       "A)": 1,
-       "A)b": 1,
-       "A)(B": 1,
-       "A(b)": 1,
-       "A\\)b": 1,
-       "www.x.com": 1,
-       "A.png": 1,
-       "A%zz": 1,
-       "<A>b": 1,
-       "A>": 1,
-       "A]b": 1
-      }
-     },
+     "Shapes.md": null,
      "ShapesBody.md": {
       "frontmatter": null,
       "frontmatterLinks": null,
@@ -1591,7 +1306,7 @@
      "text": "Links\n10\nTarget.md\nH\nTarget.md\nTarget with space.md\nMissing\nOther\nSub/Deep.md\nSub\nLocal\nOther.md)\nH\nOther.md\nMissing2\nUnlinked mentions",
      "rows": [
       {
-       "cls": "tree-item-self is-clickable no-tap-effect",
+       "cls": "tree-item-self is-clickable",
        "text": "Links10"
       },
       {
@@ -1635,7 +1350,7 @@
        "text": "Missing2"
       },
       {
-       "cls": "tree-item-self is-clickable no-tap-effect is-collapsed",
+       "cls": "tree-item-self is-clickable is-collapsed",
        "text": "Unlinked mentions"
       }
      ]
@@ -1647,10 +1362,6 @@
     "ok": true,
     "graph": {
      "nodes": [
-      {
-       "id": "<A>b",
-       "type": "unresolved"
-      },
       {
        "id": "A B.md",
        "type": null
@@ -1668,27 +1379,11 @@
        "type": "unresolved"
       },
       {
-       "id": "A)",
-       "type": "unresolved"
-      },
-      {
-       "id": "A)(B",
-       "type": "unresolved"
-      },
-      {
        "id": "A)b",
        "type": "unresolved"
       },
       {
        "id": "A]b",
-       "type": "unresolved"
-      },
-      {
-       "id": "A\\)b",
-       "type": "unresolved"
-      },
-      {
-       "id": "A%zz",
        "type": "unresolved"
       },
       {
@@ -1832,58 +1527,6 @@
       [
        "Probe.md",
        "Target.md"
-      ],
-      [
-       "Shapes.md",
-       "<A>b"
-      ],
-      [
-       "Shapes.md",
-       "A B.md"
-      ],
-      [
-       "Shapes.md",
-       "A.md"
-      ],
-      [
-       "Shapes.md",
-       "A.png"
-      ],
-      [
-       "Shapes.md",
-       "A(b)"
-      ],
-      [
-       "Shapes.md",
-       "A)"
-      ],
-      [
-       "Shapes.md",
-       "A)(B"
-      ],
-      [
-       "Shapes.md",
-       "A)b"
-      ],
-      [
-       "Shapes.md",
-       "A]b"
-      ],
-      [
-       "Shapes.md",
-       "A\\)b"
-      ],
-      [
-       "Shapes.md",
-       "A%zz"
-      ],
-      [
-       "Shapes.md",
-       "A>"
-      ],
-      [
-       "Shapes.md",
-       "www.x.com"
       ],
       [
        "ShapesBody.md",
@@ -2291,292 +1934,7 @@
       "resolved": {},
       "unresolved": {}
      },
-     "Shapes.md": {
-      "frontmatter": {
-       "s00": "[x](A B)",
-       "s01": "[x](A \"t\")",
-       "s02": "[x](A 't')",
-       "s03": "[x](A (t))",
-       "s04": "[x](A t)",
-       "s05": "[x](A) t)",
-       "s06": "[x](A)b)",
-       "s07": "[x](A)(B)",
-       "s08": "[x](<A B> \"t\")",
-       "s09": "[x](A  \"t\")",
-       "s10": "[x]( A)",
-       "s11": "[x](A )",
-       "s12": "[x]()",
-       "s13": "[x](<>)",
-       "s14": "[x](A(b).md)",
-       "s15": "[x](A\\)b)",
-       "s16": "[a]b](A)",
-       "s17": "[a\\]b](A)",
-       "s18": "[x] (A)",
-       "s19": "[[x]](A)",
-       "s20": "[x](A#h|y)",
-       "s21": "[x](A.md#^blk)",
-       "s22": "[x](./A.md)",
-       "s23": "[x](../A.md)",
-       "s24": "[x](/A.md)",
-       "s25": "[x](file:///A)",
-       "s26": "[x](obsidian://open?file=A)",
-       "s27": "[x](mailto:a@b.c)",
-       "s28": "[x](www.x.com)",
-       "s29": "[x](A.png)",
-       "s30": "[x](A.MD)",
-       "s31": "[x](A%zz)",
-       "s32": "[x](<A>)",
-       "s33": "[x](<A>b)",
-       "s34": "[x](A>)",
-       "s35": "[x](A]b)",
-       "s36": "[`c`](A)",
-       "s37": "[x](A#H#I)",
-       "s38": "[x](A \"t\" )",
-       "s39": "[x](A\t\"t\")",
-       "s40": "[x]\n(A)",
-       "s41": "[x](A\nB)",
-       "s42": "[x](A) ",
-       "s43": " [x](A)",
-       "s44": "[x](A%20B \"t\")"
-      },
-      "frontmatterLinks": [
-       {
-        "key": "s00",
-        "link": "A",
-        "original": "[x](A B)",
-        "displayText": "x"
-       },
-       {
-        "key": "s01",
-        "link": "A",
-        "original": "[x](A \"t\")",
-        "displayText": "x"
-       },
-       {
-        "key": "s02",
-        "link": "A",
-        "original": "[x](A 't')",
-        "displayText": "x"
-       },
-       {
-        "key": "s03",
-        "link": "A",
-        "original": "[x](A (t))",
-        "displayText": "x"
-       },
-       {
-        "key": "s04",
-        "link": "A",
-        "original": "[x](A t)",
-        "displayText": "x"
-       },
-       {
-        "key": "s05",
-        "link": "A)",
-        "original": "[x](A) t)",
-        "displayText": "x"
-       },
-       {
-        "key": "s06",
-        "link": "A)b",
-        "original": "[x](A)b)",
-        "displayText": "x"
-       },
-       {
-        "key": "s07",
-        "link": "A)(B",
-        "original": "[x](A)(B)",
-        "displayText": "x"
-       },
-       {
-        "key": "s08",
-        "link": "A B",
-        "original": "[x](<A B> \"t\")",
-        "displayText": "x"
-       },
-       {
-        "key": "s09",
-        "link": "A",
-        "original": "[x](A  \"t\")",
-        "displayText": "x"
-       },
-       {
-        "key": "s10",
-        "link": "A",
-        "original": "[x]( A)",
-        "displayText": "x"
-       },
-       {
-        "key": "s11",
-        "link": "A",
-        "original": "[x](A )",
-        "displayText": "x"
-       },
-       {
-        "key": "s14",
-        "link": "A(b).md",
-        "original": "[x](A(b).md)",
-        "displayText": "x"
-       },
-       {
-        "key": "s15",
-        "link": "A\\)b",
-        "original": "[x](A\\)b)",
-        "displayText": "x"
-       },
-       {
-        "key": "s16",
-        "link": "A",
-        "original": "[a]b](A)",
-        "displayText": "a]b"
-       },
-       {
-        "key": "s17",
-        "link": "A",
-        "original": "[a\\]b](A)",
-        "displayText": "a\\]b"
-       },
-       {
-        "key": "s19",
-        "link": "A",
-        "original": "[[x]](A)",
-        "displayText": "[x]"
-       },
-       {
-        "key": "s20",
-        "link": "A#h|y",
-        "original": "[x](A#h|y)",
-        "displayText": "x"
-       },
-       {
-        "key": "s21",
-        "link": "A.md#^blk",
-        "original": "[x](A.md#^blk)",
-        "displayText": "x"
-       },
-       {
-        "key": "s22",
-        "link": "./A.md",
-        "original": "[x](./A.md)",
-        "displayText": "x"
-       },
-       {
-        "key": "s23",
-        "link": "../A.md",
-        "original": "[x](../A.md)",
-        "displayText": "x"
-       },
-       {
-        "key": "s24",
-        "link": "/A.md",
-        "original": "[x](/A.md)",
-        "displayText": "x"
-       },
-       {
-        "key": "s28",
-        "link": "www.x.com",
-        "original": "[x](www.x.com)",
-        "displayText": "x"
-       },
-       {
-        "key": "s29",
-        "link": "A.png",
-        "original": "[x](A.png)",
-        "displayText": "x"
-       },
-       {
-        "key": "s30",
-        "link": "A.MD",
-        "original": "[x](A.MD)",
-        "displayText": "x"
-       },
-       {
-        "key": "s31",
-        "link": "A%zz",
-        "original": "[x](A%zz)",
-        "displayText": "x"
-       },
-       {
-        "key": "s32",
-        "link": "A",
-        "original": "[x](<A>)",
-        "displayText": "x"
-       },
-       {
-        "key": "s33",
-        "link": "<A>b",
-        "original": "[x](<A>b)",
-        "displayText": "x"
-       },
-       {
-        "key": "s34",
-        "link": "A>",
-        "original": "[x](A>)",
-        "displayText": "x"
-       },
-       {
-        "key": "s35",
-        "link": "A]b",
-        "original": "[x](A]b)",
-        "displayText": "x"
-       },
-       {
-        "key": "s36",
-        "link": "A",
-        "original": "[`c`](A)",
-        "displayText": "`c`"
-       },
-       {
-        "key": "s37",
-        "link": "A#H#I",
-        "original": "[x](A#H#I)",
-        "displayText": "x"
-       },
-       {
-        "key": "s38",
-        "link": "A",
-        "original": "[x](A \"t\" )",
-        "displayText": "x"
-       },
-       {
-        "key": "s39",
-        "link": "A",
-        "original": "[x](A\t\"t\")",
-        "displayText": "x"
-       },
-       {
-        "key": "s41",
-        "link": "A",
-        "original": "[x](A\nB)",
-        "displayText": "x"
-       },
-       {
-        "key": "s44",
-        "link": "A B",
-        "original": "[x](A%20B \"t\")",
-        "displayText": "x"
-       }
-      ],
-      "links": [],
-      "embeds": [],
-      "resolved": {
-       "A.md": 23,
-       "A B.md": 2
-      },
-      "unresolved": {
-       "A)": 1,
-       "A)b": 1,
-       "A)(B": 1,
-       "A(b)": 1,
-       "A\\)b": 1,
-       "www.x.com": 1,
-       "A.png": 1,
-       "A%zz": 1,
-       "<A>b": 1,
-       "A>": 1,
-       "A]b": 1
-      }
-     },
+     "Shapes.md": null,
      "ShapesBody.md": {
       "frontmatter": null,
       "frontmatterLinks": null,
@@ -3335,292 +2693,7 @@
       "resolved": {},
       "unresolved": {}
      },
-     "Shapes.md": {
-      "frontmatter": {
-       "s00": "[x](A B)",
-       "s01": "[x](A \"t\")",
-       "s02": "[x](A 't')",
-       "s03": "[x](A (t))",
-       "s04": "[x](A t)",
-       "s05": "[x](A) t)",
-       "s06": "[x](A)b)",
-       "s07": "[x](A)(B)",
-       "s08": "[x](<A B> \"t\")",
-       "s09": "[x](A  \"t\")",
-       "s10": "[x]( A)",
-       "s11": "[x](A )",
-       "s12": "[x]()",
-       "s13": "[x](<>)",
-       "s14": "[x](A(b).md)",
-       "s15": "[x](A\\)b)",
-       "s16": "[a]b](A)",
-       "s17": "[a\\]b](A)",
-       "s18": "[x] (A)",
-       "s19": "[[x]](A)",
-       "s20": "[x](A#h|y)",
-       "s21": "[x](A.md#^blk)",
-       "s22": "[x](./A.md)",
-       "s23": "[x](../A.md)",
-       "s24": "[x](/A.md)",
-       "s25": "[x](file:///A)",
-       "s26": "[x](obsidian://open?file=A)",
-       "s27": "[x](mailto:a@b.c)",
-       "s28": "[x](www.x.com)",
-       "s29": "[x](A.png)",
-       "s30": "[x](A.MD)",
-       "s31": "[x](A%zz)",
-       "s32": "[x](<A>)",
-       "s33": "[x](<A>b)",
-       "s34": "[x](A>)",
-       "s35": "[x](A]b)",
-       "s36": "[`c`](A)",
-       "s37": "[x](A#H#I)",
-       "s38": "[x](A \"t\" )",
-       "s39": "[x](A\t\"t\")",
-       "s40": "[x]\n(A)",
-       "s41": "[x](A\nB)",
-       "s42": "[x](A) ",
-       "s43": " [x](A)",
-       "s44": "[x](A%20B \"t\")"
-      },
-      "frontmatterLinks": [
-       {
-        "key": "s00",
-        "link": "A",
-        "original": "[x](A B)",
-        "displayText": "x"
-       },
-       {
-        "key": "s01",
-        "link": "A",
-        "original": "[x](A \"t\")",
-        "displayText": "x"
-       },
-       {
-        "key": "s02",
-        "link": "A",
-        "original": "[x](A 't')",
-        "displayText": "x"
-       },
-       {
-        "key": "s03",
-        "link": "A",
-        "original": "[x](A (t))",
-        "displayText": "x"
-       },
-       {
-        "key": "s04",
-        "link": "A",
-        "original": "[x](A t)",
-        "displayText": "x"
-       },
-       {
-        "key": "s05",
-        "link": "A)",
-        "original": "[x](A) t)",
-        "displayText": "x"
-       },
-       {
-        "key": "s06",
-        "link": "A)b",
-        "original": "[x](A)b)",
-        "displayText": "x"
-       },
-       {
-        "key": "s07",
-        "link": "A)(B",
-        "original": "[x](A)(B)",
-        "displayText": "x"
-       },
-       {
-        "key": "s08",
-        "link": "A B",
-        "original": "[x](<A B> \"t\")",
-        "displayText": "x"
-       },
-       {
-        "key": "s09",
-        "link": "A",
-        "original": "[x](A  \"t\")",
-        "displayText": "x"
-       },
-       {
-        "key": "s10",
-        "link": "A",
-        "original": "[x]( A)",
-        "displayText": "x"
-       },
-       {
-        "key": "s11",
-        "link": "A",
-        "original": "[x](A )",
-        "displayText": "x"
-       },
-       {
-        "key": "s14",
-        "link": "A(b).md",
-        "original": "[x](A(b).md)",
-        "displayText": "x"
-       },
-       {
-        "key": "s15",
-        "link": "A\\)b",
-        "original": "[x](A\\)b)",
-        "displayText": "x"
-       },
-       {
-        "key": "s16",
-        "link": "A",
-        "original": "[a]b](A)",
-        "displayText": "a]b"
-       },
-       {
-        "key": "s17",
-        "link": "A",
-        "original": "[a\\]b](A)",
-        "displayText": "a\\]b"
-       },
-       {
-        "key": "s19",
-        "link": "A",
-        "original": "[[x]](A)",
-        "displayText": "[x]"
-       },
-       {
-        "key": "s20",
-        "link": "A#h|y",
-        "original": "[x](A#h|y)",
-        "displayText": "x"
-       },
-       {
-        "key": "s21",
-        "link": "A.md#^blk",
-        "original": "[x](A.md#^blk)",
-        "displayText": "x"
-       },
-       {
-        "key": "s22",
-        "link": "./A.md",
-        "original": "[x](./A.md)",
-        "displayText": "x"
-       },
-       {
-        "key": "s23",
-        "link": "../A.md",
-        "original": "[x](../A.md)",
-        "displayText": "x"
-       },
-       {
-        "key": "s24",
-        "link": "/A.md",
-        "original": "[x](/A.md)",
-        "displayText": "x"
-       },
-       {
-        "key": "s28",
-        "link": "www.x.com",
-        "original": "[x](www.x.com)",
-        "displayText": "x"
-       },
-       {
-        "key": "s29",
-        "link": "A.png",
-        "original": "[x](A.png)",
-        "displayText": "x"
-       },
-       {
-        "key": "s30",
-        "link": "A.MD",
-        "original": "[x](A.MD)",
-        "displayText": "x"
-       },
-       {
-        "key": "s31",
-        "link": "A%zz",
-        "original": "[x](A%zz)",
-        "displayText": "x"
-       },
-       {
-        "key": "s32",
-        "link": "A",
-        "original": "[x](<A>)",
-        "displayText": "x"
-       },
-       {
-        "key": "s33",
-        "link": "<A>b",
-        "original": "[x](<A>b)",
-        "displayText": "x"
-       },
-       {
-        "key": "s34",
-        "link": "A>",
-        "original": "[x](A>)",
-        "displayText": "x"
-       },
-       {
-        "key": "s35",
-        "link": "A]b",
-        "original": "[x](A]b)",
-        "displayText": "x"
-       },
-       {
-        "key": "s36",
-        "link": "A",
-        "original": "[`c`](A)",
-        "displayText": "`c`"
-       },
-       {
-        "key": "s37",
-        "link": "A#H#I",
-        "original": "[x](A#H#I)",
-        "displayText": "x"
-       },
-       {
-        "key": "s38",
-        "link": "A",
-        "original": "[x](A \"t\" )",
-        "displayText": "x"
-       },
-       {
-        "key": "s39",
-        "link": "A",
-        "original": "[x](A\t\"t\")",
-        "displayText": "x"
-       },
-       {
-        "key": "s41",
-        "link": "A",
-        "original": "[x](A\nB)",
-        "displayText": "x"
-       },
-       {
-        "key": "s44",
-        "link": "A B",
-        "original": "[x](A%20B \"t\")",
-        "displayText": "x"
-       }
-      ],
-      "links": [],
-      "embeds": [],
-      "resolved": {
-       "A.md": 23,
-       "A B.md": 2
-      },
-      "unresolved": {
-       "A)": 1,
-       "A)b": 1,
-       "A)(B": 1,
-       "A(b)": 1,
-       "A\\)b": 1,
-       "www.x.com": 1,
-       "A.png": 1,
-       "A%zz": 1,
-       "<A>b": 1,
-       "A>": 1,
-       "A]b": 1
-      }
-     },
+     "Shapes.md": null,
      "ShapesBody.md": {
       "frontmatter": null,
       "frontmatterLinks": null,
@@ -4371,292 +3444,7 @@
       "resolved": {},
       "unresolved": {}
      },
-     "Shapes.md": {
-      "frontmatter": {
-       "s00": "[x](A B)",
-       "s01": "[x](A \"t\")",
-       "s02": "[x](A 't')",
-       "s03": "[x](A (t))",
-       "s04": "[x](A t)",
-       "s05": "[x](A) t)",
-       "s06": "[x](A)b)",
-       "s07": "[x](A)(B)",
-       "s08": "[x](<A B> \"t\")",
-       "s09": "[x](A  \"t\")",
-       "s10": "[x]( A)",
-       "s11": "[x](A )",
-       "s12": "[x]()",
-       "s13": "[x](<>)",
-       "s14": "[x](A(b).md)",
-       "s15": "[x](A\\)b)",
-       "s16": "[a]b](A)",
-       "s17": "[a\\]b](A)",
-       "s18": "[x] (A)",
-       "s19": "[[x]](A)",
-       "s20": "[x](A#h|y)",
-       "s21": "[x](A.md#^blk)",
-       "s22": "[x](./A.md)",
-       "s23": "[x](../A.md)",
-       "s24": "[x](/A.md)",
-       "s25": "[x](file:///A)",
-       "s26": "[x](obsidian://open?file=A)",
-       "s27": "[x](mailto:a@b.c)",
-       "s28": "[x](www.x.com)",
-       "s29": "[x](A.png)",
-       "s30": "[x](A.MD)",
-       "s31": "[x](A%zz)",
-       "s32": "[x](<A>)",
-       "s33": "[x](<A>b)",
-       "s34": "[x](A>)",
-       "s35": "[x](A]b)",
-       "s36": "[`c`](A)",
-       "s37": "[x](A#H#I)",
-       "s38": "[x](A \"t\" )",
-       "s39": "[x](A\t\"t\")",
-       "s40": "[x]\n(A)",
-       "s41": "[x](A\nB)",
-       "s42": "[x](A) ",
-       "s43": " [x](A)",
-       "s44": "[x](A%20B \"t\")"
-      },
-      "frontmatterLinks": [
-       {
-        "key": "s00",
-        "link": "A",
-        "original": "[x](A B)",
-        "displayText": "x"
-       },
-       {
-        "key": "s01",
-        "link": "A",
-        "original": "[x](A \"t\")",
-        "displayText": "x"
-       },
-       {
-        "key": "s02",
-        "link": "A",
-        "original": "[x](A 't')",
-        "displayText": "x"
-       },
-       {
-        "key": "s03",
-        "link": "A",
-        "original": "[x](A (t))",
-        "displayText": "x"
-       },
-       {
-        "key": "s04",
-        "link": "A",
-        "original": "[x](A t)",
-        "displayText": "x"
-       },
-       {
-        "key": "s05",
-        "link": "A)",
-        "original": "[x](A) t)",
-        "displayText": "x"
-       },
-       {
-        "key": "s06",
-        "link": "A)b",
-        "original": "[x](A)b)",
-        "displayText": "x"
-       },
-       {
-        "key": "s07",
-        "link": "A)(B",
-        "original": "[x](A)(B)",
-        "displayText": "x"
-       },
-       {
-        "key": "s08",
-        "link": "A B",
-        "original": "[x](<A B> \"t\")",
-        "displayText": "x"
-       },
-       {
-        "key": "s09",
-        "link": "A",
-        "original": "[x](A  \"t\")",
-        "displayText": "x"
-       },
-       {
-        "key": "s10",
-        "link": "A",
-        "original": "[x]( A)",
-        "displayText": "x"
-       },
-       {
-        "key": "s11",
-        "link": "A",
-        "original": "[x](A )",
-        "displayText": "x"
-       },
-       {
-        "key": "s14",
-        "link": "A(b).md",
-        "original": "[x](A(b).md)",
-        "displayText": "x"
-       },
-       {
-        "key": "s15",
-        "link": "A\\)b",
-        "original": "[x](A\\)b)",
-        "displayText": "x"
-       },
-       {
-        "key": "s16",
-        "link": "A",
-        "original": "[a]b](A)",
-        "displayText": "a]b"
-       },
-       {
-        "key": "s17",
-        "link": "A",
-        "original": "[a\\]b](A)",
-        "displayText": "a\\]b"
-       },
-       {
-        "key": "s19",
-        "link": "A",
-        "original": "[[x]](A)",
-        "displayText": "[x]"
-       },
-       {
-        "key": "s20",
-        "link": "A#h|y",
-        "original": "[x](A#h|y)",
-        "displayText": "x"
-       },
-       {
-        "key": "s21",
-        "link": "A.md#^blk",
-        "original": "[x](A.md#^blk)",
-        "displayText": "x"
-       },
-       {
-        "key": "s22",
-        "link": "./A.md",
-        "original": "[x](./A.md)",
-        "displayText": "x"
-       },
-       {
-        "key": "s23",
-        "link": "../A.md",
-        "original": "[x](../A.md)",
-        "displayText": "x"
-       },
-       {
-        "key": "s24",
-        "link": "/A.md",
-        "original": "[x](/A.md)",
-        "displayText": "x"
-       },
-       {
-        "key": "s28",
-        "link": "www.x.com",
-        "original": "[x](www.x.com)",
-        "displayText": "x"
-       },
-       {
-        "key": "s29",
-        "link": "A.png",
-        "original": "[x](A.png)",
-        "displayText": "x"
-       },
-       {
-        "key": "s30",
-        "link": "A.MD",
-        "original": "[x](A.MD)",
-        "displayText": "x"
-       },
-       {
-        "key": "s31",
-        "link": "A%zz",
-        "original": "[x](A%zz)",
-        "displayText": "x"
-       },
-       {
-        "key": "s32",
-        "link": "A",
-        "original": "[x](<A>)",
-        "displayText": "x"
-       },
-       {
-        "key": "s33",
-        "link": "<A>b",
-        "original": "[x](<A>b)",
-        "displayText": "x"
-       },
-       {
-        "key": "s34",
-        "link": "A>",
-        "original": "[x](A>)",
-        "displayText": "x"
-       },
-       {
-        "key": "s35",
-        "link": "A]b",
-        "original": "[x](A]b)",
-        "displayText": "x"
-       },
-       {
-        "key": "s36",
-        "link": "A",
-        "original": "[`c`](A)",
-        "displayText": "`c`"
-       },
-       {
-        "key": "s37",
-        "link": "A#H#I",
-        "original": "[x](A#H#I)",
-        "displayText": "x"
-       },
-       {
-        "key": "s38",
-        "link": "A",
-        "original": "[x](A \"t\" )",
-        "displayText": "x"
-       },
-       {
-        "key": "s39",
-        "link": "A",
-        "original": "[x](A\t\"t\")",
-        "displayText": "x"
-       },
-       {
-        "key": "s41",
-        "link": "A",
-        "original": "[x](A\nB)",
-        "displayText": "x"
-       },
-       {
-        "key": "s44",
-        "link": "A B",
-        "original": "[x](A%20B \"t\")",
-        "displayText": "x"
-       }
-      ],
-      "links": [],
-      "embeds": [],
-      "resolved": {
-       "A.md": 23,
-       "A B.md": 2
-      },
-      "unresolved": {
-       "A)": 1,
-       "A)b": 1,
-       "A)(B": 1,
-       "A(b)": 1,
-       "A\\)b": 1,
-       "www.x.com": 1,
-       "A.png": 1,
-       "A%zz": 1,
-       "<A>b": 1,
-       "A>": 1,
-       "A]b": 1
-      }
-     },
+     "Shapes.md": null,
      "ShapesBody.md": {
       "frontmatter": null,
       "frontmatterLinks": null,
@@ -5142,6 +3930,974 @@
      "U5.md": "---\nup: x [x](Target.md)\n---\n",
      "Sub/Deep.md": "# Deep\n",
      "Sub/Other moved.md": "# Other\n\n## H\n"
+    }
+   },
+   "s11-shapes-each": {
+    "ok": true,
+    "extra": {
+     "Each/whole.md": {
+      "cached": false,
+      "cache": null,
+      "resolved": null,
+      "unresolved": null
+     },
+     "Each/list.md": {
+      "cached": false,
+      "cache": null,
+      "resolved": null,
+      "unresolved": null
+     },
+     "Each/around.md": {
+      "cached": true,
+      "cache": {
+       "frontmatter": {
+        "v": "see [x]() here"
+       },
+       "frontmatterLinks": [],
+       "links": [
+        "[[A]]"
+       ],
+       "headings": [],
+       "tags": []
+      },
+      "resolved": {
+       "A.md": 1
+      },
+      "unresolved": {}
+     },
+     "Each/emptytext.md": {
+      "cached": false,
+      "cache": null,
+      "resolved": null,
+      "unresolved": null
+     },
+     "Each/angletitle.md": {
+      "cached": true,
+      "cache": {
+       "frontmatter": {
+        "v": "[x](<> \"t\")"
+       },
+       "frontmatterLinks": [
+        {
+         "key": "v",
+         "link": "",
+         "original": "[x](<> \"t\")",
+         "displayText": "x"
+        }
+       ],
+       "links": [
+        "[[A]]"
+       ],
+       "headings": [],
+       "tags": []
+      },
+      "resolved": {
+       "Each/angletitle.md": 1,
+       "A.md": 1
+      },
+      "unresolved": {}
+     },
+     "Each/s12.md": {
+      "cached": false,
+      "cache": null,
+      "resolved": null,
+      "unresolved": null
+     },
+     "Each/s13.md": {
+      "cached": true,
+      "cache": {
+       "frontmatter": {
+        "v": "[x](<>)"
+       },
+       "frontmatterLinks": [
+        {
+         "key": "v",
+         "link": "",
+         "original": "[x](<>)",
+         "displayText": "x"
+        }
+       ],
+       "links": [],
+       "headings": [],
+       "tags": []
+      },
+      "resolved": {
+       "Each/s13.md": 1
+      },
+      "unresolved": {}
+     },
+     "backlinksOfA": [
+      "Each/angletitle.md",
+      "Each/around.md"
+     ],
+     "backlinksOfS13": [
+      "Each/s13.md"
+     ]
+    },
+    "each": {
+     "s00": {
+      "text": "[x](A B)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A B)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A",
+        "original": "[x](A B)",
+        "displayText": "x"
+       }
+      ],
+      "body": []
+     },
+     "s01": {
+      "text": "[x](A \"t\")",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A \"t\")"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A",
+        "original": "[x](A \"t\")",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "A",
+        "original": "[x](A \"t\")",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s02": {
+      "text": "[x](A 't')",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A 't')"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A",
+        "original": "[x](A 't')",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "A",
+        "original": "[x](A 't')",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s03": {
+      "text": "[x](A (t))",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A (t))"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A",
+        "original": "[x](A (t))",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "A",
+        "original": "[x](A (t))",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s04": {
+      "text": "[x](A t)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A t)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A",
+        "original": "[x](A t)",
+        "displayText": "x"
+       }
+      ],
+      "body": []
+     },
+     "s05": {
+      "text": "[x](A) t)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A) t)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A)",
+        "original": "[x](A) t)",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "A",
+        "original": "[x](A)",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s06": {
+      "text": "[x](A)b)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A)b)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A)b",
+        "original": "[x](A)b)",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "A",
+        "original": "[x](A)",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s07": {
+      "text": "[x](A)(B)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A)(B)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A)(B",
+        "original": "[x](A)(B)",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "A",
+        "original": "[x](A)",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s08": {
+      "text": "[x](<A B> \"t\")",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](<A B> \"t\")"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A B",
+        "original": "[x](<A B> \"t\")",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "A B",
+        "original": "[x](<A B> \"t\")",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s09": {
+      "text": "[x](A  \"t\")",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A  \"t\")"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A",
+        "original": "[x](A  \"t\")",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "A",
+        "original": "[x](A  \"t\")",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s10": {
+      "text": "[x]( A)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x]( A)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A",
+        "original": "[x]( A)",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "A",
+        "original": "[x]( A)",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s11": {
+      "text": "[x](A )",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A )"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A",
+        "original": "[x](A )",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "A",
+        "original": "[x](A )",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s12": {
+      "text": "[x]()",
+      "cached": false,
+      "frontmatter": null,
+      "frontmatterLinks": null,
+      "body": []
+     },
+     "s13": {
+      "text": "[x](<>)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](<>)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "",
+        "original": "[x](<>)",
+        "displayText": "x"
+       }
+      ],
+      "body": []
+     },
+     "s14": {
+      "text": "[x](A(b).md)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A(b).md)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A(b).md",
+        "original": "[x](A(b).md)",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "A(b).md",
+        "original": "[x](A(b).md)",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s15": {
+      "text": "[x](A\\)b)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A\\)b)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A\\)b",
+        "original": "[x](A\\)b)",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "A)b",
+        "original": "[x](A\\)b)",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s16": {
+      "text": "[a]b](A)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[a]b](A)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A",
+        "original": "[a]b](A)",
+        "displayText": "a]b"
+       }
+      ],
+      "body": []
+     },
+     "s17": {
+      "text": "[a\\]b](A)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[a\\]b](A)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A",
+        "original": "[a\\]b](A)",
+        "displayText": "a\\]b"
+       }
+      ],
+      "body": [
+       {
+        "link": "A",
+        "original": "[a\\]b](A)",
+        "displayText": "a]b"
+       }
+      ]
+     },
+     "s18": {
+      "text": "[x] (A)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x] (A)"
+      },
+      "frontmatterLinks": [],
+      "body": []
+     },
+     "s19": {
+      "text": "[[x]](A)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[[x]](A)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A",
+        "original": "[[x]](A)",
+        "displayText": "[x]"
+       }
+      ],
+      "body": [
+       {
+        "link": "x",
+        "original": "[[x]]",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s20": {
+      "text": "[x](A#h|y)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A#h|y)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A#h|y",
+        "original": "[x](A#h|y)",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "A#h|y",
+        "original": "[x](A#h|y)",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s21": {
+      "text": "[x](A.md#^blk)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A.md#^blk)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A.md#^blk",
+        "original": "[x](A.md#^blk)",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "A.md#^blk",
+        "original": "[x](A.md#^blk)",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s22": {
+      "text": "[x](./A.md)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](./A.md)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "./A.md",
+        "original": "[x](./A.md)",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "./A.md",
+        "original": "[x](./A.md)",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s23": {
+      "text": "[x](../A.md)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](../A.md)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "../A.md",
+        "original": "[x](../A.md)",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "../A.md",
+        "original": "[x](../A.md)",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s24": {
+      "text": "[x](/A.md)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](/A.md)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "/A.md",
+        "original": "[x](/A.md)",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "/A.md",
+        "original": "[x](/A.md)",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s25": {
+      "text": "[x](file:///A)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](file:///A)"
+      },
+      "frontmatterLinks": [],
+      "body": []
+     },
+     "s26": {
+      "text": "[x](obsidian://open?file=A)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](obsidian://open?file=A)"
+      },
+      "frontmatterLinks": [],
+      "body": []
+     },
+     "s27": {
+      "text": "[x](mailto:a@b.c)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](mailto:a@b.c)"
+      },
+      "frontmatterLinks": [],
+      "body": []
+     },
+     "s28": {
+      "text": "[x](www.x.com)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](www.x.com)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "www.x.com",
+        "original": "[x](www.x.com)",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "www.x.com",
+        "original": "[x](www.x.com)",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s29": {
+      "text": "[x](A.png)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A.png)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A.png",
+        "original": "[x](A.png)",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "A.png",
+        "original": "[x](A.png)",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s30": {
+      "text": "[x](A.MD)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A.MD)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A.MD",
+        "original": "[x](A.MD)",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "A.MD",
+        "original": "[x](A.MD)",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s31": {
+      "text": "[x](A%zz)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A%zz)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A%zz",
+        "original": "[x](A%zz)",
+        "displayText": "x"
+       }
+      ],
+      "body": []
+     },
+     "s32": {
+      "text": "[x](<A>)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](<A>)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A",
+        "original": "[x](<A>)",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "A",
+        "original": "[x](<A>)",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s33": {
+      "text": "[x](<A>b)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](<A>b)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "<A>b",
+        "original": "[x](<A>b)",
+        "displayText": "x"
+       }
+      ],
+      "body": []
+     },
+     "s34": {
+      "text": "[x](A>)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A>)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A>",
+        "original": "[x](A>)",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "A>",
+        "original": "[x](A>)",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s35": {
+      "text": "[x](A]b)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A]b)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A]b",
+        "original": "[x](A]b)",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "A]b",
+        "original": "[x](A]b)",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s36": {
+      "text": "[`c`](A)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[`c`](A)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A",
+        "original": "[`c`](A)",
+        "displayText": "`c`"
+       }
+      ],
+      "body": [
+       {
+        "link": "A",
+        "original": "[`c`](A)",
+        "displayText": "c"
+       }
+      ]
+     },
+     "s37": {
+      "text": "[x](A#H#I)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A#H#I)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A#H#I",
+        "original": "[x](A#H#I)",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "A#H#I",
+        "original": "[x](A#H#I)",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s38": {
+      "text": "[x](A \"t\" )",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A \"t\" )"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A",
+        "original": "[x](A \"t\" )",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "A",
+        "original": "[x](A \"t\" )",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s39": {
+      "text": "[x](A\t\"t\")",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A\t\"t\")"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A",
+        "original": "[x](A\t\"t\")",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "A",
+        "original": "[x](A\t\"t\")",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s40": {
+      "text": "[x]\n(A)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x]\n(A)"
+      },
+      "frontmatterLinks": [],
+      "body": []
+     },
+     "s41": {
+      "text": "[x](A\nB)",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A\nB)"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A",
+        "original": "[x](A\nB)",
+        "displayText": "x"
+       }
+      ],
+      "body": []
+     },
+     "s42": {
+      "text": "[x](A) ",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A) "
+      },
+      "frontmatterLinks": [],
+      "body": [
+       {
+        "link": "A",
+        "original": "[x](A)",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s43": {
+      "text": " [x](A)",
+      "cached": true,
+      "frontmatter": {
+       "v": " [x](A)"
+      },
+      "frontmatterLinks": [],
+      "body": [
+       {
+        "link": "A",
+        "original": "[x](A)",
+        "displayText": "x"
+       }
+      ]
+     },
+     "s44": {
+      "text": "[x](A%20B \"t\")",
+      "cached": true,
+      "frontmatter": {
+       "v": "[x](A%20B \"t\")"
+      },
+      "frontmatterLinks": [
+       {
+        "key": "v",
+        "link": "A B",
+        "original": "[x](A%20B \"t\")",
+        "displayText": "x"
+       }
+      ],
+      "body": [
+       {
+        "link": "A B",
+        "original": "[x](A%20B \"t\")",
+        "displayText": "x"
+       }
+      ]
+     }
+    },
+    "shapesNote": false
+   },
+   "s10-context-end": {
+    "ok": true,
+    "versions": {
+     "title": "Renamed - vault - Obsidian 1.15.1",
+     "apiVersion": "undefined",
+     "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36"
     }
    }
   }

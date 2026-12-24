@@ -10716,8 +10716,12 @@ is not a link in Scoria's index at all, so the bogus entry has no counterpart.
 ## Observed Markdown links in properties, Obsidian 1.15.1 (installer build 1.13.7)
 
 `tools/obsidian-probe/frontmatter-markdown-links.mjs`, 2026-12-24, in a private headless sway
-with a data directory of its own (results in
-`tools/obsidian-probe/results/2026-12-24-frontmatter-markdown-links.json`); `alwaysUpdateLinks`
+with a data directory of its own and `updateDisabled` in it, the window title reading 1.15.1 at
+the run's first step and its last (results in
+`tools/obsidian-probe/results/2026-12-24-frontmatter-markdown-links.json`). A first run the same
+day was on 1.16.2 without knowing it (a fresh data folder on Linux updates itself on first
+launch); it is kept as `…-frontmatter-markdown-links-1.16.2.json`, and what differs is at the
+end of this section. `alwaysUpdateLinks`
 on, `newLinkFormat` shortest, `useMarkdownLinks` off. The vault: `Target.md` (headings `H`,
 `Old`), `Target with space.md`, `Other.md` (heading `H`), `Sub/Deep.md`, and the linking notes
 below. Read for each note: `metadataCache.getCache(f).frontmatterLinks`, `links`,
@@ -10763,13 +10767,24 @@ off, `%20` decoded, `.md` and the subpath kept. Unquoted: `up: [x](Target.md)` a
 `up: see [x](Target.md) here` and `up: x [x](Target.md)` are strings and not links; a folded
 `up: >-\n  [x](Target.md)` is one. The `two` and `mdWithWiki` rows show the value is taken
 apart by a looser pattern than an inline link: a `[`, the text up to the first `](`, the
-destination to the last `)`. 45 narrower values (`Shapes.md`) bore it out: `[x](A B)`,
+destination to the last `)`. 45 narrower values bore it out, each in a note of its own
+(`Each/s00.md`…; written together in `Shapes.md`, one of them leaves that note with no cache at
+all, see below): `[x](A B)`,
 `[x](A t)`, `[x](A) t)` (`A)`), `[x](A)b)` (`A)b`), `[x](A)(B)` (`A)(B`), `[a]b](A)` (text
 `a]b`), `[[x]](A)` (text `[x]`), `[x](<A>b)` (`<A>b`), `[x](A\nB)` (`A`) are all links, and
-`[x](A\)b)` keeps its backslash (`A\)b`, where the body's link is `A)b`); `[x]()`, `[x](<>)`,
-`[x] (A)`, `[x]\n(A)`, a leading or trailing space, and `file:`, `obsidian:` and `mailto:`
-destinations are not; `www.x.com`, `A.png`, `./A.md`, `../A.md`, `/A.md`, `A#h|y`,
-`A.md#^blk` and `A%zz` (kept undecoded) are.
+`[x](A\)b)` keeps its backslash (`A\)b`, where the body's link is `A)b`); `[x] (A)`,
+`[x]\n(A)`, a leading or trailing space, and `file:`, `obsidian:` and `mailto:` destinations
+are not; `www.x.com`, `A.png`, `./A.md`, `../A.md`, `/A.md`, `A#h|y`, `A.md#^blk` and `A%zz`
+(kept undecoded) are. `[x](<>)` and `[x](<> "t")` are links with the link `""` (the body has
+none), which resolves to the note itself: `resolvedLinks` counts the note once, and it is its
+own backlink.
+
+**An empty destination drops the note.** A value that is `[x]()` or `[]()` as a whole, alone or
+as a list item, leaves the note with no cache at all: `getCache` is `null`, so its body links,
+headings, tags and other properties are gone too, it has no `resolvedLinks` entry, it is no
+backlink of what its body links to, and the graph draws no edge from it (`Each/whole.md`, with
+`[[A]]`, `[y](A.md)`, a heading and two tags beside it). Inside longer text
+(`see [x]() here`) the value is plain text and the note is indexed.
 
 **What follows from the list.** Everything that reads links reads these. `resolvedLinks`
 counts them (`Probe.md`: `Target.md` 9, `Target with space.md` 2, `Other.md` 7,
@@ -10797,8 +10812,8 @@ value `[[Other]] [x](Other%20moved.md)`. `mdAround`, `mdPadded`, `mdEmbed`, `mdT
 `wlAround` stayed.
 
 **What Scoria does.** A property's string value is a link when the one Markdown parser reads it,
-start to end, as one wikilink that is not an embed or one inline Markdown link with a non-empty
-destination into the vault (`scoria-cache::value_link`). The entry has Obsidian's `key`, `link`
+start to end, as one wikilink that is not an embed or one inline Markdown link with a
+destination into the vault, an empty one only when written `<>` (`scoria-cache::value_link`). The entry has Obsidian's `key`, `link`
 and `original`; a Markdown link's display text is its text as written. Resolution, backlinks,
 outgoing links, the graph and the unresolved counts all derive from that list, so they now show
 these links. A file rename and a heading rename rewrite them in place, only the link's bytes:
@@ -10814,6 +10829,16 @@ difference already made for wikilinks. Where Scoria differs:
   body as in properties; not changed here.
 - The Backlinks pane's row for a property link is the property's name alone, as it already was
   for a wikilink, where Obsidian writes `key: value`; not changed here.
+- A `[x]()` value is no link, and the rest of the note is indexed as ever: losing the whole
+  note's metadata, and with it every rewrite a rename owes its links, is not copied (1.16.2
+  indexes the note too).
+
+**On 1.16.2.** The first run, on 1.16.2, saw everything above the same (every `Probe.md`,
+`Small*`, `U*` and `ShapesBody.md` entry, the counts, the Backlinks and Outgoing links panes'
+text, the graph's edges between those notes, the heading rename's and the three file renames'
+bytes) but for two values, seen with the 45 together in `Shapes.md` (that run had no
+one-note-each step): `[x]()` is no link and the note is indexed, and `[x](<>)` is no link
+either. The Outgoing links pane's rows also gain a `no-tap-effect` class.
 
 ## Observed Add alias, Obsidian 1.15.0 (installer build 1.13.7)
 

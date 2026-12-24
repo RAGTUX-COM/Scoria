@@ -253,7 +253,8 @@ fn hex(c: Option<&u8>) -> Option<u8> {
 /// link's target as the cache holds it and its display text: a wikilink's
 /// alias, a Markdown link's text as written (`**b** c`, not `b c`). Text
 /// around the link, padding inside the quotes, two links, an embed, an image,
-/// an empty destination and a URL make the value no link.
+/// an empty destination (`()`, where `(<>)` is the link `""`) and a URL make
+/// the value no link.
 pub(crate) fn value_link(s: &str) -> Option<(String, Option<String>)> {
     let doc = scoria_markdown::parse(s);
     let [block] = doc.blocks.as_slice() else {
@@ -280,10 +281,15 @@ pub(crate) fn value_link(s: &str) -> Option<(String, Option<String>)> {
             kind: scoria_markdown::LinkKind::Inline,
             children,
             ..
-        } if !destination.is_empty() && is_vault_destination(destination) => {
+        } if is_vault_destination(destination) => {
             // The text runs from the `[` to the `](` after its last inline.
             let from = children.last().map_or(1, |c| c.span.end);
             let end = s.get(from..)?.find("](")? + from;
+            // An empty destination is a link only written `<>`: 1.15.1 lists
+            // `[x](<>)` with the link `""`, the note itself, and `[x]()` not.
+            if destination.is_empty() && !s[end + 2..].trim_start().starts_with("<>") {
+                return None;
+            }
             Some((percent_decode(destination), Some(s[1..end].to_string())))
         }
         _ => None,
@@ -779,8 +785,10 @@ No body links.
         assert_eq!(m.frontmatter_links[0].position.start.line, 2);
     }
 
-    /// Obsidian's `frontmatterLinks` entry (link, display text) for each
-    /// value, and Scoria's where it differs. Obsidian takes the value apart
+    /// Obsidian 1.15.1's `frontmatterLinks` entry (link, display text) for
+    /// each value, each in a note of its own (the probe's `s11-shapes-each`:
+    /// together in one note, `[x]()` leaves that note with no cache), and
+    /// Scoria's where it differs. Obsidian takes the value apart
     /// with a looser pattern than an inline link, where Scoria asks the one
     /// parser: a destination with an unquoted second word, an unbalanced `)`,
     /// a text with a stray `]`, a line break inside and `<A>b` are no link
@@ -806,8 +814,10 @@ No body links.
             ("[x](A  \"t\")", Some(("A", "x")), SAME),
             ("[x]( A)", Some(("A", "x")), SAME),
             ("[x](A )", Some(("A", "x")), SAME),
+            // 1.15.1 keeps no cache at all for a note with this value (1.16.2
+            // lists no link and indexes the rest): Scoria does what 1.16.2 does.
             ("[x]()", None, SAME),
-            ("[x](<>)", None, SAME),
+            ("[x](<>)", Some(("", "x")), SAME),
             ("[x](A(b).md)", Some(("A(b).md", "x")), SAME),
             ("[x](A\\)b)", Some(("A\\)b", "x")), Some(("A)b", "x"))),
             ("[a]b](A)", Some(("A", "a]b")), None),
@@ -839,6 +849,9 @@ No body links.
             ("[x](A) ", None, SAME),
             (" [x](A)", None, SAME),
             ("[x](A%20B \"t\")", Some(("A B", "x")), SAME),
+            // From the one-note-each step: an empty text, and `<>` with a title.
+            ("[]()", None, SAME),
+            ("[x](<> \"t\")", Some(("", "x")), SAME),
         ];
         for (value, obsidian, scoria) in rows {
             let want = if *scoria == SAME { *obsidian } else { *scoria };

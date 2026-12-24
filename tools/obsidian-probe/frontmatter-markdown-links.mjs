@@ -289,5 +289,59 @@ await step('s06-rename-Target', (r) => fileRename(r, 'Target.md', 'Renamed.md'))
 await step('s07-rename-spaced', (r) => fileRename(r, 'Target with space.md', 'Spaced again.md'));
 await step('s08-move-Other', (r) => fileRename(r, 'Other.md', 'Sub/Other moved.md'));
 await step('s09-final-bytes', async (r) => { r.bytes = allBytes(); });
+// On 1.15.1 Shapes.md has no cache at all (`getCache` null) where 1.16.2
+// indexes it: each shape alone in a note of its own, after everything above,
+// says which one does that. The same text in the body, as a control.
+await step('s11-shapes-each', async (r) => {
+  await ev(`
+    if (!app.vault.getAbstractFileByPath('Each')) await app.vault.createFolder('Each');
+    const S = ${JSON.stringify(SHAPES)};
+    for (let i = 0; i < S.length; i++) {
+      const n = String(i).padStart(2, '0');
+      await app.vault.create('Each/s' + n + '.md', '---\\nv: ' + JSON.stringify(S[i]) + '\\n---\\n');
+      await app.vault.create('Each/b' + n + '.md', S[i] + '\\n');
+    }
+    // \`[x]()\` beside a body, headings, a tag and other properties; in a list,
+    // inside longer text, with an empty text; and \`[x](<>)\` with a title.
+    const X = {
+      'Each/whole.md': '---\\nv: "[x]()"\\nother: "[[A]]"\\ntags: [t1]\\n---\\n# H\\n\\nBody [[A]] [y](A.md) #t2\\n',
+      'Each/list.md': '---\\nv:\\n  - "[x]()"\\n---\\nBody [[A]]\\n',
+      'Each/around.md': '---\\nv: "see [x]() here"\\n---\\nBody [[A]]\\n',
+      'Each/emptytext.md': '---\\nv: "[]()"\\n---\\nBody [[A]]\\n',
+      'Each/angletitle.md': '---\\nv: \\'[x](<> "t")\\'\\n---\\nBody [[A]]\\n',
+    };
+    for (const [f, t] of Object.entries(X)) await app.vault.create(f, t);
+    return true;`);
+  await sleep(4000);
+  r.extra = await ev(`
+    const o = {};
+    for (const f of ['Each/whole.md', 'Each/list.md', 'Each/around.md', 'Each/emptytext.md', 'Each/angletitle.md', 'Each/s12.md', 'Each/s13.md']) {
+      const m = app.metadataCache.getCache(f);
+      o[f] = { cached: !!m, cache: m ? { frontmatter: m.frontmatter || null, frontmatterLinks: m.frontmatterLinks || null,
+          links: (m.links || []).map(l => l.original), headings: (m.headings || []).map(h => h.heading), tags: (m.tags || []).map(t => t.tag) } : null,
+        resolved: app.metadataCache.resolvedLinks[f] || null, unresolved: app.metadataCache.unresolvedLinks[f] || null };
+    }
+    const bl = (p) => Array.from(app.metadataCache.getBacklinksForFile(app.vault.getAbstractFileByPath(p)).keys());
+    o.backlinksOfA = bl('A.md').filter(k => k.startsWith('Each/') && !/^Each\\/[sb]\\d/.test(k)).sort();
+    o.backlinksOfS13 = bl('Each/s13.md');
+    return o;`);
+  r.each = await ev(`
+    const S = ${JSON.stringify(SHAPES)}; const o = {};
+    for (let i = 0; i < S.length; i++) {
+      const n = String(i).padStart(2, '0');
+      const m = app.metadataCache.getCache('Each/s' + n + '.md');
+      const b = app.metadataCache.getCache('Each/b' + n + '.md');
+      o['s' + n] = { text: S[i], cached: !!m, frontmatter: m ? m.frontmatter || null : null,
+        frontmatterLinks: m ? m.frontmatterLinks || null : null,
+        body: b ? (b.links || []).map(l => ({ link: l.link, original: l.original, displayText: l.displayText })) : null };
+    }
+    return o;`);
+  r.shapesNote = await ev(`return !!app.metadataCache.getCache('Shapes.md');`);
+});
+// The version again at the end: a fresh data folder without `updateDisabled`
+// moved itself to 1.16.2 during the first run, so both ends are recorded.
+await step('s10-context-end', async (r) => {
+  r.versions = await ev(`return { title: document.title, apiVersion: String(app.apiVersion), ua: navigator.userAgent };`);
+});
 c.close && c.close();
 process.exit(0);

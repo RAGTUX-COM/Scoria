@@ -5633,6 +5633,7 @@ name = "scoria"
 version = "0.8.2"
 dependencies = [
  "ab_glyph",
+ "accesskit",
  "anyhow",
  "async-channel",
  "chrono",

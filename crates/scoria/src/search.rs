@@ -15,6 +15,7 @@
 //! the workspace reads and writes them through [`SearchPane::restore`] and
 //! [`SearchPane::leaf_state`].
 
+use crate::a11y::Accessible;
 use crate::assets::icon;
 use crate::canvas::menu::tooltip;
 use crate::explorer::SortOrder;
@@ -252,6 +253,7 @@ impl SearchPane {
             // Obsidian's `search-input-container`: the text starts 30 px
             // in, behind the magnifier.
             input.set_pad_left(px(30.));
+            input.set_search();
             input
         });
         let subscriptions = vec![cx.subscribe(&input, |this, _, event: &InputEvent, cx| {
@@ -788,6 +790,13 @@ impl SearchPane {
         let count = file.flair();
         div()
             .id(("search-file", row_ix))
+            // A file's row: a tree item one level up from its matches,
+            // open or folded, the match count its description. The
+            // keyboard's row is not claimed: the keyboard stays in the
+            // field here, which is not above the rows.
+            .a11y_tree_item(1, Some(!collapsed), false)
+            .a11y_tree_row(file.name.clone(), (ix + 1, self.results.len()), false)
+            .when(!count.is_empty(), |d| d.aria_description(count.clone()))
             .relative()
             .w_full()
             .h(px(FILE_ROW_HEIGHT))
@@ -943,6 +952,8 @@ impl SearchPane {
         let light = !theme.dark;
         div()
             .id(("search-match", row_ix))
+            .a11y_tree_item(2, None, false)
+            .a11y_tree_row(shown.snippet.clone(), (m + 1, file.matches.len()), false)
             .group("search-match")
             .relative()
             .w_full()
@@ -1431,6 +1442,8 @@ impl Render for SearchPane {
                 // `.search-result-container`: 12 px of padding; the list
                 // is virtualised since a match wraps to its own height.
                 div()
+                    .id("search-results")
+                    .a11y_tree()
                     .flex_1()
                     .min_h(px(0.))
                     .w_full()

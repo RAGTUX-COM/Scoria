@@ -21,7 +21,14 @@
 //! describes; focus order and what Enter and Space do stay the element's own
 //! business, and are held to what Obsidian does on the same element.
 
-use gpui::{Orientation, Role, SharedString, StatefulInteractiveElement, Toggled};
+use accesskit::{ActionData, Node, NodeId, TextPosition, TextSelection};
+use gpui::{
+    AccessibleAction, App, Orientation, Role, SharedString, StatefulInteractiveElement, Toggled,
+    Window,
+};
+use serde_json::{json, Value};
+use std::cell::RefCell;
+use std::rc::Rc;
 
 /// The role, name and state of an element, for the ones Scoria draws itself.
 ///
@@ -48,6 +55,306 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
     fn a11y_toolbar(self, orientation: Orientation) -> Self {
         self.role(Role::Toolbar).aria_orientation(orientation)
     }
+
+    /// A tree: the element its rows are in. It has no name, as Obsidian's
+    /// trees have none (they are not trees there at all: a pane's rows are
+    /// unnamed `group`s or nothing, probe of 2026-12-24).
+    ///
+    /// For the keyboard's row to be told as the focus, the element that
+    /// holds the keyboard has to be the tree or something around it, with a
+    /// node: gpui reports a row that claims
+    /// [`a11y_tree_row`](Accessible::a11y_tree_row)'s `keyboard` only while
+    /// the focused node is above it.
+    fn a11y_tree(self) -> Self {
+        self.role(Role::Tree)
+    }
+
+    /// A pane that holds the keyboard for a tree inside it: Files and
+    /// Bookmarks keep it on the whole pane, header included, so the pane is
+    /// what has to have a node. Without a row of the keyboard's it is all a
+    /// screen reader has to stand on.
+    fn a11y_pane(self) -> Self {
+        self.role(Role::Group)
+    }
+
+    /// What a tree's row is, apart from its name: how deep (`level` counts
+    /// from 1), whether it is open (`None` for a row with nothing under
+    /// it), and whether it is the pane's marked row (Obsidian's `is-active`:
+    /// the open file in Files, the heading the caret is under in Outline),
+    /// which is told as selected. A row that is not marked says nothing
+    /// about selection, since the panes without a mark have no selection.
+    fn a11y_tree_item(self, level: usize, expanded: Option<bool>, marked: bool) -> Self {
+        let mut element = self.role(Role::TreeItem).aria_level(level);
+        if let Some(expanded) = expanded {
+            element = element.aria_expanded(expanded);
+        }
+        if marked {
+            element = element.aria_selected(true);
+        }
+        element
+    }
+
+    /// A tree row's name, its place among the rows under the same parent
+    /// (`set` is the position counted from 1 and the size, from
+    /// [`set_positions`]) and whether it is the keyboard's row (Obsidian's
+    /// `has-focus` ring) in a pane that has the keyboard. The name is the
+    /// row's text, which is all Obsidian gives a row. The keyboard's row is
+    /// the tree's active descendant: the pane keeps the focus, as it does
+    /// in Obsidian, and the row is what a screen reader is told it is on.
+    /// At most one row of a window may claim it in a frame.
+    ///
+    /// AccessKit counts a position from zero (its adapters add the one), so
+    /// that is what it is handed. Its adapters take the size of a set from
+    /// the row's container and not from the row, which a tree drawn as a
+    /// flat list of rows cannot answer for more than one set; the row says
+    /// its own set's size all the same, which is what the property means,
+    /// and until an adapter reads it a client is told the position alone
+    /// (`docs/scoria/Accessibility.md`, "What reaches AT-SPI").
+    fn a11y_tree_row(
+        self,
+        name: impl Into<SharedString>,
+        set: (usize, usize),
+        keyboard: bool,
+    ) -> Self {
+        let element = self
+            .aria_label(name)
+            .aria_position_in_set(set.0.saturating_sub(1))
+            .aria_size_of_set(set.1);
+        if keyboard {
+            element.aria_active_descendant()
+        } else {
+            element
+        }
+    }
+
+    /// A one-line text field: its name, what it holds, and where the caret
+    /// and the selection are in it. See [`TextField`].
+    ///
+    /// The text is told twice, as the node's value and as text runs under
+    /// it. The runs are what makes a platform's text interface (AT-SPI's
+    /// `Text`, UI Automation's text pattern) answer for the field at all:
+    /// AccessKit offers it only for a text input that has them, and a screen
+    /// reader reads a character, a word or the selection through it. The
+    /// runs are not elements, so they are synthetic children, and the
+    /// selection, which gpui has no builder for, is set on the raw node from
+    /// the same place.
+    ///
+    /// `on_select` is a client moving the caret or the selection (AT-SPI's
+    /// `SetCaretOffset` and `SetSelection`, which a screen reader's review
+    /// commands and a braille display's routing keys use): it is handed the
+    /// new anchor and head as byte offsets into the text this frame told.
+    fn a11y_text_field(
+        self,
+        field: TextField,
+        on_select: impl Fn(usize, usize, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        let TextField {
+            search,
+            name,
+            text,
+            anchor,
+            head,
+        } = field;
+        let mut element = self
+            .role(if search {
+                Role::SearchInput
+            } else {
+                Role::TextInput
+            })
+            .aria_value(text.clone());
+        if !name.is_empty() {
+            element = element.aria_label(name.clone()).aria_placeholder(name);
+        }
+        // The runs' node ids exist only once the field's own node does, at
+        // prepaint; the request for a selection names them, long after.
+        let told: Rc<RefCell<Vec<(NodeId, TextRun)>>> = Rc::default();
+        let asked = told.clone();
+        element = element.on_a11y_action(
+            AccessibleAction::SetTextSelection,
+            move |data, window, cx| {
+                let Some(ActionData::SetTextSelection(selection)) = data else {
+                    return;
+                };
+                let offsets = {
+                    let told = asked.borrow();
+                    let offset = |position: &TextPosition| {
+                        let run = told.iter().position(|(id, _)| *id == position.node)?;
+                        let runs: Vec<&TextRun> = told.iter().map(|(_, run)| run).collect();
+                        Some(text_offset(&runs, run, position.character_index))
+                    };
+                    offset(&selection.anchor).zip(offset(&selection.focus))
+                };
+                if let Some((anchor, head)) = offsets {
+                    on_select(anchor, head, window, cx);
+                }
+            },
+        );
+        element.a11y_synthetic_children(move |builder| {
+            let runs = text_runs(&text);
+            // A run has no box of its own to measure; it is given the
+            // field's, so a client asking where the text is gets the field.
+            let bounds = builder.parent_node().bounds();
+            let ids: Vec<NodeId> = (0..runs.len())
+                .map(|ix| builder.synthetic_node_id(("text-run", ix)))
+                .collect();
+            let position = |offset: usize| {
+                let (run, character_index) = text_position(&runs, offset);
+                TextPosition {
+                    node: ids[run],
+                    character_index,
+                }
+            };
+            let selection = TextSelection {
+                anchor: position(anchor),
+                focus: position(head),
+            };
+            for (id, run) in ids.iter().zip(&runs) {
+                let mut node = Node::new(Role::TextRun);
+                node.set_value(run.value.clone());
+                node.set_character_lengths(run.character_lengths.clone());
+                node.set_word_starts(run.word_starts.clone());
+                if let Some(bounds) = bounds {
+                    node.set_bounds(bounds);
+                }
+                builder.push_child(*id, node);
+            }
+            builder.parent_node().set_text_selection(selection);
+            *told.borrow_mut() = ids.into_iter().zip(runs).collect();
+        })
+    }
+}
+
+/// Each row's position among its siblings and how many they are, from the
+/// rows' depths in the order they are drawn: the rows under one parent are
+/// the ones at the same depth with nothing shallower between them. A tree
+/// drawn as a flat list has no other record of it, and a virtualized one
+/// draws only some of its rows, so a client cannot count them itself.
+pub fn set_positions(depths: impl IntoIterator<Item = usize>) -> Vec<(usize, usize)> {
+    fn close(sets: Vec<Vec<usize>>, out: &mut [(usize, usize)]) {
+        for set in sets {
+            for ix in &set {
+                out[*ix].1 = set.len();
+            }
+        }
+    }
+    let mut out: Vec<(usize, usize)> = Vec::new();
+    // The set still being walked at each depth.
+    let mut open: Vec<Vec<usize>> = Vec::new();
+    for (ix, depth) in depths.into_iter().enumerate() {
+        if open.len() > depth + 1 {
+            close(open.split_off(depth + 1), &mut out);
+        }
+        // A row more than one level under the row before it (an h3 right
+        // under an h1) opens the levels between them empty.
+        open.resize_with(depth + 1, Vec::new);
+        open[depth].push(ix);
+        out.push((open[depth].len(), 0));
+    }
+    close(open, &mut out);
+    out
+}
+
+/// What a text field tells assistive technology.
+///
+/// `name` is the field's placeholder, because that is the name Obsidian's
+/// fields have: none of its inputs carries an `aria-label` or a `<label>`,
+/// and Chromium names an unlabelled input by its placeholder ("Select a
+/// command...", "Search...", probe of 2026-12-24). It is told as the
+/// placeholder too, as Chromium tells it. A field without a placeholder has
+/// no name, in Obsidian and here. `search` is an `<input type="search">`,
+/// the panes' filters and the Search pane's field, which Chromium calls a
+/// search box. `anchor` and `head` are byte offsets into `text`, the head
+/// being where the caret is.
+pub struct TextField {
+    pub search: bool,
+    pub name: SharedString,
+    pub text: String,
+    pub anchor: usize,
+    pub head: usize,
+}
+
+/// One AccessKit text run: a stretch of a field's text with the byte length
+/// of each of its characters and the characters its words start at.
+#[derive(Debug, PartialEq)]
+struct TextRun {
+    value: String,
+    character_lengths: Vec<u8>,
+    word_starts: Vec<u8>,
+}
+
+/// AccessKit indexes a run's characters with a byte, so a run holds at most
+/// this many; a longer text is told as several runs in a row.
+const RUN_CHARACTERS: usize = 255;
+
+/// A field's text as text runs: always at least one, an empty one for an
+/// empty field, since a field with no run has no text interface. A character
+/// is a `char`, the unit the field's own Left and Right step by; a word
+/// starts at the first character and at every character that follows
+/// whitespace, so trailing spaces belong to the word before them, which is
+/// AccessKit's convention and the stops the field's Ctrl+Right makes less
+/// the spaces.
+fn text_runs(text: &str) -> Vec<TextRun> {
+    let chars: Vec<char> = text.chars().collect();
+    let starts_word =
+        |ix: usize| ix == 0 || (chars[ix - 1].is_whitespace() && !chars[ix].is_whitespace());
+    let mut runs: Vec<TextRun> = chars
+        .chunks(RUN_CHARACTERS)
+        .enumerate()
+        .map(|(chunk, run)| TextRun {
+            value: run.iter().collect(),
+            character_lengths: run.iter().map(|c| c.len_utf8() as u8).collect(),
+            word_starts: (0..run.len())
+                .filter(|ix| starts_word(chunk * RUN_CHARACTERS + ix))
+                .map(|ix| ix as u8)
+                .collect(),
+        })
+        .collect();
+    if runs.is_empty() {
+        runs.push(TextRun {
+            value: String::new(),
+            character_lengths: Vec::new(),
+            word_starts: Vec::new(),
+        });
+    }
+    runs
+}
+
+/// The byte offset in the whole text of a character of a run: the inverse of
+/// [`text_position`], for a selection a client asks for. A character past
+/// the run's end is the run's end.
+fn text_offset(runs: &[&TextRun], run: usize, character: usize) -> usize {
+    let before: usize = runs[..run].iter().map(|run| run.value.len()).sum();
+    let within: usize = runs[run]
+        .character_lengths
+        .iter()
+        .take(character)
+        .map(|len| *len as usize)
+        .sum();
+    before + within
+}
+
+/// The run and the character in it that the byte `offset` of the whole text
+/// falls on. The end of one run is told as the start of the next, and the
+/// end of the text as one past the last run's last character.
+fn text_position(runs: &[TextRun], offset: usize) -> (usize, usize) {
+    let mut before = 0;
+    for (ix, run) in runs.iter().enumerate() {
+        let last = ix + 1 == runs.len();
+        if offset < before + run.value.len() || last {
+            let mut bytes = before;
+            let character = run
+                .character_lengths
+                .iter()
+                .take_while(|len| {
+                    bytes += **len as usize;
+                    bytes <= offset
+                })
+                .count();
+            return (ix, character);
+        }
+        before += run.value.len();
+    }
+    (0, 0)
 }
 
 impl<E: StatefulInteractiveElement> Accessible for E {}
@@ -61,9 +368,361 @@ fn toggled(pressed: bool) -> Toggled {
     }
 }
 
+/// The control socket's `a11y_tree`: the tree gpui last built for a window,
+/// nested the way a client walks it, so a check of a surface's roles and
+/// names needs no accessibility bus client. `dump` is
+/// `Window::debug_a11y_tree_json`, a flat table of nodes under ephemeral ids;
+/// `active` is whether assistive technology is listening, without which gpui
+/// builds nothing and a `dump` left from earlier would be stale.
+///
+/// A node is its `aria` object (gpui's name for a node's role, label, value
+/// and states) with its `children` nested and `focused: true` on the one
+/// node the platform is told has the focus: the active descendant when a
+/// row claims it, the focused element otherwise, the window when the
+/// focused element has no node. `outline` is the same tree as indented
+/// lines, the form `tools/atspi-probe/dump.py` prints the platform's in.
+pub fn tree_report(active: bool, dump: Option<&str>, raw: bool) -> Value {
+    let dump = dump
+        .filter(|_| active)
+        .and_then(|text| serde_json::from_str::<Value>(text).ok());
+    let Some(dump) = dump else {
+        return json!({"active": active, "tree": Value::Null, "focus": Value::Null, "outline": ""});
+    };
+    let id = |key: &str| dump.get(key).and_then(Value::as_str);
+    let root = id("root");
+    let focus = id("active_descendant_focus").or(id("gpui_focus")).or(root);
+    let tree = root.map(|root| nest(&dump["nodes"], root, focus, 0));
+    let mut lines = Vec::new();
+    let mut focused = Value::Null;
+    if let Some(tree) = &tree {
+        outline(tree, 0, &mut lines, &mut focused);
+    }
+    let mut report = json!({
+        "active": active,
+        "frame": dump["frame"],
+        "tree": tree,
+        "focus": focused,
+        "outline": lines.join("\n"),
+    });
+    if raw {
+        report["raw"] = dump;
+    }
+    report
+}
+
+/// One node of gpui's flat table with its children nested under it.
+fn nest(nodes: &Value, id: &str, focus: Option<&str>, depth: usize) -> Value {
+    let node = &nodes[id];
+    let mut out = node
+        .get("aria")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    if focus == Some(id) {
+        out.insert("focused".into(), json!(true));
+    }
+    // A table that names a node as its own descendant would never end.
+    let children: Vec<Value> = node
+        .get("children")
+        .and_then(Value::as_array)
+        .filter(|_| depth < 64)
+        .map(|children| {
+            children
+                .iter()
+                .filter_map(Value::as_str)
+                .map(|child| nest(nodes, child, focus, depth + 1))
+                .collect()
+        })
+        .unwrap_or_default();
+    if !children.is_empty() {
+        out.insert("children".into(), Value::Array(children));
+    }
+    Value::Object(out)
+}
+
+/// The nested tree as one line per node: the role, the name in quotes, then
+/// every other property as `key=value`. The focused node (without its
+/// children) is left in `focused`.
+fn outline(node: &Value, depth: usize, lines: &mut Vec<String>, focused: &mut Value) {
+    let Some(map) = node.as_object() else {
+        return;
+    };
+    let mut line = "  ".repeat(depth);
+    line.push_str(map.get("role").and_then(Value::as_str).unwrap_or("?"));
+    if let Some(label) = map.get("label") {
+        line.push_str(&format!(" {label}"));
+    }
+    let mut rest: Vec<(&String, &Value)> = map
+        .iter()
+        .filter(|(key, _)| !matches!(key.as_str(), "role" | "label" | "children" | "on_action"))
+        .collect();
+    rest.sort_by_key(|(key, _)| key.as_str());
+    for (key, value) in rest {
+        line.push_str(&format!(" {key}={value}"));
+    }
+    lines.push(line);
+    if map.contains_key("focused") {
+        let mut own = map.clone();
+        own.remove("children");
+        *focused = Value::Object(own);
+    }
+    for child in map
+        .get("children")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        outline(child, depth + 1, lines, focused);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// gpui's dump of a window with a tool bar of one button and a focused
+    /// field whose list row is the active descendant.
+    const DUMP: &str = r#"{
+      "root": "d", "gpui_focus": "b", "active_descendant_focus": "c",
+      "frame": {"frame_number": 7, "node_count": 4},
+      "nodes": {
+        "a": {"accesskit_id": "1", "aria": {"role": "Button", "label": "Open graph view", "on_action": ["Click"]}},
+        "c": {"accesskit_id": "3", "aria": {"role": "TreeItem", "label": "Alpha", "level": 1, "selected": true}},
+        "b": {"accesskit_id": "2", "children": ["c"], "aria": {"role": "Tree"}},
+        "d": {"accesskit_id": "0", "children": ["a", "b"], "aria": {"role": "Window", "label": "v - Scoria"}}
+      }
+    }"#;
+
+    #[test]
+    fn the_report_nests_the_nodes_and_marks_the_reported_focus() {
+        let report = tree_report(true, Some(DUMP), false);
+        assert_eq!(report["active"], true);
+        assert_eq!(report["tree"]["role"], "Window");
+        assert_eq!(report["tree"]["children"][0]["label"], "Open graph view");
+        let row = &report["tree"]["children"][1]["children"][0];
+        assert_eq!(row["label"], "Alpha");
+        // The active descendant is what the platform is told, not the
+        // container gpui's focus is on.
+        assert_eq!(row["focused"], true);
+        assert!(report["tree"]["children"][1].get("focused").is_none());
+        assert_eq!(report["focus"]["label"], "Alpha");
+        assert!(report["focus"].get("children").is_none());
+        assert_eq!(
+            report["outline"],
+            "Window \"v - Scoria\"\n  Button \"Open graph view\"\n  Tree\n    TreeItem \"Alpha\" focused=true level=1 selected=true"
+        );
+        assert!(report.get("raw").is_none());
+        assert_eq!(tree_report(true, Some(DUMP), true)["raw"]["root"], "d");
+    }
+
+    #[test]
+    fn the_focus_falls_back_to_the_element_and_then_to_the_window() {
+        let mut dump: Value = serde_json::from_str(DUMP).unwrap();
+        dump["active_descendant_focus"] = Value::Null;
+        let report = tree_report(true, Some(&dump.to_string()), false);
+        assert_eq!(report["focus"]["role"], "Tree");
+        dump["gpui_focus"] = Value::Null;
+        let report = tree_report(true, Some(&dump.to_string()), false);
+        assert_eq!(report["focus"]["role"], "Window");
+    }
+
+    #[test]
+    fn nothing_is_reported_while_no_client_listens() {
+        // A dump left from when one did is stale, and is not passed on.
+        for dump in [None, Some(DUMP)] {
+            let report = tree_report(false, dump, true);
+            assert_eq!(report["active"], false);
+            assert!(report["tree"].is_null());
+            assert_eq!(report["outline"], "");
+        }
+        assert!(tree_report(true, Some("not json"), false)["tree"].is_null());
+    }
+
+    /// The 2026-12-24 probe of what Obsidian 1.15.1 tells assistive
+    /// technology about its text fields, trees and suggestion lists
+    /// (`tools/obsidian-probe/accessibility-trees.mjs`).
+    const AX: &str =
+        include_str!("../../../tools/obsidian-probe/results/2026-12-24-accessibility-trees.json");
+
+    /// A field's accessible name is its placeholder, in Obsidian because
+    /// Chromium falls back to it and in Scoria because [`TextField`] is
+    /// given it. So the placeholders Scoria's fields are made with have to
+    /// be the names in Obsidian's tree, and the two kinds of field the roles
+    /// there: a text box, and a search box for the panes' fields.
+    #[test]
+    fn the_fields_are_named_as_obsidians_tree_names_them() {
+        let probe: Value = serde_json::from_str(AX).unwrap();
+        let field = |node: &Value| {
+            assert_eq!(node["nameFrom"], json!(["placeholder"]), "{node}");
+            (
+                node["role"].as_str().unwrap().to_string(),
+                node["name"].as_str().unwrap().to_string(),
+            )
+        };
+        let observed = [
+            (
+                field(&probe["s07-palette"]["field"][0]["ax"]),
+                include_str!("palette.rs"),
+            ),
+            (
+                field(&probe["s08-switcher"]["field"][0]["ax"]),
+                include_str!("switcher.rs"),
+            ),
+        ];
+        assert_eq!(observed[0].0 .1, "Select a command...");
+        assert_eq!(observed[1].0 .1, "Find or create a note...");
+        for ((role, name), source) in observed {
+            assert_eq!(role, "textbox");
+            assert!(
+                source.contains(&format!("TextInput::new(\"{name}\", cx)")),
+                "no field is made with the placeholder {name:?}"
+            );
+        }
+        // The panes' filters and the Search pane's field: `type="search"`.
+        for (step, key) in [
+            ("s06-fields", "outline"),
+            ("s06-fields", "tag"),
+            ("s06-fields", "bookmarks"),
+            ("s06-fields", "search"),
+        ] {
+            let (role, name) = field(&probe[step][key]["fields"][0]["ax"]);
+            assert_eq!((role.as_str(), name.as_str()), ("searchbox", "Search..."));
+        }
+        for source in [include_str!("tree.rs"), include_str!("search.rs")] {
+            let made = source.find("TextInput::new(\"Search...\", cx)").unwrap();
+            assert!(
+                source[made..]
+                    .lines()
+                    .take(8)
+                    .any(|l| l.contains("set_search()")),
+                "a Search... field is not a search box"
+            );
+        }
+    }
+
+    /// What Scoria departs from, pinned so a later Obsidian that changes it
+    /// is noticed when the probe is re-run: none of its trees is a tree.
+    /// No pane has a `tree` or `treeitem` node, no row has a `role`, an
+    /// `aria-` attribute or a tab stop, and the rows that are draggable come
+    /// out as unnamed `group`s around their text.
+    #[test]
+    fn obsidians_trees_are_not_trees() {
+        let probe: Value = serde_json::from_str(AX).unwrap();
+        for step in ["s01-files", "s02-bookmarks", "s03-outline", "s04-tags"] {
+            let pane = &probe[step]["open"];
+            let roles = pane["roles"].as_object().unwrap();
+            for role in ["tree", "treeitem", "list", "listitem"] {
+                assert!(!roles.contains_key(role), "{step} has a {role}");
+            }
+            let rows = pane["rows"].as_array().unwrap();
+            assert!(!rows.is_empty(), "{step}");
+            for row in rows {
+                assert_eq!(row["tabIndex"], -1, "{step}: {row}");
+                for key in row["attrs"].as_object().unwrap().keys() {
+                    assert!(key != "role" && !key.starts_with("aria-"), "{step}: {key}");
+                }
+            }
+        }
+        let results = &probe["s05-search"]["results"];
+        assert!(!results["roles"].as_object().unwrap().contains_key("tree"));
+        // Nor is a suggestion list a list box: the palette, the switcher and
+        // the editor's popup mark their row with a class and nothing else.
+        for (step, state) in [
+            ("s07-palette", "down"),
+            ("s08-switcher", "down"),
+            ("s09-editor-suggest", "down"),
+        ] {
+            let chooser = &probe[step][state];
+            let roles = chooser["roles"].as_object().unwrap();
+            assert!(!roles.contains_key("listbox") && !roles.contains_key("option"));
+            for row in chooser["rows"].as_array().unwrap() {
+                for key in row["attrs"].as_object().unwrap().keys() {
+                    assert!(key != "role" && !key.starts_with("aria-"), "{step}: {key}");
+                }
+            }
+            for input in chooser["input"].as_array().into_iter().flatten() {
+                assert!(input["attrs"].get("aria-activedescendant").is_none());
+            }
+        }
+    }
+
+    #[test]
+    fn a_row_is_counted_among_the_rows_under_its_parent() {
+        // Rocks { Igneous { Scoria }, Basalt }, Alpha, Beta
+        assert_eq!(
+            set_positions([0, 1, 2, 1, 0, 0]),
+            [(1, 3), (1, 2), (1, 1), (2, 2), (2, 3), (3, 3)]
+        );
+        // Two folders' children are two sets, not one.
+        assert_eq!(
+            set_positions([0, 1, 1, 0, 1]),
+            [(1, 2), (1, 2), (2, 2), (2, 2), (1, 1)]
+        );
+        // An h3 straight under an h1, then an h2: each its own set.
+        assert_eq!(set_positions([0, 2, 1]), [(1, 1), (1, 1), (1, 1)]);
+        assert_eq!(set_positions([0, 0, 0]), [(1, 3), (2, 3), (3, 3)]);
+        assert!(set_positions([]).is_empty());
+    }
+
+    #[test]
+    fn a_field_is_one_run_with_a_length_per_character_and_its_word_starts() {
+        let runs = text_runs("na\u{ef}ve  caf\u{e9} x");
+        assert_eq!(runs.len(), 1);
+        assert_eq!(runs[0].value, "na\u{ef}ve  caf\u{e9} x");
+        assert_eq!(
+            runs[0].character_lengths,
+            [1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1]
+        );
+        // The sum of the lengths is the value's length in bytes, which
+        // AccessKit requires.
+        let bytes: usize = runs[0].character_lengths.iter().map(|l| *l as usize).sum();
+        assert_eq!(bytes, runs[0].value.len());
+        // "naive" with its two spaces, "cafe" with its one, "x".
+        assert_eq!(runs[0].word_starts, [0, 7, 12]);
+        // Offsets are bytes; positions are characters.
+        assert_eq!(text_position(&runs, 0), (0, 0));
+        assert_eq!(text_position(&runs, 4), (0, 3));
+        assert_eq!(text_position(&runs, runs[0].value.len()), (0, 13));
+        // And back, for a selection a client asks for.
+        let by_ref: Vec<&TextRun> = runs.iter().collect();
+        assert_eq!(text_offset(&by_ref, 0, 3), 4);
+        assert_eq!(text_offset(&by_ref, 0, 13), runs[0].value.len());
+        assert_eq!(text_offset(&by_ref, 0, 99), runs[0].value.len());
+    }
+
+    #[test]
+    fn an_empty_field_still_has_a_run_for_the_caret_to_be_in() {
+        let runs = text_runs("");
+        assert_eq!(runs.len(), 1);
+        assert!(runs[0].value.is_empty() && runs[0].character_lengths.is_empty());
+        assert_eq!(text_position(&runs, 0), (0, 0));
+    }
+
+    #[test]
+    fn a_long_text_is_split_where_a_byte_can_no_longer_index_it() {
+        let text = "ab ".repeat(100);
+        let runs = text_runs(&text);
+        assert_eq!(runs.len(), 2);
+        assert_eq!(runs[0].character_lengths.len(), 255);
+        assert_eq!(runs[1].character_lengths.len(), 45);
+        assert_eq!(
+            runs.iter().map(|r| r.value.as_str()).collect::<String>(),
+            text
+        );
+        // 255 is a multiple of three, so the second run opens on a word.
+        assert_eq!(runs[1].word_starts[..2], [0, 3]);
+        // The seam is the start of the second run, the end the last run's.
+        assert_eq!(text_position(&runs, 254), (0, 254));
+        assert_eq!(text_position(&runs, 255), (1, 0));
+        assert_eq!(text_position(&runs, 300), (1, 45));
+        let by_ref: Vec<&TextRun> = runs.iter().collect();
+        assert_eq!(text_offset(&by_ref, 1, 0), 255);
+        assert_eq!(text_offset(&by_ref, 1, 45), 300);
+        // A run that opens inside a word does not claim a word start.
+        let runs = text_runs(&"a".repeat(300));
+        assert_eq!(runs[0].word_starts, [0]);
+        assert!(runs[1].word_starts.is_empty());
+    }
 
     #[test]
     fn a_pressed_button_is_toggled_true_and_a_released_one_false() {

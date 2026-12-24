@@ -8,10 +8,19 @@ Run it inside the private session `session.sh` starts, never on the desktop:
     tools/atspi-probe/session.sh run tools/atspi-probe/dump.py
     tools/atspi-probe/session.sh run tools/atspi-probe/dump.py --json out.json
     tools/atspi-probe/session.sh run tools/atspi-probe/dump.py --click "Open command palette"
+    tools/atspi-probe/session.sh run tools/atspi-probe/dump.py --focused
+    tools/atspi-probe/session.sh run tools/atspi-probe/dump.py --select "Search..." 0 3
 
 `--click NAME` runs the first action (AccessKit names it `click`) of the
-first object called NAME and reports what it returned; `--app` keeps only
-the applications whose name contains the string. Needs `Atspi` through
+first object called NAME and reports what it returned; `--focused` prints the
+one object whose state says it has the focus, under the path to it;
+`--select NAME START END` moves a field's selection, or its caret when the
+two are equal, through the Text interface, as a screen reader's review
+commands do; `--app` keeps only
+the applications whose name contains the string. An object with the Text
+interface is shown with its text, its caret and its selections, and every
+object with its attributes (`level`, `posinset`, `setsize`,
+`placeholder-text`). Needs `Atspi` through
 gobject-introspection, which `session.sh run` puts on the path.
 """
 import argparse
@@ -54,6 +63,22 @@ def describe(node):
         out["actions"] = [
             action.get_action_name(i) for i in range(action.get_n_actions())
         ]
+    text = node.get_text_iface()
+    if text is not None:
+        # Called on the interface's class: the object is an Accessible too,
+        # whose `get_text` is another method.
+        count = Atspi.Text.get_character_count(text)
+        out["text"] = {
+            "text": Atspi.Text.get_text(text, 0, count),
+            "caret": Atspi.Text.get_caret_offset(text),
+            "selections": [
+                [r.start_offset, r.end_offset]
+                for r in (
+                    Atspi.Text.get_selection(text, i)
+                    for i in range(Atspi.Text.get_n_selections(text))
+                )
+            ],
+        }
     component = node.get_component_iface()
     if component is not None:
         e = component.get_extents(Atspi.CoordType.WINDOW)
@@ -91,6 +116,14 @@ def outline(tree, depth=0, lines=None):
         parts.append("id=" + tree["id"])
     if states:
         parts.append("[" + " ".join(states) + "]")
+    for key, value in sorted(tree.get("attributes", {}).items()):
+        if key != "toolkit":
+            parts.append(f"{key}={value}")
+    if "text" in tree:
+        text = tree["text"]
+        parts.append("text=" + json.dumps(text["text"]) + f" caret={text['caret']}")
+        for start, end in text["selections"]:
+            parts.append(f"selection={start}..{end}")
     if tree.get("actions"):
         parts.append("actions=" + ",".join(tree["actions"]))
     lines.append("  " * depth + " ".join(parts))
@@ -116,6 +149,8 @@ def main():
     ap.add_argument("--app", default="", help="only applications whose name contains this")
     ap.add_argument("--json", metavar="FILE", help="write the tree as JSON")
     ap.add_argument("--click", metavar="NAME", help="run the first action of the object called NAME")
+    ap.add_argument("--select", nargs=3, metavar=("NAME", "START", "END"), help="select START..END (characters) in the field called NAME; START = END moves the caret")
+    ap.add_argument("--focused", action="store_true", help="print only the object that has the focus")
     args = ap.parse_args()
 
     Atspi.init()
@@ -140,7 +175,45 @@ def main():
         print(f"no object called {args.click!r}", file=sys.stderr)
         return 1
 
+    if args.select:
+        name, start, end = args.select[0], int(args.select[1]), int(args.select[2])
+        for app in apps:
+            node = find(app, name)
+            if node is None:
+                continue
+            text = node.get_text_iface()
+            if text is None:
+                print(f"{name!r} has no text interface", file=sys.stderr)
+                return 1
+            if start == end:
+                print(f"caret of {name!r} to {start}: {Atspi.Text.set_caret_offset(text, start)}")
+            elif Atspi.Text.get_n_selections(text) > 0:
+                print(f"selection of {name!r} to {start}..{end}: {Atspi.Text.set_selection(text, 0, start, end)}")
+            else:
+                print(f"selection of {name!r} to {start}..{end}: {Atspi.Text.add_selection(text, start, end)}")
+            return 0
+        print(f"no object called {name!r}", file=sys.stderr)
+        return 1
+
     trees = [walk(app) for app in apps]
+    if args.focused:
+        hits = []
+
+        def focused(tree, path):
+            here = path + [tree["role"] + (" " + json.dumps(tree["name"]) if "name" in tree else "")]
+            if "focused" in tree["states"]:
+                hits.append((here, tree))
+            for child in tree.get("children", []):
+                focused(child, here)
+
+        for tree in trees:
+            focused(tree, [])
+        for path, tree in hits:
+            print(" > ".join(path[:-1]))
+            print(outline({k: v for k, v in tree.items() if k != "children"})[0])
+        if not hits:
+            print("nothing has the focus")
+        return 0
     if args.json:
         with open(args.json, "w") as f:
             json.dump(trees, f, indent=1)

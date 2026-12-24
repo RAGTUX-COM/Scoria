@@ -773,6 +773,17 @@ fn handle(
             }
             Ok(Some(result))
         }
+        "a11y_tree" => {
+            let raw = request.bool_param("raw", false);
+            ctl.input(request.opt_str("window"), |window, _| {
+                Ok(crate::a11y::tree_report(
+                    window.is_a11y_active(),
+                    window.debug_a11y_tree_json().as_deref(),
+                    raw,
+                ))
+            })
+            .map(Some)
+        }
         "read_file" => {
             // The path needs the vault, which only the main thread has; the
             // disk does not, and a large attachment or a slow mount would

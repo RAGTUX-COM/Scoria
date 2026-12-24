@@ -1,16 +1,19 @@
-//! The sample plugin: three commands and a `chart` fence.
+//! The sample plugin: three commands, a `chart` fence and an event handler.
 //!
 //! - *Count words* reads the active note and posts a notice.
 //! - *Append a line* changes the active note through its editor.
 //! - *Count words in the vault* reads every note, and keeps the last total in
 //!   the plugin's `data.json` to say how it moved.
 //! - A ` ```chart ` fence of `label: value` lines is drawn as a table of bars.
+//! - When files come, go or move, it counts the vault's notes again, keeps
+//!   the number in `data.json` and says how it moved.
 
 wit_bindgen::generate!({
-    world: "plugin",
+    world: "plugin-events",
     path: "../../crates/scoria-plugin/wit",
 });
 
+use exports::scoria::plugin::events::{self, Event};
 use scoria::plugin::{data, vault, workspace};
 
 struct Example;
@@ -27,15 +30,40 @@ fn words(text: &str) -> usize {
     text.split_whitespace().count()
 }
 
-/// The number after `"lastTotal":` in the plugin's JSON, if it has one.
-fn last_total(json: &str) -> Option<usize> {
-    let rest = json.split("\"lastTotal\"").nth(1)?;
+/// The number after `"key":` in the plugin's JSON, if it has one.
+fn number(json: &str, key: &str) -> Option<usize> {
+    let rest = json.split(&format!("\"{key}\"")).nth(1)?;
     let digits: String = rest
         .trim_start_matches([':', ' ', '\n', '\t'])
         .chars()
         .take_while(char::is_ascii_digit)
         .collect();
     digits.parse().ok()
+}
+
+/// The plugin's `data.json`: the last word total and the number of notes,
+/// each once it is known.
+struct Data {
+    last_total: Option<usize>,
+    notes: Option<usize>,
+}
+
+impl Data {
+    fn load() -> Result<Self, String> {
+        let json = data::load()?.unwrap_or_default();
+        Ok(Self {
+            last_total: number(&json, "lastTotal"),
+            notes: number(&json, "notes"),
+        })
+    }
+
+    fn save(&self) -> Result<(), String> {
+        let keys: Vec<String> = [("lastTotal", self.last_total), ("notes", self.notes)]
+            .iter()
+            .filter_map(|(key, value)| Some(format!("  \"{key}\": {}", (*value)?)))
+            .collect();
+        data::save(&format!("{{\n{}\n}}", keys.join(",\n")))
+    }
 }
 
 /// `label: value` lines as a Markdown table with a bar per row, scaled so
@@ -124,8 +152,10 @@ impl Guest for Example {
                         notes += 1;
                     }
                 }
-                let before = data::load()?.as_deref().and_then(last_total);
-                data::save(&format!("{{\n  \"lastTotal\": {total}\n}}"))?;
+                let mut data = Data::load()?;
+                let before = data.last_total.replace(total);
+                data.notes = Some(notes);
+                data.save()?;
                 let change = match before {
                     Some(before) if before <= total => {
                         format!(", {} more than last time", total - before)
@@ -149,6 +179,38 @@ impl Guest for Example {
             "chart" => chart(&source),
             other => Err(format!("unknown language {other}")),
         }
+    }
+}
+
+/// The manifest lists `create`, `delete`, `rename` and `resolved`: the events
+/// after which the vault may hold another number of notes. An event says that
+/// something happened, at least once; what is true now is in the vault, so
+/// the handler counts rather than adding and subtracting. `resolved` arrives
+/// once when the plugin loads, which is when changes made while Scoria was
+/// closed are caught up with.
+impl events::Guest for Example {
+    fn handle(batch: Vec<Event>) -> Result<(), String> {
+        let notes = vault::files()?
+            .iter()
+            .filter(|file| file.path.ends_with(".md"))
+            .count();
+        let mut data = Data::load()?;
+        let before = data.notes.replace(notes);
+        if before == Some(notes) {
+            return Ok(());
+        }
+        data.save()?;
+        // Say so when a file came or went while the plugin watched, not when
+        // it only caught up.
+        // (`rescan` is the host saying events were lost; the count above is
+        // made from the vault each time, so there is nothing to make again.)
+        let watched = batch
+            .iter()
+            .any(|e| !matches!(e, Event::Resolved | Event::Rescan));
+        if let (Some(before), true) = (before, watched) {
+            workspace::notice(&format!("{notes} notes in the vault (was {before})"));
+        }
+        Ok(())
     }
 }
 

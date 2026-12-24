@@ -10092,6 +10092,112 @@ Live Preview. It is now one of Live Preview's block widgets
   CodeMirror layout (a block widget is no `cm-line`, so no list indent), not a
   measurement: the probe recorded lines and classes, no boxes.
 
+### Menu rows and suggest modals, 2026-12-24
+
+The third item after the milestone, "suggest and menus": a plugin adds rows
+to the file menu and the editor's menu (Obsidian's `file-menu` and
+`editor-menu`), and a command, a row or a choice opens a suggest modal
+(`FuzzySuggestModal`) that Scoria draws in its chooser. The rules are in
+[[Specification#Scoria plugins (experimental)]], the reasons in
+[[Plugin SDK#Built so far]].
+
+- **WIT.** Two interfaces of their own, each optional and looked up in the
+  component as `settings` is: `menus` (exported: `items(target)` and
+  `click(target, id)`, a `target` being `file(path, folder)` or
+  `editor(path, selection, from, to)`, a row a `menu-item` of `id`, `title`,
+  `icon`, `section`, `disabled`, `checked`), and the pair `suggest` (imported:
+  `open(modal)`) and `suggest-handler` (exported: `choose(modal, item)`). The
+  linker offers `suggest` to every component; one that does not import it is
+  linked as before. Two worlds, `plugin-menus` and `plugin-suggest`, one per
+  addition and no combinations: see the decision below.
+- **Host.** `Runtime::menu_items(target, context)` asks every plugin that
+  exports `menus` and may read the target, in plugin-id order, each under a
+  check's two ticks, in a new read-only phase (`vault.modify`, `data.save`
+  and `suggest.open` refused, notices dropped); the answer is checked (at
+  most 16 rows, ids as a tab's, one-line titles of 128 bytes, icon and
+  section names of lowercase letters, digits and `-`), and kept per plugin
+  for `Runtime::click`, which refuses a row of another menu, a row not
+  answered, a disabled row, and a second click on the same menu. A trap or
+  missed budget is a strike; three menus in a row and the plugin is asked
+  about no more until reloaded (its commands go on). A click and a choice run
+  through one new `Loaded::command_call`, a command's run in all but name.
+  `suggest.open` is answered in the command phase only, so the event handler,
+  which used to run as `Phase::Command`, now has `Phase::Events` (the same
+  rights, no modal). A modal is checked (an id as a row's, items of 1 to 1,024
+  bytes of one line, ids unique, at most 10,000) and kept as `Outcome::suggest`,
+  and the host remembers the open modal's id and item ids for `Runtime::choose`;
+  `Runtime::close_suggest` forgets it.
+- **App.** `file_menu::Menu` has `plugin_rows`, and `Menu::items()` merges
+  them with the target's rows (`with_plugin_rows`): a row naming a section the
+  menu draws goes at that section's end, every other row after the menu's
+  own rows in a section per name. `Pick::Plugin(ix)` names the row; the
+  render closures capture the rows, since the menu is closed before a pick
+  is handled. The workspace asks as it opens each of its file menus (`Row`,
+  `Search`, `View`/`Note`, `Tab`, `Linked`) and the editor's, the latter
+  with the editor's note and its selection after the right click placed the
+  caret; the Files view emits `MenuOpened` and is handed its rows back
+  (`set_plugin_rows`), and a click comes back as `ExplorerEvent::PluginRow`.
+  `plugin_menu_target` is the one mapping from a menu to what a plugin is
+  told. The Bookmarks pane's menu is its own and asks nobody yet. A row's
+  icon is drawn only if the app bundles it (`assets::bundled_icon`, which
+  also takes Obsidian's `lucide-` prefix). The chooser has a
+  `PluginSuggest` purpose: the items' texts are its rows, a pick names the
+  item id, Escape forgets the modal. Commands, rows and choices now share
+  `finish_plugin_call` and `plugin_context`.
+- **Decision taken ahead of the maintainer: no world per combination.** The
+  [[Plugin SDK#Open questions]] entry on versioning asked what a guest names
+  before a third addition is written; this is the third and fourth. Taken:
+  candidate (c), one world per addition in the package, and a plugin that
+  wants more than one writes its own world (candidate (a)). The test guest
+  and the sample do so, inline in `wit_bindgen::generate!` with `path`
+  pointing at the package, which needs `generate_all` for the macro to bind
+  another package's interfaces; no `deps` folder is needed for a Rust guest.
+  `plugin-events-settings` stays, since 0.8.x plugins may name it. Easy to
+  reverse before a release: the host never names a world.
+- **Test guest.** A third feature, `menus` (with the other two), builds
+  `guest.wasm` with all four additions in a world the guest writes itself;
+  `guest-events`, `guest-settings` and `guest-plain` are as before, with the
+  three new commands (`pick-note`, `suggest-twice`, `suggest-bad`) listed and
+  answered "unknown" where there is no modal. `guest-0.8.wasm` is untouched.
+- **Sample.** A *Count words* row in a note's file menu, a *Count words in
+  selection* row in the editor's menu over a selection, and *Count words in a
+  note...*, which lists the vault's notes in a suggest modal. Built with the
+  README's commands and loaded in a throwaway host test: its rows, its click,
+  the modal and the choice answered as written. The manifest asks for
+  nothing new.
+- **Not built.** Rows in the Bookmarks pane's menu and in the Files view's
+  empty space; submenus (`setSubmenu`), `setWarning`, a row's own
+  `setIsLabel`; `editor-menu` over a link also raising `file-menu` (unprobed
+  in Obsidian); `SuggestModal.getSuggestions(query)` called per keystroke,
+  `renderSuggestion`, `setInstructions`, `onClose`, and `selectSuggestion`'s
+  modifier keys; `registerEditorSuggest`, which is a trigger while typing and
+  a different shape (a keystroke's budget, the editor's popup), left for its
+  own item.
+- **Unprobed in Obsidian.** Where a plugin's row lands among the menu's own
+  (Scoria puts its own first), the order plugins' rows come in (Scoria: by
+  plugin id, Obsidian presumably by load order), which selection
+  `editor-menu`'s `editor.getSelection()` returns after a right click outside
+  one (Scoria: what survived the click), and whether `file-menu` fires for the
+  vault root, the Files view's empty space or a link in the editor.
+- Tests: in `crates/scoria-plugin/tests/host.rs`, from
+  `a_plugin_adds_rows_to_a_file_menu_and_is_told_which_was_clicked` to
+  `the_menus_and_suggest_worlds_are_in_the_wit` (nine); unit tests of the row
+  and modal checks and of the phases in `src/lib.rs`; in the app,
+  `plugin_rows_go_into_their_section_or_after_the_menu` (`file_menu`),
+  `a_menu_is_a_file_a_folder_or_the_editor_to_a_plugin` (`workspace`) and
+  `a_bundled_icon_is_found_by_its_name` (`assets`). The menu drawn with the
+  rows, the click through gpui and the chooser were not run in the app.
+- **After an independent review** (a second agent reading the diff, nothing
+  serious found), five small fixes: the Files view's menu and the workspace's
+  keep what they were opened on apart (`explorer_plugin_menu` beside
+  `plugin_menu`), so a click in one is never told the other's target; a
+  click whose menu is gone (the plugins loaded again) says so instead of
+  doing nothing; an editor with no file asks nobody; a restart forgets the
+  menu answer and the open modal, so a click or choice is never handed to an
+  instance that did not see them (tested in
+  `a_click_is_checked_against_the_rows_of_that_menu`); and `close_modal`
+  forgets a plugin's modal as Escape does.
+
 ## Spike gates
 
 The [[Specification]] sets three gates before any reader or writer work starts.

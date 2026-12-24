@@ -203,3 +203,95 @@ world plugin-events-settings {
   export events;
   export settings;
 }
+/// Rows a plugin adds to Scoria's context menus, as data the host draws in
+/// its own menu: Obsidian's `workspace.on('file-menu')` and
+/// `workspace.on('editor-menu')`, where a plugin is handed the `Menu` and
+/// calls `addItem`. The names are Obsidian's `MenuItem` where the idea is
+/// the same (`setTitle`, `setIcon`, `setSection`, `setDisabled`,
+/// `setChecked`, `onClick`). A plugin is asked if its component exports
+/// this interface, and only about a menu opened on something its manifest
+/// lets it read.
+interface menus {
+  /// A file or a folder of the vault, by its vault path.
+  record file-target { path: string, folder: bool }
+  /// The note an editor holds and its selection while the menu is up: the
+  /// selected text, and where it is as byte offsets into the note's text
+  /// as `vault.read` gives it (`from` equals `to` with nothing selected,
+  /// at the caret).
+  record editor-target { path: string, selection: string, %from: u64, to: u64 }
+  /// What a menu was opened on.
+  variant target {
+    /// `file-menu`: a right click on a file or folder of the Files view,
+    /// on a link to a file, or the view header's and a tab's menu.
+    file(file-target),
+    /// `editor-menu`: a right click in a note's text, or the caret's menu.
+    editor(editor-target),
+  }
+  /// One row. `id` names it to `click`: ASCII letters, digits, `-` and
+  /// `_`, unique among the plugin's rows of the menu. `icon` is a Lucide
+  /// icon's name, drawn when Scoria bundles that icon; `section` is
+  /// `MenuItem.setSection`'s name, empty for none.
+  record menu-item {
+    id: string,
+    title: string,
+    icon: string,
+    section: string,
+    disabled: bool,
+    checked: bool,
+  }
+  /// The rows to add to a menu as it opens, asked under a check's short
+  /// time limit; empty to add none. `vault`, `metadata` and `data.load`
+  /// answer as the manifest grants; nothing may be changed.
+  items: func(target: target) -> list<menu-item>;
+  /// A row this plugin added was clicked: `onClick`. The host has checked
+  /// that the row was in the plugin's answer for this menu and is not
+  /// disabled. Runs as a command's `run` does.
+  click: func(target: target, id: string) -> result<_, string>;
+}
+/// The world of a plugin that adds rows to menus: everything `plugin` has,
+/// and the rows. The host looks the export up in the component, so one
+/// built for `plugin` alone still loads and adds none. A plugin that also
+/// wants events, a tab or a suggest modal writes a world of its own that
+/// includes this package's `plugin` and exports each interface it has; the
+/// host cannot tell it from a world written here.
+world plugin-menus {
+  include plugin;
+  export menus;
+}
+/// A list to choose one item from, which a command or a menu row opens and
+/// Scoria draws in its own chooser: Obsidian's `FuzzySuggestModal`, whose
+/// `getItems` is the list given whole and whose `getItemText` is each
+/// item's `text`, matched as the user types the way Scoria's other
+/// choosers match. The choice comes back to `suggest-handler.choose`.
+interface suggest {
+  /// One item: `id` names it to `choose`, `text` is what the row reads.
+  record suggestion { id: string, text: string }
+  record suggest-modal {
+    /// The plugin's name for the modal, told back with the choice: ASCII
+    /// letters, digits, `-` and `_`.
+    id: string,
+    /// `setPlaceholder`.
+    placeholder: string,
+    /// `emptyStateText`: what the list says when nothing matches.
+    empty-state-text: string,
+    items: list<suggestion>,
+  }
+  /// Opens `modal` when the call returns `ok`, one per call. Answered in a
+  /// command's `run`, a menu row's `click` and a choice's `choose`, and
+  /// only by a component that exports `suggest-handler`.
+  open: func(modal: suggest-modal) -> result<_, string>;
+}
+/// Told what was chosen in a suggest modal the plugin opened.
+interface suggest-handler {
+  /// `onChooseItem`: the modal's `id` and the chosen item's. The host has
+  /// checked that the modal is the one open and that it listed the item.
+  /// Runs as a command's `run` does, and may open another modal.
+  choose: func(modal: string, item: string) -> result<_, string>;
+}
+/// The world of a plugin that opens suggest modals: everything `plugin`
+/// has, the import that opens one and the export told the choice.
+world plugin-suggest {
+  include plugin;
+  import suggest;
+  export suggest-handler;
+}

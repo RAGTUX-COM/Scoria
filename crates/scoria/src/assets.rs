@@ -336,6 +336,19 @@ pub fn icon(name: &str, size: f32, color: Hsla) -> Svg {
         .text_color(color)
 }
 
+/// The bundled Lucide icon of that name, for a name that comes from
+/// outside (a community plugin's menu row): `None` when the app does not
+/// bundle it. A `lucide-` in front, as Obsidian's own icon ids have it, is
+/// taken off.
+#[cfg_attr(not(feature = "plugins"), allow(dead_code))]
+pub fn bundled_icon(name: &str) -> Option<&'static str> {
+    let name = name.strip_prefix("lucide-").unwrap_or(name);
+    ICONS.iter().find_map(|(path, _)| {
+        let bundled = path.strip_prefix("icons/")?.strip_suffix(".svg")?;
+        (bundled == name).then_some(bundled)
+    })
+}
+
 /// The Lucide icon Obsidian draws in a callout's title row, by canonical
 /// callout type (see [`scoria_markdown::canonical_callout_type`]). The
 /// pairing was read from the rendered `.callout-icon svg`'s own class in
@@ -463,6 +476,15 @@ mod tests {
         assert!(Assets.list("icons/").unwrap().len() == ICONS.len());
         assert!(Assets.list("fonts/").unwrap().is_empty());
         assert!(Assets.load("icons/no-such-icon.svg").unwrap().is_none());
+    }
+
+    /// A plugin's icon name is drawn only when the app bundles it.
+    #[test]
+    fn a_bundled_icon_is_found_by_its_name() {
+        assert_eq!(bundled_icon("bookmark"), Some("bookmark"));
+        assert_eq!(bundled_icon("lucide-bookmark"), Some("bookmark"));
+        assert_eq!(bundled_icon("no-such-icon"), None);
+        assert_eq!(bundled_icon(""), None);
     }
 
     #[test]

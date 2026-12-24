@@ -1,5 +1,5 @@
-//! The sample plugin: three commands, a `chart` fence, a settings tab and an
-//! event handler.
+//! The sample plugin: four commands, a `chart` fence, a settings tab, an
+//! event handler, menu rows and a suggest modal.
 //!
 //! - *Count words* reads the active note and posts a notice.
 //! - *Append a line* changes the active note through its editor.
@@ -9,22 +9,45 @@
 //! - The settings tab holds the commands' options, kept in `data.json` too.
 //! - When files come, go or move, it counts the vault's notes again, keeps
 //!   the number in `data.json` beside the options and says how it moved.
+//! - A note's file menu has a *Count words* row, and the editor's menu a
+//!   *Count words in selection* row while text is selected.
+//! - *Count words in a note...* opens a suggest modal of the vault's notes
+//!   and counts the one chosen.
 //!
-//! It is a guest of the world `plugin-events-settings`, which has both
-//! optional exports. A plugin with a tab and no handler names
-//! `plugin-settings`, one with a handler and no tab `plugin-events`, and one
-//! with neither `plugin`.
+//! The package `scoria:plugin` has a world for each optional export
+//! (`plugin-settings`, `plugin-events`, `plugin-menus`, `plugin-suggest`,
+//! and `plugin-events-settings` for the first two), and `plugin` for none.
+//! This plugin has all of them, so it writes its own world below: `plugin`
+//! included, and each interface it has exported (or imported, for
+//! `suggest`). Scoria cannot tell it from a world of the package's.
 
 wit_bindgen::generate!({
-    world: "plugin-events-settings",
+    inline: "
+        package scoria:example-plugin;
+        world example {
+            include scoria:plugin/plugin@0.1.0;
+            export scoria:plugin/events@0.1.0;
+            export scoria:plugin/settings@0.1.0;
+            export scoria:plugin/menus@0.1.0;
+            import scoria:plugin/suggest@0.1.0;
+            export scoria:plugin/suggest-handler@0.1.0;
+        }
+    ",
     path: "../../crates/scoria-plugin/wit",
+    world: "scoria:example-plugin/example",
+    // The interfaces are the package's, not this world's: the macro binds
+    // another package's interfaces only when told to.
+    generate_all,
 });
 
 use exports::scoria::plugin::events::{self, Event};
+use exports::scoria::plugin::menus::{self, MenuItem, Target};
 use exports::scoria::plugin::settings::{
     ButtonComponent, Control, DropdownComponent, DropdownOption, Guest as SettingsGuest, Setting,
     SliderComponent, TextComponent, Value,
 };
+use exports::scoria::plugin::suggest_handler;
+use scoria::plugin::suggest::{self, SuggestModal, Suggestion};
 use scoria::plugin::{data, vault, workspace};
 
 struct Example;
@@ -209,13 +232,14 @@ impl Guest for Example {
             command("count-words", "Count words"),
             command("append-line", "Append a line"),
             command("count-vault-words", "Count words in the vault"),
+            command("count-note-words", "Count words in a note..."),
         ]
     }
 
     fn check(id: String, active_path: Option<String>) -> bool {
         match id.as_str() {
             "count-words" | "append-line" => active_path.is_some_and(|p| p.ends_with(".md")),
-            "count-vault-words" => true,
+            "count-vault-words" | "count-note-words" => true,
             _ => false,
         }
     }
@@ -269,6 +293,25 @@ impl Guest for Example {
                     options.unit()
                 ));
                 Ok(())
+            }
+            // The notes are listed now and the count is made when one is
+            // chosen, in `suggest_handler::Guest::choose` below.
+            "count-note-words" => {
+                let mut items: Vec<Suggestion> = vault::files()?
+                    .into_iter()
+                    .filter(|file| file.path.ends_with(".md"))
+                    .map(|file| Suggestion {
+                        text: file.path.trim_end_matches(".md").to_string(),
+                        id: file.path,
+                    })
+                    .collect();
+                items.truncate(10_000);
+                suggest::open(&SuggestModal {
+                    id: "count-note".into(),
+                    placeholder: "Count the words of...".into(),
+                    empty_state_text: "No notes match.".into(),
+                    items,
+                })
             }
             other => Err(format!("unknown command {other}")),
         }
@@ -446,6 +489,73 @@ impl events::Guest for Example {
             workspace::notice(&format!("{notes} notes in the vault (was {before})"));
         }
         Ok(())
+    }
+}
+
+/// The note's count, in the unit the settings tab chose, as a notice.
+fn count_note(path: &str) -> Result<(), String> {
+    let options = Options::load()?;
+    let text = vault::read(path)?;
+    workspace::notice(&format!(
+        "{path}: {} {}",
+        options.count(&text),
+        options.unit()
+    ));
+    Ok(())
+}
+
+/// Rows in the file menu of a note and in the editor's menu over a
+/// selection. Scoria asks as the menu opens, and only about what the
+/// manifest lets the plugin read (here `readVault`: every file); the rows
+/// change nothing until one is clicked.
+impl menus::Guest for Example {
+    fn items(target: Target) -> Vec<MenuItem> {
+        let row = |id: &str, title: &str| MenuItem {
+            id: id.into(),
+            title: title.into(),
+            icon: "sigma".into(),
+            section: "action".into(),
+            disabled: false,
+            checked: false,
+        };
+        match target {
+            Target::File(file) if !file.folder && file.path.ends_with(".md") => {
+                vec![row("count-words", "Count words")]
+            }
+            Target::Editor(editor) if !editor.selection.is_empty() => {
+                vec![MenuItem {
+                    section: "selection".into(),
+                    ..row("count-selection", "Count words in selection")
+                }]
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    fn click(target: Target, id: String) -> Result<(), String> {
+        match (target, id.as_str()) {
+            (Target::File(file), "count-words") => count_note(&file.path),
+            (Target::Editor(editor), "count-selection") => {
+                let options = Options::load()?;
+                workspace::notice(&format!(
+                    "Selection: {} {}",
+                    options.count(&editor.selection),
+                    options.unit()
+                ));
+                Ok(())
+            }
+            (_, other) => Err(format!("unknown menu row {other}")),
+        }
+    }
+}
+
+/// The note chosen in *Count words in a note...*'s modal.
+impl suggest_handler::Guest for Example {
+    fn choose(modal: String, item: String) -> Result<(), String> {
+        match modal.as_str() {
+            "count-note" => count_note(&item),
+            other => Err(format!("unknown modal {other}")),
+        }
     }
 }
 

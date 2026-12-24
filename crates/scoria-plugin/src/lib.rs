@@ -52,9 +52,64 @@ pub mod settings {
 }
 use settings::{Control, Setting, Value};
 
+/// The `plugin-menus` world, bound for its `menus` export alone, which is
+/// looked up in the component as `settings` is.
+mod menu_world {
+    wasmtime::component::bindgen!({
+        world: "plugin-menus",
+        path: "wit",
+        additional_derives: [PartialEq],
+        with: {
+            "scoria:plugin/types": super::scoria::plugin::types,
+            "scoria:plugin/vault": super::scoria::plugin::vault,
+            "scoria:plugin/metadata": super::scoria::plugin::metadata,
+            "scoria:plugin/data": super::scoria::plugin::data,
+            "scoria:plugin/workspace": super::scoria::plugin::workspace,
+        },
+    });
+    pub use exports::scoria::plugin::menus::{Guest, GuestIndices};
+}
+
+/// Rows a plugin adds to a context menu: the world's `menus` interface.
+pub mod menus {
+    pub use super::menu_world::exports::scoria::plugin::menus::{
+        EditorTarget, FileTarget, MenuItem, Target,
+    };
+}
+use menus::{MenuItem, Target};
+
+/// The `plugin-suggest` world: the `suggest` import every component is
+/// offered, and the `suggest-handler` export looked up as `settings` is.
+mod suggest_world {
+    wasmtime::component::bindgen!({
+        world: "plugin-suggest",
+        path: "wit",
+        additional_derives: [PartialEq],
+        with: {
+            "scoria:plugin/types": super::scoria::plugin::types,
+            "scoria:plugin/vault": super::scoria::plugin::vault,
+            "scoria:plugin/metadata": super::scoria::plugin::metadata,
+            "scoria:plugin/data": super::scoria::plugin::data,
+            "scoria:plugin/workspace": super::scoria::plugin::workspace,
+        },
+    });
+    pub use exports::scoria::plugin::suggest_handler::{Guest, GuestIndices};
+}
+
+/// A suggest modal as a plugin describes it: the world's `suggest`
+/// interface.
+pub mod suggest {
+    pub use super::suggest_world::scoria::plugin::suggest::{SuggestModal, Suggestion};
+}
+use suggest::SuggestModal;
+
 /// The export a plugin with a settings tab has: the world's `settings`
 /// interface. It is looked up in the component rather than required of it.
 const SETTINGS_INTERFACE: &str = "scoria:plugin/settings@0.1.0";
+/// The export of a plugin that adds menu rows, and of one that opens
+/// suggest modals, looked up the same way.
+const MENUS_INTERFACE: &str = "scoria:plugin/menus@0.1.0";
+const SUGGEST_HANDLER_INTERFACE: &str = "scoria:plugin/suggest-handler@0.1.0";
 
 const EPOCH_TICK: Duration = Duration::from_millis(5);
 // Relative epochs, not exact wall-clock deadlines: scheduling can add jitter.
@@ -84,6 +139,19 @@ const OWN_WRITE: Duration = Duration::from_secs(60);
 /// A handler that traps or runs out of time this many deliveries in a row
 /// hears no more events until the plugin is loaded again.
 const MAX_STRIKES: u8 = 3;
+/// A menu's rows are asked as it opens, on the window's thread: a check's
+/// budget, since the menu waits for every plugin's answer.
+const MENU_EPOCHS: u64 = CHECK_EPOCHS;
+/// The rows one plugin adds to one menu, and the bytes of a row's title,
+/// its icon's name and its section's.
+const MAX_MENU_ITEMS: usize = 16;
+const MAX_MENU_TITLE: usize = 128;
+const MAX_MENU_NAME: usize = 64;
+/// A suggest modal's items, and the bytes of an item's id and text and of
+/// the modal's placeholder and empty-state text.
+const MAX_SUGGESTIONS: usize = 10_000;
+const MAX_SUGGESTION: usize = 1024;
+const MAX_SUGGEST_LABEL: usize = 256;
 
 /// The fence languages Obsidian renders itself, which a plugin cannot claim:
 /// `mermaid` diagrams, the Search plugin's `query` and the Bases plugin's
@@ -426,6 +494,10 @@ pub struct Outcome {
     /// Writes that could not be made after the command returned: the file
     /// changed on disk while it ran, or the write failed.
     pub errors: Vec<String>,
+    /// A suggest modal the call opened, for the app to draw. The plugin's
+    /// choice from it goes to [`Runtime::choose`], or [`Runtime::close_suggest`]
+    /// says it was closed without one.
+    pub suggest: Option<SuggestModal>,
 }
 
 /// One change a command asked for, held until it returns: a failed or
@@ -452,18 +524,25 @@ struct Call {
     data: Option<String>,
     /// Which export is running, for what it may change.
     phase: Phase,
+    /// The suggest modal the call opened, opened when it returns `ok`.
+    suggest: Option<SuggestModal>,
 }
 
 /// The export a call is in. A command reads and changes what the manifest
-/// grants. A settings tab being displayed reads the same and changes
-/// nothing; a change to one of its settings may save `data.json` and
-/// leaves the vault's files alone, which are a command's to change.
+/// grants, and so do a menu row's click and a suggest modal's choice. An
+/// event handler does too, and opens no modal: nobody asked for one. A
+/// settings tab being displayed, and a menu's rows being asked for, read
+/// the same and change nothing; a change to one of a tab's settings may
+/// save `data.json` and leaves the vault's files alone, which are a
+/// command's to change.
 #[derive(Clone, Copy, Default, PartialEq)]
 enum Phase {
     #[default]
     Command,
+    Events,
     Display,
     Change,
+    Menu,
 }
 
 /// What `vault.modify` and `data.save` answer while a tab is displayed.
@@ -471,6 +550,9 @@ const DISPLAY_IS_READ_ONLY: &str = "a settings tab changes nothing while it is d
 /// What `vault.modify` answers a setting's change.
 const CHANGE_KEEPS_THE_VAULT: &str =
     "a setting's change saves the plugin's data only; change the vault from a command";
+/// What `vault.modify` and `data.save` answer while a menu's rows are asked.
+const MENU_IS_READ_ONLY: &str =
+    "a menu's rows change nothing as it opens; change things when a row is clicked";
 
 impl Call {
     fn open_note(&self, path: &str) -> Option<&OpenNote> {
@@ -504,6 +586,9 @@ struct Host {
     /// Set while a command runs; every vault call outside one is refused.
     call: Option<Call>,
     notices: Vec<String>,
+    /// Whether the component exports `suggest-handler`, without which a
+    /// modal it opened could tell it nothing.
+    can_suggest: bool,
 }
 impl Host {
     fn new(permissions: Permissions) -> Self {
@@ -519,6 +604,7 @@ impl Host {
                 .build(),
             call: None,
             notices: Vec::new(),
+            can_suggest: false,
         }
     }
     fn clear(&mut self) {
@@ -574,9 +660,10 @@ impl scoria::plugin::vault::Host for Host {
             });
         }
         match call.phase {
-            Phase::Command => {}
+            Phase::Command | Phase::Events => {}
             Phase::Display => return Err(DISPLAY_IS_READ_ONLY.into()),
             Phase::Change => return Err(CHANGE_KEEPS_THE_VAULT.into()),
+            Phase::Menu => return Err(MENU_IS_READ_ONLY.into()),
         }
         if text.len() > MAX_NOTE || text.contains('\r') || text.contains('\0') {
             return Err("invalid note replacement (use LF text within 2 MiB)".into());
@@ -639,8 +726,10 @@ impl scoria::plugin::data::Host for Host {
     }
     fn save(&mut self, json: String) -> Result<(), String> {
         self.data_access()?;
-        if self.call.as_ref().map(|call| call.phase) == Some(Phase::Display) {
-            return Err(DISPLAY_IS_READ_ONLY.into());
+        match self.call.as_ref().map(|call| call.phase) {
+            Some(Phase::Display) => return Err(DISPLAY_IS_READ_ONLY.into()),
+            Some(Phase::Menu) => return Err(MENU_IS_READ_ONLY.into()),
+            _ => {}
         }
         if json.len() > MAX_NOTE {
             return Err("plugin data is larger than 2 MiB".into());
@@ -671,6 +760,69 @@ impl scoria::plugin::workspace::Host for Host {
             self.notices.push(message);
         }
     }
+}
+impl suggest_world::scoria::plugin::suggest::Host for Host {
+    fn open(&mut self, modal: SuggestModal) -> Result<(), String> {
+        if !self.can_suggest {
+            return Err(format!(
+                "a suggest modal tells its choice to {SUGGEST_HANDLER_INTERFACE}, which the component does not export"
+            ));
+        }
+        let call = self
+            .call
+            .as_mut()
+            .filter(|call| call.phase == Phase::Command);
+        let call = call.ok_or("a suggest modal is opened by a command, a menu row or a choice")?;
+        if call.suggest.is_some() {
+            return Err("a call opens one suggest modal".into());
+        }
+        call.suggest = Some(checked_suggest(modal)?);
+        Ok(())
+    }
+}
+
+/// Whether a line of text a plugin gave can be drawn as one: within `limit`
+/// bytes and without control characters.
+fn one_line(text: &str, limit: usize) -> bool {
+    text.len() <= limit && !text.chars().any(char::is_control)
+}
+
+/// A suggest modal the chooser can draw and whose items it can name back:
+/// otherwise what is wrong with it.
+fn checked_suggest(modal: SuggestModal) -> Result<SuggestModal, String> {
+    if !valid_id(&modal.id) {
+        return Err("a suggest modal needs an id of letters, digits, - and _".into());
+    }
+    if !one_line(&modal.placeholder, MAX_SUGGEST_LABEL)
+        || !one_line(&modal.empty_state_text, MAX_SUGGEST_LABEL)
+    {
+        return Err(format!(
+            "a suggest modal's placeholder and empty-state text are one line within {MAX_SUGGEST_LABEL} bytes"
+        ));
+    }
+    if modal.items.len() > MAX_SUGGESTIONS {
+        return Err(format!(
+            "a suggest modal lists at most {MAX_SUGGESTIONS} items"
+        ));
+    }
+    let mut ids = std::collections::HashSet::new();
+    for item in &modal.items {
+        if item.id.is_empty() || !one_line(&item.id, MAX_SUGGESTION) {
+            return Err(format!(
+                "a suggestion's id is one line of 1 to {MAX_SUGGESTION} bytes"
+            ));
+        }
+        if item.text.trim().is_empty() || !one_line(&item.text, MAX_SUGGESTION) {
+            return Err(format!(
+                "suggestion {:?}: its text is one line of 1 to {MAX_SUGGESTION} bytes",
+                item.id
+            ));
+        }
+        if !ids.insert(item.id.as_str()) {
+            return Err(format!("suggestion {:?} is listed twice", item.id));
+        }
+    }
+    Ok(modal)
 }
 
 /// Writes a plugin's `data.json` exactly as the plugin wrote the JSON -- the
@@ -1028,6 +1180,67 @@ fn checked_value(setting: &Setting, value: Value) -> Result<Value, String> {
     }
 }
 
+/// A Lucide icon's name, or a menu section's: lowercase ASCII letters,
+/// digits and `-` (a section may also have `_` and `.`), within
+/// [`MAX_MENU_NAME`] bytes.
+fn valid_menu_name(name: &str, extra: &[u8]) -> bool {
+    name.len() <= MAX_MENU_NAME
+        && name.bytes().all(|b| {
+            b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || extra.contains(&b)
+        })
+}
+
+/// The rows a plugin added to a menu, if the host can draw them and name
+/// each back to the plugin: otherwise what is wrong with which row.
+fn checked_menu_items(items: Vec<MenuItem>) -> Result<Vec<MenuItem>, String> {
+    if items.len() > MAX_MENU_ITEMS {
+        return Err(format!("more than {MAX_MENU_ITEMS} menu rows"));
+    }
+    for (ix, item) in items.iter().enumerate() {
+        let row = format!("menu row {:?}", item.id);
+        if !valid_id(&item.id) {
+            return Err(format!(
+                "menu row {}: it needs an id of letters, digits, - and _",
+                ix + 1
+            ));
+        }
+        if items[..ix].iter().any(|old| old.id == item.id) {
+            return Err(format!("{row}: the id is used twice"));
+        }
+        if item.title.trim().is_empty() || !one_line(&item.title, MAX_MENU_TITLE) {
+            return Err(format!(
+                "{row}: a title is one line of 1 to {MAX_MENU_TITLE} bytes"
+            ));
+        }
+        if !valid_menu_name(&item.icon, &[]) {
+            return Err(format!(
+                "{row}: {:?} is not a Lucide icon's name",
+                item.icon
+            ));
+        }
+        if !valid_menu_name(&item.section, b"_.") {
+            return Err(format!("{row}: {:?} is not a section's name", item.section));
+        }
+    }
+    Ok(items)
+}
+
+/// One row a plugin added to a menu, with the plugin's id: what the app
+/// draws, and what it names back to [`Runtime::click`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct PluginMenuItem {
+    pub plugin: String,
+    pub item: MenuItem,
+}
+
+/// What asking the plugins for a menu's rows came to: the rows, in the
+/// plugins' order and each plugin's own, and what went wrong with whom.
+#[derive(Debug, Default)]
+pub struct MenuRows {
+    pub items: Vec<PluginMenuItem>,
+    pub errors: Vec<String>,
+}
+
 struct Loaded {
     /// The manifest's name.
     name: String,
@@ -1046,6 +1259,22 @@ struct Loaded {
     settings_at: Option<tab::GuestIndices>,
     /// That export of the running instance.
     settings: Option<tab::Guest>,
+    /// The same for the `menus` and `suggest-handler` exports.
+    menus_at: Option<menu_world::GuestIndices>,
+    menus: Option<menu_world::Guest>,
+    suggest_at: Option<suggest_world::GuestIndices>,
+    suggest_handler: Option<suggest_world::Guest>,
+    /// The menu the plugin was last asked about and the rows it answered,
+    /// which a click is checked against.
+    menu: Option<(Target, Vec<MenuItem>)>,
+    /// Menus in a row whose rows trapped or ran out of time, and whether
+    /// that reached [`MAX_STRIKES`]: the plugin is then asked about no
+    /// more menus until it is loaded again.
+    menu_strikes: u8,
+    menus_off: bool,
+    /// The suggest modal open for the plugin and the ids of its items,
+    /// which a choice is checked against.
+    open_suggest: Option<(String, std::collections::HashSet<String>)>,
     /// Why the plugin could not be started again after a trap, while it
     /// could not: its next call starts it ([`Loaded::started`]).
     stopped: Option<String>,
@@ -1141,6 +1370,17 @@ struct Started {
     store: Store<Host>,
     settings: Option<tab::Guest>,
     handler: Option<Handler>,
+    menus: Option<menu_world::Guest>,
+    suggest_handler: Option<suggest_world::Guest>,
+}
+
+/// Where a component exports each optional interface the host looks up in
+/// the component itself, read as it loads: `None` for one it lacks.
+#[derive(Default)]
+struct Exports<'a> {
+    settings: Option<&'a tab::GuestIndices>,
+    menus: Option<&'a menu_world::GuestIndices>,
+    suggest: Option<&'a suggest_world::GuestIndices>,
 }
 
 /// A store and an instance of a plugin, as new: what loading makes, and what
@@ -1151,11 +1391,12 @@ fn instantiate(
     pre: &PluginPre<Host>,
     permissions: Permissions,
     data_path: &str,
-    settings_at: Option<&tab::GuestIndices>,
+    exports: Exports,
 ) -> Result<Started, String> {
     let wants_events = !permissions.events.is_empty();
     let mut host = Host::new(permissions);
     host.data_path = data_path.to_string();
+    host.can_suggest = exports.suggest.is_some();
     let mut store = Store::new(engine, host);
     store.limiter(|host| &mut host.limits);
     store.epoch_deadline_trap();
@@ -1165,8 +1406,21 @@ fn instantiate(
         .instantiate(&mut store)
         .map_err(|e| e.to_string())?;
     let plugin = Plugin::new(&mut store, &instance).map_err(|e| e.to_string())?;
-    let settings = match settings_at {
+    let settings = match exports.settings {
         Some(at) => Some(settings_export(at, &instance, &mut store)?),
+        None => None,
+    };
+    let menus = match exports.menus {
+        Some(at) => Some(
+            at.load(&mut store, &instance)
+                .map_err(|e| format!("the component's menus interface is not the world's: {e}"))?,
+        ),
+        None => None,
+    };
+    let suggest_handler = match exports.suggest {
+        Some(at) => Some(at.load(&mut store, &instance).map_err(|e| {
+            format!("the component's suggest-handler interface is not the world's: {e}")
+        })?),
         None => None,
     };
     let handler = match wants_events {
@@ -1178,6 +1432,8 @@ fn instantiate(
         store,
         settings,
         handler,
+        menus,
+        suggest_handler,
     })
 }
 
@@ -1215,6 +1471,36 @@ fn settings_indices(
     tab::GuestIndices::new(pre.instance_pre())
         .map(Some)
         .map_err(|e| format!("the component's settings interface is not the world's: {e}"))
+}
+
+/// Where a component exports `menus`, or `None` for one that does not.
+fn menus_indices(
+    component: &Component,
+    pre: &PluginPre<Host>,
+) -> Result<Option<menu_world::GuestIndices>, String> {
+    if component.get_export_index(None, MENUS_INTERFACE).is_none() {
+        return Ok(None);
+    }
+    menu_world::GuestIndices::new(pre.instance_pre())
+        .map(Some)
+        .map_err(|e| format!("the component's menus interface is not the world's: {e}"))
+}
+
+/// Where a component exports `suggest-handler`, or `None` for one that
+/// does not.
+fn suggest_indices(
+    component: &Component,
+    pre: &PluginPre<Host>,
+) -> Result<Option<suggest_world::GuestIndices>, String> {
+    if component
+        .get_export_index(None, SUGGEST_HANDLER_INTERFACE)
+        .is_none()
+    {
+        return Ok(None);
+    }
+    suggest_world::GuestIndices::new(pre.instance_pre())
+        .map(Some)
+        .map_err(|e| format!("the component's suggest-handler interface is not the world's: {e}"))
 }
 
 /// The `settings` export of an instance, with the world's types.
@@ -1384,6 +1670,13 @@ fn load_one(
     let mut linker = Linker::<Host>::new(engine);
     Plugin::add_to_linker::<Host, HasSelf<Host>>(&mut linker, |host| host)
         .map_err(|e| e.to_string())?;
+    // Offered to every component, used by those that open a modal: a
+    // component that does not import it is linked as before.
+    suggest_world::scoria::plugin::suggest::add_to_linker::<Host, HasSelf<Host>>(
+        &mut linker,
+        |host| host,
+    )
+    .map_err(|e| e.to_string())?;
     let pre = PluginPre::new(
         linker
             .instantiate_pre(&component)
@@ -1391,6 +1684,8 @@ fn load_one(
     )
     .map_err(|e| e.to_string())?;
     let settings_at = settings_indices(&component, &pre)?;
+    let menus_at = menus_indices(&component, &pre)?;
+    let suggest_at = suggest_indices(&component, &pre)?;
     let events = &manifest.scoria.events;
     for (ix, name) in events.iter().enumerate() {
         if !EVENT_NAMES.contains(&name.as_str()) || events[..ix].contains(name) {
@@ -1406,12 +1701,18 @@ fn load_one(
         mut store,
         settings,
         handler,
+        menus,
+        suggest_handler,
     } = instantiate(
         engine,
         &pre,
         manifest.scoria.clone(),
         &data_path,
-        settings_at.as_ref(),
+        Exports {
+            settings: settings_at.as_ref(),
+            menus: menus_at.as_ref(),
+            suggest: suggest_at.as_ref(),
+        },
     )?;
     arm(&mut store, RUN_EPOCHS);
     let guest_commands = instance
@@ -1462,6 +1763,14 @@ fn load_one(
         store,
         settings_at,
         settings,
+        menus_at,
+        menus,
+        suggest_at,
+        suggest_handler,
+        menu: None,
+        menu_strikes: 0,
+        menus_off: false,
+        open_suggest: None,
         stopped: None,
         restarts_fail: false,
         commands,
@@ -1490,15 +1799,26 @@ impl Loaded {
                 &self.pre,
                 self.permissions.clone(),
                 &data_path,
-                self.settings_at.as_ref(),
+                Exports {
+                    settings: self.settings_at.as_ref(),
+                    menus: self.menus_at.as_ref(),
+                    suggest: self.suggest_at.as_ref(),
+                },
             ),
         };
         match restarted {
             Ok(started) => {
+                // What the old instance answered is not the new one's: a
+                // click or a choice on it is refused rather than handed to
+                // an instance that never saw the menu or the modal.
+                self.menu = None;
+                self.open_suggest = None;
                 self.instance = started.instance;
                 self.store = started.store;
                 self.settings = started.settings;
                 self.handler = started.handler;
+                self.menus = started.menus;
+                self.suggest_handler = started.suggest_handler;
                 self.stopped = None;
             }
             Err(error) => self.stopped = Some(error),
@@ -1518,6 +1838,142 @@ impl Loaded {
     }
 }
 impl Loaded {
+    /// Makes what a call that returned `ok` asked for, and opens the suggest
+    /// modal it opened: the plugin's choice from it is checked against it.
+    fn conclude(&mut self, mut call: Call, data_path: &str, outcome: &mut Outcome) {
+        if let Some(modal) = call.suggest.take() {
+            let ids = modal.items.iter().map(|item| item.id.clone()).collect();
+            self.open_suggest = Some((modal.id.clone(), ids));
+            outcome.suggest = Some(modal);
+        }
+        commit(call, data_path, outcome);
+    }
+
+    /// A call that runs as a command's `run` does -- a menu row's click, a
+    /// suggest modal's choice -- under a command's time limit and with its
+    /// host calls; what it changed is made once it returns `ok`, and a trap
+    /// or the limit starts the plugin again. `what` names it to the user.
+    fn command_call(
+        &mut self,
+        context: RunContext,
+        what: &str,
+        call: impl FnOnce(&mut Store<Host>) -> wasmtime::Result<Result<(), String>>,
+    ) -> Result<Outcome, String> {
+        let RunContext {
+            active,
+            open,
+            access,
+        } = context;
+        let open = open
+            .into_iter()
+            .filter(|note| note.text.len() <= MAX_NOTE)
+            .collect();
+        arm(&mut self.store, RUN_EPOCHS);
+        let host = self.store.data_mut();
+        host.clear();
+        host.call = Some(Call {
+            active,
+            open,
+            access,
+            ..Call::default()
+        });
+        let result = call(&mut self.store);
+        let host = self.store.data_mut();
+        let pending = host.call.take();
+        let data_path = host.data_path.clone();
+        let mut outcome = Outcome {
+            notices: std::mem::take(&mut host.notices),
+            ..Outcome::default()
+        };
+        host.clear();
+        match result {
+            Ok(answer) => answer?,
+            Err(error) => {
+                self.restart();
+                return Err(stopped(&error, what));
+            }
+        }
+        if let Some(pending) = pending {
+            self.conclude(pending, &data_path, &mut outcome);
+        }
+        Ok(outcome)
+    }
+
+    /// Whether the manifest lets the plugin read what a menu was opened on:
+    /// anything under `readVault`, the active note alone under
+    /// `readActiveNote`.
+    fn may_read(&self, target: &Target, active: Option<&str>) -> bool {
+        let (path, folder) = match target {
+            Target::File(file) => (file.path.as_str(), file.folder),
+            Target::Editor(editor) => (editor.path.as_str(), false),
+        };
+        let p = &self.permissions;
+        p.read_vault || (p.read_active_note && !folder && active == Some(path))
+    }
+
+    /// Asks the plugin for the rows it adds to a menu opened on `target`,
+    /// under [`MENU_EPOCHS`], and keeps them for a click to be checked
+    /// against. `None` for a plugin that adds no rows to menus, has been
+    /// switched off for them, or may not read what the menu is on.
+    fn menu_items(
+        &mut self,
+        target: &Target,
+        context: &RunContext,
+    ) -> Option<Result<Vec<MenuItem>, String>> {
+        self.menus_at.as_ref()?;
+        if self.menus_off || !self.may_read(target, context.active.as_deref()) {
+            return None;
+        }
+        self.menu = None;
+        let asked = match self.started() {
+            Err(error) => Err(error),
+            Ok(()) => {
+                let menus = self.menus.clone()?;
+                arm(&mut self.store, MENU_EPOCHS);
+                let host = self.store.data_mut();
+                host.clear();
+                host.call = Some(Call {
+                    active: context.active.clone(),
+                    open: (context.open.iter())
+                        .filter(|note| note.text.len() <= MAX_NOTE)
+                        .cloned()
+                        .collect(),
+                    access: context.access.clone(),
+                    phase: Phase::Menu,
+                    ..Call::default()
+                });
+                let result = menus.call_items(&mut self.store, target);
+                // What it posted while asked is not shown: a menu is no
+                // place for a notice.
+                self.store.data_mut().clear();
+                result.map_err(|error| {
+                    self.restart();
+                    stopped(&error, "its menu rows")
+                })
+            }
+        };
+        let items = match asked {
+            Ok(items) => {
+                self.menu_strikes = 0;
+                checked_menu_items(items)
+            }
+            Err(mut message) => {
+                self.menu_strikes += 1;
+                if self.menu_strikes >= MAX_STRIKES {
+                    self.menus_off = true;
+                    message.push_str("; it adds no more menu rows until it is loaded again");
+                }
+                Err(message)
+            }
+        };
+        if let Ok(rows) = &items {
+            if !rows.is_empty() {
+                self.menu = Some((target.clone(), rows.clone()));
+            }
+        }
+        Some(items)
+    }
+
     /// Asks the plugin for its settings tab and keeps what it answered, for
     /// the next change to be checked against. `None` for a plugin whose
     /// component has no tab.
@@ -1990,6 +2446,7 @@ impl Runtime {
             active,
             open,
             access,
+            phase: Phase::Events,
             ..Call::default()
         });
         let result = handler.call(&mut p.store, (batch,));
@@ -2085,9 +2542,116 @@ impl Runtime {
             }
         }
         if let Some(call) = call {
-            commit(call, &data_path, &mut outcome);
+            p.conclude(call, &data_path, &mut outcome);
         }
         Ok(outcome)
+    }
+
+    /// Whether a loaded plugin adds rows to menus: whether its component
+    /// exports the `menus` interface. Known since it loaded.
+    pub fn has_menus(&self, plugin: &str) -> bool {
+        self.plugins
+            .get(plugin)
+            .is_some_and(|p| p.menus_at.is_some())
+    }
+
+    /// Whether any loaded plugin is still asked about menus. When none is,
+    /// a menu opens without anything being made for them.
+    pub fn wants_menus(&self) -> bool {
+        self.plugins
+            .values()
+            .any(|p| p.menus_at.is_some() && !p.menus_off)
+    }
+
+    /// The rows the plugins add to a menu opened on `target`, asked of each
+    /// plugin that exports `menus` and may read what the menu is on, in the
+    /// order of their ids, each under a check's time limit. A plugin that
+    /// fails, traps or runs out of time adds no rows, and is said in
+    /// `errors`; one that does so three menus in a row is asked about no
+    /// more until it is loaded again. Nothing is changed while they are
+    /// asked.
+    pub fn menu_items(&mut self, target: &Target, context: &RunContext) -> MenuRows {
+        let mut rows = MenuRows::default();
+        for (id, p) in self.plugins.iter_mut() {
+            match p.menu_items(target, context) {
+                None => {}
+                Some(Ok(items)) => {
+                    rows.items
+                        .extend(items.into_iter().map(|item| PluginMenuItem {
+                            plugin: id.clone(),
+                            item,
+                        }))
+                }
+                Some(Err(error)) => rows.errors.push(format!("{id}: {error}")),
+            }
+        }
+        rows
+    }
+
+    /// A row `plugin` added to the menu opened on `target` was clicked.
+    /// Refused unless the plugin's last answer was for that menu and listed
+    /// the row enabled; then run as a command is, with `context`.
+    pub fn click(
+        &mut self,
+        plugin: &str,
+        target: &Target,
+        id: &str,
+        context: RunContext,
+    ) -> Result<Outcome, String> {
+        let p = self
+            .plugins
+            .get_mut(plugin)
+            .ok_or("the plugin is not loaded")?;
+        if p.menus_at.is_none() {
+            return Err("the plugin adds no menu rows".into());
+        }
+        let (_, rows) = (p.menu.take())
+            .filter(|(asked, _)| asked == target)
+            .ok_or("the plugin added no rows to this menu")?;
+        let row = (rows.iter().find(|row| row.id == id))
+            .ok_or_else(|| format!("the plugin added no menu row {id:?}"))?;
+        if row.disabled {
+            return Err(format!("menu row {id:?} is disabled"));
+        }
+        p.started()?;
+        let menus = p.menus.clone().ok_or("the plugin is not running")?;
+        p.command_call(context, "the menu row", |store| {
+            menus.call_click(store, target, id)
+        })
+    }
+
+    /// An item was chosen from the suggest modal `plugin` opened. Refused
+    /// unless that modal is the one open and listed the item; then run as a
+    /// command is, with `context`. The modal is closed either way.
+    pub fn choose(
+        &mut self,
+        plugin: &str,
+        modal: &str,
+        item: &str,
+        context: RunContext,
+    ) -> Result<Outcome, String> {
+        let p = self
+            .plugins
+            .get_mut(plugin)
+            .ok_or("the plugin is not loaded")?;
+        let (open, items) = (p.open_suggest.take())
+            .filter(|(open, _)| open == modal)
+            .ok_or_else(|| format!("the plugin has no suggest modal {modal:?} open"))?;
+        if !items.contains(item) {
+            return Err(format!("suggest modal {open:?} listed no item {item:?}"));
+        }
+        p.started()?;
+        let handler = (p.suggest_handler.clone()).ok_or("the plugin is not running")?;
+        p.command_call(context, "the choice", |store| {
+            handler.call_choose(store, modal, item)
+        })
+    }
+
+    /// The suggest modal `plugin` opened was closed with nothing chosen.
+    pub fn close_suggest(&mut self, plugin: &str) {
+        if let Some(p) = self.plugins.get_mut(plugin) {
+            p.open_suggest = None;
+        }
     }
 
     /// Whether a loaded plugin has a settings tab: whether its component
@@ -2430,6 +2994,91 @@ mod tests {
         assert_eq!(slider_step(&s, 4.9), 6.0);
         assert_eq!(slider_step(&s, 9.9), 10.0);
         assert_eq!(slider_step(&s, 99.0), 10.0);
+    }
+    fn menu_item(id: &str, title: &str, icon: &str, section: &str) -> MenuItem {
+        MenuItem {
+            id: id.into(),
+            title: title.into(),
+            icon: icon.into(),
+            section: section.into(),
+            disabled: false,
+            checked: false,
+        }
+    }
+    #[test]
+    fn menu_rows_are_checked_row_by_row() {
+        let fine = vec![
+            menu_item("a", "A", "", ""),
+            menu_item("b", "B", "file-plus", "action"),
+            menu_item("c", "C", "x", "view.linked_2"),
+        ];
+        assert_eq!(checked_menu_items(fine.clone()), Ok(fine));
+        let wrong = [
+            (vec![menu_item("", "A", "", "")], "needs an id"),
+            (
+                vec![menu_item("a", "A", "", ""), menu_item("a", "B", "", "")],
+                "used twice",
+            ),
+            (vec![menu_item("a", " ", "", "")], "a title is one line"),
+            (vec![menu_item("a", "A\nB", "", "")], "a title is one line"),
+            (
+                vec![menu_item("a", &"x".repeat(MAX_MENU_TITLE + 1), "", "")],
+                "a title is one line",
+            ),
+            (vec![menu_item("a", "A", "File", "")], "Lucide icon"),
+            (vec![menu_item("a", "A", "../x", "")], "Lucide icon"),
+            (vec![menu_item("a", "A", "", "a b")], "section"),
+            (vec![menu_item("a", "A", "", ""); 17], "more than 16"),
+        ];
+        for (rows, why) in wrong {
+            let error = checked_menu_items(rows).expect_err(why);
+            assert!(error.contains(why), "{error}");
+        }
+    }
+    #[test]
+    fn a_suggest_modal_is_checked_and_opened_by_a_command_only() {
+        use suggest::Suggestion;
+        let modal = |items: &[(&str, &str)]| SuggestModal {
+            id: "m".into(),
+            placeholder: "Pick".into(),
+            empty_state_text: String::new(),
+            items: items
+                .iter()
+                .map(|(id, text)| Suggestion {
+                    id: id.to_string(),
+                    text: text.to_string(),
+                })
+                .collect(),
+        };
+        assert!(checked_suggest(modal(&[("a", "A"), ("b", "B")])).is_ok());
+        for (items, why) in [
+            (&[("a", "A"), ("a", "B")][..], "listed twice"),
+            (&[("", "A")][..], "id is one line"),
+            (&[("a", "")][..], "text is one line"),
+            (&[("a", "A\tB")][..], "text is one line"),
+        ] {
+            let error = checked_suggest(modal(items)).expect_err(why);
+            assert!(error.contains(why), "{error}");
+        }
+        let bad_id = SuggestModal {
+            id: "a b".into(),
+            ..modal(&[])
+        };
+        assert!(checked_suggest(bad_id).is_err());
+        use suggest_world::scoria::plugin::suggest::Host as _;
+        let mut host = Host::new(permissions(false, false, false));
+        running(&mut host, true);
+        // Without the export there is nobody to tell the choice.
+        let error = host.open(modal(&[])).unwrap_err();
+        assert!(error.contains("does not export"), "{error}");
+        host.can_suggest = true;
+        host.open(modal(&[])).unwrap();
+        assert!(host.open(modal(&[])).is_err());
+        for phase in [Phase::Events, Phase::Display, Phase::Change, Phase::Menu] {
+            running(&mut host, true);
+            host.call.as_mut().unwrap().phase = phase;
+            assert!(host.open(modal(&[])).is_err());
+        }
     }
     #[test]
     fn the_vault_grant_reaches_no_vault_when_none_is_open() {

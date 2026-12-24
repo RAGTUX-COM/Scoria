@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Rebuilds the components tests/host.rs loads from this guest: ../guest.wasm
-# (the event handler and the settings tab, the world `plugin-events-settings`),
-# ../guest-events.wasm and ../guest-settings.wasm (one of the two each) and
-# ../guest-plain.wasm (neither: the world `plugin`). ../guest-0.8.wasm is not
+# (the event handler, the settings tab, menu rows and suggest modals, in a
+# world the guest writes itself), ../guest-events.wasm and
+# ../guest-settings.wasm (the handler or the tab, the worlds `plugin-events`
+# and `plugin-settings`) and ../guest-plain.wasm (none: the world `plugin`). ../guest-0.8.wasm is not
 # rebuilt: it is the guest as releases 0.8.1 and 0.8.2 had it, kept to show
 # that a component built for their world still loads. Needs cargo with
 # the wasm32-unknown-unknown target, lld and wasm-tools on the path; on NixOS,

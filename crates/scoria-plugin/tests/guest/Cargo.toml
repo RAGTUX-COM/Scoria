@@ -13,12 +13,15 @@ publish = false
 crate-type = ["cdylib"]
 
 [features]
-default = ["events", "settings"]
+default = ["events", "settings", "menus"]
 # The `plugin-events` world's handler and the `plugin-settings` world's tab:
 # with both the guest is one of `plugin-events-settings`, with neither of
 # `plugin` alone.
 events = []
 settings = []
+# Menu rows and suggest modals, with the two above: the guest names a world
+# of its own that has all four, as a plugin outside this package would.
+menus = ["events", "settings"]
 
 [dependencies]
 wit-bindgen = { version = "0.63", default-features = false, features = ["macros", "realloc"] }

@@ -235,6 +235,7 @@ impl Workspace {
         self.file_menu = Some(file_menu::Menu {
             position,
             submenu: Default::default(),
+            plugin_rows: Vec::new(),
             anchor: Anchor::TopLeft,
             target: file_menu::Target::SideTab { kind },
         });

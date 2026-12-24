@@ -22,6 +22,11 @@ What it does:
 - It keeps a count of the vault's notes in `data.json` beside the word total, and posts a
   notice when the number moves: its manifest lists the events `create`, `delete`, `rename`
   and `resolved`, and its `events.handle` counts again when one arrives.
+- A note's **file menu** (a right click on it in the Files view, a link, a tab...) has a
+  *Count words* row, and the **editor's menu** has *Count words in selection* while text is
+  selected.
+- **Count words in a note...** opens a **suggest modal** of the vault's notes and counts the
+  one chosen.
 
 ## Build it
 
@@ -44,11 +49,32 @@ palette under "Example Plugin".
 
 Copy this directory, choose an id of ASCII letters, digits, `-` and `_` that matches the
 plugin's folder, and implement the world's exports. The world is named in `src/lib.rs`
-(`wit_bindgen::generate!`): `plugin` is commands and code blocks, `plugin-settings` is
-`plugin` and a settings tab, `plugin-events` is `plugin` and an event handler, and
-`plugin-events-settings`, which this example uses, has both. A plugin names the smallest
-world that holds what it does and leaves the other interfaces out; a component built for
-`plugin` before there were tabs or events loads unchanged. Ask in the manifest's `scoria`
+(`wit_bindgen::generate!`): `plugin` is commands and code blocks, and each addition has a
+world of `plugin` and itself: `plugin-settings` (a settings tab), `plugin-events` (an event
+handler), `plugin-menus` (menu rows) and `plugin-suggest` (suggest modals);
+`plugin-events-settings` has the first two. A plugin with one addition names its world; a
+plugin with more writes its own, as this one does:
+
+```rust
+wit_bindgen::generate!({
+    inline: "
+        package my:plugin;
+        world mine {
+            include scoria:plugin/plugin@0.1.0;
+            export scoria:plugin/settings@0.1.0;
+            export scoria:plugin/menus@0.1.0;
+        }
+    ",
+    path: "../../crates/scoria-plugin/wit",
+    world: "my:plugin/mine",
+    generate_all,
+});
+```
+
+`generate_all` is what makes the macro bind interfaces of another package. Scoria looks
+each export up in the component and cannot tell such a world from one of the package's.
+Leave out what the plugin does not do; a component built for `plugin` before there were
+tabs, events or menus loads unchanged. Ask in the manifest's `scoria`
 object only for the access the plugin needs: `readActiveNote`, `writeActiveNote`, `readVault`,
 `writeVault`, `pluginData`. A key the host does not know stops the plugin loading.
 
@@ -128,12 +154,45 @@ count for that reason), and keep no copy in memory between calls. Saving it is n
 the file is in the configuration folder, which is not among the vault's files, so the handler
 is not called for a setting's change.
 
+## Menu rows
+
+A plugin that exports `menus` (the world `plugin-menus`) is asked for rows each time a menu
+opens on something its manifest lets it read: `readVault` for any file or folder,
+`readActiveNote` for the active note only. Nothing goes in the manifest.
+
+- `items(target)` returns the rows. `target` is `file(path, folder)` for Obsidian's
+  `file-menu` (a file or folder of the Files view, a file's row in Backlinks, Outgoing links,
+  Search and Bases, a link in reading view, the view header's and a tab's menu) or
+  `editor(path, selection, from, to)` for its `editor-menu` (the note, the selected text and
+  its byte offsets in the text `vault.read` gives; `from` equals `to` at the caret). A row is a
+  `menu-item`: `id` (letters, digits, `-`, `_`), `title`, `icon` (a Lucide name; drawn when
+  Scoria bundles that icon), `section`, `disabled`, `checked`. At most 16 rows.
+- A `section` that names one of the menu's own (`open`, `action`, `view`, `system`, `danger`,
+  `selection`, `clipboard`, ...) puts the row at the end of that section when the menu has it;
+  any other section, or none, puts it after the menu's own rows.
+- `items` has a check's budget, two ticks, and changes nothing: `vault.modify`, `data.save`
+  and `suggest.open` are refused and notices are dropped. A plugin that traps or is slow adds
+  no rows; three menus in a row and it is not asked again until it is reloaded.
+- `click(target, id)` is called when a row is clicked, and runs as a command does. Scoria
+  calls it only for a row your last `items` returned for that menu, not disabled.
+
+## Suggest modals
+
+A plugin that imports `suggest` and exports `suggest-handler` (the world `plugin-suggest`) can
+open Obsidian's `FuzzySuggestModal` as data: `suggest::open(modal)` from a command, a menu
+row's `click` or a `choose`, once per call. The modal has an `id`, a `placeholder`, an
+`empty-state-text` and up to 10,000 `items`, each an `id` and the `text` the user sees and
+types against. It opens when the call returns `ok`, in Scoria's chooser, which does the
+matching. The chosen item comes back to `choose(modal, item)`, which runs as a command does and
+may open another modal; Escape closes it without a call. An event handler, a settings tab or
+a menu's `items` cannot open one.
+
 Command ids follow Obsidian's `<plugin-id>:<command-id>` (`example-plugin:count-words`).
 Built-in command ids and namespaces are reserved, and so are the fence languages `mermaid`,
 `query` and `base`; a plugin claiming one is not loaded. There is no network, WASI or
 timer; the only work a plugin does unasked is its event handler's. A component has memory,
 size and time limits: a ticker advances the engine's epoch every 5 ms, a check has two ticks
-and a command, a code block, a batch of events, a tab's `display` or a setting's `change`
-twenty. A call
+and a menu's rows two, and a command, a code block, a batch of events, a tab's `display`, a
+setting's `change`, a menu row's click or a modal's choice twenty. A call
 that runs past its limit, or traps, is reported and the plugin is started again, so whatever it
 held in memory is gone. A command that fails changes nothing.

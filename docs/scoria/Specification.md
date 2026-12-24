@@ -15164,8 +15164,53 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   - *Loaded again.* A tab is asked, and a change made, of the plugins as loaded now. A change
     made on rows drawn before the plugins were loaded again is checked against the rows the
     plugin displays now.
-- **Budgets.** A ticker advances the engine's epoch every 5 ms. A check callback has two ticks, a
-  command, a code block, a batch of events, a settings tab's `display`, a setting's `change` and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
+- **Menu rows** (2026-12-24). A component that exports `scoria:plugin/menus@0.1.0` adds rows to
+  menus; nothing in the manifest says so, and a component without the export is never asked.
+  - *Which menus.* `file-menu`: a right click on a file or folder row of the Files view, on a
+    file's row in the Backlinks, Outgoing links and Search panes, on a Bases row, on a link in
+    the reading view, and the view header's and a tab's menus, each told as `file(path, folder)`.
+    `editor-menu`: a right click in an editing view's text and `editor:context-menu`, told as
+    `editor(path, selection, from, to)`: the note the editor holds and its selection after the
+    click placed the caret, as text and as byte offsets into the text `vault.read` gives (equal
+    at the caret). Not asked: the Files view's empty space, a leaf with no file, a property's,
+    a sidebar tab's and the Bookmarks pane's menus.
+  - *Who is asked.* A plugin whose manifest lets it read the target: `readVault` for anything,
+    `readActiveNote` for the active note's file menu and its editor's, never a folder's. Others
+    are not called.
+  - *Asking.* As the menu opens, on the window's thread, each plugin in turn (by id), each under
+    a check's two ticks. `vault`, `metadata` and `data.load` answer as the manifest grants;
+    `vault.modify`, `data.save` and `suggest.open` are refused, and notices are not shown. An
+    answer is at most 16 rows, each with an `id` of ASCII letters, digits, `-` and `_` unique
+    among the plugin's rows, a title of one line within 128 bytes, an icon and a section of
+    lowercase ASCII letters, digits and `-` (a section also `_` and `.`) within 64 bytes, or
+    empty; one that is not adds no rows and is reported. A plugin that traps or runs out of
+    time adds no rows, is reported and started again, and the menu opens with the others'
+    rows; three menus in a row and it is asked about none until it is loaded again.
+  - *Drawing.* A row is drawn like the menu's own: its title, its icon if the app bundles a
+    Lucide icon of that name (`lucide-` in front is taken off; none otherwise), greyed and
+    inert when `disabled`, a check at its right when `checked`. A row whose section is one of
+    the menu's `data-section` names and is drawn in this menu goes after that section's last
+    row; every other row goes after the menu's own rows, rows of one section together, a
+    separator between sections. Where Obsidian puts a plugin's row was not probed.
+  - *A click.* Told to `menus.click(target, id)` with the target the rows were asked for, and
+    run as a command's `run` is: the same grants and time limit, changes made when it returns
+    `ok`, the active note and the open notes as their editors hold them. Refused without a
+    call when the plugin's last answer was for another menu, did not list the row or listed it
+    disabled; a menu takes one click.
+- **Suggest modals** (2026-12-24). A command's `run`, a menu row's `click` or a choice's
+  `choose` may call `suggest.open(modal)` once, in a component that exports
+  `scoria:plugin/suggest-handler@0.1.0`; anywhere else (an event handler, a tab, a menu's rows)
+  it is refused, as is a second call. The modal has an `id` (as a row's), a `placeholder` and an
+  `empty-state-text` of one line within 256 bytes, and at most 10,000 items, each an `id` and a
+  `text` of one line within 1,024 bytes, the ids unique. It opens when the call returns `ok`
+  (never after an error or a trap) in Scoria's chooser: the texts are the rows, matched as the
+  user types as the chooser matches, and the empty-state text is what it says when nothing
+  matches. Choosing a row calls `suggest-handler.choose(modal, item-id)`, run as a command is,
+  which may open the next modal; Escape closes it and calls nothing. A choice for a modal that
+  is not the one open, or of an item it did not list, is refused.
+- **Budgets.** A ticker advances the engine's epoch every 5 ms. A check callback and a menu's
+  rows have two ticks, a
+  command, a code block, a batch of events, a settings tab's `display`, a setting's `change`, a menu row's click, a modal's choice and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
   the plugin is started again so its other commands stay available; if it cannot be started
   within its ticks it is started at its next call instead, and that call says why when it
   still cannot. The ticks are of the wall clock, so a machine too busy to run a plugin can

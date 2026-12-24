@@ -192,6 +192,34 @@ pub enum Section {
     /// A submenu's groups, which Obsidian draws a line between: the editor
     /// menu's Format, Paragraph and Insert are two or three groups each.
     Group(u8),
+    /// A section a community plugin named that is none of the above, by
+    /// the order its first row came in: drawn after the menu's own rows
+    /// ([`with_plugin_rows`]).
+    Plugin(u8),
+}
+
+impl Section {
+    /// The section Obsidian's `data-section` names: what a plugin's
+    /// `setSection` may name to put its row among the menu's own.
+    pub fn named(name: &str) -> Option<Section> {
+        Some(match name {
+            "correction" => Section::Correction,
+            "spellcheck" => Section::Spellcheck,
+            "close" => Section::Close,
+            "pane" => Section::Pane,
+            "find" => Section::Find,
+            "action-primary" => Section::ActionPrimary,
+            "open" => Section::Open,
+            "selection-link" => Section::SelectionLink,
+            "selection" => Section::Selection,
+            "clipboard" => Section::Clipboard,
+            "action" => Section::Action,
+            "view" => Section::View,
+            "system" => Section::System,
+            "danger" => Section::Danger,
+            _ => return None,
+        })
+    }
 }
 
 /// What a clicked row asks for. The path it acts on is the menu's
@@ -317,6 +345,67 @@ pub enum Pick {
     /// "New group": in the group right-clicked, or at the top level from
     /// the pane's empty space.
     NewBookmarkGroup,
+    // ----- a community plugin's rows -----------------------------------------
+    /// The menu's [`PluginRow`] of that index: the plugin is told of it.
+    Plugin(u16),
+}
+
+/// A row a community plugin added to a menu as it opened (its
+/// `file-menu` or `editor-menu` handler, Scoria's `menus` export): drawn
+/// with the menu's own, and told back to the plugin by `plugin` and `id`
+/// when it is clicked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PluginRow {
+    pub plugin: String,
+    pub id: String,
+    pub title: SharedString,
+    /// A bundled Lucide icon, or `""` for none: a name the app does not
+    /// bundle draws no icon, as `setIcon` with an unknown name does.
+    pub icon: &'static str,
+    /// `setSection`'s name, `""` for none.
+    pub section: String,
+    pub disabled: bool,
+    pub checked: bool,
+}
+
+/// `items` with a plugin's rows among them. A row whose section is one of
+/// the menu's own ([`Section::named`]) and is drawn in this menu goes after
+/// that section's last row; every other row goes after the menu's rows, in
+/// a section of its own per name (rows with no section share one), in the
+/// order the plugins answered. Where Obsidian puts a plugin's row was not
+/// probed: Scoria's own rows come first so that a plugin cannot move them.
+pub fn with_plugin_rows(mut items: Vec<Item>, rows: &[PluginRow]) -> Vec<Item> {
+    let mut own: Vec<String> = Vec::new();
+    for (ix, row) in rows.iter().enumerate() {
+        let known = Section::named(&row.section)
+            .filter(|section| items.iter().any(|item| item.section == *section));
+        let section = known.unwrap_or_else(|| {
+            let at = match own.iter().position(|name| *name == row.section) {
+                Some(at) => at,
+                None => {
+                    own.push(row.section.clone());
+                    own.len() - 1
+                }
+            };
+            Section::Plugin(at.min(u8::MAX as usize) as u8)
+        });
+        let item = Item {
+            label: row.title.clone(),
+            icon: row.icon,
+            section,
+            pick: Pick::Plugin(ix as u16),
+            disabled: row.disabled,
+            warning: false,
+            checked: row.checked,
+            submenu: Vec::new(),
+            swatch: None,
+        };
+        match items.iter().rposition(|i| i.section == section) {
+            Some(last) => items.insert(last + 1, item),
+            None => items.push(item),
+        }
+    }
+    items
 }
 
 /// One row of a context menu: what Obsidian draws, and what a click reports.
@@ -1561,10 +1650,16 @@ pub fn separators_above(previous: Option<Section>, section: Section) -> usize {
 /// The menu as a reader sees it: a `---` per separator, then each item's
 /// label. Comparing this against the spec's own tables is what the tests
 /// do, and what the control socket reports.
+#[cfg(test)]
 pub fn drawn(target: &Target) -> Vec<String> {
+    drawn_items(&items(target))
+}
+
+/// [`drawn`] of a list of rows: a menu's own with its plugins' among them.
+pub fn drawn_items(items: &[Item]) -> Vec<String> {
     let mut out = Vec::new();
     let mut previous = None;
-    for item in items(target) {
+    for item in items {
         for _ in 0..separators_above(previous, item.section) {
             out.push("---".to_string());
         }
@@ -1597,6 +1692,27 @@ pub struct Menu {
     /// opens right-aligned under its button.
     pub anchor: Anchor,
     pub target: Target,
+    /// The rows community plugins added as it opened.
+    pub plugin_rows: Vec<PluginRow>,
+}
+
+impl Menu {
+    /// A menu at `position` on `target`, with no submenu open and no
+    /// plugin's rows yet.
+    pub fn new(position: Point<Pixels>, anchor: Anchor, target: Target) -> Menu {
+        Menu {
+            position,
+            submenu: Submenu::default(),
+            anchor,
+            target,
+            plugin_rows: Vec::new(),
+        }
+    }
+
+    /// Its rows as drawn: the target's, and the plugins' among them.
+    pub fn items(&self) -> Vec<Item> {
+        with_plugin_rows(items(&self.target), &self.plugin_rows)
+    }
 }
 
 /// The open menu as the control socket sees it: what it was opened on and
@@ -1626,7 +1742,7 @@ pub fn describe(menu: &Menu) -> Value {
         Target::Bookmark { .. } => "bookmark",
         Target::Tab { .. } => "tab",
     };
-    let items = items(&menu.target);
+    let items = menu.items();
     let disabled: Vec<String> = items
         .iter()
         .filter(|i| i.disabled)
@@ -1635,7 +1751,7 @@ pub fn describe(menu: &Menu) -> Value {
     let mut value = json!({
         "target": target,
         "path": menu.target.path(),
-        "items": drawn(&menu.target),
+        "items": drawn_items(&items),
         "disabled": disabled,
         "submenu": menu.submenu.row.is_some(),
     });
@@ -1716,7 +1832,7 @@ pub fn render<V: 'static>(
         over_submenu.clone(),
     );
     let mut previous: Option<Section> = None;
-    for (ix, item) in items(&menu.target).into_iter().enumerate() {
+    for (ix, item) in menu.items().into_iter().enumerate() {
         // Obsidian emits two separators before the danger pair but draws
         // only the first: the second is `display: none` (its rect is zero
         // in every capture, 2026-11-07 `s06`). The model keeps both, so
@@ -3336,18 +3452,75 @@ mod tests {
     /// The socket's view of a menu: the kind, the path and the drawn rows.
     #[test]
     fn describe_reports_the_target_and_the_drawn_rows() {
-        let menu = Menu {
-            position: Point::new(px(10.), px(20.)),
-            submenu: Default::default(),
-            anchor: Anchor::TopLeft,
-            target: Target::Linked("Notes/Plan.md".into()),
-        };
+        let menu = Menu::new(
+            Point::new(px(10.), px(20.)),
+            Anchor::TopLeft,
+            Target::Linked("Notes/Plan.md".into()),
+        );
         let value = describe(&menu);
         assert_eq!(value["target"], "linked");
         assert_eq!(value["path"], "Notes/Plan.md");
         assert_eq!(value["items"][0], "Open in new tab");
         assert_eq!(value["items"][2], "Open in new window");
         assert_eq!(value["items"][3], "---");
+    }
+
+    fn plugin_row(id: &str, section: &str) -> PluginRow {
+        PluginRow {
+            plugin: "p".into(),
+            id: id.into(),
+            title: id.to_uppercase().into(),
+            icon: "",
+            section: section.into(),
+            disabled: false,
+            checked: false,
+        }
+    }
+
+    /// A plugin's row joins a section of the menu's own when it names one
+    /// the menu draws, and otherwise goes after every row of the menu, in a
+    /// section per name; the menu's own rows keep their order.
+    #[test]
+    fn plugin_rows_go_into_their_section_or_after_the_menu() {
+        let mut menu = Menu::new(
+            Point::new(px(10.), px(20.)),
+            Anchor::TopLeft,
+            Target::File("Plan.md".into()),
+        );
+        menu.plugin_rows = vec![
+            plugin_row("one", "action"),
+            plugin_row("two", "mine"),
+            plugin_row("three", ""),
+            plugin_row("four", "mine"),
+            // The editor menu's section, which a file's menu does not draw.
+            plugin_row("five", "clipboard"),
+        ];
+        let own = items(&menu.target);
+        let items = menu.items();
+        let drawn = drawn_items(&items);
+        // ONE comes after the last row of the menu's action section.
+        let last = own.iter().rev().find(|i| i.section == Section::Action);
+        let last = last.unwrap().label.to_string();
+        let bookmark = drawn.iter().position(|l| *l == last).unwrap();
+        assert_eq!(drawn[bookmark + 1], "ONE");
+        assert_eq!(
+            drawn[drawn.len() - 7..],
+            ["---", "TWO", "FOUR", "---", "THREE", "---", "FIVE"]
+        );
+        // Every row of the menu's own is still there, in its order.
+        let kept: Vec<String> = items
+            .iter()
+            .filter(|i| !matches!(i.pick, Pick::Plugin(_)))
+            .map(|i| i.label.to_string())
+            .collect();
+        let before: Vec<String> = own.iter().map(|i| i.label.to_string()).collect();
+        assert_eq!(kept, before);
+        // A pick names the row by its place among the plugins' rows.
+        let two = items.iter().find(|i| i.label.as_ref() == "TWO").unwrap();
+        assert_eq!(two.pick, Pick::Plugin(1));
+        // And the socket reads them like any other row.
+        let value = describe(&menu);
+        assert_eq!(value["items"][bookmark + 1], "ONE");
     }
 
     /// The icon of every item in every menu is bundled and is the name

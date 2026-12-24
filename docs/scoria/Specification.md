@@ -14132,18 +14132,26 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
     reports how many.
   - *What a handler may do.* What a command may: the same calls under the same grants, the open
     notes read as their editors hold them when the delivery starts, changes made when the handler
-    returns, and none made by one that returns an error, traps or runs out of time. An edit to an
+    returns, and none made by one that returns an error, traps or runs out of time. A delivery
+    starts only after the editors have taken in the change it tells of, so a handler told that
+    another program wrote an open note reads the new text, not the text the editor held before. An edit to an
     open note is made only if the note is still the text the handler was shown; if it was typed
     into meanwhile the edit is dropped and reported.
   - *Its own writes.* The host remembers, for 60 s, the text a handler left in each file. A
     `modify`, `changed` or `resolve` for a file that still holds that text is not handed to that
     plugin, however many times the watcher reports it, and neither is a `resolved` with nothing
-    before it but such events; once the file holds anything else the events arrive again. A command's write is not so remembered: the plugin's handler hears of
+    before it but such events, whether or not the plugin lists them (a plugin that lists `resolved`
+    alone and writes when it hears one is not called by that write); once the file holds anything
+    else the events arrive again. A command's write is not so remembered: the plugin's handler hears of
     it, as in Obsidian. Two plugins that each answer the other's write are not stopped by this,
     only slowed to the watcher's pace.
   - *Failure.* A handler that traps or runs past its ticks loses that batch, which is not tried
     again, and the plugin is started anew as after a command. Three such deliveries in a row and
     the plugin hears no more events until it is loaded again; its commands and code blocks stay.
+  - *Beside a command.* One call into the runtime is made at a time. A command run while a handler
+    is running waits for it, and so does a command's check: the palette opened during a delivery
+    lists a plugin's commands as it would at any other moment, after at most one handler of each
+    listening plugin.
 - **Budgets.** A ticker advances the engine's epoch every 5 ms. A check callback has two ticks, a
   command, a code block, a batch of events and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
   the plugin is started again so its other commands stay available. A component is at most 8 MiB,

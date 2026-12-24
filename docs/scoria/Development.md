@@ -8351,6 +8351,68 @@ writing in answer to each other, and a handler's edit refused because its note w
 (the rule is in `finish_plugin_events`; nothing drives a keystroke into the 100 ms a handler
 may run).
 
+**Review, 2026-12-24.** A second reading of the change, with the app driven the same way, found
+three things and fixed them.
+
+- *A handler was shown an open note as it was before the change it was told of.*
+  `after_changes` queued the events and started the delivery before it let the editors take the
+  change in, and a delivery copies the open notes when it starts. Driven: `Loop.md` open in
+  source mode and written as `two` by another program; the guest was told `modify Loop.md`, read
+  `one` (the editor's text), and its edit was refused as stale, so nothing was appended where the
+  same write to a note that was not open got its line. The own-write check read the same stale
+  copy, so within 60 s of a handler's edit to an open note it would also have taken another
+  program's write to that note for the handler's own. `queue_plugin_events` now defers the
+  delivery to the end of the update (`cx.defer`); driven again, the editor held `two` and the
+  guest's line, saved once, and the guest was not called for it. No test holds this: nothing in
+  the crate drives a `Workspace` without a window.
+- *A plugin that lists `resolved` alone and writes on it was called by each of its writes.* The
+  echo was known by the `modify`, `changed` and `resolve` before the `resolved`, which were never
+  queued for a plugin that does not list them. `queue_events` now queues them for a file the
+  plugin's handler wrote, and `next_batch` drops them after the check
+  (`a_handler_that_writes_on_resolved_alone_is_not_called_by_its_own_write`; the test guest
+  appends to `Stamp.md` on `resolved` when the vault has one).
+- *A palette opened during a delivery listed no plugin command.* `Workspace::can_run` took the
+  runtime with `try_lock` and, when a handler held it, went on to answer as for a command of
+  Scoria's own, which is no. It was written when everything ran on the UI thread and the lock
+  could only be busy from inside itself. It waits now (`SharedPlugins::can_run`,
+  `a_plugin_commands_check_waits_for_a_handler_rather_than_hide_the_command`).
+
+Two tests were added for what was only held by hand. 
+`the_hosts_events_are_the_worlds_in_its_order_and_under_its_name` reads `wit/plugin.wit` and holds `EVENT_NAMES`, the order of `Event`'s
+cases and the export's name with its version against it: before, a case moved in the WIT with
+`guest.wasm` not rebuilt passed every test. 
+`a_note_in_a_new_folder_is_one_arrival_and_its_links_are_resolved` holds the change to `absorb` with no plugin in it.
+
+*The latency.* The UI thread never waits for the runtime in this path: `state` does not take
+the lock, and the three places the window touches the events (`queue_plugin_events`,
+`deliver_plugin_events`, `finish_plugin_events`) measured 0 to 2 ms each in a release build with
+timers in them. What a delivery costs the window is drawing: every round ends in
+`finish_plugin_events` with a notice in the status bar and `cx.notify()`, so the whole workspace
+is laid out and painted once a round. One 3,000-note burst was 16 to 23 calls of
+`Workspace::render` with the test guest enabled against 2 to 5 without, 1.3 to 1.7 s of
+`render` against 0.1 to 0.2 s (release, software rendering in the headless sway, the machine
+heavily loaded by other builds, so the absolute numbers are high; three bursts each way). On the
+same machine once idle the debug build answered `state` in 1.4 ms at the median and 74 to 215 ms
+at worst over six bursts with the guest enabled. A plugin that posts no notice still pays the
+`cx.notify()` of each round; skipping it when a round changed nothing on screen is the obvious
+saving and is not made here.
+
+*Seen and not explained.* Twice, with the machine at a load average of 150 to 900, the debug
+build stopped answering the socket during the second or third burst, every thread asleep and
+its CPU time standing still; it could not be attached to (ptrace is restricted to ancestors
+here, and gdb started as the parent died of an internal error on `thread apply all bt`). Six
+bursts on the machine once idle, four with the app pinned to two cores that eight busy loops also
+wanted, and eight pinned to one core with sixty did not bring it back, and it was not tried with
+no plugin enabled, so it is not known to be the events' doing.
+`cargo test --workspace` under the same load failed 7 runs of 30 in `scoria-plugin`'s
+`tests/host.rs`, always in tests that were there before events (`a_large_note_is_within_the_budget`
+five times, `a_command_that_traps_leaves_the_others_running`,
+`a_check_that_never_answers_hides_its_command_only`): the budgets are wall-clock ticks, and a
+thread kept off the CPU for 10 or 100 ms runs out of them. The same is true of a handler in
+the app, where three such deliveries in a row switch it off: pinned to the one starved core the
+app reported "the event handler ran past its time limit" for the test guest, whose handler only
+posts a notice.
+
 ## Spike gates
 
 The [[Specification]] sets three gates before any reader or writer work starts.

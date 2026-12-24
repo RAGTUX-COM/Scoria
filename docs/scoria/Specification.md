@@ -11661,9 +11661,47 @@ hover controls and two narrow columns.
 - **Live Preview** draws the fence as a widget, `cm-preview-code-block cm-embed-block
   markdown-rendered cm-lang-mermaid`, the same size as in reading view, with the `embed-action
   edit-block-button` ("Edit this block", 28×24) at its top-right, 4 px in and 4 px down. Errors
-  are widgets too.
+  are widgets too. A click on the diagram leaves the caret where it was; the button selects the
+  fence's content; a fence in a list item is a widget and one in a quote is source lines, all as
+  for a plugin's block ([[#Observed plugin code blocks in Live Preview, Obsidian 1.15.1]]).
 - **No controls.** Hovering a diagram in reading view shows no button; Ctrl+wheel neither zooms
   nor pans it.
+
+
+## Observed plugin code blocks in Live Preview, Obsidian 1.15.1
+
+Probed 2026-12-24 by `tools/obsidian-probe/plugin-fences-live.mjs` (results in
+`tools/obsidian-probe/results/2026-12-24-plugin-fences-live.json`), in a private headless sway
+with its own data directory, on a throwaway community plugin whose `main.js` registers three
+processors with `registerMarkdownCodeBlockProcessor`: `probe-list` renders, through
+`MarkdownRenderer.render`, a list holding `[[Target]]`, an external link and the block's lines;
+`probe-dom` builds the same list with `createEl`; `probe-throw` throws. Each check was made on a
+```mermaid fence in the same note too, and the two behave the same in every row below. Built in
+[[Development#Claimed fences in Live Preview, 2026-12-24]].
+
+| | a plugin's block | a Mermaid diagram |
+| --- | --- | --- |
+| caret outside the fence | a widget, `cm-preview-code-block cm-embed-block markdown-rendered cm-lang-<language>`, holding `div.block-language-<language>` | the same, `cm-lang-mermaid`, holding `div.mermaid` |
+| caret on any of its lines, the fences included | source lines | source lines |
+| *Edit this block* | `div.embed-actions > div.embed-action.edit-block-button`, `aria-label` "Edit this block", `lucide-code-2`, 28×24 at the top right, 4 px in and 4 px down; opacity 1 with the mouse away and over it | the same |
+| a click on the widget, off a link | nothing: the caret stays where it was and the source does not come back (the widget, `tabindex=-1`, takes the focus) | the same |
+| a click on the button | the fence's content selected: anchor at the end of the line before the closing fence, head at the start of the line after the opening one; the source comes back | the same |
+| a click on an internal link in it | followed, in the same tab; Ctrl+click opens a new tab; the source never comes back | (no links) |
+| a click on an external link in it | the note stays, the caret stays, no source | (no links) |
+| in a list item | a widget, from the opening backticks: the indent before them stays a line of its own (`HyperMD-list-line-nobullet`) above the widget | a widget, the same |
+| in a quote | source lines | source lines |
+| in a callout | drawn inside the callout's widget; a caret in it brings the callout's source back | (not tried) |
+| Source mode | source lines, never a widget | source lines |
+
+- **A processor that throws** draws no message. In Live Preview the widget (button included)
+  holds the block as a plain code block, `pre > code.language-<language>` with the source; in the
+  reading view the `div.block-language-<language>` is left empty. Each render raises the notice
+  "Encountered an error while rendering code block." and logs the error to the console.
+- **When the processor runs.** Once per block when the note opens. While the caret is inside a
+  block, typing in it calls nothing; the one call comes when the caret leaves, with the block as
+  it then reads, and the widget shows it.
+- **A fence in a list item** is handed to the processor with its lines' indent kept (`"  in-list"`
+  for a fence indented two spaces); one inside a callout gets its lines without the `> `.
 
 
 ## Observed canvas embeds, audio and video, Obsidian 1.15.0
@@ -14095,19 +14133,21 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   and posts no notice, so its answer depends on the block alone, and each answer is kept (up to
   512, then all are dropped) until the plugins are loaded again. An export draws what the reading
   view draws.
-- **A claimed fence in Live Preview.** A top-level fence of a claimed language is a block widget,
-  like a Mermaid diagram: while no selection touches its lines they are folded away and the
-  reading view's drawing of the block stands in their place (the plugin's Markdown, or the source
-  under the message for a failure), with Mermaid's *Edit this block* button at its top right; a
-  caret or selection on any of its lines, a click on the widget or the button brings the source
-  lines back. The widget is built with the note's parse, off the UI thread, from the same kept
-  answers, so the plugin is called once per distinct block and never on the keystroke's path; it
-  is called again as the block's source is edited, and the widget follows the parse. A claimed
-  fence in a list item or a quote stays source lines, as every fence there does; inside a callout
-  it is drawn with the callout. Source mode shows the fence as it shows any other. Not probed
-  against a plugin in Obsidian: the fold, the button and the click are Mermaid's observed
-  behaviour ([[#Observed Mermaid diagrams, Obsidian 1.15.1]]) applied to the block Obsidian
-  gives the same class.
+- **A claimed fence in Live Preview.** A fence of a claimed language, at the top level or in a
+  list item, is a block widget exactly as a Mermaid diagram is, which is what Obsidian does with a
+  plugin's processor ([[#Observed plugin code blocks in Live Preview, Obsidian 1.15.1]]): while
+  no selection touches its lines they are folded away and the reading view's drawing of the block
+  stands in their place (the plugin's Markdown, or the source under the message for a failure),
+  with the *Edit this block* button at its top right. A caret or selection on any of its lines
+  brings the source lines back, and the button does, selecting the fence's content; a click
+  elsewhere on the widget leaves the caret alone, and a link in it is followed. In a quote it stays
+  source lines; inside a callout it is drawn with the callout. Source mode shows the fence as it
+  shows any other. The widget is built with the note's parse, off the UI thread, from the same
+  kept answers, so the plugin is called once per distinct block and never on the keystroke's path.
+  Two differences from Obsidian are kept: a failure shows its message over the source (Obsidian
+  shows the source alone in Live Preview and nothing in the reading view), and the plugin is
+  called for each state of a block typed in with the caret inside (Obsidian calls it once, when
+  the caret leaves).
 - **Budgets.** A ticker advances the engine's epoch every 5 ms. A check callback has two ticks, a
   command, a code block and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
   the plugin is started again so its other commands stay available. A component is at most 8 MiB,

@@ -8283,17 +8283,17 @@ was rendered in the reading view and in exports and left as source lines in
 Live Preview. It is now one of Live Preview's block widgets
 ([[Specification#Scoria plugins (experimental)]]).
 
-- `reading::build_widgets` asks the builder's own `processed` for each
-  top-level fence before it asks whether the fence is Mermaid, and a fence
-  that comes back `RBlock::Processed` or `RBlock::ProcessorError` is a widget
-  over the fence's lines. Nothing else is new in the model: it is the block
-  the reading view builds, from the runtime's cache of answers, so a note
-  open in both views calls the plugin once per block.
-- The editor needed one line: such a widget gets the *Edit this block* button
-  the Mermaid widget has. Folding while no selection touches the lines, the
-  source coming back when one does, the click that puts the caret in the
-  block, the measured height and the scroll corrections are what every
-  widget already had.
+- `reading::build_widgets` asks `fence_widget` for each top-level fence and
+  each fence in a list item: the builder's own `processed` first, then
+  whether the fence is Mermaid. A fence that comes back `RBlock::Processed`
+  or `RBlock::ProcessorError` is a widget over the fence's lines. Nothing
+  else is new in the model: it is the block the reading view builds, from the
+  runtime's cache of answers, so a note open in both views calls the plugin
+  once per block.
+- In the editor such a widget gets the *Edit this block* button the Mermaid
+  widget has. Folding while no selection touches the lines, the source coming
+  back when one does, the measured height and the scroll corrections are what
+  every widget already had.
 - The call is made where the widgets are built, in `request_parse`'s task on
   the background executor. One parse runs at a time, so a processor that
   takes its whole budget (twenty 5 ms ticks) holds back that parse's
@@ -8304,19 +8304,35 @@ Live Preview. It is now one of Live Preview's block widgets
   together when full.
 - `Builder::processed` now takes the fence's content as written and puts
   `\n` endings on it itself, since both callers need that.
-- Only top-level fences: one in a list item or a quote stays lines, as a
-  Mermaid fence there does. One inside a callout was already drawn, by the
-  callout's widget.
-- Not probed in Obsidian with a plugin that registers a processor. The
-  button's place and the click that opens the source are Mermaid's
-  measurements, on the grounds that Obsidian gives both blocks
-  `cm-preview-code-block`; whether a click on a link inside a plugin's block
-  follows the link instead is not known, and here it puts the caret in the
-  block as a click on any non-embed widget does.
+- **Probed afterwards in Obsidian 1.15.1** with a throwaway community plugin
+  (`tools/obsidian-probe/plugin-fences-live.mjs`, its `main.js` written into
+  the scratch vault and switched on through the trust modal's "Trust author
+  and enable plugins"; [[Specification#Observed plugin code blocks in Live Preview, Obsidian 1.15.1]]).
+  A plugin's block is Mermaid's widget, as assumed: the same classes, the
+  same button at the same place, source lines whenever the caret is on any
+  of the fence's lines, never a widget in Source mode. Mermaid's widget was
+  checked beside it and the two agree in every row. Three things the first
+  build had from the other widgets were wrong, for Mermaid too, and are
+  fixed: a click on the widget leaves the caret alone (it had put the caret
+  in the block) and a link in it is followed, so both blocks now keep their
+  clicks as an embed does; the button selects the fence's content, head at
+  its start, rather than putting the caret on the opening fence; and a fence
+  in a list item is a widget (only one under a quote stays lines), so
+  `nested_widgets` now takes fences in lists and is told when it is under a
+  quote. A callout draws the fence inside its own widget, which Scoria
+  already did.
+- Two differences are kept. A throwing processor in Obsidian leaves the
+  source as a plain code block in Live Preview and an empty
+  `block-language-*` div in the reading view, and raises "Encountered an
+  error while rendering code block."; Scoria draws its message over the
+  source in both and raises no notice, which is the plugin host's error
+  report. And Obsidian calls nothing while the caret is inside the block and
+  once when it leaves, where Scoria calls the plugin at each parse (above);
+  matching it would take a reparse on caret movement.
 - Tests: `live_preview_makes_a_claimed_fence_a_widget` and
-  `live_preview_leaves_a_nested_claimed_fence_as_lines` in `reading::model`.
-  The editor's fold has no test of its own for this block; it is the path
-  the other widgets take.
+  `live_preview_renders_a_fence_in_a_list_item_and_not_in_a_quote` in
+  `reading::model`. The editor's fold, its click and the button's selection
+  have no test of their own: the editor has no harness for painted widgets.
 - Seen once in the app: a debug build in a headless sway, the test guest
   (`crates/scoria-plugin/tests/guest.wasm`) enabled in a scratch vault and
   the caret moved over the control socket's `set_selection`. With the caret

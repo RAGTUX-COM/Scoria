@@ -1474,11 +1474,28 @@ impl Editor {
     /// goes to the widget's first line, which is what a click on any other
     /// widget does (observed: the button put the caret at the embed's line
     /// and opened no surface, `s22-fix-embed` `livePreview.controls`).
+    ///
+    /// Over a rendered fence the button selects the fence's content instead,
+    /// the caret at its start (observed on a plugin's block and a Mermaid
+    /// diagram: from the line after the opening fence to the end of the
+    /// line before the closing one, `plugin-fences-live.mjs` `s05`).
     fn edit_block(&mut self, line: usize, cx: &mut Context<Self>) {
         let line = line.min(self.line_count() - 1);
         self.buf.collapse_cursors();
         self.buf.head = self.buf.line_starts()[line];
         self.buf.anchor = self.buf.head;
+        let fence = self.widgets.iter().find(|(l, w)| {
+            l.start == line && (is_mermaid_block(&w.block) || is_processed_block(&w.block))
+        });
+        if let Some((lines, _)) = fence.filter(|(l, _)| l.len() >= 2 && l.end <= self.line_count())
+        {
+            let last = lines.end - 2;
+            self.buf.head = self.buf.line_starts()[line + 1];
+            self.buf.anchor = self.buf.head.max(
+                self.buf.line_starts()[last]
+                    + self.buf.line_text(last).trim_end_matches('\r').len(),
+            );
+        }
         self.buf.goal = None;
         self.buf.marked = None;
         cx.notify();
@@ -8659,8 +8676,12 @@ impl Element for EditorElement {
                     }
                     // An embed keeps its clicks so its links work, and a
                     // table keeps them because its cells take their own:
-                    // neither ever unfolds to its source.
-                    let embed = matches!(widget.block, RBlock::Paragraph(_) | RBlock::Table { .. });
+                    // neither ever unfolds to its source. Nor does a
+                    // rendered fence: Obsidian follows a link in it and
+                    // leaves the caret alone on any other click.
+                    let embed = matches!(widget.block, RBlock::Paragraph(_) | RBlock::Table { .. })
+                        || is_mermaid_block(&widget.block)
+                        || is_processed_block(&widget.block);
                     // An embed alone in a list item or a quote starts after
                     // the line's marker, which is painted beside it the way
                     // the line would show it: `- ` as its bullet, `- [ ] `

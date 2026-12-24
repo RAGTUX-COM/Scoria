@@ -746,29 +746,15 @@ pub fn build_widgets(
             // an editable table instead of raw YAML.
             BlockKind::Yaml { .. } => true,
             BlockKind::Table { .. } | BlockKind::Math { .. } => true,
-            // A ```mermaid fence is one of the two code blocks Live Preview
-            // draws rendered: Obsidian's `cm-preview-code-block
-            // cm-embed-block cm-lang-mermaid`, the diagram with an Edit
-            // this block button.
-            BlockKind::CodeBlock { info, content, .. } => {
-                let language = fence_language(info.as_deref());
-                // A fence a plugin's code-block processor claims is the
-                // other (`mermaid` itself cannot be claimed): what the
-                // plugin made of it, or its source under
-                // the message when the processor failed, exactly as the
-                // reading view draws either. The answer comes from the
-                // cache the reading view fills, so a note open in both
-                // calls the plugin once; and this runs with the parse, off
-                // the UI thread, so a slow processor delays the widget and
-                // never a keystroke. A fence no plugin claims stays lines.
-                if let Some(built) = language.and_then(|l| b.processed(l, content)) {
+            // A rendered fence (see `fence_widget`); any other stays lines.
+            BlockKind::CodeBlock { .. } => {
+                if let Some(built) = fence_widget(&mut b, block) {
                     out.push(Widget {
                         span: block.span.start..block.span.end,
                         block: built,
                     });
-                    continue;
                 }
-                scoria_mermaid::is_mermaid(language)
+                continue;
             }
             // A callout is drawn as the same tinted block the reading view
             // draws; a cursor inside it still brings its source lines back.
@@ -790,7 +776,7 @@ pub fn build_widgets(
             // An image alone in a list item or a quote is drawn on the
             // marker's own line, which stays painted beside it.
             BlockKind::List { .. } | BlockKind::BlockQuote { .. } => {
-                nested_widgets(&mut b, block, &mut out);
+                nested_widgets(&mut b, block, false, &mut out);
                 false
             }
             _ => false,
@@ -990,10 +976,19 @@ fn line_embed_widgets(b: &mut Builder<'_>, content: &[Inline<'_>], out: &mut Vec
 /// The widget's span starts at the embed, not the line: the bytes before it
 /// on the line are the marker the editor paints beside the widget. A
 /// callout is a widget whole, so nothing inside one is looked at here.
-fn nested_widgets(b: &mut Builder<'_>, block: &Block<'_>, out: &mut Vec<Widget>) {
-    let children: Vec<&Block<'_>> = match &block.kind {
-        BlockKind::List { items, .. } => items.iter().flat_map(|i| i.children.iter()).collect(),
-        BlockKind::BlockQuote { children } => children.iter().collect(),
+///
+/// A rendered fence ([`fence_widget`]) in a list item is a widget too, its
+/// span from its opening backticks, so the indent before them stays on the
+/// line; one under a quote, at any depth (`in_quote`), stays lines. Both as
+/// Obsidian draws them
+/// ([[Specification#Observed plugin code blocks in Live Preview, Obsidian 1.15.1]]).
+fn nested_widgets(b: &mut Builder<'_>, block: &Block<'_>, in_quote: bool, out: &mut Vec<Widget>) {
+    let (children, in_quote): (Vec<&Block<'_>>, bool) = match &block.kind {
+        BlockKind::List { items, .. } => (
+            items.iter().flat_map(|i| i.children.iter()).collect(),
+            in_quote,
+        ),
+        BlockKind::BlockQuote { children } => (children.iter().collect(), true),
         _ => return,
     };
     for child in children {
@@ -1006,10 +1001,44 @@ fn nested_widgets(b: &mut Builder<'_>, block: &Block<'_>, out: &mut Vec<Widget>)
                     });
                 }
             }
-            BlockKind::List { .. } | BlockKind::BlockQuote { .. } => nested_widgets(b, child, out),
+            BlockKind::CodeBlock { .. } if !in_quote => {
+                if let Some(built) = fence_widget(b, child) {
+                    out.push(Widget {
+                        span: child.span.start..child.span.end,
+                        block: built,
+                    });
+                }
+            }
+            BlockKind::List { .. } | BlockKind::BlockQuote { .. } => {
+                nested_widgets(b, child, in_quote, out)
+            }
             _ => {}
         }
     }
+}
+
+/// What Live Preview draws for a fence it renders, or `None` for one it
+/// leaves as lines. A fence a plugin's code-block processor claims is what
+/// the plugin made of it, or its source under the message when the
+/// processor failed, as the reading view draws either. The answer comes
+/// from the cache the reading view fills, so a note open in both calls the
+/// plugin once; and this runs with the parse, off the UI thread, so a slow
+/// processor delays the widget and never a keystroke. The other is a
+/// ```mermaid fence (`mermaid` itself cannot be claimed). Obsidian draws
+/// both as `cm-preview-code-block cm-embed-block cm-lang-<language>` with
+/// an Edit this block button.
+fn fence_widget(b: &mut Builder<'_>, block: &Block<'_>) -> Option<RBlock> {
+    let BlockKind::CodeBlock { info, content, .. } = &block.kind else {
+        return None;
+    };
+    let language = fence_language(info.as_deref());
+    if let Some(built) = language.and_then(|l| b.processed(l, content)) {
+        return Some(built);
+    }
+    if scoria_mermaid::is_mermaid(language) {
+        return b.block(block, false);
+    }
+    None
 }
 
 /// Builds the model of an embedded note or section with the given nesting.
@@ -4101,14 +4130,31 @@ mod tests {
         );
     }
 
-    /// Only a top-level fence is a widget: one in a list item or a quote
-    /// stays lines, as every other fence there does.
+    /// A claimed fence or a Mermaid diagram in a list item is a widget from
+    /// its backticks, the indent left on the line, as Obsidian draws it; one
+    /// under a quote stays lines, a list in a quote included, and a fence
+    /// nobody claims stays lines anywhere.
     #[test]
-    fn live_preview_leaves_a_nested_claimed_fence_as_lines() {
-        let w = widgets("- item\n\n  ```chart\n  sales\n  ```\n", &stub());
-        assert!(w.is_empty(), "{w:?}");
-        let w = widgets("> ```chart\n> sales\n> ```\n", &stub());
-        assert!(w.is_empty(), "{w:?}");
+    fn live_preview_renders_a_fence_in_a_list_item_and_not_in_a_quote() {
+        let src = "- item\n\n  ```chart\n  sales\n  ```\n\n- two\n\n  ```mermaid\n  graph LR\n  A --> B\n  ```\n\n- three\n\n  ```rust\n  x\n  ```\n";
+        let w = widgets(src, &stub());
+        assert_eq!(w.len(), 2, "{w:?}");
+        assert_eq!(&src[w[0].span.clone()], "```chart\n  sales\n  ```");
+        assert!(matches!(w[0].block, RBlock::Processed(_)), "{w:?}");
+        assert!(src[w[1].span.clone()].starts_with("```mermaid\n"), "{w:?}");
+        assert!(is_mermaid_code(&w[1].block), "{w:?}");
+        for quoted in [
+            "> ```chart\n> sales\n> ```\n",
+            "> ```mermaid\n> graph LR\n> ```\n",
+            "> - item\n>\n>   ```chart\n>   sales\n>   ```\n",
+        ] {
+            let w = widgets(quoted, &stub());
+            assert!(w.is_empty(), "{quoted:?}: {w:?}");
+        }
+    }
+
+    fn is_mermaid_code(block: &RBlock) -> bool {
+        matches!(block, RBlock::Code { language: Some(l), .. } if l == "mermaid")
     }
 
     #[test]

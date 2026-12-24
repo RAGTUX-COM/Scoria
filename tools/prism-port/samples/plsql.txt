@@ -1,0 +1,18 @@
+-- a comment
+CREATE OR REPLACE PROCEDURE raise_salary (
+  p_emp_id IN employees.employee_id%TYPE,
+  p_amount IN NUMBER DEFAULT 100
+) IS
+  v_count PLS_INTEGER := 0;
+BEGIN
+  /* block */
+  UPDATE employees SET salary = salary + p_amount
+   WHERE employee_id = p_emp_id;
+  IF SQL%ROWCOUNT = 0 THEN
+    RAISE_APPLICATION_ERROR(-20001, 'No such employee');
+  END IF;
+  DBMS_OUTPUT.PUT_LINE('Raised: ' || p_emp_id);
+EXCEPTION
+  WHEN OTHERS THEN ROLLBACK;
+END raise_salary;
+/

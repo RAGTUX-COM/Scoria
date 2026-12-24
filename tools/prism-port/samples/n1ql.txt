@@ -1,0 +1,11 @@
+-- a comment
+SELECT t.name, COUNT(*) AS cnt
+FROM `travel-sample` AS t
+WHERE t.type = "airline" AND t.country IN ["France", 'United States']
+  AND ANY s IN t.schedule SATISFIES s.day = 1 END
+GROUP BY t.name
+HAVING COUNT(*) > 10
+ORDER BY cnt DESC
+LIMIT 5 OFFSET 0;
+/* block */
+UPDATE users USE KEYS "u1" SET age = 31.5 RETURNING META().id;

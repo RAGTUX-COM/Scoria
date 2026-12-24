@@ -1,0 +1,19 @@
+// a comment
+import QtQuick 2.15
+import QtQuick.Controls 2.15
+Rectangle {
+    id: root
+    width: 640; height: 480
+    color: "#336699"
+    property int count: 0
+    signal clicked(int x)
+    /* block */
+    Text {
+        anchors.centerIn: parent
+        text: "Count: " + root.count
+    }
+    MouseArea {
+        anchors.fill: parent
+        onClicked: { root.count += 1; console.log(`n ${root.count}`) }
+    }
+}

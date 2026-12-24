@@ -1,0 +1,21 @@
+// a comment
+class MyPawn extends UTPawn
+    config(Game)
+    placeable;
+var() float JumpScale;
+var int Count;
+/* block */
+simulated function PostBeginPlay()
+{
+    super.PostBeginPlay();
+    Count = 0x10;
+    if (Health > 50 && !bHidden)
+    {
+        `log("Hello" @ Name);
+    }
+}
+defaultproperties
+{
+    JumpScale=1.5
+    Name="Default"
+}

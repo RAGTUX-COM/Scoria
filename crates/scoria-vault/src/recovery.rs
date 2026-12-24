@@ -15,7 +15,7 @@
 //! `keepDays` are dropped by [`SnapshotStore::prune`].
 
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 
@@ -265,6 +265,77 @@ pub fn diff_lines(old: &str, new: &str) -> Vec<DiffLine> {
     out
 }
 
+/// A row of "Show changes" once the unchanged lines are folded: a line of
+/// [`diff_lines`], or a run of unchanged lines drawn as one "N lines folded"
+/// row, from index `start` of the diff, `count` lines long.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DiffRow {
+    Line(DiffLine),
+    Folded { start: usize, count: usize },
+}
+
+/// Unchanged lines kept beside a change.
+pub const DIFF_CONTEXT: usize = 3;
+/// The shortest run of unchanged lines folded at the start or the end of
+/// the file, where it touches one change.
+const EDGE_FOLD_MIN: usize = 6;
+/// The shortest run of unchanged lines folded between two changes.
+const MIDDLE_FOLD_MIN: usize = 11;
+
+/// The text of a fold row. No fold is shorter than three lines, so the
+/// singular never comes up.
+pub fn fold_label(count: usize) -> String {
+    format!("{count} lines folded")
+}
+
+/// Folds the runs of unchanged lines in `lines` the way Obsidian 1.15.1's
+/// Show changes does (`recovery-diff.mjs`,
+/// [[Specification#File recovery's Show changes folds]]): three unchanged
+/// lines are kept on each side of a change, and the rest of a run is one
+/// fold row. A run at the start or the end of the file is folded from six
+/// lines on (`3 lines folded` and three kept), one between two changes from
+/// eleven (`5 lines folded` and three kept on each side); shorter runs are
+/// shown whole. A diff with no change folds nothing. A fold whose `start`
+/// is in `unfolded` was clicked open and is shown whole.
+pub fn fold_unchanged(lines: &[DiffLine], unfolded: &HashSet<usize>) -> Vec<DiffRow> {
+    let any_change = lines.iter().any(|l| !matches!(l, DiffLine::Same(_)));
+    let mut rows = Vec::with_capacity(lines.len());
+    let mut i = 0;
+    while i < lines.len() {
+        if !matches!(lines[i], DiffLine::Same(_)) {
+            rows.push(DiffRow::Line(lines[i].clone()));
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < lines.len() && matches!(lines[i], DiffLine::Same(_)) {
+            i += 1;
+        }
+        let end = i;
+        let n = end - start;
+        let (before, after) = (start > 0, end < lines.len());
+        // Lines kept at the run's top (after a change) and bottom (before one).
+        let (top, bottom, min) = match (before, after) {
+            (true, true) => (DIFF_CONTEXT, DIFF_CONTEXT, MIDDLE_FOLD_MIN),
+            (false, true) => (0, DIFF_CONTEXT, EDGE_FOLD_MIN),
+            (true, false) => (DIFF_CONTEXT, 0, EDGE_FOLD_MIN),
+            (false, false) => (0, 0, usize::MAX),
+        };
+        let fold_start = start + top;
+        if !any_change || n < min || unfolded.contains(&fold_start) {
+            rows.extend(lines[start..end].iter().cloned().map(DiffRow::Line));
+            continue;
+        }
+        rows.extend(lines[start..fold_start].iter().cloned().map(DiffRow::Line));
+        rows.push(DiffRow::Folded {
+            start: fold_start,
+            count: n - top - bottom,
+        });
+        rows.extend(lines[end - bottom..end].iter().cloned().map(DiffRow::Line));
+    }
+    rows
+}
+
 /// How long ago `then` was at `now` (both Unix ms), in the words of
 /// moment.js's `fromNow` as its documentation tables them: "a few seconds
 /// ago", "a minute ago", "5 minutes ago", "an hour ago", "a day ago", …
@@ -379,6 +450,111 @@ mod tests {
                 DiffLine::Added("d".into()),
             ]
         );
+    }
+
+    /// `L1`..`Ln`, one a line, the file's text with its final newline.
+    fn numbered(n: usize, changed: &[usize]) -> String {
+        (1..=n)
+            .map(|i| {
+                if changed.contains(&i) {
+                    format!("L{i} changed\n")
+                } else {
+                    format!("L{i}\n")
+                }
+            })
+            .collect()
+    }
+
+    /// The rows as `recovery-diff.mjs` wrote Obsidian's down: ` ` before an
+    /// unchanged line, `-` a removed one, `+` an added one, and a fold row's
+    /// text in brackets.
+    fn drawn(old: &str, new: &str, unfolded: &HashSet<usize>) -> String {
+        fold_unchanged(&diff_lines(old, new), unfolded)
+            .iter()
+            .map(|row| match row {
+                DiffRow::Line(DiffLine::Same(l)) => format!(" {l}"),
+                DiffRow::Line(DiffLine::Removed(l)) => format!("-{l}"),
+                DiffRow::Line(DiffLine::Added(l)) => format!("+{l}"),
+                DiffRow::Folded { count, .. } => format!("~[{}]", fold_label(*count)),
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    /// Every expected string is the row list Obsidian 1.15.1 drew for the
+    /// same two texts (`tools/obsidian-probe/recovery-diff.mjs`, D37 of the
+    /// Parity gate's day 3), for the cases whose changes are whole lines.
+    #[test]
+    fn show_changes_folds_unchanged_lines_as_obsidian_does() {
+        let none = HashSet::new();
+        let case =
+            |n: usize, changed: &[usize]| drawn(&numbered(n, &[]), &numbered(n, changed), &none);
+        assert_eq!(
+            case(30, &[15]),
+            "~[11 lines folded]  L12  L13  L14 -L15 +L15 changed  L16  L17  L18 ~[12 lines folded]"
+        );
+        assert_eq!(
+            case(30, &[1]),
+            "-L1 +L1 changed  L2  L3  L4 ~[26 lines folded]"
+        );
+        assert_eq!(
+            case(30, &[30]),
+            "~[26 lines folded]  L27  L28  L29 -L30 +L30 changed"
+        );
+        // The start and the end: a run of five is shown, one of six folds
+        // three.
+        assert_eq!(
+            case(12, &[6]),
+            " L1  L2  L3  L4  L5 -L6 +L6 changed  L7  L8  L9 ~[3 lines folded]"
+        );
+        assert_eq!(
+            case(12, &[7]),
+            "~[3 lines folded]  L4  L5  L6 -L7 +L7 changed  L8  L9  L10  L11  L12"
+        );
+        assert_eq!(
+            case(12, &[2]),
+            " L1 -L2 +L2 changed  L3  L4  L5 ~[7 lines folded]"
+        );
+        assert_eq!(case(3, &[2]), " L1 -L2 +L2 changed  L3");
+        // Between two changes: ten lines are shown, eleven fold five.
+        assert_eq!(
+            case(40, &[8, 19]),
+            "~[4 lines folded]  L5  L6  L7 -L8 +L8 changed  L9  L10  L11  L12  L13  L14  L15  L16  L17  L18 -L19 +L19 changed  L20  L21  L22 ~[18 lines folded]"
+        );
+        assert_eq!(
+            case(40, &[8, 20]),
+            "~[4 lines folded]  L5  L6  L7 -L8 +L8 changed  L9  L10  L11 ~[5 lines folded]  L17  L18  L19 -L20 +L20 changed  L21  L22  L23 ~[17 lines folded]"
+        );
+        assert_eq!(
+            case(30, &[8, 13]),
+            "~[4 lines folded]  L5  L6  L7 -L8 +L8 changed  L9  L10  L11  L12 -L13 +L13 changed  L14  L15  L16 ~[14 lines folded]"
+        );
+        // Nothing changed: nothing is folded.
+        assert!(!drawn(&numbered(20, &[]), &numbered(20, &[]), &none).contains('~'));
+    }
+
+    /// A click opens one fold and leaves the others, as Obsidian's did.
+    #[test]
+    fn an_unfolded_run_is_shown_whole() {
+        let lines = diff_lines(&numbered(30, &[]), &numbered(30, &[15]));
+        let rows = fold_unchanged(&lines, &HashSet::new());
+        assert_eq!(
+            rows[0],
+            DiffRow::Folded {
+                start: 0,
+                count: 11
+            }
+        );
+        let open: HashSet<usize> = [0].into();
+        let rows = fold_unchanged(&lines, &open);
+        assert_eq!(rows[0], DiffRow::Line(DiffLine::Same("L1".into())));
+        assert_eq!(rows.len(), 14 + 2 + 3 + 1);
+        assert!(matches!(
+            rows.last(),
+            Some(DiffRow::Folded { count: 12, .. })
+        ));
+        let both: HashSet<usize> = [0, 19].into();
+        assert_eq!(fold_unchanged(&lines, &both).len(), 31);
     }
 
     #[test]

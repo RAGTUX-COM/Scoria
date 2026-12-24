@@ -483,6 +483,49 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Link with tab | done 2026-11-22: **Link with tab...** and **Unlink tab** after Pin on every tab menu, the pick of the tab to link with (the target group washed in the accent, a press of any button links, the source or outside ends it), the link icon in the tab header, and linked tabs following each other's files both ways on the leaves' `group`, as Obsidian 1.15.1 does; Pin pins the whole link and a restored link settles on its last tab, see [[#Link with tab, 2026-11-22]] and [[Specification#Observed Link with tab, Obsidian 1.15.1]] |
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
 
+### File recovery's folded diff, 2026-12-24
+
+The Parity gate's D37: Obsidian's Show changes folds the lines that did not change ("8 lines
+folded"), and Scoria drew the whole snapshot with the changed lines marked. A probe first
+(`tools/obsidian-probe/recovery-diff.mjs`, Obsidian 1.15.1 in a private headless sway,
+[[Specification#File recovery's Show changes folds]]) put two snapshots of 32 notes in place
+and read the diff of each with real clicks on the toggle and on every fold row.
+
+Its first run was the surprise: with one snapshot per note, every diff was the whole note
+added. **Show changes compares a snapshot with the snapshot before it**, not with the file now,
+and the oldest with nothing. Scoria compared with the file, which for the newest snapshot is
+usually the same text, so it mostly showed no change at all. That is fixed with the folding:
+`recovery_modal::previous_text` is what a snapshot is compared with, and `Source` loses the
+`current` reader it no longer needs.
+
+The folding, `scoria_vault::recovery::fold_unchanged` over the line diff Scoria already had:
+
+- **Three lines of context** on each side of a change.
+- **A run at the start or the end folds from six lines**, three folded and three kept; **one
+  between two changes from eleven**, five folded and three kept each side. Shorter runs are
+  shown whole. The two numbers are what the runs read (five lines at an end and ten between
+  were never folded), not a rule Obsidian states.
+- **The fold row reads `N lines folded`**, 13 px muted, centred, 17 px tall, and a click opens
+  that one fold (the modal keeps the opened folds' first lines, cleared when the snapshot or
+  the toggle changes). No fold is shorter than three lines, so there is no singular to write.
+- Lines take Obsidian's 15 px and 8 px padding.
+
+**What is left.** Obsidian's diff is by characters, then cut into rows: a line changed only at
+its end can come out as an unchanged row, an empty removed row and an added ` changed`, and a
+line put in or taken out brings an empty row on the other side. Those partial rows count as
+context, so Obsidian folded one more line than Scoria does in those cases. Scoria keeps whole
+lines, which is the same in every case where the change covers the line.
+
+The modal's dump over the control socket gains `diff`, its rows as `same`, `removed`, `added`
+and `folded`.
+
+**Checked in the app**, a debug build in a private headless sway on a scratch vault with the
+interval at 0, driven over the control socket: thirty lines opened (a snapshot), ` changed`
+typed after `L15` and saved (a second), File recovery opened and Show changes clicked. The
+newest snapshot read `11 lines folded`, `L12`..`L14`, `L15` removed, `L15 changed` added,
+`L16`..`L18`, `12 lines folded`, Obsidian's rows for the same two texts; a click on the first
+fold showed `L1`..`L11` and left the second; the oldest snapshot read thirty added lines.
+
 ### Window zoom with a popout open, 2026-12-12
 
 GitHub issue #73: Zoom in scaled the vault window and left an open popout at its old scale. A

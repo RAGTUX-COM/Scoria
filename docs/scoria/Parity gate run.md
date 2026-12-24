@@ -347,7 +347,7 @@ The kinds were agreed on 2026-12-07: you chose to have D29 to D32 built rather t
 | D34 | After Enter in a value Obsidian leaves the row focused; Scoria returns to the note | accepted |
 | D35 | Obsidian lists the values other notes give a key under a text value; Scoria does not | accepted |
 | D36 | Obsidian edits a date through a calendar and shows it in the system's format; Scoria takes ISO text | accepted |
-| D37 | Show changes folds the unchanged lines in Obsidian; Scoria shows the whole snapshot with the changed lines marked | accepted |
+| D37 | Show changes folds the unchanged lines in Obsidian; Scoria shows the whole snapshot with the changed lines marked | **fixed**: probed (`tools/obsidian-probe/recovery-diff.mjs`, [[Specification#File recovery's Show changes folds]]) and built: three lines of context, a fold from six lines at an end and eleven between changes, `N lines folded` opened by a click, and a snapshot compared with the one before it, which the probe found Obsidian does (Scoria compared with the file); tests `show_changes_folds_unchanged_lines_as_obsidian_does`, `an_unfolded_run_is_shown_whole`, `a_snapshot_is_compared_with_the_one_before_it`. Left: Obsidian's character-level rows for a line changed at its end, put in or taken out |
 | — | The block's keys, values and Add property are not edited in reading view | listed (*Editing properties in reading view*) |
 | — | (day 2) Obsidian's Outgoing links pane | **read**: `Legacy Projects` and `PLMCRZY` agree with Scoria, and the third note's count is D28 |
 

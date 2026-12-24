@@ -434,8 +434,9 @@ What triggers, scanning back from the cursor on the cursor's line only:
 What each offers:
 
 - An **empty** `[[` query lists every file in the vault plus every alias,
-  ordered by the file's modification time, newest first — not by recency of
-  opening, which is what the quick switcher uses. A non-empty query is fuzzy
+  ordered by the file's modification time, newest first — not by recency,
+  which is what the quick switcher uses (the order files were last left in,
+  see [[#Observed the quick switcher's keys, rows and bookmarks, Obsidian 1.15.1]]). A non-empty query is fuzzy
   matched and an alias scores just below its file.
 - The list is `metadataCache.getLinkSuggestions()`: files and aliases, and
   **no unresolved link targets**, which is the other way the link suggester
@@ -11021,10 +11022,138 @@ linking to it — and changes only the subpath's bytes, in place, as it already 
 property link after a file rename. Where Scoria deliberately differs, because Obsidian loses
 bytes: comments, single quotes, flow lists and every other byte of the block stay as written;
 a CRLF block stays CRLF; a note with a byte order mark has its property links rewritten like
-any other and keeps its mark, and its body edit lands on the link. One gap: Scoria's index
-does not list a Markdown link in a property as a link, so a note whose *only* link to the
-heading is one (`md: "[x](Target.md#Old)"` and nothing else) is not found to rewrite; one with
-any other link to the note is.
+any other and keeps its mark, and its body edit lands on the link. A note whose only link to
+the heading is a Markdown link in a property is found too, since the index lists those as
+Obsidian's does
+([[#Observed Markdown links in properties, Obsidian 1.15.1 (installer build 1.13.7)]]); `two`
+is not a link in Scoria's index at all, so the bogus entry has no counterpart.
+
+## Observed Markdown links in properties, Obsidian 1.15.1 (installer build 1.13.7)
+
+`tools/obsidian-probe/frontmatter-markdown-links.mjs`, 2026-12-24, in a private headless sway
+with a data directory of its own and `updateDisabled` in it, the window title reading 1.15.1 at
+the run's first step and its last (results in
+`tools/obsidian-probe/results/2026-12-24-frontmatter-markdown-links.json`). A first run the same
+day was on 1.16.2 without knowing it (a fresh data folder on Linux updates itself on first
+launch); it is kept as `…-frontmatter-markdown-links-1.16.2.json`, and what differs is at the
+end of this section. `alwaysUpdateLinks`
+on, `newLinkFormat` shortest, `useMarkdownLinks` off. The vault: `Target.md` (headings `H`,
+`Old`), `Target with space.md`, `Other.md` (heading `H`), `Sub/Deep.md`, and the linking notes
+below. Read for each note: `metadataCache.getCache(f).frontmatterLinks`, `links`,
+`resolvedLinks` and `unresolvedLinks`; `getBacklinksForFile` and the Backlinks pane for each
+target; the Outgoing links pane; the graph's nodes and edges; then Rename this heading on
+`## Old` and three file renames, every note read from disk after each.
+
+**What `frontmatterLinks` holds.** `Probe.md`'s block, each value's entry as
+`link` · `displayText` (`original` is always the whole value; `key` the property path, `list.0`
+for an item, `nest.deeper` in a mapping):
+
+| Value | `link` · `displayText` |
+| --- | --- |
+| `md: "[x](Target.md)"` | `Target.md` · `x` |
+| `mdHead: "[x](Target.md#H)"` | `Target.md#H` · `x` |
+| `mdAngle: "[x](<Target with space.md>)"` | `Target with space.md` · `x` |
+| `mdPct: "[x](Target%20with%20space.md)"` | `Target with space.md` · `x` |
+| `mdUrl: "[x](https://example.com)"` | not listed |
+| `mdMissing: "[x](Missing.md)"` | `Missing.md` · `x` |
+| `mdNoExt: "[x](Other)"` | `Other` · `x` |
+| `mdFolder: "[x](Sub/Deep.md)"` | `Sub/Deep.md` · `x` |
+| `mdEmpty: "[](Other.md)"` | `Other.md` · empty string |
+| `mdTitle: '[x](Other.md "a title")'` | `Other.md` · `x` |
+| `mdFormatted: "[**b** c](Other.md)"` | `Other.md` · `**b** c` (as written) |
+| `mdSelf: "[x](#Local)"` | `#Local` · `x` (resolves to the note itself) |
+| `mdAround: "see [x](Other.md) here"` | not listed |
+| `mdTwo: "[a](Other.md) [b](Sub/Deep.md)"` | `Other.md)` · `a` (bogus, unresolved) |
+| `mdWithWiki: "[[Other]] [x](Other.md)"` | `Other.md` · `[Other]] [x` (bogus text, resolves) |
+| `mdEmbed: "![x](Other.md)"` | not listed |
+| `mdPadded: "  [x](Other.md)  "` | not listed |
+| `mdBareSpace: "[x](Target with space.md)"` | not listed |
+| `mdSingle: '[s](Target.md#H)' # trailing` | `Target.md#H` · `s` |
+| block list `- "[x](Target.md)"`, `- "[y](Other.md#H)"`, `- plain` | `mdList.0`, `mdList.1`; `plain` not |
+| flow list `["[x](Target.md)", "[y](Missing2.md)"]` | `mdFlow.0`, `mdFlow.1` |
+| `mdNest:` / `deeper: "[x](Target.md#H)"` | `mdNest.deeper` |
+| `aliases`, `tags`, `cssclasses`: `- "[x](Target.md)"` | `aliases.0`, `tags.0`, `cssclasses.0`, like any key |
+| `wl: "[[Other]]"` | `Other` · `Other` |
+| `wlAround: "see [[Other]] here"`, `wlEmbed: "![[Other]]"` | not listed |
+
+So the `link` is the destination as the body's cache holds a Markdown link: angle brackets
+off, `%20` decoded, `.md` and the subpath kept. Unquoted: `up: [x](Target.md)` and
+`up:\n  - [x](Target.md)` are no YAML (the note has no frontmatter at all);
+`up: see [x](Target.md) here` and `up: x [x](Target.md)` are strings and not links; a folded
+`up: >-\n  [x](Target.md)` is one. The `two` and `mdWithWiki` rows show the value is taken
+apart by a looser pattern than an inline link: a `[`, the text up to the first `](`, the
+destination to the last `)`. 45 narrower values bore it out, each in a note of its own
+(`Each/s00.md`…; written together in `Shapes.md`, one of them leaves that note with no cache at
+all, see below): `[x](A B)`,
+`[x](A t)`, `[x](A) t)` (`A)`), `[x](A)b)` (`A)b`), `[x](A)(B)` (`A)(B`), `[a]b](A)` (text
+`a]b`), `[[x]](A)` (text `[x]`), `[x](<A>b)` (`<A>b`), `[x](A\nB)` (`A`) are all links, and
+`[x](A\)b)` keeps its backslash (`A\)b`, where the body's link is `A)b`); `[x] (A)`,
+`[x]\n(A)`, a leading or trailing space, and `file:`, `obsidian:` and `mailto:` destinations
+are not; `www.x.com`, `A.png`, `./A.md`, `../A.md`, `/A.md`, `A#h|y`, `A.md#^blk` and `A%zz`
+(kept undecoded) are. `[x](<>)` and `[x](<> "t")` are links with the link `""` (the body has
+none), which resolves to the note itself: `resolvedLinks` counts the note once, and it is its
+own backlink.
+
+**An empty destination drops the note.** A value that is `[x]()` or `[]()` as a whole, alone or
+as a list item, leaves the note with no cache at all: `getCache` is `null`, so its body links,
+headings, tags and other properties are gone too, it has no `resolvedLinks` entry, it is no
+backlink of what its body links to, and the graph draws no edge from it (`Each/whole.md`, with
+`[[A]]`, `[y](A.md)`, a heading and two tags beside it). Inside longer text
+(`see [x]() here`) the value is plain text and the note is indexed.
+
+**What follows from the list.** Everything that reads links reads these. `resolvedLinks`
+counts them (`Probe.md`: `Target.md` 9, `Target with space.md` 2, `Other.md` 7,
+`Sub/Deep.md` 1, `Probe.md` 1 for `#Local`), and `unresolvedLinks` names the missing ones
+without their `.md` (`Missing`, `Missing2`, and the bogus `Other.md)`), as it does for a body
+Markdown link (`[x](A(b).md)` is `A(b)`). The Backlinks pane lists every one under Linked
+mentions as `key: value` (a list as its items joined by spaces, a mapping as
+`mdNest: [object Object]`), and `getBacklinksForFile` gives them `key` and no position. A
+note linked only by `up: "[x](Target.md)"` is a backlink. The Outgoing links pane lists them
+(`Missing` and `Other.md)` as unresolved rows); the graph draws an edge for each target and a
+node for each unresolved name, `Probe.md` to itself for `#Local` included.
+
+**Renames.** Rename this heading `Old` → `New` rewrote `up: "[x](Target.md#Old)"` in a note
+with no other link to `Target.md` (`OnlyMd.md`) to `[x](Target.md#New)`. A file rename rewrites
+them like the body's Markdown links, in the block it re-serialises as for a wikilink
+([[#Observed heading rename in properties, Obsidian 1.15.1 (installer build 1.13.7)]]: comments
+gone, single quotes double, flow lists block lists, a CRLF block's inner lines LF, a block
+behind a byte order mark not touched): `Target.md` → `Renamed.md` gave `[x](Renamed.md)` and
+`[x](Renamed.md#H)`, and the folded `>-` value came back `up: "[x](Renamed.md)"`;
+`Target with space.md` → `Spaced again.md` gave `[x](<Spaced again.md>)` and
+`[x](Spaced%20again.md)`, each keeping its form; `Other.md` → `Sub/Other moved.md` gave
+`[x](Other%20moved.md)` (shortest), `[x](Other)` gaining its `.md`, the title and the subpath
+kept, `[](Other%20moved.md)`, `[**b** c](Other%20moved.md)`, and the bogus `mdWithWiki`
+value `[[Other]] [x](Other%20moved.md)`. `mdAround`, `mdPadded`, `mdEmbed`, `mdTwo` and
+`wlAround` stayed.
+
+**What Scoria does.** A property's string value is a link when the one Markdown parser reads it,
+start to end, as one wikilink that is not an embed or one inline Markdown link with a
+destination into the vault, an empty one only when written `<>` (`scoria-cache::value_link`). The entry has Obsidian's `key`, `link`
+and `original`; a Markdown link's display text is its text as written. Resolution, backlinks,
+outgoing links, the graph and the unresolved counts all derive from that list, so they now show
+these links. A file rename and a heading rename rewrite them in place, only the link's bytes:
+the comment, the quoting, the flow list, CRLF and the byte order mark stay, the deliberate
+difference already made for wikilinks. Where Scoria differs:
+
+- The looser pattern's extra links are not links here: `[x](A B)` and every other value in the
+  list above that is no inline link to the parser, `mdTwo` and `mdWithWiki` included; so their
+  unresolved names (`Other.md)`) and their backlinks are not shown, and a rename leaves them.
+- `[x](A\)b)` is `A)b`, the body's reading.
+- A wikilink's display text stays its alias, none when it has none (Obsidian's `Other`).
+- An unresolved Markdown link keeps its `.md` in the unresolved counts (`Missing.md`), in the
+  body as in properties; not changed here.
+- The Backlinks pane's row for a property link is the property's name alone, as it already was
+  for a wikilink, where Obsidian writes `key: value`; not changed here.
+- A `[x]()` value is no link, and the rest of the note is indexed as ever: losing the whole
+  note's metadata, and with it every rewrite a rename owes its links, is not copied (1.16.2
+  indexes the note too).
+
+**On 1.16.2.** The first run, on 1.16.2, saw everything above the same (every `Probe.md`,
+`Small*`, `U*` and `ShapesBody.md` entry, the counts, the Backlinks and Outgoing links panes'
+text, the graph's edges between those notes, the heading rename's and the three file renames'
+bytes) but for two values, seen with the 45 together in `Shapes.md` (that run had no
+one-note-each step): `[x]()` is no link and the note is indexed, and `[x](<>)` is no link
+either. The Outgoing links pane's rows also gain a `no-tap-effect` class.
 
 ## Observed Add alias, Obsidian 1.15.0 (installer build 1.13.7)
 
@@ -12150,9 +12279,47 @@ hover controls and two narrow columns.
 - **Live Preview** draws the fence as a widget, `cm-preview-code-block cm-embed-block
   markdown-rendered cm-lang-mermaid`, the same size as in reading view, with the `embed-action
   edit-block-button` ("Edit this block", 28×24) at its top-right, 4 px in and 4 px down. Errors
-  are widgets too.
+  are widgets too. A click on the diagram leaves the caret where it was; the button selects the
+  fence's content; a fence in a list item is a widget and one in a quote is source lines, all as
+  for a plugin's block ([[#Observed plugin code blocks in Live Preview, Obsidian 1.15.1]]).
 - **No controls.** Hovering a diagram in reading view shows no button; Ctrl+wheel neither zooms
   nor pans it.
+
+
+## Observed plugin code blocks in Live Preview, Obsidian 1.15.1
+
+Probed 2026-12-24 by `tools/obsidian-probe/plugin-fences-live.mjs` (results in
+`tools/obsidian-probe/results/2026-12-24-plugin-fences-live.json`), in a private headless sway
+with its own data directory, on a throwaway community plugin whose `main.js` registers three
+processors with `registerMarkdownCodeBlockProcessor`: `probe-list` renders, through
+`MarkdownRenderer.render`, a list holding `[[Target]]`, an external link and the block's lines;
+`probe-dom` builds the same list with `createEl`; `probe-throw` throws. Each check was made on a
+```mermaid fence in the same note too, and the two behave the same in every row below. Built in
+[[Development#Claimed fences in Live Preview, 2026-12-24]].
+
+| | a plugin's block | a Mermaid diagram |
+| --- | --- | --- |
+| caret outside the fence | a widget, `cm-preview-code-block cm-embed-block markdown-rendered cm-lang-<language>`, holding `div.block-language-<language>` | the same, `cm-lang-mermaid`, holding `div.mermaid` |
+| caret on any of its lines, the fences included | source lines | source lines |
+| *Edit this block* | `div.embed-actions > div.embed-action.edit-block-button`, `aria-label` "Edit this block", `lucide-code-2`, 28×24 at the top right, 4 px in and 4 px down; opacity 1 with the mouse away and over it | the same |
+| a click on the widget, off a link | nothing: the caret stays where it was and the source does not come back (the widget, `tabindex=-1`, takes the focus) | the same |
+| a click on the button | the fence's content selected: anchor at the end of the line before the closing fence, head at the start of the line after the opening one; the source comes back | the same |
+| a click on an internal link in it | followed, in the same tab; Ctrl+click opens a new tab; the source never comes back | (no links) |
+| a click on an external link in it | the note stays, the caret stays, no source | (no links) |
+| in a list item | a widget, from the opening backticks: the indent before them stays a line of its own (`HyperMD-list-line-nobullet`) above the widget | a widget, the same |
+| in a quote | source lines | source lines |
+| in a callout | drawn inside the callout's widget; a caret in it brings the callout's source back | (not tried) |
+| Source mode | source lines, never a widget | source lines |
+
+- **A processor that throws** draws no message. In Live Preview the widget (button included)
+  holds the block as a plain code block, `pre > code.language-<language>` with the source; in the
+  reading view the `div.block-language-<language>` is left empty. Each render raises the notice
+  "Encountered an error while rendering code block." and logs the error to the console.
+- **When the processor runs.** Once per block when the note opens. While the caret is inside a
+  block, typing in it calls nothing; the one call comes when the caret leaves, with the block as
+  it then reads, and the widget shows it.
+- **A fence in a list item** is handed to the processor with its lines' indent kept (`"  in-list"`
+  for a fence indented two spaces); one inside a callout gets its lines without the `> `.
 
 
 ## Observed canvas embeds, audio and video, Obsidian 1.15.0
@@ -12976,9 +13143,122 @@ keeps its extension and matches it.
 Scoria matches the template pickers and the merge modal since 2026-11-22
 ([[Development#A full path in the template file pickers, 2026-11-22]]):
 `scoria_search::fuzzy_match_path` matches the path and clips the ranges to the label. Scoria's
-quick switcher still matches the path with its `.md` (at a small penalty, nothing lit), so
-`Folder/Note.md` lists `Folder/Note` where Obsidian lists only the create row; Enter opens the
-same file either way.
+quick switcher matched the path with its `.md` (at a small penalty, nothing lit) until
+2026-12-24; it now matches the path as it shows it, without the `.md`, so `Folder/Note.md` lists
+only the create row there too ([[#Observed the quick switcher's keys, rows and bookmarks, Obsidian 1.15.1]]).
+
+## Observed the quick switcher's keys, rows and bookmarks, Obsidian 1.15.1
+
+`tools/obsidian-probe/switcher-keys.mjs` over CDP on 2026-12-24 in a private headless sway, a
+fresh `USER_DATA_DIR` whose `obsidian.json` carried `"updateDisabled": true` before the first
+launch, `CDP_PORT=9497`, a 1600 × 1000 output, dark theme. The window title read "… - Obsidian
+1.15.1" at the start and at the end of both sessions (the user agent `obsidian/1.13.7`, the
+installer build); results in `tools/obsidian-probe/results/2026-12-24-switcher-keys.json`, whose
+`sessions` key records the four titles. Steps `s00`–`s07` ran in one session; `s08` in a second
+on a fresh vault and data folder. A first session's `s04` and `s05` were thrown away: its reset
+left tabs behind and the files one case created were matched by the next, so the script now
+detaches every leaf, checks one is left (`reset` in each case's record) and deletes what a case
+created. The vault: `Home.md` (the tab every case starts from), `Alpha.md`, `Folder/Beta.md`,
+`Folder/Sub/Gamma.md` (aliases `Gee`, `Gamma alias`), `Tech Stack.md` (`## Databases`, a
+`^055971` block), `Links.md` linking `[[Missing note]]`, `Image.png`, `Doc.pdf`, `Board.canvas`,
+`Table.base`, `data.xyz`, and a `bookmarks.json` with a file, a titled file, a block, a heading,
+a folder, a search, a URL and a group holding a file. `switcher.json` absent (attachments shown,
+"Show all file types" off), `focusNewTab` on.
+
+**The field and the footer** (`s01`, `s06`). The placeholder is `Find or create a note...`, three
+full stops. Under the list, `.prompt-instructions` holds three instructions, the same whatever
+row is selected (a file, an alias, a not-created-yet target, a bookmark, the create row) and
+with an empty query:
+
+| `.prompt-instruction-command` | text |
+| --- | --- |
+| `ctrl ↵` | `to open in new tab` |
+| `ctrl alt ↵` | `to open to the right` |
+| `shift ↵` | `to create` |
+
+There is no "to navigate", "to open" or "to dismiss". The instructions are 12 px in
+`--text-muted` (`rgb(179, 179, 179)`), in a row; the command is weight 600. The prompt is 700 px
+wide. On macOS the commands were not read.
+
+**The empty query** lists recent files only, never a bookmark, an alias or a target. With none
+(`s01`, a fresh vault, one tab opened on `Home.md`), `.suggestion-empty` reads `No recent files
+found. Type to search...`. The list is `app.workspace.getLastOpenFiles()` as it stands (`s02`,
+`s02b`), and a file joins it when it is **left**, not when it opens: opening Alpha, Beta, Tech
+Stack and Alpha again from Home gave `Home`, then `Alpha, Home`, `Beta, Alpha, Home`,
+`Tech Stack, Beta, Alpha, Home`; a new tab on Gamma put Alpha (the file left) first; clicking
+back to Alpha's tab put Gamma first. So the first row is the file before this one, and the
+active file is listed where it was last left (`Gamma, Alpha, Tech Stack, …` with Alpha active).
+A canvas is a row like a note (`Board.canvas`).
+
+**Rows** (`s03`, every row `suggestion-item mod-complex`; the title `.suggestion-title`, the line
+under it `.suggestion-note`, 12 px muted; the right side `.suggestion-aux`, its icon in
+`.suggestion-flair`, 16 px, muted):
+
+| Row | Title | Note | Right side |
+| --- | --- | --- | --- |
+| a note | its path without `.md`, the folder in front (`Folder/Beta`, `Folder/Sub/Gamma`) | none | an empty flair |
+| another file | its path with the extension (`Image.png`, `Doc.pdf`, `Board.canvas`, `Table.base`) | none | an empty flair: no icon for any kind |
+| an alias | the alias (`Gee`) | its note's path without `.md` (`Folder/Sub/Gamma`) | `lucide-forward`, `aria-label="Alias"` |
+| a link target no file has | the link text (`Missing note`) | none | `lucide-file-plus`, `aria-label="Not created yet, select to create"` |
+| a file bookmark | its title, else the name and subpath (`Alpha`, `Beta titled`, `Tech Stack#^055971`, `Tech Stack#Databases`) | the path without `.md` and the subpath (`Alpha`, `Folder/Beta`, `Tech Stack#^055971`) | `lucide-bookmark` |
+| a bookmark in a group | the group's title, `/`, its own (`Group one/Gamma`); the group is no row | as above (`Folder/Sub/Gamma`) | `lucide-bookmark` |
+| a folder bookmark | `Folder` | `Folder` | `lucide-bookmark` |
+| a search bookmark | `postgres` | `postgres` | `lucide-search` |
+| a URL bookmark | `Example site` | `https://example.com/` | `lucide-globe-2` |
+| a query nothing matches | the query as typed (`zzzq`, `Folder/Sub/New`) | none | `.suggestion-action` `Enter to create`, no flair |
+
+A row with a note is 47 px high, one without 31.5 px; the title is 15 px. The matched characters
+are `.suggestion-highlight` in the title, and a query that runs into the folder lights it
+(`Folder/` in `Folder/Beta`). The create row is offered only when nothing else matches (`alp`,
+`missing` and `Tech Stack#` had none), and still with Show existing only on (`s07`). There is
+no heading or block mode: `Tech Stack#`, `Tech Stack#^`, `#` and `^` match those characters in
+the bookmarks' titles and nothing else. Bookmarks rank among the files: for `alp` the note
+`Alpha` came before the bookmark `Alpha`, for `tech` the note before the two `Tech Stack#…`
+bookmarks, for `folder` the folder bookmark (an exact title) before `Folder/Beta`; for `gam` the
+note, the alias `Gamma alias`, then `Group one/Gamma`.
+
+**Enter with modifiers** (`s04`): every combination of Ctrl, Alt and Shift on a file row (query
+`alp` over `Alpha`), the create row (`Newnote K…`), a not-created-yet row (`missing note` over
+`Missing note`), the block bookmark (`055971`) and a file row whose query is its name (`Alpha`).
+
+| Keys | Opens | Shift's create |
+| --- | --- | --- |
+| Enter, Alt+Enter, Alt+Shift+Enter | in the active tab, replacing its file | no: Alt+Shift+Enter on `alp` opened Alpha |
+| Ctrl+Enter | a new tab right after the active one, made active | — |
+| Ctrl+Alt+Enter | a new tab group to the right of the active one (`vertical` split), made active | — |
+| Ctrl+Alt+Shift+Enter | a new popout window, holding the note and active | no: on `alp` it opened Alpha |
+| Shift+Enter | the active tab | the query is created (`alp.md`, `055971.md`, `missing note.md` as typed, not the row's `Missing note`) |
+| Ctrl+Shift+Enter | a new tab after the active one | the query is created, in the new tab |
+
+On the create row and on a not-created-yet row every combination creates (the row's own name,
+`Missing note.md`, unless Shift asks for the query) and opens where the table says. On a file
+row whose query is its name, Shift+Enter and Ctrl+Shift+Enter opened that note and created
+nothing (D13). The block bookmark opened Tech Stack with the caret on the block's line (line 4)
+in the active tab, a new tab and the group to the right; Ctrl+Alt+Shift+Enter on it opened a
+popout window, and what that window held was not read (the active file stayed `Home.md`).
+
+**Clicks** (`s05`, on a file row and on the create row): a plain click, Shift+click and Alt+click
+open in the active tab; Ctrl+click, Ctrl+Shift+click and a middle click in a new tab after the
+active one; Ctrl+Alt+click in a group to the right. No click creates the query: Shift+click on
+`alp` opened Alpha. A click on the create row creates it, placed the same way. Ctrl+Alt+Shift+click
+was not tried.
+
+**Folder, search and URL bookmarks** (`s08`): Enter on the folder bookmark showed the Files pane
+with `Folder` focused; on the search bookmark the Search pane with `postgres`; on the URL bookmark
+`window.open("https://example.com/")`, the note left as it was.
+
+Scoria matches since 2026-12-24 ([[Development#The quick switcher's keys, footer, rows and bookmarks, 2026-12-24]]):
+the keys and clicks above, the footer's three instructions, the rows (paths with the folder in
+front, alias and bookmark notes, the icons, the create row, the empty text), bookmarks ranked
+with the files, and the `.md` left out of what a file row matches. Its empty query lists the
+workspace's `lastOpenFiles` with the active file moved down one place when it is first, and
+nothing when it is the only file: Scoria's list takes a file when it opens, so the order is
+Obsidian's when the active file was left just before the last one and not when it was left
+longer ago (A, B, C, A lists A second where Obsidian lists it last). **Unprobed:** the macOS
+footer (Scoria writes `⌘ ↵`, `⌘ ⌥ ↵`, `⇧ ↵`), a graph bookmark's row (Scoria lists none),
+modifiers on a folder, search or URL bookmark, what a popout opened on a block bookmark holds
+(Scoria opens the note at the top), the colour of a not-created-yet title (Scoria keeps it muted)
+and of the create row's `Enter to create`.
 
 
 ## Observed audio player extras, Obsidian 1.15.1
@@ -14590,10 +14870,76 @@ Escape leaves the focus on `<body>`.
   `generic` named by `aria-label`, an unnamed `image`, no state, out of the tab order. So are the
   window buttons (Minimize, Maximize, Close window), a tab's Close and the strip's New tab.
 
+### Text fields, trees and suggestion lists
+
+`tools/obsidian-probe/accessibility-trees.mjs`, 2026-12-24, the same way: 1.15.1 (the title says
+so in `s00`; the data directory's `obsidian.json` was written with `"updateDisabled": true`
+before the first launch), a private headless sway, CDP on 9347. Vault: `Alpha` with three
+headings and nested tags, `Beta`, `Rocks/Basalt`, `Rocks/Igneous/Scoria`, an empty folder, and
+a `bookmarks.json` with a file, a group of two and a search. Results in
+`results/2026-12-24-accessibility-trees.json`.
+
+**Text fields.** An `<input>` is the one thing here Chromium gives a real role, and none of them
+has an `aria-label`, a `<label>` or a `title`: the name is computed from the placeholder
+(`nameFrom: placeholder`), and a field without one has no name.
+
+| Field | Role | Name | Markup |
+| --- | --- | --- | --- |
+| The command palette | `textbox` | Select a command... | `input.prompt-input[type=text]` |
+| The quick switcher | `textbox` | Find or create a note... | the same |
+| The Search pane's field | `searchbox` | Search... | `input[type=search][enterkeyhint=search]` |
+| A pane's filter (Outline, Tags, Bookmarks, behind "Show search filter") | `searchbox` | Search... | the same |
+| "Edit bookmark" → Title | `textbox` | the note's name, its placeholder | `input[type=text]`; the visible "Title" beside it is a `div.setting-item-name` tied to nothing |
+| "Edit bookmark" → Path | `textbox`, `disabled` | none | `input[disabled]`, value the path |
+
+Every one is `focusable`, `editable: plaintext`, `settable`, single-line, with the typed text as
+its `value` and a `StaticText` child holding it; the focused one says `focused`. The three dots
+of every placeholder are three full stops, not an ellipsis character. The switcher's
+instructions under its list ("ctrl ↵ to open in new tab" …) are plain text tied to nothing.
+The view header's title and the inline title are `contenteditable` `div`s: `generic`, focusable,
+their text as `value`, no name. The editor is a `textbox` with `aria-multiline` and no name.
+"Clear search", which appears in a field holding text, is a `generic` named by `aria-label`
+like every other icon button.
+
+**Trees.** None is a tree. No pane has a `tree` or `treeitem` node, no row carries `role`,
+`aria-expanded`, `aria-selected`, `aria-level` or any other `aria-` attribute, and every row's
+`tabIndex` is −1.
+
+| Pane | A row in the tree | What says it is open, marked, the keyboard's |
+| --- | --- | --- |
+| Files (`.nav-files-container`) | `group` with no name, holding the name as `StaticText`; a folder's chevron is an unnamed `image` | `is-collapsed` on the folder's `.tree-item`; `is-active` on the open file's row; `has-focus` on the keyboard's row: classes only |
+| Bookmarks | the same `group` | `is-collapsed` on a group |
+| Outline | the same `group` | `is-collapsed`; `is-active` on the heading the caret is under |
+| Tags | nothing of its own: the name and the count are two `StaticText`s under `generic`s | `is-collapsed` |
+| Search results | a file's row is a `group` holding its name and its match count; each match is `StaticText` split at the highlight | `is-collapsed` on the result; `has-focus` on the keyboard's row |
+
+The `group` is what Chromium makes of a `draggable` `div`: Files, Bookmarks, Outline and the
+search results' file rows drag, a tag does not. Nesting is the DOM's
+(`.tree-item > .tree-item-children`), which the tree flattens: the rows of a pane are siblings,
+and a collapsed folder's children are simply absent. A row's name is its text and nothing more;
+a tag's count and a result's match count are separate text beside it.
+
+The keyboard never moves the document's focus onto a row. With a row ringed in the Search pane
+(Down from the field), `document.activeElement` is `<body>` and the row has the `has-focus`
+class. A screen reader is told nothing about where the keyboard is in any of these panes.
+
+The Search pane's sort is the one honest control: a `<select>`, so a `combobox` with its seven
+`option`s, one `selected`. It has no name.
+
+**Suggestion lists.** The palette's and the switcher's `.prompt` and the editor's
+`.suggestion-container` hold one `div.suggestion-item` per row: `generic`s with the row's text
+(a command's hotkey as separate text), no `listbox`, no `option`. The highlighted row has the
+`is-selected` class and nothing else: no `aria-selected`, and the input has no
+`aria-activedescendant`, no `aria-controls`, no `role="combobox"`. Down changes only the class.
+The focus stays in the input (in the editor, for the `[[` popup).
+
 ### What Scoria does with it
 
 Scoria takes the names and not the roles, see [[Accessibility#What Scoria exposes]]: a named
-`generic` cannot be said in gpui's tree at all, and it is not what the element is.
+`generic` cannot be said in gpui's tree at all, and it is not what the element is. A text field
+is the one place the two agree: Scoria's is a text input or a search box named by its
+placeholder, as Chromium's is. A pane's rows are a tree of tree items, which Obsidian's are not,
+named by the row's text, which is all Obsidian's have.
 
 ## Scoria plugins (experimental)
 
@@ -14603,12 +14949,14 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
 
 - **The plugin.** A folder `plugins/<id>/` under the vault's configuration folder, holding
   `manifest.json` (Obsidian's manifest, plus a `scoria` object) and `scoria.wasm`, a WebAssembly
-  component of the world `scoria:plugin@0.1.0` (`crates/scoria-plugin/wit/plugin.wit`). The id is
+  component of the world `plugin` of `scoria:plugin@0.1.0` (`crates/scoria-plugin/wit/plugin.wit`),
+  or of `plugin-events`, which is `plugin` and the exported `events` interface. The id is
   ASCII letters, digits, `-` and `_`, at most 64 bytes, and equals the folder's name.
 - **The `scoria` object.** `apiVersion` (1), and the capabilities, each false when absent:
   `readActiveNote` and `writeActiveNote` (the active note only), `readVault` and `writeVault`
-  (any file the vault lists), and `pluginData` (the plugin's `data.json`). A key the host does not know makes the plugin fail to load, so a
-  capability is never granted by being ignored.
+  (any file the vault lists), and `pluginData` (the plugin's `data.json`); and `events`, a list of
+  the event names the plugin's handler is called for (below), none when absent. A key the host does
+  not know makes the plugin fail to load, so a capability is never granted by being ignored.
 - **The enabled list.** `scoria-community-plugins.json` in the configuration folder: an array of
   ids, written only when a toggle in Settings > Community plugins changes it. It is separate from
   Obsidian's `community-plugins.json` on purpose: an id listed there tells Obsidian to load a
@@ -14653,10 +15001,102 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   dropped. An error, a trap or a call past its ticks draws the block's source with the message,
   in the colour a formula that does not parse is drawn in. A processor is answered no vault call
   and posts no notice, so its answer depends on the block alone, and each answer is kept (up to
-  512, then all are dropped) until the plugins are loaded again. Live Preview still shows such a
-  fence as source, and an export draws what the reading view draws.
+  512, then all are dropped) until the plugins are loaded again. An export draws what the reading
+  view draws.
+- **A claimed fence in Live Preview.** A fence of a claimed language, at the top level or in a
+  list item, is a block widget exactly as a Mermaid diagram is, which is what Obsidian does with a
+  plugin's processor ([[#Observed plugin code blocks in Live Preview, Obsidian 1.15.1]]): while
+  no selection touches its lines they are folded away and the reading view's drawing of the block
+  stands in their place (the plugin's Markdown, or the source under the message for a failure),
+  with the *Edit this block* button at its top right. A caret or selection on any of its lines
+  brings the source lines back, and the button does, selecting the fence's content; a click
+  elsewhere on the widget leaves the caret alone, and a link in it is followed. In a quote it stays
+  source lines; inside a callout it is drawn with the callout. Source mode shows the fence as it
+  shows any other. The widget is built with the note's parse, off the UI thread, from the same
+  kept answers, so the plugin is called once per distinct block and never on the keystroke's path.
+  Two differences from Obsidian are kept: a failure shows its message over the source (Obsidian
+  shows the source alone in Live Preview and nothing in the reading view), and the plugin is
+  called for each state of a block typed in with the caret inside (Obsidian calls it once, when
+  the caret leaves).
+- **Events** (2026-12-24). The names are Obsidian's: `create`, `modify`, `delete` and `rename`
+  (`vault.on`), `changed`, `deleted`, `resolve` and `resolved` (`metadataCache.on`), and one of
+  Scoria's own, `rescan`, which no manifest lists (below, *When events are lost*). A manifest
+  lists the ones it wants in `scoria.events`; a name that is not one of the eight, a name listed
+  twice, a list with neither `readVault` nor `readActiveNote`, or a list in the manifest of a
+  component that does not export `scoria:plugin/events@0.1.0` stops the plugin loading. The export
+  is looked for only when the list is not empty, so a component of `plugin` alone loads as before,
+  and a plugin that lists nothing is never called and has nothing queued for it.
+  - *What is told.* Every change the index takes in, by whatever road: a save from an editor, a
+    command of Scoria's or of a plugin, a rename with its link rewrites, a file changed by another
+    program. They are told from one place, after the file list and the metadata cache hold the
+    change, so the two kinds cannot be told apart and `metadata.file` of a path in a `changed`
+    answers with the new record (Obsidian's `modify` comes before its cache is updated; Scoria's
+    comes after, which no handler can be harmed by). One batch of changes is told as: a `rename`
+    for each file Scoria moved (the record `renamed`: `path`, `old-path`; a folder's files each
+    their own), then `delete`, `create` and `modify` by path, then `deleted` for each note gone
+    from the cache, `changed` and then `resolve` for each note indexed again, then one `resolved`.
+    `resolved` is also told once when the plugin loads, the vault being indexed by then.
+  - *What is not.* Folders: the events are about files. A file moved by another program: the
+    watcher sees a removal and an addition, so that is a `delete` and a `create`, as is a save
+    that replaces the file if the two halves reach the watcher apart. Obsidian's `create` for
+    every file at startup. A note written back as the index already had it (the watcher's report
+    of a write Scoria indexed when it made it) is no event at all; an attachment so reported is
+    still a `modify`, its bytes not being kept to compare.
+  - *Who hears.* With `readVault`, everything listed. With `readActiveNote` alone, the events
+    whose file is the note active when they are delivered (a renamed note under its new path),
+    and never `resolved`; the rest are discarded, not kept for when the note becomes active.
+  - *How.* Events wait in a queue per plugin, in the order they happened. One that only repeats
+    the last one waiting about the same file is not queued again: ten saves of a note between
+    deliveries are one `modify`. One that differs from it is: a note made, deleted and made
+    again is `create`, `delete`, `create` (it was `create`, `delete` until 2026-12-24, which left
+    a handler holding a note for gone). "About the same file" is by kind, the file itself
+    (`create`, `modify`, `delete`), its record in the cache (`changed`, `deleted`) and its links
+    (`resolve`), so a `changed` between two saves does not make the second `modify` new; a
+    `rename` is never a repeat, and after one nothing said of either name repeats what was said
+    before it; `resolved` is queued once while one waits. So an event says that something
+    happened at least once, the last event waiting about a file is the last thing that happened
+    to it, and what is true now is in the vault. The handler, `events.handle(batch)`, is called
+    on a background thread with the oldest 1,024, and again while more wait, the window taking
+    input between calls and during them. At most 65,536 wait for one plugin: more are dropped,
+    and the next delivery reports how many.
+  - *When events are lost.* Past that limit, and when a handler's call trapped or ran out of
+    time with its batch, the handler's next batch starts with `rescan`: whatever the plugin
+    keeps from events is short of some and is to be made again from `vault` and `metadata`. It
+    is given to every handler, whatever the manifest lists and whichever grant it reads by, on
+    its own if nothing else waits, and once for however many were lost. A handler that answers
+    with an error of its own was given its batch and lost nothing.
+  - *What a handler may do.* What a command may: the same calls under the same grants, the open
+    notes read as their editors hold them when the delivery starts, changes made when the handler
+    returns, and none made by one that returns an error, traps or runs out of time. A delivery
+    starts only after the editors have taken in the change it tells of, so a handler told that
+    another program wrote an open note reads the new text, not the text the editor held before. An edit to an
+    open note is made only if the note is still the text the handler was shown; if it was typed
+    into meanwhile the edit is dropped and reported.
+  - *Its own writes.* The host remembers, for 60 s, the text a handler left in each file. A
+    `modify`, `changed` or `resolve` for a file that still holds that text is not handed to that
+    plugin, however many times the watcher reports it, and neither is a `resolved` with nothing
+    before it but such events, whether or not the plugin lists them (a plugin that lists `resolved`
+    alone and writes when it hears one is not called by that write); once the file holds anything
+    else the events arrive again. A command's write is not so remembered: the plugin's handler hears of
+    it, as in Obsidian. Two plugins that each answer the other's write are not stopped by this,
+    only slowed to the watcher's pace.
+  - *Failure.* A handler that traps or runs past its ticks loses that batch, which is not tried
+    again, and the plugin is started anew as after a command, with `rescan` the first thing its
+    handler hears next. Three such deliveries in a row and the plugin hears no more events until
+    it is loaded again; its commands and code blocks stay.
+  - *Loaded again.* When the plugins are loaded again or the vault is closed, the events still
+    waiting and a round of deliveries still under way belong to what was loaded before. The
+    round stops the next time it takes the runtime, before a handler is called: no plugin of the
+    new set is told of them, no file is written on their account, and what the handlers already
+    called had to say to the window is dropped.
+  - *The window.* A round of deliveries draws the window only for what it put there: a notice,
+    an error, an edit to an open note. A handler that says nothing costs the window nothing.
+  - *Beside a command.* One call into the runtime is made at a time. A command run while a handler
+    is running waits for it, and so does a command's check: the palette opened during a delivery
+    lists a plugin's commands as it would at any other moment, after at most one handler of each
+    listening plugin.
 - **Budgets.** A ticker advances the engine's epoch every 5 ms. A check callback has two ticks, a
-  command, a code block and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
+  command, a code block, a batch of events and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
   the plugin is started again so its other commands stay available. A component is at most 8 MiB,
   a note handed to one at most 2 MiB, a plugin's memory at most 32 MiB.
 - **Compiled code.** Kept outside the vault, in Scoria's configuration folder (the one

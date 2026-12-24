@@ -59,11 +59,13 @@ rayon.workspace = true
 notify.workspace = true
 parking_lot.workspace = true
 regex.workspace = true
+regex-syntax.workspace = true
 serde_yaml.workspace = true
 chrono.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
 http_client.workspace = true
+accesskit.workspace = true
 ureq.workspace = true
 futures.workspace = true
 # Already in the tree through gpui; a rendered PDF page is handed to gpui as

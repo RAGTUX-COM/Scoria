@@ -1,13 +1,14 @@
 {
   "id": "example-plugin",
   "name": "Example Plugin",
-  "version": "0.2.0",
-  "description": "Count words, append a line to the active note, and draw chart fences as bars.",
+  "version": "0.3.0",
+  "description": "Count words, append a line to the active note, draw chart fences as bars, and keep a count of the vault's notes.",
   "author": "Scoria community",
   "scoria": {
     "apiVersion": 1,
     "readVault": true,
     "writeActiveNote": true,
-    "pluginData": true
+    "pluginData": true,
+    "events": ["create", "delete", "rename", "resolved"]
   }
 }

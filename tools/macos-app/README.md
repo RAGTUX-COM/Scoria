@@ -4,7 +4,7 @@ macOS keeps an application's icon, name and version in a bundle, not in the exec
 release archive ships `Scoria.app` and `bundle.sh` is what builds it:
 
 ```
-just macos-app                                             # a release build, then the bundle
+jig macos-app                                              # a release build, then the bundle
 tools/macos-app/bundle.sh target/release/scoria dist       # an existing binary
 ```
 

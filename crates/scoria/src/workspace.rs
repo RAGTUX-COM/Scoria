@@ -40,7 +40,8 @@ use crate::reading::{
 use crate::ribbon;
 use crate::search::{CopyEntry, SearchEvent, SearchPane};
 use crate::settings::{self, SettingChange, SettingsEvent, SettingsView, SettingsWindow};
-use crate::switcher::{QuickSwitcher, SwitcherEvent};
+use crate::superseded::{Generation, Ticket};
+use crate::switcher::{Place as SwitcherPlace, QuickSwitcher, SwitcherEvent};
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme::{
     Theme, FONT_UI_SMALL, FONT_UI_SMALLER, HEADER_HEIGHT, ICON_SIZE, RIBBON_WIDTH, SIDEBAR_WIDTH,
@@ -131,6 +132,10 @@ mod audio_recorder;
 
 // Export to PDF and Export as image: pages and pixels without gpui.
 mod exports;
+
+// The long readers of the index, timed on the bench vault.
+#[cfg(test)]
+mod long_readers;
 
 actions!(
     workspace,
@@ -623,14 +628,20 @@ pub fn bind_keys(cx: &mut App, registry: &CommandRegistry) {
 type IndexLock<T> = parking_lot::RwLock<T>;
 type IndexRead<'a, T> = parking_lot::RwLockReadGuard<'a, T>;
 
+/// Every note's text as indexed, by path.
+pub type Texts = HashMap<String, Arc<String>>;
+
 /// Everything derived from the vault folder: built once off the UI thread,
 /// then updated in place by [`VaultState::apply`] as files change.
 pub struct VaultState {
     pub root: PathBuf,
     vault: IndexLock<Vault>,
     cache: IndexLock<MetadataCache>,
-    /// Note text as indexed, for search and mentions.
-    texts: IndexLock<HashMap<String, Arc<String>>>,
+    /// Note text as indexed, for search and mentions. Shared, so a long
+    /// reader takes the map ([`VaultState::texts_snapshot`]) and gives the
+    /// lock straight back; a change made while one holds it copies the map
+    /// first (`Arc::make_mut`), and the reader goes on with the old one.
+    texts: IndexLock<Arc<Texts>>,
     /// The config files Settings writes, behind locks for the same reason
     /// `property_types` is: a control changes one while the vault is open.
     app: RwLock<AppConfig>,
@@ -683,21 +694,79 @@ pub struct VaultState {
 /// the vault state every reading model is built from (on any thread).
 #[cfg(feature = "plugins")]
 #[derive(Clone, Default)]
-pub struct SharedPlugins(Arc<std::sync::Mutex<scoria_plugin::Runtime>>);
+pub struct SharedPlugins(Arc<LoadedPlugins>);
+
+/// The runtime, and how many have stood in its place: a number that changes
+/// only with the lock held, so a thread holding the lock knows which
+/// runtime it has.
+#[cfg(feature = "plugins")]
+#[derive(Default)]
+struct LoadedPlugins {
+    runtime: std::sync::Mutex<scoria_plugin::Runtime>,
+    generation: std::sync::atomic::AtomicU64,
+}
 
 #[cfg(feature = "plugins")]
 impl SharedPlugins {
     fn lock(&self) -> std::sync::MutexGuard<'_, scoria_plugin::Runtime> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner())
+        self.0.runtime.lock().unwrap_or_else(|e| e.into_inner())
     }
-    /// The runtime unless a call into it is under way, as for a check
-    /// asked from inside a command.
-    fn try_lock(&self) -> Option<std::sync::MutexGuard<'_, scoria_plugin::Runtime>> {
-        match self.0.try_lock() {
-            Ok(guard) => Some(guard),
-            Err(std::sync::TryLockError::Poisoned(e)) => Some(e.into_inner()),
-            Err(std::sync::TryLockError::WouldBlock) => None,
+    /// Which runtime is loaded: another number after each [`Self::replace`].
+    fn generation(&self) -> u64 {
+        self.0.generation.load(std::sync::atomic::Ordering::SeqCst)
+    }
+    /// Puts `runtime` in place of the one loaded -- another vault's, the
+    /// plugins loaded again, or none -- once no call into the old one is
+    /// under way.
+    fn replace(&self, runtime: scoria_plugin::Runtime) {
+        let mut loaded = self.lock();
+        *loaded = runtime;
+        self.0
+            .generation
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+    /// One round of events for the runtime that was loaded as `generation`:
+    /// `waiting` is queued, each plugin with events has its handler called
+    /// once, and what the handlers did comes back with whether events still
+    /// wait. The runtime is locked for one handler at a time, so a command
+    /// or a check waits for one at most.
+    ///
+    /// `None` as soon as another runtime is found in its place, which is
+    /// looked for each time the lock is taken and before anything else is
+    /// done with it. The events and `context` -- the open notes, the vault
+    /// -- are the old runtime's: the plugins loaded since, or another
+    /// vault's, are not told of them, and no handler is called to write to
+    /// a file on their account.
+    fn deliver(
+        &self,
+        generation: u64,
+        waiting: Vec<scoria_plugin::Event>,
+        context: &scoria_plugin::RunContext,
+    ) -> Option<(Vec<scoria_plugin::Delivery>, bool)> {
+        let loaded = || {
+            let runtime = self.lock();
+            (self.generation() == generation).then_some(runtime)
+        };
+        let ids = {
+            let mut runtime = loaded()?;
+            runtime.queue_events(waiting);
+            runtime.pending_events()
+        };
+        let mut deliveries = Vec::new();
+        for id in ids {
+            deliveries.extend(loaded()?.deliver_events(&id, context.clone()));
         }
+        let more = !loaded()?.pending_events().is_empty();
+        Some((deliveries, more))
+    }
+    /// What the check of the plugin command `id` answers with `active` the
+    /// active note; `None` when no plugin has that command. It waits for a
+    /// call under way on another thread -- an event handler, a code block
+    /// -- rather than answer for the plugin: nothing on this thread holds
+    /// the runtime while it asks.
+    fn can_run(&self, id: &str, active: Option<&str>) -> Option<bool> {
+        let mut host = self.lock();
+        host.contains_command(id).then(|| host.can_run(id, active))
     }
 }
 
@@ -724,6 +793,75 @@ pub struct Changes {
     /// deleted moves no file, so `files` alone would leave the Files tree
     /// showing the old name (Parity gate day 1, D2).
     pub folders: bool,
+    /// Files Scoria moved, old path then new: each is also a removal and
+    /// an addition in `files`, which is all the file watcher would see.
+    pub renamed: Vec<(String, String)>,
+    /// Notes among `files` whose text is what the index already held: the
+    /// watcher's report of a write that was indexed when Scoria made it.
+    pub same: Vec<String>,
+}
+
+/// What a batch of changes is to a plugin, in Obsidian's events: the vault's
+/// (`rename`, `delete`, `create`, `modify`) and then the metadata cache's
+/// (`deleted`, `changed`, `resolve` and one `resolved`), which by now holds
+/// all of them. A file Scoria moved is a `rename` alone, and a note written
+/// back as the index already had it is nothing.
+#[cfg(feature = "plugins")]
+fn plugin_events(changes: &Changes) -> Vec<scoria_plugin::Event> {
+    use scoria_plugin::Event;
+    let moved_from: HashSet<&str> = changes.renamed.iter().map(|(a, _)| a.as_str()).collect();
+    let moved_to: HashSet<&str> = changes.renamed.iter().map(|(_, b)| b.as_str()).collect();
+    let same: HashSet<&str> = changes.same.iter().map(String::as_str).collect();
+    let mut events: Vec<Event> = changes
+        .renamed
+        .iter()
+        .map(|(old, new)| {
+            Event::Rename(scoria_plugin::Renamed {
+                path: new.clone(),
+                old_path: old.clone(),
+            })
+        })
+        .collect();
+    for change in &changes.files {
+        match change {
+            FileChange::Removed(p) if !moved_from.contains(p.as_str()) => {
+                events.push(Event::Delete(p.clone()))
+            }
+            FileChange::Added(p) if !moved_to.contains(p.as_str()) => {
+                events.push(Event::Create(p.clone()))
+            }
+            FileChange::Modified(p) if !same.contains(p.as_str()) => {
+                events.push(Event::Modify(p.clone()))
+            }
+            _ => {}
+        }
+    }
+    let gone = changes.removed_notes.iter();
+    events.extend(
+        gone.filter(|p| !moved_from.contains(p.as_str()))
+            .map(|p| Event::Deleted(p.clone())),
+    );
+    let indexed = || changes.notes.iter().filter(|p| !same.contains(p.as_str()));
+    events.extend(indexed().map(|p| Event::Changed(p.clone())));
+    events.extend(indexed().map(|p| Event::Resolve(p.clone())));
+    if !events.is_empty() {
+        events.push(Event::Resolved);
+    }
+    events
+}
+
+/// The events on their way to the plugins that listen for them.
+#[cfg(feature = "plugins")]
+#[derive(Default)]
+struct PluginEvents {
+    /// Whether any loaded plugin listens: when none does, nothing is kept.
+    wanted: bool,
+    /// What happened since the last delivery took its events.
+    waiting: Vec<scoria_plugin::Event>,
+    /// A delivery is under way on a background thread.
+    delivering: bool,
+    /// The runtime still holds events the last delivery left for the next.
+    more: bool,
 }
 
 impl Changes {
@@ -858,7 +996,7 @@ impl VaultState {
             root: vault.root().to_path_buf(),
             vault: IndexLock::new(vault),
             cache: IndexLock::new(cache),
-            texts: IndexLock::new(texts),
+            texts: IndexLock::new(Arc::new(texts)),
             excluded: RwLock::new(ExcludeFilters::new(app.ignore_filters())),
             app: RwLock::new(app),
             appearance: RwLock::new(appearance),
@@ -1214,31 +1352,44 @@ impl VaultState {
         self.cache.read_recursive()
     }
 
-    pub fn texts(&self) -> IndexRead<'_, HashMap<String, Arc<String>>> {
+    pub fn texts(&self) -> IndexRead<'_, Arc<Texts>> {
         self.texts.read_recursive()
+    }
+
+    /// The texts as they stand, held by no lock: for a reader that goes
+    /// over all of them, so a change is not kept waiting while it does.
+    pub fn texts_snapshot(&self) -> Arc<Texts> {
+        self.texts.read_recursive().clone()
     }
 
     /// The cache and the texts, to change both: every change to the index
     /// is to the two together. Neither is held while the other is waited
     /// for (see [`IndexLock`]): when the second is busy the first is given
     /// back, and the busy one is the one to wait for.
+    ///
+    /// The texts come out as the map itself, copied first if a reader holds
+    /// a [snapshot](VaultState::texts_snapshot) of it.
     fn index_mut(
         &self,
     ) -> (
         parking_lot::RwLockWriteGuard<'_, MetadataCache>,
-        parking_lot::RwLockWriteGuard<'_, HashMap<String, Arc<String>>>,
+        parking_lot::MappedRwLockWriteGuard<'_, Texts>,
     ) {
-        loop {
+        let (cache, texts) = loop {
             let cache = self.cache.write();
             if let Some(texts) = self.texts.try_write() {
-                return (cache, texts);
+                break (cache, texts);
             }
             drop(cache);
             let texts = self.texts.write();
             if let Some(cache) = self.cache.try_write() {
-                return (cache, texts);
+                break (cache, texts);
             }
-        }
+        };
+        (
+            cache,
+            parking_lot::RwLockWriteGuard::map(texts, Arc::make_mut),
+        )
     }
 
     pub fn build_options(&self) -> reading::BuildOptions {
@@ -1264,10 +1415,18 @@ impl VaultState {
     /// the file list) and re-resolves links when files came or went.
     fn absorb(&self, files: Vec<FileChange>) -> Changes {
         let mut changes = Changes::default();
-        // Keep one change per path, the last one seen.
+        // Keep one change per path, the last one seen -- but a file that
+        // arrived stays an arrival when it is also seen modified, as a file
+        // in a new folder is: once in the folder's walk, once by its own
+        // path. Links to it need resolving, and a plugin is told `create`.
         let mut last: HashMap<String, FileChange> = HashMap::new();
         for c in files {
-            last.insert(c.path().to_string(), c);
+            match last.get(c.path()) {
+                Some(FileChange::Added(_)) if matches!(c, FileChange::Modified(_)) => {}
+                _ => {
+                    last.insert(c.path().to_string(), c);
+                }
+            }
         }
         let mut files: Vec<FileChange> = last.into_values().collect();
         files.sort_by(|a, b| a.path().cmp(b.path()));
@@ -1298,6 +1457,11 @@ impl VaultState {
                         cache.forget_path(&path);
                     }
                     (_, Some((meta, text))) => {
+                        if matches!(c, FileChange::Modified(_))
+                            && texts.get(&path).is_some_and(|held| held == &text)
+                        {
+                            changes.same.push(path.clone());
+                        }
                         cache.insert_file(path.clone(), meta);
                         texts.insert(path.clone(), text);
                         changes.notes.push(path);
@@ -1586,6 +1750,7 @@ impl VaultState {
         }
         cache.reresolve();
         changes.folders = folders;
+        changes.renamed = moved.clone();
         Ok(RenameOutcome {
             changes,
             renamed: moved,
@@ -3878,6 +4043,8 @@ const LAST_OPEN_FILES_KEPT: usize = 10;
 pub struct Workspace {
     #[cfg(feature = "plugins")]
     native_plugins: SharedPlugins,
+    #[cfg(feature = "plugins")]
+    plugin_events: PluginEvents,
     focus_handle: FocusHandle,
     /// The keyboard of the right dock's Tags, All properties and Outline
     /// trees (whichever is on screen): Obsidian's active side leaf.
@@ -4211,7 +4378,9 @@ pub struct Workspace {
     file_properties_hover: Rc<Cell<Option<(usize, usize)>>>,
     /// Matcher over every note name and alias, rebuilt when files change.
     name_finder: Option<Arc<Finder>>,
-    mention_generation: u64,
+    /// The open note's unlinked mentions in flight: a newer note, a
+    /// closed one or a context toggle stops the older search.
+    mention_generation: Generation,
     /// What the status bar says about the vault and the open file: it is
     /// true until something makes it untrue, so nothing expires it.
     status: SharedString,
@@ -4872,20 +5041,46 @@ impl Workspace {
                 &switcher,
                 window,
                 |this, _, event: &SwitcherEvent, window, cx| match event {
-                    SwitcherEvent::Open(path) => {
+                    SwitcherEvent::Open {
+                        path,
+                        subpath,
+                        place,
+                    } => {
                         this.close_modal(window, cx);
-                        this.open_file(path.clone(), None, cx);
+                        this.open_switched(path.clone(), subpath.as_deref(), *place, window, cx);
                     }
-                    SwitcherEvent::Create(name) => {
+                    SwitcherEvent::Create { name, place } => {
                         this.close_modal(window, cx);
                         let existing = this
                             .state
                             .as_ref()
                             .and_then(|state| state.switcher_existing(name));
                         match existing {
-                            Some(path) => this.open_file(path, None, cx),
-                            None => this.create_from_link(name, window, cx),
+                            Some(path) => this.open_switched(path, None, *place, window, cx),
+                            None if *place == SwitcherPlace::Here => {
+                                this.create_from_link(name, window, cx)
+                            }
+                            None => {
+                                if let Some(path) = this.new_note_file(name, cx) {
+                                    this.open_switched(path, None, *place, window, cx);
+                                }
+                            }
                         }
+                    }
+                    SwitcherEvent::Folder(path) => {
+                        this.close_modal(window, cx);
+                        this.left_tab = LeftTab::Files;
+                        let path = path.clone();
+                        this.explorer.update(cx, |e, cx| e.reveal_folder(&path, cx));
+                        cx.notify();
+                    }
+                    SwitcherEvent::Search(query) => {
+                        this.close_modal(window, cx);
+                        this.show_search(query, Some(window), cx);
+                    }
+                    SwitcherEvent::Url(url) => {
+                        this.close_modal(window, cx);
+                        cx.open_url(url);
                     }
                     SwitcherEvent::Close => this.close_modal(window, cx),
                 },
@@ -5033,6 +5228,8 @@ impl Workspace {
         let mut ws = Workspace {
             #[cfg(feature = "plugins")]
             native_plugins: SharedPlugins::default(),
+            #[cfg(feature = "plugins")]
+            plugin_events: PluginEvents::default(),
             focus_handle: cx.focus_handle(),
             dock_tree_focus: cx.focus_handle(),
             dock_tree_keyboard: false,
@@ -5178,7 +5375,7 @@ impl Workspace {
             file_properties_focus,
             file_properties_hover: Rc::new(Cell::new(None)),
             name_finder: None,
-            mention_generation: 0,
+            mention_generation: Generation::default(),
             status: "Pass a vault folder as the first argument".into(),
             notices: Notices::default(),
             words: 0,
@@ -5276,7 +5473,9 @@ impl Workspace {
         self.state = None;
         #[cfg(feature = "plugins")]
         {
-            *self.native_plugins.lock() = scoria_plugin::Runtime::default();
+            self.native_plugins
+                .replace(scoria_plugin::Runtime::default());
+            self.plugin_events = PluginEvents::default();
         }
         self.embed_views.set_state(None);
         self.embed_subscriptions.clear();
@@ -5427,10 +5626,156 @@ impl Workspace {
             |id| RUNNABLE.contains(&id) || builtins.reserves_command(id),
             cache,
         );
-        *self.native_plugins.lock() = runtime;
+        // The vault is indexed by the time its plugins load, so a plugin that
+        // listens for `resolved` hears it once now: its cue to look the
+        // vault over, as Obsidian's fires when its first indexing is done.
+        let wanted = runtime.wants_events();
+        self.native_plugins.replace(runtime);
+        self.plugin_events = PluginEvents {
+            wanted,
+            waiting: Vec::from_iter(wanted.then_some(scoria_plugin::Event::Resolved)),
+            ..PluginEvents::default()
+        };
         for error in errors {
             self.report(format!("Community plugin: {error}"), cx);
         }
+        self.deliver_plugin_events(cx);
+    }
+
+    /// Keeps what `changes` is to the plugins that listen, and starts a
+    /// delivery, unless one is under way, once this update is over. Not
+    /// before: a handler reads an open note as its editor holds it, and the
+    /// editors take these changes in after this is called -- a note
+    /// another program wrote is read again, a renamed one gets its new
+    /// name. A delivery started here would show the handler the text from
+    /// before the change it is being told of.
+    #[cfg(feature = "plugins")]
+    fn queue_plugin_events(&mut self, changes: &Changes, cx: &mut Context<Self>) {
+        if !self.plugin_events.wanted {
+            return;
+        }
+        self.plugin_events.waiting.extend(plugin_events(changes));
+        let this = cx.entity();
+        cx.defer(move |cx| this.update(cx, |ws, cx| ws.deliver_plugin_events(cx)));
+    }
+
+    /// Hands the waiting events to the plugins' handlers on a background
+    /// thread: one call for each plugin with events, then back here for what
+    /// the handlers changed, and round again while events remain. The
+    /// handlers see the open notes as they are now; the window is free to
+    /// take keys while they run.
+    #[cfg(feature = "plugins")]
+    fn deliver_plugin_events(&mut self, cx: &mut Context<Self>) {
+        let events = &mut self.plugin_events;
+        if events.delivering || !events.wanted || (events.waiting.is_empty() && !events.more) {
+            return;
+        }
+        events.delivering = true;
+        let waiting = std::mem::take(&mut events.waiting);
+        let generation = self.native_plugins.generation();
+        let open = self.open_notes(cx);
+        let active = self
+            .current
+            .clone()
+            .filter(|path| path.ends_with(".md") && open.first().is_some_and(|n| &n.path == path));
+        let context = scoria_plugin::RunContext {
+            active,
+            open,
+            access: self
+                .state
+                .clone()
+                .map(|state| state as Arc<dyn scoria_plugin::Access>),
+        };
+        let held = context.open.clone();
+        let plugins = self.native_plugins.clone();
+        let main = self.main_window;
+        cx.spawn(async move |this, cx| {
+            let round = cx
+                .background_executor()
+                .spawn(async move { plugins.deliver(generation, waiting, &context) })
+                .await;
+            // The plugins were loaded again, or the vault closed, while the
+            // round ran: it stopped there, and what is loaded now starts
+            // its own.
+            let Some((deliveries, more)) = round else {
+                return;
+            };
+            // An edit to an open note is made in its editor, which takes the
+            // window.
+            this.update(cx, |_, cx| {
+                let this = cx.entity();
+                cx.defer(move |cx| {
+                    main.update(cx, |_, window, cx| {
+                        this.update(cx, |ws, cx| {
+                            ws.finish_plugin_events(generation, held, deliveries, more, window, cx)
+                        })
+                    })
+                    .ok();
+                });
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Makes what the handlers of one delivery changed, and starts the next
+    /// if events are waiting. An edit to an open note is made only if the
+    /// note is still the text the handler was shown: typing that arrived
+    /// while it ran is never overwritten.
+    #[cfg(feature = "plugins")]
+    fn finish_plugin_events(
+        &mut self,
+        generation: u64,
+        held: Vec<scoria_plugin::OpenNote>,
+        deliveries: Vec<scoria_plugin::Delivery>,
+        more: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if generation != self.native_plugins.generation() {
+            return;
+        }
+        self.plugin_events.delivering = false;
+        self.plugin_events.more = more;
+        for delivery in deliveries {
+            let plugin = delivery.plugin;
+            let outcome = match delivery.result {
+                Ok(outcome) => outcome,
+                Err(error) => {
+                    self.report(format!("Community plugin: {plugin}: {error}"), cx);
+                    continue;
+                }
+            };
+            for (path, text) in outcome.edits {
+                let shown = held.iter().find(|note| note.path == path);
+                let unchanged = std::iter::once(&self.editor)
+                    .chain(self.groups.iter().map(|g| &g.editor))
+                    .map(|editor| editor.read(cx))
+                    .find(|editor| editor.name.as_ref() == path)
+                    .is_some_and(|editor| shown.is_some_and(|note| editor.text() == note.text));
+                if unchanged {
+                    self.apply_plugin_edit(&path, &text, window, cx);
+                } else {
+                    self.report(
+                        format!(
+                            "Community plugin: {plugin}: {path} changed while its events were handled, so it was left alone"
+                        ),
+                        cx,
+                    );
+                }
+            }
+            for notice in outcome.notices {
+                self.report(notice, cx);
+            }
+            for error in outcome.errors {
+                self.report(format!("Community plugin: {plugin}: {error}"), cx);
+            }
+        }
+        // Nothing is drawn for a round as such. A notice, an error and an
+        // edit to an open note each ask for the window to be drawn; a round
+        // that brought none of them changed nothing on screen, and a burst
+        // of files is many rounds.
+        self.deliver_plugin_events(cx);
     }
 
     /// The notes the editors hold, the active group's first: what a
@@ -6565,6 +6910,10 @@ impl Workspace {
             return;
         }
         self.snapshot_changes(&changes);
+        // The index holds these changes already, whoever made them, so a
+        // plugin told of one finds it in the vault and the metadata cache.
+        #[cfg(feature = "plugins")]
+        self.queue_plugin_events(&changes, cx);
         let Some(state) = self.state.clone() else {
             return;
         };
@@ -6786,12 +7135,7 @@ impl Workspace {
 
     /// Opens the quick switcher pre-filled with `query`.
     pub fn open_switcher(&mut self, query: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let mut recent: Vec<String> = Vec::new();
-        for entry in self.history.iter().rev() {
-            if !recent.contains(&entry.path) {
-                recent.push(entry.path.clone());
-            }
-        }
+        let recent = crate::switcher::recent_files(&self.last_open_files, self.current.as_deref());
         self.close_editor_suggest(cx);
         self.modal = Modal::Switcher;
         self.switcher
@@ -8057,10 +8401,10 @@ impl Workspace {
 
     pub fn can_run(&self, id: &str, window: &Window, cx: &App) -> bool {
         #[cfg(feature = "plugins")]
-        if let Some(mut host) = self.native_plugins.try_lock() {
-            if host.contains_command(id) {
-                let active = self.current.as_deref().filter(|p| p.ends_with(".md"));
-                return host.can_run(id, active);
+        {
+            let active = self.current.as_deref().filter(|p| p.ends_with(".md"));
+            if let Some(can) = self.native_plugins.can_run(id, active) {
+                return can;
             }
         }
         if !RUNNABLE.contains(&id) {
@@ -9099,6 +9443,7 @@ impl Workspace {
         self.outline_state.focused = None;
         self.backlink_sections.clear();
         self.outgoing_sections.clear();
+        self.mention_generation.stop();
         let current = self.current.clone();
         self.bookmarks.update(cx, |b, cx| b.set_active(current, cx));
         cx.notify();
@@ -9451,8 +9796,8 @@ impl Workspace {
 
     /// Finds unlinked mentions in both directions on the background executor.
     fn compute_mentions(&mut self, path: &str, state: &Arc<VaultState>, cx: &mut Context<Self>) {
-        self.mention_generation += 1;
-        let generation = self.mention_generation;
+        let ticket = self.mention_generation.next();
+        let on_arrival = ticket.clone();
         let state = state.clone();
         let on_ui = state.clone();
         let path = path.to_string();
@@ -9471,15 +9816,17 @@ impl Workspace {
                         Finder::new(&refs).map(Arc::new)
                     });
                     (
-                        mention_sections(&state, &path, finder.as_deref(), extra),
+                        mention_sections(&state, &path, finder.as_deref(), extra, &ticket),
                         finder,
                     )
                 })
                 .await;
             this.update(cx, |ws, cx| {
                 ws.name_finder = finder;
-                if ws.mention_generation != generation || ws.current.as_deref() != Some(&rows.path)
-                {
+                let Some(rows) = rows.filter(|_| !on_arrival.superseded()) else {
+                    return;
+                };
+                if ws.current.as_deref() != Some(&rows.path) {
                     return;
                 }
                 ws.doc_mentions
@@ -11552,9 +11899,19 @@ impl Workspace {
 
     /// Creates the note a link or the switcher names and opens it.
     fn create_note_for(&mut self, name: &str, window: Option<&mut Window>, cx: &mut Context<Self>) {
-        let Some(state) = self.state.clone() else {
-            return;
-        };
+        if let Some(path) = self.new_note_file(name, cx) {
+            self.open_file(path, None, cx);
+            if let Some(window) = window {
+                let mode = self.editing_mode();
+                self.set_mode(mode, window, cx);
+            }
+        }
+    }
+
+    /// Makes the empty note `name` names, where a new note goes, and says
+    /// so; the path it made, for the caller to open.
+    fn new_note_file(&mut self, name: &str, cx: &mut Context<Self>) -> Option<String> {
+        let state = self.state.clone()?;
         let mut path = state.new_note_path(name, self.current.as_deref());
         // A dangling link that names a canvas makes the canvas, empty, as
         // "“Missing.canvas” is not created yet. Click to create." offers
@@ -11568,14 +11925,39 @@ impl Workspace {
         match state.create_note(&path, "") {
             Ok(changes) => {
                 self.after_changes(changes, cx);
-                self.open_file(path.clone(), None, cx);
-                if let Some(window) = window {
-                    let mode = self.editing_mode();
-                    self.set_mode(mode, window, cx);
-                }
                 self.report(format!("Created {path}"), cx);
+                Some(path)
             }
-            Err(err) => self.report(err, cx),
+            Err(err) => {
+                self.report(err, cx);
+                None
+            }
+        }
+    }
+
+    /// A quick switcher row opened where its keys or click asked
+    /// (`switcher-keys.mjs`, 2026-12-24), through the same calls a link or
+    /// a bookmark takes.
+    fn open_switched(
+        &mut self,
+        path: String,
+        subpath: Option<&str>,
+        place: SwitcherPlace,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let link = format!("{path}{}", subpath.unwrap_or(""));
+        let sub = scoria_markdown::parse_linktext(&link).subpath;
+        match place {
+            SwitcherPlace::Here => self.open_file(path, sub, cx),
+            SwitcherPlace::NewTab => self.open_in_new_tab(path, sub, cx),
+            SwitcherPlace::Right => {
+                self.open_to_right(path.clone(), window, cx);
+                if sub.is_some() {
+                    self.open_file(path, sub, cx);
+                }
+            }
+            SwitcherPlace::NewWindow => self.open_path_in_new_window(path, window, cx),
         }
     }
 
@@ -20437,6 +20819,7 @@ impl Workspace {
         let mut list = self
             .dock_tree(cx)
             .id("tags")
+            .a11y_tree()
             .flex()
             .flex_col()
             .flex_1()
@@ -20445,6 +20828,7 @@ impl Workspace {
             .px(px(12.))
             .pt(px(12.))
             .pb(px(32.));
+        let sets = crate::a11y::set_positions(rows.iter().map(|r| r.depth));
         for (ix, row) in rows.into_iter().enumerate() {
             let path = row.path.clone();
             let fold = row.has_children.then(|| {
@@ -20465,12 +20849,17 @@ impl Workspace {
                     row.depth,
                     fold,
                     None,
-                    Self::tree_label(label),
+                    Self::tree_label(label.clone()),
                     Some(row.count.to_string().into()),
                     false,
                     ring_key.as_deref() == Some(row.key.as_str()),
                     theme,
                     cx,
+                )
+                .a11y_tree_row(
+                    label,
+                    sets[ix],
+                    ring_key.as_deref() == Some(row.key.as_str()),
                 )
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.show_search(&format!("tag:#{path}"), Some(window), cx);
@@ -20542,6 +20931,7 @@ impl Workspace {
         let mut list = self
             .dock_tree(cx)
             .id("properties")
+            .a11y_tree()
             .flex()
             .flex_col()
             .flex_1()
@@ -20550,6 +20940,7 @@ impl Workspace {
             .px(px(12.))
             .pt(px(4.))
             .pb(px(32.));
+        let count = rows.len();
         for (ix, row) in rows.into_iter().enumerate() {
             let name = row.name.clone();
             let menu_name = row.name.clone();
@@ -20566,6 +20957,11 @@ impl Workspace {
                     ring_key.as_deref() == Some(row.name.as_str()),
                     theme,
                     cx,
+                )
+                .a11y_tree_row(
+                    name.clone(),
+                    (ix + 1, count),
+                    ring_key.as_deref() == Some(name.as_str()),
                 )
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.show_search(&format!("[\"{name}\"]"), Some(window), cx);
@@ -20826,6 +21222,7 @@ impl Workspace {
             let mut list = self
                 .dock_tree(cx)
                 .id("outline")
+                .a11y_tree()
                 .flex()
                 .flex_col()
                 .flex_1()
@@ -20834,6 +21231,7 @@ impl Workspace {
                 .px(px(12.))
                 .pt(px(4.))
                 .pb(px(32.));
+            let mut sets = crate::a11y::set_positions(rows.iter().map(|r| r.depth)).into_iter();
             for row in rows {
                 let offset = row.offset;
                 let (row_ix, parent, folded) = (row.ix, row.has_children, row.collapsed);
@@ -20894,6 +21292,11 @@ impl Workspace {
                         ring_ix == Some(row.ix),
                         theme,
                         cx,
+                    )
+                    .a11y_tree_row(
+                        row.text.clone(),
+                        sets.next().unwrap_or((1, 1)),
+                        ring_ix == Some(row.ix),
                     )
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.reveal_heading(offset, window, cx)
@@ -21234,9 +21637,11 @@ fn mention_sections(
     path: &str,
     finder: Option<&Finder>,
     extra: bool,
-) -> MentionSections {
-    let texts = state.texts();
-    let cache = state.cache();
+    ticket: &Ticket,
+) -> Option<MentionSections> {
+    // The scan holds no lock of the index: the texts are a snapshot, and
+    // the cache is read for the aliases and given back.
+    let texts = state.texts_snapshot();
     let base = path
         .rsplit('/')
         .next()
@@ -21244,22 +21649,23 @@ fn mention_sections(
         .trim_end_matches(".md")
         .to_string();
     let mut own: Vec<String> = vec![base];
-    if let Some(meta) = cache.file(path) {
+    if let Some(meta) = state.cache().file(path) {
         own.extend(frontmatter_aliases(meta));
     }
     let own_refs: Vec<Name<'_>> = own.iter().map(|t| Name { text: t, path }).collect();
     let own_finder = Finder::new(&own_refs);
+    let excluded = state.excluded().clone();
     let incoming =
-        backlinks::unlinked_incoming(&texts, path, own_finder.as_ref(), &state.excluded(), extra);
+        backlinks::unlinked_incoming(&texts, path, own_finder.as_ref(), &excluded, extra, ticket)?;
     let outgoing = match texts.get(path) {
         Some(text) => backlinks::unlinked_outgoing(text, path, finder, extra),
         None => Section::empty(backlinks::UNLINKED),
     };
-    MentionSections {
+    Some(MentionSections {
         path: path.to_string(),
         incoming,
         outgoing,
-    }
+    })
 }
 
 /// An absolute path inside `root` for a vault-relative one, refusing
@@ -25736,6 +26142,266 @@ mod tests {
         assert_eq!(state.cache().backlinks("Renamed A.md").len(), 4);
     }
 
+    /// What a plugin is told of a rename, of the watcher's report of it, and
+    /// of files changed from outside: Obsidian's events, once the index
+    /// holds the change.
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn changes_become_obsidians_events_for_plugins() {
+        use scoria_plugin::{Event, Renamed};
+        let named = |events: &[Event]| -> Vec<String> {
+            let told = |e: &Event| match e {
+                Event::Rename(Renamed { path, old_path }) => format!("rename {old_path} > {path}"),
+                other => format!("{} {}", other.name(), other.path().unwrap_or("")),
+            };
+            events.iter().map(told).collect()
+        };
+        let (dir, state) = vault();
+        let outcome = state.rename("A.md", "Renamed A.md", true).unwrap();
+        // The moved file is a rename alone, not a delete and a create; the
+        // notes whose links were rewritten are modified; and the cache,
+        // which holds all of it, says so after.
+        assert_eq!(
+            named(&plugin_events(&outcome.changes)),
+            [
+                "rename A.md > Renamed A.md",
+                "modify B.md",
+                "modify Sub/S.md",
+                "changed Renamed A.md",
+                "changed B.md",
+                "changed Sub/S.md",
+                "resolve Renamed A.md",
+                "resolve B.md",
+                "resolve Sub/S.md",
+                "resolved ",
+            ]
+        );
+        assert!(state.cache().file("Renamed A.md").is_some());
+        // The watcher reports the same paths a moment later: nothing new.
+        let echo = state.apply(&[
+            dir.path().join("A.md"),
+            dir.path().join("Renamed A.md"),
+            dir.path().join("B.md"),
+        ]);
+        assert_eq!(named(&plugin_events(&echo)), Vec::<String>::new());
+        // Changes from outside, as the watcher brings them: a write, a new
+        // note, a deletion and an attachment.
+        fs::write(
+            dir.path().join("B.md"),
+            "# New
+",
+        )
+        .unwrap();
+        fs::write(dir.path().join("Fresh.md"), "[[B]]\n").unwrap();
+        fs::write(dir.path().join("pic.png"), [0u8; 4]).unwrap();
+        fs::remove_file(dir.path().join("Sub/S.md")).unwrap();
+        let outside = state.apply(&[
+            dir.path().join("B.md"),
+            dir.path().join("Fresh.md"),
+            dir.path().join("pic.png"),
+            dir.path().join("Sub/S.md"),
+        ]);
+        assert_eq!(
+            named(&plugin_events(&outside)),
+            [
+                "modify B.md",
+                "create Fresh.md",
+                "delete Sub/S.md",
+                "create pic.png",
+                "deleted Sub/S.md",
+                "changed B.md",
+                "changed Fresh.md",
+                "resolve B.md",
+                "resolve Fresh.md",
+                "resolved ",
+            ]
+        );
+        // A note in a new folder reaches the watcher twice, by the folder
+        // and by its own path: it is created once, not modified.
+        let linking = state.cache().backlinks("B.md").len();
+        fs::create_dir_all(dir.path().join("Shelf")).unwrap();
+        fs::write(dir.path().join("Shelf/In.md"), "[[B]]\n").unwrap();
+        let shelved = state.apply(&[dir.path().join("Shelf"), dir.path().join("Shelf/In.md")]);
+        assert_eq!(
+            named(&plugin_events(&shelved)),
+            [
+                "create Shelf/In.md",
+                "changed Shelf/In.md",
+                "resolve Shelf/In.md",
+                "resolved "
+            ]
+        );
+        assert_eq!(state.cache().backlinks("B.md").len(), linking + 1);
+        // A `changed` is told after the cache has the new record.
+        assert_eq!(
+            state.cache().file("B.md").unwrap().headings[0].heading,
+            "New"
+        );
+    }
+
+    /// A round of events that is still on its way when the plugins are
+    /// loaded again, or the vault is closed, stops at the lock: the runtime
+    /// it finds there is not the one its events and its copy of the open
+    /// notes were for. No handler of the new runtime is called with them,
+    /// and nothing is written.
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn a_round_of_events_stops_when_it_finds_another_runtime_loaded() {
+        use scoria_plugin::Event;
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join(".obsidian/plugins/test-guest");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(
+            folder.join("manifest.json"),
+            r#"{"id":"test-guest","name":"Test Guest","version":"0.0.0","scoria":{"apiVersion":1,"readVault":true,"writeVault":true,"events":["modify"]}}"#,
+        )
+        .unwrap();
+        fs::write(
+            folder.join("scoria.wasm"),
+            include_bytes!("../../scoria-plugin/tests/guest.wasm"),
+        )
+        .unwrap();
+        fs::write(dir.path().join("Loop.md"), "one\n").unwrap();
+        let on_disk = || fs::read_to_string(dir.path().join("Loop.md")).unwrap();
+        let load = || {
+            let vault = Vault::open(dir.path()).unwrap();
+            let enabled = ["test-guest".to_string()];
+            let (runtime, errors) = scoria_plugin::Runtime::load(&vault, &enabled, |_| false);
+            assert_eq!(errors, Vec::<String>::new());
+            runtime
+        };
+        let context = || scoria_plugin::RunContext {
+            active: None,
+            open: Vec::new(),
+            access: Some(
+                Arc::new(Vault::open(dir.path()).unwrap()) as Arc<dyn scoria_plugin::Access>
+            ),
+        };
+        // The test guest's handler appends a line to `Loop.md` when told
+        // it was modified.
+        let told = || vec![Event::Modify("Loop.md".to_string())];
+        let plugins = SharedPlugins::default();
+        plugins.replace(load());
+        let first = plugins.generation();
+        // The plugins are loaded again before the round reaches the lock.
+        plugins.replace(load());
+        assert_ne!(plugins.generation(), first);
+        assert!(plugins.deliver(first, told(), &context()).is_none());
+        assert_eq!(on_disk(), "one\n");
+        assert!(plugins.lock().pending_events().is_empty());
+        // ... or while the round waits for it, as it does when a handler of
+        // the old runtime or a command is running: the number is read with
+        // the lock held, not before.
+        let second = plugins.generation();
+        let reloaded = load();
+        let waiting = {
+            let mut held = plugins.lock();
+            let round = plugins.clone();
+            let (context, told) = (context(), told());
+            let waiting = std::thread::spawn(move || round.deliver(second, told, &context));
+            std::thread::sleep(Duration::from_millis(100));
+            *held = reloaded;
+            let order = std::sync::atomic::Ordering::SeqCst;
+            plugins.0.generation.fetch_add(1, order);
+            waiting
+        };
+        assert!(waiting.join().unwrap().is_none());
+        assert_eq!(on_disk(), "one\n");
+        assert!(plugins.lock().pending_events().is_empty());
+        // A round for the runtime that is loaded is delivered.
+        let (deliveries, more) = plugins
+            .deliver(plugins.generation(), told(), &context())
+            .expect("the round of the loaded runtime");
+        assert_eq!(deliveries.len(), 1);
+        assert!(!more);
+        assert_eq!(on_disk(), "one\nAppended by the test guest.\n");
+        // And the vault closed is another runtime too.
+        let open = plugins.generation();
+        plugins.replace(scoria_plugin::Runtime::default());
+        assert!(plugins.deliver(open, told(), &context()).is_none());
+    }
+
+    /// The palette asks each plugin command's check while a handler may be
+    /// running on the background thread with the runtime locked. The check
+    /// waits for it: a command is not left out of the palette because an
+    /// event was being delivered when the palette opened.
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn a_plugin_commands_check_waits_for_a_handler_rather_than_hide_the_command() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join(".obsidian/plugins/test-guest");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(
+            folder.join("manifest.json"),
+            r#"{"id":"test-guest","name":"Test Guest","version":"0.0.0","scoria":{"apiVersion":1,"readActiveNote":true}}"#,
+        )
+        .unwrap();
+        fs::write(
+            folder.join("scoria.wasm"),
+            include_bytes!("../../scoria-plugin/tests/guest.wasm"),
+        )
+        .unwrap();
+        let vault = Vault::open(dir.path()).unwrap();
+        let (runtime, errors) =
+            scoria_plugin::Runtime::load(&vault, &["test-guest".to_string()], |_| false);
+        assert_eq!(errors, Vec::<String>::new());
+        let plugins = SharedPlugins::default();
+        plugins.replace(runtime);
+        assert_eq!(plugins.can_run("test-guest:append-line", None), Some(true));
+        assert_eq!(plugins.can_run("test-guest:count-words", None), Some(false));
+        assert_eq!(plugins.can_run("editor:toggle-bold", None), None);
+        // A delivery holds the runtime while the check is asked.
+        let (locked, ready) = std::sync::mpsc::channel();
+        let held = plugins.clone();
+        let delivery = std::thread::spawn(move || {
+            let _runtime = held.lock();
+            locked.send(()).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        });
+        ready.recv().unwrap();
+        assert_eq!(plugins.can_run("test-guest:append-line", None), Some(true));
+        delivery.join().unwrap();
+    }
+
+    /// A note in a new folder reaches the watcher twice in one batch, by
+    /// the folder and by its own path. It is one arrival, not a change to
+    /// a note that was there: the Files tree is drawn again, and the links
+    /// to it and from it are resolved in that batch.
+    #[test]
+    fn a_note_in_a_new_folder_is_one_arrival_and_its_links_are_resolved() {
+        let (dir, state) = vault();
+        fs::write(dir.path().join("A.md"), "[[In]] and [[B]]\n").unwrap();
+        state.apply(&[dir.path().join("A.md")]);
+        assert_eq!(state.cache().backlinks("Shelf/In.md").len(), 0);
+        let linking = state.cache().backlinks("B.md").len();
+        fs::create_dir_all(dir.path().join("Shelf")).unwrap();
+        fs::write(dir.path().join("Shelf/In.md"), "[[B]]\n").unwrap();
+        let changes = state.apply(&[dir.path().join("Shelf"), dir.path().join("Shelf/In.md")]);
+        assert_eq!(changes.files, [FileChange::Added("Shelf/In.md".into())]);
+        assert!(changes.structural());
+        assert_eq!(changes.notes, ["Shelf/In.md"]);
+        assert!(changes.same.is_empty());
+        assert_eq!(state.cache().backlinks("Shelf/In.md").len(), 1);
+        assert_eq!(state.cache().backlinks("B.md").len(), linking + 1);
+        // Seen again by its own path alone it is a change, and one that
+        // changed nothing.
+        let again = state.apply(&[dir.path().join("Shelf/In.md")]);
+        assert_eq!(again.files, [FileChange::Modified("Shelf/In.md".into())]);
+        assert_eq!(again.same, ["Shelf/In.md"]);
+        // An arrival that is gone by the end of the batch is a removal.
+        fs::write(dir.path().join("Brief.md"), "x\n").unwrap();
+        let mut seen = Vec::new();
+        {
+            let mut vault = state.vault.write();
+            seen.extend(vault.refresh_path(&dir.path().join("Brief.md")));
+            fs::remove_file(dir.path().join("Brief.md")).unwrap();
+            seen.extend(vault.refresh_path(&dir.path().join("Brief.md")));
+        }
+        let gone = state.absorb(seen);
+        assert_eq!(gone.files, [FileChange::Removed("Brief.md".into())]);
+        assert!(state.cache().file("Brief.md").is_none());
+    }
+
     /// The window is drawn from the index while changes are taken into it
     /// on other threads, and nothing fixes the order a reader takes the
     /// index's locks in. A change that arrives while one reader holds a
@@ -25770,7 +26436,7 @@ mod tests {
             let reader = state.clone();
             let mentions = read.clone();
             std::thread::spawn(move || {
-                mention_sections(&reader, "A.md", None, false);
+                mention_sections(&reader, "A.md", None, false, &Ticket::never());
                 mentions.send(()).unwrap();
             });
             let reader = state.clone();

@@ -1,7 +1,7 @@
 # The marks
 
 Anya's marks, all but one cut from her sheet `Scoria_draft3.pdf` (2026-10-29) by
-`tools/marks/cut.py`; `just marks` re-cuts them all. The exception is
+`tools/marks/cut.py`; `jig marks` re-cuts them all. The exception is
 `clast-small-orange.svg`, which `tools/marks/small.py` derives from the orange clast. Nothing here is edited by hand: change the
 sheet, re-cut. Each file is flat - filled paths only, no transform, no style block, no stroke -
 and sized to its own drawing in pixels at 96 dpi, which is the sheet's 4/3 of a point.

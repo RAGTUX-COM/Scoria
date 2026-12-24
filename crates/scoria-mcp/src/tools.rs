@@ -289,6 +289,19 @@ usually a focus problem, and this is how you see it. `set` moves focus to \
 (the Files tree).",
         "focus",
     ),
+    wrap(
+        "scoria_a11y_tree",
+        "\
+Read the accessibility tree the window last built: what a screen reader is \
+served. `tree` nests every node with its role, label, value and states \
+(selected, expanded, level, position_in_set); `focus` is the one node the \
+platform is told has the keyboard; `outline` is the same tree as indented \
+text, the quickest thing to read. `active: false` with a null tree means no \
+assistive technology is listening, so the app built nothing — on Linux the \
+session bus's org.a11y.Status.IsEnabled has to be true. `raw` adds gpui's own \
+dump, which in a debug build names the view and source line of each node.",
+        "a11y_tree",
+    ),
 ];
 
 /// Every tool, with the schema a client validates calls against.

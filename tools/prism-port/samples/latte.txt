@@ -1,0 +1,20 @@
+{* A Latte comment *}
+{extends '@layout.latte'}
+{block content}
+<h1 n:if="$title">{$title|upper}</h1>
+<ul n:inner-foreach="$items as $item" class="list">
+  <li>{$item->name}, {$item->price * 1.2|number:2}</li>
+</ul>
+{if $user->isLoggedIn() && count($posts) > 0}
+  <p>Hello {$user->identity->name}, you have {count($posts)} posts.</p>
+{elseif $guest}
+  <p>Welcome, guest</p>
+{else}
+  <a n:href="Sign:in" title="{_'Sign in'}">Sign in</a>
+{/if}
+{foreach $posts as $post}
+  <article id="post-{$post->id}">{$post->text|noescape}</article>
+{/foreach}
+{var $x = [1, 2, 'three']}
+{include 'footer.latte', year: 2024}
+{/block}

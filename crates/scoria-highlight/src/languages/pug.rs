@@ -183,51 +183,10 @@ pub(super) static PUG_FILTER_ATPL: Grammar = Grammar::new(&[
             &[r"\S[\s\S]*"],
             0,
             &["twig", "language-twig"],
-            &PUG_FILTER_ATPL_TEXT,
+            &super::twig::TWIG,
         )],
     ),
 ]);
-
-pub(super) static PUG_FILTER_ATPL_TEXT: Grammar = Grammar::new(&[
-    e("comment", &[p(&[r"^\{#[\s\S]*?#\}$"])]),
-    e("tag-name", &[pa(&[r"(^\{%-?\s*)\w+"], LB, &["keyword"])]),
-    e(
-        "delimiter",
-        &[pa(&[r"^\{[{%]-?|-?[%}]\}$"], 0, &["punctuation"])],
-    ),
-    e(
-        "string",
-        &[pi(
-            &[r#"("|')(?:\\.|(?!\1)[^\\\r\n])*\1"#],
-            0,
-            &PUG_FILTER_ATPL_TEXT_STRING,
-        )],
-    ),
-    e("keyword", &[p(&[r"\b(?:even|if|odd)\b"])]),
-    e("boolean", &[p(&[r"\b(?:false|null|true)\b"])]),
-    e(
-        "number",
-        &[p(&[
-            r"\b0x[\dA-Fa-f]+|(?:\b\d+(?:\.\d*)?|\B\.\d+)(?:[Ee][-+]?\d+)?",
-        ])],
-    ),
-    e(
-        "operator",
-        &[
-            pf(
-                &[
-                    r"(\s)(?:and|b-and|b-or|b-xor|ends with|in|is|matches|not|or|same as|starts with)(?=\s)",
-                ],
-                LB,
-            ),
-            p(&[r"[=<>]=?|!=|\*\*?|//?|\?:?|[-+\~%|]"]),
-        ],
-    ),
-    e("punctuation", &[p(&[r"[()\[\]{}:.,]"])]),
-]);
-
-pub(super) static PUG_FILTER_ATPL_TEXT_STRING: Grammar =
-    Grammar::new(&[e("punctuation", &[p(&[r#"^['"]|['"]$"#])])]);
 
 pub(super) static PUG_FILTER_COFFEE: Grammar = Grammar::new(&[
     e("filter-name", &[pa(&[r"^:[\w-]+"], 0, &["variable"])]),
@@ -250,20 +209,8 @@ pub(super) static PUG_FILTER_EJS: Grammar = Grammar::new(&[
             &[r"\S[\s\S]*"],
             0,
             &["ejs", "language-ejs"],
-            &PUG_FILTER_EJS_TEXT,
+            &super::ejs::EJS,
         )],
-    ),
-]);
-
-pub(super) static PUG_FILTER_EJS_TEXT: Grammar = Grammar::new(&[
-    e(
-        "delimiter",
-        &[pa(&[r"^<%[-_=]?|[-_]?%>$"], 0, &["punctuation"])],
-    ),
-    e("comment", &[p(&[r"^#[\s\S]*"])]),
-    e(
-        "language-javascript",
-        &[pi(&[r"[\s\S]+"], 0, &super::javascript::JAVASCRIPT)],
     ),
 ]);
 
@@ -275,54 +222,9 @@ pub(super) static PUG_FILTER_HANDLEBARS: Grammar = Grammar::new(&[
             &[r"\S[\s\S]*"],
             0,
             &["handlebars", "language-handlebars"],
-            &PUG_FILTER_HANDLEBARS_TEXT,
+            &super::handlebars::HANDLEBARS,
         )],
     ),
-]);
-
-pub(super) static PUG_FILTER_HANDLEBARS_TEXT: Grammar = Grammar::new(&[
-    e("comment", &[p(&[r"\{\{![\s\S]*?\}\}"])]),
-    e(
-        "delimiter",
-        &[pa(&[r"^\{\{\{?|\}\}\}?$"], 0, &["punctuation"])],
-    ),
-    e("string", &[p(&[r#"(["'])(?:\\.|(?!\1)[^\\\r\n])*\1"#])]),
-    e(
-        "number",
-        &[p(&[
-            r"\b0x[\dA-Fa-f]+\b|(?:\b\d+(?:\.\d*)?|\B\.\d+)(?:[Ee][+-]?\d+)?",
-        ])],
-    ),
-    e("boolean", &[p(&[r"\b(?:false|true)\b"])]),
-    e(
-        "block",
-        &[pa(
-            &[r"^(\s*(?:~\s*)?)[#/]\S+?(?=\s*(?:~\s*)?$|\s)"],
-            LB,
-            &["keyword"],
-        )],
-    ),
-    e(
-        "brackets",
-        &[pi(
-            &[r"\[[^\]]+\]"],
-            0,
-            &PUG_FILTER_HANDLEBARS_TEXT_BRACKETS,
-        )],
-    ),
-    e(
-        "punctuation",
-        &[p(&[r##"[!"#%\&':()*+,./;<=>@\[\\\]^`{|}\~]"##])],
-    ),
-    e(
-        "variable",
-        &[p(&[r##"[^!"#%\&'()*+,/;<=>@\[\\\]^`{|}\~\s]+"##])],
-    ),
-]);
-
-pub(super) static PUG_FILTER_HANDLEBARS_TEXT_BRACKETS: Grammar = Grammar::new(&[
-    e("punctuation", &[p(&[r"\[|\]"])]),
-    e("variable", &[p(&[r"[\s\S]+"])]),
 ]);
 
 pub(super) static PUG_FILTER_LESS: Grammar = Grammar::new(&[

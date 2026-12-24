@@ -8,6 +8,7 @@
 //! character class has to be escaped.
 
 use scoria_highlight::compiled::compile;
+use scoria_highlight::languages::templating::PLACEHOLDERS;
 use scoria_highlight::languages::LANGUAGES;
 
 #[test]
@@ -16,6 +17,16 @@ fn every_pattern_compiles() {
     let mut seen = 0;
     let mut stack: Vec<&'static scoria_highlight::grammar::Grammar> =
         LANGUAGES.iter().map(|(_, _, g)| *g).collect();
+    // The markup a templating hook switches to: Latte's is its own, and
+    // reached from no language.
+    stack.extend(PLACEHOLDERS.iter().map(|t| t.markup));
+    for t in PLACEHOLDERS {
+        seen += 1;
+        let source = t.pattern.concat();
+        if let Err(why) = fancy_regex::Regex::new(&source) {
+            bad.push(format!("{} placeholders {source}: {why:?}", t.language));
+        }
+    }
     let mut done: Vec<usize> = Vec::new();
     while let Some(g) = stack.pop() {
         let key = g as *const _ as usize;

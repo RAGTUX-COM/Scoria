@@ -483,6 +483,67 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Link with tab | done 2026-11-22: **Link with tab...** and **Unlink tab** after Pin on every tab menu, the pick of the tab to link with (the target group washed in the accent, a press of any button links, the source or outside ends it), the link icon in the tab header, and linked tabs following each other's files both ways on the leaves' `group`, as Obsidian 1.15.1 does; Pin pins the whole link and a restored link settles on its last tab, see [[#Link with tab, 2026-11-22]] and [[Specification#Observed Link with tab, Obsidian 1.15.1]] |
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
 
+### The round-trip harness over every vault here, 2026-12-24
+
+GitHub issue #4 asks for the Writer harness over more real vaults. It ran, release build, over
+a throwaway copy of each in a temporary folder (the folders themselves were only read), on
+every vault on this machine:
+
+| Vault | Notes | Canvases | Bases | `.obsidian` files | Result |
+| --- | --- | --- | --- | --- | --- |
+| `docs/scoria-demo` | 28 | 1 | 2 | 4 | 25 passed |
+| `docs/scoria` | 12 | 0 | 0 | 5 | 25 passed, 36 s |
+| the corpus vault | 1009 | 0 | 0 | 4 | 25 passed |
+| a private vault | 60 | 3 | 2 | 17 | 25 passed |
+| its newest gate snapshot | 60 | 3 | 2 | 16 | 25 passed |
+| a private vault | 120 | 3 | 2 | 1 (`workspace.json`) | 25 passed |
+| a private vault | 3756 | 60 | 35 | 1 (empty) | 8 failed, then 1 |
+
+The two larger private folders hold far more than notes, so their copies took only what the
+harness reads: `.md`, `.canvas`, `.base` and the top of `.obsidian`. The 60-note vault is the
+first to bring a `command-palette.json`, and it round-trips. The 3756-note one is mostly files
+no person wrote as notes (READMEs, generated test inputs, this repository's own fixtures among
+them), which is what made it worth running: it has the shapes a curated vault does not.
+
+**One real byte loss.** A lone `\r` right before a CRLF ending, in a file whose endings are
+mostly LF (`line\r\r\n`), lost its `\r` on the first save after an edit: `FileText::parse` takes
+the ending's `\r` and leaves the line's, so the text holds `line\r\n`, and an LF join wrote
+exactly that, which reads back as the ending. `FileText::join` now writes such a line with its
+CRLF (`line\r\r\n`), the only spelling that keeps the line's `\r`; every other line still takes
+the dominant ending. Held by `a_lone_carriage_return_survives_an_edited_save` and two fixture
+notes, `Lone cr.md` and `Cr before crlf.md`. A lone `\r` stays a character of its line in
+Scoria, where CodeMirror's default splitting would make it a line break; the bytes are what the
+gate holds, and they are kept either way.
+
+**One write that could never happen.** A zero-byte config file (that vault's
+`core-plugins.json`) was invalid JSON to `Vault::read_config`, so it read as defaults, and
+`write_config` refused it as unparseable, so no Core plugins toggle could ever be saved to that
+vault. An empty file holds nothing a write could lose: it reads as missing now and takes a
+write as a new file would, a lone byte order mark kept
+(`an_empty_config_file_reads_as_missing_and_takes_a_write`). The harness reports such a file
+instead of failing on it, as it already did for an empty canvas or base.
+
+**Three of the harness's own readings**, which looked like writer failures:
+
+- *The buffer holds no `\r` at all.* Wrong for a lone one, which is the line's. It now holds
+  that exactly the endings' `\r`s are gone.
+- *Every cursor typed, counted by the word.* A cursor inside the note's own `mult|iple` splits
+  one "multi" as it types another, so the count came up one short with every cursor having
+  typed. The expected text is built instead (`Inside a word.md` holds the case).
+- *A canvas rewrite may only move keys.* Reading a file also moves its groups to the front of
+  `nodes` (Obsidian's order, `scoria-formats::canvas`), so a canvas written with a group after
+  other nodes, by a plugin, a script, or the API before the file was read, failed. That one
+  reordering is allowed now, and `api.out.canvas` joins the fixtures to hold it.
+
+**Left as it is:** the one failure still standing is `scoria-formats/tests/base/broken-filter.in.base`,
+a probe *input* the 3756-note walk picked up from this repository. It quotes a scalar
+(`'status !!! "done"'`) that Obsidian writes plain, which is what its `.out.base` records and
+what the writer writes; `in_obsidians_base_form` cannot see an unneeded quote, and teaching it
+would mean the harness judging plainness with the writer's own rule.
+
+Still not covered by any vault here: BOM and CRLF notes a person made (the 60-note vault has
+neither), and a vault with files missing where links point beyond the fixture's.
+
 ### Window zoom with a popout open, 2026-12-12
 
 GitHub issue #73: Zoom in scaled the vault window and left an open popout at its old scale. A

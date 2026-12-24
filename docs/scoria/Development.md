@@ -569,10 +569,9 @@ its subpath is replaced, which is the file rename's in-place edit narrowed to th
 comments, quoting, flow lists, key order, CRLF and a byte order mark stay as written: a
 deliberate difference, the one the properties writer already makes.
 
-One gap is left: Scoria's index lists only wikilinks in properties, so a note whose only link
-to the heading is a Markdown link in a property is not among the backlinks the planner walks.
-Widening the index to Obsidian's `frontmatterLinks` (Markdown links in, embeds and links inside
-longer text out) changes the backlinks pane and the graph too, and is its own change.
+One gap was left: Scoria's index listed only wikilinks in properties, so a note whose only link
+to the heading was a Markdown link in a property was not among the backlinks the planner walks.
+Closed the same day, [[#Markdown links in properties, 2026-12-24]].
 
 Checked by five tests in `scoria-cache` over the probe's own notes: the linker's bytes for
 `New`, the space rule for `Two#Words`, the own note's block with comments, single quotes and a
@@ -2189,6 +2188,56 @@ scrolled out of view keeps playing (Obsidian's pauses); the speed list opens scr
 top, where Chromium scrolls the checked row into view; an audio tab still sits in the readable
 column; the slider does not stay open while it has the focus after the pointer leaves; real-time
 pacing of the speed on a real device was not listened to.
+
+### Markdown links in properties, 2026-12-24
+
+The heading rename above left one gap: the index listed only wikilinks in properties, so a note
+whose only link to a heading was `up: "[x](Target.md#Old)"` was not among the backlinks, and
+neither was it in the backlinks pane, the outgoing links, the graph or the counts. A probe first
+(`tools/obsidian-probe/frontmatter-markdown-links.mjs`, Obsidian 1.15.1 in a private headless
+sway with its own `--user-data-dir` and `XDG_RUNTIME_DIR`, see
+[[Specification#Observed Markdown links in properties, Obsidian 1.15.1 (installer build 1.13.7)]]):
+`frontmatterLinks` holds a value that is one Markdown link, start to end, with the body's `link`
+(angle brackets off, `%20` decoded, `.md` and the subpath kept) and its text as written for
+`displayText`; text around it, padding, an embed and a URL are not in it, and neither is a
+wikilink inside longer text or a wikilink embed. Every view that reads links shows them, and
+both renames rewrite them. What surprised: the value is taken apart by a looser pattern than an
+inline link — the text to the first `](`, the destination to the last `)`, an unquoted second
+word allowed — so `[a](Other.md) [b](Sub/Deep.md)` is one link to `Other.md)`, and
+`[[Other]] [x](Other.md)` one to `Other.md` with the text `[Other]] [x`. Forty-five narrower
+values pinned that down.
+
+The first run was on 1.16.2, not 1.15.1: on Linux `run-block.sh` wrote `updateDisabled` only on
+macOS, and the fresh data folder updated itself on first launch (its window title said so; the
+run was kept as `…-frontmatter-markdown-links-1.16.2.json`). Run again on 1.15.1 with
+`updateDisabled`, and a version step added at the end, every observation was the same but two
+values: `[x](<>)` is a link with the link `""`, the note itself, where 1.16.2 lists none; and
+`[x]()` as a whole value leaves the note with no cache at all on 1.15.1 (its body links,
+headings and tags with it), which `Shapes.md` hid by holding all forty-five at once, so the
+probe now also writes each value into a note of its own.
+
+`scoria-cache::value_link` is the one test now, for the index and through it for both renames:
+the one parser reads the value as a single wikilink (no embed) or a single inline link with a
+destination into the vault, the whole string; an empty destination counts only when written
+`<>`. That drops what the index used to add, a wikilink
+inside longer text or an embed in a property, which Obsidian never listed. It is not Obsidian's
+looser pattern: the values only that pattern takes (eleven of the forty-five, `two` among them)
+stay text, written down as a difference rather than a second tokenizer. A `[x]()` value is no
+link and the note is indexed as 1.16.2 does: copying 1.15.1, which drops the whole note's
+metadata and so every rewrite a rename owes it, would lose links. The heading rename's own
+`whole_value_links` went, since the index's list is now the same list. A file rename rebuilds a
+property's Markdown link with the body's `rebuild_markdown_link` — the `.md` added, `<…>` or
+`%20` kept as written, a title and subpath kept — and every rewrite, and the line a backlink
+shows, finds the value again only where it stands as a whole scalar: between two of the same
+quote, or alone on its line as a block scalar's. Before, a file rename would also have rewritten
+the same text inside a longer value.
+
+Checked by eight tests in `scoria-cache` over the probe's notes: `Probe.md`'s list key by key,
+the unquoted and folded values, the forty-five shapes and two more against 1.15.1's entries (the
+eleven differences spelled out), `[x](<>)` counted as the note's link to itself,
+`resolvedLinks` and the backlinks of a note linked only from a property,
+the heading rename on that note, and the three file renames' bytes in LF, CRLF and behind a byte
+order mark.
 
 ### Canvas settings, 2026-11-16
 

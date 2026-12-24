@@ -247,6 +247,73 @@ fn hex(c: Option<&u8>) -> Option<u8> {
     (*c? as char).to_digit(16).map(|d| d as u8)
 }
 
+/// The link a property's string value is, as `frontmatterLinks` lists it
+/// (the 2026-12-24 probes): the value, start to end, is one wikilink that is
+/// not an embed, or one inline Markdown link into the vault. Returns the
+/// link's target as the cache holds it and its display text: a wikilink's
+/// alias, a Markdown link's text as written (`**b** c`, not `b c`). Text
+/// around the link, padding inside the quotes, two links, an embed, an image,
+/// an empty destination (`()`, where `(<>)` is the link `""`) and a URL make
+/// the value no link.
+pub(crate) fn value_link(s: &str) -> Option<(String, Option<String>)> {
+    let doc = scoria_markdown::parse(s);
+    let [block] = doc.blocks.as_slice() else {
+        return None;
+    };
+    let BlockKind::Paragraph { content } = &block.kind else {
+        return None;
+    };
+    let [inline] = content.as_slice() else {
+        return None;
+    };
+    if inline.span.start != 0 || inline.span.end != s.len() {
+        return None;
+    }
+    match &inline.kind {
+        InlineKind::Wikilink { body, embed: false } => Some((
+            scoria_markdown::link_target(body).to_string(),
+            scoria_markdown::parse_linktext(body)
+                .alias
+                .map(str::to_string),
+        )),
+        InlineKind::Link {
+            destination,
+            kind: scoria_markdown::LinkKind::Inline,
+            children,
+            ..
+        } if is_vault_destination(destination) => {
+            // The text runs from the `[` to the `](` after its last inline.
+            let from = children.last().map_or(1, |c| c.span.end);
+            let end = s.get(from..)?.find("](")? + from;
+            // An empty destination is a link only written `<>`: 1.15.1 lists
+            // `[x](<>)` with the link `""`, the note itself, and `[x]()` not.
+            if destination.is_empty() && !s[end + 2..].trim_start().starts_with("<>") {
+                return None;
+            }
+            Some((percent_decode(destination), Some(s[1..end].to_string())))
+        }
+        _ => None,
+    }
+}
+
+/// Where `original`, a property's whole string value, is written in `yaml`:
+/// each offset at which it stands as a whole scalar, between two of the same
+/// quote or alone on its line (a block scalar's), and not inside longer text.
+pub(crate) fn scalar_matches<'y>(
+    yaml: &'y str,
+    original: &'y str,
+) -> impl Iterator<Item = usize> + 'y {
+    yaml.match_indices(original).filter_map(move |(at, _)| {
+        let before = yaml[..at].chars().next_back();
+        let after = yaml[at + original.len()..].chars().next();
+        let quoted = matches!(before, Some('"' | '\'')) && before == after;
+        let line_start = yaml[..at].rfind('\n').map_or(0, |i| i + 1);
+        let alone = yaml[line_start..at].chars().all(|c| c == ' ' || c == '\t')
+            && matches!(after, None | Some('\n' | '\r'));
+        (quoted || alone).then_some(at)
+    })
+}
+
 impl<'a> Indexer<'a> {
     fn blocks(&mut self, blocks: &[Block<'a>]) {
         for block in blocks {
@@ -423,26 +490,15 @@ impl<'a> Indexer<'a> {
     fn frontmatter_links(&mut self, key: &str, value: &serde_yaml::Value) {
         match value {
             serde_yaml::Value::String(s) => {
-                let doc = scoria_markdown::parse(s);
-                let mut found = Vec::new();
-                for block in &doc.blocks {
-                    if let BlockKind::Paragraph { content } = &block.kind {
-                        walk_inlines(content, &mut |inline| {
-                            if let InlineKind::Wikilink { body, .. } = &inline.kind {
-                                let parsed = scoria_markdown::parse_linktext(body);
-                                let link = scoria_markdown::link_target(body).to_string();
-                                found.push(FrontmatterLinkCache {
-                                    key: key.to_string(),
-                                    link,
-                                    original: inline.span.of(s).to_string(),
-                                    display_text: parsed.alias.map(str::to_string),
-                                    position: Loc::default(),
-                                });
-                            }
-                        });
-                    }
+                if let Some((link, display_text)) = value_link(s) {
+                    self.meta.frontmatter_links.push(FrontmatterLinkCache {
+                        key: key.to_string(),
+                        link,
+                        original: s.clone(),
+                        display_text,
+                        position: Loc::default(),
+                    });
                 }
-                self.meta.frontmatter_links.extend(found);
             }
             serde_yaml::Value::Sequence(items) => {
                 for (i, item) in items.iter().enumerate() {
@@ -486,10 +542,7 @@ impl<'a> Indexer<'a> {
         let block = lines.loc(span);
         let mut seen: BTreeSet<usize> = BTreeSet::new();
         for link in self.meta.frontmatter_links.iter_mut().skip(first) {
-            let found = yaml
-                .match_indices(link.original.as_str())
-                .map(|(at, _)| at)
-                .find(|at| seen.insert(*at));
+            let found = scalar_matches(yaml, &link.original).find(|at| seen.insert(*at));
             link.position = match found {
                 Some(at) => lines.loc(Span::new(
                     span.start + at,
@@ -618,5 +671,219 @@ mod tests {
         let m = index_markdown("\u{feff}---\r\ntitle: Hi\r\n---\r\n# After\r\n");
         assert_eq!(m.frontmatter_position.unwrap().start.offset, 3);
         assert_eq!(m.headings[0].heading, "After");
+    }
+
+    // The 2026-12-24 probe (`tools/obsidian-probe/frontmatter-markdown-links.mjs`).
+    const PROBE: &str = r#"---
+# a comment
+md: "[x](Target.md)"
+mdHead: "[x](Target.md#H)"
+mdAngle: "[x](<Target with space.md>)"
+mdPct: "[x](Target%20with%20space.md)"
+mdUrl: "[x](https://example.com)"
+mdMissing: "[x](Missing.md)"
+mdNoExt: "[x](Other)"
+mdFolder: "[x](Sub/Deep.md)"
+mdEmpty: "[](Other.md)"
+mdTitle: '[x](Other.md "a title")'
+mdFormatted: "[**b** c](Other.md)"
+mdSelf: "[x](#Local)"
+mdAround: "see [x](Other.md) here"
+mdTwo: "[a](Other.md) [b](Sub/Deep.md)"
+mdWithWiki: "[[Other]] [x](Other.md)"
+mdEmbed: "![x](Other.md)"
+mdPadded: "  [x](Other.md)  "
+mdBareSpace: "[x](Target with space.md)"
+mdSingle: '[s](Target.md#H)' # trailing
+mdList:
+  - "[x](Target.md)"
+  - "[y](Other.md#H)"
+  - plain
+mdFlow: ["[x](Target.md)", "[y](Missing2.md)"]
+mdNest:
+  deeper: "[x](Target.md#H)"
+aliases:
+  - "[x](Target.md)"
+tags:
+  - "[x](Target.md)"
+cssclasses:
+  - "[x](Target.md)"
+wl: "[[Other]]"
+wlAround: "see [[Other]] here"
+wlEmbed: "![[Other]]"
+---
+# Probe
+
+## Local
+
+No body links.
+"#;
+
+    #[test]
+    fn property_links_are_obsidians_frontmatter_links() {
+        let m = index_markdown(PROBE);
+        let got: Vec<(&str, &str, &str, Option<&str>)> = m
+            .frontmatter_links
+            .iter()
+            .map(|l| {
+                (
+                    l.key.as_str(),
+                    l.link.as_str(),
+                    l.original.as_str(),
+                    l.display_text.as_deref(),
+                )
+            })
+            .collect();
+        // Obsidian's list, less `mdTwo` and `mdWithWiki` (see the shapes
+        // below), and `wl`'s display text: the cache keeps a wikilink's alias
+        // only, where Obsidian's says `Other`.
+        let x = Some("x");
+        assert_eq!(
+            got,
+            vec![
+                ("md", "Target.md", "[x](Target.md)", x),
+                ("mdHead", "Target.md#H", "[x](Target.md#H)", x),
+                (
+                    "mdAngle",
+                    "Target with space.md",
+                    "[x](<Target with space.md>)",
+                    x
+                ),
+                (
+                    "mdPct",
+                    "Target with space.md",
+                    "[x](Target%20with%20space.md)",
+                    x
+                ),
+                ("mdMissing", "Missing.md", "[x](Missing.md)", x),
+                ("mdNoExt", "Other", "[x](Other)", x),
+                ("mdFolder", "Sub/Deep.md", "[x](Sub/Deep.md)", x),
+                ("mdEmpty", "Other.md", "[](Other.md)", Some("")),
+                ("mdTitle", "Other.md", "[x](Other.md \"a title\")", x),
+                (
+                    "mdFormatted",
+                    "Other.md",
+                    "[**b** c](Other.md)",
+                    Some("**b** c")
+                ),
+                ("mdSelf", "#Local", "[x](#Local)", x),
+                ("mdSingle", "Target.md#H", "[s](Target.md#H)", Some("s")),
+                ("mdList.0", "Target.md", "[x](Target.md)", x),
+                ("mdList.1", "Other.md#H", "[y](Other.md#H)", Some("y")),
+                ("mdFlow.0", "Target.md", "[x](Target.md)", x),
+                ("mdFlow.1", "Missing2.md", "[y](Missing2.md)", Some("y")),
+                ("mdNest.deeper", "Target.md#H", "[x](Target.md#H)", x),
+                ("aliases.0", "Target.md", "[x](Target.md)", x),
+                ("tags.0", "Target.md", "[x](Target.md)", x),
+                ("cssclasses.0", "Target.md", "[x](Target.md)", x),
+                ("wl", "Other", "[[Other]]", None),
+            ]
+        );
+        // Each is placed on its own line; `mdAround`'s text is passed over.
+        let lines: Vec<u32> = m
+            .frontmatter_links
+            .iter()
+            .map(|l| l.position.start.line)
+            .collect();
+        assert_eq!(
+            lines,
+            vec![2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 20, 22, 23, 25, 25, 27, 29, 31, 33, 34]
+        );
+    }
+
+    #[test]
+    fn unquoted_and_block_scalar_values() {
+        // `up: [x](Target.md)` and its list form are no YAML; a value with
+        // text before or around the link is no link; a folded block scalar
+        // holding only the link is one.
+        for src in [
+            "---\nup: [x](Target.md)\n---\n",
+            "---\nup:\n  - [x](Target.md)\n---\n",
+            "---\nup: see [x](Target.md) here\n---\n",
+            "---\nup: x [x](Target.md)\n---\n",
+        ] {
+            assert!(index_markdown(src).frontmatter_links.is_empty(), "{src}");
+        }
+        let m = index_markdown("---\nup: >-\n  [x](Target.md)\n---\n");
+        assert_eq!(m.frontmatter_links[0].link, "Target.md");
+        assert_eq!(m.frontmatter_links[0].position.start.line, 2);
+    }
+
+    /// Obsidian 1.15.1's `frontmatterLinks` entry (link, display text) for
+    /// each value, each in a note of its own (the probe's `s11-shapes-each`:
+    /// together in one note, `[x]()` leaves that note with no cache), and
+    /// Scoria's where it differs. Obsidian takes the value apart
+    /// with a looser pattern than an inline link, where Scoria asks the one
+    /// parser: a destination with an unquoted second word, an unbalanced `)`,
+    /// a text with a stray `]`, a line break inside and `<A>b` are no link
+    /// here, and `\)` is unescaped, as the body's link is in both.
+    #[test]
+    fn markdown_link_shapes_against_obsidian() {
+        const SAME: Option<(&str, &str)> = Some(("=", "="));
+        type Row<'a> = (
+            &'a str,
+            Option<(&'a str, &'a str)>,
+            Option<(&'a str, &'a str)>,
+        );
+        let rows: &[Row<'_>] = &[
+            ("[x](A B)", Some(("A", "x")), None),
+            ("[x](A \"t\")", Some(("A", "x")), SAME),
+            ("[x](A 't')", Some(("A", "x")), SAME),
+            ("[x](A (t))", Some(("A", "x")), SAME),
+            ("[x](A t)", Some(("A", "x")), None),
+            ("[x](A) t)", Some(("A)", "x")), None),
+            ("[x](A)b)", Some(("A)b", "x")), None),
+            ("[x](A)(B)", Some(("A)(B", "x")), None),
+            ("[x](<A B> \"t\")", Some(("A B", "x")), SAME),
+            ("[x](A  \"t\")", Some(("A", "x")), SAME),
+            ("[x]( A)", Some(("A", "x")), SAME),
+            ("[x](A )", Some(("A", "x")), SAME),
+            // 1.15.1 keeps no cache at all for a note with this value (1.16.2
+            // lists no link and indexes the rest): Scoria does what 1.16.2 does.
+            ("[x]()", None, SAME),
+            ("[x](<>)", Some(("", "x")), SAME),
+            ("[x](A(b).md)", Some(("A(b).md", "x")), SAME),
+            ("[x](A\\)b)", Some(("A\\)b", "x")), Some(("A)b", "x"))),
+            ("[a]b](A)", Some(("A", "a]b")), None),
+            ("[a\\]b](A)", Some(("A", "a\\]b")), SAME),
+            ("[x] (A)", None, SAME),
+            ("[[x]](A)", Some(("A", "[x]")), None),
+            ("[x](A#h|y)", Some(("A#h|y", "x")), SAME),
+            ("[x](A.md#^blk)", Some(("A.md#^blk", "x")), SAME),
+            ("[x](./A.md)", Some(("./A.md", "x")), SAME),
+            ("[x](../A.md)", Some(("../A.md", "x")), SAME),
+            ("[x](/A.md)", Some(("/A.md", "x")), SAME),
+            ("[x](file:///A)", None, SAME),
+            ("[x](obsidian://open?file=A)", None, SAME),
+            ("[x](mailto:a@b.c)", None, SAME),
+            ("[x](www.x.com)", Some(("www.x.com", "x")), SAME),
+            ("[x](A.png)", Some(("A.png", "x")), SAME),
+            ("[x](A.MD)", Some(("A.MD", "x")), SAME),
+            ("[x](A%zz)", Some(("A%zz", "x")), SAME),
+            ("[x](<A>)", Some(("A", "x")), SAME),
+            ("[x](<A>b)", Some(("<A>b", "x")), None),
+            ("[x](A>)", Some(("A>", "x")), SAME),
+            ("[x](A]b)", Some(("A]b", "x")), SAME),
+            ("[`c`](A)", Some(("A", "`c`")), SAME),
+            ("[x](A#H#I)", Some(("A#H#I", "x")), SAME),
+            ("[x](A \"t\" )", Some(("A", "x")), SAME),
+            ("[x](A\t\"t\")", Some(("A", "x")), SAME),
+            ("[x]\n(A)", None, SAME),
+            ("[x](A\nB)", Some(("A", "x")), None),
+            ("[x](A) ", None, SAME),
+            (" [x](A)", None, SAME),
+            ("[x](A%20B \"t\")", Some(("A B", "x")), SAME),
+            // From the one-note-each step: an empty text, and `<>` with a title.
+            ("[]()", None, SAME),
+            ("[x](<> \"t\")", Some(("", "x")), SAME),
+        ];
+        for (value, obsidian, scoria) in rows {
+            let want = if *scoria == SAME { *obsidian } else { *scoria };
+            let got = value_link(value);
+            let got = got
+                .as_ref()
+                .map(|(l, d)| (l.as_str(), d.as_deref().unwrap_or("")));
+            assert_eq!(got, want, "{value:?}");
+        }
     }
 }

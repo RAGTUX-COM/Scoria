@@ -208,10 +208,15 @@ pub fn rewrite_note(
             let Some(target) = target_of(&link.link) else {
                 continue;
             };
-            let Some(new) = rebuild_wikilink(&link.original, &target) else {
+            let rebuilt = if link.original.starts_with("[[") {
+                rebuild_wikilink(&link.original, &target)
+            } else {
+                rebuild_markdown_link(&link.original, &target)
+            };
+            let Some(new) = rebuilt else {
                 continue;
             };
-            for (at, _) in yaml.match_indices(link.original.as_str()) {
+            for at in crate::scalar_matches(yaml, &link.original) {
                 if seen.insert(at) {
                     edits.push(Edit {
                         start: span.start + at,
@@ -827,59 +832,12 @@ fn heading_link_edits(
     edits
 }
 
-/// The property values that are one link and nothing else, as a heading
-/// rename sees them (2026-12-24 probe): a wikilink or a Markdown link that is
-/// the whole string. A link inside longer text, two links in one value and an
-/// embed are not.
-fn whole_value_links(value: &serde_yaml::Value, out: &mut Vec<(String, String)>) {
-    match value {
-        serde_yaml::Value::String(s) => {
-            let doc = scoria_markdown::parse(s);
-            let [block] = doc.blocks.as_slice() else {
-                return;
-            };
-            let scoria_markdown::BlockKind::Paragraph { content } = &block.kind else {
-                return;
-            };
-            let [inline] = content.as_slice() else {
-                return;
-            };
-            if inline.span.start != 0 || inline.span.end != s.len() {
-                return;
-            }
-            let link = match &inline.kind {
-                scoria_markdown::InlineKind::Wikilink { body, embed: false } => {
-                    scoria_markdown::link_target(body).to_string()
-                }
-                scoria_markdown::InlineKind::Link {
-                    destination,
-                    kind: scoria_markdown::LinkKind::Inline,
-                    ..
-                } if crate::is_vault_destination(destination) => crate::percent_decode(destination),
-                _ => return,
-            };
-            out.push((link, s.clone()));
-        }
-        serde_yaml::Value::Sequence(items) => {
-            for item in items {
-                whole_value_links(item, out);
-            }
-        }
-        serde_yaml::Value::Mapping(map) => {
-            for v in map.values() {
-                whole_value_links(v, out);
-            }
-        }
-        _ => {}
-    }
-}
-
 /// The edits that point `meta`'s property links to `target#old` at the new
 /// name. Only the subpath's bytes change, in place, as a file rename changes
 /// a property link: the rest of the block (comments, quoting, flow lists, key
 /// order, line endings) is left as written, where Obsidian re-serialises the
-/// whole block. A value is found again in the YAML as a quoted scalar, its
-/// quote on either side, which is how a link that is a whole value is written.
+/// whole block. The links are the index's property links, each a whole
+/// value, found again in the YAML as a whole scalar (`scalar_matches`).
 fn frontmatter_heading_edits(
     text: &str,
     meta: &CachedMetadata,
@@ -889,29 +847,28 @@ fn frontmatter_heading_edits(
     new_link: &str,
     resolver: &LinkResolver,
 ) -> Vec<(std::ops::Range<usize>, String)> {
-    let (Some(fm), Some(value)) = (meta.frontmatter_position, meta.frontmatter.as_ref()) else {
+    let Some(fm) = meta.frontmatter_position else {
         return Vec::new();
     };
     let span = fm.start.offset..fm.end.offset.min(text.len());
     let Some(yaml) = text.get(span.clone()) else {
         return Vec::new();
     };
-    let mut values = Vec::new();
-    whole_value_links(value, &mut values);
     let mut seen: BTreeSet<usize> = BTreeSet::new();
     let mut edits = Vec::new();
-    for (link, original) in values {
-        let parsed = scoria_markdown::parse_linktext(&link);
+    for fm_link in &meta.frontmatter_links {
+        let (link, original) = (&fm_link.link, &fm_link.original);
+        let parsed = scoria_markdown::parse_linktext(link);
         let Some(scoria_markdown::Subpath::Headings(headings)) = &parsed.subpath else {
             continue;
         };
         if headings.len() != 1 || headings[0].to_lowercase() != old.to_lowercase() {
             continue;
         }
-        if resolver.resolve(&link, source) != Some(target) {
+        if resolver.resolve(link, source) != Some(target) {
             continue;
         }
-        let Some((range, angle)) = subpath_range(&original) else {
+        let Some((range, angle)) = subpath_range(original) else {
             continue;
         };
         let written = match angle {
@@ -921,11 +878,8 @@ fn frontmatter_heading_edits(
         if original.get(range.clone()) == Some(written.as_str()) {
             continue;
         }
-        for (at, _) in yaml.match_indices(original.as_str()) {
-            let before = yaml[..at].chars().next_back();
-            let after = yaml[at + original.len()..].chars().next();
-            let quoted = matches!(before, Some('"' | '\'')) && before == after;
-            if !quoted || !seen.insert(at) {
+        for at in crate::scalar_matches(yaml, original) {
+            if !seen.insert(at) {
                 continue;
             }
             let start = span.start + at;
@@ -1626,6 +1580,138 @@ mod tests {
         );
         assert_eq!(out["LinkerCRLF.md"], FM_LINKER_NEW.replace('\n', "\r\n"));
         assert_eq!(out["LinkerBOM.md"], format!("\u{feff}{FM_LINKER_NEW}"));
+    }
+
+    // The 2026-12-24 probe (`tools/obsidian-probe/frontmatter-markdown-links.mjs`):
+    // Markdown links in properties, under a heading rename and file renames.
+    const MD_SMALL: &str = "---\nmd: \"[x](Target.md)\"\nmdSingle: '[x](Target.md#H)' # c\nmdAngle: \"[x](<Target with space.md>)\"\nmdPct: \"[x](Target%20with%20space.md)\"\nmdOther: \"[x](Other.md)\"\nlist:\n  - \"[x](Other.md#H)\"\nflow: [\"[x](Target.md)\"]\n---\nBody.\n";
+    const MD_ONLY: &str = "---\nup: \"[x](Target.md#Old)\"\n---\nNo body links.\n";
+    const MD_ONLY_FILE: &str = "---\nup: \"[x](Target.md)\"\n---\nNo body links.\n";
+    const MD_FOLDED: &str = "---\nup: >-\n  [x](Target.md)\n---\n";
+    /// Probe.md's lines the third rename touches, or not.
+    const MD_OTHERS: &str = "---\nmdNoExt: \"[x](Other)\"\nmdEmpty: \"[](Other.md)\"\nmdTitle: '[x](Other.md \"a title\")'\nmdFormatted: \"[**b** c](Other.md)\"\nmdAround: \"see [x](Other.md) here\"\nmdOther: \"[x](Other.md)\"\nmdPadded: \"  [x](Other.md)  \"\nmdEmbed: \"![x](Other.md)\"\nwlAround: \"see [[Other]] here\"\nwl: \"[[Other]]\"\n---\n";
+
+    fn md_vault() -> (MetadataCache, HashMap<String, String>) {
+        let notes: Vec<(&str, String)> = vec![
+            ("Target.md", "# Target\n\n## H\n\n## Old\n\nText.\n".into()),
+            ("Target with space.md", "# Spaced\n".into()),
+            ("Other.md", "# Other\n\n## H\n".into()),
+            ("Small.md", MD_SMALL.into()),
+            ("SmallCRLF.md", MD_SMALL.replace('\n', "\r\n")),
+            ("SmallBOM.md", format!("\u{feff}{MD_SMALL}")),
+            ("OnlyMdFile.md", MD_ONLY_FILE.into()),
+            ("U4.md", MD_FOLDED.into()),
+            ("Others.md", MD_OTHERS.into()),
+        ];
+        let cache = MetadataCache::new(
+            LinkResolver::new(notes.iter().map(|(p, _)| *p)),
+            notes.iter().map(|(p, t)| (*p, index_markdown(t))),
+        );
+        let texts = notes.into_iter().map(|(p, t)| (p.to_string(), t)).collect();
+        (cache, texts)
+    }
+
+    fn md_rename(from: &str, to: &str) -> HashMap<String, String> {
+        let (cache, texts) = md_vault();
+        let renames = [(from.to_string(), to.to_string())];
+        cache
+            .plan_rename_rewrites(&renames, LinkFormat::Shortest, &|p| texts.get(p).cloned())
+            .into_iter()
+            .map(|r| (r.new_path, r.text))
+            .collect()
+    }
+
+    #[test]
+    fn markdown_links_in_properties_are_links_of_the_vault() {
+        let (cache, _) = md_vault();
+        // Obsidian's `resolvedLinks` for Small.md, exactly.
+        let small: Vec<(&str, usize)> = cache
+            .resolved_links("Small.md")
+            .unwrap()
+            .iter()
+            .map(|(k, v)| (k.as_str(), *v))
+            .collect();
+        assert_eq!(
+            small,
+            vec![
+                ("Other.md", 2),
+                ("Target with space.md", 2),
+                ("Target.md", 3)
+            ]
+        );
+        // A note linking only from a property is a backlink, with its key.
+        let backlinks = cache.backlinks("Target.md");
+        let back: Vec<(&str, Option<&str>, &str)> = backlinks
+            .iter()
+            .map(|b| (b.source, b.key, b.link.original.as_str()))
+            .collect();
+        assert!(back.contains(&("OnlyMdFile.md", Some("up"), "[x](Target.md)")));
+        assert!(back.contains(&("U4.md", Some("up"), "[x](Target.md)")));
+        assert!(back.contains(&("SmallBOM.md", Some("flow.0"), "[x](Target.md)")));
+        // Text around the link, padding, an embed: not links.
+        let others: Vec<&str> = cache
+            .file("Others.md")
+            .unwrap()
+            .frontmatter_links
+            .iter()
+            .map(|l| l.key.as_str())
+            .collect();
+        assert_eq!(
+            others,
+            vec![
+                "mdNoExt",
+                "mdEmpty",
+                "mdTitle",
+                "mdFormatted",
+                "mdOther",
+                "wl"
+            ]
+        );
+    }
+
+    #[test]
+    fn heading_rename_reaches_a_markdown_link_in_a_property() {
+        let (_, out) = fm_rename(FM_TARGET, &[("OnlyMd.md", MD_ONLY.to_string())], "New");
+        assert_eq!(
+            out["OnlyMd.md"],
+            "---\nup: \"[x](Target.md#New)\"\n---\nNo body links.\n"
+        );
+    }
+
+    #[test]
+    fn file_rename_rewrites_markdown_links_in_properties_in_place() {
+        let out = md_rename("Target.md", "Renamed.md");
+        // Obsidian wrote the same links, in a re-serialised block: the
+        // comment gone, the quotes double, the flow list a block list.
+        let small = "---\nmd: \"[x](Renamed.md)\"\nmdSingle: '[x](Renamed.md#H)' # c\nmdAngle: \"[x](<Target with space.md>)\"\nmdPct: \"[x](Target%20with%20space.md)\"\nmdOther: \"[x](Other.md)\"\nlist:\n  - \"[x](Other.md#H)\"\nflow: [\"[x](Renamed.md)\"]\n---\nBody.\n";
+        assert_eq!(out["Small.md"], small);
+        assert_eq!(out["SmallCRLF.md"], small.replace('\n', "\r\n"));
+        // Obsidian left this one alone, block and all.
+        assert_eq!(out["SmallBOM.md"], format!("\u{feff}{small}"));
+        assert_eq!(
+            out["OnlyMdFile.md"],
+            "---\nup: \"[x](Renamed.md)\"\n---\nNo body links.\n"
+        );
+        assert_eq!(out["U4.md"], "---\nup: >-\n  [x](Renamed.md)\n---\n");
+
+        let out = md_rename("Target with space.md", "Spaced again.md");
+        let small = &out["Small.md"];
+        assert!(small.contains("mdAngle: \"[x](<Spaced again.md>)\"\n"));
+        assert!(small.contains("mdPct: \"[x](Spaced%20again.md)\"\n"));
+    }
+
+    #[test]
+    fn file_rename_into_a_folder_writes_obsidians_destinations() {
+        let out = md_rename("Other.md", "Sub/Other moved.md");
+        assert!(out["Small.md"].contains(
+            "mdOther: \"[x](Other%20moved.md)\"\nlist:\n  - \"[x](Other%20moved.md#H)\"\n"
+        ));
+        // `[x](Other)` gains its `.md`, a title stays; text around the link,
+        // padding and an embed are not links and stay as written.
+        assert_eq!(
+            out["Others.md"],
+            "---\nmdNoExt: \"[x](Other%20moved.md)\"\nmdEmpty: \"[](Other%20moved.md)\"\nmdTitle: '[x](Other%20moved.md \"a title\")'\nmdFormatted: \"[**b** c](Other%20moved.md)\"\nmdAround: \"see [x](Other.md) here\"\nmdOther: \"[x](Other%20moved.md)\"\nmdPadded: \"  [x](Other.md)  \"\nmdEmbed: \"![x](Other.md)\"\nwlAround: \"see [[Other]] here\"\nwl: \"[[Other moved]]\"\n---\n"
+        );
     }
 
     #[test]

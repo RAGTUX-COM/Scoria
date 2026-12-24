@@ -8276,6 +8276,53 @@ cargo feature. Cranelift adds about 13.7 MB to a stripped binary and a check
 callback costs 0.4 µs. Linux and Windows measured; macOS still to be taken.
 Re-run with `nix-shell tools/plugin-spike/shell.nix --run 'tools/plugin-spike/run.sh all'`.
 
+### Settings tabs as data, 2026-12-24
+
+The first thing after the milestone ([[Plugin SDK#Built so far]]): a plugin describes its
+settings tab and Settings draws it. What the app reads, writes and draws is in
+[[Specification#Scoria plugins (experimental)]], under "Settings tabs".
+
+- **The world.** `crates/scoria-plugin/wit/plugin.wit` gains an interface `settings`, the
+  first the world exports rather than imports: its records and variants (`setting`, `control`,
+  `value` and the components) and the two functions, `display` and `change`. The world itself
+  changes by one line, `export settings;`, which is what a branch adding other exports has to
+  merge with. The guest implements `exports::scoria::plugin::settings::Guest` beside the world's
+  own `Guest`.
+- **The host.** `Runtime::setting_tabs` and `setting_tab` call `display` under a command's
+  twenty ticks, with a `Call` in the `Display` phase (reads answered, `data.save` and
+  `vault.modify` refused), check the rows (`checked_settings`) and keep them on the plugin.
+  `Runtime::change_setting` looks the row up in what was kept (`checked_value`), calls `change`
+  in the `Change` phase and commits `data.json` through the same `commit` a command's changes
+  go through, then forgets the kept rows, so the next change is checked against a tab displayed
+  after this one. A trap or a missed deadline in either restarts the plugin, as for a command.
+- **The app.** `crates/scoria/src/plugin_tab.rs` holds the rows in shapes of the app's own, so
+  `settings.rs` is built the same with the `plugins` feature off. `Tab::Community(&'static str)`
+  carries the plugin's id: `Tab` is `Copy` and compared every frame, so the id is interned
+  (`plugin_tab::interned`: ids of a plugin's shape only, each once, at most 256). A plugin row is
+  an `Item` like any other with a `PluginCell` on it, drawn by `render_plugin_control` from the
+  same faces (`toggle_face`, `dropdown_face`, `text_face`, cut out of `render_control` for it).
+  A control emits `SettingsEvent::PluginSetting`; the workspace calls the runtime, reports the
+  plugin's notices or its error, asks that plugin for its tab again and hands it back
+  (`SettingsView::set_plugin_tab`). The open dropdown and the open text field reuse the view's
+  `menu` and `editing` under one sentinel key each (`PLUGIN_MENU`, `PLUGIN_FIELD`), so every rule
+  about a click with a popover up or a field open covers a plugin's controls unchanged.
+- **Tests.** The guest (`tests/guest`) has a tab with one row of each kind, a row that is there
+  only while a toggle is on, and buttons that fail, trap and spin; `tests/host.rs` covers the
+  rows, a change saved and read back by a plugin loaded afresh, the byte rules, each refusal, a
+  failed change writing nothing, `display` being read-only, a plugin without `pluginData`, and a
+  plugin with no tab or one that never answers. `settings.rs` tests the rows as `Item`s, the two
+  rows that are the host's own, the gear, and `Tab::parse`.
+- **The tests' compiled guest.** `tests/host.rs` now compiles the guest once per run and loads
+  it from a cache in every test that uses the `loaded` helper. The guest grew from 57 KB to 77 KB
+  and the tests from 29 to 37, each compiling it on all cores at once, and a check, which has two
+  ticks (5 to 10 ms), began missing its limit in the tests beside them: 12 runs in 30 failed on
+  a machine that was also building, against 1 in 30 before. With the cache 2 runs in 20 failed,
+  on the same machine under a heavier load (a load average over 250), each in one of the two
+  tests that time a check; alone or on one thread they did not fail in 30. The check's budget
+  is the same, and those two tests can still miss it on a starved machine, as they could before.
+  The guest also keeps its slider's value in tenths, as an integer,
+  because parsing and printing a float alone took the component to 111 KB.
+
 ## Spike gates
 
 The [[Specification]] sets three gates before any reader or writer work starts.

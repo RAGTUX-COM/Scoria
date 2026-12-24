@@ -14095,8 +14095,48 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   and posts no notice, so its answer depends on the block alone, and each answer is kept (up to
   512, then all are dropped) until the plugins are loaded again. Live Preview still shows such a
   fence as source, and an export draws what the reading view draws.
+- **Settings tabs.** A plugin describes a tab and Scoria draws it; nothing of a tab is stored by
+  Scoria. The component's `settings.display()` returns the rows, top to bottom, none for a plugin
+  with no tab: each a name, a description, whether it is a heading or disabled, and a control
+  with its value (none, toggle, text, text area, dropdown with options, slider with limits and a
+  step, button, plain, call-to-action or warning). The names are Obsidian's `Setting`'s. A row
+  with a control has an id, shaped like a plugin's and unique in the tab. More than 256 rows, a
+  dropdown without options or with more than 256 or one listed twice, a slider without
+  `min < max` and a positive step making at most 10,000 steps, a button without a text, a name
+  over 256 bytes, a description over 4096 or a text value over 64 KiB: the tab is not drawn and
+  the reason is, naming the row.
+  - *Where.* Each enabled plugin with a tab is listed by its manifest's name, sorted by name,
+    under a "Community plugins" heading at the foot of the Settings navigation, after the core
+    plugins' tabs, and its row on the Community plugins tab has an options gear
+    (`lucide-settings`) that opens the tab, as Obsidian's has. `--settings <plugin id>` opens it;
+    an id no enabled plugin with a tab has opens Community plugins.
+  - *When it is asked.* When Settings opens, when the enabled list changes while it is up, and
+    after every change made on the tab, that plugin alone. Not when `data.json` changes on disk.
+    While it is asked the plugin may `data.load` and read the vault as granted, from the files;
+    `data.save` and `vault.modify` are refused, so opening Settings writes nothing.
+  - *A change.* Using a control calls `settings.change(id, value)`: a toggle its new state, a
+    dropdown the picked option's value (picking the selected one calls nothing), a slider the
+    value of the cell clicked (one of its steps; the track shows every step up to 60, else 60
+    spread over the range), a button a click, a text field what was typed, once, when the field
+    is left or Enter pressed and only if it differs (Escape drops it). The host first checks the
+    change against the rows last returned and refuses, without calling the plugin, a row that is
+    not there or is disabled, a value of another kind, a dropdown value that is not an option, a
+    slider value outside the limits or not a number (one inside is moved to the nearest step), a
+    text of more than one line or over 64 KiB (a text area takes `\n`, never `\r`). During the
+    call the plugin may `data.save`, under `pluginData` and with a command's rules: written as
+    given when the call returns, the file's byte order mark kept, skipped when the bytes are
+    unchanged, and not at all when the call fails, traps or runs out of time. It reads the vault
+    as granted and may not `vault.modify`. Its notices and its error are reported where a
+    command's are.
+  - *Without `pluginData`.* The tab is drawn, under a row of Scoria's saying that the settings
+    are not kept: `data.load` and `data.save` are refused, so a value lives in the plugin's
+    memory until the plugin is next started (the vault reopened, the plugin re-enabled, or a call
+    of its that trapped or ran out of time).
+  - *Not drawn yet.* A text area is the one-line field, wider; a value already holding a line
+    break is shown with a mark for each break, tagged "not in Scoria yet", and cannot be
+    edited. A slider is cells to click rather than a thumb to drag, like Scoria's own.
 - **Budgets.** A ticker advances the engine's epoch every 5 ms. A check callback has two ticks, a
-  command, a code block and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
+  command, a code block, a settings tab's `display`, a setting's `change` and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
   the plugin is started again so its other commands stay available. A component is at most 8 MiB,
   a note handed to one at most 2 MiB, a plugin's memory at most 32 MiB.
 - **Compiled code.** Kept outside the vault, in Scoria's configuration folder (the one

@@ -66,7 +66,7 @@ const MANIFEST = JSON.stringify({ id: 'scoria-probe', name: 'Scoria probe', vers
 const MERMAID = 'flowchart LR\n    A --> B';
 const NOTES = {
   'Top.md': 'Intro line.\n\n```probe-list\nalpha\nbeta\n```\n\nBetween one.\n\n```probe-dom\ngamma\n```\n\nBetween two.\n\n```probe-throw\nboom\n```\n\nBetween three.\n\n```mermaid\n' + MERMAID + '\n```\n\nOutro line.\n',
-  'Nested.md': 'Intro.\n\n- item\n\n  ```probe-list\n  in-list\n  ```\n\n- item two\n\n  ```mermaid\n  ' + MERMAID.replace('\n', '\n  ') + '\n  ```\n\nMiddle.\n\n> quoted\n> ```probe-list\n> in-quote\n> ```\n\nMiddle two.\n\n> [!note] A callout\n> ```probe-list\n> in-callout\n> ```\n\nMiddle three.\n\n> ```mermaid\n> ' + MERMAID.replace('\n', '\n> ') + '\n> ```\n\nOutro.\n',
+  'Nested.md': 'Intro.\n\n- item\n\n  ```probe-list\n  in-list\n  ```\n\n- item two\n\n  ```mermaid\n  ' + MERMAID.replaceAll('\n', '\n  ') + '\n  ```\n\nMiddle.\n\n> quoted\n> ```probe-list\n> in-quote\n> ```\n\nMiddle two.\n\n> [!note] A callout\n> ```probe-list\n> in-callout\n> ```\n\nMiddle three.\n\n> ```mermaid\n> ' + MERMAID.replaceAll('\n', '\n> ') + '\n> ```\n\nOutro.\n',
   'Target.md': '# Target\n\nThe link target.\n',
 };
 

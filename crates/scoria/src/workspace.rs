@@ -627,14 +627,20 @@ pub fn bind_keys(cx: &mut App, registry: &CommandRegistry) {
 type IndexLock<T> = parking_lot::RwLock<T>;
 type IndexRead<'a, T> = parking_lot::RwLockReadGuard<'a, T>;
 
+/// Every note's text as indexed, by path.
+pub type Texts = HashMap<String, Arc<String>>;
+
 /// Everything derived from the vault folder: built once off the UI thread,
 /// then updated in place by [`VaultState::apply`] as files change.
 pub struct VaultState {
     pub root: PathBuf,
     vault: IndexLock<Vault>,
     cache: IndexLock<MetadataCache>,
-    /// Note text as indexed, for search and mentions.
-    texts: IndexLock<HashMap<String, Arc<String>>>,
+    /// Note text as indexed, for search and mentions. Shared, so a long
+    /// reader takes the map ([`VaultState::texts_snapshot`]) and gives the
+    /// lock straight back; a change made while one holds it copies the map
+    /// first (`Arc::make_mut`), and the reader goes on with the old one.
+    texts: IndexLock<Arc<Texts>>,
     /// The config files Settings writes, behind locks for the same reason
     /// `property_types` is: a control changes one while the vault is open.
     app: RwLock<AppConfig>,
@@ -862,7 +868,7 @@ impl VaultState {
             root: vault.root().to_path_buf(),
             vault: IndexLock::new(vault),
             cache: IndexLock::new(cache),
-            texts: IndexLock::new(texts),
+            texts: IndexLock::new(Arc::new(texts)),
             excluded: RwLock::new(ExcludeFilters::new(app.ignore_filters())),
             app: RwLock::new(app),
             appearance: RwLock::new(appearance),
@@ -1218,31 +1224,44 @@ impl VaultState {
         self.cache.read_recursive()
     }
 
-    pub fn texts(&self) -> IndexRead<'_, HashMap<String, Arc<String>>> {
+    pub fn texts(&self) -> IndexRead<'_, Arc<Texts>> {
         self.texts.read_recursive()
+    }
+
+    /// The texts as they stand, held by no lock: for a reader that goes
+    /// over all of them, so a change is not kept waiting while it does.
+    pub fn texts_snapshot(&self) -> Arc<Texts> {
+        self.texts.read_recursive().clone()
     }
 
     /// The cache and the texts, to change both: every change to the index
     /// is to the two together. Neither is held while the other is waited
     /// for (see [`IndexLock`]): when the second is busy the first is given
     /// back, and the busy one is the one to wait for.
+    ///
+    /// The texts come out as the map itself, copied first if a reader holds
+    /// a [snapshot](VaultState::texts_snapshot) of it.
     fn index_mut(
         &self,
     ) -> (
         parking_lot::RwLockWriteGuard<'_, MetadataCache>,
-        parking_lot::RwLockWriteGuard<'_, HashMap<String, Arc<String>>>,
+        parking_lot::MappedRwLockWriteGuard<'_, Texts>,
     ) {
-        loop {
+        let (cache, texts) = loop {
             let cache = self.cache.write();
             if let Some(texts) = self.texts.try_write() {
-                return (cache, texts);
+                break (cache, texts);
             }
             drop(cache);
             let texts = self.texts.write();
             if let Some(cache) = self.cache.try_write() {
-                return (cache, texts);
+                break (cache, texts);
             }
-        }
+        };
+        (
+            cache,
+            parking_lot::RwLockWriteGuard::map(texts, Arc::make_mut),
+        )
     }
 
     pub fn build_options(&self) -> reading::BuildOptions {
@@ -21056,8 +21075,9 @@ fn mention_sections(
     extra: bool,
     ticket: &Ticket,
 ) -> Option<MentionSections> {
-    let texts = state.texts();
-    let cache = state.cache();
+    // The scan holds no lock of the index: the texts are a snapshot, and
+    // the cache is read for the aliases and given back.
+    let texts = state.texts_snapshot();
     let base = path
         .rsplit('/')
         .next()
@@ -21065,19 +21085,14 @@ fn mention_sections(
         .trim_end_matches(".md")
         .to_string();
     let mut own: Vec<String> = vec![base];
-    if let Some(meta) = cache.file(path) {
+    if let Some(meta) = state.cache().file(path) {
         own.extend(frontmatter_aliases(meta));
     }
     let own_refs: Vec<Name<'_>> = own.iter().map(|t| Name { text: t, path }).collect();
     let own_finder = Finder::new(&own_refs);
-    let incoming = backlinks::unlinked_incoming(
-        &texts,
-        path,
-        own_finder.as_ref(),
-        &state.excluded(),
-        extra,
-        ticket,
-    )?;
+    let excluded = state.excluded().clone();
+    let incoming =
+        backlinks::unlinked_incoming(&texts, path, own_finder.as_ref(), &excluded, extra, ticket)?;
     let outgoing = match texts.get(path) {
         Some(text) => backlinks::unlinked_outgoing(text, path, finder, extra),
         None => Section::empty(backlinks::UNLINKED),

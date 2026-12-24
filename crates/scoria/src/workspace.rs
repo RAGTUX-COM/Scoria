@@ -11384,8 +11384,12 @@ impl Workspace {
     /// A canvas card is about to open the note at `path` for editing in
     /// place. An editor that holds the note is the note: whatever it has
     /// not saved is written first, through the checked write every save
-    /// takes, so the card reads it from the file; then the card opens.
+    /// takes, so the card reads it from the file; then the card opens. So
+    /// is another card's editor on it, in this canvas or another: its edit
+    /// goes first too, or the card opening would read the file without it
+    /// and the first of the two to write would make the other's refused.
     fn begin_card_note(&mut self, canvas: &Entity<CanvasView>, path: &str, cx: &mut Context<Self>) {
+        self.flush_card_notes(cx);
         for editor in self.editors_holding(path, cx) {
             if editor.read(cx).is_dirty() {
                 self.write_buffer(&editor, cx);
@@ -25235,6 +25239,96 @@ mod tests {
         assert!(!scene.can_undo());
         assert_eq!(scene.to_json(), board);
         assert_eq!(read("Board.canvas"), board);
+    }
+
+    /// Two cards on one note, the whole note in both or the whole note and
+    /// its `## Goals` section, in either order: no write puts back text the
+    /// other card replaced (Obsidian 1.15.1 was seen doing that, a section
+    /// card writing a stale copy of the text around it), and no edit is
+    /// lost. This walks the sessions through what the workspace does with
+    /// them: a card about to open has the other card written first
+    /// (`begin_card_note`), a write is told at once to the other card, which
+    /// re-reads when it holds nothing unwritten (`note_written`,
+    /// `NoteEdit::on_disk_change`); and when both hold edits, the later
+    /// write is refused and its card keeps the edit.
+    #[test]
+    fn two_cards_on_one_note_never_write_back_stale_text_or_lose_an_edit() {
+        use scoria_canvas::note_edit::{DiskChange, NoteEdit};
+        let note = "# Card\n\nBody.\n\n## Goals\n\n- one\n\n## Risks\n";
+        // What a card's editor opens with, from the file as it is now.
+        let open = |raw: &str, subpath: Option<&str>| match subpath {
+            None => NoteEdit::whole(raw),
+            Some(subpath) => {
+                let text = NoteEdit::file_text(raw);
+                let sub = scoria_markdown::parse_linktext(subpath).subpath.unwrap();
+                let (_, span) = crate::reading::model::section_span(&text, &sub).unwrap();
+                NoteEdit::part(raw, span).unwrap()
+            }
+        };
+        // The edit a card makes: a line added at the end of what it holds.
+        let edit = |held: &NoteEdit, line: &str| format!("{}{line}\n", held.text());
+        for (first, second) in [(None, None), (None, Some("#Goals")), (Some("#Goals"), None)] {
+            let case = format!("{first:?} then {second:?}");
+            let (dir, state) = vault();
+            let read = || fs::read_to_string(dir.path().join("Card.md")).unwrap();
+
+            // The second card opens while the first holds an edit: the
+            // first is written before the second reads.
+            fs::write(dir.path().join("Card.md"), note).unwrap();
+            let mut a = open(&read(), first);
+            let a_text = edit(&a, "- from A");
+            let write = a.write(&a_text).unwrap();
+            state.write_card_note("Card.md", &write).unwrap();
+            a.saved(&a_text, &write.contents);
+            let mut b = open(&read(), second);
+            let b_text = edit(&b, "- from B");
+            assert!(b_text.contains("- from A") || second.is_some(), "{case}");
+            let write = b.write(&b_text).unwrap();
+            state.write_card_note("Card.md", &write).unwrap();
+            b.saved(&b_text, &write.contents);
+            assert!(read().contains("- from A"), "{case}: B wrote A's edit away");
+            assert!(read().contains("- from B"), "{case}");
+            // A, clean, is told and re-reads; what it types next keeps B's.
+            assert_eq!(
+                a.on_disk_change(Some(&read()), &a_text),
+                DiskChange::Reread,
+                "{case}"
+            );
+            let mut a = open(&read(), first);
+            let a_text = edit(&a, "- again A");
+            let write = a.write(&a_text).unwrap();
+            state.write_card_note("Card.md", &write).unwrap();
+            a.saved(&a_text, &write.contents);
+            for line in ["- from A", "- from B", "- again A"] {
+                assert!(read().contains(line), "{case}: {line} lost");
+            }
+
+            // Both hold an edit: B's write lands first, A's is refused and
+            // A keeps its text; the file is B's, nothing of A's stale copy.
+            let mut b = open(&read(), second);
+            let b_text = edit(&b, "- B wins");
+            let a_text = edit(&a, "- A refused");
+            let write = b.write(&b_text).unwrap();
+            state.write_card_note("Card.md", &write).unwrap();
+            b.saved(&b_text, &write.contents);
+            let landed = read();
+            assert_eq!(
+                a.on_disk_change(Some(&landed), &a_text),
+                DiskChange::Keep,
+                "{case}"
+            );
+            let refused = a.write(&a_text).unwrap();
+            let err = state
+                .write_card_note("Card.md", &refused)
+                .expect_err("the later write is refused");
+            assert!(err.contains("changed on disk"), "{case}: {err}");
+            assert_eq!(read(), landed, "{case}: the refused write changed the file");
+            assert!(read().contains("- B wins"), "{case}");
+            assert!(
+                a.is_changed(&a_text),
+                "{case}: A's edit is still A's to write"
+            );
+        }
     }
 
     /// A CRLF note keeps its own endings when an id is written into it,

@@ -178,6 +178,13 @@ pub enum DiskChange {
     Reread,
 }
 
+/// Whether two vault paths name the same note: compared without regard to
+/// case, as vault paths are, so a card whose `file` is `plan.md` is over the
+/// note a tab holds as `Plan.md`.
+pub fn same_note(a: &str, b: &str) -> bool {
+    a.eq_ignore_ascii_case(b)
+}
+
 /// The part of a note a heading card edits: everything after the heading's
 /// line up to `next`, the start of the next heading of the same or a higher
 /// level (the note's end when there is none). `heading` is the heading

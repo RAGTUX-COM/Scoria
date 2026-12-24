@@ -11360,10 +11360,15 @@ impl Workspace {
     /// The editors holding the note at `path`: the active group's while it
     /// is the note on screen there, and any other group's whose shown tab
     /// is that note. A group showing something else may still carry the
-    /// name in an editor it has let go of, which holds nothing.
+    /// name in an editor it has let go of, which holds nothing. Paths are
+    /// compared without regard to case, as a card's `note_file_changed` and
+    /// every vault path comparison are.
     fn editors_holding(&self, path: &str, cx: &App) -> Vec<Entity<Editor>> {
+        use scoria_canvas::note_edit::same_note;
         let mut out = Vec::new();
-        if self.current.as_deref() == Some(path) && self.editor.read(cx).name.as_ref() == path {
+        if self.current.as_deref().is_some_and(|c| same_note(c, path))
+            && same_note(&self.editor.read(cx).name, path)
+        {
             out.push(self.editor.clone());
         }
         for (ix, group) in self.groups.iter().enumerate() {
@@ -11374,7 +11379,9 @@ impl Workspace {
                 .tabs
                 .get(group.active_tab)
                 .and_then(|t| t.path.as_deref());
-            if shown == Some(path) && group.editor.read(cx).name.as_ref() == path {
+            if shown.is_some_and(|s| same_note(s, path))
+                && same_note(&group.editor.read(cx).name, path)
+            {
                 out.push(group.editor.clone());
             }
         }
@@ -25329,6 +25336,31 @@ mod tests {
                 "{case}: A's edit is still A's to write"
             );
         }
+    }
+
+    /// A card whose `file` is `card.md` over the note `Card.md`: the card
+    /// edits the note the vault has, under the vault's own case, and every
+    /// comparison that finds the tabs or cards holding it agrees that the
+    /// two names are one note, whichever case each was written in.
+    #[test]
+    fn a_card_whose_file_differs_in_case_is_over_the_tabs_note() {
+        use scoria_canvas::note_edit::same_note;
+        let (dir, state) = vault();
+        fs::write(dir.path().join("Card.md"), "# Card\n").unwrap();
+        state.apply(&[dir.path().join("Card.md")]);
+        let (path, kind) = crate::canvas::cards::locate(&state, "card.md").unwrap();
+        assert_eq!(path, "Card.md");
+        assert_eq!(kind, FileKind::Markdown);
+        for (card, tab) in [
+            ("card.md", "Card.md"),
+            ("Card.md", "card.md"),
+            ("CARD.md", "Card.MD"),
+        ] {
+            assert!(same_note(card, tab), "{card} / {tab}");
+            assert!(same_note(tab, card), "{tab} / {card}");
+        }
+        assert!(!same_note("Card.md", "Card 2.md"));
+        assert!(!same_note("Cards/Card.md", "Card.md"));
     }
 
     /// A CRLF note keeps its own endings when an id is written into it,

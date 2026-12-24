@@ -32,7 +32,7 @@ use gpui::{
 };
 use scoria_canvas::card_session::CardSession;
 use scoria_canvas::menus::{self as menu_lists, Target as ContextTarget};
-use scoria_canvas::note_edit::{DiskChange, NoteEdit, NoteWrite};
+use scoria_canvas::note_edit::{same_note, DiskChange, NoteEdit, NoteWrite};
 use scoria_canvas::options::{self as canvas_options, Guide, ModDrag, Options};
 use scoria_canvas::{
     anchor, arrow_head, edge_ends, edge_path_points, edge_stub, facing_side, hit_edge, hit_handle,
@@ -1014,7 +1014,7 @@ impl CanvasView {
             .card_editor
             .as_mut()
             .and_then(|c| c.note.as_mut())
-            .filter(|n| n.path == path)
+            .filter(|n| same_note(&n.path, path))
         {
             note.edit.saved(text, contents);
         }
@@ -1073,9 +1073,7 @@ impl CanvasView {
     fn note_file_changed(&mut self, path: &str, cx: &mut Context<Self>) {
         let Some((id, editor, held)) = self.card_editor.as_ref().and_then(|c| {
             let note = c.note.as_ref()?;
-            note.path
-                .eq_ignore_ascii_case(path)
-                .then(|| (c.id.clone(), c.editor.clone(), note.edit.clone()))
+            same_note(&note.path, path).then(|| (c.id.clone(), c.editor.clone(), note.edit.clone()))
         }) else {
             return;
         };

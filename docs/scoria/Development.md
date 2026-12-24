@@ -544,6 +544,40 @@ would mean the harness judging plainness with the writer's own rule.
 Still not covered by any vault here: BOM and CRLF notes a person made (the 60-note vault has
 neither), and a vault with files missing where links point beyond the fixture's.
 
+### Heading rename in properties, 2026-12-24
+
+Rename this heading left every link to the heading in a note's properties pointing at the old
+name: `heading_link_edits` walked the body's links and embeds and never `frontmatter_links`.
+A probe first (`tools/obsidian-probe/rename-heading-frontmatter.mjs`, Obsidian 1.15.1 in a
+private headless sway with its own `--user-data-dir`, see
+[[Specification#Observed heading rename in properties, Obsidian 1.15.1 (installer build 1.13.7)]]):
+Obsidian rewrites a property value that is one wikilink or one Markdown link to the heading,
+by the body's rules (the alias kept, case ignored, a nested path left alone, `#` to a space,
+`%20` in a bare destination), in the heading's own note and in every note linking to it, a
+note linked only from its properties included. A link inside longer text, two links in one
+value and an embed stay. It writes those notes by re-serialising the whole block: comments
+dropped, quotes made double, flow lists made block lists, a CRLF block's inner lines made LF;
+behind a byte order mark it leaves the block alone and puts the body's edit one character
+early.
+
+`frontmatter_heading_edits` (in `scoria-cache::links`, called from `heading_link_edits`, so
+both the own note and the linking notes get it) takes the links from the parsed block: a
+string value whose one inline, start to end, is a wikilink (not an embed) or an inline Markdown
+link into the vault. Each that names the heading and resolves to the note is found again in
+the YAML as a quoted scalar — the bytes right before and after it the same quote — and only
+its subpath is replaced, which is the file rename's in-place edit narrowed to the subpath. So
+comments, quoting, flow lists, key order, CRLF and a byte order mark stay as written: a
+deliberate difference, the one the properties writer already makes.
+
+One gap is left: Scoria's index lists only wikilinks in properties, so a note whose only link
+to the heading is a Markdown link in a property is not among the backlinks the planner walks.
+Widening the index to Obsidian's `frontmatterLinks` (Markdown links in, embeds and links inside
+longer text out) changes the backlinks pane and the graph too, and is its own change.
+
+Checked by five tests in `scoria-cache` over the probe's own notes: the linker's bytes for
+`New`, the space rule for `Two#Words`, the own note's block with comments, single quotes and a
+flow list, the note linked only from a property, and the CRLF and byte-order-mark copies.
+
 ### Window zoom with a popout open, 2026-12-12
 
 GitHub issue #73: Zoom in scaled the vault window and left an open popout at its old scale. A
@@ -3357,7 +3391,8 @@ follows, ignoring case, so `[[Note#Parent#Old]]` stays; display text never chang
 and `^` in the new name become spaces in links while `[` and `]` go in raw; a space is `%20`
 bare and raw in `<…>`; an unchanged name still normalises `[[Note#old]]`. Offered on an ATX
 heading line only; `alwaysUpdateLinks` is not asked, Obsidian with it off having written the
-same bytes. Unwatched and unbuilt: frontmatter links, a duplicated heading. `markdown:add-alias`
+same bytes. Unwatched and unbuilt: frontmatter links (since watched and built, see
+[[#Heading rename in properties, 2026-12-24]]), a duplicated heading. `markdown:add-alias`
 needed no new writer — the properties writer already gave every byte the probe read, `[]` and a
 scalar turning into block lists included. In Source mode it writes the key and opens File
 properties, which is read-only here; in reading view it is not offered.

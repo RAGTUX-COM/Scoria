@@ -6759,7 +6759,9 @@ query, counts and results on the left, backlinks, outgoing links, tags, all
 properties and the outline on the right; `modal` which of the switcher, palette, Settings, prompt or
 chooser is up and its query, selection and row labels; `editor` the cursor,
 selection, scroll, visible line range, line count, find panel and suggest
-popup; then `reading`, `graph`, `status`, `focus` and `window`. The note's text
+popup, and `widgets`, each Live Preview widget the last frame painted (its
+`lines` as a half-open range, its box in window pixels, and whether it keeps
+its clicks), which is where a `click` at a widget aims; then `reading`, `graph`, `status`, `focus` and `window`. The note's text
 is there only when `params.text` is true, and list-valued keys are cut to
 `params.rows` entries with a sibling `*_total` saying how many there were.
 
@@ -8341,6 +8343,37 @@ Live Preview. It is now one of Live Preview's block widgets
   first, its four source lines; after typing a letter there and leaving, the
   list with the letter in it. The button and a click on the widget were not
   pressed.
+- **Run in the app after the probe's fixes**: a debug build in a private
+  headless sway, the test guest enabled in a scratch vault whose note holds a
+  `test-list` fence (its lines `[[Target]]` and `https://example.com` become
+  links in the list the guest returns), a Mermaid fence, both again in list
+  items, a `test-list` fence in a quote, a callout, a math block and an embed.
+  Driven over the control socket, the widgets found through the state dump's
+  new `widgets` (above, [[#Control socket and MCP server, 2026-10-19]]), and
+  every click sent as `mouse` down, a frame, then up: gpui's `InteractiveText`
+  registers its mouse-up listener only in the frame painted after the press,
+  so `click`, which sends both in one go, never follows a link in rendered
+  text (a second `click` then followed the first one's link). For the plugin
+  block and the Mermaid diagram, top level and in a list item: a click off a
+  link left caret and widget as they were; the button selected the content,
+  head at its start; the caret on each of the fence's lines brought its source
+  back; the quote's fence stayed lines. The internal link opened `Target.md`
+  in the same tab, the external one left note and caret alone and reached the
+  URL opener (an `xdg-open` stand-in on the app's `PATH`, so nothing left the
+  sandbox). Clicks on the callout, the math block, the embed and a plain line
+  put the caret where a build of `main` puts it.
+- Two things were wrong and are fixed. **Ctrl+click on a link in a widget
+  opened it in the same tab**: the editor's link handler for its widgets never
+  looked at the modifiers. It now opens a new tab on Mod+click as the reading
+  view's does, for an embed's links as well as a plugin block's. **A fence in
+  a list item stood beside its indent**, the widget moved right by it, where
+  Obsidian keeps the indent as a line of its own above the widget. Now a
+  rendered fence with anything before its backticks gets that line (a bullet
+  on it when the fence follows the marker) and the widget below it takes the
+  column's width; a click on that line opens the source, as a caret on any of
+  the fence's lines does. The widget's left edge at the column's is the
+  CodeMirror layout (a block widget is no `cm-line`, so no list indent), not a
+  measurement: the probe recorded lines and classes, no boxes.
 
 ## Spike gates
 

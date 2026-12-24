@@ -2163,6 +2163,16 @@ impl Editor {
             // Each fenced block's flair in Live Preview: its opening line and
             // the label it shows (empty for a fence with no info string).
             "flairs": self.flairs.iter().map(|f| serde_json::json!({"line": f.line, "label": f.label.to_string()})).collect::<Vec<_>>(),
+            // Each Live Preview widget the last frame painted: the lines it
+            // stands for and its box in window pixels, where `click` aims.
+            "widgets": self.layout.widgets.iter().map(|w| serde_json::json!({
+                "lines": [w.lines.start, w.lines.end],
+                "x": f32::from(w.bounds.origin.x),
+                "y": f32::from(w.bounds.origin.y),
+                "width": f32::from(w.bounds.size.width),
+                "height": f32::from(w.bounds.size.height),
+                "embed": w.embed,
+            })).collect::<Vec<_>>(),
             // The squiggled words, as text, in order.
             "misspelled": self.spelling.ranges.iter().filter_map(|r| self.buf.text().get(r.clone())).collect::<Vec<_>>(),
             "field": self.field_kind(),
@@ -8471,8 +8481,17 @@ impl Element for EditorElement {
             let current_match = editor.find.current;
             let on_link: LinkHandler = Rc::new({
                 let entity = entity.clone();
-                move |target, _, cx| {
-                    entity.update(cx, |_, cx| cx.emit(EditorEvent::OpenLink(target)));
+                // A link in a widget (an embed, a plugin's block): Mod+click
+                // opens it in a new tab, as a link in the text does.
+                move |target, window, cx| {
+                    let new_tab = crate::keys::mod_held(&window.modifiers());
+                    entity.update(cx, |_, cx| {
+                        cx.emit(if new_tab {
+                            EditorEvent::OpenLinkInNewTab(target)
+                        } else {
+                            EditorEvent::OpenLink(target)
+                        })
+                    });
                 }
             });
             let on_toggle: ToggleHandler = Rc::new({
@@ -8714,8 +8733,22 @@ impl Element for EditorElement {
                             false,
                         )
                     });
+                    // A rendered fence in a list item starts at its
+                    // backticks, and what comes before them on the line
+                    // stays a line of its own above the widget, which then
+                    // takes the full width (observed: the indent as a
+                    // `HyperMD-list-line-nobullet` line, `plugin-fences-live.mjs`
+                    // `s07`).
+                    let lead = if prefix.is_some()
+                        && (is_mermaid_block(&widget.block) || is_processed_block(&widget.block))
+                    {
+                        lh
+                    } else {
+                        px(0.)
+                    };
                     let indent = prefix
                         .as_ref()
+                        .filter(|_| lead == px(0.))
                         .map(|p| p.line.unwrapped_layout.width)
                         .unwrap_or_default();
                     // The properties block keeps the whole column, gutter
@@ -8795,6 +8828,9 @@ impl Element for EditorElement {
                             .child(renderer.block(&widget.block, tight))
                             .into_any_element()
                     };
+                    if lead > px(0.) {
+                        element = div().w(width).pt(lead).child(element).into_any_element();
+                    }
                     let measured = element.layout_as_root(
                         size(AvailableSpace::Definite(width), AvailableSpace::MinContent),
                         window,
@@ -8847,7 +8883,8 @@ impl Element for EditorElement {
                             decor_quads
                                 .push(fill(Bounds::new(point(x, y), size(px(2.), height)), bar));
                         }
-                        (point(content_x, y + height - lh), shaped)
+                        let foot = if lead > px(0.) { y } else { y + height - lh };
+                        (point(content_x, foot), shaped)
                     });
                     widgets.push(WidgetPaint {
                         lines: wlines.clone(),
@@ -8857,7 +8894,12 @@ impl Element for EditorElement {
                             rows: 1,
                             row_height: height,
                         },
-                        bounds: Bounds::new(point(content_x + indent, y), size(width, height)),
+                        // The widget's own box: a lead line above it is
+                        // the line's, and a click there opens the source.
+                        bounds: Bounds::new(
+                            point(content_x + indent, y + lead),
+                            size(width, height - lead),
+                        ),
                         embed,
                         element,
                         prefix,
@@ -9220,7 +9262,7 @@ impl Element for EditorElement {
                 line += 1;
             }
             for w in &widgets {
-                let height = w.bounds.size.height;
+                let height = w.visible.row_height;
                 let previous = editor.widget_heights.insert(w.lines.start, height);
                 // Whatever the reveal that got us here was computed from
                 // has to be what the measurement is checked against, or the

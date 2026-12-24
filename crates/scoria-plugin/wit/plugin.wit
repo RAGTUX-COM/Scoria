@@ -79,3 +79,43 @@ world plugin {
   /// endings and no final newline; no vault call is answered while it runs.
   export process: func(language: string, source: string, source-path: string) -> result<string, string>;
 }
+/// Vault and metadata events, under Obsidian's names: `vault.on('create' |
+/// 'modify' | 'delete' | 'rename')` and `metadataCache.on('changed' |
+/// 'deleted' | 'resolve' | 'resolved')`. A plugin hears the events its
+/// manifest lists under `scoria.events`, and only if it exports this
+/// interface; a plugin that lists none is never called.
+interface events {
+  /// A file that moved: where it is now, and where it was.
+  record renamed { path: string, old-path: string }
+  variant event {
+    /// A file came into the vault.
+    create(string),
+    /// A file's bytes changed.
+    modify(string),
+    /// A file left the vault.
+    delete(string),
+    /// A file was renamed or moved by Scoria.
+    rename(renamed),
+    /// A note was indexed again: `metadata.file` answers with the new record.
+    changed(string),
+    /// A note left the metadata cache.
+    deleted(string),
+    /// A note's links were resolved again.
+    resolve(string),
+    /// Every pending link has been resolved: the cache is whole.
+    resolved,
+  }
+  /// What happened since the last call, oldest first, each event once however
+  /// often it happened. The metadata cache already holds every change named.
+  /// The host calls as a command's `run` does: `vault`, `metadata`, `data`
+  /// and `workspace` answer by the manifest's grants, changes are made when
+  /// the handler returns, and an error or a trap changes nothing.
+  handle: func(batch: list<event>) -> result<_, string>;
+}
+/// The world of a plugin that handles events: everything `plugin` has, and
+/// the handler. The host asks for the export only of a plugin whose manifest
+/// lists events, so a component built for `plugin` alone still loads.
+world plugin-events {
+  include plugin;
+  export events;
+}

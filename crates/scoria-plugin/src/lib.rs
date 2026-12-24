@@ -5,15 +5,15 @@ use scoria_text::FileText;
 use scoria_vault::{Vault, VaultFile};
 use serde::Deserialize;
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashMap, HashSet, VecDeque},
     fs::File,
     io::Read,
     path::{Path, PathBuf},
     sync::{mpsc, Arc},
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
-use wasmtime::component::{Component, HasSelf, Linker};
+use wasmtime::component::{Component, ComponentType, HasSelf, Instance, Linker, Lower, TypedFunc};
 use wasmtime::{Config, Engine, Store, StoreLimits, StoreLimitsBuilder};
 
 wasmtime::component::bindgen!({ world: "plugin", path: "wit" });
@@ -27,6 +27,16 @@ const MAX_NOTE: usize = 2 * 1024 * 1024;
 /// A plugin's fence languages, and the code-block results kept per runtime.
 const MAX_LANGUAGES: usize = 16;
 const MAX_PROCESSED: usize = 512;
+/// The events one call of a plugin's handler is given, and how many may wait
+/// for it: past that, new ones are dropped and the next delivery says so.
+const MAX_BATCH: usize = 1024;
+const MAX_PENDING: usize = 65_536;
+/// How long the host remembers what a handler wrote to a file, to tell that
+/// write's own `modify` from somebody else's.
+const OWN_WRITE: Duration = Duration::from_secs(60);
+/// A handler that traps or runs out of time this many deliveries in a row
+/// hears no more events until the plugin is loaded again.
+const MAX_STRIKES: u8 = 3;
 
 /// The fence languages Obsidian renders itself, which a plugin cannot claim:
 /// `mermaid` diagrams, the Search plugin's `query` and the Bases plugin's
@@ -55,6 +65,11 @@ pub struct Permissions {
     /// `data.load` and `data.save` of the plugin's own `data.json`.
     #[serde(default)]
     pub plugin_data: bool,
+    /// The events the plugin's handler is called for, by Obsidian's names
+    /// ([`EVENT_NAMES`]). They need `readVault`, or `readActiveNote` to hear
+    /// of the active note alone.
+    #[serde(default)]
+    pub events: Vec<String>,
 }
 impl Permissions {
     /// What the capabilities let a plugin do, in words, for the toggle that
@@ -73,6 +88,13 @@ impl Permissions {
         }
         if self.plugin_data {
             out.push("keep its settings");
+        }
+        if !self.events.is_empty() {
+            out.push(if self.read_vault {
+                "run when files change"
+            } else {
+                "run when the active note changes"
+            });
         }
         out
     }
@@ -186,6 +208,124 @@ pub struct RunContext {
     pub open: Vec<OpenNote>,
     /// The vault, for a plugin granted `readVault` or `writeVault`.
     pub access: Option<Arc<dyn Access>>,
+}
+
+/// The events a manifest may list under `scoria.events`: Obsidian's names for
+/// `vault.on` (`create`, `modify`, `delete`, `rename`) and `metadataCache.on`
+/// (`changed`, `deleted`, `resolve`, `resolved`).
+pub const EVENT_NAMES: &[&str] = &[
+    "create", "modify", "delete", "rename", "changed", "deleted", "resolve", "resolved",
+];
+
+/// The export a plugin that lists events must have: the world's `events`
+/// interface and its `handle` function. It is looked up by name rather than
+/// bound with the rest of the world, so a component without it still loads.
+const EVENTS_INTERFACE: &str = "scoria:plugin/events@0.1.0";
+const EVENTS_HANDLER: &str = "handle";
+
+/// A file that moved: the world's `renamed`.
+#[derive(ComponentType, Lower, Clone, Debug, PartialEq, Eq, Hash)]
+#[component(record)]
+pub struct Renamed {
+    pub path: String,
+    #[component(name = "old-path")]
+    pub old_path: String,
+}
+
+/// Something that happened in the vault or its metadata cache: the world's
+/// `event`, its cases in the world's order. Paths are vault-relative.
+#[derive(ComponentType, Lower, Clone, Debug, PartialEq, Eq, Hash)]
+#[component(variant)]
+pub enum Event {
+    #[component(name = "create")]
+    Create(String),
+    #[component(name = "modify")]
+    Modify(String),
+    #[component(name = "delete")]
+    Delete(String),
+    #[component(name = "rename")]
+    Rename(Renamed),
+    #[component(name = "changed")]
+    Changed(String),
+    #[component(name = "deleted")]
+    Deleted(String),
+    #[component(name = "resolve")]
+    Resolve(String),
+    #[component(name = "resolved")]
+    Resolved,
+}
+
+impl Event {
+    /// The name a manifest subscribes to it by.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Event::Create(_) => "create",
+            Event::Modify(_) => "modify",
+            Event::Delete(_) => "delete",
+            Event::Rename(_) => "rename",
+            Event::Changed(_) => "changed",
+            Event::Deleted(_) => "deleted",
+            Event::Resolve(_) => "resolve",
+            Event::Resolved => "resolved",
+        }
+    }
+    /// The file it is about, a renamed one under its new path; `resolved`
+    /// is about the whole vault.
+    pub fn path(&self) -> Option<&str> {
+        match self {
+            Event::Create(p)
+            | Event::Modify(p)
+            | Event::Delete(p)
+            | Event::Changed(p)
+            | Event::Deleted(p)
+            | Event::Resolve(p) => Some(p),
+            Event::Rename(renamed) => Some(&renamed.path),
+            Event::Resolved => None,
+        }
+    }
+    /// The path of an event a write to a file causes: the ones a handler's
+    /// own write would bring back to it.
+    fn written(&self) -> Option<&str> {
+        match self {
+            Event::Modify(p) | Event::Changed(p) | Event::Resolve(p) => Some(p),
+            _ => None,
+        }
+    }
+}
+
+type Handler = TypedFunc<(Vec<Event>,), (Result<(), String>,)>;
+
+/// What one call of a plugin's event handler came to.
+#[derive(Debug)]
+pub struct Delivery {
+    pub plugin: String,
+    /// How many events the handler was given.
+    pub events: usize,
+    /// What the handler changed, or why it changed nothing.
+    pub result: Result<Outcome, String>,
+}
+
+/// The events waiting for one plugin's handler.
+#[derive(Default)]
+struct Inbox {
+    queue: VecDeque<Event>,
+    /// What is in `queue`, so an event that happens again while it waits is
+    /// not queued again.
+    queued: HashSet<Event>,
+    /// The text a handler last left in each file, hashed, and when: the
+    /// `modify` that write causes is not handed back to the plugin.
+    own: HashMap<String, ([u8; 32], Instant)>,
+    /// Events dropped because [`MAX_PENDING`] were waiting.
+    dropped: usize,
+    /// Deliveries in a row that ended in a trap or past the time limit.
+    strikes: u8,
+    /// Set after [`MAX_STRIKES`]: the handler is not called again.
+    off: bool,
+}
+
+fn text_hash(text: &str) -> [u8; 32] {
+    use sha2::Digest;
+    sha2::Sha256::digest(text.as_bytes()).into()
 }
 
 /// What a command did, once it returned.
@@ -647,6 +787,9 @@ struct Loaded {
     commands: Vec<RegisteredCommand>,
     /// The fence languages its code-block processor renders.
     languages: Vec<String>,
+    /// The event handler, for a plugin whose manifest lists events.
+    handler: Option<Handler>,
+    inbox: Inbox,
 }
 // One ticker per loaded runtime, not per plugin. Dropping the runtime stops
 // its ticker, including when a vault closes or plugins are reloaded.
@@ -711,15 +854,41 @@ fn instantiate(
     pre: &PluginPre<Host>,
     permissions: Permissions,
     data_path: &str,
-) -> Result<(Plugin, Store<Host>), String> {
+) -> Result<(Plugin, Store<Host>, Option<Handler>), String> {
+    let wants_events = !permissions.events.is_empty();
     let mut host = Host::new(permissions);
     host.data_path = data_path.to_string();
     let mut store = Store::new(engine, host);
     store.limiter(|host| &mut host.limits);
     store.epoch_deadline_trap();
     arm(&mut store, RUN_EPOCHS);
-    let instance = pre.instantiate(&mut store).map_err(|e| e.to_string())?;
-    Ok((instance, store))
+    let instance = pre
+        .instance_pre()
+        .instantiate(&mut store)
+        .map_err(|e| e.to_string())?;
+    let plugin = Plugin::new(&mut store, &instance).map_err(|e| e.to_string())?;
+    let handler = match wants_events {
+        true => Some(event_handler(&instance, &mut store)?),
+        false => None,
+    };
+    Ok((plugin, store, handler))
+}
+
+/// The `events` interface's `handle`, of a component that exports it with
+/// the world's types.
+fn event_handler(instance: &Instance, store: &mut Store<Host>) -> Result<Handler, String> {
+    let missing = || {
+        format!("the manifest lists events but the component does not export {EVENTS_INTERFACE}")
+    };
+    let interface = instance
+        .get_export_index(&mut *store, None, EVENTS_INTERFACE)
+        .ok_or_else(missing)?;
+    let handle = instance
+        .get_export_index(&mut *store, Some(&interface), EVENTS_HANDLER)
+        .ok_or_else(missing)?;
+    instance
+        .get_typed_func(&mut *store, handle)
+        .map_err(|e| format!("the component's event handler is not the world's: {e}"))
 }
 
 /// What a call that did not come back says to the user.
@@ -880,8 +1049,18 @@ fn load_one(
             .map_err(|e| e.to_string())?,
     )
     .map_err(|e| e.to_string())?;
+    let events = &manifest.scoria.events;
+    for (ix, name) in events.iter().enumerate() {
+        if !EVENT_NAMES.contains(&name.as_str()) || events[..ix].contains(name) {
+            return Err(format!("unknown or repeated event {name:?}"));
+        }
+    }
+    if !events.is_empty() && !(manifest.scoria.read_vault || manifest.scoria.read_active_note) {
+        return Err("events need readVault or readActiveNote".into());
+    }
     let data_path = format!("{folder}/data.json");
-    let (instance, mut store) = instantiate(engine, &pre, manifest.scoria.clone(), &data_path)?;
+    let (instance, mut store, handler) =
+        instantiate(engine, &pre, manifest.scoria.clone(), &data_path)?;
     arm(&mut store, RUN_EPOCHS);
     let guest_commands = instance
         .call_commands(&mut store)
@@ -929,6 +1108,8 @@ fn load_one(
         store,
         commands,
         languages,
+        handler,
+        inbox: Inbox::default(),
     })
 }
 impl Loaded {
@@ -939,11 +1120,74 @@ impl Loaded {
         let engine = self.store.engine().clone();
         let data_path = self.store.data().data_path.clone();
         let restarted = instantiate(&engine, &self.pre, self.permissions.clone(), &data_path);
-        if let Ok((instance, store)) = restarted {
+        if let Ok((instance, store, handler)) = restarted {
             self.instance = instance;
             self.store = store;
+            self.handler = handler;
         }
     }
+
+    /// Up to [`MAX_BATCH`] of the waiting events this delivery may hand over.
+    /// Without `readVault` only the active note's are; and a write's events
+    /// are left out when the file still holds what this plugin's handler
+    /// last wrote there, so a handler is not called for its own change.
+    fn next_batch(&mut self, context: &RunContext) -> Vec<Event> {
+        let now = Instant::now();
+        self.inbox
+            .own
+            .retain(|_, (_, at)| now.duration_since(*at) < OWN_WRITE);
+        let mut batch = Vec::new();
+        // Whether each file this plugin wrote still holds that, read once.
+        let mut still_own: HashMap<String, bool> = HashMap::new();
+        let mut echoed = false;
+        while batch.len() < MAX_BATCH {
+            let Some(event) = self.inbox.queue.pop_front() else {
+                break;
+            };
+            self.inbox.queued.remove(&event);
+            if !self.permissions.read_vault && event.path() != context.active.as_deref() {
+                continue;
+            }
+            if let Some(path) = event.written() {
+                if let Some((hash, _)) = self.inbox.own.get(path) {
+                    let own = *still_own.entry(path.to_string()).or_insert_with(|| {
+                        current_text(context, path).is_some_and(|t| text_hash(&t) == *hash)
+                    });
+                    if own {
+                        echoed = true;
+                        continue;
+                    }
+                }
+            }
+            batch.push(event);
+        }
+        // The `resolved` that closes a batch of nothing but the plugin's own
+        // writes is theirs too: a handler that writes when it hears one
+        // would otherwise be called by each of its writes.
+        if echoed && batch.iter().all(|event| *event == Event::Resolved) {
+            batch.clear();
+        }
+        for (path, own) in still_own {
+            if !own {
+                self.inbox.own.remove(&path);
+            }
+        }
+        batch
+    }
+}
+
+/// A file's text as a plugin would read it now: from the editor holding it,
+/// or from disk without its byte order mark and carriage returns.
+fn current_text(context: &RunContext, path: &str) -> Option<String> {
+    if let Some(note) = context.open.iter().find(|note| note.path == path) {
+        return Some(note.text.clone());
+    }
+    let access = context.access.as_ref()?;
+    if !access.is_file(path) {
+        return None;
+    }
+    let bytes = bounded_file(&access.read_path(path), MAX_NOTE).ok()?;
+    Some(FileText::parse(&String::from_utf8(bytes).ok()?).text)
 }
 impl Runtime {
     /// Loads the enabled plugins, compiling each component afresh.
@@ -1097,6 +1341,150 @@ impl Runtime {
             }
         }
     }
+    /// Whether any loaded plugin hears events. When none does, nothing
+    /// needs to be queued or delivered.
+    pub fn wants_events(&self) -> bool {
+        self.plugins
+            .values()
+            .any(|p| p.handler.is_some() && !p.inbox.off)
+    }
+
+    /// Queues what happened for every plugin subscribed to it. Cheap, and
+    /// calls no guest: an event already waiting for a plugin is not queued
+    /// for it again, so a file saved ten times between deliveries is one
+    /// `modify`. `resolved`, which names no file, is for `readVault` only.
+    pub fn queue_events(&mut self, events: impl IntoIterator<Item = Event>) {
+        let events: Vec<Event> = events.into_iter().collect();
+        for p in self.plugins.values_mut() {
+            if p.handler.is_none() || p.inbox.off {
+                continue;
+            }
+            for event in &events {
+                if !p.permissions.events.iter().any(|n| n == event.name())
+                    || (event.path().is_none() && !p.permissions.read_vault)
+                    || p.inbox.queued.contains(event)
+                {
+                    continue;
+                }
+                if p.inbox.queue.len() >= MAX_PENDING {
+                    p.inbox.dropped += 1;
+                    continue;
+                }
+                p.inbox.queued.insert(event.clone());
+                p.inbox.queue.push_back(event.clone());
+            }
+        }
+    }
+
+    /// The plugins with events waiting, by id.
+    pub fn pending_events(&self) -> Vec<String> {
+        self.plugins
+            .iter()
+            .filter(|(_, p)| !p.inbox.queue.is_empty() || p.inbox.dropped > 0)
+            .map(|(id, _)| id.clone())
+            .collect()
+    }
+
+    /// Calls one plugin's handler with the oldest of its waiting events, at
+    /// most [`MAX_BATCH`] of them, under a command's time limit and with a
+    /// command's host calls; the rest wait for the next call. What the
+    /// handler changed is made only once it returns `Ok`. `None` when the
+    /// plugin had nothing it may hear.
+    ///
+    /// A handler that traps or runs past its limit loses that batch -- it
+    /// is not tried again -- and the plugin is started anew, as after a
+    /// command; after [`MAX_STRIKES`] such deliveries in a row the plugin
+    /// hears no more events.
+    pub fn deliver_events(&mut self, plugin: &str, context: RunContext) -> Option<Delivery> {
+        let p = self.plugins.get_mut(plugin)?;
+        let handler = p.handler?;
+        let batch = p.next_batch(&context);
+        let dropped = std::mem::take(&mut p.inbox.dropped);
+        let overflow = (dropped > 0)
+            .then(|| format!("{dropped} events were dropped: {MAX_PENDING} were already waiting"));
+        let delivery = |events, result| {
+            Some(Delivery {
+                plugin: plugin.to_string(),
+                events,
+                result,
+            })
+        };
+        if batch.is_empty() {
+            return delivery(0, Err(overflow?));
+        }
+        let events = batch.len();
+        let RunContext {
+            active,
+            open,
+            access,
+        } = context;
+        let open = open
+            .into_iter()
+            .filter(|note| note.text.len() <= MAX_NOTE)
+            .collect();
+        arm(&mut p.store, RUN_EPOCHS);
+        let host = p.store.data_mut();
+        host.clear();
+        host.call = Some(Call {
+            active,
+            open,
+            access,
+            ..Call::default()
+        });
+        let result = handler.call(&mut p.store, (batch,));
+        let host = p.store.data_mut();
+        let call = host.call.take();
+        let data_path = host.data_path.clone();
+        let mut outcome = Outcome {
+            notices: std::mem::take(&mut host.notices),
+            ..Outcome::default()
+        };
+        host.clear();
+        match result {
+            Ok((Ok(()),)) => p.inbox.strikes = 0,
+            Ok((Err(error),)) => {
+                p.inbox.strikes = 0;
+                return delivery(events, Err(error));
+            }
+            Err(error) => {
+                p.restart();
+                p.inbox.strikes += 1;
+                let mut message = match error.downcast_ref::<wasmtime::Trap>() {
+                    Some(wasmtime::Trap::Interrupt) => {
+                        "the event handler ran past its time limit".to_string()
+                    }
+                    _ => failure(&error),
+                };
+                if p.inbox.strikes >= MAX_STRIKES || p.handler.is_none() {
+                    p.inbox = Inbox {
+                        off: true,
+                        ..Inbox::default()
+                    };
+                    message.push_str("; it gets no more events until it is loaded again");
+                }
+                return delivery(events, Err(message));
+            }
+        }
+        if let Some(call) = call {
+            let wrote: Vec<(String, [u8; 32])> = call
+                .changes
+                .iter()
+                .map(|change| (change.path.clone(), text_hash(&change.text)))
+                .collect();
+            commit(call, &data_path, &mut outcome);
+            // Remember what was really changed, to know its echo.
+            let now = Instant::now();
+            for (path, hash) in wrote {
+                if outcome.written.contains(&path) || outcome.edits.iter().any(|(p, _)| *p == path)
+                {
+                    p.inbox.own.insert(path, (hash, now));
+                }
+            }
+        }
+        outcome.errors.extend(overflow);
+        delivery(events, Ok(outcome))
+    }
+
     /// Runs a command. What it changed is made only once it returns `Ok`:
     /// an error, a trap or the time limit discards every change it asked for.
     pub fn run(&mut self, id: &str, context: RunContext) -> Result<Outcome, String> {
@@ -1160,6 +1548,7 @@ mod tests {
             read_vault: vault,
             write_vault: vault,
             plugin_data: false,
+            events: Vec::new(),
         }
     }
 

@@ -461,7 +461,7 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Bases: the rest of the view | done: the cards, list and kanban layouts, the toolbar's six panels, editing through the table, the five `bases:*` commands beyond `new-file`, and an embedded `![[x.base]]`, see [[#Bases: the rest of the view, 2026-10-25]]; the toolbar and panels rebuilt to the 2026-11-01 record, see [[#The Bases toolbar and its panels, 2026-11-01]]; the embed as the live view and the leaf's chrome, see [[#The embedded base and the base leaf's chrome, 2026-11-01]]; the header, summaries, cells and keyboard, see [[#The column header, summaries, cells and the table keyboard, 2026-11-01]]; the kanban's drags and menus, see [[#The kanban board, 2026-11-02]] |
 | PDF | done: a `.pdf` opens in a viewer with Obsidian's toolbar, sidebar and find bar, `![[x.pdf]]` embeds and canvas file cards draw the same viewer, see [[#PDF view, 2026-10-26]]; text selection and its copies, `#selection=` links, two-page spreads, Adapt to theme and the password prompt landed 2026-11-15, see [[#PDF selection, spreads, themes and passwords, 2026-11-15]] |
 | Math | done: `$x$` and `$$x$$` typeset on a KaTeX-compatible engine and painted natively in reading view, Live Preview and the math block widget, see [[#Math, 2026-10-26]]; MathJax-only syntax shows as source in red |
-| The themes subset, URI and CLI | the URI landed 2026-11-02 (see [[#Four small entries and a URI, 2026-11-02]]); the theme registry, the CSS loader, the Appearance tab's pickers and syntax highlighting all landed 2026-11-02, and the Bases, canvas, graph and PDF chrome was repointed to its own tokens 2026-11-04, see [[#The theme registry, 2026-11-02]], [[#The plugin chrome repointed, 2026-11-04]], [[#The Appearance tab's pickers, 2026-11-02]], [[#Syntax highlighting, 2026-11-02]] and [[Theming#Progress]] — the subset is done, and highlighting was widened to 85 languages on 2026-11-04 and to 171 on 2026-12-24, see [[#Syntax highlighting breadth, 2026-11-04]] and [[#Syntax highlighting's long tail, 2026-12-24]]; the command line and the desktop entry landed 2026-11-02, see [[#The command line, 2026-11-02]]; the rest of the Appearance tab — the three font pages, "Quick font size adjustment" and "Custom app icon" — landed 2026-11-04, see [[#The font pages, quick font size and the app icon, 2026-11-04]] |
+| The themes subset, URI and CLI | the URI landed 2026-11-02 (see [[#Four small entries and a URI, 2026-11-02]]); the theme registry, the CSS loader, the Appearance tab's pickers and syntax highlighting all landed 2026-11-02, and the Bases, canvas, graph and PDF chrome was repointed to its own tokens 2026-11-04, see [[#The theme registry, 2026-11-02]], [[#The plugin chrome repointed, 2026-11-04]], [[#The Appearance tab's pickers, 2026-11-02]], [[#Syntax highlighting, 2026-11-02]] and [[Theming#Progress]] — the subset is done, and highlighting was widened to 85 languages on 2026-11-04, to 171 on 2026-12-24 and to 184 with the templating hooks the same day, see [[#Syntax highlighting breadth, 2026-11-04]], [[#Syntax highlighting's long tail, 2026-12-24]] and [[#The templating hooks and the flair names, 2026-12-24]]; the command line and the desktop entry landed 2026-11-02, see [[#The command line, 2026-11-02]]; the rest of the Appearance tab — the three font pages, "Quick font size adjustment" and "Custom app icon" — landed 2026-11-04, see [[#The font pages, quick font size and the app icon, 2026-11-04]] |
 | Page preview | probed 2026-11-11 on macOS, see [[Specification#Observed page preview, Obsidian 1.15.0]] and [[#Page preview, the probe, 2026-11-11]]; step 1 landed the same day — the popover over links in the reading view and both editing modes, see [[#Page preview, step 1, 2026-11-11]]; step 2 the same day — the tab header and the Files, Bookmarks, Backlinks, Outgoing links and Outline rows, see [[#Page preview, step 2, 2026-11-11]]; step 3 the same day — nested popovers and the click that makes one an editor, see [[#Page preview, step 3, 2026-11-11]]; step 4 the same day — the Bases and Graph sources, the second-link timing and "Click to create", from a second probe pass, see [[#Page preview, step 4, 2026-11-11]] — done; the "Properties view" source followed with the editable File properties pane, see [[#The File properties pane, 2026-11-16]] |
 | The File properties pane | done 2026-11-16: edited through Live Preview's property editor, closable from its tab's menu and with Mod+W, Add alias from Source mode lands in it, its links preview, see [[#The File properties pane, 2026-11-16]] and [[Specification#Observed File properties pane, Obsidian 1.15.1 (installer build 1.13.7)]] |
 | Mermaid diagrams | done 2026-11-15: laid out by limu (a Rust port of Pele, the renderer Obsidian bundles) and painted natively in the reading view, Live Preview, embeds, hover previews and Export to PDF, see [[#Mermaid diagrams, 2026-11-15]] and [[Specification#Observed Mermaid diagrams, Obsidian 1.15.1]] |
@@ -718,7 +718,7 @@ the recorded size is what decides the popout's size, and a display scale other t
 
 ### Syntax highlighting's long tail, 2026-12-24
 
-[[UI parity backlog#Syntax highlighting covers 169 of the 171 names Obsidian highlights]],
+[[UI parity backlog#Syntax highlighting covers the 171 names Obsidian highlights, js-templates aside]],
 from 85 languages to 171, under 230 names with Prism's aliases. (The 2026-11-04 count of 122
 names was three short: the table it wrote held 125.)
 
@@ -2311,6 +2311,70 @@ ratchet `only_the_toggles_scoria_reads_are_untagged` with the two snap rows,
 `every_slider_and_field_writes_its_own_key_and_nothing_else` and
 `a_slider_and_a_field_read_back_what_they_wrote` over the new slider and field, and
 `canvas::view::tests::resize_delta_is_the_moving_sides_displacement`.
+
+### The templating hooks and the flair names, 2026-12-24
+
+[[UI parity backlog#Syntax highlighting covers the 171 names Obsidian highlights, js-templates aside]],
+what [[#Syntax highlighting's long tail, 2026-12-24]] left: from 171 languages to 184, under 247
+names.
+
+**`markup-templating` is ported whole, not once per language.** PHP's hook was already in
+`hooks.rs`, written for PHP alone with its pattern copied out of `prism-php.js`. Twelve more
+languages stand on the same pair of hooks — django (and jinja2), ejs, erb, etlua, ftl,
+handlebars, latte, liquid, smarty, soy, tt2 and twig — and each one differs only in the pattern
+its `before-tokenize` swaps out. Those patterns are local variables inside Prism's closures,
+and FreeMarker's and Smarty's are built at load time, so `port.js` does not copy them. It reads
+them off the hooks: every name `Prism.languages` holds is run through `before-tokenize` once,
+with a `code` whose `replace` records the pattern it is called with. A name counts when the hook
+left a `tokenStack` behind. The patterns are written to `languages/templating.rs` along with
+the grammar each hook switches to. That grammar is markup everywhere except Latte, which has a
+markup of its own. `hooks.rs` runs them all through one function, the old PHP walk made
+generic. Three things are code rather than a pattern, so they are ported by hand: PHP's hook
+does nothing unless the code holds a `<?`, Liquid leaves `{% raw %}…{% endraw %}` alone, and
+Smarty and Soy leave `{literal}…{/literal}` alone.
+
+**The hooks are keyed on the name, not the grammar.** Prism's hooks check `env.language`, the
+word the block asked for. `jinja2` has a hook of its own, and its islands are `jinja2` tokens.
+`hbs`, `mustache` and `eta` name the handlebars and ejs grammars, but no hook is registered for
+them, so their whole block is tokenized in the template's grammar with no markup at all.
+Obsidian 1.15.1 renders all four that way. `hooks.rs` now dispatches on the lowercased name,
+and the Markdown walk names `md` beside `markdown`, as Prism's own hook does.
+
+**XQuery's walk is JSX's with three changes.** A `{` followed by another `{` (or preceded by a
+`plain-text` `{`) opens no expression, a `comment` is left alone, and text that is only
+whitespace goes back to bare text instead of a `plain-text` token.
+
+**Deep copies are shared.** XQuery is `extend('markup')` and Latte's markup is another copy, so
+written out naively each would carry a full copy of CSS and JavaScript, the way `xml` carries
+its own copy of markup (`xquery.rs` came out at 1095 lines). While these thirteen languages are
+claimed, `port.js` writes a reference instead of a copy whenever the copy matches an owned
+grammar entry for entry, down to the same RegExp objects. `xquery.rs` is 220 lines. The rule is
+kept to these languages, so every earlier file is still byte for byte what it was. The one
+exception is Pug, whose `:atpl` filter now refers to `twig::TWIG` instead of holding its own copy.
+
+**Checked.** There are sixteen new samples: one for each of the thirteen languages, and
+`jinja2`, `eta` and `hbs` to pin the name keying. The templating ones hold real template syntax
+inside HTML (filters, loops, comments, a `{% raw %}` and a `{literal}` block), and XQuery's holds
+element constructors with text, `{…}` and `{{`. Unit tests cover a placeholder the source
+already spells out and PHP with no `<?`. All 187 Prism samples match byte for byte. The same
+eighteen blocks rendered by Obsidian 1.15.1 (`results/2026-12-24-fence-names.json`, one per
+name plus PHP in HTML) match Scoria's HTML byte for byte too. The placeholder patterns compile
+in `every_pattern_compiles`. `js-templates` is still unported: it is not a placeholder swap but
+its own tokenizer over a template's interpolations, so it did not fall out of this work.
+
+**The flair names, probed.** `tools/obsidian-probe/fence-names.mjs` ran the same day on
+Obsidian 1.15.1, in a private headless sway with a data directory of its own and updates
+switched off. It renders the eighteen blocks above, and it also builds a word list from the
+highlighter's own table: every name and alias, minus the words the flair table already has and
+the words any earlier flair run tried. That left 94 words, among them all 84 the long tail had
+left unprobed. Each is fenced once as written and once in capitals, which tells a name that
+happens to equal the word apart from a word shown as written. All 188 fences came back as
+written, in their own case. None of the 94 has a name. That fits the earlier runs: the flair's
+names are CodeMirror 5's mode table, and `cm5-words.mjs` had already tried every name and alias
+in it. So `FLAIR_NAMES` gains no row, and the word-as-written fallback is already right for
+every name Scoria highlights. Two smaller things showed up in the run. `window.Prism` is not a
+global in 1.15.1. And the `eta`, `hbs` and `mustache` blocks carry no markup tokens at all,
+which is what pinned the name keying above.
 
 ### Focus on last note, the caret's menu and Random note, 2026-11-16
 
@@ -5155,7 +5219,7 @@ the user's real setting, and the gate is about their real vault.
 
 ### Syntax highlighting breadth, 2026-11-04
 
-[[UI parity backlog#Syntax highlighting covers 169 of the 171 names Obsidian highlights]],
+[[UI parity backlog#Syntax highlighting covers the 171 names Obsidian highlights, js-templates aside]],
 from eleven languages to 85, under 122 names with Prism's aliases.
 
 **The grammars are written out by a script, not by hand.** Prism builds most

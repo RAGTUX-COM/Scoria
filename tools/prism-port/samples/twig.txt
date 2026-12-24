@@ -1,0 +1,17 @@
+{# A Twig comment #}
+{% extends "base.html.twig" %}
+{% block body %}
+<h1 class="title">{{ page.title|upper }}</h1>
+<ul id="navigation">
+{% for item in navigation if item.visible %}
+  <li><a href="{{ item.href }}">{{ item.caption|e }}</a></li>
+{% else %}
+  <li>No items, {{ user.name ?: 'anonymous' }}</li>
+{% endfor %}
+</ul>
+{%- if user is defined and user.age >= 18 or loop.index is odd -%}
+  <p>{{ 'Hello %s'|format(user.name) }} {{ 1.5e3 + 0x1F }} {{ true }} {{ null }}</p>
+{% endif %}
+{% set total = items|length * 2 %}
+{{ items starts with 'a' }} {{ [1, 2]|join(', ') }}
+{% endblock %}

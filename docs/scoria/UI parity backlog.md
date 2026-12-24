@@ -2754,47 +2754,55 @@ installed themes.
 dropped at zero themes as Obsidian drops it, but the button does nothing and the row carries the
 "not in Scoria yet" tag. Same reasoning as "Manage".
 
-### Syntax highlighting covers 169 of the 171 names Obsidian highlights
+### Syntax highlighting covers the 171 names Obsidian highlights, js-templates aside
 
-*low, missing-feature, medium*
+*low, missing-feature, small*
 
 **Landed 2026-11-02** as the engine and a first tranche of eleven, **widened 2026-11-04** to
-85 languages, and **widened again 2026-12-24** to 171 languages under 230 names; what follows is
-the gap that remains. See [[Development#Syntax highlighting, 2026-11-02]],
-[[Development#Syntax highlighting breadth, 2026-11-04]] and
-[[Development#Syntax highlighting's long tail, 2026-12-24]].
+85 languages, **widened again 2026-12-24** to 171 languages under 230 names, and the same day
+to 184 under 247 with the `markup-templating` and XQuery hooks; what follows is the gap that
+remains. See [[Development#Syntax highlighting, 2026-11-02]],
+[[Development#Syntax highlighting breadth, 2026-11-04]],
+[[Development#Syntax highlighting's long tail, 2026-12-24]] and
+[[Development#The templating hooks and the flair names, 2026-12-24]].
 
-**Obsidian.** Of 201 language names the probe tried, 171 produced tokens — effectively Prism's
-whole component set, including every common language and a long tail of rare ones.
+**Obsidian.** Of 201 language names the 2026-11-02 probe tried, 171 produced tokens —
+effectively Prism's whole component set, including every common language and a long tail of
+rare ones. Its sample was one line with no template syntax in it, which put django, erb,
+handlebars, latte, liquid, smarty, tt2 and twig on the plain list; the 2026-12-24 probe
+(`tools/obsidian-probe/fence-names.mjs`) gave each of them, and ejs, etlua, ftl, jinja2, eta,
+hbs, mustache, soy, xquery and PHP in HTML, a sample that has some, and every one is
+highlighted.
 
-**Scoria.** 171 languages, 230 names with Prism's aliases (`js`, `ts`, `sh`, `shell`, `yml`,
-`md`, `html`, `cs`, `kt`, `hs`, `rb`, `dockerfile`, `tex`, `vb`, `purs`, `sln`, …): every common
-one a note holds and the long tail after them, abap to yang. 169 of the probe's 171 highlighted
-names resolve, and so do six it listed as plain only because its sample line held nothing for
-them (markup, xml, diff, docker, dockerfile, latex). A fence whose language is not among them
+**Scoria.** 184 languages, 247 names with Prism's aliases (`js`, `ts`, `sh`, `shell`, `yml`,
+`md`, `html`, `cs`, `kt`, `hs`, `rb`, `dockerfile`, `tex`, `vb`, `purs`, `sln`, `jinja2`, `hbs`,
+…): every common one a note holds and the long tail after them, abap to yang, and the
+templating languages. All 171 of the probe's highlighted names resolve, and so do the six it
+listed as plain only because its line held nothing for them (markup, xml, diff, docker,
+dockerfile, latex) and the eight templating ones. The eighteen templating blocks the 2026-12-24
+probe rendered are byte for byte what Scoria renders. A fence whose language is not among them
 renders plain, which is exactly what Obsidian does for a name Prism has no grammar for, so the
 gap shows as missing colour rather than as wrong colour.
 
-**Fix.** Two of the probe's names are left, and both need a Prism hook ported rather than a line
-in `PORT`: `soy`, which stands on `markup-templating` (a template's `{…}` islands swapped out,
-the rest tokenized as markup, the islands put back — the machinery PHP's hook has, keyed to
-Soy's delimiters), and `xquery`, whose `after-tokenize` hook folds the text between an XML tag's
-open and close into `plain-text` — JSX's walk, already in `hooks.rs`, with three differences:
-a `{{` opens no expression, a comment is kept, and a run of only whitespace goes back to bare
-text. The other templating languages that stand on `markup-templating` (django, erb,
-handlebars, latte, smarty, tt2, twig, velocity, …) are in the probe's plain list only because
-its one line held no template syntax; they want the same hook. The one hook that changes
-colour in a ported language is still `js-templates`, which highlights the body of a tagged
-template (`` html`…` ``, `` css`…` ``, `` sql`…` ``) in the language its tag names — Scoria
-paints that body uncoloured. Adding an Obsidian sample to the first corpus needs
-`tools/obsidian-probe/code-highlight.mjs` re-run against the Obsidian of the day.
+**Fix.** The one hook that changes colour in a ported language and is not ported is
+`js-templates`, which highlights the body of a tagged template (`` html`…` ``, `` css`…` ``,
+`` sql`…` ``) in the language its tag names — Scoria paints that body uncoloured. It is not a
+placeholder swap but a tokenizer of its own over the template's interpolations, so it did not
+fall out of the `markup-templating` port. Fourteen names of the 2026-11-02 plain list have a
+Prism grammar Scoria has not ported and were never given a sample that would show whether
+Obsidian colours them: asciidoc, aspnet, bbcode, haml, http, javadoc, javastacktrace, jsdoc,
+phpdoc, rest, robotframework, t4-cs, velocity and xeora; a probe with real samples comes first.
+Adding an Obsidian sample to the first corpus needs `tools/obsidian-probe/code-highlight.mjs`
+re-run against the Obsidian of the day.
 
-**The flair does not follow.** The Live Preview flair is a name table of its own
-([[Specification#The 2026-10-25 pass: a real mouse, and the clipboard read back]]), and 84 of
-the 105 names this tranche added were never in a flair probe (`abap`, `ada`, `jq`, `llvm`,
-`mongodb`, `purescript`, `vala`, `visual-basic`, …): their flair shows the word verbatim until
-a run of Obsidian names them. The 21 that were probed (`apl`, `haxe`, `pug`, `sparql`, `vb`, …)
-already show what Obsidian showed.
+**The flair matches.** The Live Preview flair is a name table of its own
+([[Specification#The 2026-10-25 pass: a real mouse, and the clipboard read back]]). The 84 names
+the long tail added with no flair probe behind them, and the templating names after them, were
+probed on 2026-12-24 (`tools/obsidian-probe/fence-names.mjs`): 94 words, each fenced as written
+and in capitals. Every one shows as written, in the case it was written in (`abap` is `abap`,
+`ABAP` is `ABAP`). That is what Scoria does for a word the table lacks, so the table gained no
+rows. The 21 the earlier probes covered (`apl`, `haxe`, `pug`, `sparql`, `vb`, …) already show
+what Obsidian showed.
 
 ## The Bookmarks pane, against the probe of 2026-11-07
 

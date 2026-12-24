@@ -8,9 +8,12 @@ created: 2026-11-15
 
 Until 2026-12-24 Scoria told assistive technology one thing: that it has a window, and the
 window's title. Now the ribbon and the dock panes' header buttons are in the tree, with roles,
-names and a click a screen reader can make. Everything else is still silent: no note, no file
-row, no tab, no modal. This is a parity gap, and still a large one; but the platform is in place
-and the first surface went through it end to end, so the rest is work of a known shape. This
+names and a click a screen reader can make; every text field is a text field, with its name, its
+text, its caret and the focus while it has the keyboard; and the panes' trees (Files, Bookmarks,
+Outline, Tags, All properties, the search results) are trees, the keyboard's row told as the
+focus where the pane holds the keyboard. The note, the tabs, the modals and the suggestion lists
+are still silent. This is a parity gap, and still a large one; but the platform is in place and
+three kinds of surface went through it end to end, so the rest is work of a known shape. This
 note records where the support comes from, what it gives and withholds, what Obsidian exposes,
 what Scoria exposes so far, how to check it, and the order of what is next.
 
@@ -79,6 +82,25 @@ none (no id, or an id and no role) gpui logs once and the screen reader is left 
 `Window::debug_a11y_tree_json` returns the last tree, with the source location of each node in
 a debug build.
 
+**The active descendant has to be under the focus.** `.aria_active_descendant()` on a row
+replaces the reported focus with that row only while the focused element is one of the row's
+ancestors in the tree (it has to have a node too). That fits a tree whose pane holds the
+keyboard. It does not fit a list driven from a text field: the palette's rows, and the search
+results' keyboard row, are beside the field that has the focus, not under it, and the claim is
+dropped without a word. AccessKit itself has the other form, an `active_descendant` property on
+the focused node, and its adapters follow it; but it takes the row's node id, and gpui keeps a
+real element's node id to itself (`GlobalElementId::accesskit_node_id` is crate-private). Only
+a synthetic child's id can be known, from `A11ySubtreeBuilder::synthetic_node_id`. In a debug
+build two rows claiming it in one frame, or two elements tracking the focused handle, panic.
+
+**Three things the builders do not say.** AccessKit counts `position_in_set` from zero and its
+adapters add one, so `.aria_position_in_set(…)` takes the zero-based index. Its adapters read a
+set's size from the row's container (`size_of_set_from_container`), not from the row, whatever
+`.aria_size_of_set(…)` on the row says. And its text interface (AT-SPI `Text`, UI Automation's
+text pattern) exists only for a text input with `TextRun` children, which gpui makes for `Text`
+elements and not for a `div` with a value: a hand-drawn field has to add them, and its selection,
+on the raw node.
+
 **What it does not have.** No builder for disabled, read-only, required, invalid, busy or a
 live region; no labelled-by, described-by or controls relation; no tooltip. All of these exist
 on `accesskit::Node`, and `.a11y_synthetic_children(|b| b.parent_node()…)` reaches the raw node,
@@ -102,15 +124,38 @@ D-Bus session and an accessibility bus of its own, read with libatspi, the libra
 | the same with `.aria_toggled(…)` | `toggle button` |
 | `on_click` | the Action interface with one action, `click` |
 | the element's bounds | Component extents, window-relative: the first ribbon button reads 7, 48, 28 × 24, where Obsidian's is at 7.5, 48 |
+| `Role::TextInput`, `Role::SearchInput` + label + value | `entry` with that name; `editable single-line selectable-text`; the placeholder as the `placeholder-text` attribute while the field is empty |
+| the same with `TextRun` children and a text selection on the raw node | the Text interface: the text, the caret offset and the selection, in characters; `SetCaretOffset` and `SetSelection` arrive as `Action::SetTextSelection` |
+| the focused element, when it has a node | `focused` on it (and `focusable` from its focus handle) |
+| `Role::Group` | `panel` |
+| `Role::Tree`, `Role::TreeItem` + label | `tree`, `tree item` with that name |
+| `.aria_selected(true)` | `selectable selected` |
+| `.aria_description(…)` | the description |
+| `.aria_position_in_set(n)` (zero-based) | the `posinset` attribute, n + 1 |
+| `.aria_active_descendant()` under the focused element | `focused` on the row instead of on the pane |
+| `.aria_level(…)`, `.aria_expanded(…)`, `.aria_size_of_set(…)` on a row | **nothing.** `accesskit_atspi_common` 0.19.1 has no mapping for a level or for expanded and collapsed, and reads `setsize` from the container only |
 
 `click` on "Open command palette", made through AT-SPI, opened the palette (the control socket's
 `state.modal.kind` read `palette`). Turning `IsEnabled` off took Scoria off the bus and turning
 it on brought it back with the same tree, without a restart.
 
-Not seen yet, because nothing in Scoria says them: `pressed` on the toggle button (it needs a
-recording running, which opens the microphone), `selected`, `expanded`, a focused node, values,
-text. With the palette open the tree's focus stayed on the window: the palette's input has no
-node.
+So on Linux a screen reader is told a row's name, its position, whether it is the selected one
+and that the keyboard is on it, and is not told how deep it is, whether a folder is open, or
+how many rows its set has. The three are in the tree gpui builds (the control socket's
+`a11y_tree` shows them). The Windows adapter maps the level and the expanded state
+(`UIA_LevelPropertyId`, the ExpandCollapse pattern) and reads the size from the container as
+this one does; the AT-SPI adapter of this AccessKit drops all three. Nothing in Scoria can add
+them: AT-SPI's states and object attributes are the adapter's to write. It lifts with the gpui
+pin.
+
+**The window has to have the keyboard.** AccessKit tells a client that nothing is focused in a
+window the compositor has not given the keyboard focus, and a headless sway's seat has no
+keyboard, so every `focused` was missing until `session.sh` held a virtual one.
+
+Not seen yet, because nothing in Scoria says them or nothing could be made to: `pressed` on the
+toggle button (it needs a recording running, which opens the microphone), a text field's
+`SetValue` (the AT-SPI adapter has no EditableText, so nothing on Linux can ask for it, and the
+field does not answer it).
 
 ## What Obsidian exposes
 
@@ -126,6 +171,16 @@ less than "Chromium gives it for free" suggests:
 - The names are good, and they are the tooltips: one string per control, in `aria-label`.
 - 1.16.2 made the two sidebar toggles real buttons in the tab order, named "Toggle left sidebar"
   and "Toggle right sidebar". Nothing else in the ribbon changed.
+- A text field is the one thing with a real role: `textbox`, or `searchbox` for the panes'
+  filters and the Search pane's field. None has a label; Chromium names each by its placeholder
+  ("Select a command...", "Find or create a note...", "Search...").
+- No tree is a tree (`tools/obsidian-probe/accessibility-trees.mjs`). A row of Files, Bookmarks,
+  Outline or the search results is an unnamed `group` around its text, a tag's row is bare text,
+  and open, marked and the keyboard's row are CSS classes (`is-collapsed`, `is-active`,
+  `has-focus`) the tree knows nothing of. The keyboard never moves the document's focus onto a
+  row: with a search result ringed, the focus is on `<body>`.
+- A suggestion list is text: no list box, no option, no `aria-activedescendant`; the highlighted
+  row is the `is-selected` class.
 
 ## What Scoria exposes
 
@@ -140,13 +195,27 @@ The rule: **Obsidian's names, the role the thing is, and Obsidian's keyboard.**
   Scoria. The tree describes; it does not add focus stops.
 
 `crates/scoria/src/a11y.rs` is where a surface says these things: the `Accessible` trait gives
-any element with an id `.a11y_button(name)`, `.a11y_toggle_button(name, pressed)` and
-`.a11y_toolbar(orientation)`. Add the next role there, once, when a surface needs it.
+any element with an id `.a11y_button(name)`, `.a11y_toggle_button(name, pressed)`,
+`.a11y_toolbar(orientation)`, `.a11y_text_field(field, on_select)`, `.a11y_pane()`,
+`.a11y_tree()`, `.a11y_tree_item(level, expanded, marked)` and
+`.a11y_tree_row(name, set, keyboard)`; `set_positions` counts a flat list of rows into sets by
+their depths. Add the next role there, once, when a surface needs it.
 
 | Surface | Tree | Beyond Obsidian |
 | --- | --- | --- |
 | The ribbon (`render_ribbon`, names from `ribbon::ITEMS`) | a vertical `tool bar` holding one `button` per button on the ribbon, named by its label, with `click` | the tool bar (Obsidian's container is ignored); the button role; "Start/stop recording" is a `toggle button`, pressed while a recording runs, where Obsidian shows `is-active` only as a class |
 | The dock panes' header buttons (`tree::nav_button`, which Bookmarks, the linked views and the panes `workspace.rs` draws all share) | a `button` named by its label, with `click` | the button role |
+| Every text field (`text_input.rs`: the palette's, the switcher's, the Search pane's, the panes' filters, the prompts', Settings' and the rest) | a text input, a search box where Obsidian's is `type="search"`, named by its placeholder and holding its text; the focus while it has the keyboard; the text, the caret and the selection through the platform's text interface, and a client can move both | nothing in role or name. The text runs and the selection are what Chromium gives an `<input>` for free |
+| Files (`explorer.rs`) | the pane a `group` (it holds the keyboard, header and all), in it a `tree` of `tree item`s: name, level, `expanded` on a folder, `selected` on the open file, the extension tag as the description, position and set size among the rows of its folder; the ringed row is the focus while the pane has the keyboard; `click` | all of it but the names: Obsidian's rows are unnamed groups and its keyboard row is a class |
+| Bookmarks (`bookmarks.rs`) | the same shape: `group`, `tree`, `tree item`s; a group has `expanded`, the active bookmark `selected` | the same |
+| Tags, All properties, Outline (`tree::row`, three lines each in `workspace.rs`), the linked Outline | a `tree` that holds the keyboard itself, `tree item`s; a tag's and a property's count is the description; the heading the caret is under is `selected`; the ringed row is the focus | the same |
+| The search results (`search.rs`) | a `tree`: a file's row at level 1 with `expanded` and its match count as the description, each match at level 2 named by its line | the same. **The keyboard's row is not told**: the field keeps the keyboard there, and a row beside the focus cannot be its active descendant (above) |
+
+Two departures in the trees, both forced. A row's name is its text alone, so a tag's count is
+the row's description here where Obsidian has it as a second piece of text. And the open file,
+the active heading and the active bookmark are `selected`, which is the nearest thing a tree has
+to Obsidian's `is-active` mark; a pane without the mark (Tags, the search results) says nothing
+of selection.
 
 Not in the tree yet although they sit beside these: the sidebar toggles (no name on 1.15.1; the
 1.16.2 names are recorded for when the pin moves), the vault profile's switcher, Help and
@@ -158,62 +227,117 @@ toggle from a button yet.
 `ribbon.rs` has two tests against the probe's JSON: the eleven labels are the eleven names in
 Obsidian's tree, and Obsidian's buttons are named generics out of the tab order, so a re-run of
 the probe on a later Obsidian that changes either fails a test rather than a reader's memory.
+`a11y.rs` has two more against the second probe: the placeholders the palette's, the switcher's
+and the panes' fields are made with are the names in Obsidian's tree (which is how the switcher's
+was found to end in an ellipsis character where Obsidian's ends in three full stops), and
+Obsidian's trees and suggestion lists have no tree, list box or `aria-` attribute to follow.
 
 ## How to check
 
 `tools/atspi-probe/` is the Scoria-side harness, the counterpart of `tools/obsidian-probe/`.
 
 ```
-tools/atspi-probe/session.sh start      # a headless sway, a session bus and a runtime directory of its own
+tools/atspi-probe/session.sh start      # a headless sway with a virtual keyboard, a session bus and a runtime directory of its own
 tools/atspi-probe/session.sh on         # org.a11y.Status.IsEnabled = true, in that session only
 tools/atspi-probe/session.sh run nix-shell --run "$CARGO_TARGET_DIR/debug/scoria <vault> --new-window --control <socket>"
-tools/atspi-probe/session.sh dump       # the tree, as an outline; --json FILE, --click NAME
+tools/atspi-probe/session.sh dump       # the tree, as an outline; --json FILE, --click NAME,
+                                        # --focused, --select NAME START END
 tools/atspi-probe/session.sh stop
 ```
+
+The outline shows each object's states, its attributes (`posinset`, `placeholder-text`) and,
+where it has the Text interface, its text, caret and selection. `--focused` prints the one
+object that says it has the focus, under the path to it; `--select` moves a field's selection
+or caret the way a screen reader's review commands do.
+
+**The tree without a bus client.** The control socket's `a11y_tree` (`scoria_a11y_tree` over
+MCP) returns the tree gpui last built for a window: nested, each node with its role, label,
+value and states, `focus` the one node the platform is told has the focus, `outline` the same
+as indented text, and `raw` gpui's own dump with the view and source line of each node in a
+debug build. It is what gpui hands AccessKit, before any adapter, so it shows the level, the
+expanded state and the set size AT-SPI never receives, and it is the quick check of a
+surface's shape. It needs accessibility on all the same (gpui builds nothing otherwise) and
+answers `active: false` with a null tree until it is. What reaches the platform is still
+`dump`'s to say: the two differ, as the table above shows.
 
 The session never touches the desktop: its own `XDG_RUNTIME_DIR` (so its own accessibility bus
 socket), `DISPLAY` unset, `GSETTINGS_BACKEND=memory` (the bus launcher mirrors the flag into
 GSettings), and the registry daemon started inside it rather than through systemd. The
-desktop's `IsEnabled` read `false` before and after. `results/` holds the two dumps of
-2026-12-24: before, an application and a frame; after, the frame with a tool bar of eleven
-buttons and the four header buttons of the pane that was showing.
+desktop's `IsEnabled` read `false` before and after. `results/` holds the dumps of 2026-12-24. For the ribbon: before, an application and a frame;
+after, the frame with a tool bar of eleven buttons and the four header buttons of the pane that
+was showing. For the focus: the palette open with text typed, before (the frame and its
+buttons, the focus nowhere) and after (an `entry` named "Select a command...", focused, with
+its text and caret). For the trees: before, with the keyboard on a Files row (nothing but the
+buttons), and three after: Files with a folder open and the keyboard on a row beside the
+Outline; Bookmarks with the keyboard on a group beside Tags; the search results beside Tags.
 
 What this proves is the tree. "A passing headless tree assertion cannot prove what a screen
-reader announces": Orca in a real session is still to be listened to, and so are VoiceOver on
-the Mac and NVDA or Narrator on `w11`. Neither of those two platforms has been run with a
-client at all; AccessKit's adapters are compiled in, and that is all that is known.
+reader announces", so Orca was run in the same session, once, with its speech off and its debug
+log on (Orca 50.3; `session.sh run nix-shell -p orca --run 'orca --disable speech --debug-file
+<log>'`; speech stays off because a synthesizer in a private session may still find the
+machine's sound card). The log's `SPEECH OUTPUT` and `BRAILLE LINE` lines are what it would
+have said and shown; `results/2026-12-24-orca.log` keeps them:
+
+- Files given the keyboard, then Up, Up: the focus moves from the frame to `tree item 'Beta'`
+  (the ringed row), then `'Alpha'`, then `'Basalt'`, and each is spoken by its name: "Beta.",
+  "Alpha.", "Basalt.".
+- The palette opening: "Select a command..." "entry.", and the braille line
+  `Select a command...  $l`, then `Select a command... bo $l` once text is typed.
+- Escape: "Alpha - v - Scoria" "frame", since the editor that takes the keyboard back has no
+  node.
+
+So the focus is followed and the names are read. What Orca does not say is as plain: no "tree
+item", no level, no "collapsed", no "2 of 4". The level, the expanded state and the set size
+are the ones the AT-SPI adapter drops (the table above); whether Orca would say the rest with
+them is not known. The keys were pressed over the control socket, not through the seat, so Orca's own key echo and its
+review commands were not exercised. This is a log, not a listening: nobody has heard it.
+VoiceOver on the Mac and NVDA or Narrator on `w11` have not been run at all; AccessKit's
+adapters are compiled in, and that is all that is known of either.
 
 ## What is next, in order
 
-1. **The tab headers, the Files pane's header and the sidebar toggles** (`workspace.rs`, left
-   alone on 2026-12-24 because other branches were in that file). Obsidian's tab headers are
-   `group`s named by the title, with a named Close; a tab list of tabs with `selected` is the
-   honest shape. The Files header's five names are already recorded.
-2. **The focused thing has a node.** Today the focus is nearly always on an element without
-   one, so a screen reader sits on the window whatever the keyboard does. `text_input.rs`
-   first (a text field with its value and placeholder), since the palette, the switcher, search
-   and every prompt use it.
-3. **The trees**: Files, Bookmarks, Outline, Tags, Search results (`tree.rs` and the panes): a
-   tree with levels, `expanded` and `selected`, the focused row as the active descendant, and
-   position-in-set for the virtualized ones.
-4. **The command palette, quick switcher and suggestion popups**: a list box, the selected row
-   as the active descendant of the input.
-5. **Modals and notices**: a dialog with a name; a notice needs a live region, which means the
+Done on 2026-12-24, second pass: a node for the focused text field (`text_input.rs`), and the
+trees.
+
+1. **A list driven from a text field**: the command palette, the quick switcher, the
+   suggestion popups, and the search results' keyboard row. The roles are known (a list box of
+   options; the results are a tree already). What is open is the focus: the row is beside the
+   field, so gpui's active descendant does not apply, and AccessKit's own needs a node id gpui
+   does not give for a real element. Two ways through, neither built: make the rows synthetic
+   children of the list (their ids are then known, and the field's raw node can name the
+   highlighted one), which means giving them bounds and a click by hand; or an accessor for an
+   element's node id in gpui, which is a change upstream. Decide by trying the first on the
+   palette, whose rows are uniform.
+2. **The tab headers, the Files pane's header and the sidebar toggles** (`workspace.rs`, left
+   alone twice on 2026-12-24 because other branches were in that file). Obsidian's tab headers
+   are `group`s named by the title, with a named Close; a tab list of tabs with `selected` is
+   the honest shape. The Files header's five names are already recorded. "Clear search" in a
+   pane's filter (`tree::filter_field`) is a named icon button like them and has no node yet.
+3. **Modals and notices**: a dialog with a name; a notice needs a live region, which means the
    raw node through `a11y_synthetic_children`.
-6. **The Settings window**: form controls against `settings.rs`'s rows; toggles are the first
+4. **The Settings window**: form controls against `settings.rs`'s rows; toggles are the first
    real use of `pressed`.
-7. **The reading view**: headings with levels, lists, links, tables, from `scoria-markdown`'s
+5. **The reading view**: headings with levels, lists, links, tables, from `scoria-markdown`'s
    tree, never a second parser. Text has to be given ids to exist at all.
-8. **The editor**, the hardest: a text role with the text, the caret and the selection as
-   synthetic text runs, live while typing. `editor.rs` and `scoria-text` own this. Plan it only
-   after 2 has shown what a text field costs.
-9. Canvas, graph, Bases and PDF last, each needing a design of its own.
+6. **The editor**, the hardest: a multi-line text input with the text, the caret and the
+   selection as synthetic text runs, live while typing. `editor.rs` and `scoria-text` own this.
+   The text field showed what it costs: one run per line fragment of at most 255 characters
+   (AccessKit indexes a run's characters with a byte), each with its characters' byte lengths
+   and its word starts, the selection as a run and a character index, and `SetTextSelection`
+   mapped back. For a note that is every visible line each frame, so it has to be built only
+   while `Window::is_a11y_active`.
+7. Canvas, graph, Bases and PDF last, each needing a design of its own.
+
+Smaller things the trees left: the inline rename fields of Files and Bookmarks
+(`inline_field.rs`) are not `TextInput`s and have no node; a row's `click` is its only action,
+so a client cannot expand a folder except by clicking it (`Expand` and `Collapse` through
+`on_a11y_action` are the way); and the set size of a nested row reaches no adapter until
+AccessKit reads it from the row.
 
 For each: probe Obsidian's tree for the surface first (the window outline in the 2026-12-24
 results already covers the shell), write what was read into [[Specification]], take the names,
-and dump the AT-SPI tree before and after. Two things would make the loop faster and are not
-built: a control-socket method returning `Window::debug_a11y_tree_json`, so a test can read the
-tree without a bus, and a pass with Orca.
+read the shape with `a11y_tree`, and dump the AT-SPI tree before and after.
+A pass with Orca's log, as above, is cheap enough to make for each.
 
-See also [[GPUI Kit]] for why the kit's components stay out, [[Development#Accessibility, the ribbon first, 2026-12-24]] for the day's log, and [[Plugin SDK]]
+See also [[GPUI Kit]] for why the kit's components stay out, [[Development#Accessibility, the ribbon first, 2026-12-24]] and [[Development#Accessibility, the focus and the trees, 2026-12-24]] for the day's two logs, and [[Plugin SDK]]
 for the other large piece of work after phase 4.

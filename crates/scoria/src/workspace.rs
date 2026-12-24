@@ -20437,6 +20437,7 @@ impl Workspace {
         let mut list = self
             .dock_tree(cx)
             .id("tags")
+            .a11y_tree()
             .flex()
             .flex_col()
             .flex_1()
@@ -20445,6 +20446,7 @@ impl Workspace {
             .px(px(12.))
             .pt(px(12.))
             .pb(px(32.));
+        let sets = crate::a11y::set_positions(rows.iter().map(|r| r.depth));
         for (ix, row) in rows.into_iter().enumerate() {
             let path = row.path.clone();
             let fold = row.has_children.then(|| {
@@ -20465,12 +20467,17 @@ impl Workspace {
                     row.depth,
                     fold,
                     None,
-                    Self::tree_label(label),
+                    Self::tree_label(label.clone()),
                     Some(row.count.to_string().into()),
                     false,
                     ring_key.as_deref() == Some(row.key.as_str()),
                     theme,
                     cx,
+                )
+                .a11y_tree_row(
+                    label,
+                    sets[ix],
+                    ring_key.as_deref() == Some(row.key.as_str()),
                 )
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.show_search(&format!("tag:#{path}"), Some(window), cx);
@@ -20542,6 +20549,7 @@ impl Workspace {
         let mut list = self
             .dock_tree(cx)
             .id("properties")
+            .a11y_tree()
             .flex()
             .flex_col()
             .flex_1()
@@ -20550,6 +20558,7 @@ impl Workspace {
             .px(px(12.))
             .pt(px(4.))
             .pb(px(32.));
+        let count = rows.len();
         for (ix, row) in rows.into_iter().enumerate() {
             let name = row.name.clone();
             let menu_name = row.name.clone();
@@ -20566,6 +20575,11 @@ impl Workspace {
                     ring_key.as_deref() == Some(row.name.as_str()),
                     theme,
                     cx,
+                )
+                .a11y_tree_row(
+                    name.clone(),
+                    (ix + 1, count),
+                    ring_key.as_deref() == Some(name.as_str()),
                 )
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.show_search(&format!("[\"{name}\"]"), Some(window), cx);
@@ -20826,6 +20840,7 @@ impl Workspace {
             let mut list = self
                 .dock_tree(cx)
                 .id("outline")
+                .a11y_tree()
                 .flex()
                 .flex_col()
                 .flex_1()
@@ -20834,6 +20849,7 @@ impl Workspace {
                 .px(px(12.))
                 .pt(px(4.))
                 .pb(px(32.));
+            let mut sets = crate::a11y::set_positions(rows.iter().map(|r| r.depth)).into_iter();
             for row in rows {
                 let offset = row.offset;
                 let (row_ix, parent, folded) = (row.ix, row.has_children, row.collapsed);
@@ -20894,6 +20910,11 @@ impl Workspace {
                         ring_ix == Some(row.ix),
                         theme,
                         cx,
+                    )
+                    .a11y_tree_row(
+                        row.text.clone(),
+                        sets.next().unwrap_or((1, 1)),
+                        ring_ix == Some(row.ix),
                     )
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.reveal_heading(offset, window, cx)

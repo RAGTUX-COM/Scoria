@@ -14590,10 +14590,76 @@ Escape leaves the focus on `<body>`.
   `generic` named by `aria-label`, an unnamed `image`, no state, out of the tab order. So are the
   window buttons (Minimize, Maximize, Close window), a tab's Close and the strip's New tab.
 
+### Text fields, trees and suggestion lists
+
+`tools/obsidian-probe/accessibility-trees.mjs`, 2026-12-24, the same way: 1.15.1 (the title says
+so in `s00`; the data directory's `obsidian.json` was written with `"updateDisabled": true`
+before the first launch), a private headless sway, CDP on 9347. Vault: `Alpha` with three
+headings and nested tags, `Beta`, `Rocks/Basalt`, `Rocks/Igneous/Scoria`, an empty folder, and
+a `bookmarks.json` with a file, a group of two and a search. Results in
+`results/2026-12-24-accessibility-trees.json`.
+
+**Text fields.** An `<input>` is the one thing here Chromium gives a real role, and none of them
+has an `aria-label`, a `<label>` or a `title`: the name is computed from the placeholder
+(`nameFrom: placeholder`), and a field without one has no name.
+
+| Field | Role | Name | Markup |
+| --- | --- | --- | --- |
+| The command palette | `textbox` | Select a command... | `input.prompt-input[type=text]` |
+| The quick switcher | `textbox` | Find or create a note... | the same |
+| The Search pane's field | `searchbox` | Search... | `input[type=search][enterkeyhint=search]` |
+| A pane's filter (Outline, Tags, Bookmarks, behind "Show search filter") | `searchbox` | Search... | the same |
+| "Edit bookmark" → Title | `textbox` | the note's name, its placeholder | `input[type=text]`; the visible "Title" beside it is a `div.setting-item-name` tied to nothing |
+| "Edit bookmark" → Path | `textbox`, `disabled` | none | `input[disabled]`, value the path |
+
+Every one is `focusable`, `editable: plaintext`, `settable`, single-line, with the typed text as
+its `value` and a `StaticText` child holding it; the focused one says `focused`. The three dots
+of every placeholder are three full stops, not an ellipsis character. The switcher's
+instructions under its list ("ctrl ↵ to open in new tab" …) are plain text tied to nothing.
+The view header's title and the inline title are `contenteditable` `div`s: `generic`, focusable,
+their text as `value`, no name. The editor is a `textbox` with `aria-multiline` and no name.
+"Clear search", which appears in a field holding text, is a `generic` named by `aria-label`
+like every other icon button.
+
+**Trees.** None is a tree. No pane has a `tree` or `treeitem` node, no row carries `role`,
+`aria-expanded`, `aria-selected`, `aria-level` or any other `aria-` attribute, and every row's
+`tabIndex` is −1.
+
+| Pane | A row in the tree | What says it is open, marked, the keyboard's |
+| --- | --- | --- |
+| Files (`.nav-files-container`) | `group` with no name, holding the name as `StaticText`; a folder's chevron is an unnamed `image` | `is-collapsed` on the folder's `.tree-item`; `is-active` on the open file's row; `has-focus` on the keyboard's row: classes only |
+| Bookmarks | the same `group` | `is-collapsed` on a group |
+| Outline | the same `group` | `is-collapsed`; `is-active` on the heading the caret is under |
+| Tags | nothing of its own: the name and the count are two `StaticText`s under `generic`s | `is-collapsed` |
+| Search results | a file's row is a `group` holding its name and its match count; each match is `StaticText` split at the highlight | `is-collapsed` on the result; `has-focus` on the keyboard's row |
+
+The `group` is what Chromium makes of a `draggable` `div`: Files, Bookmarks, Outline and the
+search results' file rows drag, a tag does not. Nesting is the DOM's
+(`.tree-item > .tree-item-children`), which the tree flattens: the rows of a pane are siblings,
+and a collapsed folder's children are simply absent. A row's name is its text and nothing more;
+a tag's count and a result's match count are separate text beside it.
+
+The keyboard never moves the document's focus onto a row. With a row ringed in the Search pane
+(Down from the field), `document.activeElement` is `<body>` and the row has the `has-focus`
+class. A screen reader is told nothing about where the keyboard is in any of these panes.
+
+The Search pane's sort is the one honest control: a `<select>`, so a `combobox` with its seven
+`option`s, one `selected`. It has no name.
+
+**Suggestion lists.** The palette's and the switcher's `.prompt` and the editor's
+`.suggestion-container` hold one `div.suggestion-item` per row: `generic`s with the row's text
+(a command's hotkey as separate text), no `listbox`, no `option`. The highlighted row has the
+`is-selected` class and nothing else: no `aria-selected`, and the input has no
+`aria-activedescendant`, no `aria-controls`, no `role="combobox"`. Down changes only the class.
+The focus stays in the input (in the editor, for the `[[` popup).
+
 ### What Scoria does with it
 
 Scoria takes the names and not the roles, see [[Accessibility#What Scoria exposes]]: a named
-`generic` cannot be said in gpui's tree at all, and it is not what the element is.
+`generic` cannot be said in gpui's tree at all, and it is not what the element is. A text field
+is the one place the two agree: Scoria's is a text input or a search box named by its
+placeholder, as Chromium's is. A pane's rows are a tree of tree items, which Obsidian's are not,
+named by the row's text, which is all Obsidian's have.
 
 ## Scoria plugins (experimental)
 

@@ -17,6 +17,7 @@
 //! every change comes out as a [`BookmarkEvent`] and comes back through
 //! [`BookmarksPane::set_items`].
 
+use crate::a11y::Accessible;
 use crate::explorer::FileDrag;
 use crate::file_menu::{self, BookmarkKind, Pick, Target};
 use crate::inline_field;
@@ -906,6 +907,7 @@ impl BookmarksPane {
         &self,
         ix: usize,
         row: Row,
+        set: (usize, usize),
         keyboard: bool,
         theme: &Theme,
         cx: &mut Context<Self>,
@@ -936,8 +938,8 @@ impl BookmarksPane {
         });
         let icon_name = (!is_group).then(|| kind_icon(&row.item));
         let menu_row_open = self.menu.is_some() && self.menu_key.as_ref() == Some(&row.key);
-        let ring =
-            !renaming && (menu_row_open || keyboard && self.focused.as_ref() == Some(&row.key));
+        let keyboard_row = !renaming && keyboard && self.focused.as_ref() == Some(&row.key);
+        let ring = !renaming && menu_row_open || keyboard_row;
         let row = std::rc::Rc::new(row);
         let (click_row, middle_row, menu_row, move_row, drop_row) = (
             row.clone(),
@@ -958,7 +960,10 @@ impl BookmarksPane {
             ring,
             theme,
             cx,
-        );
+        )
+        // The row an open menu belongs to is ringed too, but only the
+        // keyboard's row is where the keyboard is.
+        .a11y_tree_row(title.clone(), set, keyboard_row);
         if dragged {
             // `is-selected is-being-dragged`: the accent fill, white text.
             el = el.bg(t.interactive_accent).text_color(gpui::white());
@@ -1192,8 +1197,10 @@ impl Render for BookmarksPane {
         let keyboard = self.focus_handle.is_focused(window);
         let rows = self.rows(cx);
         let empty = rows.is_empty();
+        let sets = crate::a11y::set_positions(rows.iter().map(|r| r.depth));
         let list = div()
             .id("bookmarks-list")
+            .a11y_tree()
             .flex()
             .flex_col()
             .flex_1()
@@ -1219,7 +1226,7 @@ impl Render for BookmarksPane {
             .children(
                 rows.into_iter()
                     .enumerate()
-                    .map(|(ix, row)| self.render_row(ix, row, keyboard, &theme, cx)),
+                    .map(|(ix, row)| self.render_row(ix, row, sets[ix], keyboard, &theme, cx)),
             )
             .on_mouse_down(
                 MouseButton::Right,
@@ -1275,6 +1282,10 @@ impl Render for BookmarksPane {
             cx,
         );
         div()
+            // The pane holds the keyboard, so it has the node the focus is
+            // on, and the keyboard's row is told through it.
+            .id("bookmarks-pane")
+            .a11y_pane()
             .size_full()
             .flex()
             .flex_col()

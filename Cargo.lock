@@ -5645,6 +5645,7 @@ dependencies = [
  "indexmap",
  "notify",
  "objc2 0.6.5",
+ "parking_lot",
  "raw-window-handle",
  "rayon",
  "regex",

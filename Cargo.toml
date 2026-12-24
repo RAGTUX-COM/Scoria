@@ -91,6 +91,7 @@ regex = "1"
 # for the rest. Only `scoria-highlight` needs it.
 fancy-regex = "0.16"
 notify = "9"
+parking_lot = "0.12"
 # Pure Rust PDF rasterizer for the PDF view and `![[x.pdf]]` embeds. The default
 # features embed the 14 standard fonts and the CMaps, so a PDF without its own
 # fonts renders the same on every machine without touching system fonts.

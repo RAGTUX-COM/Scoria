@@ -1485,6 +1485,80 @@ nothing.
 then 1.15.1): read `document.title` every run. The view's `undoStack` holds `TFile`s, whose
 `vault` and `parent` are circular, so a dump of it needs a replacer that stops at depth.
 
+### The index's locks, 2026-12-24
+
+The window stopped answering, for good, during a burst of files changed outside the app with
+a note open, on a machine under load. It was found while a hang on the plugin events branch
+(#143) was hunted, and it is not the plugins': it was caught with no plugin enabled, the
+functions involved are as they are on `main`, and 0.8.2 has it. `eu-stack` on a stuck build of
+that branch showed three threads that were not idle:
+
+- a background worker in `VaultState::absorb` (from `apply`, from `files_changed`), inside
+  `RwLock::write` of the texts: it holds the cache for writing, taken on the line before;
+- a background worker in `mention_sections` (from `compute_mentions`, the open note's unlinked
+  mentions, started again after each batch of changes), inside `RwLock::read` of the cache: it
+  holds the texts for reading, taken on the line before;
+- the main thread in `VaultState::texts`, from `search::describe`, from `Workspace::describe`,
+  from the control socket's `state`.
+
+The two workers each hold what the other wants. The main thread is stuck too because the
+standard library's `RwLock` keeps a new reader behind a writer that is waiting, so its read of
+the texts queues behind `absorb`, and every later read of the index from the window does the
+same. The two acquisitions are a line apart in both functions, which is why it takes a machine
+where a thread is taken off the CPU between two lines. The same rule opens a wider door, which
+the test goes through: the window holds the cache while it draws, `absorb` queues behind it, the
+mentions take the texts and then wait behind `absorb` for the cache, the window lets go, and
+`absorb` has the cache and waits for the texts forever. Putting every reader in one order was
+not the fix: the vault, the cache and the texts are read two and three at a time in a dozen
+orders (the graph's build, the switcher, `rename`, `rename_preview`, the search, the bases'
+rows, the Note composer), and the next reader written would be the next hang.
+
+The fix is in the locks, two rules that make every order safe (`IndexLock` and
+`VaultState::index_mut` in `workspace.rs`). The three are `parking_lot` locks read with
+`read_recursive`, which never waits behind a writer that is itself still waiting. And the one
+writer that takes two of them, the cache and the texts together, never holds one while it
+waits for the other: it tries the second, and if that is busy gives the first back and waits
+for the busy one instead. So a reader is only ever stopped by a writer that has everything it
+needs, and a writer waits holding nothing. The file list's writers (`apply`, `create_note`,
+`duplicate`, `rename`, `trash`, `add_attachment`) take it alone and let it go before the cache
+and texts are taken. The standard library's poisoning was already ignored on every one of
+these (`unwrap_or_else(|e| e.into_inner())`), so `parking_lot` having none changes nothing.
+The guards stay in the app crate: no `no gpui` crate sees `parking_lot`, and the dependency
+was in `Cargo.lock` already, through gpui.
+
+What a writer pays is waiting for as long as reads overlap with no gap. The window's reads are
+a few lines each. The long ones are background tasks: a search holds the cache and the texts
+for the whole of `run_search`, the mentions hold both for the whole of `mention_sections`, the
+graph's build holds all three. On the 20k-note vault `scoria-bench generate` writes, a release
+build on the 128-core machine with no load of its own, `run_search` took 74 ms for `the` (18,063
+results) and 9 ms for a word that is nowhere, and `mention_sections` for one note took 2.0 s:
+it runs the open note's names over every text. Most of these are started by a change being
+taken in (`after_changes` reruns the search and `refresh_panes` the mentions), so they cannot
+start while `absorb` waits. The ones that can are started by the user, or by a client of the
+control socket: opening a note (`show_file`), the backlinks' context toggle and a typed query.
+None of them is cancelled when a newer one replaces it, only its result is dropped, so opening
+a note more often than every 2 s keeps the mentions' reads overlapping, and a change waits
+until that stops and the last scan ends: unbounded in principle, in practice the length of a
+run of clicks plus one scan, longer under load. Nothing in the app does that by itself. If it
+ever matters, the cheap fix is for a superseded scan to stop (its generation checked inside the
+loop over the texts); the thorough one is for long readers to take a snapshot (an
+`Arc` of the texts' map, swapped by the writer) and hold no lock while they scan.
+
+`a_change_taken_in_between_two_readers_stops_neither` holds it: a reader holds one lock, a
+change arrives and waits, readers in the mentions', the graph's and the switcher's orders start
+behind it, the first reader lets go, and all of them and the change must come back; once for
+each of the three locks held first. With the test alone on `main` it stops at the first ("a
+reader never came back (cache held)", after its 20 s); with the fix it passes in under a second.
+
+Driven on debug builds of both, in a private headless sway: a scratch vault of 502 notes with
+`Loop.md` open, `state` asked over the control socket every 50 ms, and bursts of 3,000 notes
+written into a new folder (each naming `Loop`), the folder removed once the window answered
+again, under `stress-ng --cpu 500` on all 128 cores. `main` stopped in its fourth burst: `state`
+went unanswered for 90 s, the load average at 512, and the window never came back. The fixed
+build went through twenty bursts. Its slowest `state` took 7.6 s, and the load average reached
+873 because another session's load was on the machine too. No stacks were taken of the stuck
+`main` run. Its symptom matches the description above, and the test shows the cause.
+
 ### The font size kept, and the backlinks block's sort and filter, 2026-11-16
 
 Two rows of the manual's differences page: the font size the two font-size commands set lasted

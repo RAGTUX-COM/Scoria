@@ -803,6 +803,79 @@ fn events_that_repeat_are_one_and_a_flood_arrives_in_batches() {
     assert!(started.elapsed() < Duration::from_secs(5));
 }
 
+/// What a handler is told last about a file is what happened to it last. An
+/// event is left out only when it repeats the one waiting before it in the
+/// same history of the same file -- the file, its record, its links -- so a
+/// note made, deleted and made again while its events wait is not left as
+/// `create`, `delete`, which is a note that is gone.
+#[test]
+fn the_last_event_waiting_about_a_file_is_what_last_happened_to_it() {
+    let create = |p: &str| Event::Create(p.to_string());
+    let delete = |p: &str| Event::Delete(p.to_string());
+    let changed = |p: &str| Event::Changed(p.to_string());
+    let deleted = |p: &str| Event::Deleted(p.to_string());
+    let moved = |from: &str, to: &str| {
+        Event::Rename(Renamed {
+            path: to.to_string(),
+            old_path: from.to_string(),
+        })
+    };
+    let (dir, mut runtime) = loaded(&listening(r#""readVault":true"#));
+    let told = |runtime: &mut Runtime| delivered(runtime, vault_only(&dir)).1.notices;
+    runtime.queue_events([create("X.md"), changed("X.md")]);
+    runtime.queue_events([delete("X.md"), deleted("X.md")]);
+    runtime.queue_events([create("X.md"), changed("X.md")]);
+    // Repeats of the last one are still one.
+    runtime.queue_events([create("X.md"), changed("X.md"), changed("X.md")]);
+    assert_eq!(
+        told(&mut runtime),
+        ["events: create X.md, changed X.md, delete X.md, deleted X.md, create X.md, changed X.md"]
+    );
+    // One history does not hide another: the record is indexed again
+    // between two writes, and both writes are one `modify`.
+    runtime.queue_events([modify("X.md"), changed("X.md"), modify("X.md")]);
+    assert_eq!(told(&mut runtime), ["events: modify X.md, changed X.md"]);
+    // A file moved there and back and there again is three moves, and what
+    // is said of a name after a move is not a repeat of what was said of
+    // it before.
+    runtime.queue_events([
+        create("B.md"),
+        moved("B.md", "C.md"),
+        create("B.md"),
+        moved("C.md", "B2.md"),
+        moved("B2.md", "C.md"),
+        moved("C.md", "B2.md"),
+    ]);
+    assert_eq!(
+        told(&mut runtime),
+        [
+            "events: create B.md, rename B.md -> C.md, create B.md, rename C.md -> B2.md, \
+          rename B2.md -> C.md, rename C.md -> B2.md"
+        ]
+    );
+    // An event delivered is no longer waiting, so the next one is told.
+    runtime.queue_events([create("X.md")]);
+    assert_eq!(told(&mut runtime), ["events: create X.md"]);
+    // The flood is still bounded: a file flapping for ever is two events a
+    // turn and stops at the limit like anything else.
+    for _ in 0..40_000 {
+        runtime.queue_events([create("F.md"), delete("F.md")]);
+    }
+    let mut calls = 0;
+    let mut errors = Vec::new();
+    while !runtime.pending_events().is_empty() {
+        let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+        assert!(events <= 1024);
+        errors.extend(outcome.errors);
+        calls += 1;
+    }
+    assert_eq!(calls, 64);
+    assert_eq!(
+        errors,
+        ["7232 events were dropped: 65536 were already waiting"]
+    );
+}
+
 #[test]
 fn more_events_than_may_wait_are_dropped_and_said_so() {
     let (dir, mut runtime) = loaded(&listening(r#""readVault":true"#));

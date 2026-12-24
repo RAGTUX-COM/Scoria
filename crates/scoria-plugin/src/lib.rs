@@ -5,7 +5,7 @@ use scoria_text::FileText;
 use scoria_vault::{Vault, VaultFile};
 use serde::Deserialize;
 use std::{
-    collections::{BTreeMap, HashMap, HashSet, VecDeque},
+    collections::{BTreeMap, HashMap, VecDeque},
     fs::File,
     io::Read,
     path::{Path, PathBuf},
@@ -283,6 +283,19 @@ impl Event {
             Event::Resolved => None,
         }
     }
+    /// Which of a file's histories the event belongs to, with the file: an
+    /// event is a repeat only of the last one waiting in the same history.
+    /// A `rename` is in none, being about two files.
+    fn strand(&self) -> Option<(String, Strand)> {
+        let (path, strand) = match self {
+            Event::Create(p) | Event::Modify(p) | Event::Delete(p) => (p, Strand::File),
+            Event::Changed(p) | Event::Deleted(p) => (p, Strand::Record),
+            Event::Resolve(p) => (p, Strand::Links),
+            Event::Resolved => return Some((String::new(), Strand::Whole)),
+            Event::Rename(_) => return None,
+        };
+        Some((path.clone(), strand))
+    }
     /// The path of an event a write to a file causes: the ones a handler's
     /// own write would bring back to it.
     fn written(&self) -> Option<&str> {
@@ -292,6 +305,19 @@ impl Event {
         }
     }
 }
+
+/// The histories a file has in the events: the file itself in the vault
+/// (`create`, `modify`, `delete`), its record in the metadata cache
+/// (`changed`, `deleted`) and its links (`resolve`); and the vault's one
+/// `resolved`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Strand {
+    File,
+    Record,
+    Links,
+    Whole,
+}
+const STRANDS: [Strand; 3] = [Strand::File, Strand::Record, Strand::Links];
 
 type Handler = TypedFunc<(Vec<Event>,), (Result<(), String>,)>;
 
@@ -308,10 +334,14 @@ pub struct Delivery {
 /// The events waiting for one plugin's handler.
 #[derive(Default)]
 struct Inbox {
-    queue: VecDeque<Event>,
-    /// What is in `queue`, so an event that happens again while it waits is
-    /// not queued again.
-    queued: HashSet<Event>,
+    /// Each with the number it was queued under.
+    queue: VecDeque<(u64, Event)>,
+    /// The last event waiting in each history of each file, and its number:
+    /// an event that only repeats it is not queued again, and one that
+    /// differs is, so the last event waiting about a file is always the
+    /// last thing that happened to it.
+    latest: HashMap<(String, Strand), (u64, Event)>,
+    queued: u64,
     /// The text a handler last left in each file, hashed, and when: the
     /// `modify` that write causes is not handed back to the plugin.
     own: HashMap<String, ([u8; 32], Instant)>,
@@ -1146,10 +1176,14 @@ impl Loaded {
         let mut still_own: HashMap<String, bool> = HashMap::new();
         let mut echoed = false;
         while batch.len() < MAX_BATCH {
-            let Some(event) = self.inbox.queue.pop_front() else {
+            let Some((number, event)) = self.inbox.queue.pop_front() else {
                 break;
             };
-            self.inbox.queued.remove(&event);
+            if let Some(strand) = event.strand() {
+                if (self.inbox.latest.get(&strand)).is_some_and(|(last, _)| *last == number) {
+                    self.inbox.latest.remove(&strand);
+                }
+            }
             if !self.permissions.read_vault && event.path() != context.active.as_deref() {
                 continue;
             }
@@ -1359,9 +1393,12 @@ impl Runtime {
     }
 
     /// Queues what happened for every plugin subscribed to it. Cheap, and
-    /// calls no guest: an event already waiting for a plugin is not queued
-    /// for it again, so a file saved ten times between deliveries is one
-    /// `modify`. `resolved`, which names no file, is for `readVault` only.
+    /// calls no guest. An event that repeats the last one waiting about its
+    /// file is not queued again, so a file saved ten times between
+    /// deliveries is one `modify`; one that differs from it is, so a file
+    /// made, deleted and made again is `create`, `delete`, `create`, and
+    /// the last event a handler is given about a file is what last happened
+    /// to it. `resolved`, which names no file, is for `readVault` only.
     pub fn queue_events(&mut self, events: impl IntoIterator<Item = Event>) {
         let events: Vec<Event> = events.into_iter().collect();
         for p in self.plugins.values_mut() {
@@ -1379,16 +1416,39 @@ impl Runtime {
                 };
                 if !(p.listens_for(event) || own())
                     || (event.path().is_none() && !p.permissions.read_vault)
-                    || p.inbox.queued.contains(event)
                 {
                     continue;
+                }
+                let strand = event.strand();
+                match (&strand, event) {
+                    (Some(strand), _) => {
+                        let last = p.inbox.latest.get(strand);
+                        if last.is_some_and(|(_, last)| last == event) {
+                            continue;
+                        }
+                    }
+                    // A file that moved is never a repeat, and nothing said
+                    // of either name after the move repeats what was said
+                    // of it before.
+                    (None, Event::Rename(moved)) => {
+                        for path in [&moved.path, &moved.old_path] {
+                            for strand in STRANDS {
+                                p.inbox.latest.remove(&(path.clone(), strand));
+                            }
+                        }
+                    }
+                    (None, _) => {}
                 }
                 if p.inbox.queue.len() >= MAX_PENDING {
                     p.inbox.dropped += 1;
                     continue;
                 }
-                p.inbox.queued.insert(event.clone());
-                p.inbox.queue.push_back(event.clone());
+                p.inbox.queued += 1;
+                let number = p.inbox.queued;
+                if let Some(strand) = strand {
+                    p.inbox.latest.insert(strand, (number, event.clone()));
+                }
+                p.inbox.queue.push_back((number, event.clone()));
             }
         }
     }

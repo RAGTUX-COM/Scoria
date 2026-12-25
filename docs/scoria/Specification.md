@@ -15524,7 +15524,8 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
     lowercase ASCII letters, digits and `-` (a section also `_` and `.`) within 64 bytes, or
     empty; one that is not adds no rows and is reported. A plugin that traps or runs out of
     time adds no rows, is reported and started again, and the menu opens with the others'
-    rows; three menus in a row and it is asked about none until it is loaded again.
+    rows. Three menus in a row that end in any of these, a wrong answer included, and it is
+    asked about none until it is loaded again.
   - *Drawing.* A row is drawn like the menu's own: its title, its icon if the app bundles a
     Lucide icon of that name (`lucide-` in front is taken off; none otherwise), greyed and
     inert when `disabled`, a check at its right when `checked`. A row whose section is one of
@@ -15554,7 +15555,12 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   within its ticks it is started at its next call instead, and that call says why when it
   still cannot. The ticks are of the wall clock, so a machine too busy to run a plugin can
   make a healthy one miss them. A component is at most 8 MiB,
-  a note handed to one at most 2 MiB, a plugin's memory at most 32 MiB.
+  a note handed to one at most 2 MiB, a plugin's linear memory at most 32 MiB. One answer of a
+  plugin's, or the arguments of one call it makes to the host, copies at most 32 MiB out of it,
+  counted as wasmtime copies: a string a list names twice counts twice. Past that the call is a
+  trap ("the plugin stopped: it handed over more than 32 MiB at once"), with what a trap brings
+  wherever it happens; in `commands` or `code-blocks` the plugin is not loaded. The message of an
+  error a plugin answers with is cut to 4,096 bytes, the most a notice may have.
 - **Compiled code.** Kept outside the vault, in Scoria's configuration folder (the one
   `scoria.json` is in): `plugin-cache/<name>.cwasm`, the name the SHA-256 of the component's
   bytes and of what wasmtime's compiled code depends on, the file the SHA-256 of the code followed

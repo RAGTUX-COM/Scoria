@@ -675,11 +675,51 @@ over the control socket and a real input method in a private headless sway:
 - **The autosave says nothing.** Its `… saved` notice would have stood over the text for as long as one
   types; Obsidian shows none. Ctrl+S and the other asked-for saves still say it.
 
-**Open: a way out for kept edits.** Only undoing the other program's change lets them be saved. A copy
-beside the file, a merge or a question is a product decision and is not built, and what Obsidian does
-was not probed. **Not covered:** quitting drops refused edits and no one sees the notice; a base
-embedded in a note whose file is deleted; a kept canvas or base renamed in Scoria, whose view does not
-follow the rename as the editor does.
+**A way out for kept edits, 2026-12-25.** A proposal: built, driven, and not yet agreed on. What it
+does is in the paragraph "Scoria, with edits not yet saved" of
+[[Specification#Observed Bases write behavior, Obsidian 1.14.5 (installer build 1.13.7)]]; this is how.
+
+- **The merge** is `scoria_text::merge`. No crate in the lock file compares lines, and File recovery's
+  "Show changes" had its own LCS, so that walk moved here (`line_steps`) and both use it. A run of
+  changed lines that can slide (a blank line among blank lines) counts as touching every place it
+  could be. The buffer keeps the text of the bytes last read or written (`disk_text`), where it had
+  only a fingerprint, since that is what both sides are a change to. Line endings and the byte order
+  mark are the outside file's. More than 4000 changed lines a side are one change, not compared.
+- **Undo.** The step a merge or "Use the version on disk" makes is marked `outside`; undoing one makes
+  the buffer *withheld* (`is_withheld`) and redo ends that. A withheld text is neither saved nor merged
+  again: the first would write over the other program without a word, the second would put back at the
+  next save what the person just took out. Leaving outside changes out of the history was the other
+  way; then Ctrl+Z could not take a bad merge back.
+- **One rule for every view** (`workspace/kept.rs`): `held` asks each view what it has unsaved, `fate`
+  says what the file on disk allows (save, merge, refused and why) and `settle` does it, reading and
+  comparing the file again right before each write, also after a merge. Nothing keeps a list, so a
+  notice comes and goes with the state it describes. Notes are settled before the cards on them.
+- **The notices** are the ones there were, with more than one button and no timer
+  (`Notices::keep_only`). `notice_clear` leaves them up. `state.kept` lists the edits, and the socket's
+  `notice_action` presses a button.
+- **Dropping** goes through `rescue`: settle, else copy (`Vault::write_copy`, made only if nothing has
+  the name, not following a link, and not in a vault folder that is gone), else the text is held without
+  a view (`Loose`). `on_quit` answers whether the app may go. "Reload app without saving" still drops
+  what a save would have written, as Obsidian does, and copies only what it could not have.
+- **An embedded base** whose view was no longer drawn went with its edit. The registry hands such a
+  view to the workspace now (`on_orphan`). Reproduced first: its file deleted, the edit stayed on screen
+  with a notice, and quitting lost it.
+- **Renaming** a canvas or a base in Scoria moves the view's path too (`kept_renamed`). It did not, so
+  the renamed file was loaded in place of the edits.
+- **Deleting** in Scoria lets go of the edits only once the file is in the trash; it did before, so a
+  failed delete lost them.
+
+Driven in the debug build over the control socket, in a private headless sway on scratch vaults, the
+bytes on disk compared each time: a note, a canvas, a base, a card's note, an embedded base and a
+popover, each through the cases that apply of merge, undo and redo, both buttons, F6, deletion outside,
+another file opened, tab, group and popout closed, rename, deletion in Scoria, reload, another vault and
+quitting, and a folder that cannot be written to.
+
+**Not covered:** a quit by signal or a crash; the desktop's own close button, which asks the same
+`on_quit` as "Close window" but was not pressed; the relaunch from Settings; a folder with kept edits
+deleted in Scoria; a merge waiting for a composition, a table cell or a property field (the link popup
+was driven); a click on a notice's button. The copy written at quit is named in a notice nobody sees, and
+only the moment between the last comparison and the write is open, as before.
 
 ### A folder copy that says what it left out, 2026-12-25
 
@@ -1471,8 +1511,8 @@ still open, showed the text without it. With *Read-only* on, a double click open
   again: after the refusal and Escape the card was open again holding `TYPED `, and Ctrl+Z back
   to what it read let it close with nothing written. The canvas going away with a refused edit
   (its tab shows another file or closes, the vault closes; every such route calls `flush_save`
-  first, so it takes a refusal there too) still loses it, as a tab's refused buffer does, and
-  its notice says "the card's edit is lost".
+  first, so it takes a refusal there too) still lost it, as a tab's refused buffer did; since
+  2026-12-25 both go to a copy ([[#Unsaved canvas and base edits, 2026-12-24]]).
 - *The probe ran on 1.16.2.* The first pass's data directory was fresh without `updateDisabled`,
   which `run-block.sh` wrote on macOS only, and moved itself to 1.16.2 before the run began.
   Both launches were run again on 1.15.1, its window title read at the start and the end
@@ -1623,8 +1663,8 @@ seconds after the edit (2.4 s under the touches); the canvas and the base rewrit
 unsaved edit kept the edit on screen and the other program's bytes on disk, with two notices in
 twelve seconds, "unsaved edits kept" and then the refused save's; and a clean base rewritten outside
 still reloaded. An edit kept that way has no way into the file but undoing the other program's
-change, as in a canvas or a note: opening something else drops it, after the refusal's notice (less
-of it since [[#Unsaved canvas and base edits, 2026-12-24]]).
+change, as in a canvas or a note: opening something else dropped it, after the refusal's notice (until
+[[#Unsaved canvas and base edits, 2026-12-24]]).
 
 Two traps for the next probe. Chromium's colour popup hears nothing from CDP, and nothing from
 sway's own `cursor` commands on a seat with no pointer: Xwayland and `xdotool` reach it, from the
@@ -8910,8 +8950,9 @@ Nothing that crosses the socket may panic.
 | `write_file` | `path`, `text` | `{"bytes"}` |
 | `list_files` | `folder?` | path, kind and size per file |
 | `list_commands` | – | id, name, hotkeys and whether it is runnable |
-| `notice_clear` | – | `{"ok"}` |
-| `quit` | – | `{"ok"}`, written before the app exits |
+| `notice_clear` | – | `{"ok"}`; a notice about edits that cannot be saved stays |
+| `notice_action` | `action`: copy, disk, undo; `path?` | `{"ok","copy"}`: presses that button of the newest notice that has it, or of the one about `path`; `copy` is the copy's path or null (added 2026-12-25) |
+| `quit` | – | `{"ok"}`, written before the app exits; an error, and no quit, when unsaved edits could be written nowhere, until asked again |
 
 A run that opens a vault binds a second socket of its own, named after the
 vault, so that the next `scoria` on it can hand its arguments over rather

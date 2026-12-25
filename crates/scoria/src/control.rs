@@ -850,10 +850,20 @@ fn handle(
                 Ok(json!({"ok": true}))
             })
             .map(Some),
+        "notice_action" => {
+            let action = request.str_param("action")?.to_string();
+            let path = request.opt_str("path").map(str::to_string);
+            ctl.workspace(|ws, _, cx| ws.notice_action(&action, path.as_deref(), cx))
+                .map(Some)
+        }
         "quit" => {
-            ctl.workspace(|ws, _, cx| {
-                ws.on_quit(cx);
-                Ok(())
+            ctl.workspace(|ws, _, cx| match ws.on_quit(cx) {
+                true => Ok(()),
+                false => Err(
+                    "not quitting: unsaved edits could be written nowhere (see `kept` in \
+                     `state`); quit again to lose them"
+                        .to_string(),
+                ),
             })?;
             let _ = reply.send(Response::ok(request.id, json!({"ok": true})).line());
             cleanup();

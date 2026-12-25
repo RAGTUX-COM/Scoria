@@ -425,6 +425,19 @@ struct CardEditor {
     _subscriptions: Vec<Subscription>,
 }
 
+impl CardEditor {
+    /// The note's path, the editor's text and the write that puts it in the
+    /// file, when there is one to make.
+    fn note_write(&self, cx: &App) -> Option<(String, String, NoteWrite)> {
+        let note = self.note.as_ref()?;
+        let editor = self.editor.read(cx);
+        let text = editor.text().to_string();
+        let mut write = note.edit.write(&text)?;
+        write.withheld = editor.is_withheld();
+        Some((note.path.clone(), text, write))
+    }
+}
+
 /// The note a file card's editor is over: where it is in the vault, and
 /// what of it the editor holds.
 struct NoteSession {
@@ -1031,23 +1044,142 @@ impl CanvasView {
     /// changed. With the write comes the text it was made from, which
     /// [`CanvasView::note_saved`] takes back once the bytes are on disk.
     pub fn note_write(&self, cx: &App) -> Option<(String, String, NoteWrite)> {
-        let card = self.card_editor.as_ref()?;
-        let note = card.note.as_ref()?;
-        let text = card.editor.read(cx).text().to_string();
-        let write = note.edit.write(&text)?;
-        Some((note.path.clone(), text, write))
+        self.card_editor.as_ref()?.note_write(cx)
     }
 
-    /// [`CanvasView::note_write`]'s bytes are in the file.
-    pub fn note_saved(&mut self, path: &str, text: &str, contents: &str) {
-        if let Some(note) = self
-            .card_editor
-            .as_mut()
-            .and_then(|c| c.note.as_mut())
-            .filter(|n| same_note(&n.path, path))
-        {
-            note.edit.saved(text, contents);
+    /// Every note a card holds an unwritten edit of, with its write: the
+    /// one open, and those whose closing write is not answered or refused.
+    pub fn held_notes(&self, cx: &App) -> Vec<(String, String, NoteWrite)> {
+        let cards = self.card_editor.iter().chain(&self.closing_notes);
+        cards
+            .chain(&self.refused_note)
+            .filter_map(|card| card.note_write(cx))
+            .collect()
+    }
+
+    /// Whether [`CanvasView::merge_note`] can be done.
+    pub fn can_merge_note(&self, path: &str, on_disk: &str, cx: &App) -> bool {
+        let cards = self.card_editor.iter().chain(&self.closing_notes);
+        let mut cards = cards.chain(&self.refused_note);
+        cards
+            .find_map(|c| Some((c, c.note.as_ref().filter(|n| same_note(&n.path, path))?)))
+            .is_some_and(|(card, note)| {
+                let editor = card.editor.read(cx);
+                !editor.is_withheld() && note.edit.merge(on_disk, editor.text()).is_some()
+            })
+    }
+
+    /// Takes what another program wrote to the note at `path` in beside the
+    /// edit a card holds of it: [`NoteEdit::merge`]. False when that cannot
+    /// be done, with nothing changed.
+    pub fn merge_note(&mut self, path: &str, on_disk: &str, cx: &mut Context<Self>) -> bool {
+        let cards = self.card_editor.iter_mut().chain(&mut self.closing_notes);
+        for card in cards.chain(&mut self.refused_note) {
+            let Some(note) = card.note.as_mut().filter(|n| same_note(&n.path, path)) else {
+                continue;
+            };
+            let editor = card.editor.read(cx);
+            if editor.is_withheld() {
+                return false;
+            }
+            let Some(merged) = note.edit.merge(on_disk, editor.text()) else {
+                return false;
+            };
+            note.edit = merged.edit;
+            card.editor
+                .update(cx, |e, cx| e.take_outside(merged.edits, cx));
+            cx.notify();
+            return true;
         }
+        false
+    }
+
+    /// Whether the note open in a card is being typed into in a way a merge
+    /// has to wait for ([`Editor::is_mid_input`]).
+    pub fn note_mid_input(&self, cx: &App) -> bool {
+        self.card_editor
+            .as_ref()
+            .is_some_and(|c| c.editor.read(cx).is_mid_input())
+    }
+
+    /// Gives up the edits cards hold of the note at `path`: an open card
+    /// takes the note as the file has it, and closes when there is none.
+    pub fn give_up_note(&mut self, path: &str, cx: &mut Context<Self>) {
+        let of_path = |c: &CardEditor| c.note.as_ref().is_some_and(|n| same_note(&n.path, path));
+        self.closing_notes.retain(|c| !of_path(c));
+        if self.refused_note.as_ref().is_some_and(of_path) {
+            self.refused_note = None;
+            self.editing = None;
+        }
+        if let Some(card) = self.card_editor.as_ref().filter(|c| of_path(c)) {
+            let fresh = self.scene.node(&card.id).and_then(|n| self.note_parts(n));
+            match (fresh, self.card_editor.as_mut()) {
+                (Some((session, title)), Some(card)) => {
+                    let text = session.edit.text().to_string();
+                    card.editor.update(cx, |e, cx| {
+                        e.set_fixed_title(Some(title));
+                        e.reload(text, cx);
+                    });
+                    card.note = Some(session);
+                }
+                // Let go of here, not by the next frame's `close_editor`,
+                // which would send what it holds off to be written.
+                _ => {
+                    self.card_editor = None;
+                    self.editing = None;
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    /// The canvas's own edits are given up: what the view shows is not to be
+    /// saved. Its owner loads or releases it next.
+    pub fn discard_edits(&mut self) {
+        self.scene.mark_saved();
+    }
+
+    /// Files were renamed in Scoria: the canvas, and a note open in a card,
+    /// follow theirs with what they hold.
+    pub fn renamed(
+        &mut self,
+        renamed: &std::collections::HashMap<&str, &str>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(new) = self.path.as_deref().and_then(|p| renamed.get(p)) {
+            self.path = Some(new.to_string());
+            self.cards.set_canvas_path(self.path.clone());
+        }
+        let cards = self.card_editor.iter_mut().chain(&mut self.closing_notes);
+        for card in cards.chain(&mut self.refused_note) {
+            if let Some(note) = card.note.as_mut() {
+                if let Some(new) = renamed.get(note.path.as_str()) {
+                    note.path = new.to_string();
+                    card.editor.update(cx, |e, _| e.set_name(new.to_string()));
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    /// `contents`, the write a card's editor made of the note at `path`, is
+    /// in the file.
+    pub fn note_saved(&mut self, path: &str, contents: &str, cx: &mut Context<Self>) {
+        let cards = self.card_editor.iter_mut().chain(&mut self.closing_notes);
+        for card in cards.chain(&mut self.refused_note) {
+            let held = card.note_write(cx);
+            let Some((_, text, _)) =
+                held.filter(|(p, _, write)| same_note(p, path) && write.contents == contents)
+            else {
+                continue;
+            };
+            if let Some(note) = card.note.as_mut() {
+                note.edit.saved(&text, contents);
+            }
+            // Undo from here on is a change to the file as it is now.
+            card.editor.update(cx, |e, _| e.end_withholding());
+        }
+        cx.notify();
     }
 
     /// The workspace's answer to a [`CanvasEvent::SaveNote`] that carried
@@ -1148,7 +1280,7 @@ impl CanvasView {
         if let Some(note) = &card.note {
             self.scene
                 .end_card_session(CardSession::Note, &card.id, &text);
-            let write = note.edit.write(&text);
+            let write = card.note_write(cx).map(|(_, _, write)| write);
             if card.editor.read(cx).focus_handle_ref().is_focused(window) {
                 window.focus(&self.focus_handle, cx);
             }

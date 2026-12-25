@@ -1079,6 +1079,8 @@ pub struct Editor {
     /// editor's keys go to the field instead of the document, and the
     /// document changes once on commit rather than per keystroke.
     property_field: Option<Field>,
+    /// See [`Editor::set_scratch`].
+    scratch: bool,
     /// The pill a Backspace in the open list field selected, by item index.
     /// Obsidian's Backspace takes two presses — the first moves focus from
     /// the trailing input to the last pill, the second removes it — so the
@@ -1297,6 +1299,7 @@ impl Editor {
             property_types: PropertyTypes::default(),
             properties_in_document: PropertiesInDocument::default(),
             property_field: None,
+            scratch: false,
             selected_pill: None,
             properties_folded: false,
             callout_folds: HashSet::new(),
@@ -1363,6 +1366,7 @@ impl Editor {
             self.blur_title(cx);
         }
         self.name = name;
+        self.scratch = false;
         self.buf.load(&raw);
         // A note opens in normal mode.
         if let Some(vim) = self.vim.as_mut() {
@@ -1463,6 +1467,105 @@ impl Editor {
         cx.notify();
     }
 
+    /// Takes in what another program wrote to the note beside the unsaved
+    /// edits, as one undo step ([`scoria_text::TextBuffer::merge_file`]).
+    /// The caret, an open composition and the lines on screen stay with
+    /// their text. False, with nothing changed, when the two are in each
+    /// other's way.
+    pub fn merge_file(&mut self, raw: &str, cx: &mut Context<Self>) -> bool {
+        let Some(edits) = self.buf.merge_plan(raw) else {
+            return false;
+        };
+        let top = self.top_after(&edits);
+        self.buf.merge_file(raw);
+        self.took_outside(top, cx);
+        true
+    }
+
+    /// Replaces the unsaved edits with the file, as one step undo can take
+    /// back ([`scoria_text::TextBuffer::take_file`]).
+    pub fn take_file(&mut self, raw: &str, cx: &mut Context<Self>) {
+        self.buf.take_file(raw);
+        self.took_outside(self.scroll_line, cx);
+    }
+
+    /// Makes `edits`, another program's change that the canvas merged for a
+    /// card, as one undo step.
+    pub fn take_outside(&mut self, edits: Vec<(Range<usize>, String)>, cx: &mut Context<Self>) {
+        let top = self.top_after(&edits);
+        self.buf.take_outside(edits);
+        self.took_outside(top, cx);
+    }
+
+    /// The line at the top of the view once `edits` are made.
+    fn top_after(&self, edits: &[(Range<usize>, String)]) -> usize {
+        let line = self.scroll_line.min(self.line_count() - 1);
+        let start = self.buf.line_starts()[line];
+        let to = scoria_text::merge::moved_offset(self.buf.text(), edits, start);
+        let after = scoria_text::merge::apply(self.buf.text(), edits);
+        after[..to].matches('\n').count()
+    }
+
+    fn took_outside(&mut self, top: usize, cx: &mut Context<Self>) {
+        // Each names a place in the text as it was.
+        self.suggest = None;
+        self.table_field = None;
+        self.property_field = None;
+        self.property_menu = None;
+        self.scroll_line = top.min(self.line_count() - 1);
+        self.request_parse(cx);
+        self.refresh_matches(cx);
+        cx.notify();
+    }
+
+    /// Whether something is open that holds places in the text or text of
+    /// its own: a composition, a table cell, a property field or its menu,
+    /// the autocompletion popup. A merge would move the text from under it,
+    /// and waits until it is done.
+    pub fn is_mid_input(&self) -> bool {
+        self.buf.marked.is_some()
+            || self.table_field.is_some()
+            || self.property_field.is_some()
+            || self.property_menu.is_some()
+            || self.suggest.is_some()
+    }
+
+    /// See [`scoria_text::TextBuffer::is_withheld`].
+    pub fn is_withheld(&self) -> bool {
+        self.buf.is_withheld()
+    }
+
+    /// The text is in the file, whatever undo took out of it before.
+    pub fn end_withholding(&mut self) {
+        self.buf.end_withholding();
+    }
+
+    /// Marks the text just handed over as made up: it is no vault file's,
+    /// and is never saved.
+    pub fn set_scratch(&mut self) {
+        self.scratch = true;
+    }
+
+    pub fn is_scratch(&self) -> bool {
+        self.scratch
+    }
+
+    /// See [`scoria_text::TextBuffer::can_merge`].
+    pub fn can_merge(&self, raw: &str) -> bool {
+        self.buf.can_merge(raw)
+    }
+
+    /// See [`scoria_text::TextBuffer::settle_file`].
+    pub fn settle_file(&mut self, raw: &str) {
+        self.buf.settle_file(raw);
+    }
+
+    /// The edits are given up: the text is not to be saved. The owner loads
+    /// something else next.
+    pub fn discard_edits(&mut self) {
+        self.buf.mark_saved();
+    }
+
     /// The bytes to write back: the buffer with the file's original line
     /// endings and byte order mark.
     pub fn file_contents(&self) -> String {
@@ -1484,12 +1587,6 @@ impl Editor {
     /// line endings the buffer normalizes away.
     pub fn matches_file(&self, raw: &str) -> bool {
         self.buf.matches_file(raw)
-    }
-
-    /// Records that `contents` is what the file now holds.
-    pub fn mark_saved(&mut self, contents: &str) {
-        self.buf.mark_saved();
-        self.buf.mark_on_disk(contents);
     }
 
     /// Whether `raw` is the bytes this note was loaded from or last saved

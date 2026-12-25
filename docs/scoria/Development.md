@@ -1314,8 +1314,8 @@ right when the swatches opened under it, being centred on their width; it now st
 **Held by** the probe's bytes in `scoria-canvas`'s tests: a pick on a group, a hex card, a short hex
 card with an edge, and an uncoloured card with an unknown key, each checked against the whole file,
 one step each, and Escape giving the file back; the six image shapes, whole file and undo; `#rgb`.
-In the app crate: `take_pick`, and every floating-row icon being bundled. The re-scheduled save has
-no test: it was driven only.
+In the app crate: `take_pick`, and every floating-row icon being bundled. The save after an echo
+is below.
 
 **Driven**, a debug build on the probe's fixture vault in the same private sway over the control
 socket: a drag in the square showed on the card and swatch as it moved and kept following past the
@@ -1328,6 +1328,31 @@ picker in Settings was dragged and its hue bar clicked, each writing `appearance
 
 **Not checked:** a popout's canvas, the dark theme, a press released outside the window, a picker
 near the view's bottom edge, a JPEG with an orientation tag, macOS and Windows.
+
+**The dropped save, the rest of it.** The first fix asked only whether the canvas was dirty. The one
+autosave timer (`save_task`) also waits for a note edited in a canvas card and for a base, and
+`show_file` dropped it for both. Each reproduced in the debug build in a private headless sway over
+the control socket, on a scratch vault, the files read from disk:
+- *A card's note.* A card nudged, the note in another card opened, `TYPED ` typed as the canvas's
+  save landed: the canvas was clean at the echo, and six seconds later the note was still the old
+  bytes. The same when another program rewrote the canvas under the open card.
+- *A base.* "Add view" run again as the first one's save landed: the third view was never written.
+- *A base changed on disk under an unsaved edit* took the new bytes and dropped the edit without a
+  word. The arm took a base to be read-only, which it has not been since the toolbar was built.
+- *A save put off for ever.* The first fix started the two seconds again at each event, and before
+  it the save was dropped: a nudge on a canvas touched every 0.6 s was not written in 8 s.
+
+Now a file shown again hands its waiting save back with the timer it had (`release_buffer_for`,
+`resume_save`), and the canvas and the base decide by one rule, `Reshow`: the bytes the view knows
+change nothing, a dirty view stays and a notice says the file changed on disk, a clean one reloads.
+With no save waiting, one is started only for edits the file has not changed under, so a refused
+save is not tried again at each event. Two tests hold the two decisions; that `show_file` asks them
+was driven only. Driven again: the note, the third view and the nudge were each on disk about two
+seconds after the edit (2.4 s under the touches); the canvas and the base rewritten outside under an
+unsaved edit kept the edit on screen and the other program's bytes on disk, with two notices in
+twelve seconds, "unsaved edits kept" and then the refused save's; and a clean base rewritten outside
+still reloaded. An edit kept that way has no way into the file but undoing the other program's
+change, as in a canvas or a note: opening something else drops it, after the refusal's notice.
 
 Two traps for the next probe. Chromium's colour popup hears nothing from CDP, and nothing from
 sway's own `cursor` commands on a seat with no pointer: Xwayland and `xdotool` reach it, from the

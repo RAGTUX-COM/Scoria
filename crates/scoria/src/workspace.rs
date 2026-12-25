@@ -9507,6 +9507,7 @@ impl Workspace {
     fn show_file(&mut self, path: &str, state: &Arc<VaultState>, cx: &mut Context<Self>) {
         let opening = std::mem::take(&mut self.opening_note);
         let previous = self.current.replace(path.to_string());
+        let reshown = previous.as_deref() == Some(path);
         if let Some(prev) = previous.clone() {
             if prev != path {
                 self.save_folds(&prev, cx);
@@ -9555,50 +9556,42 @@ impl Workspace {
                             cx,
                         )
                     });
-                    self.release_buffer(cx);
-                    // The same rule as the editor's: the view keeps its
-                    // scene when the file is what it last read or wrote
-                    // (its own save coming back through the watcher), keeps
-                    // unsaved edits when the file changed underneath them,
-                    // and reloads otherwise.
-                    let (same, matches, dirty) = {
+                    let waiting = self.release_buffer_for(reshown, cx);
+                    let (reshow, dirty) = {
                         let c = self.canvas.read(cx);
-                        (c.path() == Some(path), c.matches_file(&text), c.is_dirty())
+                        let same = c.path() == Some(path);
+                        let dirty = c.is_dirty();
+                        (Reshow::of(same, c.matches_file(&text), dirty), dirty)
                     };
-                    if same && matches {
-                        // Own write or an unrelated event. An edit made
-                        // since that write was waiting for the save task
-                        // `release_buffer` just dropped: it waits again.
-                        if dirty {
-                            self.schedule_save(cx);
+                    match reshow {
+                        Reshow::Keep => {}
+                        Reshow::KeepEdits => {
+                            self.report(format!("{path} changed on disk; unsaved edits kept"), cx)
                         }
-                    } else if same && dirty {
-                        self.report(format!("{path} changed on disk; unsaved edits kept"), cx);
-                    } else if same {
-                        self.canvas.update(cx, |c, cx| c.reload(&text, cx));
-                    } else {
-                        // Where the tab last looked, when it was restored
-                        // from the layout for this very file.
-                        let view_state = self
-                            .tabs
-                            .get(self.active_tab)
-                            .filter(|t| t.path.as_deref() == Some(path))
-                            .and_then(|t| CanvasView::viewport_from_json(t.view_state.as_ref()));
-                        let state = state.clone();
-                        self.canvas
-                            .update(cx, |c, cx| c.load(path, &text, view_state, state, cx));
+                        Reshow::Reload => self.canvas.update(cx, |c, cx| c.reload(&text, cx)),
+                        Reshow::Load => {
+                            // Where the tab last looked, when it was restored
+                            // from the layout for this very file.
+                            let view_state = self
+                                .tabs
+                                .get(self.active_tab)
+                                .filter(|t| t.path.as_deref() == Some(path))
+                                .and_then(|t| {
+                                    CanvasView::viewport_from_json(t.view_state.as_ref())
+                                });
+                            let state = state.clone();
+                            self.canvas
+                                .update(cx, |c, cx| c.load(path, &text, view_state, state, cx));
+                        }
                     }
+                    self.resume_save(waiting, reshow, dirty, cx);
                     self.status = path.to_string().into();
                 }
                 Err(err) => self.unreadable(path, previous, &err, state, cx),
             },
-            // A base is drawn by its own view, the way a canvas is. It is
-            // read-only in this cut -- Obsidian writes a base only on an
-            // edit, or on the close that follows one (see
-            // [[Specification#Observed Bases write behavior, Obsidian 1.14.5
-            // (installer build 1.13.7)]]) -- so there are no unsaved edits
-            // to keep, and the canvas arm's three cases collapse to two:
-            // the bytes the view already read, and somebody else's write.
+            // A base is drawn by its own view, the way a canvas is, and
+            // comes back through the watcher by the same rule: it is edited
+            // here (the toolbar, "Add view"), so it can hold unsaved edits.
             FileKind::Base => match std::fs::read_to_string(state.vault().absolute(path)) {
                 Ok(text) => {
                     // Nothing of a note may show through: the reading view
@@ -9610,22 +9603,26 @@ impl Workspace {
                             cx,
                         )
                     });
-                    self.release_buffer(cx);
-                    let same = {
+                    let waiting = self.release_buffer_for(reshown, cx);
+                    let (reshow, dirty) = {
                         let b = self.bases.read(cx);
-                        (b.path() == Some(path)).then(|| b.matches_file(&text))
+                        let same = b.path() == Some(path);
+                        let dirty = b.is_dirty();
+                        (Reshow::of(same, b.matches_file(&text), dirty), dirty)
                     };
-                    match same {
-                        // Its own read coming back through the watcher, or
-                        // an unrelated event: the view has these bytes.
-                        Some(true) => {}
-                        Some(false) => self.bases.update(cx, |b, cx| b.reload(&text, cx)),
-                        None => {
+                    match reshow {
+                        Reshow::Keep => {}
+                        Reshow::KeepEdits => {
+                            self.report(format!("{path} changed on disk; unsaved edits kept"), cx)
+                        }
+                        Reshow::Reload => self.bases.update(cx, |b, cx| b.reload(&text, cx)),
+                        Reshow::Load => {
                             let state = state.clone();
                             self.bases
                                 .update(cx, |b, cx| b.load(path, &text, state, cx));
                         }
                     }
+                    self.resume_save(waiting, reshow, dirty, cx);
                     self.status = path.to_string().into();
                 }
                 Err(err) => self.unreadable(path, previous, &err, state, cx),
@@ -9848,6 +9845,37 @@ impl Workspace {
             return;
         }
         self.clear_buffer(cx);
+    }
+
+    /// [`Workspace::release_buffer`] for a file shown again, or another one
+    /// shown. The one autosave timer waits for whatever is unsaved: the
+    /// canvas, a note edited in one of its cards, a base. A file shown again
+    /// (its own save's echo, another program's write) lets go of none of
+    /// those, so the save that was waiting is handed back for
+    /// [`Workspace::resume_save`]; `None` when another file opens, whose
+    /// route in flushed what the last one held.
+    fn release_buffer_for(&mut self, reshown: bool, cx: &mut Context<Self>) -> Option<Task<()>> {
+        let waiting = self.save_task.take().filter(|_| reshown);
+        self.release_buffer(cx);
+        waiting
+    }
+
+    /// Lets the save a re-show interrupted go on waiting, or starts one for
+    /// edits none was waiting for ([`Reshow::save_after`]).
+    fn resume_save(
+        &mut self,
+        waiting: Option<Task<()>>,
+        reshow: Reshow,
+        dirty: bool,
+        cx: &mut Context<Self>,
+    ) {
+        match reshow.save_after(waiting.is_some(), dirty) {
+            // The same timer, not a new one: a file touched again and again
+            // would put a restarted save off for as long as that went on.
+            SaveAfter::GoOnWaiting => self.save_task = waiting,
+            SaveAfter::Schedule => self.schedule_save(cx),
+            SaveAfter::Nothing => {}
+        }
     }
 
     /// Empties the editor and forgets what it was showing. Keeping the bytes
@@ -24107,9 +24135,96 @@ fn last_note_to_focus<'a>(leaves: impl Iterator<Item = LastNoteLeaf<'a>>) -> Opt
     (last.shown && last.mode.is_editing()).then_some(last.group)
 }
 
+/// What a canvas or a base does with the bytes `show_file` just read. The
+/// editor's rule: the view keeps what it has when the file is what it last
+/// read or wrote (its own save coming back through the watcher), keeps
+/// unsaved edits when the file changed underneath them, and reloads
+/// otherwise.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Reshow {
+    /// The view shows another file, or none: it loads this one.
+    Load,
+    /// The file is what the view last read or wrote.
+    Keep,
+    /// The file changed under unsaved edits: they stay, and a notice says so.
+    KeepEdits,
+    /// The file changed and the view held nothing unsaved.
+    Reload,
+}
+
+/// What becomes of the autosave once a file has been shown again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SaveAfter {
+    /// The save that was waiting keeps its timer.
+    GoOnWaiting,
+    /// None was waiting: one is started.
+    Schedule,
+    Nothing,
+}
+
+impl Reshow {
+    fn of(same: bool, matches: bool, dirty: bool) -> Reshow {
+        match (same, matches, dirty) {
+            (false, _, _) => Reshow::Load,
+            (true, true, _) => Reshow::Keep,
+            (true, false, true) => Reshow::KeepEdits,
+            (true, false, false) => Reshow::Reload,
+        }
+    }
+
+    /// A save that was `waiting` goes on, whatever the view itself holds: it
+    /// may be for a note edited in a canvas card, which the canvas's own
+    /// `dirty` says nothing about. One is started only for edits the next
+    /// save can write; over a file changed on disk it would be refused, and
+    /// say so again at every event.
+    fn save_after(self, waiting: bool, dirty: bool) -> SaveAfter {
+        if waiting {
+            SaveAfter::GoOnWaiting
+        } else if self == Reshow::Keep && dirty {
+            SaveAfter::Schedule
+        } else {
+            SaveAfter::Nothing
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A canvas's or a base's file shown again: its own bytes change
+    /// nothing, somebody else's replace a clean view and never unsaved
+    /// edits (a base's were replaced until 2026-12-24).
+    #[test]
+    fn a_file_shown_again_keeps_unsaved_edits() {
+        assert_eq!(Reshow::of(true, true, false), Reshow::Keep);
+        assert_eq!(Reshow::of(true, true, true), Reshow::Keep);
+        assert_eq!(Reshow::of(true, false, true), Reshow::KeepEdits);
+        assert_eq!(Reshow::of(true, false, false), Reshow::Reload);
+        for (matches, dirty) in [(true, true), (true, false), (false, true), (false, false)] {
+            assert_eq!(Reshow::of(false, matches, dirty), Reshow::Load);
+        }
+    }
+
+    /// The save waiting when a file is shown again is not dropped, also when
+    /// the view itself is clean (a note edited in a canvas card); and edits
+    /// over a file changed on disk start no save of their own, which would
+    /// be refused with a notice each time.
+    #[test]
+    fn a_waiting_save_outlives_the_file_being_shown_again() {
+        for reshow in [Reshow::Keep, Reshow::KeepEdits, Reshow::Reload] {
+            for dirty in [true, false] {
+                assert_eq!(reshow.save_after(true, dirty), SaveAfter::GoOnWaiting);
+            }
+        }
+        assert_eq!(Reshow::Keep.save_after(false, true), SaveAfter::Schedule);
+        assert_eq!(Reshow::Keep.save_after(false, false), SaveAfter::Nothing);
+        assert_eq!(
+            Reshow::KeepEdits.save_after(false, true),
+            SaveAfter::Nothing
+        );
+        assert_eq!(Reshow::Reload.save_after(false, false), SaveAfter::Nothing);
+    }
 
     /// A tab a link opens goes right after the active one, and with
     /// "Always focus new tabs" off it is a tab holding the file that has

@@ -1,0 +1,896 @@
+{
+ "probe": "table-empty-cell",
+ "startedAt": "2026-12-25T03:45:47.036Z",
+ "steps": {
+  "s01": {
+   "ok": true,
+   "padded": {
+    "before": "| A   | B   |\n| --- | --- |\n| 1   |     |\n",
+    "clicked": {
+     "caret": {
+      "line": 4,
+      "ch": 12
+     },
+     "row": "| 1   |     |",
+     "text": "Above.\n\n| A   | B   |\n| --- | --- |\n| 1   |     |\n\nBelow.\n",
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     }
+    },
+    "diskAfterClick": "Above.\n\n| A   | B   |\n| --- | --- |\n| 1   |     |\n\nBelow.\n",
+    "keys": [
+     {
+      "key": "x",
+      "row": "| 1   | x   |",
+      "caret": {
+       "line": 4,
+       "ch": 9
+      }
+     },
+     {
+      "key": "y",
+      "row": "| 1   | xy  |",
+      "caret": {
+       "line": 4,
+       "ch": 10
+      }
+     },
+     {
+      "key": " ",
+      "row": "| 1   | xy  |",
+      "caret": {
+       "line": 4,
+       "ch": 11
+      }
+     },
+     {
+      "key": "z",
+      "row": "| 1   | xy z |",
+      "caret": {
+       "line": 4,
+       "ch": 12
+      }
+     }
+    ],
+    "disk": "Above.\n\n| A   | B    |\n| --- | ---- |\n| 1   | xy z |\n\nBelow.\n",
+    "diskAfterLeaving": "Above.\n\n| A   | B    |\n| --- | ---- |\n| 1   | xy z |\n\nBelow.\n"
+   },
+   "oneSpace": {
+    "before": "| A | B |\n| --- | --- |\n| 1 | |\n",
+    "clicked": {
+     "caret": {
+      "line": 4,
+      "ch": 12
+     },
+     "row": "| 1   |     |",
+     "text": "Above.\n\n| A   | B   |\n| --- | --- |\n| 1   |     |\n\nBelow.\n",
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     }
+    },
+    "diskAfterClick": "Above.\n\n| A   | B   |\n| --- | --- |\n| 1   |     |\n\nBelow.\n",
+    "keys": [
+     {
+      "key": "x",
+      "row": "| 1   | x   |",
+      "caret": {
+       "line": 4,
+       "ch": 9
+      }
+     },
+     {
+      "key": "y",
+      "row": "| 1   | xy  |",
+      "caret": {
+       "line": 4,
+       "ch": 10
+      }
+     },
+     {
+      "key": " ",
+      "row": "| 1   | xy  |",
+      "caret": {
+       "line": 4,
+       "ch": 11
+      }
+     },
+     {
+      "key": "z",
+      "row": "| 1   | xy z |",
+      "caret": {
+       "line": 4,
+       "ch": 12
+      }
+     }
+    ],
+    "disk": "Above.\n\n| A   | B    |\n| --- | ---- |\n| 1   | xy z |\n\nBelow.\n",
+    "diskAfterLeaving": "Above.\n\n| A   | B    |\n| --- | ---- |\n| 1   | xy z |\n\nBelow.\n"
+   },
+   "unpadded": {
+    "before": "|A|B|\n|---|---|\n|1||\n",
+    "clicked": {
+     "caret": {
+      "line": 4,
+      "ch": 12
+     },
+     "row": "| 1   |     |",
+     "text": "Above.\n\n| A   | B   |\n| --- | --- |\n| 1   |     |\n\nBelow.\n",
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     }
+    },
+    "diskAfterClick": "Above.\n\n| A   | B   |\n| --- | --- |\n| 1   |     |\n\nBelow.\n",
+    "keys": [
+     {
+      "key": "x",
+      "row": "| 1   | x   |",
+      "caret": {
+       "line": 4,
+       "ch": 9
+      }
+     },
+     {
+      "key": "y",
+      "row": "| 1   | xy  |",
+      "caret": {
+       "line": 4,
+       "ch": 10
+      }
+     },
+     {
+      "key": " ",
+      "row": "| 1   | xy  |",
+      "caret": {
+       "line": 4,
+       "ch": 11
+      }
+     },
+     {
+      "key": "z",
+      "row": "| 1   | xy z |",
+      "caret": {
+       "line": 4,
+       "ch": 12
+      }
+     }
+    ],
+    "disk": "Above.\n\n| A   | B    |\n| --- | ---- |\n| 1   | xy z |\n\nBelow.\n",
+    "diskAfterLeaving": "Above.\n\n| A   | B    |\n| --- | ---- |\n| 1   | xy z |\n\nBelow.\n"
+   },
+   "wide": {
+    "before": "| A    | Bigger head |\n| ---- | ----------- |\n| 1    |             |\n",
+    "clicked": {
+     "caret": {
+      "line": 4,
+      "ch": 20
+     },
+     "row": "| 1   |             |",
+     "text": "Above.\n\n| A   | Bigger head |\n| --- | ----------- |\n| 1   |             |\n\nBelow.\n",
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     }
+    },
+    "diskAfterClick": "Above.\n\n| A   | Bigger head |\n| --- | ----------- |\n| 1   |             |\n\nBelow.\n",
+    "keys": [
+     {
+      "key": "x",
+      "row": "| 1   | x           |",
+      "caret": {
+       "line": 4,
+       "ch": 9
+      }
+     },
+     {
+      "key": "y",
+      "row": "| 1   | xy          |",
+      "caret": {
+       "line": 4,
+       "ch": 10
+      }
+     },
+     {
+      "key": " ",
+      "row": "| 1   | xy          |",
+      "caret": {
+       "line": 4,
+       "ch": 11
+      }
+     },
+     {
+      "key": "z",
+      "row": "| 1   | xy z        |",
+      "caret": {
+       "line": 4,
+       "ch": 12
+      }
+     }
+    ],
+    "disk": "Above.\n\n| A   | Bigger head |\n| --- | ----------- |\n| 1   | xy z        |\n\nBelow.\n",
+    "diskAfterLeaving": "Above.\n\n| A   | Bigger head |\n| --- | ----------- |\n| 1   | xy z        |\n\nBelow.\n"
+   },
+   "right": {
+    "before": "| A   |   B |\n| --- | --: |\n| 1   |     |\n",
+    "clicked": {
+     "caret": {
+      "line": 4,
+      "ch": 12
+     },
+     "row": "| 1   |     |",
+     "text": "Above.\n\n| A   |   B |\n| --- | --: |\n| 1   |     |\n\nBelow.\n",
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     }
+    },
+    "diskAfterClick": "Above.\n\n| A   |   B |\n| --- | --: |\n| 1   |     |\n\nBelow.\n",
+    "keys": [
+     {
+      "key": "x",
+      "row": "| 1   |   x |",
+      "caret": {
+       "line": 4,
+       "ch": 11
+      }
+     },
+     {
+      "key": "y",
+      "row": "| 1   |  xy |",
+      "caret": {
+       "line": 4,
+       "ch": 11
+      }
+     },
+     {
+      "key": " ",
+      "row": "| 1   | xy  |",
+      "caret": {
+       "line": 4,
+       "ch": 11
+      }
+     },
+     {
+      "key": "z",
+      "row": "| 1   | xy z |",
+      "caret": {
+       "line": 4,
+       "ch": 12
+      }
+     }
+    ],
+    "disk": "Above.\n\n| A   |    B |\n| --- | ---: |\n| 1   | xy z |\n\nBelow.\n",
+    "diskAfterLeaving": "Above.\n\n| A   |    B |\n| --- | ---: |\n| 1   | xy z |\n\nBelow.\n"
+   },
+   "centre": {
+    "before": "| A   |  B  |\n| --- | :-: |\n| 1   |     |\n",
+    "clicked": {
+     "caret": {
+      "line": 4,
+      "ch": 12
+     },
+     "row": "| 1   |     |",
+     "text": "Above.\n\n| A   |  B  |\n| --- | :-: |\n| 1   |     |\n\nBelow.\n",
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     }
+    },
+    "diskAfterClick": "Above.\n\n| A   |  B  |\n| --- | :-: |\n| 1   |     |\n\nBelow.\n",
+    "keys": [
+     {
+      "key": "x",
+      "row": "| 1   |  x  |",
+      "caret": {
+       "line": 4,
+       "ch": 10
+      }
+     },
+     {
+      "key": "y",
+      "row": "| 1   | xy  |",
+      "caret": {
+       "line": 4,
+       "ch": 10
+      }
+     },
+     {
+      "key": " ",
+      "row": "| 1   | xy  |",
+      "caret": {
+       "line": 4,
+       "ch": 11
+      }
+     },
+     {
+      "key": "z",
+      "row": "| 1   | xy z |",
+      "caret": {
+       "line": 4,
+       "ch": 12
+      }
+     }
+    ],
+    "disk": "Above.\n\n| A   |  B   |\n| --- | :--: |\n| 1   | xy z |\n\nBelow.\n",
+    "diskAfterLeaving": "Above.\n\n| A   |  B   |\n| --- | :--: |\n| 1   | xy z |\n\nBelow.\n"
+   },
+   "noOuter": {
+    "before": "A | B\n--- | ---\n1 | \n",
+    "clicked": {
+     "caret": {
+      "line": 4,
+      "ch": 12
+     },
+     "row": "| 1   |     |",
+     "text": "Above.\n\n| A   | B   |\n| --- | --- |\n| 1   |     |\n\nBelow.\n",
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     }
+    },
+    "diskAfterClick": "Above.\n\n| A   | B   |\n| --- | --- |\n| 1   |     |\n\nBelow.\n",
+    "keys": [
+     {
+      "key": "x",
+      "row": "| 1   | x   |",
+      "caret": {
+       "line": 4,
+       "ch": 9
+      }
+     },
+     {
+      "key": "y",
+      "row": "| 1   | xy  |",
+      "caret": {
+       "line": 4,
+       "ch": 10
+      }
+     },
+     {
+      "key": " ",
+      "row": "| 1   | xy  |",
+      "caret": {
+       "line": 4,
+       "ch": 11
+      }
+     },
+     {
+      "key": "z",
+      "row": "| 1   | xy z |",
+      "caret": {
+       "line": 4,
+       "ch": 12
+      }
+     }
+    ],
+    "disk": "Above.\n\n| A   | B    |\n| --- | ---- |\n| 1   | xy z |\n\nBelow.\n",
+    "diskAfterLeaving": "Above.\n\n| A   | B    |\n| --- | ---- |\n| 1   | xy z |\n\nBelow.\n"
+   },
+   "allEmpty": {
+    "before": "|     |     |\n| --- | --- |\n|     |     |\n",
+    "clicked": {
+     "caret": {
+      "line": 4,
+      "ch": 12
+     },
+     "row": "|     |     |",
+     "text": "Above.\n\n|     |     |\n| --- | --- |\n|     |     |\n\nBelow.\n",
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     }
+    },
+    "diskAfterClick": "Above.\n\n|     |     |\n| --- | --- |\n|     |     |\n\nBelow.\n",
+    "keys": [
+     {
+      "key": "x",
+      "row": "|     | x   |",
+      "caret": {
+       "line": 4,
+       "ch": 9
+      }
+     },
+     {
+      "key": "y",
+      "row": "|     | xy  |",
+      "caret": {
+       "line": 4,
+       "ch": 10
+      }
+     },
+     {
+      "key": " ",
+      "row": "|     | xy  |",
+      "caret": {
+       "line": 4,
+       "ch": 11
+      }
+     },
+     {
+      "key": "z",
+      "row": "|     | xy z |",
+      "caret": {
+       "line": 4,
+       "ch": 12
+      }
+     }
+    ],
+    "disk": "Above.\n\n|     |      |\n| --- | ---- |\n|     | xy z |\n\nBelow.\n",
+    "diskAfterLeaving": "Above.\n\n|     |      |\n| --- | ---- |\n|     | xy z |\n\nBelow.\n"
+   },
+   "ms": 84354
+  },
+  "s02": {
+   "ok": true,
+   "padded": {
+    "before": "| A   | B   |\n| --- | --- |\n| 1   |     |\n",
+    "tabbed": {
+     "caret": {
+      "line": 4,
+      "ch": 12
+     },
+     "row": "| 1   |     |",
+     "text": "Above.\n\n| A   | B   |\n| --- | --- |\n| 1   |     |\n\nBelow.\n",
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     }
+    },
+    "keys": [
+     {
+      "key": "x",
+      "row": "| 1   | x   |",
+      "caret": {
+       "line": 4,
+       "ch": 9
+      }
+     },
+     {
+      "key": "y",
+      "row": "| 1   | xy  |",
+      "caret": {
+       "line": 4,
+       "ch": 10
+      }
+     }
+    ],
+    "disk": "Above.\n\n| A   | B   |\n| --- | --- |\n| 1   | xy  |\n\nBelow.\n"
+   },
+   "unpadded": {
+    "before": "|A|B|\n|---|---|\n|1||\n",
+    "tabbed": {
+     "caret": {
+      "line": 4,
+      "ch": 12
+     },
+     "row": "| 1   |     |",
+     "text": "Above.\n\n| A   | B   |\n| --- | --- |\n| 1   |     |\n\nBelow.\n",
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     }
+    },
+    "keys": [
+     {
+      "key": "x",
+      "row": "| 1   | x   |",
+      "caret": {
+       "line": 4,
+       "ch": 9
+      }
+     },
+     {
+      "key": "y",
+      "row": "| 1   | xy  |",
+      "caret": {
+       "line": 4,
+       "ch": 10
+      }
+     }
+    ],
+    "disk": "Above.\n\n| A   | B   |\n| --- | --- |\n| 1   | xy  |\n\nBelow.\n"
+   },
+   "oneSpace": {
+    "before": "| A | B |\n| --- | --- |\n| 1 | |\n",
+    "tabbed": {
+     "caret": {
+      "line": 4,
+      "ch": 12
+     },
+     "row": "| 1   |     |",
+     "text": "Above.\n\n| A   | B   |\n| --- | --- |\n| 1   |     |\n\nBelow.\n",
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     }
+    },
+    "keys": [
+     {
+      "key": "x",
+      "row": "| 1   | x   |",
+      "caret": {
+       "line": 4,
+       "ch": 9
+      }
+     },
+     {
+      "key": "y",
+      "row": "| 1   | xy  |",
+      "caret": {
+       "line": 4,
+       "ch": 10
+      }
+     }
+    ],
+    "disk": "Above.\n\n| A   | B   |\n| --- | --- |\n| 1   | xy  |\n\nBelow.\n"
+   },
+   "ms": 17030
+  },
+  "s03": {
+   "ok": true,
+   "padded": {
+    "before": "| A   | B   |\n| --- | --- |\n| 1   |     |\n",
+    "keys": [
+     {
+      "key": "x",
+      "row": "| 1   | x   |",
+      "caret": {
+       "line": 4,
+       "ch": 9
+      }
+     },
+     {
+      "key": "y",
+      "row": "| 1   | xy  |",
+      "caret": {
+       "line": 4,
+       "ch": 10
+      }
+     },
+     {
+      "key": "Backspace",
+      "row": "| 1   | x   |",
+      "caret": {
+       "line": 4,
+       "ch": 9
+      }
+     },
+     {
+      "key": "Backspace",
+      "row": "| 1   |     |",
+      "caret": {
+       "line": 4,
+       "ch": 8
+      }
+     },
+     {
+      "key": "Backspace",
+      "row": "| 1   |     |",
+      "caret": {
+       "line": 4,
+       "ch": 8
+      }
+     }
+    ],
+    "disk": "Above.\n\n| A   | B   |\n| --- | --- |\n| 1   |     |\n\nBelow.\n"
+   },
+   "unpadded": {
+    "before": "|A|B|\n|---|---|\n|1||\n",
+    "keys": [
+     {
+      "key": "x",
+      "row": "| 1   | x   |",
+      "caret": {
+       "line": 4,
+       "ch": 9
+      }
+     },
+     {
+      "key": "y",
+      "row": "| 1   | xy  |",
+      "caret": {
+       "line": 4,
+       "ch": 10
+      }
+     },
+     {
+      "key": "Backspace",
+      "row": "| 1   | x   |",
+      "caret": {
+       "line": 4,
+       "ch": 9
+      }
+     },
+     {
+      "key": "Backspace",
+      "row": "| 1   |     |",
+      "caret": {
+       "line": 4,
+       "ch": 8
+      }
+     },
+     {
+      "key": "Backspace",
+      "row": "| 1   |     |",
+      "caret": {
+       "line": 4,
+       "ch": 8
+      }
+     }
+    ],
+    "disk": "Above.\n\n| A   | B   |\n| --- | --- |\n| 1   |     |\n\nBelow.\n"
+   },
+   "wide": {
+    "before": "| A    | Bigger head |\n| ---- | ----------- |\n| 1    |             |\n",
+    "keys": [
+     {
+      "key": "x",
+      "row": "| 1   | x           |",
+      "caret": {
+       "line": 4,
+       "ch": 9
+      }
+     },
+     {
+      "key": "y",
+      "row": "| 1   | xy          |",
+      "caret": {
+       "line": 4,
+       "ch": 10
+      }
+     },
+     {
+      "key": "Backspace",
+      "row": "| 1   | x           |",
+      "caret": {
+       "line": 4,
+       "ch": 9
+      }
+     },
+     {
+      "key": "Backspace",
+      "row": "| 1   |             |",
+      "caret": {
+       "line": 4,
+       "ch": 8
+      }
+     },
+     {
+      "key": "Backspace",
+      "row": "| 1   |             |",
+      "caret": {
+       "line": 4,
+       "ch": 8
+      }
+     }
+    ],
+    "disk": "Above.\n\n| A   | Bigger head |\n| --- | ----------- |\n| 1   |             |\n\nBelow.\n"
+   },
+   "ms": 17617
+  },
+  "s04": {
+   "ok": true,
+   "padded": {
+    "before": "| A   | B   |\n| --- | --- |\n| 1   |     |\n",
+    "keys": [
+     {
+      "key": "End",
+      "row": "| 1   |     |",
+      "caret": {
+       "line": 4,
+       "ch": 3
+      }
+     },
+     {
+      "key": "2",
+      "row": "| 12  |     |",
+      "caret": {
+       "line": 4,
+       "ch": 4
+      }
+     },
+     {
+      "key": "3",
+      "row": "| 123 |     |",
+      "caret": {
+       "line": 4,
+       "ch": 5
+      }
+     },
+     {
+      "key": "4",
+      "row": "| 1234 |     |",
+      "caret": {
+       "line": 4,
+       "ch": 6
+      }
+     },
+     {
+      "key": "5",
+      "row": "| 12345 |     |",
+      "caret": {
+       "line": 4,
+       "ch": 7
+      }
+     },
+     {
+      "key": "6",
+      "row": "| 123456 |     |",
+      "caret": {
+       "line": 4,
+       "ch": 8
+      }
+     }
+    ],
+    "disk": "Above.\n\n| A      | B   |\n| ------ | --- |\n| 123456 |     |\n\nBelow.\n"
+   },
+   "unpadded": {
+    "before": "|A|B|\n|---|---|\n|1||\n",
+    "keys": [
+     {
+      "key": "End",
+      "row": "| 1   |     |",
+      "caret": {
+       "line": 4,
+       "ch": 3
+      }
+     },
+     {
+      "key": "2",
+      "row": "| 12  |     |",
+      "caret": {
+       "line": 4,
+       "ch": 4
+      }
+     },
+     {
+      "key": "3",
+      "row": "| 123 |     |",
+      "caret": {
+       "line": 4,
+       "ch": 5
+      }
+     },
+     {
+      "key": "4",
+      "row": "| 1234 |     |",
+      "caret": {
+       "line": 4,
+       "ch": 6
+      }
+     },
+     {
+      "key": "5",
+      "row": "| 12345 |     |",
+      "caret": {
+       "line": 4,
+       "ch": 7
+      }
+     },
+     {
+      "key": "6",
+      "row": "| 123456 |     |",
+      "caret": {
+       "line": 4,
+       "ch": 8
+      }
+     }
+    ],
+    "disk": "Above.\n\n| A      | B   |\n| ------ | --- |\n| 123456 |     |\n\nBelow.\n"
+   },
+   "wide": {
+    "before": "| A    | Bigger head |\n| ---- | ----------- |\n| 1    |             |\n",
+    "keys": [
+     {
+      "key": "End",
+      "row": "| 1   |             |",
+      "caret": {
+       "line": 4,
+       "ch": 3
+      }
+     },
+     {
+      "key": "2",
+      "row": "| 12  |             |",
+      "caret": {
+       "line": 4,
+       "ch": 4
+      }
+     },
+     {
+      "key": "3",
+      "row": "| 123 |             |",
+      "caret": {
+       "line": 4,
+       "ch": 5
+      }
+     },
+     {
+      "key": "4",
+      "row": "| 1234 |             |",
+      "caret": {
+       "line": 4,
+       "ch": 6
+      }
+     },
+     {
+      "key": "5",
+      "row": "| 12345 |             |",
+      "caret": {
+       "line": 4,
+       "ch": 7
+      }
+     },
+     {
+      "key": "6",
+      "row": "| 123456 |             |",
+      "caret": {
+       "line": 4,
+       "ch": 8
+      }
+     }
+    ],
+    "disk": "Above.\n\n| A      | Bigger head |\n| ------ | ----------- |\n| 123456 |             |\n\nBelow.\n"
+   },
+   "ms": 18263
+  }
+ },
+ "trust": null,
+ "windowAtStart": {
+  "title": "New tab - v.xEWF - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "windowAtEnd": {
+  "title": "T - v.xEWF - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T03:48:05.578Z"
+}

@@ -1,0 +1,820 @@
+{
+ "probe": "folder-copy-links",
+ "startedAt": "2026-12-25T03:50:26.860Z",
+ "steps": {
+  "s01": {
+   "ok": true,
+   "config": false,
+   "menu": [
+    {
+     "title": "New note",
+     "icon": "lucide-edit",
+     "section": "action-primary"
+    },
+    {
+     "title": "New folder",
+     "icon": "lucide-folder-open",
+     "section": "action-primary"
+    },
+    {
+     "title": "New canvas",
+     "icon": "lucide-layout-dashboard",
+     "section": "action-primary"
+    },
+    {
+     "title": "New base",
+     "icon": "lucide-layout-list",
+     "section": "action-primary"
+    },
+    "---",
+    {
+     "title": "Make a copy",
+     "icon": "lucide-files",
+     "section": "action"
+    },
+    {
+     "title": "Move folder to...",
+     "icon": "lucide-folder-tree",
+     "section": "action"
+    },
+    {
+     "title": "Search in folder",
+     "icon": "lucide-folder-search",
+     "section": "action"
+    },
+    {
+     "title": "Bookmark...",
+     "icon": "lucide-bookmark",
+     "section": "action"
+    },
+    "---",
+    {
+     "title": "Copy path",
+     "icon": "lucide-clipboard",
+     "section": null,
+     "submenu": true
+    },
+    "---",
+    {
+     "title": "Show in system explorer",
+     "icon": "lucide-arrow-up-right",
+     "section": "system"
+    },
+    "---",
+    "---",
+    {
+     "title": "Rename...",
+     "icon": "lucide-edit-3",
+     "section": "danger"
+    },
+    {
+     "title": "Delete",
+     "icon": "lucide-trash-2",
+     "section": "danger"
+    }
+   ],
+   "clicked": true,
+   "now": {
+    "modals": [],
+    "notices": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "tree-item-inner nav-folder-title-content",
+     "leaf": "file-explorer",
+     "row": "Box 1",
+     "text": "Box 1",
+     "selection": "Box 1"
+    },
+    "renaming": [
+     "Box 1"
+    ],
+    "leaves": [
+     {
+      "type": "empty",
+      "file": null,
+      "mode": null,
+      "active": false
+     }
+    ]
+   },
+   "later": {
+    "modals": [],
+    "notices": []
+   },
+   "created": {
+    "Box 1/": null,
+    "Box 1/A.md": "---\nrel: \"[[B]]\"\n---\nBare [[B]]. Path [[Box/B]]. Alias [[Box/B|b]]. Self [[A#Part]] and [[#Part]]. Out [[Outside]].\n\nRelative [b](B.md), [b2](./B.md), root [b3](Box/B.md), up [o](../Outside.md).\n\nEmbed ![[pic.png]] ![[Box/pic.png]] ![p](pic.png). Deep [[Box/Deep/C]] [c](Deep/C.md).\n\n## Part\n",
+    "Box 1/B.md": "Back to [[A]] and [[Box/A]].\r\nA CRLF line.\r\n",
+    "Box 1/Board.canvas": "{\n\t\"nodes\":[\n\t\t{\"id\":\"1\",\"type\":\"file\",\"file\":\"Box/A.md\",\"x\":0,\"y\":0,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[]\n}",
+    "Box 1/Deep/": null,
+    "Box 1/Deep/C.md": "Up [[Box/A]] and [a](../A.md) and [[C]].\n",
+    "Box 1/Empty/": null,
+    "Box 1/Empty/.keep": "",
+    "Box 1/pic.png": "not really a png"
+   },
+   "changed": {},
+   "identical": {
+    "Box 1/A.md": [
+     "Box/A.md"
+    ],
+    "Box 1/B.md": [
+     "Box/B.md"
+    ],
+    "Box 1/Board.canvas": [
+     "Box/Board.canvas"
+    ],
+    "Box 1/Deep/C.md": [
+     "Box/Deep/C.md"
+    ],
+    "Box 1/Empty/.keep": [
+     "Box/Empty/.keep"
+    ],
+    "Box 1/pic.png": [
+     "Box/pic.png"
+    ]
+   },
+   "ms": 5143
+  },
+  "s02": {
+   "ok": true,
+   "menu": [
+    {
+     "title": "New note",
+     "icon": "lucide-edit",
+     "section": "action-primary"
+    },
+    {
+     "title": "New folder",
+     "icon": "lucide-folder-open",
+     "section": "action-primary"
+    },
+    {
+     "title": "New canvas",
+     "icon": "lucide-layout-dashboard",
+     "section": "action-primary"
+    },
+    {
+     "title": "New base",
+     "icon": "lucide-layout-list",
+     "section": "action-primary"
+    },
+    "---",
+    {
+     "title": "Make a copy",
+     "icon": "lucide-files",
+     "section": "action"
+    },
+    {
+     "title": "Move folder to...",
+     "icon": "lucide-folder-tree",
+     "section": "action"
+    },
+    {
+     "title": "Search in folder",
+     "icon": "lucide-folder-search",
+     "section": "action"
+    },
+    {
+     "title": "Bookmark...",
+     "icon": "lucide-bookmark",
+     "section": "action"
+    },
+    "---",
+    {
+     "title": "Copy path",
+     "icon": "lucide-clipboard",
+     "section": null,
+     "submenu": true
+    },
+    "---",
+    {
+     "title": "Show in system explorer",
+     "icon": "lucide-arrow-up-right",
+     "section": "system"
+    },
+    "---",
+    "---",
+    {
+     "title": "Rename...",
+     "icon": "lucide-edit-3",
+     "section": "danger"
+    },
+    {
+     "title": "Delete",
+     "icon": "lucide-trash-2",
+     "section": "danger"
+    }
+   ],
+   "clicked": true,
+   "now": {
+    "modals": [],
+    "notices": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "tree-item-inner nav-folder-title-content",
+     "leaf": "file-explorer",
+     "row": "Box 2",
+     "text": "Box 2",
+     "selection": "Box 2"
+    },
+    "renaming": [
+     "Box 2"
+    ],
+    "leaves": [
+     {
+      "type": "empty",
+      "file": null,
+      "mode": null,
+      "active": false
+     }
+    ]
+   },
+   "later": {
+    "modals": [],
+    "notices": []
+   },
+   "created": {
+    "Box 2/": null,
+    "Box 2/A.md": "---\nrel: \"[[B]]\"\n---\nBare [[B]]. Path [[Box/B]]. Alias [[Box/B|b]]. Self [[A#Part]] and [[#Part]]. Out [[Outside]].\n\nRelative [b](B.md), [b2](./B.md), root [b3](Box/B.md), up [o](../Outside.md).\n\nEmbed ![[pic.png]] ![[Box/pic.png]] ![p](pic.png). Deep [[Box/Deep/C]] [c](Deep/C.md).\n\n## Part\n",
+    "Box 2/B.md": "Back to [[A]] and [[Box/A]].\r\nA CRLF line.\r\n",
+    "Box 2/Board.canvas": "{\n\t\"nodes\":[\n\t\t{\"id\":\"1\",\"type\":\"file\",\"file\":\"Box/A.md\",\"x\":0,\"y\":0,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[]\n}",
+    "Box 2/Deep/": null,
+    "Box 2/Deep/C.md": "Up [[Box/A]] and [a](../A.md) and [[C]].\n",
+    "Box 2/Empty/": null,
+    "Box 2/Empty/.keep": "",
+    "Box 2/pic.png": "not really a png"
+   },
+   "changed": {},
+   "identical": {
+    "Box 2/A.md": [
+     "Box/A.md",
+     "Box 1/A.md"
+    ],
+    "Box 2/B.md": [
+     "Box/B.md",
+     "Box 1/B.md"
+    ],
+    "Box 2/Board.canvas": [
+     "Box/Board.canvas",
+     "Box 1/Board.canvas"
+    ],
+    "Box 2/Deep/C.md": [
+     "Box/Deep/C.md",
+     "Box 1/Deep/C.md"
+    ],
+    "Box 2/Empty/.keep": [
+     "Box/Empty/.keep",
+     "Box 1/Empty/.keep"
+    ],
+    "Box 2/pic.png": [
+     "Box/pic.png",
+     "Box 1/pic.png"
+    ]
+   },
+   "ms": 5128
+  },
+  "s03": {
+   "ok": true,
+   "resolved": {
+    "Box/Board.canvas": {
+     "Box/A.md": 1
+    },
+    "Box/A.md": {
+     "Box/B.md": 7,
+     "Box/A.md": 2,
+     "Outside.md": 2,
+     "Box/Deep/C.md": 2,
+     "Box/pic.png": 3
+    },
+    "Box/B.md": {
+     "Box/A.md": 2
+    },
+    "Box/Deep/C.md": {
+     "Box/A.md": 2,
+     "Box/Deep/C.md": 1
+    },
+    "Box 1/A.md": {
+     "Box 1/B.md": 4,
+     "Box/B.md": 3,
+     "Box 1/A.md": 2,
+     "Outside.md": 2,
+     "Box/Deep/C.md": 1,
+     "Box 1/Deep/C.md": 1,
+     "Box 1/pic.png": 2,
+     "Box/pic.png": 1
+    },
+    "Box 1/B.md": {
+     "Box 1/A.md": 1,
+     "Box/A.md": 1
+    },
+    "Box 1/Deep/C.md": {
+     "Box/A.md": 1,
+     "Box 1/A.md": 1,
+     "Box 1/Deep/C.md": 1
+    },
+    "Box 1/Board.canvas": {
+     "Box/A.md": 1
+    },
+    "Box 2/A.md": {
+     "Box 2/B.md": 4,
+     "Box/B.md": 3,
+     "Box 2/A.md": 2,
+     "Outside.md": 2,
+     "Box/Deep/C.md": 1,
+     "Box 2/Deep/C.md": 1,
+     "Box 2/pic.png": 2,
+     "Box/pic.png": 1
+    },
+    "Box 2/B.md": {
+     "Box 2/A.md": 1,
+     "Box/A.md": 1
+    },
+    "Box 2/Deep/C.md": {
+     "Box/A.md": 1,
+     "Box 2/A.md": 1,
+     "Box 2/Deep/C.md": 1
+    },
+    "Box 2/Board.canvas": {
+     "Box/A.md": 1
+    }
+   },
+   "links": {
+    "Box 2/Deep/C.md": [
+     "[[Box/A]] -> Box/A.md",
+     "[a](../A.md) -> Box 2/A.md",
+     "[[C]] -> Box 2/Deep/C.md"
+    ],
+    "Box 2/B.md": [
+     "[[A]] -> Box 2/A.md",
+     "[[Box/A]] -> Box/A.md"
+    ],
+    "Box 2/A.md": [
+     "[[B]] -> Box 2/B.md",
+     "[[B]] -> Box 2/B.md",
+     "[[Box/B]] -> Box/B.md",
+     "[[Box/B|b]] -> Box/B.md",
+     "[[A#Part]] -> Box 2/A.md",
+     "[[#Part]] -> Box 2/A.md",
+     "[[Outside]] -> Outside.md",
+     "[b](B.md) -> Box 2/B.md",
+     "[b2](./B.md) -> Box 2/B.md",
+     "[b3](Box/B.md) -> Box/B.md",
+     "[o](../Outside.md) -> Outside.md",
+     "[[Box/Deep/C]] -> Box/Deep/C.md",
+     "[c](Deep/C.md) -> Box 2/Deep/C.md",
+     "![[pic.png]] -> Box 2/pic.png",
+     "![[Box/pic.png]] -> Box/pic.png",
+     "![p](pic.png) -> Box 2/pic.png"
+    ],
+    "Box 1/Deep/C.md": [
+     "[[Box/A]] -> Box/A.md",
+     "[a](../A.md) -> Box 1/A.md",
+     "[[C]] -> Box 1/Deep/C.md"
+    ],
+    "Box 1/B.md": [
+     "[[A]] -> Box 1/A.md",
+     "[[Box/A]] -> Box/A.md"
+    ],
+    "Box 1/A.md": [
+     "[[B]] -> Box 1/B.md",
+     "[[B]] -> Box 1/B.md",
+     "[[Box/B]] -> Box/B.md",
+     "[[Box/B|b]] -> Box/B.md",
+     "[[A#Part]] -> Box 1/A.md",
+     "[[#Part]] -> Box 1/A.md",
+     "[[Outside]] -> Outside.md",
+     "[b](B.md) -> Box 1/B.md",
+     "[b2](./B.md) -> Box 1/B.md",
+     "[b3](Box/B.md) -> Box/B.md",
+     "[o](../Outside.md) -> Outside.md",
+     "[[Box/Deep/C]] -> Box/Deep/C.md",
+     "[c](Deep/C.md) -> Box 1/Deep/C.md",
+     "![[pic.png]] -> Box 1/pic.png",
+     "![[Box/pic.png]] -> Box/pic.png",
+     "![p](pic.png) -> Box 1/pic.png"
+    ],
+    "Outside.md": [
+     "[[A]] -> Box/A.md",
+     "[[Box/B]] -> Box/B.md",
+     "[md](Box/A.md) -> Box/A.md"
+    ],
+    "Box/Deep/C.md": [
+     "[[Box/A]] -> Box/A.md",
+     "[a](../A.md) -> Box/A.md",
+     "[[C]] -> Box/Deep/C.md"
+    ],
+    "Box/B.md": [
+     "[[A]] -> Box/A.md",
+     "[[Box/A]] -> Box/A.md"
+    ],
+    "Box/A.md": [
+     "[[B]] -> Box/B.md",
+     "[[B]] -> Box/B.md",
+     "[[Box/B]] -> Box/B.md",
+     "[[Box/B|b]] -> Box/B.md",
+     "[[A#Part]] -> Box/A.md",
+     "[[#Part]] -> Box/A.md",
+     "[[Outside]] -> Outside.md",
+     "[b](B.md) -> Box/B.md",
+     "[b2](./B.md) -> Box/B.md",
+     "[b3](Box/B.md) -> Box/B.md",
+     "[o](../Outside.md) -> Outside.md",
+     "[[Box/Deep/C]] -> Box/Deep/C.md",
+     "[c](Deep/C.md) -> Box/Deep/C.md",
+     "![[pic.png]] -> Box/pic.png",
+     "![[Box/pic.png]] -> Box/pic.png",
+     "![p](pic.png) -> Box/pic.png"
+    ]
+   },
+   "ms": 1004
+  },
+  "s04": {
+   "ok": true,
+   "deep": {
+    "menu": [
+     {
+      "title": "New note",
+      "icon": "lucide-edit",
+      "section": "action-primary"
+     },
+     {
+      "title": "New folder",
+      "icon": "lucide-folder-open",
+      "section": "action-primary"
+     },
+     {
+      "title": "New canvas",
+      "icon": "lucide-layout-dashboard",
+      "section": "action-primary"
+     },
+     {
+      "title": "New base",
+      "icon": "lucide-layout-list",
+      "section": "action-primary"
+     },
+     "---",
+     {
+      "title": "Make a copy",
+      "icon": "lucide-files",
+      "section": "action"
+     },
+     {
+      "title": "Move folder to...",
+      "icon": "lucide-folder-tree",
+      "section": "action"
+     },
+     {
+      "title": "Search in folder",
+      "icon": "lucide-folder-search",
+      "section": "action"
+     },
+     {
+      "title": "Bookmark...",
+      "icon": "lucide-bookmark",
+      "section": "action"
+     },
+     "---",
+     {
+      "title": "Copy path",
+      "icon": "lucide-clipboard",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Show in system explorer",
+      "icon": "lucide-arrow-up-right",
+      "section": "system"
+     },
+     "---",
+     "---",
+     {
+      "title": "Rename...",
+      "icon": "lucide-edit-3",
+      "section": "danger"
+     },
+     {
+      "title": "Delete",
+      "icon": "lucide-trash-2",
+      "section": "danger"
+     }
+    ],
+    "clicked": true,
+    "now": {
+     "modals": [],
+     "notices": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "tree-item-inner nav-folder-title-content",
+      "leaf": "file-explorer",
+      "row": "Box/Deep 1",
+      "text": "Deep 1",
+      "selection": "Deep 1"
+     },
+     "renaming": [
+      "Box/Deep 1"
+     ],
+     "leaves": [
+      {
+       "type": "empty",
+       "file": null,
+       "mode": null,
+       "active": false
+      }
+     ]
+    },
+    "later": {
+     "modals": [],
+     "notices": []
+    },
+    "created": {
+     "Box/Deep 1/": null,
+     "Box/Deep 1/C.md": "Up [[Box/A]] and [a](../A.md) and [[C]].\n"
+    },
+    "changed": {},
+    "identical": {
+     "Box/Deep 1/C.md": [
+      "Box/Deep/C.md",
+      "Box 1/Deep/C.md",
+      "Box 2/Deep/C.md"
+     ]
+    }
+   },
+   "again": {
+    "menu": [
+     {
+      "title": "New note",
+      "icon": "lucide-edit",
+      "section": "action-primary"
+     },
+     {
+      "title": "New folder",
+      "icon": "lucide-folder-open",
+      "section": "action-primary"
+     },
+     {
+      "title": "New canvas",
+      "icon": "lucide-layout-dashboard",
+      "section": "action-primary"
+     },
+     {
+      "title": "New base",
+      "icon": "lucide-layout-list",
+      "section": "action-primary"
+     },
+     "---",
+     {
+      "title": "Make a copy",
+      "icon": "lucide-files",
+      "section": "action"
+     },
+     {
+      "title": "Move folder to...",
+      "icon": "lucide-folder-tree",
+      "section": "action"
+     },
+     {
+      "title": "Search in folder",
+      "icon": "lucide-folder-search",
+      "section": "action"
+     },
+     {
+      "title": "Bookmark...",
+      "icon": "lucide-bookmark",
+      "section": "action"
+     },
+     "---",
+     {
+      "title": "Copy path",
+      "icon": "lucide-clipboard",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Show in system explorer",
+      "icon": "lucide-arrow-up-right",
+      "section": "system"
+     },
+     "---",
+     "---",
+     {
+      "title": "Rename...",
+      "icon": "lucide-edit-3",
+      "section": "danger"
+     },
+     {
+      "title": "Delete",
+      "icon": "lucide-trash-2",
+      "section": "danger"
+     }
+    ],
+    "clicked": true,
+    "now": {
+     "modals": [],
+     "notices": [],
+     "focus": {
+      "tag": "DIV",
+      "cls": "tree-item-inner nav-folder-title-content",
+      "leaf": "file-explorer",
+      "row": "Box 3",
+      "text": "Box 3",
+      "selection": "Box 3"
+     },
+     "renaming": [
+      "Box 3"
+     ],
+     "leaves": [
+      {
+       "type": "empty",
+       "file": null,
+       "mode": null,
+       "active": false
+      }
+     ]
+    },
+    "later": {
+     "modals": [],
+     "notices": []
+    },
+    "created": {
+     "Box 3/": null,
+     "Box 3/A.md": "---\nrel: \"[[B]]\"\n---\nBare [[B]]. Path [[Box/B]]. Alias [[Box/B|b]]. Self [[A#Part]] and [[#Part]]. Out [[Outside]].\n\nRelative [b](B.md), [b2](./B.md), root [b3](Box/B.md), up [o](../Outside.md).\n\nEmbed ![[pic.png]] ![[Box/pic.png]] ![p](pic.png). Deep [[Box/Deep/C]] [c](Deep/C.md).\n\n## Part\n",
+     "Box 3/B.md": "Back to [[A]] and [[Box/A]].\r\nA CRLF line.\r\n",
+     "Box 3/Board.canvas": "{\n\t\"nodes\":[\n\t\t{\"id\":\"1\",\"type\":\"file\",\"file\":\"Box/A.md\",\"x\":0,\"y\":0,\"width\":400,\"height\":400}\n\t],\n\t\"edges\":[]\n}",
+     "Box 3/Deep/": null,
+     "Box 3/Deep/C.md": "Up [[Box/A]] and [a](../A.md) and [[C]].\n",
+     "Box 3/Deep 1/": null,
+     "Box 3/Deep 1/C.md": "Up [[Box/A]] and [a](../A.md) and [[C]].\n",
+     "Box 3/Empty/": null,
+     "Box 3/Empty/.keep": "",
+     "Box 3/pic.png": "not really a png"
+    },
+    "changed": {},
+    "identical": {
+     "Box 3/A.md": [
+      "Box/A.md",
+      "Box 1/A.md",
+      "Box 2/A.md"
+     ],
+     "Box 3/B.md": [
+      "Box/B.md",
+      "Box 1/B.md",
+      "Box 2/B.md"
+     ],
+     "Box 3/Board.canvas": [
+      "Box/Board.canvas",
+      "Box 1/Board.canvas",
+      "Box 2/Board.canvas"
+     ],
+     "Box 3/Deep/C.md": [
+      "Box/Deep/C.md",
+      "Box/Deep 1/C.md",
+      "Box 1/Deep/C.md",
+      "Box 2/Deep/C.md"
+     ],
+     "Box 3/Deep 1/C.md": [
+      "Box/Deep/C.md",
+      "Box/Deep 1/C.md",
+      "Box 1/Deep/C.md",
+      "Box 2/Deep/C.md"
+     ],
+     "Box 3/Empty/.keep": [
+      "Box/Empty/.keep",
+      "Box 1/Empty/.keep",
+      "Box 2/Empty/.keep"
+     ],
+     "Box 3/pic.png": [
+      "Box/pic.png",
+      "Box 1/pic.png",
+      "Box 2/pic.png"
+     ]
+    }
+   },
+   "ms": 10249
+  },
+  "s05": {
+   "ok": true,
+   "menu": [
+    {
+     "title": "Open in new tab",
+     "icon": "lucide-file-plus",
+     "section": "open"
+    },
+    {
+     "title": "Open to the right",
+     "icon": "lucide-separator-vertical",
+     "section": "open"
+    },
+    {
+     "title": "Open in new window",
+     "icon": "lucide-picture-in-picture-2",
+     "section": "open"
+    },
+    "---",
+    {
+     "title": "Make a copy",
+     "icon": "lucide-files",
+     "section": "action"
+    },
+    {
+     "title": "Move file to...",
+     "icon": "lucide-folder-tree",
+     "section": "action"
+    },
+    {
+     "title": "Bookmark...",
+     "icon": "lucide-bookmark",
+     "section": "action"
+    },
+    {
+     "title": "Merge entire file with...",
+     "icon": "lucide-git-merge",
+     "section": "action"
+    },
+    "---",
+    {
+     "title": "Copy path",
+     "icon": "lucide-clipboard",
+     "section": null,
+     "submenu": true
+    },
+    "---",
+    {
+     "title": "Open version history",
+     "icon": "lucide-history",
+     "section": "view"
+    },
+    "---",
+    {
+     "title": "Open in default app",
+     "icon": "lucide-arrow-up-right",
+     "section": "system"
+    },
+    {
+     "title": "Show in system explorer",
+     "icon": "lucide-arrow-up-right",
+     "section": "system"
+    },
+    "---",
+    "---",
+    {
+     "title": "Rename...",
+     "icon": "lucide-edit-3",
+     "section": "danger"
+    },
+    {
+     "title": "Delete",
+     "icon": "lucide-trash-2",
+     "section": "danger"
+    }
+   ],
+   "clicked": true,
+   "now": {
+    "modals": [],
+    "notices": [],
+    "focus": {
+     "tag": "DIV",
+     "cls": "inline-title",
+     "leaf": "markdown",
+     "row": null,
+     "text": "A 1",
+     "selection": "A 1"
+    },
+    "renaming": [],
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Box/A 1.md",
+      "mode": "live",
+      "active": true
+     }
+    ]
+   },
+   "later": {
+    "modals": [],
+    "notices": []
+   },
+   "created": {
+    "Box/A 1.md": "---\nrel: \"[[B]]\"\n---\nBare [[B]]. Path [[Box/B]]. Alias [[Box/B|b]]. Self [[A#Part]] and [[#Part]]. Out [[Outside]].\n\nRelative [b](B.md), [b2](./B.md), root [b3](Box/B.md), up [o](../Outside.md).\n\nEmbed ![[pic.png]] ![[Box/pic.png]] ![p](pic.png). Deep [[Box/Deep/C]] [c](Deep/C.md).\n\n## Part\n"
+   },
+   "changed": {},
+   "identical": {
+    "Box/A 1.md": []
+   },
+   "ms": 5130
+  }
+ },
+ "trust": null,
+ "windowAtStart": {
+  "title": "New tab - v.EjYw - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "windowAtEnd": {
+  "title": "A 1 - v.EjYw - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T03:50:54.771Z"
+}

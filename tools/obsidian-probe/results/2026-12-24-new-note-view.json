@@ -1,0 +1,2875 @@
+{
+ "probe": "new-note-view",
+ "startedAt": "2026-12-25T04:00:02.067Z",
+ "steps": {
+  "s01-inline-on-source": {
+   "ok": true,
+   "headerButton": {
+    "made": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "inline-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Untitled",
+      "selection": "Untitled"
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "typed": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "inline-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Named",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "entered": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Named.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "files": {
+     "Named.md": "",
+     "Plan.md": "plan\n",
+     "Sub/": null,
+     "Sub/Inner.md": "inner\n"
+    }
+   },
+   "folderMenu": {
+    "made": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Sub/Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "inline-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Untitled",
+      "selection": "Untitled"
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "typed": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Sub/Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "inline-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Named",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "entered": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Sub/Named.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "files": {
+     "Plan.md": "plan\n",
+     "Sub/": null,
+     "Sub/Inner.md": "inner\n",
+     "Sub/Named.md": ""
+    }
+   },
+   "file-explorer:new-file": {
+    "made": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "inline-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Untitled",
+      "selection": "Untitled"
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "typed": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "inline-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Named",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "entered": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Named.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "files": {
+     "Named.md": "",
+     "Plan.md": "plan\n",
+     "Sub/": null,
+     "Sub/Inner.md": "inner\n"
+    }
+   },
+   "file-explorer:new-file-in-current-tab": {
+    "made": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "inline-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Untitled",
+      "selection": "Untitled"
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "typed": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "inline-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Named",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "entered": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Named.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "files": {
+     "Named.md": "",
+     "Plan.md": "plan\n",
+     "Sub/": null,
+     "Sub/Inner.md": "inner\n"
+    }
+   },
+   "file-explorer:new-file-in-new-pane": {
+    "made": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "inline-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Untitled",
+      "selection": "Untitled"
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "typed": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "inline-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Named",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "entered": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Named.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "files": {
+     "Named.md": "",
+     "Plan.md": "plan\n",
+     "Sub/": null,
+     "Sub/Inner.md": "inner\n"
+    }
+   },
+   "appJson": "{\n  \"showInlineTitle\": true,\n  \"defaultViewMode\": \"source\"\n}",
+   "ms": 27135
+  },
+  "s01-inline-on-preview": {
+   "ok": true,
+   "headerButton": {
+    "made": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "inline-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Untitled",
+      "selection": "Untitled"
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "typed": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "inline-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Named",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "entered": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Named.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "files": {
+     "Named.md": "",
+     "Plan.md": "plan\n",
+     "Sub/": null,
+     "Sub/Inner.md": "inner\n"
+    }
+   },
+   "folderMenu": {
+    "made": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Sub/Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "inline-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Untitled",
+      "selection": "Untitled"
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "typed": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Sub/Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "inline-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Named",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "entered": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Sub/Named.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "files": {
+     "Plan.md": "plan\n",
+     "Sub/": null,
+     "Sub/Inner.md": "inner\n",
+     "Sub/Named.md": ""
+    }
+   },
+   "file-explorer:new-file": {
+    "made": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "inline-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Untitled",
+      "selection": "Untitled"
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "typed": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "inline-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Named",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "entered": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Named.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "files": {
+     "Named.md": "",
+     "Plan.md": "plan\n",
+     "Sub/": null,
+     "Sub/Inner.md": "inner\n"
+    }
+   },
+   "file-explorer:new-file-in-current-tab": {
+    "made": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "inline-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Untitled",
+      "selection": "Untitled"
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "typed": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "inline-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Named",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "entered": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Named.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "files": {
+     "Named.md": "",
+     "Plan.md": "plan\n",
+     "Sub/": null,
+     "Sub/Inner.md": "inner\n"
+    }
+   },
+   "file-explorer:new-file-in-new-pane": {
+    "made": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "inline-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Untitled",
+      "selection": "Untitled"
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "typed": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "inline-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Named",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "entered": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Named.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": true
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "files": {
+     "Named.md": "",
+     "Plan.md": "plan\n",
+     "Sub/": null,
+     "Sub/Inner.md": "inner\n"
+    }
+   },
+   "appJson": "{\n  \"showInlineTitle\": true,\n  \"defaultViewMode\": \"preview\"\n}",
+   "ms": 27079
+  },
+  "s01-inline-off-source": {
+   "ok": true,
+   "headerButton": {
+    "made": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "view-header-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Untitled",
+      "selection": "Untitled"
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "typed": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "view-header-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Named",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "entered": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Named.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "files": {
+     "Named.md": "",
+     "Plan.md": "plan\n",
+     "Sub/": null,
+     "Sub/Inner.md": "inner\n"
+    }
+   },
+   "folderMenu": {
+    "made": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Sub/Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "view-header-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Untitled",
+      "selection": "Untitled"
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "typed": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Sub/Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "view-header-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Named",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "entered": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Sub/Named.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "files": {
+     "Plan.md": "plan\n",
+     "Sub/": null,
+     "Sub/Inner.md": "inner\n",
+     "Sub/Named.md": ""
+    }
+   },
+   "file-explorer:new-file": {
+    "made": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "view-header-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Untitled",
+      "selection": "Untitled"
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "typed": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "view-header-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Named",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "entered": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Named.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "files": {
+     "Named.md": "",
+     "Plan.md": "plan\n",
+     "Sub/": null,
+     "Sub/Inner.md": "inner\n"
+    }
+   },
+   "file-explorer:new-file-in-current-tab": {
+    "made": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "view-header-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Untitled",
+      "selection": "Untitled"
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "typed": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "view-header-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Named",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "entered": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Named.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "files": {
+     "Named.md": "",
+     "Plan.md": "plan\n",
+     "Sub/": null,
+     "Sub/Inner.md": "inner\n"
+    }
+   },
+   "file-explorer:new-file-in-new-pane": {
+    "made": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "view-header-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Untitled",
+      "selection": "Untitled"
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "typed": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "view-header-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Named",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "entered": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Named.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "files": {
+     "Named.md": "",
+     "Plan.md": "plan\n",
+     "Sub/": null,
+     "Sub/Inner.md": "inner\n"
+    }
+   },
+   "appJson": "{\n  \"showInlineTitle\": false,\n  \"defaultViewMode\": \"source\"\n}",
+   "ms": 27075
+  },
+  "s01-inline-off-preview": {
+   "ok": true,
+   "headerButton": {
+    "made": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "view-header-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Untitled",
+      "selection": "Untitled"
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "typed": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "view-header-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Named",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "entered": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Named.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "files": {
+     "Named.md": "",
+     "Plan.md": "plan\n",
+     "Sub/": null,
+     "Sub/Inner.md": "inner\n"
+    }
+   },
+   "folderMenu": {
+    "made": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Sub/Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "view-header-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Untitled",
+      "selection": "Untitled"
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "typed": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Sub/Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "view-header-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Named",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "entered": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Sub/Named.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "files": {
+     "Plan.md": "plan\n",
+     "Sub/": null,
+     "Sub/Inner.md": "inner\n",
+     "Sub/Named.md": ""
+    }
+   },
+   "file-explorer:new-file": {
+    "made": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "view-header-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Untitled",
+      "selection": "Untitled"
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "typed": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "view-header-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Named",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "entered": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Named.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "files": {
+     "Named.md": "",
+     "Plan.md": "plan\n",
+     "Sub/": null,
+     "Sub/Inner.md": "inner\n"
+    }
+   },
+   "file-explorer:new-file-in-current-tab": {
+    "made": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "view-header-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Untitled",
+      "selection": "Untitled"
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "typed": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "view-header-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Named",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "entered": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Named.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "files": {
+     "Named.md": "",
+     "Plan.md": "plan\n",
+     "Sub/": null,
+     "Sub/Inner.md": "inner\n"
+    }
+   },
+   "file-explorer:new-file-in-new-pane": {
+    "made": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "view-header-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Untitled",
+      "selection": "Untitled"
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "typed": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Untitled.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "view-header-title",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Named",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Untitled",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "entered": {
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Plan.md",
+       "mode": "live",
+       "active": false
+      },
+      {
+       "type": "markdown",
+       "file": "Named.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "",
+      "selection": ""
+     },
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "renaming": [],
+     "inlineTitle": [
+      {
+       "text": "Named",
+       "shown": false
+      }
+     ],
+     "headerTitleEditable": [
+      "true"
+     ],
+     "modals": []
+    },
+    "files": {
+     "Named.md": "",
+     "Plan.md": "plan\n",
+     "Sub/": null,
+     "Sub/Inner.md": "inner\n"
+    }
+   },
+   "appJson": "{\n  \"showInlineTitle\": false,\n  \"defaultViewMode\": \"preview\"\n}",
+   "ms": 27071
+  },
+  "s02": {
+   "ok": true,
+   "before": {
+    "split": "vertical",
+    "children": [
+     {
+      "split": "tabs",
+      "children": [
+       {
+        "leaf": "markdown",
+        "file": "Plan.md",
+        "active": true
+       }
+      ]
+     }
+    ]
+   },
+   "after": {
+    "split": "vertical",
+    "children": [
+     {
+      "split": "tabs",
+      "children": [
+       {
+        "leaf": "markdown",
+        "file": "Plan.md",
+        "active": false
+       }
+      ]
+     },
+     {
+      "split": "tabs",
+      "children": [
+       {
+        "leaf": "markdown",
+        "file": "Untitled.md",
+        "active": true
+       }
+      ]
+     }
+    ]
+   },
+   "rects": [
+    {
+     "x": 344,
+     "y": 0,
+     "w": 528,
+     "h": 950,
+     "title": "Plan"
+    },
+    {
+     "x": 872,
+     "y": 0,
+     "w": 528,
+     "h": 950,
+     "title": "Untitled"
+    }
+   ],
+   "name": "Create note to the right",
+   "ms": 1924
+  }
+ },
+ "trust": null,
+ "windowAtStart": {
+  "title": "New tab - v.w9iG - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "windowAtEnd": {
+  "title": "Untitled - v.w9iG - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T04:01:53.620Z"
+}

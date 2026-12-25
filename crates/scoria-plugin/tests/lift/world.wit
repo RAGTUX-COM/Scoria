@@ -1,0 +1,11 @@
+/// The world of `lift.wat`: `plugin` and every optional interface the host
+/// looks up, so that each value a guest can hand the host has a way in.
+package scoria:lift;
+world lift {
+  include scoria:plugin/plugin@0.1.0;
+  import scoria:plugin/suggest@0.1.0;
+  export scoria:plugin/events@0.1.0;
+  export scoria:plugin/settings@0.1.0;
+  export scoria:plugin/menus@0.1.0;
+  export scoria:plugin/suggest-handler@0.1.0;
+}

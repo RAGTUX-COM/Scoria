@@ -1,0 +1,4513 @@
+{
+ "probe": "edit-link-tag",
+ "startedAt": "2026-12-25T03:40:03.701Z",
+ "steps": {
+  "s01-live": {
+   "ok": true,
+   "wikilink": {
+    "caret": {
+     "from": {
+      "line": 2,
+      "ch": 8
+     },
+     "to": {
+      "line": 2,
+      "ch": 8
+     },
+     "selection": ""
+    },
+    "menu": [
+     {
+      "title": "Open in new tab",
+      "icon": "lucide-file-plus",
+      "section": "open"
+     },
+     {
+      "title": "Open to the right",
+      "icon": "lucide-separator-vertical",
+      "section": "open"
+     },
+     {
+      "title": "Open in new window",
+      "icon": "lucide-picture-in-picture-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy path",
+      "icon": "lucide-clipboard",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Rename...",
+      "icon": "lucide-edit-3",
+      "section": "action"
+     },
+     {
+      "title": "Move file to...",
+      "icon": "lucide-folder-tree",
+      "section": "action"
+     },
+     {
+      "title": "Bookmark...",
+      "icon": "lucide-bookmark",
+      "section": "action"
+     },
+     "---",
+     "---",
+     {
+      "title": "Open in default app",
+      "icon": "lucide-arrow-up-right",
+      "section": "system"
+     },
+     {
+      "title": "Show in system explorer",
+      "icon": "lucide-arrow-up-right",
+      "section": "system"
+     },
+     {
+      "title": "Reveal file in navigation",
+      "icon": "lucide-folder-open",
+      "section": "system"
+     }
+    ]
+   },
+   "alias": {
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 20
+     },
+     "to": {
+      "line": 4,
+      "ch": 20
+     },
+     "selection": ""
+    },
+    "menu": [
+     {
+      "title": "Open in new tab",
+      "icon": "lucide-file-plus",
+      "section": "open"
+     },
+     {
+      "title": "Open to the right",
+      "icon": "lucide-separator-vertical",
+      "section": "open"
+     },
+     {
+      "title": "Open in new window",
+      "icon": "lucide-picture-in-picture-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy path",
+      "icon": "lucide-clipboard",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Rename...",
+      "icon": "lucide-edit-3",
+      "section": "action"
+     },
+     {
+      "title": "Move file to...",
+      "icon": "lucide-folder-tree",
+      "section": "action"
+     },
+     {
+      "title": "Bookmark...",
+      "icon": "lucide-bookmark",
+      "section": "action"
+     },
+     "---",
+     "---",
+     {
+      "title": "Open in default app",
+      "icon": "lucide-arrow-up-right",
+      "section": "system"
+     },
+     {
+      "title": "Show in system explorer",
+      "icon": "lucide-arrow-up-right",
+      "section": "system"
+     },
+     {
+      "title": "Reveal file in navigation",
+      "icon": "lucide-folder-open",
+      "section": "system"
+     }
+    ]
+   },
+   "heading": {
+    "caret": {
+     "from": {
+      "line": 6,
+      "ch": 12
+     },
+     "to": {
+      "line": 6,
+      "ch": 12
+     },
+     "selection": ""
+    },
+    "menu": [
+     {
+      "title": "Open in new tab",
+      "icon": "lucide-file-plus",
+      "section": "open"
+     },
+     {
+      "title": "Open to the right",
+      "icon": "lucide-separator-vertical",
+      "section": "open"
+     },
+     {
+      "title": "Open in new window",
+      "icon": "lucide-picture-in-picture-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy path",
+      "icon": "lucide-clipboard",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Rename...",
+      "icon": "lucide-edit-3",
+      "section": "action"
+     },
+     {
+      "title": "Move file to...",
+      "icon": "lucide-folder-tree",
+      "section": "action"
+     },
+     {
+      "title": "Bookmark...",
+      "icon": "lucide-bookmark",
+      "section": "action"
+     },
+     "---",
+     "---",
+     {
+      "title": "Open in default app",
+      "icon": "lucide-arrow-up-right",
+      "section": "system"
+     },
+     {
+      "title": "Show in system explorer",
+      "icon": "lucide-arrow-up-right",
+      "section": "system"
+     },
+     {
+      "title": "Reveal file in navigation",
+      "icon": "lucide-folder-open",
+      "section": "system"
+     }
+    ]
+   },
+   "dangling": {
+    "caret": {
+     "from": {
+      "line": 8,
+      "ch": 14
+     },
+     "to": {
+      "line": 8,
+      "ch": 14
+     },
+     "selection": ""
+    },
+    "menu": [
+     {
+      "title": "Create this file",
+      "icon": "lucide-file",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     }
+    ]
+   },
+   "markdown": {
+    "caret": {
+     "from": {
+      "line": 10,
+      "ch": 12
+     },
+     "to": {
+      "line": 10,
+      "ch": 12
+     },
+     "selection": ""
+    },
+    "menu": [
+     {
+      "title": "Open in new tab",
+      "icon": "lucide-file-plus",
+      "section": "open"
+     },
+     {
+      "title": "Open to the right",
+      "icon": "lucide-separator-vertical",
+      "section": "open"
+     },
+     {
+      "title": "Open in new window",
+      "icon": "lucide-picture-in-picture-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy path",
+      "icon": "lucide-clipboard",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Rename...",
+      "icon": "lucide-edit-3",
+      "section": "action"
+     },
+     {
+      "title": "Move file to...",
+      "icon": "lucide-folder-tree",
+      "section": "action"
+     },
+     {
+      "title": "Bookmark...",
+      "icon": "lucide-bookmark",
+      "section": "action"
+     },
+     "---",
+     "---",
+     {
+      "title": "Open in default app",
+      "icon": "lucide-arrow-up-right",
+      "section": "system"
+     },
+     {
+      "title": "Show in system explorer",
+      "icon": "lucide-arrow-up-right",
+      "section": "system"
+     },
+     {
+      "title": "Reveal file in navigation",
+      "icon": "lucide-folder-open",
+      "section": "system"
+     }
+    ]
+   },
+   "external": {
+    "caret": {
+     "from": {
+      "line": 12,
+      "ch": 12
+     },
+     "to": {
+      "line": 12,
+      "ch": 12
+     },
+     "selection": ""
+    },
+    "menu": [
+     {
+      "title": "Open link in default browser",
+      "icon": "lucide-globe-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy URL",
+      "icon": "lucide-link",
+      "section": "info"
+     }
+    ]
+   },
+   "bare": {
+    "caret": {
+     "from": {
+      "line": 14,
+      "ch": 12
+     },
+     "to": {
+      "line": 14,
+      "ch": 12
+     },
+     "selection": ""
+    },
+    "menu": [
+     {
+      "title": "Open link in default browser",
+      "icon": "lucide-globe-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy URL",
+      "icon": "lucide-link",
+      "section": "info"
+     }
+    ]
+   },
+   "tag": {
+    "caret": {
+     "from": {
+      "line": 16,
+      "ch": 7
+     },
+     "to": {
+      "line": 16,
+      "ch": 7
+     },
+     "selection": ""
+    },
+    "menu": [
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit tag",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     }
+    ]
+   },
+   "nestedTag": {
+    "caret": {
+     "from": {
+      "line": 18,
+      "ch": 11
+     },
+     "to": {
+      "line": 18,
+      "ch": 11
+     },
+     "selection": ""
+    },
+    "menu": [
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit tag",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     }
+    ]
+   },
+   "embed": {
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "menu": [
+     {
+      "title": "Readable line length",
+      "icon": "lucide-ruler",
+      "section": "view"
+     },
+     {
+      "title": "Line numbers",
+      "icon": "lucide-list-ordered",
+      "section": "view"
+     },
+     {
+      "title": "Inline title",
+      "icon": "lucide-text-initial",
+      "section": "view"
+     }
+    ]
+   },
+   "ms": 25470
+  },
+  "s02-live": {
+   "ok": true,
+   "wikilink": {
+    "row": "Edit link",
+    "withMenu": {
+     "from": {
+      "line": 2,
+      "ch": 8
+     },
+     "to": {
+      "line": 2,
+      "ch": 8
+     },
+     "selection": ""
+    },
+    "after": {
+     "caret": {
+      "from": {
+       "line": 2,
+       "ch": 6
+      },
+      "to": {
+       "line": 2,
+       "ch": 12
+      },
+      "selection": "Target"
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias shown text here.Head Ta",
+      "selection": "Target"
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "See [[Target]] here."
+    },
+    "noteChanged": false
+   },
+   "alias": {
+    "row": "Edit link",
+    "withMenu": {
+     "from": {
+      "line": 4,
+      "ch": 20
+     },
+     "to": {
+      "line": 4,
+      "ch": 20
+     },
+     "selection": ""
+    },
+    "after": {
+     "caret": {
+      "from": {
+       "line": 4,
+       "ch": 8
+      },
+      "to": {
+       "line": 4,
+       "ch": 25
+      },
+      "selection": "Target|shown text"
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See Target here.Alias [[Target|shown text]] here.",
+      "selection": "Target|shown text"
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "Alias [[Target|shown text]] here."
+    },
+    "noteChanged": false
+   },
+   "heading": {
+    "row": "Edit link",
+    "withMenu": {
+     "from": {
+      "line": 6,
+      "ch": 12
+     },
+     "to": {
+      "line": 6,
+      "ch": 12
+     },
+     "selection": ""
+    },
+    "after": {
+     "caret": {
+      "from": {
+       "line": 6,
+       "ch": 7
+      },
+      "to": {
+       "line": 6,
+       "ch": 18
+      },
+      "selection": "Target#Part"
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See Target here.Alias shown text here.Head [[Targ",
+      "selection": "Target#Part"
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "Head [[Target#Part]] here."
+    },
+    "noteChanged": false
+   },
+   "dangling": {
+    "row": "Edit link",
+    "withMenu": {
+     "from": {
+      "line": 8,
+      "ch": 14
+     },
+     "to": {
+      "line": 8,
+      "ch": 14
+     },
+     "selection": ""
+    },
+    "after": {
+     "caret": {
+      "from": {
+       "line": 8,
+       "ch": 11
+      },
+      "to": {
+       "line": 8,
+       "ch": 18
+      },
+      "selection": "Nowhere"
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See Target here.Alias shown text here.Head Target",
+      "selection": "Nowhere"
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "Dangling [[Nowhere]] here."
+    },
+    "noteChanged": false
+   },
+   "markdown": {
+    "row": "Edit link",
+    "withMenu": {
+     "from": {
+      "line": 10,
+      "ch": 12
+     },
+     "to": {
+      "line": 10,
+      "ch": 12
+     },
+     "selection": ""
+    },
+    "after": {
+     "caret": {
+      "from": {
+       "line": 10,
+       "ch": 17
+      },
+      "to": {
+       "line": 10,
+       "ch": 26
+      },
+      "selection": "Target.md"
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See Target here.Alias shown text here.Head Target",
+      "selection": "Target.md"
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "Markdown [label](Target.md) here."
+    },
+    "noteChanged": false
+   },
+   "external": {
+    "row": "Edit link",
+    "withMenu": {
+     "from": {
+      "line": 12,
+      "ch": 12
+     },
+     "to": {
+      "line": 12,
+      "ch": 12
+     },
+     "selection": ""
+    },
+    "after": {
+     "caret": {
+      "from": {
+       "line": 12,
+       "ch": 16
+      },
+      "to": {
+       "line": 12,
+       "ch": 36
+      },
+      "selection": "https://example.com/"
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See Target here.Alias shown text here.Head Target",
+      "selection": "https://example.com/"
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "External [site](https://example.com/) here."
+    },
+    "noteChanged": false
+   },
+   "bare": {
+    "row": "Edit link",
+    "withMenu": {
+     "from": {
+      "line": 14,
+      "ch": 12
+     },
+     "to": {
+      "line": 14,
+      "ch": 12
+     },
+     "selection": ""
+    },
+    "after": {
+     "caret": {
+      "from": {
+       "line": 14,
+       "ch": 5
+      },
+      "to": {
+       "line": 14,
+       "ch": 25
+      },
+      "selection": "https://example.com/"
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See Target here.Alias shown text here.Head Target",
+      "selection": "https://example.com/"
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "Bare https://example.com/ here."
+    },
+    "noteChanged": false
+   },
+   "tag": {
+    "row": "Edit tag",
+    "withMenu": {
+     "from": {
+      "line": 16,
+      "ch": 7
+     },
+     "to": {
+      "line": 16,
+      "ch": 7
+     },
+     "selection": ""
+    },
+    "after": {
+     "caret": {
+      "from": {
+       "line": 16,
+       "ch": 5
+      },
+      "to": {
+       "line": 16,
+       "ch": 10
+      },
+      "selection": "probe"
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See Target here.Alias shown text here.Head Target",
+      "selection": "probe"
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "Tag #probe here."
+    },
+    "noteChanged": false
+   },
+   "nestedTag": {
+    "row": "Edit tag",
+    "withMenu": {
+     "from": {
+      "line": 18,
+      "ch": 11
+     },
+     "to": {
+      "line": 18,
+      "ch": 11
+     },
+     "selection": ""
+    },
+    "after": {
+     "caret": {
+      "from": {
+       "line": 18,
+       "ch": 8
+      },
+      "to": {
+       "line": 18,
+       "ch": 16
+      },
+      "selection": "area/sub"
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See Target here.Alias shown text here.Head Target",
+      "selection": "area/sub"
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "Nested #area/sub here."
+    },
+    "noteChanged": false
+   },
+   "embed": {
+    "row": null,
+    "withMenu": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    }
+   },
+   "ms": 48815
+  },
+  "s03-live": {
+   "ok": true,
+   "wikilink": {
+    "row": "Edit link",
+    "typed": {
+     "caret": {
+      "from": {
+       "line": 2,
+       "ch": 9
+      },
+      "to": {
+       "line": 2,
+       "ch": 9
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Zed]] here.Alias shown text here.Head Targe",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [
+      {
+       "cls": "suggestion-container",
+       "title": "",
+       "text": "No match found#to link heading^to link blocks|to change display text",
+       "inputs": []
+      }
+     ],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "See [[Zed]] here."
+    },
+    "escaped": {
+     "caret": {
+      "from": {
+       "line": 2,
+       "ch": 9
+      },
+      "to": {
+       "line": 2,
+       "ch": 9
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Zed]] here.Alias shown text here.Head Targe",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "See [[Zed]] here."
+    },
+    "line": "See [[Zed]] here.",
+    "others": {
+     "Target.md": "unchanged",
+     "Other.md": "unchanged"
+    },
+    "files": [
+     "Note.md",
+     "Other.md",
+     "Target.md"
+    ]
+   },
+   "alias": {
+    "row": "Edit link",
+    "typed": {
+     "caret": {
+      "from": {
+       "line": 4,
+       "ch": 11
+      },
+      "to": {
+       "line": 4,
+       "ch": 11
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See Target here.Alias [[Zed]] here.Head Target#Pa",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [
+      {
+       "cls": "suggestion-container",
+       "title": "",
+       "text": "No match found#to link heading^to link blocks|to change display text",
+       "inputs": []
+      }
+     ],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "Alias [[Zed]] here."
+    },
+    "escaped": {
+     "caret": {
+      "from": {
+       "line": 4,
+       "ch": 11
+      },
+      "to": {
+       "line": 4,
+       "ch": 11
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See Target here.Alias [[Zed]] here.Head Target#Pa",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "Alias [[Zed]] here."
+    },
+    "line": "Alias [[Zed]] here.",
+    "others": {
+     "Target.md": "unchanged",
+     "Other.md": "unchanged"
+    },
+    "files": [
+     "Note.md",
+     "Other.md",
+     "Target.md"
+    ]
+   },
+   "heading": {
+    "row": "Edit link",
+    "typed": {
+     "caret": {
+      "from": {
+       "line": 6,
+       "ch": 10
+      },
+      "to": {
+       "line": 6,
+       "ch": 10
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See Target here.Alias shown text here.Head [[Zed]",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [
+      {
+       "cls": "suggestion-container",
+       "title": "",
+       "text": "No match found#to link heading^to link blocks|to change display text",
+       "inputs": []
+      }
+     ],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "Head [[Zed]] here."
+    },
+    "escaped": {
+     "caret": {
+      "from": {
+       "line": 6,
+       "ch": 10
+      },
+      "to": {
+       "line": 6,
+       "ch": 10
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See Target here.Alias shown text here.Head [[Zed]",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "Head [[Zed]] here."
+    },
+    "line": "Head [[Zed]] here.",
+    "others": {
+     "Target.md": "unchanged",
+     "Other.md": "unchanged"
+    },
+    "files": [
+     "Note.md",
+     "Other.md",
+     "Target.md"
+    ]
+   },
+   "dangling": {
+    "row": "Edit link",
+    "typed": {
+     "caret": {
+      "from": {
+       "line": 8,
+       "ch": 14
+      },
+      "to": {
+       "line": 8,
+       "ch": 14
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See Target here.Alias shown text here.Head Target",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [
+      {
+       "cls": "suggestion-container",
+       "title": "",
+       "text": "No match found#to link heading^to link blocks|to change display text",
+       "inputs": []
+      }
+     ],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "Dangling [[Zed]] here."
+    },
+    "escaped": {
+     "caret": {
+      "from": {
+       "line": 8,
+       "ch": 14
+      },
+      "to": {
+       "line": 8,
+       "ch": 14
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See Target here.Alias shown text here.Head Target",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "Dangling [[Zed]] here."
+    },
+    "line": "Dangling [[Zed]] here.",
+    "others": {
+     "Target.md": "unchanged",
+     "Other.md": "unchanged"
+    },
+    "files": [
+     "Note.md",
+     "Other.md",
+     "Target.md"
+    ]
+   },
+   "markdown": {
+    "row": "Edit link",
+    "typed": {
+     "caret": {
+      "from": {
+       "line": 10,
+       "ch": 20
+      },
+      "to": {
+       "line": 10,
+       "ch": 20
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See Target here.Alias shown text here.Head Target",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "Markdown [label](Zed) here."
+    },
+    "escaped": {
+     "caret": {
+      "from": {
+       "line": 10,
+       "ch": 20
+      },
+      "to": {
+       "line": 10,
+       "ch": 20
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See Target here.Alias shown text here.Head Target",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "Markdown [label](Zed) here."
+    },
+    "line": "Markdown [label](Zed) here.",
+    "others": {
+     "Target.md": "unchanged",
+     "Other.md": "unchanged"
+    },
+    "files": [
+     "Note.md",
+     "Other.md",
+     "Target.md"
+    ]
+   },
+   "external": {
+    "row": "Edit link",
+    "typed": {
+     "caret": {
+      "from": {
+       "line": 12,
+       "ch": 19
+      },
+      "to": {
+       "line": 12,
+       "ch": 19
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See Target here.Alias shown text here.Head Target",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "External [site](Zed) here."
+    },
+    "escaped": {
+     "caret": {
+      "from": {
+       "line": 12,
+       "ch": 19
+      },
+      "to": {
+       "line": 12,
+       "ch": 19
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See Target here.Alias shown text here.Head Target",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "External [site](Zed) here."
+    },
+    "line": "External [site](Zed) here.",
+    "others": {
+     "Target.md": "unchanged",
+     "Other.md": "unchanged"
+    },
+    "files": [
+     "Note.md",
+     "Other.md",
+     "Target.md"
+    ]
+   },
+   "bare": {
+    "row": "Edit link",
+    "typed": {
+     "caret": {
+      "from": {
+       "line": 14,
+       "ch": 8
+      },
+      "to": {
+       "line": 14,
+       "ch": 8
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See Target here.Alias shown text here.Head Target",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "Bare Zed here."
+    },
+    "escaped": {
+     "caret": {
+      "from": {
+       "line": 14,
+       "ch": 8
+      },
+      "to": {
+       "line": 14,
+       "ch": 8
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See Target here.Alias shown text here.Head Target",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "Bare Zed here."
+    },
+    "line": "Bare Zed here.",
+    "others": {
+     "Target.md": "unchanged",
+     "Other.md": "unchanged"
+    },
+    "files": [
+     "Note.md",
+     "Other.md",
+     "Target.md"
+    ]
+   },
+   "tag": {
+    "row": "Edit tag",
+    "typed": {
+     "caret": {
+      "from": {
+       "line": 16,
+       "ch": 8
+      },
+      "to": {
+       "line": 16,
+       "ch": 8
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See Target here.Alias shown text here.Head Target",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "Tag #Zed here."
+    },
+    "escaped": {
+     "caret": {
+      "from": {
+       "line": 16,
+       "ch": 8
+      },
+      "to": {
+       "line": 16,
+       "ch": 8
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See Target here.Alias shown text here.Head Target",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "Tag #Zed here."
+    },
+    "line": "Tag #Zed here.",
+    "others": {
+     "Target.md": "unchanged",
+     "Other.md": "unchanged"
+    },
+    "files": [
+     "Note.md",
+     "Other.md",
+     "Target.md"
+    ]
+   },
+   "nestedTag": {
+    "row": "Edit tag",
+    "typed": {
+     "caret": {
+      "from": {
+       "line": 18,
+       "ch": 11
+      },
+      "to": {
+       "line": 18,
+       "ch": 11
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See Target here.Alias shown text here.Head Target",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "Nested #Zed here."
+    },
+    "escaped": {
+     "caret": {
+      "from": {
+       "line": 18,
+       "ch": 11
+      },
+      "to": {
+       "line": 18,
+       "ch": 11
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See Target here.Alias shown text here.Head Target",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "live",
+       "active": true
+      }
+     ],
+     "line": "Nested #Zed here."
+    },
+    "line": "Nested #Zed here.",
+    "others": {
+     "Target.md": "unchanged",
+     "Other.md": "unchanged"
+    },
+    "files": [
+     "Note.md",
+     "Other.md",
+     "Target.md"
+    ]
+   },
+   "ms": 56053
+  },
+  "s01-source": {
+   "ok": true,
+   "wikilink": {
+    "caret": {
+     "from": {
+      "line": 2,
+      "ch": 8
+     },
+     "to": {
+      "line": 2,
+      "ch": 8
+     },
+     "selection": ""
+    },
+    "menu": [
+     {
+      "title": "Open in new tab",
+      "icon": "lucide-file-plus",
+      "section": "open"
+     },
+     {
+      "title": "Open to the right",
+      "icon": "lucide-separator-vertical",
+      "section": "open"
+     },
+     {
+      "title": "Open in new window",
+      "icon": "lucide-picture-in-picture-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy path",
+      "icon": "lucide-clipboard",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Rename...",
+      "icon": "lucide-edit-3",
+      "section": "action"
+     },
+     {
+      "title": "Move file to...",
+      "icon": "lucide-folder-tree",
+      "section": "action"
+     },
+     {
+      "title": "Bookmark...",
+      "icon": "lucide-bookmark",
+      "section": "action"
+     },
+     "---",
+     "---",
+     {
+      "title": "Open in default app",
+      "icon": "lucide-arrow-up-right",
+      "section": "system"
+     },
+     {
+      "title": "Show in system explorer",
+      "icon": "lucide-arrow-up-right",
+      "section": "system"
+     },
+     {
+      "title": "Reveal file in navigation",
+      "icon": "lucide-folder-open",
+      "section": "system"
+     }
+    ]
+   },
+   "alias": {
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 20
+     },
+     "to": {
+      "line": 4,
+      "ch": 20
+     },
+     "selection": ""
+    },
+    "menu": [
+     {
+      "title": "Open in new tab",
+      "icon": "lucide-file-plus",
+      "section": "open"
+     },
+     {
+      "title": "Open to the right",
+      "icon": "lucide-separator-vertical",
+      "section": "open"
+     },
+     {
+      "title": "Open in new window",
+      "icon": "lucide-picture-in-picture-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy path",
+      "icon": "lucide-clipboard",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Rename...",
+      "icon": "lucide-edit-3",
+      "section": "action"
+     },
+     {
+      "title": "Move file to...",
+      "icon": "lucide-folder-tree",
+      "section": "action"
+     },
+     {
+      "title": "Bookmark...",
+      "icon": "lucide-bookmark",
+      "section": "action"
+     },
+     "---",
+     "---",
+     {
+      "title": "Open in default app",
+      "icon": "lucide-arrow-up-right",
+      "section": "system"
+     },
+     {
+      "title": "Show in system explorer",
+      "icon": "lucide-arrow-up-right",
+      "section": "system"
+     },
+     {
+      "title": "Reveal file in navigation",
+      "icon": "lucide-folder-open",
+      "section": "system"
+     }
+    ]
+   },
+   "heading": {
+    "caret": {
+     "from": {
+      "line": 6,
+      "ch": 12
+     },
+     "to": {
+      "line": 6,
+      "ch": 12
+     },
+     "selection": ""
+    },
+    "menu": [
+     {
+      "title": "Open in new tab",
+      "icon": "lucide-file-plus",
+      "section": "open"
+     },
+     {
+      "title": "Open to the right",
+      "icon": "lucide-separator-vertical",
+      "section": "open"
+     },
+     {
+      "title": "Open in new window",
+      "icon": "lucide-picture-in-picture-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy path",
+      "icon": "lucide-clipboard",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Rename...",
+      "icon": "lucide-edit-3",
+      "section": "action"
+     },
+     {
+      "title": "Move file to...",
+      "icon": "lucide-folder-tree",
+      "section": "action"
+     },
+     {
+      "title": "Bookmark...",
+      "icon": "lucide-bookmark",
+      "section": "action"
+     },
+     "---",
+     "---",
+     {
+      "title": "Open in default app",
+      "icon": "lucide-arrow-up-right",
+      "section": "system"
+     },
+     {
+      "title": "Show in system explorer",
+      "icon": "lucide-arrow-up-right",
+      "section": "system"
+     },
+     {
+      "title": "Reveal file in navigation",
+      "icon": "lucide-folder-open",
+      "section": "system"
+     }
+    ]
+   },
+   "dangling": {
+    "caret": {
+     "from": {
+      "line": 8,
+      "ch": 14
+     },
+     "to": {
+      "line": 8,
+      "ch": 14
+     },
+     "selection": ""
+    },
+    "menu": [
+     {
+      "title": "Create this file",
+      "icon": "lucide-file",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     }
+    ]
+   },
+   "markdown": {
+    "caret": {
+     "from": {
+      "line": 10,
+      "ch": 12
+     },
+     "to": {
+      "line": 10,
+      "ch": 12
+     },
+     "selection": ""
+    },
+    "menu": [
+     {
+      "title": "Open in new tab",
+      "icon": "lucide-file-plus",
+      "section": "open"
+     },
+     {
+      "title": "Open to the right",
+      "icon": "lucide-separator-vertical",
+      "section": "open"
+     },
+     {
+      "title": "Open in new window",
+      "icon": "lucide-picture-in-picture-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy path",
+      "icon": "lucide-clipboard",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Rename...",
+      "icon": "lucide-edit-3",
+      "section": "action"
+     },
+     {
+      "title": "Move file to...",
+      "icon": "lucide-folder-tree",
+      "section": "action"
+     },
+     {
+      "title": "Bookmark...",
+      "icon": "lucide-bookmark",
+      "section": "action"
+     },
+     "---",
+     "---",
+     {
+      "title": "Open in default app",
+      "icon": "lucide-arrow-up-right",
+      "section": "system"
+     },
+     {
+      "title": "Show in system explorer",
+      "icon": "lucide-arrow-up-right",
+      "section": "system"
+     },
+     {
+      "title": "Reveal file in navigation",
+      "icon": "lucide-folder-open",
+      "section": "system"
+     }
+    ]
+   },
+   "external": {
+    "caret": {
+     "from": {
+      "line": 12,
+      "ch": 12
+     },
+     "to": {
+      "line": 12,
+      "ch": 12
+     },
+     "selection": ""
+    },
+    "menu": [
+     {
+      "title": "Open link in default browser",
+      "icon": "lucide-globe-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy URL",
+      "icon": "lucide-link",
+      "section": "info"
+     }
+    ]
+   },
+   "bare": {
+    "caret": {
+     "from": {
+      "line": 14,
+      "ch": 12
+     },
+     "to": {
+      "line": 14,
+      "ch": 12
+     },
+     "selection": ""
+    },
+    "menu": [
+     {
+      "title": "Open link in default browser",
+      "icon": "lucide-globe-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy URL",
+      "icon": "lucide-link",
+      "section": "info"
+     }
+    ]
+   },
+   "tag": {
+    "caret": {
+     "from": {
+      "line": 16,
+      "ch": 7
+     },
+     "to": {
+      "line": 16,
+      "ch": 7
+     },
+     "selection": ""
+    },
+    "menu": [
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit tag",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     }
+    ]
+   },
+   "nestedTag": {
+    "caret": {
+     "from": {
+      "line": 18,
+      "ch": 11
+     },
+     "to": {
+      "line": 18,
+      "ch": 11
+     },
+     "selection": ""
+    },
+    "menu": [
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit tag",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     }
+    ]
+   },
+   "embed": {
+    "caret": {
+     "from": {
+      "line": 20,
+      "ch": 11
+     },
+     "to": {
+      "line": 20,
+      "ch": 11
+     },
+     "selection": ""
+    },
+    "menu": [
+     {
+      "title": "Open in new tab",
+      "icon": "lucide-file-plus",
+      "section": "open"
+     },
+     {
+      "title": "Open to the right",
+      "icon": "lucide-separator-vertical",
+      "section": "open"
+     },
+     {
+      "title": "Open in new window",
+      "icon": "lucide-picture-in-picture-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy path",
+      "icon": "lucide-clipboard",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Rename...",
+      "icon": "lucide-edit-3",
+      "section": "action"
+     },
+     {
+      "title": "Move file to...",
+      "icon": "lucide-folder-tree",
+      "section": "action"
+     },
+     {
+      "title": "Bookmark...",
+      "icon": "lucide-bookmark",
+      "section": "action"
+     },
+     "---",
+     "---",
+     {
+      "title": "Open in default app",
+      "icon": "lucide-arrow-up-right",
+      "section": "system"
+     },
+     {
+      "title": "Show in system explorer",
+      "icon": "lucide-arrow-up-right",
+      "section": "system"
+     },
+     {
+      "title": "Reveal file in navigation",
+      "icon": "lucide-folder-open",
+      "section": "system"
+     }
+    ]
+   },
+   "ms": 25214
+  },
+  "s02-source": {
+   "ok": true,
+   "wikilink": {
+    "row": "Edit link",
+    "withMenu": {
+     "from": {
+      "line": 2,
+      "ch": 8
+     },
+     "to": {
+      "line": 2,
+      "ch": 8
+     },
+     "selection": ""
+    },
+    "after": {
+     "caret": {
+      "from": {
+       "line": 2,
+       "ch": 6
+      },
+      "to": {
+       "line": 2,
+       "ch": 12
+      },
+      "selection": "Target"
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": "Target"
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "See [[Target]] here."
+    },
+    "noteChanged": false
+   },
+   "alias": {
+    "row": "Edit link",
+    "withMenu": {
+     "from": {
+      "line": 4,
+      "ch": 20
+     },
+     "to": {
+      "line": 4,
+      "ch": 20
+     },
+     "selection": ""
+    },
+    "after": {
+     "caret": {
+      "from": {
+       "line": 4,
+       "ch": 8
+      },
+      "to": {
+       "line": 4,
+       "ch": 25
+      },
+      "selection": "Target|shown text"
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": "Target|shown text"
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "Alias [[Target|shown text]] here."
+    },
+    "noteChanged": false
+   },
+   "heading": {
+    "row": "Edit link",
+    "withMenu": {
+     "from": {
+      "line": 6,
+      "ch": 12
+     },
+     "to": {
+      "line": 6,
+      "ch": 12
+     },
+     "selection": ""
+    },
+    "after": {
+     "caret": {
+      "from": {
+       "line": 6,
+       "ch": 7
+      },
+      "to": {
+       "line": 6,
+       "ch": 18
+      },
+      "selection": "Target#Part"
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": "Target#Part"
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "Head [[Target#Part]] here."
+    },
+    "noteChanged": false
+   },
+   "dangling": {
+    "row": "Edit link",
+    "withMenu": {
+     "from": {
+      "line": 8,
+      "ch": 14
+     },
+     "to": {
+      "line": 8,
+      "ch": 14
+     },
+     "selection": ""
+    },
+    "after": {
+     "caret": {
+      "from": {
+       "line": 8,
+       "ch": 11
+      },
+      "to": {
+       "line": 8,
+       "ch": 18
+      },
+      "selection": "Nowhere"
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": "Nowhere"
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "Dangling [[Nowhere]] here."
+    },
+    "noteChanged": false
+   },
+   "markdown": {
+    "row": "Edit link",
+    "withMenu": {
+     "from": {
+      "line": 10,
+      "ch": 12
+     },
+     "to": {
+      "line": 10,
+      "ch": 12
+     },
+     "selection": ""
+    },
+    "after": {
+     "caret": {
+      "from": {
+       "line": 10,
+       "ch": 17
+      },
+      "to": {
+       "line": 10,
+       "ch": 26
+      },
+      "selection": "Target.md"
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": "Target.md"
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "Markdown [label](Target.md) here."
+    },
+    "noteChanged": false
+   },
+   "external": {
+    "row": "Edit link",
+    "withMenu": {
+     "from": {
+      "line": 12,
+      "ch": 12
+     },
+     "to": {
+      "line": 12,
+      "ch": 12
+     },
+     "selection": ""
+    },
+    "after": {
+     "caret": {
+      "from": {
+       "line": 12,
+       "ch": 16
+      },
+      "to": {
+       "line": 12,
+       "ch": 36
+      },
+      "selection": "https://example.com/"
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": "https://example.com/"
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "External [site](https://example.com/) here."
+    },
+    "noteChanged": false
+   },
+   "bare": {
+    "row": "Edit link",
+    "withMenu": {
+     "from": {
+      "line": 14,
+      "ch": 12
+     },
+     "to": {
+      "line": 14,
+      "ch": 12
+     },
+     "selection": ""
+    },
+    "after": {
+     "caret": {
+      "from": {
+       "line": 14,
+       "ch": 5
+      },
+      "to": {
+       "line": 14,
+       "ch": 25
+      },
+      "selection": "https://example.com/"
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": "https://example.com/"
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "Bare https://example.com/ here."
+    },
+    "noteChanged": false
+   },
+   "tag": {
+    "row": "Edit tag",
+    "withMenu": {
+     "from": {
+      "line": 16,
+      "ch": 7
+     },
+     "to": {
+      "line": 16,
+      "ch": 7
+     },
+     "selection": ""
+    },
+    "after": {
+     "caret": {
+      "from": {
+       "line": 16,
+       "ch": 5
+      },
+      "to": {
+       "line": 16,
+       "ch": 10
+      },
+      "selection": "probe"
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": "probe"
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "Tag #probe here."
+    },
+    "noteChanged": false
+   },
+   "nestedTag": {
+    "row": "Edit tag",
+    "withMenu": {
+     "from": {
+      "line": 18,
+      "ch": 11
+     },
+     "to": {
+      "line": 18,
+      "ch": 11
+     },
+     "selection": ""
+    },
+    "after": {
+     "caret": {
+      "from": {
+       "line": 18,
+       "ch": 8
+      },
+      "to": {
+       "line": 18,
+       "ch": 16
+      },
+      "selection": "area/sub"
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": "area/sub"
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "Nested #area/sub here."
+    },
+    "noteChanged": false
+   },
+   "embed": {
+    "row": "Edit link",
+    "withMenu": {
+     "from": {
+      "line": 20,
+      "ch": 11
+     },
+     "to": {
+      "line": 20,
+      "ch": 11
+     },
+     "selection": ""
+    },
+    "after": {
+     "caret": {
+      "from": {
+       "line": 20,
+       "ch": 9
+      },
+      "to": {
+       "line": 20,
+       "ch": 15
+      },
+      "selection": "Target"
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": "Target"
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "Embed ![[Target]] here."
+    },
+    "noteChanged": false
+   },
+   "ms": 51478
+  },
+  "s03-source": {
+   "ok": true,
+   "wikilink": {
+    "row": "Edit link",
+    "typed": {
+     "caret": {
+      "from": {
+       "line": 2,
+       "ch": 9
+      },
+      "to": {
+       "line": 2,
+       "ch": 9
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Zed]] here.Alias [[Target|shown text]] here",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [
+      {
+       "cls": "suggestion-container",
+       "title": "",
+       "text": "No match found#to link heading^to link blocks|to change display text",
+       "inputs": []
+      }
+     ],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "See [[Zed]] here."
+    },
+    "escaped": {
+     "caret": {
+      "from": {
+       "line": 2,
+       "ch": 9
+      },
+      "to": {
+       "line": 2,
+       "ch": 9
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Zed]] here.Alias [[Target|shown text]] here",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "See [[Zed]] here."
+    },
+    "line": "See [[Zed]] here.",
+    "others": {
+     "Target.md": "unchanged",
+     "Other.md": "unchanged"
+    },
+    "files": [
+     "Note.md",
+     "Other.md",
+     "Target.md"
+    ]
+   },
+   "alias": {
+    "row": "Edit link",
+    "typed": {
+     "caret": {
+      "from": {
+       "line": 4,
+       "ch": 11
+      },
+      "to": {
+       "line": 4,
+       "ch": 11
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Zed]] here.Head [[Tar",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [
+      {
+       "cls": "suggestion-container",
+       "title": "",
+       "text": "No match found#to link heading^to link blocks|to change display text",
+       "inputs": []
+      }
+     ],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "Alias [[Zed]] here."
+    },
+    "escaped": {
+     "caret": {
+      "from": {
+       "line": 4,
+       "ch": 11
+      },
+      "to": {
+       "line": 4,
+       "ch": 11
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Zed]] here.Head [[Tar",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "Alias [[Zed]] here."
+    },
+    "line": "Alias [[Zed]] here.",
+    "others": {
+     "Target.md": "unchanged",
+     "Other.md": "unchanged"
+    },
+    "files": [
+     "Note.md",
+     "Other.md",
+     "Target.md"
+    ]
+   },
+   "heading": {
+    "row": "Edit link",
+    "typed": {
+     "caret": {
+      "from": {
+       "line": 6,
+       "ch": 10
+      },
+      "to": {
+       "line": 6,
+       "ch": 10
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [
+      {
+       "cls": "suggestion-container",
+       "title": "",
+       "text": "No match found#to link heading^to link blocks|to change display text",
+       "inputs": []
+      }
+     ],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "Head [[Zed]] here."
+    },
+    "escaped": {
+     "caret": {
+      "from": {
+       "line": 6,
+       "ch": 10
+      },
+      "to": {
+       "line": 6,
+       "ch": 10
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "Head [[Zed]] here."
+    },
+    "line": "Head [[Zed]] here.",
+    "others": {
+     "Target.md": "unchanged",
+     "Other.md": "unchanged"
+    },
+    "files": [
+     "Note.md",
+     "Other.md",
+     "Target.md"
+    ]
+   },
+   "dangling": {
+    "row": "Edit link",
+    "typed": {
+     "caret": {
+      "from": {
+       "line": 8,
+       "ch": 14
+      },
+      "to": {
+       "line": 8,
+       "ch": 14
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [
+      {
+       "cls": "suggestion-container",
+       "title": "",
+       "text": "No match found#to link heading^to link blocks|to change display text",
+       "inputs": []
+      }
+     ],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "Dangling [[Zed]] here."
+    },
+    "escaped": {
+     "caret": {
+      "from": {
+       "line": 8,
+       "ch": 14
+      },
+      "to": {
+       "line": 8,
+       "ch": 14
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "Dangling [[Zed]] here."
+    },
+    "line": "Dangling [[Zed]] here.",
+    "others": {
+     "Target.md": "unchanged",
+     "Other.md": "unchanged"
+    },
+    "files": [
+     "Note.md",
+     "Other.md",
+     "Target.md"
+    ]
+   },
+   "markdown": {
+    "row": "Edit link",
+    "typed": {
+     "caret": {
+      "from": {
+       "line": 10,
+       "ch": 20
+      },
+      "to": {
+       "line": 10,
+       "ch": 20
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "Markdown [label](Zed) here."
+    },
+    "escaped": {
+     "caret": {
+      "from": {
+       "line": 10,
+       "ch": 20
+      },
+      "to": {
+       "line": 10,
+       "ch": 20
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "Markdown [label](Zed) here."
+    },
+    "line": "Markdown [label](Zed) here.",
+    "others": {
+     "Target.md": "unchanged",
+     "Other.md": "unchanged"
+    },
+    "files": [
+     "Note.md",
+     "Other.md",
+     "Target.md"
+    ]
+   },
+   "external": {
+    "row": "Edit link",
+    "typed": {
+     "caret": {
+      "from": {
+       "line": 12,
+       "ch": 19
+      },
+      "to": {
+       "line": 12,
+       "ch": 19
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "External [site](Zed) here."
+    },
+    "escaped": {
+     "caret": {
+      "from": {
+       "line": 12,
+       "ch": 19
+      },
+      "to": {
+       "line": 12,
+       "ch": 19
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "External [site](Zed) here."
+    },
+    "line": "External [site](Zed) here.",
+    "others": {
+     "Target.md": "unchanged",
+     "Other.md": "unchanged"
+    },
+    "files": [
+     "Note.md",
+     "Other.md",
+     "Target.md"
+    ]
+   },
+   "bare": {
+    "row": "Edit link",
+    "typed": {
+     "caret": {
+      "from": {
+       "line": 14,
+       "ch": 8
+      },
+      "to": {
+       "line": 14,
+       "ch": 8
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "Bare Zed here."
+    },
+    "escaped": {
+     "caret": {
+      "from": {
+       "line": 14,
+       "ch": 8
+      },
+      "to": {
+       "line": 14,
+       "ch": 8
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "Bare Zed here."
+    },
+    "line": "Bare Zed here.",
+    "others": {
+     "Target.md": "unchanged",
+     "Other.md": "unchanged"
+    },
+    "files": [
+     "Note.md",
+     "Other.md",
+     "Target.md"
+    ]
+   },
+   "tag": {
+    "row": "Edit tag",
+    "typed": {
+     "caret": {
+      "from": {
+       "line": 16,
+       "ch": 8
+      },
+      "to": {
+       "line": 16,
+       "ch": 8
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "Tag #Zed here."
+    },
+    "escaped": {
+     "caret": {
+      "from": {
+       "line": 16,
+       "ch": 8
+      },
+      "to": {
+       "line": 16,
+       "ch": 8
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "Tag #Zed here."
+    },
+    "line": "Tag #Zed here.",
+    "others": {
+     "Target.md": "unchanged",
+     "Other.md": "unchanged"
+    },
+    "files": [
+     "Note.md",
+     "Other.md",
+     "Target.md"
+    ]
+   },
+   "nestedTag": {
+    "row": "Edit tag",
+    "typed": {
+     "caret": {
+      "from": {
+       "line": 18,
+       "ch": 11
+      },
+      "to": {
+       "line": 18,
+       "ch": 11
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "Nested #Zed here."
+    },
+    "escaped": {
+     "caret": {
+      "from": {
+       "line": 18,
+       "ch": 11
+      },
+      "to": {
+       "line": 18,
+       "ch": 11
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "Nested #Zed here."
+    },
+    "line": "Nested #Zed here.",
+    "others": {
+     "Target.md": "unchanged",
+     "Other.md": "unchanged"
+    },
+    "files": [
+     "Note.md",
+     "Other.md",
+     "Target.md"
+    ]
+   },
+   "embed": {
+    "row": "Edit link",
+    "typed": {
+     "caret": {
+      "from": {
+       "line": 20,
+       "ch": 12
+      },
+      "to": {
+       "line": 20,
+       "ch": 12
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [
+      {
+       "cls": "suggestion-container",
+       "title": "",
+       "text": "No match found#to link heading^to link blocks|to change display text",
+       "inputs": []
+      }
+     ],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "Embed ![[Zed]] here."
+    },
+    "escaped": {
+     "caret": {
+      "from": {
+       "line": 20,
+       "ch": 12
+      },
+      "to": {
+       "line": 20,
+       "ch": 12
+      },
+      "selection": ""
+     },
+     "focus": {
+      "tag": "DIV",
+      "cls": "cm-content cm-lineWrapping",
+      "leaf": "markdown",
+      "row": null,
+      "text": "Intro line.See [[Target]] here.Alias [[Target|shown text]] h",
+      "selection": ""
+     },
+     "menus": 0,
+     "modals": [],
+     "notices": [],
+     "leaves": [
+      {
+       "type": "markdown",
+       "file": "Note.md",
+       "mode": "source",
+       "active": true
+      }
+     ],
+     "line": "Embed ![[Zed]] here."
+    },
+    "line": "Embed ![[Zed]] here.",
+    "others": {
+     "Target.md": "unchanged",
+     "Other.md": "unchanged"
+    },
+    "files": [
+     "Note.md",
+     "Other.md",
+     "Target.md"
+    ]
+   },
+   "ms": 59343
+  }
+ },
+ "trust": null,
+ "windowAtStart": {
+  "title": "New tab - v.rhi7 - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "windowAtEnd": {
+  "title": "Note - v.rhi7 - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T03:44:31.354Z"
+}

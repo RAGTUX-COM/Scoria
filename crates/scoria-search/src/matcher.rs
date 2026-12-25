@@ -1088,13 +1088,13 @@ mod tests {
     /// section was observed on: two notes holding `foo`, two without it.
     /// Obsidian is not uniform — a dangling `OR` or `-`, a stray `)`, a
     /// leading `(` and an unclosed quote all match as if they were not
-    /// there, while a dangling `AND` and an unclosed trailing `(` match
-    /// nothing. Each row asserts the files returned rather than the parse
+    /// there, while an unclosed trailing `(` matches nothing, and `AND` is
+    /// the word "and". Each row asserts the files returned rather than the parse
     /// tree: two of these shapes parse cleanly and went wrong only here.
     #[test]
     fn half_typed_queries_match_as_obsidian_does() {
-        // `and` sits in a note that also holds `foo`, so a query that read
-        // the dangling `AND` as an ordinary word would match it.
+        // `and` sits in one of the notes that hold `foo`, so `foo AND` tells
+        // the word from an operator with nothing after it.
         let vault = [
             ("apple.md", "apple and foo at the root\n"),
             ("notes/apple.md", "apple in a folder, with foo in it\n"),
@@ -1124,8 +1124,29 @@ mod tests {
         for q in ["foo", "foo OR", "foo -", "foo )", "(foo", "\"foo", "foo \""] {
             assert_eq!(results(q), as_foo, "{q:?} should match as foo does");
         }
-        for q in ["foo AND", "foo (", "OR", "("] {
+        assert_eq!(results("foo AND"), ["apple.md"]);
+        for q in ["foo (", "OR", "("] {
             assert_eq!(results(q), Vec::<&str>::new(), "{q:?} should match nothing");
         }
+    }
+
+    /// `AND` asks for the word "and", in any case, wherever it stands
+    /// (the `search-and` probe of 2026-12-24).
+    #[test]
+    fn and_finds_the_word_and() {
+        let finds = |q: &str, content: &str| {
+            let file = SearchFile {
+                path: "n.md",
+                content,
+                ..Default::default()
+            };
+            Search::new(q).unwrap().matches(&file).is_some()
+        };
+        for q in ["foo AND", "(foo AND)", "AND foo", "foo and", "AND"] {
+            assert!(finds(q, "foo and bar"), "{q:?}");
+            assert!(!finds(q, "foo bar"), "{q:?}");
+        }
+        assert!(finds("foo AND bar", "bar and foo"));
+        assert!(!finds("foo AND bar", "bar foo"));
     }
 }

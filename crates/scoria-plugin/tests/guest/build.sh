@@ -5,7 +5,8 @@
 # ../guest-settings.wasm (the handler or the tab, the worlds `plugin-events`
 # and `plugin-settings`) and ../guest-plain.wasm (none: the world `plugin`). ../guest-0.8.wasm is not
 # rebuilt: it is the guest as releases 0.8.1 and 0.8.2 had it, kept to show
-# that a component built for their world still loads. Needs cargo with
+# that a component built for their world still loads. ../lift.wasm is put
+# together from ../lift, a core module written by hand. Needs cargo with
 # the wasm32-unknown-unknown target, lld and wasm-tools on the path; on NixOS,
 # inside the repo's nix-shell: `nix-shell -p lld wasm-tools --run 'jig plugin-guest'`.
 set -euo pipefail
@@ -25,4 +26,13 @@ done
 wasm-tools component new \
   "$target/plain/wasm32-unknown-unknown/release/scoria_plugin_test_guest.wasm" \
   -o "$here/../guest-plain.wasm"
-ls -l "$here"/../guest.wasm "$here"/../guest-events.wasm "$here"/../guest-settings.wasm "$here"/../guest-plain.wasm
+# The hand-written guest: its world includes the package's, which is laid out
+# beside it as a dependency for the length of the build.
+lift="$(mktemp -d)"
+trap 'rm -rf "$lift"' EXIT
+mkdir -p "$lift/deps/plugin"
+cp "$here/../lift/world.wit" "$lift/"
+cp "$here/../../wit/plugin.wit" "$lift/deps/plugin/"
+wasm-tools component embed "$lift" --world lift "$here/../lift/lift.wat" -o "$lift/core.wasm"
+wasm-tools component new "$lift/core.wasm" -o "$here/../lift.wasm"
+ls -l "$here"/../guest.wasm "$here"/../guest-events.wasm "$here"/../guest-settings.wasm "$here"/../guest-plain.wasm "$here"/../lift.wasm

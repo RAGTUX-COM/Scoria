@@ -37,7 +37,7 @@ use crate::bases::cells::lines_for;
 use crate::bases::cells::{
     cell_text, checkbox, group_header, lines_for_table, renders_as_link, row_of, Line, CELL_PAD,
 };
-use crate::bases::edit::{editable_key, ColumnDrag, HeaderMove, CELL_KEY};
+use crate::bases::edit::{editable_key, ColumnDrag, HeaderMove, CELL_KEY, CELL_LIST_KEY};
 use crate::bases::view::BasesView;
 use crate::bases::writes::{sort_direction, DESC};
 use crate::theme::{Theme, FONT_UI_SMALL};
@@ -212,20 +212,40 @@ impl BasesView {
                 *slot = resize.width;
             }
         }
-        // An open cell field is kept only while the line it opened on still
-        // stands for the same note: a rebuild re-flattens the body, so a row
-        // can move or go away under it.
-        if let Some(edit) = self.editing.cell.as_ref() {
-            let still_there = self
-                .table_state
-                .lines
-                .get(edit.line)
-                .copied()
-                .and_then(|line| self.table().and_then(|t| row_of(t, line)))
-                .is_some_and(|row| row.file.path == edit.path);
-            if !still_there {
-                self.editing.cell = None;
-                self.editing.pills = None;
+        // An open cell field follows its note: a rebuild re-flattens the
+        // body, so the row can move under it -- a list cell stays open over
+        // its own writes, which can re-sort the table -- or go away, and the
+        // field with it.
+        let mut open_at = None;
+        if let Some((line, column, path, key)) = self
+            .editing
+            .cell
+            .as_ref()
+            .map(|e| (e.line, e.column, e.path.clone(), e.key.clone()))
+        {
+            let is_note = |at: usize| {
+                self.table_state
+                    .lines
+                    .get(at)
+                    .and_then(|line| self.table().and_then(|t| row_of(t, *line)))
+                    .is_some_and(|row| row.file.path == path)
+            };
+            let now = Some(line)
+                .filter(|at| is_note(*at))
+                .or_else(|| (0..self.table_state.lines.len()).find(|at| is_note(*at)));
+            match now {
+                Some(now) => {
+                    open_at = Some((now, now != line));
+                    if let Some(edit) = self.editing.cell.as_mut() {
+                        edit.line = now;
+                    }
+                    self.table_state.focused = Some((now, column));
+                    self.refresh_pills(&path, &key);
+                }
+                None => {
+                    self.editing.cell = None;
+                    self.editing.pills = None;
+                }
             }
         }
         // A write from a paste or a Delete comes back as a rebuild, and
@@ -259,7 +279,18 @@ impl BasesView {
             self.table_state.all = None;
         }
         let count = self.table_state.lines.len();
+        let top = self.table_state.list.logical_scroll_top();
         self.table_state.list.reset(count);
+        // Except under an open cell, which has to stay on screen to be typed
+        // in: the scroll is kept, or follows the row where it moved.
+        match open_at {
+            Some((_, false)) => self.table_state.list.scroll_to(top),
+            Some((line, true)) => self.table_state.list.scroll_to(gpui::ListOffset {
+                item_ix: line,
+                offset_in_item: px(0.),
+            }),
+            None => {}
+        }
     }
 
     /// The header row over the virtualised body, or the empty state when the
@@ -662,7 +693,16 @@ impl BasesView {
                             ))
                             .bg(theme.tokens.bases_table_cell_background_active)
                             .on_mouse_down_out(
-                                cx.listener(|this, _, _, cx| this.commit_cell_edit(cx)),
+                                cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
+                                    // The suggestions hang outside the cell
+                                    // and are part of it.
+                                    let on_list = this
+                                        .anchor(CELL_LIST_KEY)
+                                        .is_some_and(|b| b.contains(&event.position));
+                                    if !on_list {
+                                        this.commit_cell_edit(cx);
+                                    }
+                                }),
                             )
                             .child(self.measure(CELL_KEY));
                         return match self.editing.pills.clone() {

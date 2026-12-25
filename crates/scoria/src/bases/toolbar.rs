@@ -47,6 +47,7 @@
 //! `Base::to_yaml`'s.
 
 use crate::assets::icon;
+use crate::bases::edit::PillKey;
 use crate::bases::view::BasesView;
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme::{Theme, FONT_UI_SMALL, FONT_UI_SMALLER, ICON_SIZE};
@@ -332,7 +333,8 @@ pub struct ToolbarState {
     pub combo: Option<Combo>,
     /// The keyboard-selected row of the open list, when it has one.
     pub selected: Option<usize>,
-    /// Whether the Configure view page's own `more-vertical` menu is open.
+    /// Whether the page's own `more-vertical` menu is open: the Configure
+    /// view page's or the Add summary page's.
     pub header_menu: bool,
     /// A sort row added and not yet given a property: drawn, not written.
     pub pending_sort: bool,
@@ -1028,14 +1030,19 @@ impl BasesView {
     }
 
     /// Tab: the next cell, committing an open field first, wrapping to the
-    /// next row's first cell.
+    /// next row's first cell. A list cell with a suggestion highlighted takes
+    /// it and stays ([`super::edit::pill_key`]).
     pub(super) fn cursor_next_action(
         &mut self,
         _: &CursorNext,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.editing.cell.is_some() {
+        if self.editing.pills.is_some() {
+            if self.list_cell_key(PillKey::Tab, window, cx) {
+                self.step_cursor(1, cx);
+            }
+        } else if self.editing.cell.is_some() {
             self.commit_cell_edit(cx);
             self.focus_view(window, cx);
             self.step_cursor(1, cx);
@@ -1552,13 +1559,14 @@ impl BasesView {
                 self.toolbar.editing = None;
                 self.focus_view(window, cx);
             }
+            // The page's own menu is the outer layer.
+            Some(_) if self.toolbar.header_menu => self.toolbar.header_menu = false,
             // Observed (`bases-leftovers` `s03`): Escape on the Add summary
             // page goes back to the Summarize list, the summary kept.
             Some(_) if matches!(self.toolbar.page, Page::NewSummary { .. }) => {
                 self.page_back(window, cx);
                 return;
             }
-            Some(_) if self.toolbar.header_menu => self.toolbar.header_menu = false,
             Some(_) => self.close_panel(window, cx),
             // Observed (`s01`): Escape on a range drops the range and keeps
             // the cursor, and a second Escape leaves the cursor where it is.
@@ -1882,7 +1890,7 @@ impl BasesView {
     }
 
     /// The back button of a page: the list again.
-    fn page_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn page_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.settle_formula_name(cx);
         self.forget_panel_anchors();
         self.toolbar.page = Page::List;

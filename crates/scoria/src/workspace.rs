@@ -19695,8 +19695,8 @@ impl Workspace {
     /// A right click in the editor, which has placed the caret already: the
     /// editor's context menu, at the click. What it landed in decides the
     /// rows — a wikilink that names a file wraps the file menu around them,
-    /// a tag reads as a tag, and everything else (plain text, an external
-    /// link, a dangling wikilink) is the plain menu.
+    /// a tag or another link has its Edit row, and everything else is the
+    /// plain menu.
     #[allow(clippy::too_many_arguments)]
     fn open_editor_menu(
         &mut self,
@@ -19710,14 +19710,14 @@ impl Workspace {
     ) {
         let spot = match link {
             // A link to a note that is not there yet names no file for
-            // Rename, Move or Copy path to act on, so it reads as text.
+            // Rename, Move or Copy path to act on.
             Some(LinkTarget::Internal(body)) => match self.link_path(&body) {
                 Some(path) => file_menu::Spot::Link(path),
-                None => file_menu::Spot::Text,
+                None => file_menu::Spot::OtherLink,
             },
+            Some(LinkTarget::External(_)) => file_menu::Spot::OtherLink,
             Some(LinkTarget::Tag(tag)) => file_menu::Spot::Tag(tag),
-            // An external link raised the plain menu in the probe, and a
-            // footnote reference was not probed; both read as text.
+            // A footnote reference was not probed; it reads as text.
             _ => file_menu::Spot::Text,
         };
         self.file_menu = Some(file_menu::Menu {
@@ -19849,6 +19849,9 @@ impl Workspace {
             Pick::AddExternalLink => self
                 .editor
                 .update(cx, |e, cx| e.insert_link(LinkSyntax::Markdown, window, cx)),
+            Pick::EditLink => self
+                .editor
+                .update(cx, |e, cx| e.select_clicked_link(window, cx)),
             // The text the row was labelled with, which is the selection as
             // it stood at the click -- not whatever is selected now, which
             // the click may have taken away.

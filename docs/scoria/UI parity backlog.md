@@ -521,7 +521,9 @@ as a block embed's does. A missing image is the "could not be found" box in both
 prints the picture among the words. A picture alone on its line stays the block it was, and
 the lazy continuation `- item` / `  ![[pic.png]]` lost the empty line the reading view drew
 between the two. **Still open**: a note, PDF, base or audio embed sharing a line is still a block
-of its own; in Live Preview every wrapped row of a line with a picture shares the picture's
+of its own (2026-12-25: for a note that is what Obsidian 1.15.1 draws too, a block between the
+words, and Live Preview now draws it so,
+[[Specification#Note embeds in headings, cells, callout titles and beside text, Obsidian 1.15.1]]); in Live Preview every wrapped row of a line with a picture shares the picture's
 height, where Obsidian grows only the row it is on. (2026-12-24: headings, cells and callout
 titles measured in Obsidian 1.15.1, and Live Preview's picture now stands on the line's foot,
 not the baseline, the line exactly its height, see
@@ -1019,8 +1021,19 @@ Live Preview line. What it did not do: in a Live Preview **line** Obsidian's pic
 `vertical-align: bottom`, its foot on the line's foot and the line exactly as tall as the
 picture, where Scoria stood it on the baseline and grew the line by the room under the baseline
 too (66 px for a 60 px picture in a 24 px line, where Obsidian has 60). Fixed for every Live
-Preview line (`picture_lift`). **Still open**: a note embed in a heading or a cell is still the
-link to it (not probed here); nothing of this was looked at in the running app.
+Preview line (`picture_lift`). ~~**Still open**: a note embed in a heading or a cell is still the
+link to it (not probed here); nothing of this was looked at in the running app.~~ **Landed
+2026-12-25**, probed and driven: Obsidian 1.15.1 draws `![[Note]]`, `![[Note#Heading]]` and
+`![[Note#^block]]` as the note, a block between the words, in a heading, a cell, a callout's
+title, a list item, a quote and a footnote's definition, in both views, and a note that is not
+there as "is not created yet. Click to create."
+([[Specification#Note embeds in headings, cells, callout titles and beside text, Obsidian 1.15.1]]).
+Scoria now builds the embed in a heading's, a cell's and a title's text and draws it with the
+one embed renderer, and Live Preview draws one that shares its line with words, the words a
+row above and a row below. **Still open**: the embed in a cell or a title is as wide as it is
+let, not as its content; Live Preview shows only the source while the cursor is on the line
+and a click on the embed does not place the caret; one such widget to a line; Export to PDF
+prints the note's name, not the note.
 
 **Landed 2026-10-30**, the cheapest correct step this entry names: the embed arm of `rich()` falls
 through to the non-embed one, so an embed in a heading or a table cell is readable and clickable
@@ -1923,10 +1936,10 @@ the vault, and a notice for `javascript:`, `data:` and what is no address
 and on a link in a table's cell in Live Preview; the reading view's *Copy*; an address in a property
 or a base's cell as a link that opens through the same question
 ([[Specification#Links in a cell, by reference, in a property and in a base, 2026-12-25]]).
-**Still open** there: *Always open file:// links*, which needs Obsidian's list of what can run; a
-table's own *Row*, *Column* and sort rows, which Scoria's menu on a cell does not have at all; a
-click on a link in a table's cell in Live Preview, which opens the cell's field in Scoria and the
-link in Obsidian; the pencil beside a property's link, the menu on one whose scheme is a single
+**Landed 2026-12-25**, on `table-menu.mjs`: a table's own *Row*, *Column* and sort rows, and a click
+on a link in a table's cell in Live Preview, which follows the link
+([[Specification#A table cell's menu, its sorts and its links, 2026-12-25]]).
+**Still open** there: *Always open file:// links*, which needs Obsidian's list of what can run; the pencil beside a property's link, the menu on one whose scheme is a single
 letter, and the *Edit*, *Copy* and *Remove from list* rows of a list item.
 
 The three submenus landed on 2026-11-16, once a probe had opened them: every row is the editor
@@ -2046,9 +2059,12 @@ window opens; then the two remaining controls, each after a probe of what its me
 **Landed 2026-12-25**, on a probe of the same day (`side-tab-menu.mjs`): every sidebar tab has
 Obsidian's menu for its pane; *Close* is run for all of them, with the pane's command bringing it
 back, an emptied dock and `workspace.json` following; *Pin* on Bookmarks and All properties
-([[Specification#A sidebar tab's menu, 2026-12-25]]). **Still open:** *Pin* on the panes that
-follow a note (it must keep the note it had), *Link with tab...*, *Move to new window* and *Split
-down* on a sidebar tab, all drawn greyed; Mod+W in a side pane other than File properties; a
+([[Specification#A sidebar tab's menu, 2026-12-25]]). *Pin* and *Link with tab...* on the panes
+that follow a note (Backlinks, Outgoing links, Outline, File properties) **landed 2026-12-25** on
+a second probe (`side-pane-own-note.mjs`,
+[[Specification#A sidebar pane on a note of its own, 2026-12-25]]). **Still open:** *Pin* on
+Footnotes and the local graph, *Link with tab...* on the panes with no note of their own, *Move
+to new window* and *Split down* on a sidebar tab, all drawn greyed; Mod+W in a side pane other than File properties; a
 dock's tabs in the order the file gives them, and dragging a tab between docks.
 
 ### History back and forward restore the file but not the mode or the scroll
@@ -2968,7 +2984,8 @@ the size a pixel a notch between 10 and 30 and writes nothing, as Obsidian does,
 own `baseFontSize` changes. "Custom app icon" is Obsidian's `"icon": "icon.png"` in `obsidian.json`
 with the file copied beside it, so Scoria's is the same key in `scoria.json` with the copy in its
 config folder; Restore default deletes both, and Relaunch starts a new Scoria on the vault and
-quits. **Scoria cannot swap its own icon**: gpui takes a window icon only on X11, where the choice
+quits (in that order only until 2026-12-25: it now saves first and starts the new one only when
+the quit is not refused). **Scoria cannot swap its own icon**: gpui takes a window icon only on X11, where the choice
 is applied from the next start; on Windows the icon is the executable's resource and on macOS the
 bundle's, so there the row only keeps the choice and is tagged "not in Scoria yet". See
 [[Development#The font pages, quick font size and the app icon, 2026-11-04]]. Left: the trackpad
@@ -3190,6 +3207,11 @@ recorded as such in [[Specification#Observed table editing behavior, Obsidian 1.
 
 **Obsidian.** 1.15.0, Live Preview, caret in the first body row: the palette offers *Table: Move row
 down* and no *Move row up*. The check fails, so the row stays under the header.
+
+**Turned back 2026-12-25**: a probe of 1.15.1 (`table-menu.mjs` `t01`, `t06`, `t09`) found *Move row up*
+in the first body row's menu, the command's check passing there, and both swapping the row with the
+header, so Scoria swaps them again
+([[Specification#A table cell's menu, its sorts and its links, 2026-12-25]]).
 
 **Scoria.** `table::apply` swapped the first body row with the header, as the 1.14.4 plugin probe had
 recorded, and the palette offered the command anywhere in a table.

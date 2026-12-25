@@ -993,6 +993,9 @@ pub(crate) struct PropertiesHost {
     pub selected_pill: Option<usize>,
     /// `propertiesInDocument`: `Hidden` draws nothing at all.
     pub mode: PropertiesInDocument,
+    /// What the vault's notes make of a key, for the type a row with no
+    /// value is drawn as ([`crate::properties::drawn_type`]).
+    pub vault_types: Option<crate::properties::VaultTypes>,
     /// The key whose menu is open, if any.
     pub menu: Option<String>,
     /// Whether that menu's "Property type" submenu is open.
@@ -1043,6 +1046,22 @@ pub enum TableAction {
     /// A click on the "+" bar under the table (`Row`) or to its right
     /// (`Col`): an empty line is appended there.
     Append { table: usize, axis: TableAxis },
+    /// A left press on a link in a cell: the press is the link's, which is
+    /// followed when it is let go, and the cell is not opened. Whatever
+    /// field is open is left as on any click away from it (Obsidian 1.15.1,
+    /// `link-places.mjs` `p02`, `table-menu.mjs` `t05`, `t08`), in a
+    /// callout's table as in the note's own (`table-callout-leftovers.mjs`
+    /// `l01`).
+    LinkPress,
+    /// A middle press on a link in a cell: it opens in a new tab.
+    LinkInNewTab(LinkTarget),
+    /// A right press landed in this cell, at `position`: the menu it raises
+    /// carries the table's rows. `cell` is where the table's first cell
+    /// starts, the row and the column.
+    Menu {
+        cell: (usize, usize, usize),
+        position: Point<Pixels>,
+    },
 }
 
 /// Whether a handle moves a row or a column.
@@ -1158,6 +1177,9 @@ pub(crate) struct TableHost {
 pub type LinkHandler = Rc<dyn Fn(LinkTarget, &mut Window, &mut App)>;
 /// What a rendered link does when right-clicked, at the click's position.
 pub type MenuHandler = Rc<dyn Fn(LinkTarget, Option<String>, Point<Pixels>, &mut Window, &mut App)>;
+/// Told that a left or a middle press at a point landed on a rendered
+/// link, ahead of whatever else takes the press.
+pub type PressHandler = Rc<dyn Fn(LinkTarget, MouseButton, Point<Pixels>, &mut Window, &mut App)>;
 /// The pointer resting on a rendered link, for page preview: the link, the
 /// first glyph's line box in window coordinates (Obsidian anchors the
 /// popover to the hovered element's left edge and its bottom), and the
@@ -3282,6 +3304,28 @@ pub(crate) struct Renderer<'a> {
     /// host's [`crate::caret::CaretBlink`] decides; the caret keeps its
     /// width when it is off, so the text beside it does not move.
     caret_shown: bool,
+    /// Set while a cell of a table Live Preview edits is being built: the
+    /// text in it hands a press on one of its links to the cell.
+    cell_press: RefCell<Option<CellPress>>,
+    /// Set by Live Preview: told of a press on a link in one of its
+    /// rendered blocks before anything acts on the press.
+    widget_press: Option<PressHandler>,
+}
+
+/// A cell's side of a press on a link inside it. The link's text sees the
+/// press first and sets `link`; the cell, which sees it next, then leaves
+/// its field shut.
+#[derive(Clone)]
+struct CellPress {
+    link: Rc<Cell<bool>>,
+    on_action: TableHandler,
+}
+
+/// Whether a press on `link` in a table's cell is the link's rather than
+/// the cell's. A footnote's number is not: Obsidian draws it as plain text
+/// in a cell, and a click on it opens the cell (`table-menu.mjs` `t08`).
+pub(crate) fn cell_link_takes_press(link: &LinkTarget) -> bool {
+    !matches!(link, LinkTarget::Footnote(_))
 }
 
 impl<'a> Renderer<'a> {
@@ -3315,7 +3359,19 @@ impl<'a> Renderer<'a> {
             available: available.max(100.),
             chrome: crate::gutter::Chrome::default(),
             caret_shown: true,
+            cell_press: RefCell::new(None),
+            widget_press: None,
         }
+    }
+
+    /// Live Preview's part in a press on a link in a rendered block: the
+    /// editor would put the caret in a callout that is pressed, which
+    /// shows its source and takes the link away before the button is let
+    /// go. In Obsidian 1.15.1 the link is followed and the callout stays
+    /// drawn (`table-callout-leftovers.mjs` `l01`).
+    pub(crate) fn with_widget_press(mut self, on_press: PressHandler) -> Renderer<'a> {
+        self.widget_press = Some(on_press);
+        self
     }
 
     /// Live Preview's menu on a link in a rendered block: Obsidian draws a
@@ -3462,10 +3518,17 @@ impl<'a> Renderer<'a> {
         let pictures: Vec<f32> = cell
             .images
             .iter()
+            .filter(|(_, e)| e.is_inline_image())
             .map(|(_, e)| e.image_box().map_or(0., |b| b.0))
             .collect();
+        // An embedded note in the cell is a block as wide as the cell is
+        // given: it asks for the note's whole width and settles for
+        // `BLOCK_EMBED_MIN_WIDTH`. (Obsidian's cell takes the embed's own
+        // longest line, 281 px in the probe's table; that is not measured
+        // here, so a table holding a note runs the note's width.)
+        let block = cell.images.iter().any(|(_, e)| !e.is_inline_image());
         let owned;
-        let text = if pictures.is_empty() {
+        let text = if cell.images.is_empty() {
             cell.text.as_str()
         } else {
             owned = cell.text.replace(super::model::IMAGE_PLACEHOLDER, " ");
@@ -3477,11 +3540,16 @@ impl<'a> Renderer<'a> {
             .max_by_key(|w| w.chars().count())
             .unwrap_or("");
         let widest_picture = pictures.iter().copied().fold(0f32, f32::max);
-        (
+        let (max, min) = (
             self.measure(longest_line, font_size, bold, mono) + pictures.iter().sum::<f32>(),
             self.measure(longest_word, font_size, bold, mono)
                 .max(widest_picture),
-        )
+        );
+        if block {
+            (max.max(self.available), min.max(BLOCK_EMBED_MIN_WIDTH))
+        } else {
+            (max, min)
+        }
     }
 
     /// Column widths from each column's content widths: the padding added,
@@ -4047,6 +4115,15 @@ impl<'a> Renderer<'a> {
                     // The cell being typed into shows the text in hand with
                     // a caret, the way a property row's field does.
                     let editing = open.filter(|(at, _)| *at == (row, ix)).map(|(_, f)| f);
+                    // A cell that can be clicked into leaves a press on one
+                    // of its links to the link.
+                    *self.cell_press.borrow_mut() = match (host, &span, editing) {
+                        (Some(host), Some(_), None) => Some(CellPress {
+                            link: Rc::new(Cell::new(false)),
+                            on_action: host.on_action.clone(),
+                        }),
+                        _ => None,
+                    };
                     // `th` and `td`: `--table-border-width` lines in
                     // `--table-border-color`, the header in
                     // `--table-header-color` at `--table-header-weight`
@@ -4080,6 +4157,8 @@ impl<'a> Renderer<'a> {
                             Some(field) => d.child(self.property_field(field, false)),
                             None => d.child(self.rich(text)),
                         });
+                    // What the cell's links told it of the press, if any.
+                    let link_press = self.cell_press.borrow_mut().take().map(|p| p.link);
                     if handles {
                         let id = table_id.unwrap_or(0);
                         let host = host.expect("handles are only drawn with a host");
@@ -4283,15 +4362,30 @@ impl<'a> Renderer<'a> {
                             drawn = drawn.child(make(TableAxis::Row, row));
                         }
                     }
-                    // A cell is clicked into, the way a property row is.
+                    // A cell is clicked into, the way a property row is; a
+                    // press on a link in it is the link's. A right press
+                    // names the cell before anything acts on it, so the
+                    // menu that follows has the table's rows.
                     match (host, span) {
                         (Some(host), Some(span)) => {
                             let on_action = host.on_action.clone();
+                            let on_menu = host.on_action.clone();
                             drawn
                                 .cursor_text()
+                                .capture_any_mouse_down(move |event, window, cx| {
+                                    let cell = table_id.map(|first| (first, row, ix));
+                                    if let (MouseButton::Right, Some(cell)) = (event.button, cell) {
+                                        let position = event.position;
+                                        on_menu(TableAction::Menu { cell, position }, window, cx);
+                                    }
+                                })
                                 .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                                     let cell = table_id.map(|first| (first, row, ix));
                                     let span = span.clone();
+                                    if link_press.as_ref().is_some_and(|p| p.replace(false)) {
+                                        on_action(TableAction::LinkPress, window, cx);
+                                        return;
+                                    }
                                     on_action(TableAction::Edit { span, cell }, window, cx);
                                 })
                                 .into_any_element()
@@ -4757,11 +4851,13 @@ impl<'a> Renderer<'a> {
             EmbedKind::Video(media) => crate::media::video(media, t),
             // A missing canvas is offered for creation, as a missing note is
             // (observed: `“Missing.canvas” is not created yet. Click to
-            // create.`, `file-embed mod-empty`).
-            EmbedKind::Missing
-                if FileKind::from_path(scoria_markdown::parse_linktext(&embed.link).path)
-                    == FileKind::Canvas =>
-            {
+            // create.`, `file-embed mod-empty`; `![[Nope]]` measured on
+            // 1.15.1 in a paragraph, a heading, a cell, a callout's title,
+            // a list item, a quote and a footnote: the same centred box in
+            // each, [[Specification#Note embeds in headings, cells, callout titles and beside text, Obsidian 1.15.1]]).
+            // A note that is there with a heading or a block that is not
+            // was not probed and keeps the line below.
+            EmbedKind::Missing if missing_is_offered(&embed.link) => {
                 let on_link = self.on_link.clone();
                 let link = embed.link.clone();
                 div()
@@ -4862,9 +4958,10 @@ impl<'a> Renderer<'a> {
         let heading = host.is_none_or(|h| h.heading);
         let folded = heading && self.toggled.contains(&PROPERTIES_FOLD_ID);
         let mut next_id = PROPERTY_ID_BASE;
+        let vault_types = host.and_then(|h| h.vault_types.as_ref());
         let rows = crate::properties::rows(
             entries,
-            |key| scoria_formats::properties::type_of(key, entries, self.property_types),
+            |key| crate::properties::drawn_type(key, entries, self.property_types, vault_types),
             &mut next_id,
         );
         let on_toggle = self.on_toggle.clone();
@@ -5662,6 +5759,22 @@ impl<'a> Renderer<'a> {
                     items.push(self.rich_run(&piece, size, start, Some(n)));
                     after_break = false;
                 }
+                // An embedded note (a PDF, a base, the box of a note not
+                // yet created) written among the words: Obsidian's
+                // `span.internal-embed` is `display: block` there, so the
+                // words before it end their row, the embed takes the
+                // place's whole width under them and the words after start
+                // a row of their own. Drawn by the same `embed` a paragraph
+                // of its own is drawn by.
+                FlowPiece::Image(ix) if !text.images[ix].1.is_inline_image() => {
+                    items.push(
+                        div()
+                            .w_full()
+                            .child(self.embed(&text.images[ix].1))
+                            .into_any_element(),
+                    );
+                    after_break = false;
+                }
                 FlowPiece::Image(ix) => {
                     let (range, embed) = &text.images[ix];
                     let link = text
@@ -6025,7 +6138,11 @@ impl<'a> Renderer<'a> {
         let press = (text.id >= crate::properties::PROPERTY_ID_BASE
             && self.properties_host.is_some_and(|h| h.edits_rows))
         .then(|| self.on_link.clone());
-        if (on_menu.is_none() && hover.is_none() && press.is_none()) || links.is_empty() {
+        let cell = self.cell_press.borrow().clone();
+        // A property's link takes its own press, above.
+        let widget_press = self.widget_press.clone().filter(|_| press.is_none());
+        let idle = on_menu.is_none() && hover.is_none() && press.is_none() && cell.is_none();
+        if (idle && widget_press.is_none()) || links.is_empty() {
             return child;
         }
         // Each link's words as drawn, for its Copy row: by its place in the
@@ -6048,6 +6165,8 @@ impl<'a> Renderer<'a> {
             ahead,
             hover,
             press,
+            cell,
+            widget_press,
         }
         .into_any_element()
     }
@@ -6317,6 +6436,24 @@ impl<'a> Renderer<'a> {
 /// A table cell's horizontal padding, both sides, plus its border.
 const TABLE_CELL_PADDING: f32 = 17.;
 
+/// Whether an embed whose target did not resolve is the box that offers to
+/// create it: a canvas, or a note named with no heading or block (so it is
+/// the file that is missing, not a part of one that is there).
+pub(crate) fn missing_is_offered(link: &str) -> bool {
+    let parsed = scoria_markdown::parse_linktext(link);
+    // A name with no extension is a note's, as a wikilink reads it.
+    let name = parsed.path.rsplit('/').next().unwrap_or("").trim();
+    match FileKind::from_path(parsed.path) {
+        FileKind::Canvas => true,
+        FileKind::Markdown => parsed.subpath.is_none(),
+        FileKind::Other => parsed.subpath.is_none() && !name.is_empty() && !name.contains('.'),
+        _ => false,
+    }
+}
+
+/// The least a table gives a cell that holds an embedded note.
+const BLOCK_EMBED_MIN_WIDTH: f32 = 160.;
+
 /// A `0xRRGGBBAA` colour as gpui's.
 pub(crate) fn rgba_hsla(c: u32) -> Hsla {
     gpui::rgba(c).into()
@@ -6367,6 +6504,12 @@ struct LinkMenu {
     /// What follows a link on a left press, where the text stands in a
     /// box that would take the press for itself (a property's value).
     press: Option<LinkHandler>,
+    /// The table cell the text stands in, where Live Preview would open
+    /// the cell on a press: a press on a link is told to it instead.
+    cell: Option<CellPress>,
+    /// Live Preview's editor, told of a press on a link before it acts on
+    /// the press itself ([`Renderer::with_widget_press`]).
+    widget_press: Option<PressHandler>,
 }
 
 /// Each link's words as drawn, in the order the text holds its links.
@@ -6499,6 +6642,59 @@ impl Element for LinkMenu {
                 }
             });
         }
+        if let Some(on_press) = self.widget_press.clone() {
+            let (hitbox, layout, links) = (hitbox.clone(), layout.clone(), links.clone());
+            // A cell's own middle press is told to the cell, below.
+            let in_cell = self.cell.is_some();
+            window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+                if phase != DispatchPhase::Capture || !hitbox.is_hovered(window) {
+                    return;
+                }
+                let at = layout.glyph_at(event.position);
+                let link = at.and_then(|at| links.iter().find(|(range, _)| range.contains(&at)));
+                let Some((_, target)) = link else {
+                    return;
+                };
+                // A footnote's number is plain text to a press, as in a cell.
+                let takes = cell_link_takes_press(target);
+                match event.button {
+                    MouseButton::Left if takes => {}
+                    // The text under this would follow it in this tab.
+                    MouseButton::Middle if !in_cell => {
+                        cx.stop_propagation();
+                        if !takes {
+                            return;
+                        }
+                    }
+                    _ => return,
+                }
+                on_press(target.clone(), event.button, event.position, window, cx);
+            });
+        }
+        if let Some(cell) = self.cell.clone() {
+            let (hitbox, layout, links) = (hitbox.clone(), layout.clone(), links.clone());
+            window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+                if phase != DispatchPhase::Bubble || !hitbox.is_hovered(window) {
+                    return;
+                }
+                let at = layout.glyph_at(event.position);
+                let link = at.and_then(|at| links.iter().find(|(range, _)| range.contains(&at)));
+                let Some((_, target)) = link.filter(|(_, l)| cell_link_takes_press(l)) else {
+                    return;
+                };
+                match event.button {
+                    // The text under this follows the link when the button
+                    // is let go on it; the cell only has to stay shut.
+                    MouseButton::Left => cell.link.set(true),
+                    // That text would follow it in this tab.
+                    MouseButton::Middle => {
+                        cx.stop_propagation();
+                        (cell.on_action)(TableAction::LinkInNewTab(target.clone()), window, cx);
+                    }
+                    _ => {}
+                }
+            });
+        }
         let Some(on_menu) = self.on_menu.clone() else {
             return;
         };
@@ -6542,6 +6738,20 @@ mod tests {
         selected_ranges, selected_text, shown_title, with_selection, word_at, Field, NoteCell,
         OpenCell, ReadingPos, Remap, HEADER_TOP, LINE_HEIGHT,
     };
+
+    /// A press on a link in a table's cell is the link's, and the cell
+    /// stays shut: an address, a note, a tag. A footnote's number is the
+    /// cell's (Obsidian 1.15.1, `table-menu.mjs` `t05`, `t08`).
+    #[test]
+    fn a_press_on_a_cells_link_is_the_links_but_for_a_footnote() {
+        use super::{cell_link_takes_press, LinkTarget};
+        assert!(cell_link_takes_press(&LinkTarget::External(
+            "https://e.com".into()
+        )));
+        assert!(cell_link_takes_press(&LinkTarget::Internal("Other".into())));
+        assert!(cell_link_takes_press(&LinkTarget::Tag("tag".into())));
+        assert!(!cell_link_takes_press(&LinkTarget::Footnote(1)));
+    }
 
     /// Copy in a link's menu copies that link's words: two links to one
     /// address each have their own, also where the links were laid out

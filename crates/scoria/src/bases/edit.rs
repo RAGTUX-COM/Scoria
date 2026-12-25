@@ -56,7 +56,7 @@ use gpui::{
 };
 use scoria_bases::{Column, ColumnSource};
 use scoria_formats::config::PropertyTypes;
-use scoria_formats::properties::{apply, new_block, plan, type_of, Change, PropertyType, Value};
+use scoria_formats::properties::{apply, new_block, plan, Change, PropertyType, Value};
 use serde_json::{json, Value as Json};
 
 /// A menu row whose label is this draws a separator line instead, as the
@@ -232,6 +232,115 @@ pub fn editable_key(column: &Column) -> Option<&str> {
     }
 }
 
+/// The type `types.json` or the reserved keys give `key`, if either does.
+fn named_type(key: &str, types: &PropertyTypes) -> Option<PropertyType> {
+    types
+        .types
+        .get(key)
+        .and_then(|s| PropertyType::parse(s))
+        .or_else(|| scoria_formats::properties::reserved_type(key))
+}
+
+/// The type a cell's text is read as when it is written: `held` is the
+/// value the note has under `key`, `absent` what the property's values in
+/// the other notes make of it.
+///
+/// Observed on 1.15.1 (`2026-12-25-bases-suggestion-types.json`): a cell is
+/// drawn with the widget of **its own value**. Under `mix`, which no
+/// `types.json` named, `abc` was a text field with suggestions and `3` a
+/// number input with none (`t00`); under `kind`, which `types.json` named
+/// text, `3` was still a number input and `true` a checkbox (`t02-cells`).
+/// A note that does not hold the key has the property's type, which for a
+/// property nothing names is what its other values are: the empty `num`
+/// cell beside `3`, `7` and `30` was a number input, and `3` typed there
+/// wrote `num: 3` (`t01-numEmpty-typed`, `t01-numNoFrontmatter-typed`),
+/// not `num: "3"`.
+pub fn cell_type(
+    key: &str,
+    held: Option<&Value>,
+    types: &PropertyTypes,
+    absent: PropertyType,
+) -> PropertyType {
+    let named = named_type(key, types);
+    // A list's items are edited as pills whatever one of them is.
+    if !named.is_some_and(|ty| ty.is_list()) {
+        match held {
+            Some(Value::Number(_)) => return PropertyType::Number,
+            Some(Value::Checkbox(_)) => return PropertyType::Checkbox,
+            _ => {}
+        }
+    }
+    if let Some(named) = named {
+        return named;
+    }
+    match held {
+        Some(value) if *value != Value::Empty => value.inferred_type(),
+        _ => absent,
+    }
+}
+
+/// What a cell is edited as: `column` is the kind the column has
+/// ([`BasesView::note_kind`]), and the cell's own value overrules it where
+/// Obsidian's widget follows the value ([`cell_type`]): a number is a
+/// number field and a checkbox a checkbox whatever the column is, and a
+/// text under a property nothing names is a text field with its
+/// suggestions though the column's other values are numbers (`mix`'s `abc`
+/// beside `3`, `t01-mixOverText`). A list column stays a list.
+pub fn cell_kind(
+    key: &str,
+    held: Option<&Value>,
+    types: &PropertyTypes,
+    column: scoria_bases::rule::PropertyKind,
+) -> scoria_bases::rule::PropertyKind {
+    use scoria_bases::rule::PropertyKind;
+    let named = named_type(key, types);
+    let list = named.is_some_and(|ty| ty.is_list())
+        || matches!(column, PropertyKind::List | PropertyKind::Tags);
+    match held {
+        Some(Value::Number(_)) if !list => PropertyKind::Number,
+        Some(Value::Checkbox(_)) if !list => PropertyKind::Checkbox,
+        Some(Value::Text(_))
+            if named.is_none()
+                && matches!(column, PropertyKind::Number | PropertyKind::Checkbox) =>
+        {
+            PropertyKind::Text
+        }
+        _ => column,
+    }
+}
+
+/// `value` as a number cell read `typed`, unless that is a whole number of
+/// more digits than a float holds: `12345678901234567890` would be written
+/// `12345678901234567000` and `9007199254740993` as `…992`, another number
+/// than the one typed and nothing to say so. Such digits stay the text they
+/// are, as a number that does not parse does ([`Value::parse_as`]).
+/// **Unprobed**: Obsidian's number input is a JavaScript number and very
+/// likely writes the rounded one; the digits are kept here because an id
+/// pasted into a number column is not to be changed without a word.
+fn exact(typed: &str, value: Value) -> Value {
+    let Value::Number(n) = value else {
+        return value;
+    };
+    let digits = typed.trim();
+    let unsigned = digits.strip_prefix(['+', '-']).unwrap_or(digits);
+    if unsigned.is_empty() || !unsigned.bytes().all(|b| b.is_ascii_digit()) {
+        return value;
+    }
+    let significant = unsigned.trim_start_matches('0');
+    let written = Value::Number(n).display();
+    if written.trim_start_matches('-')
+        == if significant.is_empty() {
+            "0"
+        } else {
+            significant
+        }
+    {
+        value
+    } else {
+        Value::Text(digits.to_string())
+    }
+}
+
 /// The note's bytes with `key` set to what was typed, or `None` when nothing
 /// would change.
 ///
@@ -248,9 +357,22 @@ pub fn editable_key(column: &Column) -> Option<&str> {
 /// after it, which is what Obsidian does when a property is added to a note
 /// without frontmatter; the BOM stays first and an empty value writes nothing
 /// at all rather than a block holding one blank key.
-pub fn write_property(text: &str, key: &str, typed: &str, types: &PropertyTypes) -> Option<String> {
+///
+/// `absent` is the type the property has where this note does not hold it
+/// and nothing names one, read as [`cell_type`] reads it.
+pub fn write_property(
+    text: &str,
+    key: &str,
+    typed: &str,
+    types: &PropertyTypes,
+    absent: PropertyType,
+) -> Option<String> {
     if let Some(props) = scoria_cache::note_properties(text) {
-        let value = Value::parse_as(typed, props.type_of(key, types));
+        let held = props.get(key).map(|p| &p.value);
+        let value = exact(
+            typed,
+            Value::parse_as(typed, cell_type(key, held, types, absent)),
+        );
         let edits = plan(
             text,
             &props,
@@ -261,7 +383,10 @@ pub fn write_property(text: &str, key: &str, typed: &str, types: &PropertyTypes)
         )?;
         return Some(apply(text, &edits));
     }
-    let value = Value::parse_as(typed, type_of(key, &[], types));
+    let value = exact(
+        typed,
+        Value::parse_as(typed, cell_type(key, None, types, absent)),
+    );
     if value == Value::Empty {
         return None;
     }
@@ -522,6 +647,23 @@ pub fn typed_change<'a>(opened: &str, typed: &'a str) -> Option<&'a str> {
     (typed != opened).then_some(typed)
 }
 
+/// What leaving an open cell writes to its note.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum CellWrite {
+    /// A text or number cell's text, read as the property's type.
+    Typed {
+        path: String,
+        key: String,
+        typed: String,
+    },
+    /// A list cell's items with the one typed after them.
+    Value {
+        path: String,
+        key: String,
+        value: Value,
+    },
+}
+
 /// A key that ends an item in a list cell's input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PillKey {
@@ -597,6 +739,9 @@ pub struct CellEdit {
     pub path: String,
     /// The frontmatter key the column names.
     pub key: String,
+    /// What the cell is edited as ([`cell_type`]): its own value's kind,
+    /// which need not be the column's.
+    pub kind: scoria_bases::rule::PropertyKind,
 }
 
 /// What editing through the table keeps between renders.
@@ -769,7 +914,7 @@ impl BasesView {
 
     /// The type a frontmatter key has: `types.json` first, then what its
     /// values infer, which is what the *Property type* submenu checks.
-    fn property_type_of(&self, key: &str) -> PropertyType {
+    pub(crate) fn property_type_of(&self, key: &str) -> PropertyType {
         use scoria_bases::rule::PropertyKind;
         match self.note_kind(key) {
             PropertyKind::Number => PropertyType::Number,
@@ -1216,13 +1361,21 @@ impl BasesView {
         };
         let (path, key, fallback) = found;
         use scoria_bases::rule::PropertyKind;
-        let kind = self.note_kind(&key);
         // `None` when the note cannot be read; `Some(None)` when it can and
         // does not hold the key.
         let stored: Option<Option<Value>> = self.note_text(&path).map(|text| {
             scoria_cache::note_properties(&text)
                 .and_then(|props| props.get(&key).map(|p| p.value.clone()))
         });
+        // The cell is what its own value is, and the column's kind where
+        // the note holds none ([`cell_kind`]).
+        let column_kind = self.note_kind(&key);
+        let kind = match (self.vault(), &stored) {
+            (Some(state), Some(held)) => {
+                cell_kind(&key, held.as_ref(), &state.property_types(), column_kind)
+            }
+            _ => column_kind,
+        };
         // A list or tags cell edits as pills, the field being the empty
         // input after them (observed, `s24` `cells.tags.afterClick`: the
         // focus in an empty `multi-select-input`, nothing selected).
@@ -1264,6 +1417,7 @@ impl BasesView {
             column,
             path,
             key,
+            kind,
         });
         self.highlight_first(cx);
         cx.notify();
@@ -1394,7 +1548,7 @@ impl BasesView {
         self.editing
             .cell
             .as_ref()
-            .is_some_and(|cell| has_suggestions(self.note_kind(&cell.key)))
+            .is_some_and(|cell| has_suggestions(cell.kind))
     }
 
     /// Whether the open cell is a text property's: one field holding the
@@ -1402,12 +1556,11 @@ impl BasesView {
     fn is_text_cell(&self) -> bool {
         use scoria_bases::rule::PropertyKind;
         self.editing.pills.is_none()
-            && self.editing.cell.as_ref().is_some_and(|cell| {
-                matches!(
-                    self.note_kind(&cell.key),
-                    PropertyKind::Text | PropertyKind::Unknown
-                )
-            })
+            && self
+                .editing
+                .cell
+                .as_ref()
+                .is_some_and(|cell| matches!(cell.kind, PropertyKind::Text | PropertyKind::Unknown))
     }
 
     /// Highlights the first suggestion when the field holds text that lists
@@ -1504,7 +1657,7 @@ impl BasesView {
                 .as_ref()
                 .map(|f| f.read(cx).text().to_string())
                 .unwrap_or_default();
-            return text_suggestions(self.values_of(&cell.key), &typed);
+            return text_suggestions(self.texts_of(&cell.key), &typed);
         }
         // The filter's value field narrows the same way, without the
         // pills it has. Observed for the cell (`s24` `cells.tags`): the
@@ -1781,30 +1934,39 @@ impl BasesView {
     /// cell, a press outside the field and opening another cell all come
     /// here; the keys of a list cell go to [`BasesView::list_cell_key`].
     pub(super) fn commit_cell_edit(&mut self, cx: &mut Context<Self>) {
-        let Some(edit) = self.editing.cell.take() else {
-            return;
-        };
-        let typed = match self.editing.field.as_ref() {
-            Some(field) => field.read(cx).text().to_string(),
-            None => return,
-        };
+        match self.take_cell_edit(cx) {
+            Some(CellWrite::Typed { path, key, typed }) => self.write_cell(&path, &key, &typed, cx),
+            Some(CellWrite::Value { path, key, value }) => {
+                self.write_cell_value(&path, &key, value, cx)
+            }
+            None => {}
+        }
+    }
+
+    /// Closes the open cell and hands back what it would write, unwritten:
+    /// [`BasesView::commit_cell_edit`] for a caller that has to make the
+    /// write itself and at once. The workspace does as the app or the vault
+    /// goes, when an event from here would be heard after the last save.
+    pub(crate) fn take_cell_edit(&mut self, cx: &mut Context<Self>) -> Option<CellWrite> {
+        let edit = self.editing.cell.take()?;
+        let typed = self.editing.field.as_ref()?.read(cx).text().to_string();
         self.editing.suggestions = false;
         self.editing.suggest = None;
+        cx.notify();
         match self.editing.pills.take() {
             // A list cell: what is typed in the input after the pills is one
             // more item, and an empty input writes nothing.
-            Some(pills) => {
-                if let Some(value) = add_pill(&pills.items, &typed) {
-                    self.write_cell_value(&edit.path, &edit.key, value, cx);
-                }
-            }
-            None => {
-                if let Some(typed) = typed_change(&self.editing.opened, &typed) {
-                    self.write_cell(&edit.path, &edit.key, typed, cx);
-                }
-            }
+            Some(pills) => add_pill(&pills.items, &typed).map(|value| CellWrite::Value {
+                path: edit.path,
+                key: edit.key,
+                value,
+            }),
+            None => typed_change(&self.editing.opened, &typed).map(|typed| CellWrite::Typed {
+                path: edit.path,
+                key: edit.key,
+                typed: typed.to_string(),
+            }),
         }
-        cx.notify();
     }
 
     /// The field closes and nothing more is written: Escape in a text or
@@ -1931,7 +2093,8 @@ impl BasesView {
     /// whole vault, so the write lands as a vault change and the table is
     /// resolved again from the index.
     fn write_cell(&mut self, path: &str, key: &str, typed: &str, cx: &mut Context<Self>) {
-        self.set_property(path, key, typed, cx);
+        let absent = self.property_type_of(key);
+        self.set_property(path, key, typed, absent, cx);
     }
 
     /// The same write with the value already built, for a list cell's
@@ -2194,7 +2357,8 @@ mod tests {
     fn a_cell_edit_plans_only_the_entry_it_changes() {
         let types = PropertyTypes::default();
         let text = "---\ntitle: Hi   # kept\nstatus: todo\n---\n# Body\n";
-        let out = write_property(text, "status", "done", &types).expect("one edit");
+        let out =
+            write_property(text, "status", "done", &types, PropertyType::Text).expect("one edit");
         assert_eq!(out, "---\ntitle: Hi   # kept\nstatus: done\n---\n# Body\n");
     }
 
@@ -2202,14 +2366,18 @@ mod tests {
     fn an_unchanged_value_writes_nothing() {
         let types = PropertyTypes::default();
         let text = "---\nstatus: todo\n---\nbody\n";
-        assert_eq!(write_property(text, "status", "todo", &types), None);
+        assert_eq!(
+            write_property(text, "status", "todo", &types, PropertyType::Text),
+            None
+        );
     }
 
     #[test]
     fn a_crlf_note_with_a_bom_keeps_both() {
         let types = PropertyTypes::default();
         let text = "\u{feff}---\r\ntitle: Hi\r\nstatus: todo\r\n---\r\nbody\r\n";
-        let out = write_property(text, "status", "done", &types).expect("one edit");
+        let out =
+            write_property(text, "status", "done", &types, PropertyType::Text).expect("one edit");
         assert_eq!(
             out,
             "\u{feff}---\r\ntitle: Hi\r\nstatus: done\r\n---\r\nbody\r\n"
@@ -2222,24 +2390,36 @@ mod tests {
     fn a_new_key_goes_after_the_last_entry() {
         let types = PropertyTypes::default();
         let text = "---\ntitle: Hi\n---\nbody\n";
-        let out = write_property(text, "status", "todo", &types).expect("one edit");
+        let out =
+            write_property(text, "status", "todo", &types, PropertyType::Text).expect("one edit");
         assert_eq!(out, "---\ntitle: Hi\nstatus: todo\n---\nbody\n");
     }
 
     #[test]
     fn a_note_with_no_block_gets_one_above_everything() {
         let types = PropertyTypes::default();
-        let out = write_property("# Body\n", "status", "todo", &types).expect("a new block");
+        let out = write_property("# Body\n", "status", "todo", &types, PropertyType::Text)
+            .expect("a new block");
         assert_eq!(out, "---\nstatus: todo\n---\n# Body\n");
         // And the BOM of a note that has one still comes first.
-        let out = write_property("\u{feff}# Body\r\n", "status", "todo", &types).expect("a block");
+        let out = write_property(
+            "\u{feff}# Body\r\n",
+            "status",
+            "todo",
+            &types,
+            PropertyType::Text,
+        )
+        .expect("a block");
         assert_eq!(out, "\u{feff}---\r\nstatus: todo\r\n---\r\n# Body\r\n");
     }
 
     #[test]
     fn an_empty_value_never_invents_a_block() {
         let types = PropertyTypes::default();
-        assert_eq!(write_property("# Body\n", "status", "", &types), None);
+        assert_eq!(
+            write_property("# Body\n", "status", "", &types, PropertyType::Text),
+            None
+        );
     }
 
     #[test]
@@ -2250,9 +2430,11 @@ mod tests {
             .insert("count".to_string(), "number".to_string());
         types.types.insert("tags".to_string(), "tags".to_string());
         let text = "---\ncount: 1\ntags: [a]\n---\nbody\n";
-        let out = write_property(text, "count", "42", &types).expect("one edit");
+        let out =
+            write_property(text, "count", "42", &types, PropertyType::Text).expect("one edit");
         assert!(out.contains("count: 42"), "a number is written bare: {out}");
-        let out = write_property(text, "tags", "a, b", &types).expect("one edit");
+        let out =
+            write_property(text, "tags", "a, b", &types, PropertyType::Text).expect("one edit");
         assert!(
             out.contains("tags:\n  - a\n  - b"),
             "a list is a block sequence: {out}"
@@ -2263,7 +2445,8 @@ mod tests {
     fn a_checkbox_commits_true_and_false() {
         let types = PropertyTypes::default();
         let text = "---\ndone: false\n---\nbody\n";
-        let out = write_property(text, "done", "true", &types).expect("one edit");
+        let out =
+            write_property(text, "done", "true", &types, PropertyType::Text).expect("one edit");
         assert_eq!(out, "---\ndone: true\n---\nbody\n");
     }
 
@@ -2529,6 +2712,194 @@ mod tests {
         assert_eq!(typed_change("", "todo"), Some("todo"));
         assert_eq!(typed_change("Todo", "todo"), Some("todo"));
         assert_eq!(typed_change("todo", "todo "), Some("todo "));
+    }
+
+    /// `2026-12-25-bases-suggestion-types.json`: the notes' bytes after a
+    /// value was typed or a suggestion taken, cell by cell.
+    #[test]
+    fn a_cell_writes_the_type_its_widget_is() {
+        use PropertyType::{Checkbox, Number, Text};
+        let types = PropertyTypes::default();
+        let charlie = "---\nother: x\n---\nCharlie body.\n";
+        let write = |text: &str, key: &str, typed: &str, absent| {
+            write_property(text, key, typed, &types, absent)
+        };
+        // `t01-numEmpty-typed`, `t01-numNoFrontmatter-typed`: `num` is a
+        // number in the other notes, so the empty cell is a number field.
+        assert_eq!(
+            write(charlie, "num", "3", Number).as_deref(),
+            Some("---\nother: x\nnum: 3\n---\nCharlie body.\n")
+        );
+        assert_eq!(
+            write("Delta has no frontmatter.\n", "num", "3", Number).as_deref(),
+            Some("---\nnum: 3\n---\nDelta has no frontmatter.\n")
+        );
+        // `t01-quotedEmpty-downEnter` and `-click`: the suggestion `3` of a
+        // property whose values are text is text.
+        assert_eq!(
+            write(charlie, "quoted", "3", Text).as_deref(),
+            Some("---\nother: x\nquoted: \"3\"\n---\nCharlie body.\n")
+        );
+        // `t01-whenEmpty-downEnter`: a date and time is written bare.
+        assert_eq!(
+            write(charlie, "when", "2026-01-02T08:00:00", Text).as_deref(),
+            Some("---\nother: x\nwhen: 2026-01-02T08:00:00\n---\nCharlie body.\n")
+        );
+        // `t01-mixOverText-typed`: a cell holding text is a text field,
+        // whatever the property's other values are.
+        assert_eq!(
+            write("---\nmix: abc\n---\nAlpha body.\n", "mix", "3", Number).as_deref(),
+            Some("---\nmix: \"3\"\n---\nAlpha body.\n")
+        );
+        // `t01-numOverNumber-typed`, and a cell holding a number under a
+        // property whose other values are text (`mix`'s `3`).
+        assert_eq!(
+            write(
+                "---\nnum: 7\nmix: 3\n---\nBravo body.\n",
+                "num",
+                "3",
+                Number
+            )
+            .as_deref(),
+            Some("---\nnum: 3\nmix: 3\n---\nBravo body.\n")
+        );
+        assert_eq!(
+            write("---\nnum: 7\nmix: 3\n---\nBravo body.\n", "mix", "4", Text).as_deref(),
+            Some("---\nnum: 7\nmix: 4\n---\nBravo body.\n")
+        );
+        // A checkbox ticked in a note that does not hold the key.
+        assert_eq!(
+            write(charlie, "flag", "true", Checkbox).as_deref(),
+            Some("---\nother: x\nflag: true\n---\nCharlie body.\n")
+        );
+        // An empty `num:` is no value: the property's type again.
+        assert_eq!(
+            write("---\nnum:\n---\nbody\n", "num", "3", Number).as_deref(),
+            Some("---\nnum: 3\n---\nbody\n")
+        );
+        // What the cell already holds writes nothing.
+        assert_eq!(write("---\nnum: 3\n---\nbody\n", "num", "3", Number), None);
+
+        // `t02`: `kind` is text by `types.json`. A text cell writes text
+        // whatever was typed, and a number it holds stays a number.
+        let mut named = PropertyTypes::default();
+        named.types.insert("kind".to_string(), "text".to_string());
+        let write = |text: &str, typed: &str| write_property(text, "kind", typed, &named, Number);
+        assert_eq!(
+            write(charlie, "5").as_deref(),
+            Some("---\nother: x\nkind: \"5\"\n---\nCharlie body.\n")
+        );
+        assert_eq!(
+            write(charlie, "true").as_deref(),
+            Some("---\nother: x\nkind: \"true\"\n---\nCharlie body.\n")
+        );
+        assert_eq!(
+            write(charlie, "2026-12-25").as_deref(),
+            Some("---\nother: x\nkind: 2026-12-25\n---\nCharlie body.\n")
+        );
+        assert_eq!(
+            write("---\nkind: 3\n---\nAlpha body.\n", "4").as_deref(),
+            Some("---\nkind: 4\n---\nAlpha body.\n")
+        );
+    }
+
+    /// What a number cell makes of odd digits, in a cell holding a number,
+    /// in an empty cell of a number column and in a note with no
+    /// properties: the same number written the plain way, or the text as
+    /// typed, quoted wherever YAML would read it as another value. Never a
+    /// different number.
+    #[test]
+    fn a_number_cell_never_writes_another_number_than_the_one_typed() {
+        let types = PropertyTypes::default();
+        for (typed, written) in [
+            ("007", "7"),
+            ("1e3", "1000"),
+            ("-0", "0"),
+            (".5", "0.5"),
+            ("+5", "5"),
+            (" 3 ", "3"),
+            ("-12", "-12"),
+            ("9007199254740992", "9007199254740992"),
+            // Not numbers: kept as typed.
+            ("1,5", "1,5"),
+            ("1_000", "1_000"),
+            ("NaN", "\"NaN\""),
+            ("inf", "\"inf\""),
+            ("1e400", "\"1e400\""),
+            // YAML's own numbers that the field's are not.
+            ("0x10", "\"0x10\""),
+            ("0o17", "\"0o17\""),
+            (".inf", "\".inf\""),
+            (".nan", "\".nan\""),
+            // More digits than a float holds.
+            ("12345678901234567890", "\"12345678901234567890\""),
+            ("9007199254740993", "\"9007199254740993\""),
+            ("-9007199254740993", "\"-9007199254740993\""),
+        ] {
+            for (text, absent) in [
+                ("---\nk: 1\n---\nb\n", PropertyType::Text),
+                ("---\nk:\n---\nb\n", PropertyType::Number),
+                ("---\nk: abc\n---\nb\n", PropertyType::Number),
+            ] {
+                let out = write_property(text, "k", typed, &types, absent).expect("a write");
+                // The cell holding text is a text field: digits are text.
+                if text.contains("abc") {
+                    let back = scoria_cache::note_properties(&out).expect("a block");
+                    assert_eq!(
+                        back.get("k").map(|p| &p.value),
+                        Some(&Value::Text(typed.to_string())),
+                        "{typed:?} in a text cell: {out:?}"
+                    );
+                    continue;
+                }
+                assert_eq!(out, format!("---\nk: {written}\n---\nb\n"), "{typed:?}");
+            }
+            let out = write_property("b\n", "k", typed, &types, PropertyType::Number);
+            assert_eq!(
+                out.as_deref(),
+                Some(format!("---\nk: {written}\n---\nb\n").as_str()),
+                "{typed:?} in a note with no properties"
+            );
+        }
+    }
+
+    /// `t00` and `t02-cells`: the widget each cell was drawn with.
+    #[test]
+    fn a_cell_is_edited_as_what_its_own_value_is() {
+        use scoria_bases::rule::PropertyKind as Kind;
+        let types = PropertyTypes::default();
+        let (text, number, checked) = (
+            Value::Text("abc".to_string()),
+            Value::Number(3.),
+            Value::Checkbox(true),
+        );
+        let kind = |held: Option<&Value>, column| cell_kind("mix", held, &types, column);
+        // `mix`: `abc` a text field, `3` a number input, `true` a checkbox,
+        // whichever of them the column's kind was read from.
+        for column in [Kind::Text, Kind::Number, Kind::Checkbox] {
+            assert_eq!(kind(Some(&text), column), Kind::Text);
+            assert_eq!(kind(Some(&number), column), Kind::Number);
+            assert_eq!(kind(Some(&checked), column), Kind::Checkbox);
+            // A note without the key, or with it empty, has the column's.
+            assert_eq!(kind(None, column), column);
+            assert_eq!(kind(Some(&Value::Empty), column), column);
+        }
+        // A date column's text is a date still, and a list stays a list.
+        assert_eq!(kind(Some(&text), Kind::Date), Kind::Date);
+        assert_eq!(kind(Some(&number), Kind::List), Kind::List);
+        // `kind`, text by `types.json`: `3` a number input, `true` a
+        // checkbox, `abc` and the empty cell text fields.
+        let mut named = PropertyTypes::default();
+        named.types.insert("kind".to_string(), "text".to_string());
+        let kind = |held: Option<&Value>| cell_kind("kind", held, &named, Kind::Text);
+        assert_eq!(kind(Some(&number)), Kind::Number);
+        assert_eq!(kind(Some(&checked)), Kind::Checkbox);
+        assert_eq!(kind(Some(&text)), Kind::Text);
+        assert_eq!(kind(None), Kind::Text);
+        // Only a number or a checkbox field has no suggestions.
+        assert!(has_suggestions(Kind::Text));
+        assert!(!has_suggestions(Kind::Number));
+        assert!(!has_suggestions(Kind::Checkbox));
     }
 
     /// What each probed cell listed, the highlighted row first.

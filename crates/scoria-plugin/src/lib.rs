@@ -193,9 +193,9 @@ const MAX_PARAMS_BYTES: usize = 64 * 1024;
 pub const RESERVED_LANGUAGES: &[&str] = &["mermaid", "query", "base"];
 
 /// The `obsidian://` actions that are Obsidian's own, which a plugin cannot
-/// list under `protocolHandlers`: the four Scoria acts on (`open`, `new`,
-/// `search`, `daily`), the rest of what Obsidian's help documents under
-/// "Obsidian URI" (`unique`, `choose-vault`, `hook-get-address`), and the
+/// list under `protocolHandlers`: the six Scoria acts on (`open`, `new`,
+/// `search`, `daily`, `unique`, `choose-vault`), the one more Obsidian's
+/// help documents under "Obsidian URI" (`hook-get-address`), and the
 /// three its community site links to (`show-plugin`, `show-theme`,
 /// `plugin-browser`). Obsidian 1.15.1 refuses a plugin `open` with "Action
 /// "open" is already registered as a handler." (probed 2026-12-25); the
@@ -624,6 +624,77 @@ pub struct LinkHandler {
     pub name: String,
     /// [`Permissions::grants`].
     pub grants: Vec<&'static str>,
+}
+
+/// A link action and the plugin its links reach, as the plugins are loaded.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkOwner {
+    pub action: String,
+    /// The plugin's id and its manifest's name.
+    pub plugin: String,
+    pub name: String,
+}
+
+/// Link actions that reach another plugin than they did at the load before:
+/// `was` had them and `now` has. Both ids, each with its manifest's name,
+/// which is its author's writing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkTakeover {
+    /// In order, each once.
+    pub actions: Vec<String>,
+    pub was: String,
+    pub was_name: String,
+    pub now: String,
+    pub now_name: String,
+}
+
+/// The actions that `before` gave to one plugin and `now` gives to another,
+/// one entry for each pair of plugins: what a load changed about whose
+/// handler a link runs, for the app to say. Two enabled plugins may list
+/// one action; the first in the enabled list has it and the second is not
+/// loaded, so turning the first off hands its links to the second at that
+/// load, and nothing else would tell the person. An action that had no
+/// plugin, or has none now, has not changed hands.
+pub fn link_takeovers(before: &[LinkOwner], now: &[LinkOwner]) -> Vec<LinkTakeover> {
+    let mut out: Vec<LinkTakeover> = Vec::new();
+    for owner in now {
+        let Some(was) =
+            (before.iter()).find(|b| b.action == owner.action && b.plugin != owner.plugin)
+        else {
+            continue;
+        };
+        match (out.iter_mut()).find(|t| t.was == was.plugin && t.now == owner.plugin) {
+            Some(takeover) => takeover.actions.push(owner.action.clone()),
+            None => out.push(LinkTakeover {
+                actions: vec![owner.action.clone()],
+                was: was.plugin.clone(),
+                was_name: was.name.clone(),
+                now: owner.plugin.clone(),
+                now_name: owner.name.clone(),
+            }),
+        }
+    }
+    out
+}
+
+/// The most actions whose last plugin is remembered ([`remember_link_owners`]).
+const MAX_REMEMBERED_OWNERS: usize = 4096;
+
+/// Who last had each link action, kept across loads: `now`, the owners as
+/// the plugins are loaded, is written over `known`, and an action nobody
+/// has now keeps the plugin that had it last. Comparing each load with the
+/// one before alone ([`link_takeovers`] of two loads' owners) misses an
+/// action that changes hands across two of them: the plugin that had it is
+/// turned off, so that for a while nobody has it, and at a later load
+/// another plugin lists it. `known` is what [`link_takeovers`] is given as
+/// `before` instead. It is bounded: past [`MAX_REMEMBERED_OWNERS`] actions
+/// the ones remembered longest that nobody has now are forgotten.
+pub fn remember_link_owners(known: &mut Vec<LinkOwner>, now: &[LinkOwner]) {
+    known.retain(|k| !now.iter().any(|n| n.action == k.action));
+    known.extend(now.iter().cloned());
+    if known.len() > MAX_REMEMBERED_OWNERS {
+        known.drain(..known.len() - MAX_REMEMBERED_OWNERS);
+    }
 }
 
 /// How a plugin's link handler has done, as [`Inbox`] keeps it of an event
@@ -3205,6 +3276,13 @@ impl Runtime {
         Ok(outcome)
     }
 
+    /// Every loaded plugin's id with its manifest's name, in the order they
+    /// were loaded: for the app to say whose words a notice is.
+    pub fn names(&self) -> impl Iterator<Item = (&str, &str)> {
+        (self.order.iter())
+            .filter_map(|id| Some((id.as_str(), self.plugins.get(id)?.name.as_str())))
+    }
+
     /// The plugin that answers `obsidian://<action>`, if one that is loaded
     /// lists it: the one plugin, since a second that lists an action is not
     /// loaded. No guest is run to answer.
@@ -3216,6 +3294,21 @@ impl Runtime {
             name: p.name.clone(),
             grants: p.permissions.grants(),
         })
+    }
+
+    /// Every link action a loaded plugin answers, with its plugin, in the
+    /// actions' order: to compare with the next load's
+    /// ([`link_takeovers`]).
+    pub fn link_owners(&self) -> Vec<LinkOwner> {
+        (self.actions.iter())
+            .filter_map(|(action, id)| {
+                Some(LinkOwner {
+                    action: action.clone(),
+                    plugin: id.clone(),
+                    name: self.plugins.get(id)?.name.clone(),
+                })
+            })
+            .collect()
     }
 
     /// Whether the link `obsidian://<action>?<params>` could be handed to a

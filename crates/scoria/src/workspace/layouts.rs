@@ -176,6 +176,7 @@ impl LayoutsModal {
     fn button(id: impl Into<ElementId>, label: &'static str, theme: &Theme) -> gpui::Stateful<Div> {
         div()
             .id(id)
+            .a11y_button(label)
             .flex_none()
             .h(px(30.))
             .px(px(12.))
@@ -269,6 +270,7 @@ impl Render for LayoutsModal {
                             .child(
                                 div()
                                     .id(("workspaces-delete", ix))
+                                    .a11y_button("Delete layout")
                                     .flex_none()
                                     .w(px(24.))
                                     .h(px(30.))
@@ -290,6 +292,9 @@ impl Render for LayoutsModal {
             .collect();
         div()
             .id("workspaces-modal")
+            // The field holds the keyboard and this box tracks no handle,
+            // so the box can be the dialog around it.
+            .a11y_dialog(Some("Manage workspace layouts".into()), None)
             .relative()
             .w(px(560.))
             .flex()
@@ -386,6 +391,7 @@ impl Workspace {
         let Some(file) = self.read_workspaces(cx) else {
             return;
         };
+        self.make_way(Modal::Layouts, window, cx);
         self.close_editor_suggest(cx);
         let modal = match self.layouts_modal.clone() {
             Some(modal) => modal,
@@ -473,6 +479,7 @@ impl Workspace {
                 flair: (file.active.as_deref() == Some(name.as_str())).then(|| "Active".into()),
             })
             .collect();
+        self.make_way(Modal::Chooser, window, cx);
         self.close_editor_suggest(cx);
         self.chooser_purpose = ChooserPurpose::Layout { save_first };
         self.modal = Modal::Chooser;

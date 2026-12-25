@@ -1,6 +1,6 @@
 //! Vim key bindings over a [`TextBuffer`]: the modes, counts, motions,
-//! operators, text objects, registers, search and repeat that `vimMode` in
-//! `app.json` turns on.
+//! operators, text objects, registers, search, repeat and macros that
+//! `vimMode` in `app.json` turns on.
 //!
 //! [`Vim`] is a state machine fed one [`Key`] at a time. It owns nothing of
 //! the view: the editor translates keystrokes, hands over its buffer, and
@@ -19,6 +19,7 @@
 
 use std::collections::HashMap;
 use std::ops::Range;
+use std::time::{Duration, Instant};
 
 use regex::RegexBuilder;
 
@@ -132,6 +133,10 @@ enum Pending {
     Bracket {
         forward: bool,
     },
+    /// `q`: the register to record into comes next.
+    Record,
+    /// `@`: the register to play comes next.
+    Play,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -241,13 +246,72 @@ struct Register {
     /// Yanked or deleted in visual block mode: the lines of a rectangle,
     /// which `p` puts back as one.
     blockwise: bool,
+    /// A recorded macro's insert-mode text, one entry for each key of
+    /// `text` that entered insert mode: the keys typed there are not in
+    /// `text`, as in codemirror-vim (`insertModeChanges`).
+    inserts: Vec<String>,
+}
+
+/// The extent of the visual selection a change was made over, which is
+/// what `.` selects again from the cursor: codemirror-vim's `lastSel`, the
+/// distances between its two ends with their direction dropped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Extent {
+    mode: Mode,
+    lines: usize,
+    /// Characters between the ends' columns; `usize::MAX` for a block made
+    /// ragged by `$`.
+    cols: usize,
+}
+
+/// How `.` repeats a change made from visual mode, after codemirror-vim's
+/// `repeatLastEdit`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    /// An operator: the same extent is selected from the cursor and the
+    /// operator runs over it.
+    Operator,
+    /// `r`, `J` and `p`: actions, which run again as normal mode's.
+    Action,
+    /// `I` and `A`: only the typed text comes back, at the cursor (on as
+    /// many lines as the block had).
+    Insert,
 }
 
 #[derive(Debug, Clone)]
 struct Change {
     keys: Vec<Key>,
     inserted: String,
+    visual: Option<Extent>,
+    kind: Kind,
+    /// `p`, `J` and `r` keep the count they were typed with: a count
+    /// before `.` does not reach codemirror-vim's actions.
+    fixed: bool,
+    /// The count the last `3.` gave, which every later `.` uses too
+    /// (codemirror-vim's `repeatOverride`).
+    count: Option<usize>,
 }
+
+/// A register being played by `@`: its keys, and how far along they are.
+#[derive(Debug)]
+struct Frame {
+    keys: Vec<Key>,
+    inserts: Vec<String>,
+    at: usize,
+    insert: usize,
+    /// Times still to play, this one included.
+    times: usize,
+}
+
+/// The keys one `@` may feed, nested macros and counts included, before
+/// the replay is cut off: a macro that calls itself and never fails.
+const MACRO_KEYS: usize = 100_000;
+/// Registers that may be mid-play at once.
+const MACRO_DEPTH: usize = 200;
+/// How long one `@` may go on. The keys are fed in one go, with the window
+/// waiting, and a macro that grows the text as it runs (`qaP@aq`) gets
+/// slower with every round: by the key budget alone it took minutes.
+const MACRO_TIME: Duration = Duration::from_secs(3);
 
 #[derive(Debug)]
 struct Session {
@@ -257,7 +321,10 @@ struct Session {
     start: usize,
     /// `3ix<Esc>` types `x` three times.
     repeat: usize,
-    keys: Vec<Key>,
+    /// `o` (false) or `O` (true): a count opens that many lines.
+    open: Option<bool>,
+    /// The change this insert finishes, for `.`.
+    change: Option<Change>,
 }
 
 /// A visual selection by line and column, which is how codemirror-vim
@@ -318,13 +385,38 @@ pub struct Vim {
     prompt: Option<Prompt>,
     keys: Vec<Key>,
     depth: usize,
-    from_visual: bool,
+    /// The visual selection the command being typed began with.
+    vext: Option<Extent>,
+    kind: Kind,
+    fixed: bool,
+    /// The count `.` puts in place of the one its keys carry.
+    count_override: Option<usize>,
+    /// The command managed the goal column itself: a motion, which keeps
+    /// it or drops it. Every other finished command drops it, as
+    /// codemirror-vim's operators and actions clear `lastMotion`.
+    keep_goal: bool,
+    /// The cursor as the last key left it. Elsewhere now in normal mode,
+    /// the mouse or another command moved it and the goal is stale.
+    seen: Option<usize>,
     changed: bool,
     edited: bool,
     view: Option<View>,
     replaying: bool,
     last_change: Option<Change>,
     session: Option<Session>,
+    /// The register `q` is recording into.
+    recording: Option<char>,
+    /// The register `@@` plays: the last one recorded or played.
+    last_macro: Option<char>,
+    frames: Vec<Frame>,
+    /// Keys are coming from a register, not the keyboard.
+    playing: bool,
+    /// A command of the macro being played could not do what it was asked.
+    failed: bool,
+    /// The last `:` line run, which `@:` runs again.
+    last_ex: Option<String>,
+    /// How long one `@` may go on before it is cut off.
+    pub macro_time: Duration,
     /// Lines a `Ctrl-F` moves; the view sets it.
     pub page_lines: usize,
     /// `useTab` and `tabSize`, for `>` and `<`.
@@ -595,13 +687,25 @@ impl Vim {
             prompt: None,
             keys: Vec::new(),
             depth: 0,
-            from_visual: false,
+            vext: None,
+            kind: Kind::Operator,
+            fixed: false,
+            count_override: None,
+            keep_goal: false,
+            seen: None,
             changed: false,
             edited: false,
             view: None,
             replaying: false,
             last_change: None,
             session: None,
+            recording: None,
+            last_macro: None,
+            frames: Vec::new(),
+            playing: false,
+            failed: false,
+            last_ex: None,
+            macro_time: MACRO_TIME,
             page_lines: 20,
             use_tab: true,
             tab_size: 4,
@@ -617,10 +721,23 @@ impl Vim {
     pub fn reset(&mut self) {
         self.clear();
         self.mode = Mode::Normal;
-        self.session = None;
+        if self.session.take().is_some() {
+            // The insert a recorded key began has no Escape to end it.
+            self.log_insert("");
+        }
         self.snapshot = None;
         self.keys.clear();
         self.changed = false;
+        self.goal = None;
+        self.seen = None;
+        self.frames.clear();
+    }
+
+    /// The register `q` is recording into, which codemirror-vim shows as
+    /// `recording @a` along the bottom. A recording goes on over `reset`:
+    /// it ends with `q` and nothing else.
+    pub fn recording(&self) -> Option<char> {
+        self.recording
     }
 
     /// The `/`, `?` or `:` line being typed, with its leading character.
@@ -657,6 +774,7 @@ impl Vim {
     pub fn key(&mut self, buf: &mut TextBuffer, key: Key, host: &mut dyn Host) -> Outcome {
         self.edited = false;
         self.view = None;
+        self.failed = false;
         let handled = if self.mode == Mode::Insert {
             match key {
                 Key::Esc | Key::Ctrl('[') => {
@@ -666,7 +784,9 @@ impl Vim {
                 _ => false,
             }
         } else {
-            self.feed(buf, key, host)
+            let handled = self.feed(buf, key, host);
+            self.drain(buf, host);
+            handled
         };
         Outcome {
             handled,
@@ -677,14 +797,33 @@ impl Vim {
 
     fn feed(&mut self, buf: &mut TextBuffer, key: Key, host: &mut dyn Host) -> bool {
         self.sync_from_buffer(buf);
+        if self.recording.is_some() && !self.replaying {
+            // `q` as a command ends the recording; as the character `f`,
+            // `r` or a search is waiting for it is recorded like any other.
+            if key == Key::Char('q') && self.prompt.is_none() && self.pending == Pending::None {
+                self.recording = None;
+                self.clear();
+                self.keys.clear();
+                self.changed = false;
+                self.goal = None;
+                return true;
+            }
+            if !self.playing {
+                let text = key_text(key, self.prompt.is_some());
+                self.log_key(&text);
+            }
+        }
         if self.keys.is_empty() {
             self.depth = buf.undo_depth();
-            self.from_visual = self.mode != Mode::Normal;
+            self.vext = self.visual().then(|| self.extent(buf));
+            self.kind = Kind::Operator;
+            self.fixed = false;
         }
         self.keys.push(key);
         self.register_fresh = false;
         let handled = self.command(buf, key, host);
         self.finish(buf);
+        self.seen = Some(buf.head);
         handled
     }
 
@@ -706,6 +845,9 @@ impl Vim {
         let sel = buf.selection();
         match self.mode {
             Mode::Normal => {
+                if self.seen != Some(buf.head) {
+                    self.goal = None;
+                }
                 if sel.is_empty() {
                     let p = clamp(buf, buf.head);
                     if p != buf.head {
@@ -719,6 +861,7 @@ impl Vim {
                 if (buf.anchor, buf.head) == self.written {
                 } else if sel.is_empty() {
                     self.mode = Mode::Normal;
+                    self.goal = None;
                     let p = clamp(buf, buf.head);
                     buf.set_cursor(p, None);
                 } else {
@@ -741,6 +884,7 @@ impl Vim {
             self.vhead = last;
         }
         self.mode = Mode::Visual;
+        self.goal = None;
         self.written = (buf.anchor, buf.head);
         self.set_visual_marks(buf);
     }
@@ -773,21 +917,88 @@ impl Vim {
             return;
         }
         self.register = None;
+        if !std::mem::take(&mut self.keep_goal) {
+            self.goal = None;
+        }
         let keys = std::mem::take(&mut self.keys);
-        let record = std::mem::take(&mut self.changed) && !self.replaying && !self.from_visual;
+        let record = std::mem::take(&mut self.changed) && !self.replaying;
+        let change = record.then(|| Change {
+            keys,
+            inserted: String::new(),
+            visual: self.vext,
+            kind: self.kind,
+            fixed: self.fixed,
+            count: None,
+        });
         if self.mode == Mode::Insert {
-            if let (true, Some(session)) = (record, self.session.as_mut()) {
-                session.keys = keys;
+            if let (Some(change), Some(session)) = (change, self.session.as_mut()) {
+                session.change = Some(change);
             }
         } else {
-            buf.merge_undo_from(self.depth);
-            if record {
-                self.last_change = Some(Change {
-                    keys,
-                    inserted: String::new(),
-                });
+            if buf.undo_depth() > self.depth {
+                buf.merge_undo_from(self.depth);
+                // A redo comes back to where the command left the cursor.
+                buf.redo_to_cursor();
+            }
+            if change.is_some() {
+                self.last_change = change;
             }
         }
+    }
+
+    /// The visual selection's extent, for `.`.
+    fn extent(&self, buf: &TextBuffer) -> Extent {
+        let (al, hl) = (line_of(buf, self.vanchor), line_of(buf, self.vhead));
+        let cols = if self.mode == Mode::VisualBlock {
+            match self.block_head_col(buf) {
+                usize::MAX => usize::MAX,
+                hc => hc.abs_diff(self.banchor_col),
+            }
+        } else {
+            col_of(buf, self.vanchor).abs_diff(col_of(buf, self.vhead))
+        };
+        Extent {
+            mode: self.mode,
+            lines: al.abs_diff(hl),
+            cols,
+        }
+    }
+
+    /// Selects `ext` again with the cursor as its start, the way
+    /// codemirror-vim replays a visual operator: a line-wise selection and
+    /// a block keep their height (and the block its width), a selection
+    /// within one line its length, and one over several lines ends in the
+    /// cursor's column of its last line.
+    fn select_extent(&mut self, buf: &mut TextBuffer, ext: Extent) {
+        let pos = buf.head;
+        let (line, col) = (line_of(buf, pos), col_of(buf, pos));
+        let last = (line + ext.lines).min(buf.line_count() - 1);
+        self.mode = ext.mode;
+        self.goal = None;
+        self.bgoal = false;
+        if ext.mode == Mode::VisualBlock {
+            // The cursor is the moving corner, so the far corner's column
+            // is free of the length of its line.
+            self.vhead = pos;
+            self.vanchor = clamp(buf, buf.line_range(last).start);
+            if ext.cols == usize::MAX {
+                self.banchor_col = col;
+                self.goal = Some(usize::MAX);
+                self.bgoal = true;
+            } else {
+                self.banchor_col = col + ext.cols;
+            }
+        } else {
+            self.vanchor = pos;
+            let to = if ext.mode == Mode::Visual && ext.lines == 0 {
+                col + ext.cols
+            } else {
+                col
+            };
+            self.vhead = clamp(buf, at_col(buf, last, to));
+        }
+        self.write_visual(buf);
+        self.snapshot = Some(self.snap(buf));
     }
 
     fn snap(&self, buf: &TextBuffer) -> Snapshot {
@@ -890,6 +1101,7 @@ impl Vim {
                 self.banchor_col = col_of(buf, self.vanchor);
                 self.bgoal = true;
                 self.settle_goal(buf);
+                self.keep_goal = true;
             }
             _ => {
                 let pos = buf.head;
@@ -899,6 +1111,7 @@ impl Vim {
                 self.mode = Mode::VisualBlock;
                 self.bgoal = false;
                 self.settle_goal(buf);
+                self.keep_goal = true;
             }
         }
     }
@@ -987,6 +1200,13 @@ impl Vim {
         self.written = (buf.anchor, buf.head);
     }
 
+    /// A command that could not be done: nothing is left pending, and a
+    /// macro being played stops there.
+    fn fail(&mut self) {
+        self.failed = true;
+        self.clear();
+    }
+
     fn clear(&mut self) {
         self.count = None;
         self.op = None;
@@ -1015,6 +1235,9 @@ impl Vim {
     fn take_count(&mut self) -> (usize, bool) {
         let a = self.op_count.take();
         let b = self.count.take();
+        if let Some(n) = self.count_override.take() {
+            return (n, true);
+        }
         (
             (a.unwrap_or(1).saturating_mul(b.unwrap_or(1))).min(100_000),
             a.is_some() || b.is_some(),
@@ -1070,6 +1293,7 @@ impl Vim {
         if matches!(key, Key::Esc | Key::Ctrl('[')) {
             self.clear();
             self.exit_visual(buf);
+            self.keep_goal = true;
             return true;
         }
         match std::mem::replace(&mut self.pending, Pending::None) {
@@ -1114,7 +1338,28 @@ impl Vim {
                 };
                 match target {
                     Some(t) => self.run_object(buf, t, host),
-                    None => self.clear(),
+                    None => self.fail(),
+                }
+                return true;
+            }
+            Pending::Record => {
+                self.clear();
+                // codemirror-vim empties the register whatever the case of
+                // its name: `qA` does not append.
+                if let Key::Char(c) = key {
+                    if c.is_ascii_alphanumeric() {
+                        let name = c.to_ascii_lowercase();
+                        self.registers.insert(name, Register::default());
+                        self.recording = Some(name);
+                        self.last_macro = Some(name);
+                    }
+                }
+                return true;
+            }
+            Pending::Play => {
+                match key {
+                    Key::Char(c) => self.play(buf, c, host),
+                    _ => self.clear(),
                 }
                 return true;
             }
@@ -1323,6 +1568,8 @@ impl Vim {
             '[' | ']' => self.pending = Pending::Bracket { forward: c == ']' },
             '/' | '?' | ':' => self.open_prompt(c),
             '*' | '#' => self.word_search(buf, c == '*', host),
+            'q' => self.pending = Pending::Record,
+            '@' => self.pending = Pending::Play,
             _ if self.visual() => self.visual_command(buf, c, host),
             _ => self.normal_command(buf, c, host),
         }
@@ -1365,6 +1612,7 @@ impl Vim {
             'r' => self.pending = Pending::Replace,
             'J' => {
                 let (n, _) = self.take_count();
+                self.fixed = true;
                 let last = (line + n.max(2) - 1).min(buf.line_count() - 1);
                 self.join(buf, line, last);
             }
@@ -1396,17 +1644,13 @@ impl Vim {
                 self.enter_insert(buf, at, n);
             }
             'o' | 'O' => {
-                self.take_count();
-                let text = buf.line_text(line);
-                let indent = text[..text.len() - text.trim_start().len()].to_string();
-                let at = if c == 'o' {
-                    self.edit(buf, range.end..range.end, &format!("\n{indent}"));
-                    range.end + 1 + indent.len()
-                } else {
-                    self.edit(buf, range.start..range.start, &format!("{indent}\n"));
-                    range.start + indent.len()
-                };
-                self.enter_insert(buf, at, 1);
+                let (n, _) = self.take_count();
+                let at = self.open_line(buf, c == 'O');
+                self.changed = true;
+                self.enter_insert(buf, at, n);
+                if let Some(session) = self.session.as_mut() {
+                    session.open = Some(c == 'O');
+                }
             }
             'v' | 'V' => {
                 self.take_count();
@@ -1418,7 +1662,23 @@ impl Vim {
                     Mode::VisualLine
                 };
             }
-            _ => self.clear(),
+            _ => self.fail(),
+        }
+    }
+
+    /// `o` and `O`: an empty line under or over the cursor's, with its
+    /// indentation. Gives where typing starts.
+    fn open_line(&mut self, buf: &mut TextBuffer, above: bool) -> usize {
+        let line = line_of(buf, buf.head);
+        let range = buf.line_range(line);
+        let text = buf.line_text(line);
+        let indent = text[..text.len() - text.trim_start().len()].to_string();
+        if above {
+            self.edit(buf, range.start..range.start, &format!("{indent}\n"));
+            range.start + indent.len()
+        } else {
+            self.edit(buf, range.end..range.end, &format!("\n{indent}"));
+            range.end + 1 + indent.len()
         }
     }
 
@@ -1439,13 +1699,20 @@ impl Vim {
             'U' => self.visual_op(buf, Op::Upper, false, host),
             '~' => self.visual_op(buf, Op::Toggle, false, host),
             'J' => {
+                // The selection says which lines, not a count: left
+                // waiting, it kept the command unfinished.
+                self.take_count();
                 let (a, b) = (self.vanchor.min(self.vhead), self.vanchor.max(self.vhead));
                 let (first, last) = (line_of(buf, a), line_of(buf, b));
                 self.mode = Mode::Normal;
+                self.kind = Kind::Action;
                 buf.set_cursor(a, None);
                 self.join(buf, first, last.max(first + 1).min(buf.line_count() - 1));
             }
-            'p' | 'P' => self.visual_paste(buf, host),
+            'p' | 'P' => {
+                self.kind = Kind::Action;
+                self.visual_paste(buf, host);
+            }
             'r' => self.pending = Pending::Replace,
             'o' | 'O' if block => self.swap_corners(buf, c == 'O'),
             'o' | 'O' => std::mem::swap(&mut self.vanchor, &mut self.vhead),
@@ -1475,12 +1742,16 @@ impl Vim {
                 };
                 let ats = (top..=bottom).map(|l| at_col(buf, l, col)).collect();
                 self.changed = true;
+                self.kind = Kind::Insert;
                 self.enter_insert_all(buf, ats);
             }
             'I' | 'A' => {
+                self.take_count();
                 let (a, b) = (self.vanchor.min(self.vhead), self.vanchor.max(self.vhead));
                 let at = if c == 'I' { a } else { inclusive_end(buf, b) };
                 self.mode = Mode::Normal;
+                self.changed = true;
+                self.kind = Kind::Insert;
                 self.enter_insert(buf, at, 1);
             }
             _ => self.clear(),
@@ -1549,7 +1820,11 @@ impl Vim {
             Key::Enter => {
                 let Prompt { kind, text } = self.prompt.take().expect("checked");
                 if kind == ':' {
-                    self.ex(buf, text.trim(), host);
+                    let line = text.trim();
+                    if !line.is_empty() {
+                        self.last_ex = Some(line.to_string());
+                    }
+                    self.ex(buf, line, host);
                 } else {
                     if !text.is_empty() {
                         self.search = Some((text, kind == '/'));
@@ -1649,6 +1924,8 @@ impl Vim {
         let (mut count, had) = self.take_count();
         let from = self.pos(buf);
         let op = self.op.take();
+        // A motion keeps the goal column or drops it, below.
+        self.keep_goal = op.is_none();
         if self.mode == Mode::VisualBlock && op.is_none() {
             // codemirror-vim's head can be one past a line's last character
             // in visual mode (`clipCursorToContent`), and `h` and `l` count
@@ -1686,9 +1963,28 @@ impl Vim {
         }
         let jump_from = self.jump_from.take().unwrap_or(from);
         let Some((to, span)) = self.motion(buf, from, m, count, had, op.is_some()) else {
-            self.clear();
+            self.fail();
             return;
         };
+        // Nowhere to go: `h` at a line's start, `w` at the text's end, `x`
+        // on an empty line. Nothing else comes of it but a macro's end.
+        let stepping = matches!(
+            m,
+            Mot::Left
+                | Mot::Right
+                | Mot::WordFwd(_)
+                | Mot::WordBack(_)
+                | Mot::WordEnd(_)
+                | Mot::WordEndBack(_)
+        );
+        if to == from && stepping && op != Some(Op::Change) {
+            self.failed = true;
+        }
+        if m == Mot::Column && op.is_none() && self.mode != Mode::VisualBlock {
+            // `5|` then `j` aims for column 5 whatever this line's length,
+            // as codemirror-vim's `moveToColumn` sets `lastHPos`.
+            self.goal = Some(count - 1);
+        }
         if m.is_jump() && !self.no_jump {
             buf.marks.add_jump(jump_from, to);
         }
@@ -2266,16 +2562,32 @@ impl Vim {
 
     fn store(&mut self, host: &mut dyn Host, text: String, shape: impl Into<Shape>, yank: bool) {
         let shape = shape.into();
-        let reg = Register {
+        let mut reg = Register {
             text,
             linewise: shape == Shape::Line,
             blockwise: shape == Shape::Block,
+            inserts: Vec::new(),
         };
         match self.register.take() {
             Some('_') => return,
             Some('+') | Some('*') => host.set_clipboard(&reg.text),
+            // An upper-case name adds to the register, which is line-wise
+            // from the first line-wise text it is given (codemirror-vim's
+            // `pushText`); the unnamed register takes the whole of it.
+            Some(c) if c.is_ascii_uppercase() => {
+                let old = self.registers.entry(c.to_ascii_lowercase()).or_default();
+                if reg.linewise && !old.linewise {
+                    old.text.push('\n');
+                    old.linewise = true;
+                }
+                old.text.push_str(&reg.text);
+                reg = Register {
+                    inserts: Vec::new(),
+                    ..old.clone()
+                };
+            }
             Some(c) if c.is_ascii_alphabetic() => {
-                self.registers.insert(c.to_ascii_lowercase(), reg.clone());
+                self.registers.insert(c, reg.clone());
             }
             _ => {}
         }
@@ -2291,6 +2603,7 @@ impl Vim {
                 linewise: text.ends_with('\n'),
                 blockwise: false,
                 text,
+                inserts: Vec::new(),
             }),
             Some(c) => self.registers.get(&c.to_ascii_lowercase()).cloned(),
             None => Some(self.unnamed.clone()),
@@ -2299,7 +2612,9 @@ impl Vim {
 
     fn paste(&mut self, buf: &mut TextBuffer, before: bool, host: &mut dyn Host) {
         let (n, _) = self.take_count();
+        self.fixed = true;
         let Some(reg) = self.fetch(host).filter(|r| !r.text.is_empty()) else {
+            self.failed = true;
             return;
         };
         let pos = buf.head;
@@ -2418,6 +2733,7 @@ impl Vim {
             text: old,
             linewise: false,
             blockwise: false,
+            inserts: Vec::new(),
         };
     }
 
@@ -2464,6 +2780,7 @@ impl Vim {
             text: old,
             linewise: t.linewise,
             blockwise: false,
+            inserts: Vec::new(),
         };
     }
 
@@ -2486,6 +2803,7 @@ impl Vim {
                 })
                 .collect();
             self.mode = Mode::Normal;
+            self.kind = Kind::Action;
             buf.set_cursor(top, None);
             self.edit_lines(buf, edits);
             let p = clamp(buf, top);
@@ -2493,6 +2811,7 @@ impl Vim {
             return;
         }
         if self.visual() {
+            self.kind = Kind::Action;
             let t = self.visual_target(buf, false);
             let (s, e) = if t.linewise {
                 (
@@ -2512,12 +2831,14 @@ impl Vim {
             buf.set_cursor(p, None);
             return;
         }
+        self.fixed = true;
         let pos = buf.head;
         let end = buf.line_range(line_of(buf, pos)).end;
         let mut e = pos;
         for _ in 0..n {
             if e >= end {
                 // Fewer characters than the count: nothing is replaced.
+                self.failed = true;
                 return;
             }
             e = buf.next_grapheme_boundary(e);
@@ -2581,7 +2902,8 @@ impl Vim {
             depth: self.depth,
             start: buf.head,
             repeat,
-            keys: Vec::new(),
+            open: None,
+            change: None,
         });
     }
 
@@ -2598,13 +2920,15 @@ impl Vim {
             depth: self.depth,
             start: buf.head,
             repeat: 1,
-            keys: Vec::new(),
+            open: None,
+            change: None,
         });
     }
 
     fn leave_insert(&mut self, buf: &mut TextBuffer) {
         self.mode = Mode::Normal;
         self.clear();
+        self.goal = None;
         let Some(session) = self.session.take() else {
             return;
         };
@@ -2615,13 +2939,23 @@ impl Vim {
         } else {
             String::new()
         };
-        if !inserted.is_empty() {
+        if !inserted.is_empty() || session.open.is_some() {
             for _ in 1..session.repeat {
-                let at = buf.head;
+                // `3o`: a line for each, as codemirror-vim interlaces them.
+                let at = match session.open {
+                    Some(above) => {
+                        let at = self.open_line(buf, above);
+                        buf.set_cursor(at, None);
+                        at
+                    }
+                    None => buf.head,
+                };
                 buf.edit(at..at, &inserted, EditKind::Other);
                 self.edited = true;
             }
         }
+        self.changed = false;
+        self.log_insert(&inserted);
         buf.merge_undo_from(session.depth);
         let start = buf.line_range(line_of(buf, buf.head)).start;
         let p = if buf.head > start {
@@ -2630,33 +2964,58 @@ impl Vim {
             buf.head
         };
         buf.set_cursor(p, None);
-        if !self.replaying && !session.keys.is_empty() {
-            self.last_change = Some(Change {
-                keys: session.keys,
-                inserted,
-            });
+        self.seen = Some(p);
+        if let (false, Some(mut change)) = (self.replaying, session.change) {
+            change.inserted = inserted;
+            self.last_change = Some(change);
         }
     }
 
     /// `.`: the last change's keys again, and the text typed after them.
+    /// A count takes the place of the change's own and stays for the `.`
+    /// after it; a change made from visual mode is made over the same
+    /// extent from the cursor.
     fn repeat(&mut self, buf: &mut TextBuffer, host: &mut dyn Host) {
-        let Some(change) = self.last_change.clone() else {
+        let (n, had) = self.take_count();
+        // Nothing to repeat, or a `.` among the keys being repeated: the
+        // key is spent either way, and is no part of a change itself (as
+        // one it would repeat itself without end).
+        let Some(change) = self.last_change.as_mut().filter(|_| !self.replaying) else {
+            self.fail();
+            self.keys.clear();
+            self.changed = false;
             return;
         };
+        let actions = change.fixed || (change.visual.is_some() && change.kind == Kind::Action);
+        if had && !actions {
+            change.count = Some(n);
+        }
+        let change = change.clone();
         self.clear();
         self.keys.clear();
         self.replaying = true;
         let depth = buf.undo_depth();
-        for &key in &change.keys {
-            self.feed(buf, key, host);
+        match (change.visual, change.kind) {
+            (Some(ext), Kind::Insert) => self.retype(buf, ext, &change),
+            (visual, kind) => {
+                if let (Some(ext), Kind::Operator) = (visual, kind) {
+                    self.select_extent(buf, ext);
+                }
+                for &key in &change.keys {
+                    if !actions {
+                        self.count_override = change.count;
+                    }
+                    self.feed(buf, key, host);
+                }
+                self.count_override = None;
+            }
         }
         if self.mode == Mode::Insert {
             if let Some(session) = self.session.as_mut() {
                 session.depth = depth;
             }
             if !change.inserted.is_empty() {
-                let at = buf.head;
-                buf.edit(at..at, &change.inserted, EditKind::Other);
+                buf.insert_all(&change.inserted, EditKind::Other);
                 self.edited = true;
             }
             self.leave_insert(buf);
@@ -2666,6 +3025,273 @@ impl Vim {
         self.keys.clear();
         self.changed = false;
     }
+
+    /// `.` after a visual `I` or `A`: codemirror-vim does not go back to
+    /// the selection, it types the text again at the cursor, on as many
+    /// lines down from it as the block was high (`repeatInsertModeChanges`).
+    /// Outside a block a count types it that many times.
+    fn retype(&mut self, buf: &mut TextBuffer, ext: Extent, change: &Change) {
+        if change.inserted.is_empty() {
+            return;
+        }
+        let pos = buf.head;
+        let (line, col) = (line_of(buf, pos), col_of(buf, pos));
+        if ext.mode == Mode::VisualBlock {
+            let last = (line + ext.lines).min(buf.line_count() - 1);
+            let edits = (line..=last)
+                .map(|l| {
+                    let at = at_col(buf, l, col);
+                    (at..at, change.inserted.clone())
+                })
+                .collect();
+            self.edit_lines(buf, edits);
+            let p = clamp(buf, at_col(buf, line, col + 1));
+            buf.set_cursor(p, None);
+        } else {
+            let text = change.inserted.repeat(change.count.unwrap_or(1));
+            self.edit(buf, pos..pos, &text);
+            let p = clamp(buf, pos + text.len());
+            buf.set_cursor(p, None);
+        }
+    }
+
+    // ----- macros --------------------------------------------------------------
+
+    /// A key typed while `q` records, in the register as text.
+    fn log_key(&mut self, text: &str) {
+        if let Some(reg) = self.recording.and_then(|r| self.registers.get_mut(&r)) {
+            reg.text.push_str(text);
+        }
+    }
+
+    /// What an insert typed, for the recording, unless the insert was a
+    /// replay's own.
+    fn log_insert(&mut self, text: &str) {
+        if self.playing || self.replaying {
+            return;
+        }
+        if let Some(reg) = self.recording.and_then(|r| self.registers.get_mut(&r)) {
+            reg.inserts.push(text.to_string());
+        }
+    }
+
+    /// `@a`: register `a`'s text as keys, `count` times; `@@` the register
+    /// last played or recorded. The keys are queued here and fed by
+    /// `drain`, so a macro that plays a macro does not nest calls.
+    fn play(&mut self, buf: &mut TextBuffer, name: char, host: &mut dyn Host) {
+        let (times, _) = self.take_count();
+        self.clear();
+        let name = match name {
+            '@' => self.last_macro,
+            c => Some(c.to_ascii_lowercase()),
+        };
+        let Some(name) = name else {
+            self.failed = true;
+            return;
+        };
+        self.last_macro = Some(name);
+        if name == ':' {
+            // codemirror-vim's read-only register of the last `:` line,
+            // which `@:` runs again, a count's times.
+            let Some(line) = self.last_ex.clone() else {
+                self.failed = true;
+                return;
+            };
+            let until = Instant::now() + self.macro_time;
+            for _ in 0..times {
+                self.ex(buf, &line, host);
+                if Instant::now() >= until {
+                    break;
+                }
+            }
+            return;
+        }
+        // The register being recorded plays as empty, so a macro can be
+        // recorded calling itself.
+        if self.recording == Some(name) {
+            return;
+        }
+        let reg = match name {
+            '"' => Some(self.unnamed.clone()),
+            '+' | '*' => host.clipboard().map(|text| Register {
+                text,
+                ..Register::default()
+            }),
+            c => self.registers.get(&c).cloned(),
+        };
+        let keys = reg
+            .as_ref()
+            .map(|r| parse_keys(&r.text))
+            .unwrap_or_default();
+        if keys.is_empty() {
+            return;
+        }
+        // A frame with nothing left is done: a macro whose last key plays
+        // another (or itself) does not pile them up.
+        while self
+            .frames
+            .last()
+            .is_some_and(|f| f.at == f.keys.len() && f.times <= 1)
+        {
+            self.frames.pop();
+        }
+        if self.frames.len() >= MACRO_DEPTH {
+            self.failed = true;
+            return;
+        }
+        self.frames.push(Frame {
+            keys,
+            inserts: reg.map(|r| r.inserts).unwrap_or_default(),
+            at: 0,
+            insert: 0,
+            times,
+        });
+    }
+
+    /// Feeds the keys `play` queued. A key that enters insert mode is
+    /// followed by the text recorded for it and an Escape, as
+    /// codemirror-vim replays `insertModeChanges`; a register with no
+    /// recorded text (one that was yanked into) has its keys up to `<Esc>`
+    /// typed instead. Each command is its own undo step, as when typed.
+    /// A command that fails ends the replay, every count and outer macro
+    /// with it, and so does the key budget.
+    fn drain(&mut self, buf: &mut TextBuffer, host: &mut dyn Host) {
+        if self.frames.is_empty() {
+            return;
+        }
+        let mut budget = MACRO_KEYS;
+        let until = Instant::now() + self.macro_time;
+        self.playing = true;
+        self.failed = false;
+        while let Some(frame) = self.frames.last_mut() {
+            if frame.at == frame.keys.len() {
+                if frame.times > 1 {
+                    frame.times -= 1;
+                    frame.at = 0;
+                    frame.insert = 0;
+                } else {
+                    self.frames.pop();
+                }
+                continue;
+            }
+            if budget == 0 || Instant::now() >= until {
+                break;
+            }
+            budget -= 1;
+            let key = frame.keys[frame.at];
+            frame.at += 1;
+            let index = self.frames.len() - 1;
+            self.feed(buf, key, host);
+            if self.mode == Mode::Insert {
+                let mut text = String::new();
+                if let Some(frame) = self.frames.get_mut(index) {
+                    if let Some(recorded) = frame.inserts.get(frame.insert) {
+                        text.clone_from(recorded);
+                        frame.insert += 1;
+                    } else {
+                        while let Some(&key) = frame.keys.get(frame.at) {
+                            frame.at += 1;
+                            match key {
+                                Key::Char(c) => text.push(c),
+                                Key::Enter => text.push('\n'),
+                                _ => break,
+                            }
+                        }
+                    }
+                }
+                if !text.is_empty() {
+                    buf.insert_all(&text, EditKind::Other);
+                    self.edited = true;
+                }
+                self.leave_insert(buf);
+            }
+            if self.failed {
+                break;
+            }
+        }
+        self.frames.clear();
+        self.playing = false;
+        // A macro that ends part-way through a command leaves nothing
+        // waiting for the keyboard.
+        if !self.keys.is_empty() {
+            self.clear();
+            self.keys.clear();
+            self.changed = false;
+        }
+    }
+}
+
+/// A key as a register holds it: codemirror-vim's names, a character as
+/// itself. A blank is `<Space>` as a command and itself in the `/`, `?` or
+/// `:` line.
+fn key_text(key: Key, prompt: bool) -> String {
+    match key {
+        Key::Char(' ') if !prompt => "<Space>".into(),
+        Key::Char(c) => c.to_string(),
+        Key::Ctrl(c) => format!("<C-{c}>"),
+        Key::Esc => "<Esc>".into(),
+        Key::Enter => "<CR>".into(),
+        Key::Backspace => "<BS>".into(),
+        Key::Delete => "<Del>".into(),
+        Key::Left => "<Left>".into(),
+        Key::Right => "<Right>".into(),
+        Key::Up => "<Up>".into(),
+        Key::Down => "<Down>".into(),
+        Key::Home => "<Home>".into(),
+        Key::End => "<End>".into(),
+    }
+}
+
+/// A register's text as keys: `<Esc>`, `<CR>`, `<C-v>` and the other names
+/// `key_text` writes, any case, and every other character as itself. A
+/// line break is no key, as in codemirror-vim, so a yanked line plays.
+fn parse_keys(text: &str) -> Vec<Key> {
+    let mut keys = Vec::new();
+    let mut rest = text;
+    while let Some(c) = rest.chars().next() {
+        let named = rest
+            .strip_prefix('<')
+            // No name is longer than `Return`.
+            .and_then(|r| r.char_indices().take(7).find(|&(_, c)| c == '>'))
+            .map(|(end, _)| &rest[1..=end])
+            .and_then(|name| {
+                let key = match name.to_ascii_lowercase().as_str() {
+                    "esc" => Key::Esc,
+                    "cr" | "enter" | "return" => Key::Enter,
+                    "bs" => Key::Backspace,
+                    "del" => Key::Delete,
+                    "left" => Key::Left,
+                    "right" => Key::Right,
+                    "up" => Key::Up,
+                    "down" => Key::Down,
+                    "home" => Key::Home,
+                    "end" => Key::End,
+                    "space" => Key::Char(' '),
+                    "lt" => Key::Char('<'),
+                    lower => {
+                        let mut chars = lower.strip_prefix("c-")?.chars();
+                        match (chars.next(), chars.next()) {
+                            (Some(c), None) => Key::Ctrl(c),
+                            _ => return None,
+                        }
+                    }
+                };
+                Some((key, name.len() + 2))
+            });
+        match named {
+            Some((key, len)) => {
+                keys.push(key);
+                rest = &rest[len..];
+            }
+            None => {
+                if c != '\n' {
+                    keys.push(Key::Char(c));
+                }
+                rest = &rest[c.len_utf8()..];
+            }
+        }
+    }
+    keys
 }
 
 fn mark_pending(c: char) -> Pending {
@@ -4028,8 +4654,12 @@ mod tests {
 
     #[test]
     fn a_block_does_not_start_from_a_stale_goal() {
-        // `j` and `$` leave a goal that `dd`, which moves the cursor to
-        // another line, does not clear: the block is still one character.
+        // `j` and `$` leave a goal that `dd` clears, as every operator
+        // does: the block is one character, and `j` keeps `dd`'s column.
+        assert_eq!(
+            run("abcde|f\nab\nxyz\nabcdef", "jddj"),
+            "abcdef\nxyz\n|abcdef"
+        );
         assert_eq!(run("abcde|f\nab\nxyz", "jdd<C-v>"), "abcdef\n[x]yz");
         assert_eq!(run("abcde|f\nab\nxyz", "jdd<C-v>d"), "abcdef\n|yz");
         assert_eq!(run("abcde|f\nab\nxyz", "$jdd<C-v>"), "abcdef\n[x]yz");
@@ -4085,5 +4715,703 @@ mod tests {
         assert_eq!(buf.text(), "one two three");
         vim.key(&mut buf, Key::Enter, &mut Clip);
         assert_eq!(show(&vim, &buf), "one |two three");
+    }
+
+    // ----- the goal column -------------------------------------------------
+
+    #[test]
+    fn a_command_that_is_not_a_motion_drops_the_goal_column() {
+        // codemirror-vim's `j` and `k` read `lastHPos` only when the last
+        // thing done was a vertical motion, `$` or `|`: an operator or an
+        // action in between clears `lastMotion`, and they start again from
+        // the cursor's column.
+        let text = "abcde|f\nab\nabcdef";
+        assert_eq!(run(text, "jj"), "abcdef\nab\nabcde|f");
+        // Operators, a yank included.
+        assert_eq!(run(text, "jxj"), "abcdef\na\n|abcdef");
+        assert_eq!(run(text, "jyyj"), "abcdef\nab\na|bcdef");
+        assert_eq!(run(text, "j>>j"), "abcdef\n\tab\na|bcdef");
+        assert_eq!(run(text, "j~j"), "abcdef\naB\na|bcdef");
+        assert_eq!(run(text, "$jyyj"), "abcdef\nab\na|bcdef");
+        // Put, undo and redo, join, replace, repeat.
+        assert_eq!(run(text, "yyjpj"), "abcdef\nab\nabcdef\n|abcdef");
+        assert_eq!(run(text, "jxuj"), "abcdef\nab\na|bcdef");
+        assert_eq!(run(text, "jxu<C-r>j"), "abcdef\na\n|abcdef");
+        assert_eq!(
+            run("abcde|f\nab\ncd\nabcdefgh", "jJj"),
+            "abcdef\nab cd\nab|cdefgh"
+        );
+        assert_eq!(run(text, "jrxj"), "abcdef\nax\na|bcdef");
+        assert_eq!(
+            run("abcde|f\nab\nab\nabcdef", "xjj.j"),
+            "abcde\nab\na\n|abcdef"
+        );
+        // Insert mode, however it was entered, and leaving it.
+        assert_eq!(run(text, "jix<Esc>j"), "abcdef\naxb\na|bcdef");
+        assert_eq!(run(text, "ji<Esc>j"), "abcdef\nab\n|abcdef");
+        assert_eq!(run(text, "jox<Esc>j"), "abcdef\nab\nx\n|abcdef");
+        // A mark being set, a visual mode starting.
+        assert_eq!(run(text, "jmaj"), "abcdef\nab\na|bcdef");
+        assert_eq!(run(text, "jvj"), "abcdef\na[b\nab]cdef");
+        assert_eq!(run(text, "jVjd"), "|abcdef");
+        // Motions that are not vertical always did.
+        assert_eq!(
+            run("abcde|f\nab\nxbcdef\nabcdef", "j/x<CR>j"),
+            "abcdef\nab\nxbcdef\n|abcdef"
+        );
+        assert_eq!(run("abcde|f\nab\nabcdef", "jmak`aj"), "abcdef\nab\na|bcdef");
+        // Escape and a count are not commands.
+        assert_eq!(run(text, "j<Esc>j"), "abcdef\nab\nabcde|f");
+        assert_eq!(run(text, "j1j"), "abcdef\nab\nabcde|f");
+        // `|` sets the goal to its column, past the line's end too
+        // (`moveToColumn`).
+        assert_eq!(run("|ab\nabcdef", "5|j"), "ab\nabcd|ef");
+    }
+
+    #[test]
+    fn a_cursor_moved_from_outside_drops_the_goal_column() {
+        // A click: codemirror-vim resets `lastHPos` when the selection
+        // changes outside a Vim command.
+        let mut vim = Vim::new();
+        let mut buf = load("abcde|f\nab\nabcdef\nabcdef");
+        run_with(&mut vim, &mut buf, "j");
+        assert_eq!(show(&vim, &buf), "abcdef\na|b\nabcdef\nabcdef");
+        buf.set_cursor(7, None);
+        run_with(&mut vim, &mut buf, "j");
+        assert_eq!(show(&vim, &buf), "abcdef\nab\n|abcdef\nabcdef");
+        // A macro's keys are Vim's own.
+        let mut buf = load("abcde|f\nab\nabcdef\nab\nabcdef");
+        run_with(&mut vim, &mut buf, "qajjq@a");
+        assert_eq!(show(&vim, &buf), "abcdef\nab\nabcdef\nab\nabcde|f");
+        // And a file opened in the same editor.
+        let mut buf = load("abcde|f\nab\nabcdef");
+        run_with(&mut vim, &mut buf, "j");
+        vim.reset();
+        run_with(&mut vim, &mut buf, "j");
+        assert_eq!(show(&vim, &buf), "abcdef\nab\na|bcdef");
+    }
+
+    // ----- `.` ---------------------------------------------------------------
+
+    #[test]
+    fn dot_repeats_a_visual_operator_over_the_same_extent() {
+        // Within one line: as many characters from the cursor
+        // (codemirror-vim's `changeCase_visual`).
+        assert_eq!(run("|abcdef", "vllUlll."), "ABC|DEF");
+        assert_eq!(run("|abcdefgh", "vld."), "|efgh");
+        // Backwards is forwards again: only the distance is kept.
+        assert_eq!(run("ab|cdefgh", "vhd."), "a|fgh");
+        // Past the line's end is its end.
+        assert_eq!(run("|abcdefg", "vlldlll."), "de|f");
+        // Several lines: as many lines, ending in the cursor's column.
+        assert_eq!(run("|abc\ndef\nghi\njkl", "vjd."), "|hi\njkl");
+        assert_eq!(run("a|bc\ndef\nghi\njkl", "vjd."), "a|i\njkl");
+        // Line-wise: as many lines.
+        assert_eq!(run("|a\nb\nc\nd\ne", "Vjd."), "|e");
+        assert_eq!(run("|a\nb\nc", "Vjd."), "|");
+        // `._visual_>`.
+        assert_eq!(run("|1\n2\n3\n4", "Vj>jj."), "\t1\n\t2\n\t|3\n\t4");
+        assert_eq!(run("\t|1\n\t2\n\t3\n\t4", "Vj<jj."), "1\n2\n|3\n4");
+        assert_eq!(run("|ab\ncd\nef", "V~j."), "AB\n|CD\nef");
+        assert_eq!(run("|ab\ncd\nef", "vjUjj."), "AB\nCd\n|Ef");
+        assert_eq!(run("|ab cd ef", "vegUw."), "AB |CD ef");
+        // A register named before the operator is named again.
+        let mut vim = Vim::new();
+        let mut buf = load("|abcdef");
+        run_with(&mut vim, &mut buf, "vl\"ad.");
+        assert_eq!(show(&vim, &buf), "|ef");
+        assert_eq!(vim.registers[&'a'].text, "cd");
+        // One undo step for one repeat.
+        assert_eq!(run("|abcdefgh", "vld.u"), "|cdefgh");
+    }
+
+    #[test]
+    fn dot_repeats_a_visual_change_with_its_text() {
+        assert_eq!(run("|abc abc abc", "vlcXY<Esc>w."), "XYc X|Yc abc");
+        assert_eq!(run("|abc abc abc", "vlsXY<Esc>w.w."), "XYc XYc X|Yc");
+        assert_eq!(run("|a\nb\nc\nd", "VjcX<Esc>j."), "X\n|X");
+        // codemirror-vim's `R_visual`.
+        let mut vim = Vim::new();
+        let mut buf = load("|a11\na22\nb33\nc44\nc55");
+        run_with(&mut vim, &mut buf, "<C-v>jR0<Esc>");
+        assert_eq!(buf.text(), "0\nb33\nc44\nc55");
+        run_with(&mut vim, &mut buf, "2j.");
+        assert_eq!(buf.text(), "0\nb33\n0");
+        run_with(&mut vim, &mut buf, "kvR1<Esc>");
+        assert_eq!(buf.text(), "0\n1\n0");
+        run_with(&mut vim, &mut buf, "k.");
+        assert_eq!(buf.text(), "1\n1\n0");
+        run_with(&mut vim, &mut buf, "p");
+        assert_eq!(buf.text(), "1\n0\n1\n0");
+    }
+
+    #[test]
+    fn dot_repeats_a_block_operator_over_a_block_of_the_same_size() {
+        // `._swapCase_visualBlock`.
+        assert_eq!(
+            run("|hEllo\nwOrlD\naBcDe", "<C-v>jjl~3l."),
+            "Hel|LO\nWorLd\nAbcdE"
+        );
+        // `._delete_visualBlock`.
+        let mut vim = Vim::new();
+        let mut buf = load("|give\nme\nsome\nsugar");
+        run_with(&mut vim, &mut buf, "<C-v>jx");
+        assert_eq!(buf.text(), "ive\ne\nsome\nsugar");
+        run_with(&mut vim, &mut buf, ".");
+        assert_eq!(buf.text(), "ve\n\nsome\nsugar");
+        run_with(&mut vim, &mut buf, "jj.");
+        assert_eq!(show(&vim, &buf), "ve\n\n|ome\nugar");
+        run_with(&mut vim, &mut buf, "u");
+        assert_eq!(buf.text(), "ve\n\nsome\nsugar");
+        run_with(&mut vim, &mut buf, "<C-r>");
+        assert_eq!(show(&vim, &buf), "ve\n\n|ome\nugar");
+        run_with(&mut vim, &mut buf, ".");
+        assert_eq!(show(&vim, &buf), "ve\n\n|me\ngar");
+        // `changeCase_visual_block`, its last repeat over a block the text
+        // has not the lines for.
+        let mut buf = load("abcdef\nghijkl\nm|nopq\nfoo");
+        run_with(&mut vim, &mut buf, "<C-v>kkhU");
+        assert_eq!(buf.text(), "ABcdef\nGHijkl\nMNopq\nfoo");
+        run_with(&mut vim, &mut buf, "ll.");
+        assert_eq!(buf.text(), "ABCDef\nGHIJkl\nMNOPq\nfoo");
+        run_with(&mut vim, &mut buf, "jj.");
+        assert_eq!(show(&vim, &buf), "ABCDef\nGHIJkl\nMN|OPq\nfoO");
+        // The width is kept where the block's last line is too short for it.
+        assert_eq!(
+            run("a|bcd\nabcd\nabcdef\nx", "<C-v>jlldjjl."),
+            "a\na\na|ef\nx"
+        );
+        // A ragged block is ragged again.
+        assert_eq!(run("a|bc\ndefgh\nxyz\nxy", "<C-v>j$djj."), "a\nd\n|\n");
+        // Indenting from the block's left edge, a count's worth.
+        assert_eq!(
+            run("a|b\ncd\nef\ngh", "<C-v>j>jj."),
+            "a\tb\nc\td\ne|\tf\ng\th"
+        );
+        // `r` is an action, not an operator: it comes back as normal
+        // mode's `r`, one character.
+        assert_eq!(run("|abcd\nabcd", "<C-v>jlrxll."), "xx|xd\nxxcd");
+    }
+
+    #[test]
+    fn dot_repeats_a_block_change_and_a_block_insert() {
+        // `c_visual_block_replay`.
+        let mut vim = Vim::new();
+        let mut buf = load("1|234\n5678\nabcdefg");
+        run_with(&mut vim, &mut buf, "<C-v>2jlcfo<Esc>");
+        assert_eq!(buf.text(), "1fo4\n5fo8\nafodefg");
+        run_with(&mut vim, &mut buf, "0.");
+        assert_eq!(buf.text(), "foo4\nfoo8\nfoodefg");
+        run_with(&mut vim, &mut buf, "u");
+        assert_eq!(buf.text(), "1fo4\n5fo8\nafodefg");
+        // `I_visual_block_replay`: the text again, at the cursor's column
+        // on as many lines down from it, wherever the block was.
+        let mut buf = load("12|34\n5678\nabcdefg\nxyz");
+        run_with(&mut vim, &mut buf, "<C-v>2jlI+-<Esc>");
+        assert_eq!(buf.text(), "12+-34\n56+-78\nab+-cdefg\nxyz");
+        run_with(&mut vim, &mut buf, "j0l.");
+        assert_eq!(show(&vim, &buf), "12+-34\n5+|-6+-78\na+-b+-cdefg\nx+-yz");
+        run_with(&mut vim, &mut buf, "u");
+        assert_eq!(buf.text(), "12+-34\n56+-78\nab+-cdefg\nxyz");
+        // `A` likewise, at the cursor and not after a block's width
+        // (the case codemirror-vim's `A_visual_block` leaves as a TODO).
+        let mut buf = load("t|est\nme\nplease");
+        run_with(&mut vim, &mut buf, "<C-v>2jllAhello<Esc>");
+        assert_eq!(buf.text(), "testhello\nmehello\npleahellose");
+        run_with(&mut vim, &mut buf, "0.");
+        assert_eq!(buf.text(), "hellotesthello\nhellomehello\nhellopleahellose");
+        // Fewer lines under the cursor than the block had.
+        let mut buf = load("|ab\ncd\nef");
+        run_with(&mut vim, &mut buf, "<C-v>jIx<Esc>jj.");
+        assert_eq!(buf.text(), "xab\nxcd\nxef");
+        // Outside a block the text is typed at the cursor, a count's times.
+        assert_eq!(run("|abc def", "vlIx<Esc>w."), "xabc x|def");
+        assert_eq!(run("|abc def", "vlAx<Esc>w2."), "abxc xx|def");
+    }
+
+    #[test]
+    fn dot_after_the_visual_actions_is_normal_modes() {
+        // `r`, `J` and `p` are actions in codemirror-vim, which keeps no
+        // selection for them: `.` is `rx`, `J` and `p` at the cursor.
+        assert_eq!(run("|abcdef", "vllrx3l."), "xxx|xef");
+        assert_eq!(run("|a\nb\nc\nd\ne", "VjjJ."), "a b c| d\ne");
+        assert_eq!(run("|ab cd", "yiwwviwp0."), "ac|db ab");
+    }
+
+    #[test]
+    fn a_count_before_dot_replaces_the_changes_own() {
+        // `._repeat`.
+        assert_eq!(run("|1 2 3 4 5 6", "2dw3."), "|6");
+        // And stays for the next `.` (`repeatOverride`).
+        assert_eq!(run("|a b c d e f g", "dw2.."), "|f g");
+        assert_eq!(run("|a b c d e f g h", "d2w1.."), "|e f g h");
+        // `._insert_repeat`, `._repeat_insert`.
+        assert_eq!(run("|", "itest<Esc>2."), "testesttes|tt");
+        assert_eq!(run("|", "3ite<Esc>."), "tetettetet|ee");
+        assert_eq!(run("|", "3ite<Esc>1."), "tetett|ee");
+        // `._insert_o_repeat`: a line each.
+        assert_eq!(run("|", "oz<Esc>2."), "\nz\nz\n|z");
+        assert_eq!(run("|a", "3ox<Esc>"), "a\nx\nx\n|x");
+        assert_eq!(run("|a", "2Ox<Esc>"), "|x\nx\na");
+        assert_eq!(run("|a", "3ox<Esc>u"), "|a");
+        // `._insert_cw_repeat`: the count is the motion's, the text is
+        // typed once.
+        assert_eq!(run("|word1 word2 word3", "cwtest<Esc>ll2."), "test tes|t");
+        assert_eq!(run("|abcdefgh", "x3."), "|efgh");
+        assert_eq!(run("|a\nb\nc\nd\ne", "dd2."), "|d\ne");
+        // The actions keep the count they were typed with.
+        assert_eq!(run("|abcdef", "rxl3."), "x|xcdef");
+        assert_eq!(run("|ab", "ylp3."), "aa|ab");
+        assert_eq!(run("|a\nb\nc\nd\ne", "J3."), "a b| c\nd\ne");
+        // A visual operator takes it as the count it had.
+        assert_eq!(
+            run("a|b\ncd\nef\ngh", "<C-v>j>jj2."),
+            "a\tb\nc\td\ne|\t\tf\ng\t\th"
+        );
+    }
+
+    // ----- macros ------------------------------------------------------------
+
+    /// Where the cursor is, as codemirror-vim's tests give it.
+    fn at(buf: &TextBuffer) -> (usize, usize) {
+        (line_of(buf, buf.head), col_of(buf, buf.head))
+    }
+
+    #[test]
+    fn q_records_and_at_plays() {
+        // codemirror-vim's `qq@q` and `@@`.
+        let mut vim = Vim::new();
+        let mut buf = load("|            ");
+        run_with(&mut vim, &mut buf, "qq");
+        assert_eq!(vim.recording(), Some('q'));
+        run_with(&mut vim, &mut buf, "llq");
+        assert_eq!(vim.recording(), None);
+        assert_eq!(at(&buf), (0, 2));
+        run_with(&mut vim, &mut buf, "@q");
+        assert_eq!(at(&buf), (0, 4));
+        run_with(&mut vim, &mut buf, "@@");
+        assert_eq!(at(&buf), (0, 6));
+        // A count plays it that often.
+        run_with(&mut vim, &mut buf, "2@q");
+        assert_eq!(at(&buf), (0, 10));
+        assert_eq!(run("|abcdef", "qaxq3@a"), "|ef");
+        assert_eq!(run("|abcdefgh", "qaxq2@a@@"), "|efgh");
+        // `macro_space`.
+        let mut buf = load("|one line of text.");
+        run_with(&mut vim, &mut buf, "  qa  q");
+        assert_eq!(at(&buf), (0, 4));
+        run_with(&mut vim, &mut buf, "@a@a");
+        assert_eq!(at(&buf), (0, 8));
+        assert_eq!(vim.registers[&'a'].text, "<Space><Space>");
+        // `macro_yank_tick`: `'` names no register, so nothing is recorded
+        // and the keys after it are themselves.
+        assert_eq!(run("|the ex parrot", "q'ylp"), "t|the ex parrot");
+        // An operator waiting for its motion is not `q`'s to start from.
+        let mut buf = load("|abc");
+        run_with(&mut vim, &mut buf, "dqa");
+        assert_eq!((vim.recording(), vim.mode()), (None, Mode::Insert));
+        run_with(&mut vim, &mut buf, "<Esc>");
+        // In visual mode too, and the selection stays.
+        let mut buf = load("|abc def");
+        run_with(&mut vim, &mut buf, "vqaeq");
+        assert_eq!(show(&vim, &buf), "[abc] def");
+        assert_eq!(vim.registers[&'a'].text, "e");
+    }
+
+    #[test]
+    fn a_macro_records_what_insert_mode_typed() {
+        // `macro_insert`.
+        assert_eq!(run("|", "qa0ifoo<Esc>q@a"), "fo|ofoo");
+        // `macro_insert_repeat`: `.` afterwards is the macro's last change.
+        assert_eq!(
+            run("|", "qa$alarry.<Esc>acurly.<Esc>qamoe.<Esc>@a."),
+            "larry.curly.moe.larry.curly.curly|."
+        );
+        // `macro_parens`, `macro_overwrite`.
+        assert_eq!(
+            run("|see spot run", "qzi(<Esc>ea)<Esc>qw@zw@z"),
+            "(see) (spot) (run|)"
+        );
+        assert_eq!(
+            run("|see spot run", "qz0iI <Esc>qeqza.<Esc>qe@ze@z"),
+            "I see. spot. run|."
+        );
+        // `macro_last_run_macro`: `@@` is the macro last played, not the
+        // one last recorded.
+        assert_eq!(run("|", "qaCa<Esc>qqbCb<Esc>q@add@@"), "|a");
+        // `macro_register`: the register holds the keys, the typed text
+        // apart from them, and `q` in insert mode is a letter.
+        let mut vim = Vim::new();
+        let mut buf = load("|");
+        run_with(&mut vim, &mut buf, "qaiquiet<Esc>");
+        assert_eq!(vim.recording(), Some('a'));
+        run_with(&mut vim, &mut buf, "qqbostyle<Esc>q");
+        assert_eq!(buf.text(), "quiet\nstyle");
+        assert_eq!(vim.registers[&'a'].text, "i");
+        assert_eq!(vim.registers[&'a'].inserts, ["quiet"]);
+        assert_eq!(vim.registers[&'b'].text, "o");
+        // A count before the insert, and one before the macro.
+        assert_eq!(run("|", "qa2ix<Esc>q2@a"), "xxx|xxx");
+        // An insert that typed nothing still has its place in the list.
+        assert_eq!(run("|ab", "qai<Esc>ax<Esc>q@a"), "a|xxb");
+        // A block's insert.
+        assert_eq!(
+            run("|ab\ncd\nef\ngh", "qa<C-v>jIx<Esc>qjj@a"),
+            "xab\nxcd\n|xef\nxgh"
+        );
+    }
+
+    #[test]
+    fn a_macro_records_searches_and_the_command_line() {
+        // `macro_t_search`, `macro_f_search`.
+        let mut vim = Vim::new();
+        let mut buf = load("|one line of text.");
+        run_with(&mut vim, &mut buf, "qateq");
+        assert_eq!(at(&buf), (0, 1));
+        run_with(&mut vim, &mut buf, "l@a");
+        assert_eq!(at(&buf), (0, 6));
+        run_with(&mut vim, &mut buf, "l;");
+        assert_eq!(at(&buf), (0, 12));
+        let mut buf = load("|one line of text.");
+        run_with(&mut vim, &mut buf, "qbfeq");
+        assert_eq!(at(&buf), (0, 2));
+        run_with(&mut vim, &mut buf, "@b");
+        assert_eq!(at(&buf), (0, 7));
+        run_with(&mut vim, &mut buf, ";");
+        assert_eq!(at(&buf), (0, 13));
+        // `macro_slash_search`, `macro_multislash_search`.
+        let mut buf = load("|one line of text.");
+        run_with(&mut vim, &mut buf, "qc/e<CR>q");
+        assert_eq!(at(&buf), (0, 2));
+        run_with(&mut vim, &mut buf, "@c");
+        assert_eq!(at(&buf), (0, 7));
+        run_with(&mut vim, &mut buf, "n");
+        assert_eq!(at(&buf), (0, 13));
+        assert_eq!(vim.registers[&'c'].text, "/e<CR>");
+        let mut buf = load("|one line of text to rule them all.");
+        run_with(&mut vim, &mut buf, "qd/e<CR>/t<CR>q");
+        assert_eq!(at(&buf), (0, 12));
+        run_with(&mut vim, &mut buf, "@d");
+        assert_eq!(at(&buf), (0, 15));
+        // `macro_search_f`, `macro_search_2f`: `q` ends the recording and
+        // `0` is a key again.
+        let mut buf = load("|The quick brown fox jumped over the lazy dog.");
+        run_with(&mut vim, &mut buf, "qaf q0");
+        assert_eq!(at(&buf), (0, 0));
+        run_with(&mut vim, &mut buf, "@a");
+        assert_eq!(at(&buf), (0, 3));
+        run_with(&mut vim, &mut buf, "0qa2f q0@a");
+        assert_eq!(at(&buf), (0, 9));
+        // The `:` line, a `q` typed into a line, and a `q` that `f` or `r`
+        // was waiting for.
+        let mut buf = load("|a\nb\nc\nq x q");
+        run_with(&mut vim, &mut buf, "qa:3<CR>q");
+        assert_eq!(vim.registers[&'a'].text, ":3<CR>");
+        run_with(&mut vim, &mut buf, "gg@a");
+        assert_eq!(at(&buf), (2, 0));
+        run_with(&mut vim, &mut buf, "ggqa/q x<CR>fqrzq");
+        assert_eq!(vim.recording(), None);
+        assert_eq!(buf.text(), "a\nb\nc\nq x z");
+        assert_eq!(vim.registers[&'a'].text, "/q x<CR>fqrz");
+        // Escape and Backspace, and a blank that is a motion.
+        let mut buf = load("|abc abc");
+        run_with(&mut vim, &mut buf, "qad<Esc>/x<BS>c<CR> q");
+        assert_eq!(vim.registers[&'a'].text, "d<Esc>/x<BS>c<CR><Space>");
+        assert_eq!(at(&buf), (0, 3));
+        run_with(&mut vim, &mut buf, "0@a");
+        assert_eq!(at(&buf), (0, 3));
+    }
+
+    #[test]
+    fn a_macro_is_a_register() {
+        // `"ap` puts the recorded keys.
+        assert_eq!(run("|abc", "qallq\"ap"), "abcl|l");
+        // And text yanked into a register plays as keys; the line break a
+        // line-wise yank ends in is no key.
+        assert_eq!(run("|dw\nfoo bar baz", "\"ayyj@a"), "dw\n|bar baz");
+        assert_eq!(run("|3x\nabcdef", "\"ayiwj@a"), "3x\n|def");
+        // Typed text has no recording behind it there: the keys up to
+        // `<Esc>` are the text.
+        assert_eq!(
+            run("|A, hello<Esc>0\nfoo", "\"ayyj@a"),
+            "A, hello<Esc>0\n|foo, hello"
+        );
+        assert_eq!(run("|<C-v>jd\nabc\nabc", "\"ay$j@a"), "<C-v>jd\n|bc\nbc");
+        // `@"` is the unnamed register.
+        assert_eq!(run("|x\nabc", "yyj@\""), "x\n|bc");
+        // A register that is empty or not there plays nothing.
+        assert_eq!(run("|abc", "@z@@x"), "|bc");
+        // `qA` starts the register again, as in codemirror-vim, whose
+        // `enterMacroRecordMode` clears it whatever the case.
+        assert_eq!(run("|abcdefgh", "qaxqqAlq@a"), "bc|defgh");
+        // An upper-case name on a yank or a delete appends
+        // (`yank_append_*`).
+        let mut vim = Vim::new();
+        let mut buf = load("|foo\nbar");
+        run_with(&mut vim, &mut buf, "\"ayyj\"Ayy");
+        assert_eq!(vim.registers[&'a'].text, "foo\nbar\n");
+        assert!(vim.registers[&'a'].linewise);
+        assert_eq!(vim.unnamed.text, "foo\nbar\n");
+        run_with(&mut vim, &mut buf, "gg\"aywj\"Ayw");
+        assert_eq!(vim.registers[&'a'].text, "foobar");
+        assert!(!vim.registers[&'a'].linewise);
+        run_with(&mut vim, &mut buf, "gg\"aywj\"Ayy");
+        assert_eq!(vim.registers[&'a'].text, "foo\nbar\n");
+        assert!(vim.registers[&'a'].linewise);
+        run_with(&mut vim, &mut buf, "gg\"ayyj\"Ayw");
+        assert_eq!(vim.registers[&'a'].text, "foo\nbar");
+        assert!(vim.registers[&'a'].linewise);
+        run_with(&mut vim, &mut buf, "\"ap");
+        assert_eq!(buf.text(), "foo\nbar\nfoo\nbar");
+    }
+
+    #[test]
+    fn a_macro_stops_at_a_command_that_fails() {
+        // Vim's rule, which codemirror-vim does not have: `j` on the last
+        // line ends the replay, the counts left with it.
+        assert_eq!(run("|a\nb\nc", "qaA;<Esc>jq10@a"), "a;\nb;\nc|;");
+        // A search with no match, a find with no character, `l` at the
+        // line's end, `x` on an empty line.
+        assert_eq!(run("|ab ab cd", "qa/ab<CR>xq5@a"), "|b b cd");
+        assert_eq!(run("|a,b,c d", "qaf,r;q9@a"), "a;b|;c d");
+        assert_eq!(run("|abc", "qalrxq9@a"), "ax|x");
+        assert_eq!(run("|ab\n\ncd", "qaxjq9@a"), "b\n|\ncd");
+        // What the failing command's macro did before it stays, and the
+        // macro that called it stops too.
+        assert_eq!(run("|a\nb", "qbjqggqaA;<Esc>@bA!<Esc>q@a"), "a;\nb!|;");
+        // Typed, a failing command is only itself.
+        assert_eq!(run("|abc", "hx"), "|bc");
+    }
+
+    #[test]
+    fn a_macro_that_plays_itself_ends() {
+        // Recorded over itself, the register plays as empty while it is
+        // being recorded; played, it goes on until a command fails.
+        assert_eq!(run("|a\nb\nc\nd", "qaA;<Esc>j@aqgg@a"), "a;;\nb;\nc;\nd|;");
+        // One that never fails is cut off after `MACRO_KEYS` keys.
+        let mut vim = Vim::new();
+        let mut buf = load("ab|c");
+        run_with(&mut vim, &mut buf, "qa0@aq@a");
+        assert_eq!(show(&vim, &buf), "|abc");
+        assert!(vim.frames.is_empty() && !vim.playing);
+        run_with(&mut vim, &mut buf, "x");
+        assert_eq!(show(&vim, &buf), "|bc");
+        // Two that play each other.
+        let mut buf = load("|abc");
+        run_with(&mut vim, &mut buf, "qa0@bqqb0@aq@a");
+        assert_eq!(show(&vim, &buf), "|abc");
+        // A macro that ends inside a command leaves nothing pending.
+        let mut buf = load("|abc def");
+        run_with(&mut vim, &mut buf, "qadq@aw");
+        assert_eq!(show(&vim, &buf), "abc |def");
+    }
+
+    #[test]
+    fn a_macro_that_never_fails_is_cut_off_in_time() {
+        // `P` and itself again: every round a longer text, so the 100,000
+        // keys took minutes with the window waiting. The clock ends it.
+        let mut vim = Vim::new();
+        vim.macro_time = Duration::from_millis(30);
+        let mut buf = load("|abc\n");
+        run_with(&mut vim, &mut buf, "yyqaP@aq");
+        let began = Instant::now();
+        run_with(&mut vim, &mut buf, "@a");
+        assert!(began.elapsed() < Duration::from_secs(20));
+        let lines = buf.line_count();
+        assert!(lines > 3 && lines < MACRO_KEYS / 2, "{lines}");
+        assert!(vim.frames.is_empty() && !vim.playing);
+        // What it did is there to undo, a round at a time, and Vim goes on.
+        run_with(&mut vim, &mut buf, "u");
+        assert_eq!(buf.line_count(), lines - 1);
+        run_with(&mut vim, &mut buf, "dd");
+        assert_eq!(buf.line_count(), lines - 2);
+    }
+
+    #[test]
+    fn at_colon_runs_the_last_command_line_again() {
+        // codemirror-vim's `:` register (`macro_last_ex_command_register`).
+        let mut vim = Vim::new();
+        let mut buf = load("|a\nb\nc\nd");
+        run_with(&mut vim, &mut buf, "@:");
+        assert_eq!(at(&buf), (0, 0));
+        run_with(&mut vim, &mut buf, ":3<CR>gg@:");
+        assert_eq!(at(&buf), (2, 0));
+        run_with(&mut vim, &mut buf, "gg2@:");
+        assert_eq!(at(&buf), (2, 0));
+        // And is what `@@` then plays (`latestRegister`).
+        run_with(&mut vim, &mut buf, "qajqgg@a@:gg@@");
+        assert_eq!(at(&buf), (2, 0));
+        // An empty line leaves the last one be.
+        run_with(&mut vim, &mut buf, ":<CR>gg@:");
+        assert_eq!(at(&buf), (2, 0));
+    }
+
+    #[test]
+    fn a_dot_with_nothing_to_repeat_is_no_change() {
+        // A visual `J` left its count waiting, so the `.` after it, with no
+        // change yet to repeat, became part of the change: `1J.`, which the
+        // next `.` repeated into itself until the stack ran out.
+        assert_eq!(run("a\n|b\nc\nd\ne", "v1J.."), "a\nb c d| e");
+        // The count typed is `.`'s too, as normal mode's `3J`.
+        assert_eq!(run("a\n|b\nc\nd\ne\nf", "v3J.j"), "a\nb c d e\n|f");
+        assert_eq!(run("|abc", "3.x"), "|bc");
+        assert_eq!(run("|abc def", "v2Ix<Esc>w."), "xabc x|def");
+        let mut vim = Vim::new();
+        let mut buf = load("|abc");
+        run_with(&mut vim, &mut buf, "2.");
+        assert!(vim.last_change.is_none() && vim.keys.is_empty());
+    }
+
+    #[test]
+    fn a_replayed_macro_undoes_a_change_at_a_time() {
+        // codemirror-vim hands each replayed key to the editor as its own
+        // transaction, as when it was typed: `u` takes back the macro's
+        // last change, not the macro.
+        assert_eq!(run("|abcdef", "qaxxq@au"), "|def");
+        assert_eq!(run("|abcdef", "qaxxq@auu"), "|cdef");
+        let mut vim = Vim::new();
+        let mut buf = load("|ab");
+        run_with(&mut vim, &mut buf, "qaix<Esc>ay<Esc>q@a");
+        assert_eq!(buf.text(), "xxyyab");
+        run_with(&mut vim, &mut buf, "u");
+        assert_eq!(buf.text(), "xxyab");
+        run_with(&mut vim, &mut buf, "u");
+        assert_eq!(buf.text(), "xyab");
+        // And `.` after it is its last change.
+        assert_eq!(run("|abcdef", "qaxlq@a."), "bd|f");
+    }
+
+    #[test]
+    fn a_recording_and_the_modes() {
+        // codemirror-vim's `changeCase_visual`: a macro through visual mode.
+        assert_eq!(
+            run("|abcdef\nghijkl\nmnopq", "qavjUqj@a"),
+            "ABCDEF\n|GHIJKL\nMnopq"
+        );
+        // `.` inside a recording is recorded as `.`.
+        let mut vim = Vim::new();
+        let mut buf = load("|abcdef");
+        run_with(&mut vim, &mut buf, "rqqal.q");
+        assert_eq!(vim.registers[&'a'].text, "l.");
+        assert_eq!(buf.text(), "qqcdef");
+        run_with(&mut vim, &mut buf, "@a");
+        assert_eq!(buf.text(), "qqqdef");
+        // A recording goes on over a file opened in the same editor, and
+        // an insert the file cut short keeps its place.
+        let mut buf = load("|ab");
+        run_with(&mut vim, &mut buf, "qaix");
+        vim.reset();
+        assert_eq!(vim.recording(), Some('a'));
+        assert_eq!(vim.mode(), Mode::Normal);
+        run_with(&mut vim, &mut buf, "Ay<Esc>q");
+        assert_eq!(vim.registers[&'a'].text, "iA");
+        assert_eq!(vim.registers[&'a'].inserts, ["", "y"]);
+        // Playing a macro while recording another records the `@`, not
+        // the keys it plays.
+        let mut buf = load("|abcdef");
+        run_with(&mut vim, &mut buf, "qaxqqb@alq");
+        assert_eq!(vim.registers[&'b'].text, "@al");
+        run_with(&mut vim, &mut buf, "@b");
+        assert_eq!(show(&vim, &buf), "ce|f");
+    }
+
+    #[test]
+    fn keys_as_register_text() {
+        let keys = [
+            Key::Char('d'),
+            Key::Esc,
+            Key::Enter,
+            Key::Backspace,
+            Key::Delete,
+            Key::Left,
+            Key::Right,
+            Key::Up,
+            Key::Down,
+            Key::Home,
+            Key::End,
+            Key::Ctrl('v'),
+            Key::Ctrl('['),
+            Key::Char(' '),
+            Key::Char('<'),
+            Key::Char('é'),
+        ];
+        let text: String = keys.iter().map(|&k| key_text(k, false)).collect();
+        assert_eq!(
+            text,
+            "d<Esc><CR><BS><Del><Left><Right><Up><Down><Home><End><C-v><C-[><Space><é"
+        );
+        assert_eq!(parse_keys(&text), keys);
+        // Names in any case; what is no name is its characters.
+        assert_eq!(
+            parse_keys("<esc><ESC><c-V>"),
+            [Key::Esc, Key::Esc, Key::Ctrl('v')]
+        );
+        let plain = |s: &str| s.chars().map(Key::Char).collect::<Vec<_>>();
+        assert_eq!(parse_keys("<<>>"), plain("<<>>"));
+        assert_eq!(parse_keys("<a>d<Escape>"), plain("<a>d<Escape>"));
+        assert_eq!(parse_keys("a\nb"), plain("ab"));
+        assert_eq!(parse_keys("<lt>Esc>"), plain("<Esc>"));
+    }
+
+    /// Random keys, `.`, `q` and `@` among them, over small texts: nothing
+    /// panics, the cursor stays in the text, no command is left half typed,
+    /// undoing everything gives the text back and redoing it the text the
+    /// keys made.
+    #[test]
+    fn random_keys_leave_a_text_undo_restores() {
+        const KEYS: &[&str] = &[
+            "h", "j", "k", "l", "w", "b", "e", "0", "$", "G", "gg", "fa", ";", "/b<CR>", "n", "x",
+            "dd", "dw", "cw", "D", "yy", "yl", "p", "P", "J", "~", "rz", ">>", "u", "<C-r>", ".",
+            ".", "3.", "2", "v", "V", "<C-v>", "d", "c", "y", "U", "I", "A", "o", "O", "i", "a",
+            "<Esc>", "<Esc>", "q", "qa", "qb", "q", "@a", "@b", "@@", "2@a", "\"a", "\"A", "gv",
+            "iw", "<BS>", "<CR>", "z", " ", "ma", "`a", "1", "3", "$j", "$A", "jI", "r日", "é",
+            "\t", ":2<CR>", "@:", "@\"", "\"b", "\"B", "qA", "5|", "R", "s", "C", "gJ", "gU",
+            "a\"", "?a<CR>",
+        ];
+        const TEXTS: &[&str] = &[
+            "|",
+            "|abc",
+            "ab|c def\nghi\n\n  jk lm",
+            "a\n|b\nc\nd\ne\nf",
+            "|\n",
+            "a\r\n|bc\r\n\r\nd e\r\n",
+            "日本|語 のテ\n\té\u{301}ü x\n👨\u{200d}👩\u{200d}👧 y",
+        ];
+        let mut seed = 0x2545_f491_4f6c_dd1d_u64;
+        let mut next = move |n: usize| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed % n as u64) as usize
+        };
+        for round in 0..400 {
+            let text = TEXTS[round % TEXTS.len()];
+            let mut vim = Vim::new();
+            // A macro that never fails is not what this test waits for.
+            vim.macro_time = Duration::from_millis(20);
+            let mut buf = load(text);
+            let before = buf.text().to_string();
+            let keys: String = (0..40).map(|_| KEYS[next(KEYS.len())]).collect();
+            run_with(&mut vim, &mut buf, &keys);
+            run_with(&mut vim, &mut buf, "<Esc><Esc>");
+            assert_eq!(vim.mode(), Mode::Normal, "{keys}");
+            assert!(buf.head <= buf.len() && buf.text().is_char_boundary(buf.head));
+            assert!(vim.frames.is_empty() && !vim.playing && !vim.replaying);
+            assert!(
+                vim.keys.is_empty() && vim.count.is_none() && !vim.changed,
+                "{keys}"
+            );
+            let after = buf.text().to_string();
+            let mut steps = 0;
+            while buf.undo() {
+                steps += 1;
+            }
+            assert_eq!(buf.text(), before, "{keys}");
+            for _ in 0..steps {
+                assert!(buf.redo(), "{keys}");
+                assert!(buf.head <= buf.len() && buf.text().is_char_boundary(buf.head));
+            }
+            assert_eq!(buf.text(), after, "{keys}");
+        }
     }
 }

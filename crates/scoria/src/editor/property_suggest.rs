@@ -17,7 +17,127 @@
 use super::*;
 use crate::properties::ListEdit;
 use crate::suggest::{PropertyList, PROPERTY_PAGE};
+use scoria_cache::MetadataCache;
 use scoria_suggest::property::{self, PropertyRow};
+use std::rc::Rc;
+
+/// What the vault's notes hold under their properties, read from the index
+/// once and kept for as long as it holds: until a note's record changes
+/// ([`MetadataCache::notes_revision`]) or `types.json` does. Each part is a
+/// walk over every note, made when it is first asked for. They were made
+/// again on every key typed into a field -- the names or the values for the
+/// list, and the names twice more for the type the value is read and
+/// written as -- which on 5,000 notes was 38 to 49 ms a key in a debug
+/// build.
+///
+/// The names and their types stay while they hold, since a row with no
+/// value is drawn by them on every frame ([`properties::drawn_type`]). The
+/// values and the tags are an open field's, and go when it closes.
+#[derive(Default)]
+pub(super) struct VaultScan {
+    /// What was read: the index's revision and `types.json`.
+    of: Option<(u64, PropertyTypes)>,
+    /// [`scoria_cache::known_properties`], each name and its type.
+    known: Option<Known>,
+    /// The same types by lowercased name.
+    types: HashMap<String, Option<props::PropertyType>>,
+    /// [`scoria_cache::property_values`] by lowercased key.
+    values: HashMap<String, Rc<Vec<String>>>,
+    tags: Option<Rc<Vec<String>>>,
+    /// How many times every note was gone over.
+    walks: usize,
+}
+
+/// The vault's property names, each with the type its notes give it.
+type Known = Rc<Vec<(String, Option<props::PropertyType>)>>;
+
+impl VaultScan {
+    /// Drops what was read from another state of the index or of
+    /// `types.json`.
+    fn refresh(&mut self, cache: &MetadataCache, types: &PropertyTypes) {
+        let revision = cache.notes_revision();
+        if self
+            .of
+            .as_ref()
+            .is_some_and(|(r, t)| *r == revision && t == types)
+        {
+            return;
+        }
+        *self = VaultScan {
+            of: Some((revision, types.clone())),
+            walks: self.walks,
+            ..VaultScan::default()
+        };
+    }
+
+    /// The vault's property names in the order a name field lists them.
+    fn known(&mut self, cache: &MetadataCache, types: &PropertyTypes) -> Known {
+        self.refresh(cache, types);
+        if let Some(known) = &self.known {
+            return known.clone();
+        }
+        self.walks += 1;
+        let known: Vec<_> = scoria_cache::known_properties(cache, types)
+            .into_iter()
+            .map(|e| (e.name, e.ty))
+            .collect();
+        self.types = known
+            .iter()
+            .map(|(name, ty)| (name.to_lowercase(), *ty))
+            .collect();
+        let known = Rc::new(known);
+        self.known = Some(known.clone());
+        known
+    }
+
+    /// The type the vault gives `key`, any case of it: `types.json`'s, else
+    /// the one its values have on the notes. `None` for a key no note has.
+    fn type_of(
+        &mut self,
+        cache: &MetadataCache,
+        types: &PropertyTypes,
+        key: &str,
+    ) -> Option<props::PropertyType> {
+        self.known(cache, types);
+        self.types.get(&key.to_lowercase()).copied().flatten()
+    }
+
+    /// The values the notes hold under `key`.
+    fn values(
+        &mut self,
+        cache: &MetadataCache,
+        types: &PropertyTypes,
+        key: &str,
+    ) -> Rc<Vec<String>> {
+        self.refresh(cache, types);
+        let lower = key.to_lowercase();
+        if let Some(values) = self.values.get(&lower) {
+            return values.clone();
+        }
+        self.walks += 1;
+        let values = Rc::new(scoria_cache::property_values(cache, key));
+        self.values.insert(lower, values.clone());
+        values
+    }
+
+    /// The vault's tags as a tags field lists them.
+    fn tags(&mut self, cache: &MetadataCache, types: &PropertyTypes) -> Rc<Vec<String>> {
+        self.refresh(cache, types);
+        if let Some(tags) = &self.tags {
+            return tags.clone();
+        }
+        self.walks += 1;
+        let tags = Rc::new(tag_values(cache));
+        self.tags = Some(tags.clone());
+        tags
+    }
+
+    /// The field closed: its lists go with it.
+    fn field_closed(&mut self) {
+        self.values.clear();
+        self.tags = None;
+    }
+}
 
 /// The field a list was worked out for.
 #[derive(Clone, PartialEq)]
@@ -63,7 +183,9 @@ impl Editor {
     fn sync_property_suggest(&self) {
         let mut slot = self.property_suggest.borrow_mut();
         let Some(field) = self.property_field.as_ref() else {
-            *slot = None;
+            if slot.take().is_some() {
+                self.property_scan.borrow_mut().field_closed();
+            }
             return;
         };
         let signature = Signature {
@@ -95,23 +217,48 @@ impl Editor {
         });
     }
 
+    /// Reads the vault through the kept scan; `None` with no vault.
+    fn with_vault_scan<R>(
+        &self,
+        read: impl FnOnce(&mut VaultScan, &MetadataCache, &PropertyTypes) -> R,
+    ) -> Option<R> {
+        let state = self.suggest_vault.as_ref()?;
+        let cache = state.cache();
+        let mut scan = self.property_scan.borrow_mut();
+        Some(read(&mut scan, &cache, &self.property_types))
+    }
+
+    /// The type the vault's notes give `key`; see [`VaultScan::type_of`].
+    fn vault_type(&self, key: &str) -> Option<props::PropertyType> {
+        self.with_vault_scan(|scan, cache, types| scan.type_of(cache, types, key))
+            .flatten()
+    }
+
+    /// The vault's type for a key, for whatever draws this note's block:
+    /// the kept scan, read when a row with no value asks
+    /// ([`properties::drawn_type`]). `None` with no vault.
+    pub(crate) fn vault_types(&self) -> Option<properties::VaultTypes> {
+        let state = self.suggest_vault.clone()?;
+        let scan = self.property_scan.clone();
+        Some(Rc::new(move |key, types| {
+            scan.borrow_mut().type_of(&state.cache(), types, key)
+        }))
+    }
+
     /// The rows for `field` as it stands.
     fn property_suggest_rows(&self, field: &Field) -> Vec<PropertyRow> {
-        let cache = self.suggest_vault.as_ref().map(|state| state.cache());
         match field.part {
             Part::Key => {
-                let mut known: Vec<(String, Option<props::PropertyType>)> = match cache.as_deref() {
-                    Some(cache) => scoria_cache::known_properties(cache, &self.property_types)
-                        .into_iter()
-                        .map(|e| (e.name, e.ty))
-                        .collect(),
-                    None => self
-                        .property_types
-                        .types
-                        .iter()
-                        .map(|(k, t)| (k.clone(), props::PropertyType::parse(t)))
-                        .collect(),
-                };
+                let known = self.with_vault_scan(|scan, cache, types| scan.known(cache, types));
+                let known = known.unwrap_or_else(|| {
+                    let types = self.property_types.types.iter();
+                    Rc::new(
+                        types
+                            .map(|(k, t)| (k.clone(), props::PropertyType::parse(t)))
+                            .collect(),
+                    )
+                });
+                let mut known = std::borrow::Cow::Borrowed(known.as_slice());
                 let rows = self.property_rows();
                 let own = match &field.target {
                     Target::Existing(key) => Some(key.as_str()),
@@ -122,24 +269,26 @@ impl Editor {
                 if let Some(own) = own {
                     if !known.iter().any(|(k, _)| k.eq_ignore_ascii_case(own)) {
                         let ty = rows.iter().find(|r| r.key == own).map(|r| r.ty);
-                        known.push((own.to_string(), ty));
+                        known.to_mut().push((own.to_string(), ty));
                     }
                 }
                 let on_note: Vec<String> = rows.into_iter().map(|r| r.key).collect();
                 property::key_rows(&known, &on_note, own, &field.text)
             }
             Part::Value => {
-                let (Some(key), Some(cache)) = (field.key(), cache.as_deref()) else {
+                let Some(key) = field.key() else {
                     return Vec::new();
                 };
-                let ty = self.suggested_type(key, cache);
+                let ty = self.suggested_type(key);
                 if !property::suggests_values(ty) {
                     return Vec::new();
                 }
-                let values = if ty == props::PropertyType::Tags {
-                    tag_values(cache)
-                } else {
-                    scoria_cache::property_values(cache, key)
+                let values = self.with_vault_scan(|scan, cache, types| match ty {
+                    props::PropertyType::Tags => scan.tags(cache, types),
+                    _ => scan.values(cache, types, key),
+                });
+                let Some(values) = values else {
+                    return Vec::new();
                 };
                 // A list leaves out the items the note has, but for the one
                 // the field is holding. Only a tag is the same with and
@@ -177,11 +326,7 @@ impl Editor {
     /// name picked for a key whose values are numbers opened a number field
     /// with no list (`s12`, `k07`), where this note's empty value alone
     /// would read as text.
-    fn suggested_type(
-        &self,
-        key: &str,
-        cache: &scoria_cache::MetadataCache,
-    ) -> props::PropertyType {
+    fn suggested_type(&self, key: &str) -> props::PropertyType {
         let ty = self.property_type_of(key);
         let assigned =
             self.property_types.types.contains_key(key) || props::reserved_type(key).is_some();
@@ -193,11 +338,7 @@ impl Editor {
         if assigned || !blank {
             return ty;
         }
-        scoria_cache::known_properties(cache, &self.property_types)
-            .into_iter()
-            .find(|e| e.name.eq_ignore_ascii_case(key))
-            .and_then(|e| e.ty)
-            .unwrap_or(ty)
+        self.vault_type(key).unwrap_or(ty)
     }
 
     /// The type a value typed into `key`'s field is written as: the row's
@@ -208,11 +349,10 @@ impl Editor {
     /// this note's empty value reads as it was `k07: "5"`.
     pub(super) fn written_type(&self, key: &str) -> props::PropertyType {
         let own = self.property_type_of(key);
-        let Some(state) = self.suggest_vault.as_ref() else {
+        if self.suggest_vault.is_none() {
             return own;
-        };
-        let cache = state.cache();
-        property::written_type(own, self.suggested_type(key, &cache))
+        }
+        property::written_type(own, self.suggested_type(key))
     }
 
     /// The list to draw under the field `surface` has open: none when the
@@ -417,4 +557,75 @@ fn tag_values(cache: &scoria_cache::MetadataCache) -> Vec<String> {
     let mut tags: Vec<String> = cache.tags().values().map(|t| t.name.clone()).collect();
     tags.sort_by_key(|t| t.to_lowercase());
     tags
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use scoria_cache::{index_markdown, LinkResolver};
+
+    fn note(path: &str, text: &str) -> (String, scoria_cache::CachedMetadata) {
+        (path.to_string(), index_markdown(text))
+    }
+
+    /// The notes are gone over once for each thing asked, however many keys
+    /// are typed, and again only when a note's record or `types.json`
+    /// changes.
+    #[test]
+    fn the_vault_is_read_once_until_it_changes() {
+        let mut cache = MetadataCache::new(
+            LinkResolver::new(["a.md", "b.md"]),
+            [
+                note("a.md", "---\nstatus: draft\nk07:\ntags: [geo]\n---\n"),
+                note("b.md", "---\nStatus: done\nk07: 7\n---\n#field\n"),
+            ],
+        );
+        let mut types = PropertyTypes::default();
+        let mut scan = VaultScan::default();
+        for _ in 0..40 {
+            assert_eq!(scan.known(&cache, &types).len(), 3);
+            assert_eq!(
+                scan.type_of(&cache, &types, "K07"),
+                Some(props::PropertyType::Number)
+            );
+            assert_eq!(scan.type_of(&cache, &types, "missing"), None);
+            assert_eq!(*scan.values(&cache, &types, "status"), ["done", "draft"]);
+            assert_eq!(*scan.values(&cache, &types, "STATUS"), ["done", "draft"]);
+            assert_eq!(*scan.tags(&cache, &types), ["field", "geo"]);
+        }
+        assert_eq!(scan.walks, 3, "the names, one key's values, the tags");
+
+        // The field closes: its lists go, the names stay for the rows.
+        scan.field_closed();
+        scan.type_of(&cache, &types, "k07");
+        assert_eq!(scan.walks, 3);
+        scan.values(&cache, &types, "status");
+        assert_eq!(scan.walks, 4);
+
+        // A note changes: everything is read again, when asked.
+        cache.insert_file(
+            "c.md".into(),
+            index_markdown("---\nstatus: new\nextra: 1\n---\n"),
+        );
+        assert_eq!(
+            *scan.values(&cache, &types, "status"),
+            ["done", "draft", "new"]
+        );
+        assert_eq!(scan.known(&cache, &types).len(), 4);
+        assert_eq!(scan.walks, 6);
+        scan.known(&cache, &types);
+        assert_eq!(scan.walks, 6);
+
+        // `types.json` changes: the names carry its types.
+        types.types.insert("k07".into(), "text".into());
+        assert_eq!(
+            scan.type_of(&cache, &types, "k07"),
+            Some(props::PropertyType::Text)
+        );
+        assert_eq!(scan.walks, 7);
+        // A file that is no note changes nothing that was read.
+        cache.add_path("picture.png");
+        scan.known(&cache, &types);
+        assert_eq!(scan.walks, 7);
+    }
 }

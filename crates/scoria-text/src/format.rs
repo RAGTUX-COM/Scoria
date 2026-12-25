@@ -834,6 +834,45 @@ mod tests {
         );
     }
 
+    /// Obsidian 1.15.1 writes the selection as it stands, whatever it holds
+    /// (`2026-12-25-unique-link-selection.json`, `u01-*`): a `]]` inside it
+    /// ends the link early, a `|` makes the rest its alias, and a line
+    /// break is kept. Nothing is escaped, trimmed or left out, and the
+    /// whole of what went between the brackets stays selected.
+    #[test]
+    fn a_unique_link_takes_the_selection_as_it_stands() {
+        const NAME: &str = "202612251030";
+        for (selection, written) in [
+            ("x]]y", "[[202612251030 x]]y]]"),
+            ("x[[y", "[[202612251030 x[[y]]"),
+            ("x|y", "[[202612251030 x|y]]"),
+            ("x#y", "[[202612251030 x#y]]"),
+            ("x^y", "[[202612251030 x^y]]"),
+            ("x#^y", "[[202612251030 x#^y]]"),
+            ("x|y#z]]w^v ", "[[202612251030 x|y#z]]w^v ]]"),
+            ("[[Target|shown]]", "[[202612251030 [[Target|shown]]]]"),
+            ("[x]", "[[202612251030 [x]]]"),
+            ("one\ntwo", "[[202612251030 one\ntwo]]"),
+            ("one\n", "[[202612251030 one\n]]"),
+            ("one\n\ntwo", "[[202612251030 one\n\ntwo]]"),
+            ("  pad", "[[202612251030   pad]]"),
+            ("pad  ", "[[202612251030 pad  ]]"),
+            ("    ", "[[202612251030     ]]"),
+            ("x\ty", "[[202612251030 x\ty]]"),
+            ("x/y", "[[202612251030 x/y]]"),
+            ("x\\y", "[[202612251030 x\\y]]"),
+            ("x:y", "[[202612251030 x:y]]"),
+            ("x*y?z", "[[202612251030 x*y?z]]"),
+            ("x\"y<z>w", "[[202612251030 x\"y<z>w]]"),
+            (".x", "[[202612251030 .x]]"),
+        ] {
+            let inner = format!("{NAME} {selection}");
+            let (new, kept) = unique_link_insertion(&inner, selection.len());
+            assert_eq!(new, written, "{selection:?}");
+            assert_eq!(&new[kept], inner, "{selection:?}");
+        }
+    }
+
     fn starts(text: &str) -> Vec<usize> {
         let mut v = vec![0];
         v.extend(text.match_indices('\n').map(|(i, _)| i + 1));

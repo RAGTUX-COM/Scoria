@@ -50,6 +50,30 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
         self.a11y_button(name).aria_toggled(toggled(pressed))
     }
 
+    /// A button that cannot act now: Navigate back with nowhere to go back
+    /// to, which Obsidian marks `aria-disabled`. It stays in the tree, as it
+    /// stays on screen, and its node says it is unavailable. No AT-SPI
+    /// client hears it: `accesskit_atspi_common` 0.19.1 gives every button
+    /// `enabled sensitive` whatever the node says. gpui has no builder for
+    /// it; it is set on the raw node, so an element takes this or
+    /// [`a11y_dialog`](Accessible::a11y_dialog), not both.
+    fn a11y_disabled(self, disabled: bool) -> Self {
+        if disabled {
+            self.a11y_synthetic_children(|builder| builder.parent_node().set_disabled())
+        } else {
+            self
+        }
+    }
+
+    /// A check box called `name`, ticked or not: a confirmation's "Don't
+    /// ask again", the one check box of Obsidian's that has a name (probe
+    /// of 2026-12-25; a setting row's toggle is a check box without one).
+    fn a11y_checkbox(self, name: impl Into<SharedString>, checked: bool) -> Self {
+        self.role(Role::CheckBox)
+            .aria_label(name)
+            .aria_toggled(toggled(checked))
+    }
+
     /// A group of controls laid out along `orientation`. It has no name of
     /// its own: a name is what a person would be told on entering it, and
     /// Scoria only uses the strings Obsidian shows.
@@ -486,6 +510,32 @@ pub fn shown_position(tabs: &[(&str, bool)], name: &str) -> Option<(usize, usize
     let at = tabs.iter().position(|(tab, _)| *tab == name)?;
     let shown = |tabs: &[(&str, bool)]| tabs.iter().filter(|(_, on)| *on).count();
     Some((shown(&tabs[..at]) + 1, shown(tabs)))
+}
+
+/// The name of the view header's mode switch: Obsidian's `aria-label`, three
+/// lines there ("Current view: editing", "Click to read", "Ctrl+Click to open
+/// to the right") that reach Chromium's tree joined by spaces, which is the
+/// form a name can have here. Live Preview and source mode are both
+/// "editing" (probe of 2026-12-25).
+pub fn mode_switch_name(reading: bool) -> &'static str {
+    if reading {
+        "Current view: reading Click to edit Ctrl+Click to open to the right"
+    } else {
+        "Current view: editing Click to read Ctrl+Click to open to the right"
+    }
+}
+
+/// The name of a sidebar's collapse toggle. Obsidian 1.15.1 gives the two
+/// none at all (`aria-label=""`; a hover says "Collapse" or "Expand" for
+/// either); these are the labels 1.16.2 gave them when it made them buttons,
+/// taken early because a button without a name tells a screen reader
+/// nothing, and "Collapse" would not say which sidebar.
+pub fn sidebar_toggle_name(left: bool) -> &'static str {
+    if left {
+        "Toggle left sidebar"
+    } else {
+        "Toggle right sidebar"
+    }
 }
 
 /// What a text field tells assistive technology.
@@ -1008,6 +1058,232 @@ mod tests {
         }
         assert!(source.contains(".a11y_button(\"Newtab\")"));
         assert!(source.contains("a11y_button(ifpinned{\"Unpin\"}else{\"Close\"})"));
+    }
+
+    /// The 2026-12-25 probe of the shell's remaining icon buttons and of
+    /// the titled modals on Obsidian 1.15.1
+    /// (`tools/obsidian-probe/accessibility-shell-buttons.mjs`).
+    const SHELL: &str = include_str!(
+        "../../../tools/obsidian-probe/results/2026-12-25-accessibility-shell-buttons.json"
+    );
+
+    /// The names of the nodes of `role` under `tree`, in order.
+    fn names_of(tree: &Value, role: &str, out: &mut Vec<String>) {
+        if let Some(nodes) = tree.as_array() {
+            for node in nodes {
+                names_of(node, role, out);
+            }
+            return;
+        }
+        if !tree.is_object() {
+            return;
+        }
+        if tree["role"] == role {
+            if let Some(name) = tree["name"].as_str() {
+                out.push(name.to_string());
+            }
+        }
+        names_of(&tree["children"], role, out);
+    }
+
+    /// A source file without its whitespace, so a call rustfmt broke over
+    /// lines is still found.
+    fn squeezed(source: &str) -> String {
+        source.chars().filter(|c| !c.is_whitespace()).collect()
+    }
+
+    /// The view header's buttons, the Files header's, "Clear search" and
+    /// the sidebar toggles: each name Scoria gives is the one in Obsidian's
+    /// tree, the toggles' excepted, which 1.15.1 leaves without one.
+    #[test]
+    fn the_shell_buttons_are_named_as_obsidians_tree_names_them() {
+        let probe: Value = serde_json::from_str(SHELL).unwrap();
+        for title in [&probe["s00-context"]["title"], &probe["end"]["title"]] {
+            assert!(title.as_str().unwrap().ends_with("Obsidian 1.15.1"));
+        }
+        let header = |state: &str| {
+            let mut names = Vec::new();
+            names_of(&probe["s01-view-header"][state]["ax"], "button", &mut names);
+            names
+        };
+        assert_eq!(
+            header("editing"),
+            [
+                "Navigate back",
+                "Navigate forward",
+                mode_switch_name(false),
+                "More options"
+            ]
+        );
+        // Source mode is "editing" too; the reading view has its own name.
+        assert_eq!(header("sourceMode")[2], mode_switch_name(false));
+        assert_eq!(header("reading")[2], mode_switch_name(true));
+        assert_eq!(header("bookmarked")[2], "Bookmarked");
+        // The label itself has line breaks where the tree's name has spaces.
+        let label = probe["s01-view-header"]["reading"]["controls"][3]["attrs"]["aria-label"]
+            .as_str()
+            .unwrap();
+        assert_eq!(label.replace('\n', " "), mode_switch_name(true));
+        // Disabled is said of an arrow with nowhere to go, and of no other.
+        let arrows = |state: &str| {
+            let ax = &probe["s01-view-header"][state]["ax"][0]["children"];
+            [0, 1].map(|ix| ax[ix]["disabled"] == true)
+        };
+        assert_eq!(arrows("editing"), [true, true]);
+        assert_eq!(arrows("afterNavigation"), [false, true]);
+        assert_eq!(arrows("afterBack"), [true, false]);
+        let workspace = squeezed(include_str!("workspace.rs"));
+        for made in [
+            r#".a11y_button("Navigateback").a11y_disabled(!can_back)"#,
+            r#".a11y_button("Navigateforward").a11y_disabled(!can_forward)"#,
+            r#".a11y_button("Bookmarked")"#,
+            r#".a11y_button("Moreoptions")"#,
+            "crate::a11y::mode_switch_name(reading)",
+            ".a11y_toggle_button(crate::a11y::sidebar_toggle_name(left),visible)",
+        ] {
+            assert!(workspace.contains(made), "workspace.rs has no {made}");
+        }
+
+        // The Files header: five names, and the fold button's other one.
+        let files = &probe["s03-files-header"];
+        let mut names = Vec::new();
+        names_of(&files["asFound"]["ax"], "generic", &mut names);
+        names_of(&files["afterExpandAll"]["ax"], "generic", &mut names);
+        let explorer = include_str!("explorer.rs");
+        for name in [
+            "New note",
+            "New folder",
+            "Change sort order",
+            "Auto-reveal current file",
+            "Expand all",
+            "Collapse all",
+        ] {
+            assert!(names.iter().any(|n| n == name), "Obsidian has no {name:?}");
+            assert!(explorer.contains(&format!("\"{name}\"")), "{name:?}");
+        }
+        // Auto-reveal turned on says so with a class and nothing else.
+        let on = &files["afterAutoReveal"]["buttons"][3]["attrs"];
+        assert!(on["class"].as_str().unwrap().ends_with("is-active"));
+        assert!(on.get("aria-pressed").is_none());
+
+        let mut names = Vec::new();
+        let field = &probe["s04-clear-search"]["withText"]["ax"];
+        names_of(field, "generic", &mut names);
+        assert!(names.iter().any(|n| n == "Clear search"));
+        assert!(include_str!("tree.rs").contains(r#".a11y_button("Clear search")"#));
+
+        // 1.15.1's toggles have no name in either state; the names used
+        // are the `aria-label`s of 1.16.2's.
+        let toggles = &probe["s02-sidebar-toggles"];
+        for state in ["open", "leftCollapsed", "rightCollapsed"] {
+            for side in [0, 1] {
+                assert_eq!(toggles[state]["dom"][side]["attrs"]["aria-label"], "");
+                assert!(toggles[state]["ax"][side][0].get("name").is_none());
+            }
+        }
+        const LATER: &str = include_str!(
+            "../../../tools/obsidian-probe/results/2026-12-24-accessibility-ribbon-1.16.2.json"
+        );
+        let later: Value = serde_json::from_str(LATER).unwrap();
+        let labels: Vec<&str> = later["s02-ribbon"]["toggles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|t| t["attrs"]["aria-label"].as_str())
+            .collect();
+        assert_eq!(
+            labels,
+            [sidebar_toggle_name(true), sidebar_toggle_name(false)]
+        );
+    }
+
+    /// The departure the dialogs make, and the names they are given: no
+    /// modal of Obsidian's has a `dialog` in its tree, its title is text
+    /// tied to nothing, and its buttons are named by their text. The titles
+    /// and the button labels are the ones Scoria's modals are made with.
+    #[test]
+    fn obsidians_modals_are_not_dialogs_and_their_titles_are_scorias() {
+        let probe: Value = serde_json::from_str(SHELL).unwrap();
+        let modals = &probe["s05-modals"];
+        let observed = [
+            (
+                "app:show-debug-info",
+                "Debug info",
+                &["Copy to clipboard", "Sandbox vault", "Done"][..],
+                include_str!("debug_info.rs"),
+            ),
+            (
+                "workspaces:open-modal",
+                "Manage workspace layouts",
+                &["Save"][..],
+                include_str!("workspace/layouts.rs"),
+            ),
+            (
+                "workspace:export-pdf",
+                "Export to PDF",
+                &["Export to PDF", "Cancel"][..],
+                include_str!("export_modals.rs"),
+            ),
+            (
+                "app:migrate-frontmatter",
+                "Frontmatter migration",
+                &["Cancel", "Start conversion"][..],
+                include_str!("migrate_modal.rs"),
+            ),
+            (
+                "file-recovery:open",
+                "Alpha",
+                &["Copy", "Restore"][..],
+                include_str!("recovery_modal.rs"),
+            ),
+        ];
+        for (command, title, buttons, source) in observed {
+            let modal = &modals[command];
+            let roles = modal["roles"].as_object().unwrap();
+            assert!(!roles.contains_key("dialog") && !roles.contains_key("alertdialog"));
+            for container in modal["containers"].as_array().unwrap() {
+                for key in container["attrs"].as_object().unwrap().keys() {
+                    assert!(
+                        key != "role" && !key.starts_with("aria-"),
+                        "{command}: {key}"
+                    );
+                }
+            }
+            assert_eq!(modal["title"][1]["text"], title, "{command}");
+            let mut names = Vec::new();
+            names_of(&modal["ax"], "button", &mut names);
+            assert_eq!(names, buttons, "{command}");
+            for label in buttons {
+                assert!(
+                    source.contains(&format!("\"{label}\"")),
+                    "{command}: {label}"
+                );
+            }
+            // File recovery's title is the chosen file's name, not a string.
+            if command != "file-recovery:open" {
+                assert!(
+                    source.contains(&format!("\"{title}\"")),
+                    "{command}: {title}"
+                );
+            }
+            assert!(source.contains(".a11y_dialog("), "{command}");
+        }
+        // The Note composer's confirmation: its title, its two buttons and
+        // the one check box in any of these that has a name.
+        let confirm = &modals["note-composer:merge-file+Enter"];
+        assert_eq!(confirm["title"][1]["text"], scoria_composer::CONFIRM_TITLE);
+        let mut names = Vec::new();
+        names_of(&confirm["ax"], "button", &mut names);
+        assert_eq!(names, [scoria_composer::MERGE, scoria_composer::CANCEL]);
+        let mut boxes = Vec::new();
+        names_of(&confirm["ax"], "checkbox", &mut boxes);
+        assert_eq!(boxes, [scoria_composer::DONT_ASK_AGAIN]);
+        // A setting row's toggle is a check box with no name at all.
+        let pdf = &modals["workspace:export-pdf"];
+        let mut named = Vec::new();
+        names_of(&pdf["ax"], "checkbox", &mut named);
+        assert!(named.is_empty());
+        assert_eq!(pdf["roles"]["checkbox"], 2);
     }
 
     #[test]

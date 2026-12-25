@@ -1,0 +1,3783 @@
+{
+ "probe": "table-menu",
+ "startedAt": "2026-12-25T14:43:54.882Z",
+ "steps": {
+  "t01": {
+   "ok": true,
+   "body": {
+    "menu": [
+     {
+      "title": "Row",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     {
+      "title": "Column",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Sort by column (A to Z)",
+      "icon": "lucide-arrow-down-az",
+      "section": "table-sort"
+     },
+     {
+      "title": "Sort by column (Z to A)",
+      "icon": "lucide-arrow-up-za",
+      "section": "table-sort"
+     }
+    ],
+    "Row": [
+     {
+      "title": "Add row above",
+      "icon": "lucide-panel-top-close",
+      "section": "table-add"
+     },
+     {
+      "title": "Add row below",
+      "icon": "lucide-panel-bottom-close",
+      "section": "table-add"
+     },
+     "---",
+     {
+      "title": "Move row up",
+      "icon": "lucide-arrow-up",
+      "section": "table-move"
+     },
+     {
+      "title": "Move row down",
+      "icon": "lucide-arrow-down",
+      "section": "table-move"
+     },
+     "---",
+     {
+      "title": "Duplicate row",
+      "icon": "lucide-copy",
+      "section": "table-modify"
+     },
+     {
+      "title": "Delete row",
+      "icon": "lucide-trash-2",
+      "section": "table-modify"
+     }
+    ],
+    "Column": [
+     {
+      "title": "Add column to the left",
+      "icon": "lucide-panel-left-close",
+      "section": "table-add"
+     },
+     {
+      "title": "Add column to the right",
+      "icon": "lucide-panel-right-close",
+      "section": "table-add"
+     },
+     "---",
+     {
+      "title": "Move column left",
+      "icon": "lucide-arrow-left",
+      "section": "table-move"
+     },
+     {
+      "title": "Move column right",
+      "icon": "lucide-arrow-right",
+      "section": "table-move"
+     },
+     "---",
+     {
+      "title": "Align left",
+      "icon": "lucide-align-left",
+      "section": "table-align"
+     },
+     {
+      "title": "Align center",
+      "icon": "lucide-align-center",
+      "section": "table-align"
+     },
+     {
+      "title": "Align right",
+      "icon": "lucide-align-right",
+      "section": "table-align"
+     },
+     "---",
+     {
+      "title": "Duplicate column",
+      "icon": "lucide-copy",
+      "section": "table-modify"
+     },
+     {
+      "title": "Delete column",
+      "icon": "lucide-trash-2",
+      "section": "table-modify"
+     }
+    ]
+   },
+   "header": {
+    "menu": [
+     {
+      "title": "Row",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     {
+      "title": "Column",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Sort by column (A to Z)",
+      "icon": "lucide-arrow-down-az",
+      "section": "table-sort"
+     },
+     {
+      "title": "Sort by column (Z to A)",
+      "icon": "lucide-arrow-up-za",
+      "section": "table-sort"
+     }
+    ],
+    "Row": [
+     {
+      "title": "Add row above",
+      "icon": "lucide-panel-top-close",
+      "section": "table-add"
+     },
+     {
+      "title": "Add row below",
+      "icon": "lucide-panel-bottom-close",
+      "section": "table-add"
+     },
+     "---",
+     {
+      "title": "Move row down",
+      "icon": "lucide-arrow-down",
+      "section": "table-move"
+     },
+     "---",
+     {
+      "title": "Duplicate row",
+      "icon": "lucide-copy",
+      "section": "table-modify"
+     },
+     {
+      "title": "Delete row",
+      "icon": "lucide-trash-2",
+      "section": "table-modify"
+     }
+    ],
+    "Column": [
+     {
+      "title": "Add column to the left",
+      "icon": "lucide-panel-left-close",
+      "section": "table-add"
+     },
+     {
+      "title": "Add column to the right",
+      "icon": "lucide-panel-right-close",
+      "section": "table-add"
+     },
+     "---",
+     {
+      "title": "Move column left",
+      "icon": "lucide-arrow-left",
+      "section": "table-move"
+     },
+     {
+      "title": "Move column right",
+      "icon": "lucide-arrow-right",
+      "section": "table-move"
+     },
+     "---",
+     {
+      "title": "Align left",
+      "icon": "lucide-align-left",
+      "section": "table-align"
+     },
+     {
+      "title": "Align center",
+      "icon": "lucide-align-center",
+      "section": "table-align"
+     },
+     {
+      "title": "Align right",
+      "icon": "lucide-align-right",
+      "section": "table-align"
+     },
+     "---",
+     {
+      "title": "Duplicate column",
+      "icon": "lucide-copy",
+      "section": "table-modify"
+     },
+     {
+      "title": "Delete column",
+      "icon": "lucide-trash-2",
+      "section": "table-modify"
+     }
+    ]
+   },
+   "firstRow": {
+    "menu": [
+     {
+      "title": "Row",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     {
+      "title": "Column",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Sort by column (A to Z)",
+      "icon": "lucide-arrow-down-az",
+      "section": "table-sort"
+     },
+     {
+      "title": "Sort by column (Z to A)",
+      "icon": "lucide-arrow-up-za",
+      "section": "table-sort"
+     }
+    ],
+    "Row": [
+     {
+      "title": "Add row above",
+      "icon": "lucide-panel-top-close",
+      "section": "table-add"
+     },
+     {
+      "title": "Add row below",
+      "icon": "lucide-panel-bottom-close",
+      "section": "table-add"
+     },
+     "---",
+     {
+      "title": "Move row up",
+      "icon": "lucide-arrow-up",
+      "section": "table-move"
+     },
+     {
+      "title": "Move row down",
+      "icon": "lucide-arrow-down",
+      "section": "table-move"
+     },
+     "---",
+     {
+      "title": "Duplicate row",
+      "icon": "lucide-copy",
+      "section": "table-modify"
+     },
+     {
+      "title": "Delete row",
+      "icon": "lucide-trash-2",
+      "section": "table-modify"
+     }
+    ],
+    "Column": [
+     {
+      "title": "Add column to the left",
+      "icon": "lucide-panel-left-close",
+      "section": "table-add"
+     },
+     {
+      "title": "Add column to the right",
+      "icon": "lucide-panel-right-close",
+      "section": "table-add"
+     },
+     "---",
+     {
+      "title": "Move column left",
+      "icon": "lucide-arrow-left",
+      "section": "table-move"
+     },
+     {
+      "title": "Move column right",
+      "icon": "lucide-arrow-right",
+      "section": "table-move"
+     },
+     "---",
+     {
+      "title": "Align left",
+      "icon": "lucide-align-left",
+      "section": "table-align"
+     },
+     {
+      "title": "Align center",
+      "icon": "lucide-align-center",
+      "section": "table-align"
+     },
+     {
+      "title": "Align right",
+      "icon": "lucide-align-right",
+      "section": "table-align"
+     },
+     "---",
+     {
+      "title": "Duplicate column",
+      "icon": "lucide-copy",
+      "section": "table-modify"
+     },
+     {
+      "title": "Delete column",
+      "icon": "lucide-trash-2",
+      "section": "table-modify"
+     }
+    ]
+   },
+   "lastRow": {
+    "menu": [
+     {
+      "title": "Row",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     {
+      "title": "Column",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Sort by column (A to Z)",
+      "icon": "lucide-arrow-down-az",
+      "section": "table-sort"
+     },
+     {
+      "title": "Sort by column (Z to A)",
+      "icon": "lucide-arrow-up-za",
+      "section": "table-sort"
+     }
+    ],
+    "Row": [
+     {
+      "title": "Add row above",
+      "icon": "lucide-panel-top-close",
+      "section": "table-add"
+     },
+     {
+      "title": "Add row below",
+      "icon": "lucide-panel-bottom-close",
+      "section": "table-add"
+     },
+     "---",
+     {
+      "title": "Move row up",
+      "icon": "lucide-arrow-up",
+      "section": "table-move"
+     },
+     "---",
+     {
+      "title": "Duplicate row",
+      "icon": "lucide-copy",
+      "section": "table-modify"
+     },
+     {
+      "title": "Delete row",
+      "icon": "lucide-trash-2",
+      "section": "table-modify"
+     }
+    ],
+    "Column": [
+     {
+      "title": "Add column to the left",
+      "icon": "lucide-panel-left-close",
+      "section": "table-add"
+     },
+     {
+      "title": "Add column to the right",
+      "icon": "lucide-panel-right-close",
+      "section": "table-add"
+     },
+     "---",
+     {
+      "title": "Move column left",
+      "icon": "lucide-arrow-left",
+      "section": "table-move"
+     },
+     {
+      "title": "Move column right",
+      "icon": "lucide-arrow-right",
+      "section": "table-move"
+     },
+     "---",
+     {
+      "title": "Align left",
+      "icon": "lucide-align-left",
+      "section": "table-align"
+     },
+     {
+      "title": "Align center",
+      "icon": "lucide-align-center",
+      "section": "table-align"
+     },
+     {
+      "title": "Align right",
+      "icon": "lucide-align-right",
+      "section": "table-align"
+     },
+     "---",
+     {
+      "title": "Duplicate column",
+      "icon": "lucide-copy",
+      "section": "table-modify"
+     },
+     {
+      "title": "Delete column",
+      "icon": "lucide-trash-2",
+      "section": "table-modify"
+     }
+    ]
+   },
+   "firstCol": {
+    "menu": [
+     {
+      "title": "Row",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     {
+      "title": "Column",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Sort by column (A to Z)",
+      "icon": "lucide-arrow-down-az",
+      "section": "table-sort"
+     },
+     {
+      "title": "Sort by column (Z to A)",
+      "icon": "lucide-arrow-up-za",
+      "section": "table-sort"
+     }
+    ],
+    "Row": [
+     {
+      "title": "Add row above",
+      "icon": "lucide-panel-top-close",
+      "section": "table-add"
+     },
+     {
+      "title": "Add row below",
+      "icon": "lucide-panel-bottom-close",
+      "section": "table-add"
+     },
+     "---",
+     {
+      "title": "Move row up",
+      "icon": "lucide-arrow-up",
+      "section": "table-move"
+     },
+     {
+      "title": "Move row down",
+      "icon": "lucide-arrow-down",
+      "section": "table-move"
+     },
+     "---",
+     {
+      "title": "Duplicate row",
+      "icon": "lucide-copy",
+      "section": "table-modify"
+     },
+     {
+      "title": "Delete row",
+      "icon": "lucide-trash-2",
+      "section": "table-modify"
+     }
+    ],
+    "Column": [
+     {
+      "title": "Add column to the left",
+      "icon": "lucide-panel-left-close",
+      "section": "table-add"
+     },
+     {
+      "title": "Add column to the right",
+      "icon": "lucide-panel-right-close",
+      "section": "table-add"
+     },
+     "---",
+     {
+      "title": "Move column right",
+      "icon": "lucide-arrow-right",
+      "section": "table-move"
+     },
+     "---",
+     {
+      "title": "Align left",
+      "icon": "lucide-align-left",
+      "section": "table-align"
+     },
+     {
+      "title": "Align center",
+      "icon": "lucide-align-center",
+      "section": "table-align"
+     },
+     {
+      "title": "Align right",
+      "icon": "lucide-align-right",
+      "section": "table-align"
+     },
+     "---",
+     {
+      "title": "Duplicate column",
+      "icon": "lucide-copy",
+      "section": "table-modify"
+     },
+     {
+      "title": "Delete column",
+      "icon": "lucide-trash-2",
+      "section": "table-modify"
+     }
+    ]
+   },
+   "lastCol": {
+    "menu": [
+     {
+      "title": "Row",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     {
+      "title": "Column",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Sort by column (A to Z)",
+      "icon": "lucide-arrow-down-az",
+      "section": "table-sort"
+     },
+     {
+      "title": "Sort by column (Z to A)",
+      "icon": "lucide-arrow-up-za",
+      "section": "table-sort"
+     }
+    ],
+    "Row": [
+     {
+      "title": "Add row above",
+      "icon": "lucide-panel-top-close",
+      "section": "table-add"
+     },
+     {
+      "title": "Add row below",
+      "icon": "lucide-panel-bottom-close",
+      "section": "table-add"
+     },
+     "---",
+     {
+      "title": "Move row up",
+      "icon": "lucide-arrow-up",
+      "section": "table-move"
+     },
+     {
+      "title": "Move row down",
+      "icon": "lucide-arrow-down",
+      "section": "table-move"
+     },
+     "---",
+     {
+      "title": "Duplicate row",
+      "icon": "lucide-copy",
+      "section": "table-modify"
+     },
+     {
+      "title": "Delete row",
+      "icon": "lucide-trash-2",
+      "section": "table-modify"
+     }
+    ],
+    "Column": [
+     {
+      "title": "Add column to the left",
+      "icon": "lucide-panel-left-close",
+      "section": "table-add"
+     },
+     {
+      "title": "Add column to the right",
+      "icon": "lucide-panel-right-close",
+      "section": "table-add"
+     },
+     "---",
+     {
+      "title": "Move column left",
+      "icon": "lucide-arrow-left",
+      "section": "table-move"
+     },
+     "---",
+     {
+      "title": "Align left",
+      "icon": "lucide-align-left",
+      "section": "table-align"
+     },
+     {
+      "title": "Align center",
+      "icon": "lucide-align-center",
+      "section": "table-align"
+     },
+     {
+      "title": "Align right",
+      "icon": "lucide-align-right",
+      "section": "table-align"
+     },
+     "---",
+     {
+      "title": "Duplicate column",
+      "icon": "lucide-copy",
+      "section": "table-modify"
+     },
+     {
+      "title": "Delete column",
+      "icon": "lucide-trash-2",
+      "section": "table-modify"
+     }
+    ]
+   },
+   "oneColumn": {
+    "menu": [
+     {
+      "title": "Row",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     {
+      "title": "Column",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Sort by column (A to Z)",
+      "icon": "lucide-arrow-down-az",
+      "section": "table-sort"
+     },
+     {
+      "title": "Sort by column (Z to A)",
+      "icon": "lucide-arrow-up-za",
+      "section": "table-sort"
+     }
+    ],
+    "Row": [
+     {
+      "title": "Add row above",
+      "icon": "lucide-panel-top-close",
+      "section": "table-add"
+     },
+     {
+      "title": "Add row below",
+      "icon": "lucide-panel-bottom-close",
+      "section": "table-add"
+     },
+     "---",
+     {
+      "title": "Move row up",
+      "icon": "lucide-arrow-up",
+      "section": "table-move"
+     },
+     {
+      "title": "Move row down",
+      "icon": "lucide-arrow-down",
+      "section": "table-move"
+     },
+     "---",
+     {
+      "title": "Duplicate row",
+      "icon": "lucide-copy",
+      "section": "table-modify"
+     },
+     {
+      "title": "Delete row",
+      "icon": "lucide-trash-2",
+      "section": "table-modify"
+     }
+    ],
+    "Column": [
+     {
+      "title": "Add column to the left",
+      "icon": "lucide-panel-left-close",
+      "section": "table-add"
+     },
+     {
+      "title": "Add column to the right",
+      "icon": "lucide-panel-right-close",
+      "section": "table-add"
+     },
+     "---",
+     {
+      "title": "Align left",
+      "icon": "lucide-align-left",
+      "section": "table-align"
+     },
+     {
+      "title": "Align center",
+      "icon": "lucide-align-center",
+      "section": "table-align"
+     },
+     {
+      "title": "Align right",
+      "icon": "lucide-align-right",
+      "section": "table-align"
+     },
+     "---",
+     {
+      "title": "Duplicate column",
+      "icon": "lucide-copy",
+      "section": "table-modify"
+     },
+     {
+      "title": "Delete column",
+      "icon": "lucide-trash-2",
+      "section": "table-modify"
+     }
+    ]
+   },
+   "oneColumnHeader": {
+    "menu": [
+     {
+      "title": "Row",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     {
+      "title": "Column",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Sort by column (A to Z)",
+      "icon": "lucide-arrow-down-az",
+      "section": "table-sort"
+     },
+     {
+      "title": "Sort by column (Z to A)",
+      "icon": "lucide-arrow-up-za",
+      "section": "table-sort"
+     }
+    ],
+    "Row": [
+     {
+      "title": "Add row above",
+      "icon": "lucide-panel-top-close",
+      "section": "table-add"
+     },
+     {
+      "title": "Add row below",
+      "icon": "lucide-panel-bottom-close",
+      "section": "table-add"
+     },
+     "---",
+     {
+      "title": "Move row down",
+      "icon": "lucide-arrow-down",
+      "section": "table-move"
+     },
+     "---",
+     {
+      "title": "Duplicate row",
+      "icon": "lucide-copy",
+      "section": "table-modify"
+     },
+     {
+      "title": "Delete row",
+      "icon": "lucide-trash-2",
+      "section": "table-modify"
+     }
+    ],
+    "Column": [
+     {
+      "title": "Add column to the left",
+      "icon": "lucide-panel-left-close",
+      "section": "table-add"
+     },
+     {
+      "title": "Add column to the right",
+      "icon": "lucide-panel-right-close",
+      "section": "table-add"
+     },
+     "---",
+     {
+      "title": "Align left",
+      "icon": "lucide-align-left",
+      "section": "table-align"
+     },
+     {
+      "title": "Align center",
+      "icon": "lucide-align-center",
+      "section": "table-align"
+     },
+     {
+      "title": "Align right",
+      "icon": "lucide-align-right",
+      "section": "table-align"
+     },
+     "---",
+     {
+      "title": "Duplicate column",
+      "icon": "lucide-copy",
+      "section": "table-modify"
+     },
+     {
+      "title": "Delete column",
+      "icon": "lucide-trash-2",
+      "section": "table-modify"
+     }
+    ]
+   },
+   "headerOnly": {
+    "menu": [
+     {
+      "title": "Row",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     {
+      "title": "Column",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Sort by column (A to Z)",
+      "icon": "lucide-arrow-down-az",
+      "section": "table-sort"
+     },
+     {
+      "title": "Sort by column (Z to A)",
+      "icon": "lucide-arrow-up-za",
+      "section": "table-sort"
+     }
+    ],
+    "Row": [
+     {
+      "title": "Add row above",
+      "icon": "lucide-panel-top-close",
+      "section": "table-add"
+     },
+     {
+      "title": "Add row below",
+      "icon": "lucide-panel-bottom-close",
+      "section": "table-add"
+     },
+     "---",
+     {
+      "title": "Duplicate row",
+      "icon": "lucide-copy",
+      "section": "table-modify"
+     },
+     {
+      "title": "Delete row",
+      "icon": "lucide-trash-2",
+      "section": "table-modify"
+     }
+    ],
+    "Column": [
+     {
+      "title": "Add column to the left",
+      "icon": "lucide-panel-left-close",
+      "section": "table-add"
+     },
+     {
+      "title": "Add column to the right",
+      "icon": "lucide-panel-right-close",
+      "section": "table-add"
+     },
+     "---",
+     {
+      "title": "Move column right",
+      "icon": "lucide-arrow-right",
+      "section": "table-move"
+     },
+     "---",
+     {
+      "title": "Align left",
+      "icon": "lucide-align-left",
+      "section": "table-align"
+     },
+     {
+      "title": "Align center",
+      "icon": "lucide-align-center",
+      "section": "table-align"
+     },
+     {
+      "title": "Align right",
+      "icon": "lucide-align-right",
+      "section": "table-align"
+     },
+     "---",
+     {
+      "title": "Duplicate column",
+      "icon": "lucide-copy",
+      "section": "table-modify"
+     },
+     {
+      "title": "Delete column",
+      "icon": "lucide-trash-2",
+      "section": "table-modify"
+     }
+    ]
+   },
+   "ms": 40248
+  },
+  "t02": {
+   "ok": true,
+   "reading": null,
+   "source": [
+    {
+     "title": "Add link",
+     "icon": "lucide-link",
+     "section": "selection-link"
+    },
+    {
+     "title": "Add external link",
+     "icon": "lucide-external-link",
+     "section": "selection-link"
+    },
+    "---",
+    {
+     "title": "Format",
+     "icon": "lucide-paintbrush",
+     "section": "selection.format",
+     "submenu": true
+    },
+    {
+     "title": "Paragraph",
+     "icon": "lucide-pilcrow",
+     "section": null,
+     "submenu": true
+    },
+    {
+     "title": "Insert",
+     "icon": "lucide-list-plus",
+     "section": null,
+     "submenu": true
+    },
+    "---",
+    {
+     "title": "Cut",
+     "icon": "lucide-scissors",
+     "section": "clipboard",
+     "disabled": true
+    },
+    {
+     "title": "Copy",
+     "icon": "lucide-copy",
+     "section": "clipboard",
+     "disabled": true
+    },
+    {
+     "title": "Paste",
+     "icon": "lucide-clipboard-check",
+     "section": "clipboard",
+     "disabled": true
+    },
+    {
+     "title": "Paste as plain text",
+     "icon": "lucide-clipboard-type",
+     "section": "clipboard",
+     "disabled": true
+    },
+    {
+     "title": "Select all",
+     "icon": "lucide-box-select",
+     "section": "clipboard"
+    }
+   ],
+   "openField": {
+    "active": "DIV.cm-content cm-lineWrapping",
+    "inCell": "AppleApple",
+    "open": "AppleApple",
+    "selected": ""
+   },
+   "inField": {
+    "menu": [
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Format",
+      "icon": "lucide-paintbrush",
+      "section": "selection.format",
+      "submenu": true
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "disabled": true,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "disabled": true,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     },
+     "---",
+     "---",
+     {
+      "title": "Row",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     {
+      "title": "Column",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Sort by column (A to Z)",
+      "icon": "lucide-arrow-down-az",
+      "section": "table-sort"
+     },
+     {
+      "title": "Sort by column (Z to A)",
+      "icon": "lucide-arrow-up-za",
+      "section": "table-sort"
+     }
+    ],
+    "Row": [
+     {
+      "title": "Add row above",
+      "icon": "lucide-panel-top-close",
+      "section": "table-add"
+     },
+     {
+      "title": "Add row below",
+      "icon": "lucide-panel-bottom-close",
+      "section": "table-add"
+     },
+     "---",
+     {
+      "title": "Move row up",
+      "icon": "lucide-arrow-up",
+      "section": "table-move"
+     },
+     {
+      "title": "Move row down",
+      "icon": "lucide-arrow-down",
+      "section": "table-move"
+     },
+     "---",
+     {
+      "title": "Duplicate row",
+      "icon": "lucide-copy",
+      "section": "table-modify"
+     },
+     {
+      "title": "Delete row",
+      "icon": "lucide-trash-2",
+      "section": "table-modify"
+     }
+    ],
+    "Column": [
+     {
+      "title": "Add column to the left",
+      "icon": "lucide-panel-left-close",
+      "section": "table-add"
+     },
+     {
+      "title": "Add column to the right",
+      "icon": "lucide-panel-right-close",
+      "section": "table-add"
+     },
+     "---",
+     {
+      "title": "Move column right",
+      "icon": "lucide-arrow-right",
+      "section": "table-move"
+     },
+     "---",
+     {
+      "title": "Align left",
+      "icon": "lucide-align-left",
+      "section": "table-align"
+     },
+     {
+      "title": "Align center",
+      "icon": "lucide-align-center",
+      "section": "table-align"
+     },
+     {
+      "title": "Align right",
+      "icon": "lucide-align-right",
+      "section": "table-align"
+     },
+     "---",
+     {
+      "title": "Duplicate column",
+      "icon": "lucide-copy",
+      "section": "table-modify"
+     },
+     {
+      "title": "Delete column",
+      "icon": "lucide-trash-2",
+      "section": "table-modify"
+     }
+    ]
+   },
+   "selectedField": {
+    "active": "DIV.cm-content cm-lineWrapping",
+    "inCell": "AppleApple",
+    "open": "AppleApple",
+    "selected": "Apple"
+   },
+   "selectedCaret": {
+    "from": {
+     "line": 5,
+     "ch": 2
+    },
+    "to": {
+     "line": 5,
+     "ch": 7
+    },
+    "selection": "Apple"
+   },
+   "inFieldSelected": {
+    "menu": [
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Search for “Apple”",
+      "icon": "lucide-search",
+      "section": "selection"
+     },
+     {
+      "title": "Extract current selection...",
+      "icon": "lucide-git-branch-plus",
+      "section": "selection"
+     },
+     {
+      "title": "Format",
+      "icon": "lucide-paintbrush",
+      "section": "selection.format",
+      "submenu": true
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "disabled": true,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "disabled": true,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard"
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard"
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     },
+     "---",
+     "---",
+     {
+      "title": "Row",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     {
+      "title": "Column",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Sort by column (A to Z)",
+      "icon": "lucide-arrow-down-az",
+      "section": "table-sort"
+     },
+     {
+      "title": "Sort by column (Z to A)",
+      "icon": "lucide-arrow-up-za",
+      "section": "table-sort"
+     }
+    ]
+   },
+   "otherCell": {
+    "menu": [
+     {
+      "title": "Row",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     {
+      "title": "Column",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Sort by column (A to Z)",
+      "icon": "lucide-arrow-down-az",
+      "section": "table-sort"
+     },
+     {
+      "title": "Sort by column (Z to A)",
+      "icon": "lucide-arrow-up-za",
+      "section": "table-sort"
+     }
+    ]
+   },
+   "otherCellField": {
+    "active": "TABLE.table-editor",
+    "inCell": null,
+    "open": "AppleApple",
+    "selected": ""
+   },
+   "ms": 18220
+  },
+  "t03": {
+   "ok": true,
+   "Row > Add row above": {
+    "picked": true,
+    "after": "Start.\n\n| Name  | Qty | Note |\n| :---- | --: | :--: |\n| pear  |  10 |  x   |\n|       |     |      |\n| Apple |   9 |  y   |\n| fig   |   2 |  z   |\n\nEnd.\n",
+    "heard": {
+     "opened": [],
+     "notices": [],
+     "modals": [],
+     "leaves": [
+      "Menu.md:live*"
+     ],
+     "caret": {
+      "from": {
+       "line": 5,
+       "ch": 14
+      },
+      "to": {
+       "line": 5,
+       "ch": 14
+      },
+      "selection": ""
+     },
+     "field": {
+      "active": "DIV.cm-content cm-lineWrapping",
+      "inCell": "",
+      "open": "",
+      "selected": ""
+     }
+    },
+    "undone": "the note as it was"
+   },
+   "Row > Add row below": {
+    "picked": true,
+    "after": "Start.\n\n| Name  | Qty | Note |\n| :---- | --: | :--: |\n| pear  |  10 |  x   |\n| Apple |   9 |  y   |\n|       |     |      |\n| fig   |   2 |  z   |\n\nEnd.\n",
+    "heard": {
+     "opened": [],
+     "notices": [],
+     "modals": [],
+     "leaves": [
+      "Menu.md:live*"
+     ],
+     "caret": {
+      "from": {
+       "line": 6,
+       "ch": 14
+      },
+      "to": {
+       "line": 6,
+       "ch": 14
+      },
+      "selection": ""
+     },
+     "field": {
+      "active": "DIV.cm-content cm-lineWrapping",
+      "inCell": "",
+      "open": "",
+      "selected": ""
+     }
+    },
+    "undone": "the note as it was"
+   },
+   "Row > Move row up": {
+    "picked": true,
+    "after": "Start.\n\n| Name  | Qty | Note |\n| :---- | --: | :--: |\n| Apple |   9 |  y   |\n| pear  |  10 |  x   |\n| fig   |   2 |  z   |\n\nEnd.\n",
+    "heard": {
+     "opened": [],
+     "notices": [],
+     "modals": [],
+     "leaves": [
+      "Menu.md:live*"
+     ],
+     "caret": {
+      "from": {
+       "line": 4,
+       "ch": 12
+      },
+      "to": {
+       "line": 4,
+       "ch": 12
+      },
+      "selection": ""
+     },
+     "field": {
+      "active": "DIV.cm-content cm-lineWrapping",
+      "inCell": "99",
+      "open": "99",
+      "selected": ""
+     }
+    },
+    "undone": "the note as it was"
+   },
+   "Row > Move row down": {
+    "picked": true,
+    "after": "Start.\n\n| Name  | Qty | Note |\n| :---- | --: | :--: |\n| pear  |  10 |  x   |\n| fig   |   2 |  z   |\n| Apple |   9 |  y   |\n\nEnd.\n",
+    "heard": {
+     "opened": [],
+     "notices": [],
+     "modals": [],
+     "leaves": [
+      "Menu.md:live*"
+     ],
+     "caret": {
+      "from": {
+       "line": 6,
+       "ch": 12
+      },
+      "to": {
+       "line": 6,
+       "ch": 12
+      },
+      "selection": ""
+     },
+     "field": {
+      "active": "DIV.cm-content cm-lineWrapping",
+      "inCell": "99",
+      "open": "99",
+      "selected": ""
+     }
+    },
+    "undone": "the note as it was"
+   },
+   "Row > Duplicate row": {
+    "picked": true,
+    "after": "Start.\n\n| Name  | Qty | Note |\n| :---- | --: | :--: |\n| pear  |  10 |  x   |\n| Apple |   9 |  y   |\n| Apple |   9 |  y   |\n| fig   |   2 |  z   |\n\nEnd.\n",
+    "heard": {
+     "opened": [],
+     "notices": [],
+     "modals": [],
+     "leaves": [
+      "Menu.md:live*"
+     ],
+     "caret": {
+      "from": {
+       "line": 6,
+       "ch": 12
+      },
+      "to": {
+       "line": 6,
+       "ch": 12
+      },
+      "selection": ""
+     },
+     "field": {
+      "active": "DIV.cm-content cm-lineWrapping",
+      "inCell": "99",
+      "open": "99",
+      "selected": ""
+     }
+    },
+    "undone": "the note as it was"
+   },
+   "Row > Delete row": {
+    "picked": true,
+    "after": "Start.\n\n| Name  | Qty | Note |\n| :---- | --: | :--: |\n| pear  |  10 |  x   |\n| fig   |   2 |  z   |\n\nEnd.\n",
+    "heard": {
+     "opened": [],
+     "notices": [],
+     "modals": [],
+     "leaves": [
+      "Menu.md:live*"
+     ],
+     "caret": {
+      "from": {
+       "line": 4,
+       "ch": 11
+      },
+      "to": {
+       "line": 4,
+       "ch": 11
+      },
+      "selection": ""
+     },
+     "field": {
+      "active": "DIV.cm-content cm-lineWrapping",
+      "inCell": "1010",
+      "open": "1010",
+      "selected": ""
+     }
+    },
+    "undone": "the note as it was"
+   },
+   "Column > Add column to the left": {
+    "picked": true,
+    "after": "Start.\n\n| Name  |     | Qty | Note |\n| :---- | --: | --: | :--: |\n| pear  |     |  10 |  x   |\n| Apple |     |   9 |  y   |\n| fig   |     |   2 |  z   |\n\nEnd.\n",
+    "heard": {
+     "opened": [],
+     "notices": [],
+     "modals": [],
+     "leaves": [
+      "Menu.md:live*"
+     ],
+     "caret": {
+      "from": {
+       "line": 5,
+       "ch": 14
+      },
+      "to": {
+       "line": 5,
+       "ch": 14
+      },
+      "selection": ""
+     },
+     "field": {
+      "active": "DIV.cm-content cm-lineWrapping",
+      "inCell": "",
+      "open": "",
+      "selected": ""
+     }
+    },
+    "undone": "the note as it was"
+   },
+   "Column > Add column to the right": {
+    "picked": true,
+    "after": "Start.\n\n| Name  | Qty |     | Note |\n| :---- | --: | --: | :--: |\n| pear  |  10 |     |  x   |\n| Apple |   9 |     |  y   |\n| fig   |   2 |     |  z   |\n\nEnd.\n",
+    "heard": {
+     "opened": [],
+     "notices": [],
+     "modals": [],
+     "leaves": [
+      "Menu.md:live*"
+     ],
+     "caret": {
+      "from": {
+       "line": 5,
+       "ch": 20
+      },
+      "to": {
+       "line": 5,
+       "ch": 20
+      },
+      "selection": ""
+     },
+     "field": {
+      "active": "DIV.cm-content cm-lineWrapping",
+      "inCell": "",
+      "open": "",
+      "selected": ""
+     }
+    },
+    "undone": "the note as it was"
+   },
+   "Column > Move column left": {
+    "picked": true,
+    "after": "Start.\n\n| Qty | Name  | Note |\n| --: | :---- | :--: |\n|  10 | pear  |  x   |\n|   9 | Apple |  y   |\n|   2 | fig   |  z   |\n\nEnd.\n",
+    "heard": {
+     "opened": [],
+     "notices": [],
+     "modals": [],
+     "leaves": [
+      "Menu.md:live*"
+     ],
+     "caret": {
+      "from": {
+       "line": 5,
+       "ch": 4
+      },
+      "to": {
+       "line": 5,
+       "ch": 4
+      },
+      "selection": ""
+     },
+     "field": {
+      "active": "DIV.cm-content cm-lineWrapping",
+      "inCell": "99",
+      "open": "99",
+      "selected": ""
+     }
+    },
+    "undone": "the note as it was"
+   },
+   "Column > Move column right": {
+    "picked": true,
+    "after": "Start.\n\n| Name  | Note | Qty |\n| :---- | :--: | --: |\n| pear  |  x   |  10 |\n| Apple |  y   |   9 |\n| fig   |  z   |   2 |\n\nEnd.\n",
+    "heard": {
+     "opened": [],
+     "notices": [],
+     "modals": [],
+     "leaves": [
+      "Menu.md:live*"
+     ],
+     "caret": {
+      "from": {
+       "line": 5,
+       "ch": 19
+      },
+      "to": {
+       "line": 5,
+       "ch": 19
+      },
+      "selection": ""
+     },
+     "field": {
+      "active": "DIV.cm-content cm-lineWrapping",
+      "inCell": "99",
+      "open": "99",
+      "selected": ""
+     }
+    },
+    "undone": "the note as it was"
+   },
+   "Column > Align left": {
+    "picked": true,
+    "after": "Start.\n\n| Name  | Qty | Note |\n| :---- | :-- | :--: |\n| pear  | 10  |  x   |\n| Apple | 9   |  y   |\n| fig   | 2   |  z   |\n\nEnd.\n",
+    "heard": {
+     "opened": [],
+     "notices": [],
+     "modals": [],
+     "leaves": [
+      "Menu.md:live*"
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "field": {
+      "active": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidi",
+      "inCell": null,
+      "open": null,
+      "selected": ""
+     }
+    },
+    "undone": "the note as it was"
+   },
+   "Column > Align center": {
+    "picked": true,
+    "after": "Start.\n\n| Name  | Qty | Note |\n| :---- | :-: | :--: |\n| pear  | 10  |  x   |\n| Apple |  9  |  y   |\n| fig   |  2  |  z   |\n\nEnd.\n",
+    "heard": {
+     "opened": [],
+     "notices": [],
+     "modals": [],
+     "leaves": [
+      "Menu.md:live*"
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "field": {
+      "active": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidi",
+      "inCell": null,
+      "open": null,
+      "selected": ""
+     }
+    },
+    "undone": "the note as it was"
+   },
+   "Column > Align right": {
+    "picked": true,
+    "after": "Start.\n\n| Name  | Qty | Note |\n| :---- | --: | :--: |\n| pear  |  10 |  x   |\n| Apple |   9 |  y   |\n| fig   |   2 |  z   |\n\nEnd.\n",
+    "heard": {
+     "opened": [],
+     "notices": [],
+     "modals": [],
+     "leaves": [
+      "Menu.md:live*"
+     ],
+     "caret": {
+      "from": {
+       "line": 0,
+       "ch": 0
+      },
+      "to": {
+       "line": 0,
+       "ch": 0
+      },
+      "selection": ""
+     },
+     "field": {
+      "active": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidi",
+      "inCell": null,
+      "open": null,
+      "selected": ""
+     }
+    },
+    "undone": "the note as it was"
+   },
+   "Column > Duplicate column": {
+    "picked": true,
+    "after": "Start.\n\n| Name  | Qty | Qty | Note |\n| :---- | --: | --: | :--: |\n| pear  |  10 |  10 |  x   |\n| Apple |   9 |   9 |  y   |\n| fig   |   2 |   2 |  z   |\n\nEnd.\n",
+    "heard": {
+     "opened": [],
+     "notices": [],
+     "modals": [],
+     "leaves": [
+      "Menu.md:live*"
+     ],
+     "caret": {
+      "from": {
+       "line": 5,
+       "ch": 18
+      },
+      "to": {
+       "line": 5,
+       "ch": 18
+      },
+      "selection": ""
+     },
+     "field": {
+      "active": "DIV.cm-content cm-lineWrapping",
+      "inCell": "99",
+      "open": "99",
+      "selected": ""
+     }
+    },
+    "undone": "the note as it was"
+   },
+   "Column > Delete column": {
+    "picked": true,
+    "after": "Start.\n\n| Name  | Note |\n| :---- | :--: |\n| pear  |  x   |\n| Apple |  y   |\n| fig   |  z   |\n\nEnd.\n",
+    "heard": {
+     "opened": [],
+     "notices": [],
+     "modals": [],
+     "leaves": [
+      "Menu.md:live*"
+     ],
+     "caret": {
+      "from": {
+       "line": 5,
+       "ch": 2
+      },
+      "to": {
+       "line": 5,
+       "ch": 2
+      },
+      "selection": ""
+     },
+     "field": {
+      "active": "DIV.cm-content cm-lineWrapping",
+      "inCell": "AppleApple",
+      "open": "AppleApple",
+      "selected": ""
+     }
+    },
+    "undone": "the note as it was"
+   },
+   "ms": 71488
+  },
+  "t04": {
+   "ok": true,
+   "numbers az": {
+    "before": "| k | n |\n| --- | --- |\n| 10 | 1 |\n| 9 | 2 |\n| 2 | 3 |\n| 1 | 4 |\n| 100 | 5 |\n",
+    "picked": true,
+    "after": "| k   | n   |\n| --- | --- |\n| 1   | 4   |\n| 2   | 3   |\n| 9   | 2   |\n| 10  | 1   |\n| 100 | 5   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "11",
+     "open": "11",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "numbers za": {
+    "before": "| k | n |\n| --- | --- |\n| 10 | 1 |\n| 9 | 2 |\n| 2 | 3 |\n| 1 | 4 |\n| 100 | 5 |\n",
+    "picked": true,
+    "after": "| k   | n   |\n| --- | --- |\n| 100 | 5   |\n| 10  | 1   |\n| 9   | 2   |\n| 2   | 3   |\n| 1   | 4   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "100100",
+     "open": "100100",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "case az": {
+    "before": "| k | n |\n| --- | --- |\n| b | 1 |\n| A | 2 |\n| a | 3 |\n| B | 4 |\n| C | 5 |\n| c | 6 |\n",
+    "picked": true,
+    "after": "| k   | n   |\n| --- | --- |\n| A   | 2   |\n| a   | 3   |\n| b   | 1   |\n| B   | 4   |\n| C   | 5   |\n| c   | 6   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "AA",
+     "open": "AA",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "case za": {
+    "before": "| k | n |\n| --- | --- |\n| b | 1 |\n| A | 2 |\n| a | 3 |\n| B | 4 |\n| C | 5 |\n| c | 6 |\n",
+    "picked": true,
+    "after": "| k   | n   |\n| --- | --- |\n| C   | 5   |\n| c   | 6   |\n| b   | 1   |\n| B   | 4   |\n| A   | 2   |\n| a   | 3   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "CC",
+     "open": "CC",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "empty az": {
+    "before": "| k | n |\n| --- | --- |\n| b | 1 |\n|  | 2 |\n| a | 3 |\n|  | 4 |\n| c | 5 |\n",
+    "picked": true,
+    "after": "| k   | n   |\n| --- | --- |\n|     | 2   |\n|     | 4   |\n| a   | 3   |\n| b   | 1   |\n| c   | 5   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 6
+     },
+     "to": {
+      "line": 4,
+      "ch": 6
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "",
+     "open": "",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "empty za": {
+    "before": "| k | n |\n| --- | --- |\n| b | 1 |\n|  | 2 |\n| a | 3 |\n|  | 4 |\n| c | 5 |\n",
+    "picked": true,
+    "after": "| k   | n   |\n| --- | --- |\n| c   | 5   |\n| b   | 1   |\n| a   | 3   |\n|     | 2   |\n|     | 4   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "cc",
+     "open": "cc",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "equal az": {
+    "before": "| k | n |\n| --- | --- |\n| x | 1 |\n| y | 2 |\n| x | 3 |\n| y | 4 |\n| x | 5 |\n",
+    "picked": true,
+    "after": "| k   | n   |\n| --- | --- |\n| x   | 1   |\n| x   | 3   |\n| x   | 5   |\n| y   | 2   |\n| y   | 4   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "xx",
+     "open": "xx",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "equal za": {
+    "before": "| k | n |\n| --- | --- |\n| x | 1 |\n| y | 2 |\n| x | 3 |\n| y | 4 |\n| x | 5 |\n",
+    "picked": true,
+    "after": "| k   | n   |\n| --- | --- |\n| y   | 2   |\n| y   | 4   |\n| x   | 1   |\n| x   | 3   |\n| x   | 5   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "yy",
+     "open": "yy",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "accents az": {
+    "before": "| k | n |\n| --- | --- |\n| ä | 1 |\n| z | 2 |\n| a | 3 |\n| é | 4 |\n| Z | 5 |\n| ö | 6 |\n| e | 7 |\n| o | 8 |\n",
+    "picked": true,
+    "after": "| k   | n   |\n| --- | --- |\n| ä   | 1   |\n| a   | 3   |\n| é   | 4   |\n| e   | 7   |\n| ö   | 6   |\n| o   | 8   |\n| z   | 2   |\n| Z   | 5   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "ää",
+     "open": "ää",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "accents za": {
+    "before": "| k | n |\n| --- | --- |\n| ä | 1 |\n| z | 2 |\n| a | 3 |\n| é | 4 |\n| Z | 5 |\n| ö | 6 |\n| e | 7 |\n| o | 8 |\n",
+    "picked": true,
+    "after": "| k   | n   |\n| --- | --- |\n| z   | 2   |\n| Z   | 5   |\n| ö   | 6   |\n| o   | 8   |\n| é   | 4   |\n| e   | 7   |\n| ä   | 1   |\n| a   | 3   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "zz",
+     "open": "zz",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "natural az": {
+    "before": "| k | n |\n| --- | --- |\n| item10 | 1 |\n| item2 | 2 |\n| Item1 | 3 |\n| item1 | 4 |\n| item 3 | 5 |\n",
+    "picked": true,
+    "after": "| k      | n   |\n| ------ | --- |\n| item 3 | 5   |\n| Item1  | 3   |\n| item1  | 4   |\n| item2  | 2   |\n| item10 | 1   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "item 3item 3",
+     "open": "item 3item 3",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "natural za": {
+    "before": "| k | n |\n| --- | --- |\n| item10 | 1 |\n| item2 | 2 |\n| Item1 | 3 |\n| item1 | 4 |\n| item 3 | 5 |\n",
+    "picked": true,
+    "after": "| k      | n   |\n| ------ | --- |\n| item10 | 1   |\n| item2  | 2   |\n| Item1  | 3   |\n| item1  | 4   |\n| item 3 | 5   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "item10item10",
+     "open": "item10item10",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "markup az": {
+    "before": "| k | n |\n| --- | --- |\n| **b** | 1 |\n| [[c]] | 2 |\n| `a` | 3 |\n| [d](x) | 4 |\n| *e* | 5 |\n| ~~f~~ | 6 |\n| ==g== | 7 |\n",
+    "picked": true,
+    "after": "| k      | n   |\n| ------ | --- |\n| `a`    | 3   |\n| **b**  | 1   |\n| [[c]]  | 2   |\n| [d](x) | 4   |\n| *e*    | 5   |\n| ~~f~~  | 6   |\n| ==g==  | 7   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "a`a`",
+     "open": "a`a`",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "markup za": {
+    "before": "| k | n |\n| --- | --- |\n| **b** | 1 |\n| [[c]] | 2 |\n| `a` | 3 |\n| [d](x) | 4 |\n| *e* | 5 |\n| ~~f~~ | 6 |\n| ==g== | 7 |\n",
+    "picked": true,
+    "after": "| k      | n   |\n| ------ | --- |\n| ==g==  | 7   |\n| ~~f~~  | 6   |\n| *e*    | 5   |\n| [d](x) | 4   |\n| [[c]]  | 2   |\n| **b**  | 1   |\n| `a`    | 3   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "g==g==",
+     "open": "g==g==",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "mixed az": {
+    "before": "| k | n |\n| --- | --- |\n| 2 | 1 |\n| apple | 2 |\n| 10 | 3 |\n| Banana | 4 |\n| -1 | 5 |\n| 1.5 | 6 |\n| 03 | 7 |\n| 1e3 | 8 |\n| 2 kg | 9 |\n",
+    "picked": true,
+    "after": "| k      | n   |\n| ------ | --- |\n| -1     | 5   |\n| 1.5    | 6   |\n| 1e3    | 8   |\n| 2      | 1   |\n| 2 kg   | 9   |\n| 03     | 7   |\n| 10     | 3   |\n| apple  | 2   |\n| Banana | 4   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "-1-1",
+     "open": "-1-1",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "mixed za": {
+    "before": "| k | n |\n| --- | --- |\n| 2 | 1 |\n| apple | 2 |\n| 10 | 3 |\n| Banana | 4 |\n| -1 | 5 |\n| 1.5 | 6 |\n| 03 | 7 |\n| 1e3 | 8 |\n| 2 kg | 9 |\n",
+    "picked": true,
+    "after": "| k      | n   |\n| ------ | --- |\n| Banana | 4   |\n| apple  | 2   |\n| 10     | 3   |\n| 03     | 7   |\n| 2 kg   | 9   |\n| 2      | 1   |\n| 1e3    | 8   |\n| 1.5    | 6   |\n| -1     | 5   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "BananaBanana",
+     "open": "BananaBanana",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "dates az": {
+    "before": "| k | n |\n| --- | --- |\n| 2024-01-10 | 1 |\n| 2023-12-01 | 2 |\n| 2024-1-9 | 3 |\n| 10/02/2024 | 4 |\n",
+    "picked": true,
+    "after": "| k          | n   |\n| ---------- | --- |\n| 10/02/2024 | 4   |\n| 2023-12-01 | 2   |\n| 2024-1-9   | 3   |\n| 2024-01-10 | 1   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "10/02/202410/02/2024",
+     "open": "10/02/202410/02/2024",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "dates za": {
+    "before": "| k | n |\n| --- | --- |\n| 2024-01-10 | 1 |\n| 2023-12-01 | 2 |\n| 2024-1-9 | 3 |\n| 10/02/2024 | 4 |\n",
+    "picked": true,
+    "after": "| k          | n   |\n| ---------- | --- |\n| 2024-01-10 | 1   |\n| 2024-1-9   | 3   |\n| 2023-12-01 | 2   |\n| 10/02/2024 | 4   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "2024-01-102024-01-10",
+     "open": "2024-01-102024-01-10",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "escaped az": {
+    "before": "| k | n |\n| --- | --- |\n| b \\| z | 1 |\n| a \\| y | 2 |\n| c | 3 |\n",
+    "picked": true,
+    "after": "| k      | n   |\n| ------ | --- |\n| a \\| y | 2   |\n| b \\| z | 1   |\n| c      | 3   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "a | ya | y",
+     "open": "a | ya | y",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "escaped za": {
+    "before": "| k | n |\n| --- | --- |\n| b \\| z | 1 |\n| a \\| y | 2 |\n| c | 3 |\n",
+    "picked": true,
+    "after": "| k      | n   |\n| ------ | --- |\n| c      | 3   |\n| b \\| z | 1   |\n| a \\| y | 2   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "cc",
+     "open": "cc",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "second az": {
+    "before": "| Name | Qty | Note |\n| :--- | ---: | :---: |\n| pear | 10 | x |\n| Apple | 9 | y |\n| fig | 2 | z |\n",
+    "picked": true,
+    "after": "| Name  | Qty | Note |\n| :---- | --: | :--: |\n| fig   |   2 |  z   |\n| Apple |   9 |  y   |\n| pear  |  10 |  x   |\n",
+    "caret": {
+     "from": {
+      "line": 5,
+      "ch": 12
+     },
+     "to": {
+      "line": 5,
+      "ch": 12
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "99",
+     "open": "99",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "second za": {
+    "before": "| Name | Qty | Note |\n| :--- | ---: | :---: |\n| pear | 10 | x |\n| Apple | 9 | y |\n| fig | 2 | z |\n",
+    "picked": true,
+    "after": "| Name  | Qty | Note |\n| :---- | --: | :--: |\n| pear  |  10 |  x   |\n| Apple |   9 |  y   |\n| fig   |   2 |  z   |\n",
+    "caret": {
+     "from": {
+      "line": 5,
+      "ch": 12
+     },
+     "to": {
+      "line": 5,
+      "ch": 12
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "99",
+     "open": "99",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "ragged az": {
+    "before": "h1|h2\n-|-\nb|1\nlonger a|2\nc\n",
+    "picked": true,
+    "after": "| h1       | h2  |\n| -------- | --- |\n| b        | 1   |\n| longer a | 2   |\nc\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "bb",
+     "open": "bb",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "ragged za": {
+    "before": "h1|h2\n-|-\nb|1\nlonger a|2\nc\n",
+    "picked": true,
+    "after": "| h1       | h2  |\n| -------- | --- |\n| longer a | 2   |\n| b        | 1   |\nc\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "longer alonger a",
+     "open": "longer alonger a",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "sorted az": {
+    "before": "| k | n |\n|---|---|\n| a | 1 |\n| b | 2 |\n",
+    "picked": true,
+    "after": "| k   | n   |\n| --- | --- |\n| a   | 1   |\n| b   | 2   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "aa",
+     "open": "aa",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "sorted za": {
+    "before": "| k | n |\n|---|---|\n| a | 1 |\n| b | 2 |\n",
+    "picked": true,
+    "after": "| k   | n   |\n| --- | --- |\n| b   | 2   |\n| a   | 1   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "bb",
+     "open": "bb",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "header az": {
+    "before": "| k | n |\n| --- | --- |\n| b | 1 |\n| c | 2 |\n| a | 3 |\n",
+    "picked": true,
+    "after": "| k   | n   |\n| --- | --- |\n| a   | 3   |\n| b   | 1   |\n| c   | 2   |\n",
+    "caret": {
+     "from": {
+      "line": 2,
+      "ch": 2
+     },
+     "to": {
+      "line": 2,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "kk",
+     "open": "kk",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "header za": {
+    "before": "| k | n |\n| --- | --- |\n| b | 1 |\n| c | 2 |\n| a | 3 |\n",
+    "picked": true,
+    "after": "| k   | n   |\n| --- | --- |\n| c   | 2   |\n| b   | 1   |\n| a   | 3   |\n",
+    "caret": {
+     "from": {
+      "line": 2,
+      "ch": 2
+     },
+     "to": {
+      "line": 2,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "kk",
+     "open": "kk",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "one az": {
+    "before": "| k | n |\n| --- | --- |\n| only | 1 |\n",
+    "picked": true,
+    "after": "| k    | n   |\n| ---- | --- |\n| only | 1   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "onlyonly",
+     "open": "onlyonly",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "one za": {
+    "before": "| k | n |\n| --- | --- |\n| only | 1 |\n",
+    "picked": true,
+    "after": "| k    | n   |\n| ---- | --- |\n| only | 1   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "onlyonly",
+     "open": "onlyonly",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "spaces az": {
+    "before": "| k | n |\n| --- | --- |\n|  b | 1 |\n| a  | 2 |\n|   c | 3 |\n| B | 4 |\n",
+    "picked": true,
+    "after": "| k   | n   |\n| --- | --- |\n| a   | 2   |\n| b   | 1   |\n| B   | 4   |\n| c   | 3   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "aa",
+     "open": "aa",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "spaces za": {
+    "before": "| k | n |\n| --- | --- |\n|  b | 1 |\n| a  | 2 |\n|   c | 3 |\n| B | 4 |\n",
+    "picked": true,
+    "after": "| k   | n   |\n| --- | --- |\n| c   | 3   |\n| b   | 1   |\n| B   | 4   |\n| a   | 2   |\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 2
+     },
+     "to": {
+      "line": 4,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "cc",
+     "open": "cc",
+     "selected": ""
+    },
+    "undone": "the note as it was"
+   },
+   "twice": {
+    "once": "Start.\n\n| k   | n   |\n| --- | --- |\n| A   | 2   |\n| a   | 3   |\n| b   | 1   |\n| B   | 4   |\n| C   | 5   |\n| c   | 6   |\n\nEnd.\n",
+    "same": true,
+    "disk": "the same bytes"
+   },
+   "ms": 134376
+  },
+  "t05": {
+   "ok": true,
+   "markup": [
+    "<a href=\"https://example.invalid/cell\" class=\"external-link\" rel=\"noopener nofollow\" aria-label=\"https://example.invalid/cell\" data-tooltip-position=\"top\" target=\"_blank\">c</a> and words",
+    "<a class=\"internal-link\" href=\"Other\" data-href=\"Other\" target=\"_blank\" rel=\"noopener nofollow\">Other</a>",
+    "<a class=\"tag\" href=\"#tag\" target=\"_blank\" rel=\"noopener nofollow\">#tag</a>",
+    "note1",
+    "<span class=\"internal-embed markdown-embed inline-embed is-loaded\" src=\"Other\" alt=\"Other\"><div class=\"embed-title markdown-embed-title\">Other</div><div class=\"markdown-embed-content node-insert-event\"><div class=\"markdown-preview-view markdown-rendered node-insert-event show-indentation-guide allow-fold-headings allow-fold-lists show-properties\"><div class=\"markdown-preview-sizer markdown-preview",
+    "plain",
+    "<a class=\"internal-link is-unresolved\" href=\"Nowhere\" data-href=\"Nowhere\" target=\"_blank\" rel=\"noopener nofollow\">Nowhere</a>",
+    "<a href=\"https://example.invalid/bare\" class=\"external-link\" rel=\"noopener nofollow\" target=\"_blank\">https://example.invalid/bare</a>",
+    "<strong>bold</strong>"
+   ],
+   "click": {
+    "opened": [
+     "window.open: https://example.invalid/cell"
+    ],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Cells.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "A.external-link",
+     "inCell": "c and words",
+     "open": "OtherOtherPropertiesAdd propertyOther.",
+     "selected": ""
+    },
+    "note": "unchanged"
+   },
+   "ctrlClick": {
+    "opened": [
+     "window.open: https://example.invalid/cell"
+    ],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Cells.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "A.external-link",
+     "inCell": "c and words",
+     "open": "OtherOtherPropertiesAdd propertyOther.",
+     "selected": ""
+    },
+    "note": "unchanged"
+   },
+   "middleClick": {
+    "opened": [
+     "main: https://example.invalid/cell"
+    ],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Cells.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "A.external-link",
+     "inCell": "c and words",
+     "open": "OtherOtherPropertiesAdd propertyOther.",
+     "selected": ""
+    },
+    "note": "unchanged"
+   },
+   "doubleClick": {
+    "opened": [
+     "window.open: https://example.invalid/cell",
+     "window.open: https://example.invalid/cell"
+    ],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Cells.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "A.external-link",
+     "inCell": "c and words",
+     "open": "OtherOtherPropertiesAdd propertyOther.",
+     "selected": ""
+    },
+    "note": "unchanged"
+   },
+   "shiftClick": {
+    "opened": [
+     "window.open: https://example.invalid/cell"
+    ],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Cells.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "A.external-link",
+     "inCell": "c and words",
+     "open": "OtherOtherPropertiesAdd propertyOther.",
+     "selected": ""
+    },
+    "note": "unchanged"
+   },
+   "altClick": {
+    "opened": [
+     "window.open: https://example.invalid/cell"
+    ],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Cells.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "A.external-link",
+     "inCell": "c and words",
+     "open": "OtherOtherPropertiesAdd propertyOther.",
+     "selected": ""
+    },
+    "note": "unchanged"
+   },
+   "besideWords": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Cells.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 39
+     },
+     "to": {
+      "line": 4,
+      "ch": 39
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "c and wordsc and words",
+     "open": "c and wordsc and words",
+     "selected": ""
+    },
+    "note": "CHANGED"
+   },
+   "besideEmpty": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Cells.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 45
+     },
+     "to": {
+      "line": 4,
+      "ch": 45
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "c and wordsc and words",
+     "open": "c and wordsc and words",
+     "selected": ""
+    },
+    "note": "CHANGED"
+   },
+   "dragFromLink": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Cells.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 47
+     },
+     "to": {
+      "line": 4,
+      "ch": 47
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "c and words[c](https://[c](https://examp",
+     "open": "c and words[c](https://[c](https://examp",
+     "selected": ""
+    },
+    "note": "CHANGED"
+   },
+   "pressOnReleaseOff": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Cells.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "note1note[^1]",
+     "open": "note1note[^1]",
+     "selected": ""
+    },
+    "note": "CHANGED"
+   },
+   "clickWhileOtherOpen": {
+    "fieldBefore": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "c and wordsc and wordsZ",
+     "open": "c and wordsc and wordsZ",
+     "selected": ""
+    },
+    "typed": "Start.\n\n| a                                            | b                            | c        |\n| -------------------------------------------- | ---------------------------- | -------- |\n| [c](https://example.invalid/cell) and wordsZ | [[Other]]                    | #tag     |\n| note[^1]                                     | ![[Other]]                   | plain    |\n| [[Nowhere]]                                  | https://example.invalid/bare | **bold** |\n\n[^1]: The footnote.\n\nEnd.\n",
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Cells.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 46
+     },
+     "to": {
+      "line": 4,
+      "ch": 46
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidi",
+     "inCell": null,
+     "open": "c and wordsc and wordsZ",
+     "selected": ""
+    },
+    "note": "CHANGED",
+    "noteAfter": "see note"
+   },
+   "wikilink": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Other.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidi",
+     "inCell": null,
+     "open": null,
+     "selected": ""
+    },
+    "note": "CHANGED"
+   },
+   "wikilinkCtrl": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Cells.md:live",
+     "Other.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": null,
+     "open": null,
+     "selected": ""
+    },
+    "note": "CHANGED"
+   },
+   "wikilinkMiddle": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Cells.md:live",
+     "Other.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": null,
+     "open": null,
+     "selected": ""
+    },
+    "note": "CHANGED"
+   },
+   "dangling": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Nowhere.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidi",
+     "inCell": null,
+     "open": null,
+     "selected": ""
+    },
+    "note": "CHANGED"
+   },
+   "made": [
+    "Cells.md",
+    "Head.md",
+    "Menu.md",
+    "Nowhere.md",
+    "One.md",
+    "Other.md",
+    "Sort.md"
+   ],
+   "bareUrl": {
+    "opened": [
+     "window.open: https://example.invalid/bare"
+    ],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Cells.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "A.external-link",
+     "inCell": "https://example.invalid/bare",
+     "open": "OtherOtherPropertiesAdd propertyOther.",
+     "selected": ""
+    },
+    "note": "unchanged"
+   },
+   "tag": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Cells.md:live"
+    ],
+    "caret": null,
+    "field": {
+     "active": "INPUT.",
+     "inCell": null,
+     "open": null,
+     "selected": "tag:#tag"
+    },
+    "note": "CHANGED"
+   },
+   "tagCtrl": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Cells.md:live"
+    ],
+    "caret": null,
+    "field": {
+     "active": "INPUT.",
+     "inCell": null,
+     "open": null,
+     "selected": "tag:#tag"
+    },
+    "note": "CHANGED"
+   },
+   "footnote": {
+    "error": "Error: no element: document.querySelector('.workspace-leaf.mod-active .cm-content table sup a, a.footnote-link, .footnote-ref')"
+   },
+   "embed": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Cells.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 5,
+      "ch": 48
+     },
+     "to": {
+      "line": 5,
+      "ch": 48
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "OtherOtherPropertiesAdd property![[Other",
+     "open": "OtherOtherPropertiesAdd property![[Other",
+     "selected": ""
+    },
+    "note": "CHANGED"
+   },
+   "embedCtrl": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Cells.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidi",
+     "inCell": null,
+     "open": "OtherOtherPropertiesAdd property![[Other",
+     "selected": ""
+    },
+    "note": "CHANGED"
+   },
+   "bold": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Cells.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 6,
+      "ch": 87
+     },
+     "to": {
+      "line": 6,
+      "ch": 87
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "bold**bold**",
+     "open": "OtherOtherPropertiesAdd propertyOther.",
+     "selected": ""
+    },
+    "note": "CHANGED"
+   },
+   "plain": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Cells.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 5,
+      "ch": 84
+     },
+     "to": {
+      "line": 5,
+      "ch": 84
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "plainplain",
+     "open": "OtherOtherPropertiesAdd propertyOther.",
+     "selected": ""
+    },
+    "note": "CHANGED"
+   },
+   "tag menu": [
+    "Row",
+    "Column",
+    "---",
+    "Sort by column (A to Z)",
+    "Sort by column (Z to A)"
+   ],
+   "tag menu field": {
+    "active": "A.tag",
+    "inCell": "#tag",
+    "open": "aa",
+    "selected": ""
+   },
+   "footnote menu": "no element",
+   "footnote menu field": {
+    "active": "DIV.cm-content cm-lineWrapping",
+    "inCell": null,
+    "open": "OtherOtherPropertiesAdd propertyOther.",
+    "selected": ""
+   },
+   "embed menu": [
+    "Row",
+    "Column",
+    "---",
+    "Sort by column (A to Z)",
+    "Sort by column (Z to A)"
+   ],
+   "embed menu field": {
+    "active": "TABLE.table-editor",
+    "inCell": null,
+    "open": "OtherOtherPropertiesAdd propertyOther.",
+    "selected": ""
+   },
+   "bareUrl menu": [
+    "Open link in default browser",
+    "---",
+    "Copy",
+    "---",
+    "Copy URL",
+    "---",
+    "---",
+    "Row",
+    "Column",
+    "---",
+    "Sort by column (A to Z)",
+    "Sort by column (Z to A)"
+   ],
+   "bareUrl menu field": {
+    "active": "A.external-link",
+    "inCell": "https://example.invalid/bare",
+    "open": "OtherOtherPropertiesAdd propertyOther.",
+    "selected": ""
+   },
+   "bold menu": [
+    "Row",
+    "Column",
+    "---",
+    "Sort by column (A to Z)",
+    "Sort by column (Z to A)"
+   ],
+   "bold menu field": {
+    "active": "TABLE.table-editor",
+    "inCell": null,
+    "open": "OtherOtherPropertiesAdd propertyOther.",
+    "selected": ""
+   },
+   "ms": 71883
+  },
+  "t06": {
+   "ok": true,
+   "first body row, Move row up": {
+    "picked": true,
+    "after": "Start.\n\n| pear  |  10 |  x   |\n| :---- | --: | :--: |\n| Name  | Qty | Note |\n| Apple |   9 |  y   |\n| fig   |   2 |  z   |\n\nEnd.\n",
+    "caret": {
+     "from": {
+      "line": 2,
+      "ch": 11
+     },
+     "to": {
+      "line": 2,
+      "ch": 11
+     },
+     "selection": ""
+    },
+    "undone": "the note as it was"
+   },
+   "header, Move row down": {
+    "picked": true,
+    "after": "Start.\n\n| pear  |  10 |  x   |\n| :---- | --: | :--: |\n| Name  | Qty | Note |\n| Apple |   9 |  y   |\n| fig   |   2 |  z   |\n\nEnd.\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 10
+     },
+     "to": {
+      "line": 4,
+      "ch": 10
+     },
+     "selection": ""
+    },
+    "undone": "the note as it was"
+   },
+   "header, Delete row": {
+    "picked": true,
+    "after": "Start.\n\n| pear  |  10 |  x   |\n| :---- | --: | :--: |\n| Apple |   9 |  y   |\n| fig   |   2 |  z   |\n\nEnd.\n",
+    "caret": {
+     "from": {
+      "line": 2,
+      "ch": 11
+     },
+     "to": {
+      "line": 2,
+      "ch": 11
+     },
+     "selection": ""
+    },
+    "undone": "the note as it was"
+   },
+   "header, Duplicate row": {
+    "picked": true,
+    "after": "Start.\n\n| Name  | Qty | Note |\n| :---- | --: | :--: |\n| Name  | Qty | Note |\n| pear  |  10 |  x   |\n| Apple |   9 |  y   |\n| fig   |   2 |  z   |\n\nEnd.\n",
+    "caret": {
+     "from": {
+      "line": 4,
+      "ch": 10
+     },
+     "to": {
+      "line": 4,
+      "ch": 10
+     },
+     "selection": ""
+    },
+    "undone": "the note as it was"
+   },
+   "header, Add row above": {
+    "picked": true,
+    "after": "Start.\n\n|       |     |      |\n| :---- | --: | :--: |\n| Name  | Qty | Note |\n| pear  |  10 |  x   |\n| Apple |   9 |  y   |\n| fig   |   2 |  z   |\n\nEnd.\n",
+    "caret": {
+     "from": {
+      "line": 2,
+      "ch": 14
+     },
+     "to": {
+      "line": 2,
+      "ch": 14
+     },
+     "selection": ""
+    },
+    "undone": "the note as it was"
+   },
+   "one column, Delete column": {
+    "picked": true,
+    "after": "Start.\n\n\n\nEnd.\n",
+    "caret": {
+     "from": {
+      "line": 2,
+      "ch": 0
+     },
+     "to": {
+      "line": 2,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "undone": "the note as it was"
+   },
+   "header alone, Delete row": {
+    "picked": true,
+    "after": "Start.\n\n\n\nEnd.\n",
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "undone": "the note as it was"
+   },
+   "header alone, sort": {
+    "picked": true,
+    "after": "Start.\n\n| H1  | H2  |\n| --- | --- |\n\nEnd.\n",
+    "caret": {
+     "from": {
+      "line": 2,
+      "ch": 2
+     },
+     "to": {
+      "line": 2,
+      "ch": 2
+     },
+     "selection": ""
+    },
+    "undone": "the note as it was"
+   },
+   "commands": [
+    "editor:insert-table",
+    "editor:table-row-before",
+    "editor:table-row-after",
+    "editor:table-row-up",
+    "editor:table-row-down",
+    "editor:table-row-copy",
+    "editor:table-row-delete",
+    "editor:table-col-before",
+    "editor:table-col-after",
+    "editor:table-col-left",
+    "editor:table-col-right",
+    "editor:table-col-copy",
+    "editor:table-col-delete",
+    "editor:table-col-align-left",
+    "editor:table-col-align-center",
+    "editor:table-col-align-right",
+    "bases:copy-table"
+   ],
+   "editor:table-col-before": {
+    "ran": true,
+    "after": "Start.\n\n| Name  |     | Qty | Note |\n| :---- | --: | --: | :--: |\n| pear  |     |  10 |  x   |\n| Apple |     |   9 |  y   |\n| fig   |     |   2 |  z   |\n\nEnd.\n"
+   },
+   "editor:table-col-after": {
+    "ran": true,
+    "after": "Start.\n\n| Name  |     |     | Qty | Note |\n| :---- | --: | --: | --: | :--: |\n| pear  |     |     |  10 |  x   |\n| Apple |     |     |   9 |  y   |\n| fig   |     |     |   2 |  z   |\n\nEnd.\n"
+   },
+   "editor:table-row-up": {
+    "ran": true,
+    "after": "Start.\n\n| pear  |     |     |  10 |  x   |\n| :---- | --: | --: | --: | :--: |\n| Name  |     |     | Qty | Note |\n| Apple |     |     |   9 |  y   |\n| fig   |   2 |   z |     |      |\n\nEnd.\n"
+   },
+   "ms": 39778
+  },
+  "t07": {
+   "ok": true,
+   "Sort by column (A to Z) drawn": [
+    "[[z1",
+    "b",
+    "a2",
+    "e",
+    "𝑔",
+    "#h",
+    "Other\n\nOther.",
+    "i1",
+    "j",
+    "*k",
+    "&l",
+    "m > n",
+    "o",
+    "\np",
+    "**[[zq",
+    "f",
+    "r",
+    "[s][ref]",
+    "“u.png” could not be found.",
+    "https://example.invalid/v"
+   ],
+   "Sort by column (A to Z) picked": true,
+   "Sort by column (A to Z)": [
+    "<br>p",
+    "![t](u.png)",
+    "[[z1",
+    "[s][ref]",
+    "**[[zq",
+    "\\*k",
+    "&amp;l",
+    "#h",
+    "[a2](zzz)",
+    "b",
+    "<b>e</b>",
+    "_f_",
+    "$g$",
+    "https://example.invalid/v",
+    "i[^1]",
+    "%%x%%j",
+    "[[m#n]]",
+    "`o`",
+    "![[Other]]",
+    "***r***"
+   ],
+   "Sort by column (Z to A) drawn": [
+    "\np",
+    "“u.png” could not be found.",
+    "![t](u.png)\n“u.png” could not be found.",
+    "[[z1",
+    "[s][ref]",
+    "**[[zq",
+    "*k",
+    "&l",
+    "#h",
+    "a2",
+    "b",
+    "e",
+    "f",
+    "𝑔",
+    "https://example.invalid/v",
+    "i1",
+    "j",
+    "m > n",
+    "o",
+    "Other\n\nOther.",
+    "r"
+   ],
+   "Sort by column (Z to A) picked": true,
+   "Sort by column (Z to A)": [
+    "***r***",
+    "![[Other]]",
+    "`o`",
+    "[[m#n]]",
+    "%%x%%j",
+    "i[^1]",
+    "https://example.invalid/v",
+    "$g$",
+    "_f_",
+    "<b>e</b>",
+    "b",
+    "[a2](zzz)",
+    "#h",
+    "&amp;l",
+    "\\*k",
+    "**[[zq",
+    "[s][ref]",
+    "[[z1",
+    "![t](u.png)",
+    "<br>p"
+   ],
+   "clickOnly": {
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "bold**bold**",
+     "open": "OtherOtherPropertiesAdd propertyOther.",
+     "selected": ""
+    },
+    "note": "Start.\n\n| a                                           | b                            | c        |\n| ------------------------------------------- | ---------------------------- | -------- |\n| [c](https://example.invalid/cell) and words | [[Other]]                    | #tag     |\n| note[^1]                                    | ![[Other]]                   | plain    |\n| [[Nowhere]]                                 | https://example.invalid/bare | **bold** |\n\n[^1]: The footnote.\n\nEnd.\n",
+    "disk": "rewritten"
+   },
+   "ms": 11888
+  },
+  "t08": {
+   "ok": true,
+   "footnoteCell": "<td dir=\"ltr\"><div class=\"table-cell-wrapper\">note1</div><div class=\"table-row-drag-handle\" data-ignore-swipe=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-grip-vertical\"><circle cx=\"9\" cy=\"12\" r=\"1\"></circle><circle cx=\"9\" cy=\"5\" r=\"1\"></circle><circle cx=\"9\" cy=\"19\" r=\"1\"></circle><circle cx=\"15\" cy=\"12\" r=\"1\"></circle><circle cx=\"15\" cy=\"5\" r=\"1\"></circle><circle cx=\"15\" cy=\"19\" r=\"1\"></circle></svg></div></td>",
+   "before": {
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "ccZ",
+     "open": "ccZ",
+     "selected": ""
+    },
+    "note": "Start.\n\n| a                                           | b                            | cZ       |\n| ------------------------------------------- | ---------------------------- | -------- |\n| [c](https://example.invalid/cell) and words | [[Other]]                    | #tag     |\n| note[^1]                                    | ![[Other]]                   | plain    |\n| [[Nowhere]]                                 | https://example.invalid/bare | **bold** |\n\n[^1]: The footnote.\n\nEnd.\n"
+   },
+   "after": {
+    "opened": [
+     "window.open: https://example.invalid/cell"
+    ],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Cells.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 2,
+      "ch": 81
+     },
+     "to": {
+      "line": 2,
+      "ch": 81
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "A.external-link",
+     "inCell": "c and words",
+     "open": "ccZ",
+     "selected": ""
+    },
+    "note": "Start.\n\n| a                                           | b                            | cZ       |\n| ------------------------------------------- | ---------------------------- | -------- |\n| [c](https://example.invalid/cell) and words | [[Other]]                    | #tag     |\n| note[^1]                                    | ![[Other]]                   | plain    |\n| [[Nowhere]]                                 | https://example.invalid/bare | **bold** |\n\n[^1]: The footnote.\n\nEnd.\n"
+   },
+   "wikilinkAfter": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Other.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 0,
+      "ch": 0
+     },
+     "to": {
+      "line": 0,
+      "ch": 0
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidi",
+     "inCell": null,
+     "open": null,
+     "selected": ""
+    },
+    "disk": "Start.\n\n| a                                           | b                            | cZ       |\n| ------------------------------------------- | ---------------------------- | -------- |\n| [c](https://example.invalid/cell) and words | [[Other]]                    | #tag     |\n| note[^1]                                    | ![[Other]]                   | plain    |\n| [[Nowhere]]                                 | https://example.invalid/bare | **bold** |\n\n[^1]: The footnote.\n\nEnd.\n"
+   },
+   "footnoteGlyph": {
+    "x": 413.9453125,
+    "y": 292.953125,
+    "text": "note1",
+    "parent": "<div class=\"table-cell-wrapper\">note1</div>"
+   },
+   "footnoteClick": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Cells.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 5,
+      "ch": 8
+     },
+     "to": {
+      "line": 5,
+      "ch": 8
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "note1note[^1]",
+     "open": "note1note[^1]",
+     "selected": ""
+    }
+   },
+   "footnoteMenu": [
+    "Add link",
+    "Add external link",
+    "---",
+    "Paragraph",
+    "Insert",
+    "---",
+    "Cut",
+    "Copy",
+    "Paste",
+    "Paste as plain text",
+    "Select all",
+    "---",
+    "Delete footnote and reference",
+    "---",
+    "---",
+    "Row",
+    "Column",
+    "---",
+    "Sort by column (A to Z)",
+    "Sort by column (Z to A)"
+   ],
+   "embedClick": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Cells.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 5,
+      "ch": 48
+     },
+     "to": {
+      "line": 5,
+      "ch": 48
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "OtherOtherPropertiesAdd propertyOther.![",
+     "open": "OtherOtherPropertiesAdd propertyOther.![",
+     "selected": ""
+    }
+   },
+   "embedCtrlClick": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Cells.md:live*"
+    ],
+    "caret": {
+     "from": {
+      "line": 5,
+      "ch": 48
+     },
+     "to": {
+      "line": 5,
+      "ch": 48
+     },
+     "selection": ""
+    },
+    "field": {
+     "active": "DIV.cm-content cm-lineWrapping",
+     "inCell": "OtherOtherPropertiesAdd propertyOther.![",
+     "open": "OtherOtherPropertiesAdd propertyOther.![",
+     "selected": ""
+    }
+   },
+   "ms": 21017
+  },
+  "t09": {
+   "ok": true,
+   "header": {
+    "caret": {
+     "line": 2,
+     "ch": 11
+    },
+    "hidden": [
+     "row-up"
+    ]
+   },
+   "first body row": {
+    "caret": {
+     "line": 4,
+     "ch": 11
+    },
+    "hidden": []
+   },
+   "middle": {
+    "caret": {
+     "line": 5,
+     "ch": 12
+    },
+    "hidden": []
+   },
+   "last row": {
+    "caret": {
+     "line": 6,
+     "ch": 12
+    },
+    "hidden": [
+     "row-down"
+    ]
+   },
+   "first column": {
+    "caret": {
+     "line": 5,
+     "ch": 4
+    },
+    "hidden": [
+     "col-left"
+    ]
+   },
+   "last column": {
+    "caret": {
+     "line": 5,
+     "ch": 18
+    },
+    "hidden": [
+     "col-right"
+    ]
+   },
+   "one column": {
+    "caret": {
+     "line": 4,
+     "ch": 3
+    },
+    "hidden": [
+     "col-left",
+     "col-right"
+    ]
+   },
+   "header alone": {
+    "caret": {
+     "line": 2,
+     "ch": 4
+    },
+    "hidden": [
+     "row-up",
+     "row-down",
+     "col-left"
+    ]
+   },
+   "outside": {
+    "editor:table-row-before": true,
+    "editor:table-row-after": true,
+    "editor:table-row-up": false,
+    "editor:table-row-down": false,
+    "editor:table-row-copy": true,
+    "editor:table-row-delete": true,
+    "editor:table-col-before": true,
+    "editor:table-col-after": true,
+    "editor:table-col-left": false,
+    "editor:table-col-right": true,
+    "editor:table-col-copy": true,
+    "editor:table-col-delete": true,
+    "editor:table-col-align-left": true,
+    "editor:table-col-align-center": true,
+    "editor:table-col-align-right": true
+   },
+   "row-up in the first body row": {
+    "ran": true,
+    "after": "Start.\n\n| pear  |  10 |  x   |\n| :---- | --: | :--: |\n| Name  | Qty | Note |\n| Apple |   9 |  y   |\n| fig   |   2 |  z   |\n\nEnd.\n",
+    "caret": {
+     "line": 2,
+     "ch": 11
+    }
+   },
+   "col-before in a right-aligned column": {
+    "ran": true,
+    "after": "Start.\n\n| Name  |     | Qty | Note |\n| :---- | --: | --: | :--: |\n| pear  |     |  10 |  x   |\n| Apple |     |   9 |  y   |\n| fig   |     |   2 |  z   |\n\nEnd.\n",
+    "caret": {
+     "line": 5,
+     "ch": 14
+    }
+   },
+   "col-delete in a one-column table": {
+    "ran": true,
+    "after": "Start.\n\n\n\nEnd.\n",
+    "caret": {
+     "line": 2,
+     "ch": 0
+    }
+   },
+   "row-delete in a table of a header alone": {
+    "ran": true,
+    "after": "Start.\n\n\n\nEnd.\n",
+    "caret": {
+     "line": 4,
+     "ch": 2
+    }
+   },
+   "ms": 20422
+  }
+ },
+ "trust": null,
+ "windowAtStart": {
+  "title": "Cells - vault-table-menu - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "stubs": {
+  "stub": true,
+  "here": true
+ },
+ "windowAtEnd": {
+  "title": "Cmd4 - vault-table-menu - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T14:44:16.582Z"
+}

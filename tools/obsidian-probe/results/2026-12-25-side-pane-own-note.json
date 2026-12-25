@@ -1,0 +1,1656 @@
+{
+ "probe": "side-pane-own-note",
+ "startedAt": "2026-12-25T17:58:41.235Z",
+ "steps": {
+  "p01": {
+   "ok": true,
+   "backlink": {
+    "leafBefore": "{\"id\":\"b37ea83dc4dcf483\",\"type\":\"leaf\",\"state\":{\"type\":\"backlink\",\"state\":{\"file\":\"Alpha.md\",\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\",\"showSearch\":false,\"searchQuery\":\"\",\"backlinkCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-coming-in\",\"title\":\"Backlinks\"}}",
+    "picked": true,
+    "leaf": "{\"id\":\"b37ea83dc4dcf483\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"backlink\",\"state\":{\"file\":\"Alpha.md\",\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\",\"showSearch\":false,\"searchQuery\":\"\",\"backlinkCollapsed\":false,\"unlinkedCollapsed\":true},\"pinned\":true,\"icon\":\"links-coming-in\",\"title\":\"Backlinks for Alpha\"}}",
+    "header": {
+     "label": "Backlinks for Alpha",
+     "pinned": true,
+     "close": "none"
+    },
+    "textOnAlpha": "Linked mentions2Beta1[[Alpha]]Gamma1[[Beta]] [[Alpha#One]]Unlinked mentions",
+    "afterBeta": {
+     "file": "Alpha.md",
+     "title": "Backlinks for Alpha",
+     "pinned": true,
+     "group": null
+    },
+    "leafAfterBeta": "{\"id\":\"b37ea83dc4dcf483\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"backlink\",\"state\":{\"file\":\"Alpha.md\",\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\",\"showSearch\":false,\"searchQuery\":\"\",\"backlinkCollapsed\":false,\"unlinkedCollapsed\":true},\"pinned\":true,\"icon\":\"links-coming-in\",\"title\":\"Backlinks for Alpha\"}}",
+    "textAfterBeta": "Linked mentions2Beta1[[Alpha]]Gamma1[[Beta]] [[Alpha#One]]Unlinked mentions",
+    "menu": [
+     "Close",
+     "---",
+     "Unpin",
+     "Link with tab...",
+     "---",
+     "Move to new window",
+     "Split right (disabled)",
+     "Split down"
+    ],
+    "unpin": true,
+    "afterUnpin": {
+     "file": "Alpha.md",
+     "title": "Backlinks",
+     "pinned": false,
+     "group": null
+    },
+    "leafAfterUnpin": "{\"id\":\"b37ea83dc4dcf483\",\"type\":\"leaf\",\"state\":{\"type\":\"backlink\",\"state\":{\"file\":\"Alpha.md\",\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\",\"showSearch\":false,\"searchQuery\":\"\",\"backlinkCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-coming-in\",\"title\":\"Backlinks\"}}",
+    "afterGamma": {
+     "file": "Gamma.md",
+     "title": "Backlinks",
+     "pinned": false,
+     "group": null
+    }
+   },
+   "outgoing-link": {
+    "leafBefore": "{\"id\":\"65fa711176ff6cd7\",\"type\":\"leaf\",\"state\":{\"type\":\"outgoing-link\",\"state\":{\"file\":\"Alpha.md\",\"linksCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-going-out\",\"title\":\"Outgoing links\"}}",
+    "picked": true,
+    "leaf": "{\"id\":\"65fa711176ff6cd7\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"outgoing-link\",\"state\":{\"file\":\"Alpha.md\",\"linksCollapsed\":false,\"unlinkedCollapsed\":true},\"pinned\":true,\"icon\":\"links-going-out\",\"title\":\"Outgoing links from Alpha\"}}",
+    "header": {
+     "label": "Outgoing links from Alpha",
+     "pinned": true,
+     "close": "none"
+    },
+    "textOnAlpha": "Links2BetaGammaUnlinked mentions",
+    "afterBeta": {
+     "file": "Alpha.md",
+     "title": "Outgoing links from Alpha",
+     "pinned": true,
+     "group": null
+    },
+    "leafAfterBeta": "{\"id\":\"65fa711176ff6cd7\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"outgoing-link\",\"state\":{\"file\":\"Alpha.md\",\"linksCollapsed\":false,\"unlinkedCollapsed\":true},\"pinned\":true,\"icon\":\"links-going-out\",\"title\":\"Outgoing links from Alpha\"}}",
+    "textAfterBeta": "Links2BetaGammaUnlinked mentions",
+    "menu": [
+     "Close",
+     "---",
+     "Unpin",
+     "Link with tab...",
+     "---",
+     "Move to new window",
+     "Split right (disabled)",
+     "Split down"
+    ],
+    "unpin": true,
+    "afterUnpin": {
+     "file": "Alpha.md",
+     "title": "Outgoing links",
+     "pinned": false,
+     "group": null
+    },
+    "leafAfterUnpin": "{\"id\":\"65fa711176ff6cd7\",\"type\":\"leaf\",\"state\":{\"type\":\"outgoing-link\",\"state\":{\"file\":\"Alpha.md\",\"linksCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-going-out\",\"title\":\"Outgoing links\"}}",
+    "afterGamma": {
+     "file": "Gamma.md",
+     "title": "Outgoing links",
+     "pinned": false,
+     "group": null
+    }
+   },
+   "outline": {
+    "leafBefore": "{\"id\":\"ec7fbb5f5290eeeb\",\"type\":\"leaf\",\"state\":{\"type\":\"outline\",\"state\":{\"file\":\"Alpha.md\",\"followCursor\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-list\",\"title\":\"Outline\"}}",
+    "picked": true,
+    "leaf": "{\"id\":\"ec7fbb5f5290eeeb\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"outline\",\"state\":{\"file\":\"Alpha.md\",\"followCursor\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"pinned\":true,\"icon\":\"lucide-list\",\"title\":\"Outline of Alpha\"}}",
+    "header": {
+     "label": "Outline of Alpha",
+     "pinned": true,
+     "close": "none"
+    },
+    "textOnAlpha": "AlphaOne",
+    "afterBeta": {
+     "file": "Alpha.md",
+     "title": "Outline of Alpha",
+     "pinned": true,
+     "group": null
+    },
+    "leafAfterBeta": "{\"id\":\"ec7fbb5f5290eeeb\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"outline\",\"state\":{\"file\":\"Alpha.md\",\"followCursor\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"pinned\":true,\"icon\":\"lucide-list\",\"title\":\"Outline of Alpha\"}}",
+    "textAfterBeta": "AlphaOne",
+    "menu": [
+     "Close",
+     "---",
+     "Unpin",
+     "Link with tab...",
+     "---",
+     "Move to new window",
+     "Split right (disabled)",
+     "Split down"
+    ],
+    "unpin": true,
+    "afterUnpin": {
+     "file": "Alpha.md",
+     "title": "Outline",
+     "pinned": false,
+     "group": null
+    },
+    "leafAfterUnpin": "{\"id\":\"ec7fbb5f5290eeeb\",\"type\":\"leaf\",\"state\":{\"type\":\"outline\",\"state\":{\"file\":\"Alpha.md\",\"followCursor\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-list\",\"title\":\"Outline\"}}",
+    "afterGamma": {
+     "file": "Gamma.md",
+     "title": "Outline",
+     "pinned": false,
+     "group": null
+    }
+   },
+   "file-properties": {
+    "leafBefore": "{\"id\":\"f064ec7d77f68883\",\"type\":\"leaf\",\"state\":{\"type\":\"file-properties\",\"state\":{\"file\":\"Alpha.md\"},\"icon\":\"lucide-info\",\"title\":\"File properties\"}}",
+    "picked": true,
+    "leaf": "{\"id\":\"f064ec7d77f68883\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"file-properties\",\"state\":{\"file\":\"Alpha.md\"},\"pinned\":true,\"icon\":\"lucide-info\",\"title\":\"File properties for Alpha\"}}",
+    "header": {
+     "label": "File properties for Alpha",
+     "pinned": true,
+     "close": "none"
+    },
+    "textOnAlpha": "PropertiesvAdd propertyNo properties found.",
+    "afterBeta": {
+     "file": "Alpha.md",
+     "title": "File properties for Alpha",
+     "pinned": true,
+     "group": null
+    },
+    "leafAfterBeta": "{\"id\":\"f064ec7d77f68883\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"file-properties\",\"state\":{\"file\":\"Alpha.md\"},\"pinned\":true,\"icon\":\"lucide-info\",\"title\":\"File properties for Alpha\"}}",
+    "textAfterBeta": "PropertiesvAdd propertyNo properties found.",
+    "menu": [
+     "Close",
+     "---",
+     "Unpin",
+     "Link with tab...",
+     "---",
+     "Move to new window",
+     "Split right (disabled)",
+     "Split down"
+    ],
+    "unpin": true,
+    "afterUnpin": {
+     "file": "Alpha.md",
+     "title": "File properties",
+     "pinned": false,
+     "group": null
+    },
+    "leafAfterUnpin": "{\"id\":\"f064ec7d77f68883\",\"type\":\"leaf\",\"state\":{\"type\":\"file-properties\",\"state\":{\"file\":\"Alpha.md\"},\"icon\":\"lucide-info\",\"title\":\"File properties\"}}",
+    "afterGamma": {
+     "file": "Gamma.md",
+     "title": "File properties",
+     "pinned": false,
+     "group": null
+    }
+   },
+   "ms": 34370
+  },
+  "p02": {
+   "ok": true,
+   "outlineRow": {
+    "x": 1250,
+    "y": 123.5234375
+   },
+   "outline": {
+    "panes": {
+     "backlink": {
+      "file": "Alpha.md",
+      "title": "Backlinks",
+      "pinned": false,
+      "group": null
+     },
+     "outgoing-link": {
+      "file": "Alpha.md",
+      "title": "Outgoing links",
+      "pinned": false,
+      "group": null
+     },
+     "outline": {
+      "file": "Alpha.md",
+      "title": "Outline of Alpha",
+      "pinned": true,
+      "group": null
+     },
+     "file-properties": {
+      "file": "Alpha.md",
+      "title": "File properties",
+      "pinned": false,
+      "group": null
+     }
+    },
+    "roots": [
+     {
+      "type": "markdown",
+      "file": "Alpha.md",
+      "pinned": false,
+      "group": null,
+      "active": true,
+      "title": "Alpha"
+     }
+    ],
+    "activeFile": "Alpha.md"
+   },
+   "outlineCaret": {
+    "from": {
+     "line": 7,
+     "ch": 0
+    },
+    "to": {
+     "line": 7,
+     "ch": 0
+    },
+    "selection": ""
+   },
+   "outlineWithAlphaOpen": {
+    "panes": {
+     "backlink": {
+      "file": "Alpha.md",
+      "title": "Backlinks",
+      "pinned": false,
+      "group": null
+     },
+     "outgoing-link": {
+      "file": "Alpha.md",
+      "title": "Outgoing links",
+      "pinned": false,
+      "group": null
+     },
+     "outline": {
+      "file": "Alpha.md",
+      "title": "Outline of Alpha",
+      "pinned": true,
+      "group": null
+     },
+     "file-properties": {
+      "file": "Alpha.md",
+      "title": "File properties",
+      "pinned": false,
+      "group": null
+     }
+    },
+    "roots": [
+     {
+      "type": "markdown",
+      "file": "Alpha.md",
+      "pinned": false,
+      "group": null,
+      "active": false,
+      "title": "Alpha"
+     },
+     {
+      "type": "markdown",
+      "file": "Alpha.md",
+      "pinned": false,
+      "group": null,
+      "active": true,
+      "title": "Alpha"
+     }
+    ],
+    "activeFile": "Alpha.md"
+   },
+   "backlinkText": "Linked mentions2Beta1[[Alpha]]Gamma1[[Beta]] [[Alpha#One]]Unlinked mentions",
+   "backlinkRow": {
+    "x": 1250,
+    "y": 159.765625,
+    "what": "search-result-file-match tappable"
+   },
+   "backlink": {
+    "panes": {
+     "backlink": {
+      "file": "Alpha.md",
+      "title": "Backlinks for Alpha",
+      "pinned": true,
+      "group": null
+     },
+     "outgoing-link": {
+      "file": "Beta.md",
+      "title": "Outgoing links",
+      "pinned": false,
+      "group": null
+     },
+     "outline": {
+      "file": "Beta.md",
+      "title": "Outline",
+      "pinned": false,
+      "group": null
+     },
+     "file-properties": {
+      "file": "Beta.md",
+      "title": "File properties",
+      "pinned": false,
+      "group": null
+     }
+    },
+    "roots": [
+     {
+      "type": "markdown",
+      "file": "Beta.md",
+      "pinned": false,
+      "group": null,
+      "active": true,
+      "title": "Beta"
+     }
+    ],
+    "activeFile": "Beta.md"
+   },
+   "outgoingText": "Links2BetaGammaUnlinked mentions",
+   "outgoingRow": {
+    "x": 1250,
+    "y": 122.3203125
+   },
+   "outgoing": {
+    "panes": {
+     "backlink": {
+      "file": "Gamma.md",
+      "title": "Backlinks",
+      "pinned": false,
+      "group": null
+     },
+     "outgoing-link": {
+      "file": "Alpha.md",
+      "title": "Outgoing links from Alpha",
+      "pinned": true,
+      "group": null
+     },
+     "outline": {
+      "file": "Gamma.md",
+      "title": "Outline",
+      "pinned": false,
+      "group": null
+     },
+     "file-properties": {
+      "file": "Gamma.md",
+      "title": "File properties",
+      "pinned": false,
+      "group": null
+     }
+    },
+    "roots": [
+     {
+      "type": "markdown",
+      "file": "Gamma.md",
+      "pinned": false,
+      "group": null,
+      "active": true,
+      "title": "Gamma"
+     }
+    ],
+    "activeFile": "Gamma.md"
+   },
+   "ms": 25619
+  },
+  "p03": {
+   "ok": true,
+   "backlink": {
+    "afterRename": {
+     "file": "Renamed.md",
+     "title": "Backlinks for Renamed",
+     "pinned": true,
+     "group": null
+    },
+    "leafAfterRename": "{\"id\":\"b37ea83dc4dcf483\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"backlink\",\"state\":{\"file\":\"Renamed.md\",\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\",\"showSearch\":false,\"searchQuery\":\"\",\"backlinkCollapsed\":false,\"unlinkedCollapsed\":true},\"pinned\":true,\"icon\":\"links-coming-in\",\"title\":\"Backlinks for Renamed\"}}",
+    "afterDelete": {
+     "file": null,
+     "title": "Backlinks",
+     "pinned": true,
+     "group": null
+    },
+    "leafAfterDelete": "{\"id\":\"b37ea83dc4dcf483\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"backlink\",\"state\":{\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\",\"showSearch\":false,\"searchQuery\":\"\",\"backlinkCollapsed\":false,\"unlinkedCollapsed\":true},\"pinned\":true,\"icon\":\"links-coming-in\",\"title\":\"Backlinks\"}}",
+    "textAfterDelete": "Linked mentions0No backlinks found.Unlinked mentions",
+    "afterDeleteThenBeta": {
+     "file": null,
+     "title": "Backlinks",
+     "pinned": true,
+     "group": null
+    }
+   },
+   "outgoing-link": {
+    "afterRename": {
+     "file": "Renamed.md",
+     "title": "Outgoing links from Renamed",
+     "pinned": true,
+     "group": null
+    },
+    "leafAfterRename": "{\"id\":\"65fa711176ff6cd7\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"outgoing-link\",\"state\":{\"file\":\"Renamed.md\",\"linksCollapsed\":false,\"unlinkedCollapsed\":true},\"pinned\":true,\"icon\":\"links-going-out\",\"title\":\"Outgoing links from Renamed\"}}",
+    "afterDelete": {
+     "file": null,
+     "title": "Outgoing links",
+     "pinned": true,
+     "group": null
+    },
+    "leafAfterDelete": "{\"id\":\"65fa711176ff6cd7\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"outgoing-link\",\"state\":{\"linksCollapsed\":false,\"unlinkedCollapsed\":true},\"pinned\":true,\"icon\":\"links-going-out\",\"title\":\"Outgoing links\"}}",
+    "textAfterDelete": "Links0Unlinked mentions",
+    "afterDeleteThenBeta": {
+     "file": null,
+     "title": "Outgoing links",
+     "pinned": true,
+     "group": null
+    }
+   },
+   "outline": {
+    "afterRename": {
+     "file": "Renamed.md",
+     "title": "Outline of Renamed",
+     "pinned": true,
+     "group": null
+    },
+    "leafAfterRename": "{\"id\":\"ec7fbb5f5290eeeb\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"outline\",\"state\":{\"file\":\"Renamed.md\",\"followCursor\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"pinned\":true,\"icon\":\"lucide-list\",\"title\":\"Outline of Renamed\"}}",
+    "afterDelete": {
+     "file": "Renamed.md",
+     "title": "Outline of Renamed",
+     "pinned": true,
+     "group": null
+    },
+    "leafAfterDelete": "{\"id\":\"ec7fbb5f5290eeeb\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"outline\",\"state\":{\"file\":\"Renamed.md\",\"followCursor\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"pinned\":true,\"icon\":\"lucide-list\",\"title\":\"Outline of Renamed\"}}",
+    "textAfterDelete": "AlphaOne",
+    "afterDeleteThenBeta": {
+     "file": "Renamed.md",
+     "title": "Outline of Renamed",
+     "pinned": true,
+     "group": null
+    }
+   },
+   "file-properties": {
+    "afterRename": {
+     "file": "Renamed.md",
+     "title": "File properties for Renamed",
+     "pinned": true,
+     "group": null
+    },
+    "leafAfterRename": "{\"id\":\"f064ec7d77f68883\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"file-properties\",\"state\":{\"file\":\"Renamed.md\"},\"pinned\":true,\"icon\":\"lucide-info\",\"title\":\"File properties for Renamed\"}}",
+    "afterDelete": {
+     "file": "Renamed.md",
+     "title": "File properties for Renamed",
+     "pinned": true,
+     "group": null
+    },
+    "leafAfterDelete": "{\"id\":\"f064ec7d77f68883\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"file-properties\",\"state\":{\"file\":\"Renamed.md\"},\"pinned\":true,\"icon\":\"lucide-info\",\"title\":\"File properties for Renamed\"}}",
+    "textAfterDelete": "PropertiesvAdd propertyNo properties found.",
+    "afterDeleteThenBeta": {
+     "file": "Renamed.md",
+     "title": "File properties for Renamed",
+     "pinned": true,
+     "group": null
+    }
+   },
+   "ms": 32141
+  },
+  "p04": {
+   "ok": true,
+   "backlink": {
+    "linked": true,
+    "leaf": "{\"id\":\"b37ea83dc4dcf483\",\"type\":\"leaf\",\"state\":{\"type\":\"backlink\",\"state\":{\"file\":\"Alpha.md\",\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\",\"showSearch\":false,\"searchQuery\":\"\",\"backlinkCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-coming-in\",\"title\":\"Backlinks for Alpha\"},\"group\":\"6ca991be2ea22843\"}",
+    "root": "{\"id\":\"de424751762fee72\",\"type\":\"leaf\",\"state\":{\"type\":\"markdown\",\"state\":{\"file\":\"Alpha.md\",\"mode\":\"source\",\"source\":false},\"icon\":\"lucide-file\",\"title\":\"Alpha\"},\"group\":\"6ca991be2ea22843\"}",
+    "marks": {
+     "side": {
+      "label": "Unlink tab",
+      "icon": "lucide-link",
+      "color": "rgb(179, 179, 179)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "w": 18,
+      "h": 18,
+      "svg": 14
+     },
+     "sideLabel": "Backlinks for Alpha",
+     "sideClose": "none",
+     "main": {
+      "label": "Unlink tab",
+      "icon": "lucide-link",
+      "color": "rgb(166, 138, 249)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "w": 18,
+      "h": 18,
+      "svg": 14
+     },
+     "mainLabel": "Alpha"
+    },
+    "active": "markdown",
+    "menu": [
+     "Close",
+     "---",
+     "Pin",
+     "Unlink tab",
+     "---",
+     "Move to new window",
+     "Split right (disabled)",
+     "Split down"
+    ],
+    "linkedOpensBeta": {
+     "file": "Beta.md",
+     "title": "Backlinks for Beta",
+     "pinned": false,
+     "group": "6ca991be2ea22843"
+    },
+    "otherTabOnDelta": {
+     "file": "Beta.md",
+     "title": "Backlinks for Beta",
+     "pinned": false,
+     "group": "6ca991be2ea22843"
+    },
+    "linkedOpensGammaInactive": {
+     "file": "Delta.md",
+     "title": "Backlinks for Delta",
+     "pinned": false,
+     "group": "6ca991be2ea22843"
+    },
+    "rootsThen": [
+     {
+      "type": "markdown",
+      "file": "Delta.md",
+      "pinned": false,
+      "group": "6ca991be2ea22843",
+      "active": false,
+      "title": "Delta"
+     },
+     {
+      "type": "markdown",
+      "file": "Delta.md",
+      "pinned": false,
+      "group": null,
+      "active": true,
+      "title": "Delta"
+     }
+    ],
+    "linkedTabClosed": {
+     "file": "Delta.md",
+     "title": "Backlinks",
+     "pinned": false,
+     "group": null
+    },
+    "rootsAfterClose": [
+     {
+      "type": "markdown",
+      "file": "Delta.md",
+      "pinned": false,
+      "group": null,
+      "active": true,
+      "title": "Delta"
+     }
+    ],
+    "leafAfterClose": "{\"id\":\"b37ea83dc4dcf483\",\"type\":\"leaf\",\"state\":{\"type\":\"backlink\",\"state\":{\"file\":\"Delta.md\",\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\",\"showSearch\":false,\"searchQuery\":\"\",\"backlinkCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-coming-in\",\"title\":\"Backlinks\"}}",
+    "thenActiveOpensBeta": {
+     "file": "Beta.md",
+     "title": "Backlinks",
+     "pinned": false,
+     "group": null
+    }
+   },
+   "outgoing-link": {
+    "linked": true,
+    "leaf": "{\"id\":\"65fa711176ff6cd7\",\"type\":\"leaf\",\"state\":{\"type\":\"outgoing-link\",\"state\":{\"file\":\"Alpha.md\",\"linksCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-going-out\",\"title\":\"Outgoing links from Alpha\"},\"group\":\"bc1f1215fd8839be\"}",
+    "root": "{\"id\":\"fa5bf046374eeba1\",\"type\":\"leaf\",\"state\":{\"type\":\"markdown\",\"state\":{\"file\":\"Alpha.md\",\"mode\":\"source\",\"source\":false},\"icon\":\"lucide-file\",\"title\":\"Alpha\"},\"group\":\"bc1f1215fd8839be\"}",
+    "marks": {
+     "side": {
+      "label": "Unlink tab",
+      "icon": "lucide-link",
+      "color": "rgb(179, 179, 179)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "w": 18,
+      "h": 18,
+      "svg": 14
+     },
+     "sideLabel": "Outgoing links from Alpha",
+     "sideClose": "none",
+     "main": {
+      "label": "Unlink tab",
+      "icon": "lucide-link",
+      "color": "rgb(166, 138, 249)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "w": 18,
+      "h": 18,
+      "svg": 14
+     },
+     "mainLabel": "Alpha"
+    },
+    "active": "markdown",
+    "menu": [
+     "Close",
+     "---",
+     "Pin",
+     "Unlink tab",
+     "---",
+     "Move to new window",
+     "Split right (disabled)",
+     "Split down"
+    ],
+    "linkedOpensBeta": {
+     "file": "Beta.md",
+     "title": "Outgoing links from Beta",
+     "pinned": false,
+     "group": "bc1f1215fd8839be"
+    },
+    "otherTabOnDelta": {
+     "file": "Beta.md",
+     "title": "Outgoing links from Beta",
+     "pinned": false,
+     "group": "bc1f1215fd8839be"
+    },
+    "linkedOpensGammaInactive": {
+     "file": "Delta.md",
+     "title": "Outgoing links from Delta",
+     "pinned": false,
+     "group": "bc1f1215fd8839be"
+    },
+    "rootsThen": [
+     {
+      "type": "markdown",
+      "file": "Delta.md",
+      "pinned": false,
+      "group": "bc1f1215fd8839be",
+      "active": false,
+      "title": "Delta"
+     },
+     {
+      "type": "markdown",
+      "file": "Delta.md",
+      "pinned": false,
+      "group": null,
+      "active": true,
+      "title": "Delta"
+     }
+    ],
+    "linkedTabClosed": {
+     "file": "Delta.md",
+     "title": "Outgoing links",
+     "pinned": false,
+     "group": null
+    },
+    "rootsAfterClose": [
+     {
+      "type": "markdown",
+      "file": "Delta.md",
+      "pinned": false,
+      "group": null,
+      "active": true,
+      "title": "Delta"
+     }
+    ],
+    "leafAfterClose": "{\"id\":\"65fa711176ff6cd7\",\"type\":\"leaf\",\"state\":{\"type\":\"outgoing-link\",\"state\":{\"file\":\"Delta.md\",\"linksCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-going-out\",\"title\":\"Outgoing links\"}}",
+    "thenActiveOpensBeta": {
+     "file": "Beta.md",
+     "title": "Outgoing links",
+     "pinned": false,
+     "group": null
+    }
+   },
+   "outline": {
+    "linked": true,
+    "leaf": "{\"id\":\"ec7fbb5f5290eeeb\",\"type\":\"leaf\",\"state\":{\"type\":\"outline\",\"state\":{\"file\":\"Alpha.md\",\"followCursor\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-list\",\"title\":\"Outline of Alpha\"},\"group\":\"42f5148a902693ea\"}",
+    "root": "{\"id\":\"895d0ccd458c03a9\",\"type\":\"leaf\",\"state\":{\"type\":\"markdown\",\"state\":{\"file\":\"Alpha.md\",\"mode\":\"source\",\"source\":false},\"icon\":\"lucide-file\",\"title\":\"Alpha\"},\"group\":\"42f5148a902693ea\"}",
+    "marks": {
+     "side": {
+      "label": "Unlink tab",
+      "icon": "lucide-link",
+      "color": "rgb(179, 179, 179)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "w": 18,
+      "h": 18,
+      "svg": 14
+     },
+     "sideLabel": "Outline of Alpha",
+     "sideClose": "none",
+     "main": {
+      "label": "Unlink tab",
+      "icon": "lucide-link",
+      "color": "rgb(166, 138, 249)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "w": 18,
+      "h": 18,
+      "svg": 14
+     },
+     "mainLabel": "Alpha"
+    },
+    "active": "markdown",
+    "menu": [
+     "Close",
+     "---",
+     "Pin",
+     "Unlink tab",
+     "---",
+     "Move to new window",
+     "Split right (disabled)",
+     "Split down"
+    ],
+    "linkedOpensBeta": {
+     "file": "Beta.md",
+     "title": "Outline of Beta",
+     "pinned": false,
+     "group": "42f5148a902693ea"
+    },
+    "otherTabOnDelta": {
+     "file": "Beta.md",
+     "title": "Outline of Beta",
+     "pinned": false,
+     "group": "42f5148a902693ea"
+    },
+    "linkedOpensGammaInactive": {
+     "file": "Delta.md",
+     "title": "Outline of Delta",
+     "pinned": false,
+     "group": "42f5148a902693ea"
+    },
+    "rootsThen": [
+     {
+      "type": "markdown",
+      "file": "Delta.md",
+      "pinned": false,
+      "group": "42f5148a902693ea",
+      "active": false,
+      "title": "Delta"
+     },
+     {
+      "type": "markdown",
+      "file": "Delta.md",
+      "pinned": false,
+      "group": null,
+      "active": true,
+      "title": "Delta"
+     }
+    ],
+    "linkedTabClosed": {
+     "file": "Delta.md",
+     "title": "Outline",
+     "pinned": false,
+     "group": null
+    },
+    "rootsAfterClose": [
+     {
+      "type": "markdown",
+      "file": "Delta.md",
+      "pinned": false,
+      "group": null,
+      "active": true,
+      "title": "Delta"
+     }
+    ],
+    "leafAfterClose": "{\"id\":\"ec7fbb5f5290eeeb\",\"type\":\"leaf\",\"state\":{\"type\":\"outline\",\"state\":{\"file\":\"Delta.md\",\"followCursor\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-list\",\"title\":\"Outline\"}}",
+    "thenActiveOpensBeta": {
+     "file": "Beta.md",
+     "title": "Outline",
+     "pinned": false,
+     "group": null
+    }
+   },
+   "file-properties": {
+    "linked": true,
+    "leaf": "{\"id\":\"f064ec7d77f68883\",\"type\":\"leaf\",\"state\":{\"type\":\"file-properties\",\"state\":{\"file\":\"Alpha.md\"},\"icon\":\"lucide-info\",\"title\":\"File properties for Alpha\"},\"group\":\"cc7d788a8b0593f8\"}",
+    "root": "{\"id\":\"e599a4f6d1e9eb5b\",\"type\":\"leaf\",\"state\":{\"type\":\"markdown\",\"state\":{\"file\":\"Alpha.md\",\"mode\":\"source\",\"source\":false},\"icon\":\"lucide-file\",\"title\":\"Alpha\"},\"group\":\"cc7d788a8b0593f8\"}",
+    "marks": {
+     "side": {
+      "label": "Unlink tab",
+      "icon": "lucide-link",
+      "color": "rgb(179, 179, 179)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "w": 18,
+      "h": 18,
+      "svg": 14
+     },
+     "sideLabel": "File properties for Alpha",
+     "sideClose": "none",
+     "main": {
+      "label": "Unlink tab",
+      "icon": "lucide-link",
+      "color": "rgb(166, 138, 249)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "w": 18,
+      "h": 18,
+      "svg": 14
+     },
+     "mainLabel": "Alpha"
+    },
+    "active": "markdown",
+    "menu": [
+     "Close",
+     "---",
+     "Pin",
+     "Unlink tab",
+     "---",
+     "Move to new window",
+     "Split right (disabled)",
+     "Split down"
+    ],
+    "linkedOpensBeta": {
+     "file": "Beta.md",
+     "title": "File properties for Beta",
+     "pinned": false,
+     "group": "cc7d788a8b0593f8"
+    },
+    "otherTabOnDelta": {
+     "file": "Beta.md",
+     "title": "File properties for Beta",
+     "pinned": false,
+     "group": "cc7d788a8b0593f8"
+    },
+    "linkedOpensGammaInactive": {
+     "file": "Delta.md",
+     "title": "File properties for Delta",
+     "pinned": false,
+     "group": "cc7d788a8b0593f8"
+    },
+    "rootsThen": [
+     {
+      "type": "markdown",
+      "file": "Delta.md",
+      "pinned": false,
+      "group": "cc7d788a8b0593f8",
+      "active": false,
+      "title": "Delta"
+     },
+     {
+      "type": "markdown",
+      "file": "Delta.md",
+      "pinned": false,
+      "group": null,
+      "active": true,
+      "title": "Delta"
+     }
+    ],
+    "linkedTabClosed": {
+     "file": "Delta.md",
+     "title": "File properties",
+     "pinned": false,
+     "group": null
+    },
+    "rootsAfterClose": [
+     {
+      "type": "markdown",
+      "file": "Delta.md",
+      "pinned": false,
+      "group": null,
+      "active": true,
+      "title": "Delta"
+     }
+    ],
+    "leafAfterClose": "{\"id\":\"f064ec7d77f68883\",\"type\":\"leaf\",\"state\":{\"type\":\"file-properties\",\"state\":{\"file\":\"Delta.md\"},\"icon\":\"lucide-info\",\"title\":\"File properties\"}}",
+    "thenActiveOpensBeta": {
+     "file": "Beta.md",
+     "title": "File properties",
+     "pinned": false,
+     "group": null
+    }
+   },
+   "ms": 43415
+  },
+  "p05": {
+   "ok": true,
+   "before": {
+    "panes": {
+     "backlink": {
+      "file": "Delta.md",
+      "title": "Backlinks",
+      "pinned": false,
+      "group": null
+     },
+     "outgoing-link": {
+      "file": "Delta.md",
+      "title": "Outgoing links",
+      "pinned": false,
+      "group": null
+     },
+     "outline": {
+      "file": "Alpha.md",
+      "title": "Outline of Alpha",
+      "pinned": false,
+      "group": "b917997fa40973af"
+     },
+     "file-properties": {
+      "file": "Delta.md",
+      "title": "File properties",
+      "pinned": false,
+      "group": null
+     }
+    },
+    "roots": [
+     {
+      "type": "markdown",
+      "file": "Alpha.md",
+      "pinned": false,
+      "group": "b917997fa40973af",
+      "active": false,
+      "title": "Alpha"
+     },
+     {
+      "type": "markdown",
+      "file": "Delta.md",
+      "pinned": false,
+      "group": null,
+      "active": true,
+      "title": "Delta"
+     }
+    ],
+    "activeFile": "Delta.md"
+   },
+   "unlink": true,
+   "after": {
+    "panes": {
+     "backlink": {
+      "file": "Delta.md",
+      "title": "Backlinks",
+      "pinned": false,
+      "group": null
+     },
+     "outgoing-link": {
+      "file": "Delta.md",
+      "title": "Outgoing links",
+      "pinned": false,
+      "group": null
+     },
+     "outline": {
+      "file": "Delta.md",
+      "title": "Outline",
+      "pinned": false,
+      "group": null
+     },
+     "file-properties": {
+      "file": "Delta.md",
+      "title": "File properties",
+      "pinned": false,
+      "group": null
+     }
+    },
+    "roots": [
+     {
+      "type": "markdown",
+      "file": "Alpha.md",
+      "pinned": false,
+      "group": null,
+      "active": false,
+      "title": "Alpha"
+     },
+     {
+      "type": "markdown",
+      "file": "Delta.md",
+      "pinned": false,
+      "group": null,
+      "active": true,
+      "title": "Delta"
+     }
+    ],
+    "activeFile": "Delta.md"
+   },
+   "leaf": "{\"id\":\"ec7fbb5f5290eeeb\",\"type\":\"leaf\",\"state\":{\"type\":\"outline\",\"state\":{\"file\":\"Delta.md\",\"followCursor\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-list\",\"title\":\"Outline\"}}",
+   "root": "{\"id\":\"38deb4a81487e2b9\",\"type\":\"leaf\",\"state\":{\"type\":\"markdown\",\"state\":{\"file\":\"Alpha.md\",\"mode\":\"source\",\"source\":false},\"icon\":\"lucide-file\",\"title\":\"Alpha\"}}",
+   "markBox": {
+    "x": 1141,
+    "y": 19.5
+   },
+   "markHover": {
+    "icon": "lucide-unlink",
+    "color": "rgb(179, 179, 179)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "highlighted": [
+     "markdown",
+     "backlink"
+    ]
+   },
+   "afterMark": {
+    "panes": {
+     "backlink": {
+      "file": "Delta.md",
+      "title": "Backlinks",
+      "pinned": false,
+      "group": null
+     },
+     "outgoing-link": {
+      "file": "Delta.md",
+      "title": "Outgoing links",
+      "pinned": false,
+      "group": null
+     },
+     "outline": {
+      "file": "Delta.md",
+      "title": "Outline",
+      "pinned": false,
+      "group": null
+     },
+     "file-properties": {
+      "file": "Delta.md",
+      "title": "File properties",
+      "pinned": false,
+      "group": null
+     }
+    },
+    "roots": [
+     {
+      "type": "markdown",
+      "file": "Alpha.md",
+      "pinned": false,
+      "group": null,
+      "active": false,
+      "title": "Alpha"
+     },
+     {
+      "type": "markdown",
+      "file": "Delta.md",
+      "pinned": false,
+      "group": null,
+      "active": true,
+      "title": "Delta"
+     }
+    ],
+    "activeFile": "Delta.md"
+   },
+   "leafAfterMark": "{\"id\":\"b37ea83dc4dcf483\",\"type\":\"leaf\",\"state\":{\"type\":\"backlink\",\"state\":{\"file\":\"Delta.md\",\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\",\"showSearch\":false,\"searchQuery\":\"\",\"backlinkCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-coming-in\",\"title\":\"Backlinks\"}}",
+   "ms": 16564
+  },
+  "p06": {
+   "ok": true,
+   "pinPane": true,
+   "afterPinPane": {
+    "panes": {
+     "backlink": {
+      "file": "Alpha.md",
+      "title": "Backlinks",
+      "pinned": false,
+      "group": null
+     },
+     "outgoing-link": {
+      "file": "Alpha.md",
+      "title": "Outgoing links",
+      "pinned": false,
+      "group": null
+     },
+     "outline": {
+      "file": "Alpha.md",
+      "title": "Outline of Alpha",
+      "pinned": true,
+      "group": "7e1cade64e4327a7"
+     },
+     "file-properties": {
+      "file": "Alpha.md",
+      "title": "File properties",
+      "pinned": false,
+      "group": null
+     }
+    },
+    "roots": [
+     {
+      "type": "markdown",
+      "file": "Alpha.md",
+      "pinned": true,
+      "group": "7e1cade64e4327a7",
+      "active": true,
+      "title": "Alpha"
+     }
+    ],
+    "activeFile": "Alpha.md"
+   },
+   "leaf": "{\"id\":\"ec7fbb5f5290eeeb\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"outline\",\"state\":{\"file\":\"Alpha.md\",\"followCursor\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"pinned\":true,\"icon\":\"lucide-list\",\"title\":\"Outline of Alpha\"},\"group\":\"7e1cade64e4327a7\"}",
+   "root": "{\"id\":\"38deb4a81487e2b9\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"markdown\",\"state\":{\"file\":\"Alpha.md\",\"mode\":\"source\",\"source\":false},\"pinned\":true,\"icon\":\"lucide-file\",\"title\":\"Alpha\"},\"group\":\"7e1cade64e4327a7\"}",
+   "afterBeta": {
+    "panes": {
+     "backlink": {
+      "file": "Beta.md",
+      "title": "Backlinks",
+      "pinned": false,
+      "group": null
+     },
+     "outgoing-link": {
+      "file": "Beta.md",
+      "title": "Outgoing links",
+      "pinned": false,
+      "group": null
+     },
+     "outline": {
+      "file": "Beta.md",
+      "title": "Outline of Beta",
+      "pinned": true,
+      "group": "7e1cade64e4327a7"
+     },
+     "file-properties": {
+      "file": "Beta.md",
+      "title": "File properties",
+      "pinned": false,
+      "group": null
+     }
+    },
+    "roots": [
+     {
+      "type": "markdown",
+      "file": "Beta.md",
+      "pinned": true,
+      "group": "7e1cade64e4327a7",
+      "active": true,
+      "title": "Beta"
+     }
+    ],
+    "activeFile": "Beta.md"
+   },
+   "unpinPane": true,
+   "afterUnpinPane": {
+    "panes": {
+     "backlink": {
+      "file": "Beta.md",
+      "title": "Backlinks",
+      "pinned": false,
+      "group": null
+     },
+     "outgoing-link": {
+      "file": "Beta.md",
+      "title": "Outgoing links",
+      "pinned": false,
+      "group": null
+     },
+     "outline": {
+      "file": "Beta.md",
+      "title": "Outline of Beta",
+      "pinned": false,
+      "group": "7e1cade64e4327a7"
+     },
+     "file-properties": {
+      "file": "Beta.md",
+      "title": "File properties",
+      "pinned": false,
+      "group": null
+     }
+    },
+    "roots": [
+     {
+      "type": "markdown",
+      "file": "Beta.md",
+      "pinned": false,
+      "group": "7e1cade64e4327a7",
+      "active": true,
+      "title": "Beta"
+     }
+    ],
+    "activeFile": "Beta.md"
+   },
+   "afterPinTab": {
+    "panes": {
+     "backlink": {
+      "file": "Alpha.md",
+      "title": "Backlinks for Alpha",
+      "pinned": true,
+      "group": "e076072a05579121"
+     },
+     "outgoing-link": {
+      "file": "Alpha.md",
+      "title": "Outgoing links",
+      "pinned": false,
+      "group": null
+     },
+     "outline": {
+      "file": "Alpha.md",
+      "title": "Outline",
+      "pinned": false,
+      "group": null
+     },
+     "file-properties": {
+      "file": "Alpha.md",
+      "title": "File properties",
+      "pinned": false,
+      "group": null
+     }
+    },
+    "roots": [
+     {
+      "type": "markdown",
+      "file": "Alpha.md",
+      "pinned": true,
+      "group": "e076072a05579121",
+      "active": true,
+      "title": "Alpha"
+     }
+    ],
+    "activeFile": "Alpha.md"
+   },
+   "leafAfterPinTab": "{\"id\":\"b37ea83dc4dcf483\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"backlink\",\"state\":{\"file\":\"Alpha.md\",\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\",\"showSearch\":false,\"searchQuery\":\"\",\"backlinkCollapsed\":false,\"unlinkedCollapsed\":true},\"pinned\":true,\"icon\":\"links-coming-in\",\"title\":\"Backlinks for Alpha\"},\"group\":\"e076072a05579121\"}",
+   "ms": 16680
+  },
+  "p07": {
+   "ok": true,
+   "two": {
+    "panes": {
+     "backlink": {
+      "file": "Alpha.md",
+      "title": "Backlinks for Alpha",
+      "pinned": false,
+      "group": "5005ddd9c3d57f07"
+     },
+     "outgoing-link": {
+      "file": "Alpha.md",
+      "title": "Outgoing links",
+      "pinned": false,
+      "group": null
+     },
+     "outline": {
+      "file": "Alpha.md",
+      "title": "Outline of Alpha",
+      "pinned": false,
+      "group": "5005ddd9c3d57f07"
+     },
+     "file-properties": {
+      "file": "Alpha.md",
+      "title": "File properties",
+      "pinned": false,
+      "group": null
+     }
+    },
+    "roots": [
+     {
+      "type": "markdown",
+      "file": "Alpha.md",
+      "pinned": false,
+      "group": "5005ddd9c3d57f07",
+      "active": true,
+      "title": "Alpha"
+     }
+    ],
+    "activeFile": "Alpha.md"
+   },
+   "twoThenOneUnlinked": {
+    "panes": {
+     "backlink": {
+      "file": "Alpha.md",
+      "title": "Backlinks for Alpha",
+      "pinned": false,
+      "group": "5005ddd9c3d57f07"
+     },
+     "outgoing-link": {
+      "file": "Alpha.md",
+      "title": "Outgoing links",
+      "pinned": false,
+      "group": null
+     },
+     "outline": {
+      "file": "Alpha.md",
+      "title": "Outline of Alpha",
+      "pinned": false,
+      "group": "5005ddd9c3d57f07"
+     },
+     "file-properties": {
+      "file": "Alpha.md",
+      "title": "File properties",
+      "pinned": false,
+      "group": null
+     }
+    },
+    "roots": [
+     {
+      "type": "markdown",
+      "file": "Alpha.md",
+      "pinned": false,
+      "group": "5005ddd9c3d57f07",
+      "active": true,
+      "title": "Alpha"
+     }
+    ],
+    "activeFile": "Alpha.md"
+   },
+   "first": {
+    "panes": {
+     "backlink": {
+      "file": "Delta.md",
+      "title": "Backlinks",
+      "pinned": false,
+      "group": null
+     },
+     "outgoing-link": {
+      "file": "Delta.md",
+      "title": "Outgoing links",
+      "pinned": false,
+      "group": null
+     },
+     "outline": {
+      "file": "Delta.md",
+      "title": "Outline",
+      "pinned": false,
+      "group": null
+     },
+     "file-properties": {
+      "file": "Delta.md",
+      "title": "File properties",
+      "pinned": false,
+      "group": null
+     }
+    },
+    "roots": [
+     {
+      "type": "markdown",
+      "file": "Alpha.md",
+      "pinned": false,
+      "group": null,
+      "active": false,
+      "title": "Alpha"
+     },
+     {
+      "type": "markdown",
+      "file": "Delta.md",
+      "pinned": false,
+      "group": null,
+      "active": true,
+      "title": "Delta"
+     }
+    ],
+    "activeFile": "Delta.md"
+   },
+   "second": {
+    "panes": {
+     "backlink": {
+      "file": "Delta.md",
+      "title": "Backlinks",
+      "pinned": false,
+      "group": null
+     },
+     "outgoing-link": {
+      "file": "Delta.md",
+      "title": "Outgoing links",
+      "pinned": false,
+      "group": null
+     },
+     "outline": {
+      "file": "Delta.md",
+      "title": "Outline of Delta",
+      "pinned": false,
+      "group": "2fdd408fbd38958c"
+     },
+     "file-properties": {
+      "file": "Delta.md",
+      "title": "File properties",
+      "pinned": false,
+      "group": null
+     }
+    },
+    "roots": [
+     {
+      "type": "markdown",
+      "file": "Alpha.md",
+      "pinned": false,
+      "group": null,
+      "active": false,
+      "title": "Alpha"
+     },
+     {
+      "type": "markdown",
+      "file": "Delta.md",
+      "pinned": false,
+      "group": "2fdd408fbd38958c",
+      "active": true,
+      "title": "Delta"
+     }
+    ],
+    "activeFile": "Delta.md"
+   },
+   "joined": {
+    "panes": {
+     "backlink": {
+      "file": "Delta.md",
+      "title": "Backlinks",
+      "pinned": false,
+      "group": null
+     },
+     "outgoing-link": {
+      "file": "Delta.md",
+      "title": "Outgoing links",
+      "pinned": false,
+      "group": null
+     },
+     "outline": {
+      "file": "Delta.md",
+      "title": "Outline",
+      "pinned": false,
+      "group": null
+     },
+     "file-properties": {
+      "file": "Delta.md",
+      "title": "File properties",
+      "pinned": false,
+      "group": null
+     }
+    },
+    "roots": [
+     {
+      "type": "markdown",
+      "file": "Alpha.md",
+      "pinned": false,
+      "group": "aaaabbbbccccdddd",
+      "active": false,
+      "title": "Alpha"
+     },
+     {
+      "type": "markdown",
+      "file": "Delta.md",
+      "pinned": false,
+      "group": "aaaabbbbccccdddd",
+      "active": true,
+      "title": "Delta"
+     }
+    ],
+    "activeFile": "Delta.md"
+   },
+   "propField": {
+    "x": 1382,
+    "y": 65.9921875,
+    "text": "v"
+   },
+   "alphaOnDisk": "---\nkey: vX\n---\n# Alpha\n\n[[Beta]] and [[Gamma]].\n\n## One\n\ntext\n",
+   "betaOnDisk": "---\nb: 1\n---\n# Beta\n\n[[Alpha]]\n\n## Two\n",
+   "afterEdit": {
+    "panes": {
+     "backlink": {
+      "file": "Beta.md",
+      "title": "Backlinks",
+      "pinned": false,
+      "group": null
+     },
+     "outgoing-link": {
+      "file": "Beta.md",
+      "title": "Outgoing links",
+      "pinned": false,
+      "group": null
+     },
+     "outline": {
+      "file": "Beta.md",
+      "title": "Outline",
+      "pinned": false,
+      "group": null
+     },
+     "file-properties": {
+      "file": "Alpha.md",
+      "title": "File properties for Alpha",
+      "pinned": true,
+      "group": null
+     }
+    },
+    "roots": [
+     {
+      "type": "markdown",
+      "file": "Beta.md",
+      "pinned": false,
+      "group": null,
+      "active": false,
+      "title": "Beta"
+     }
+    ],
+    "activeFile": "Beta.md"
+   },
+   "ms": 37421
+  },
+  "p08": {
+   "ok": true,
+   "before": {
+    "panes": {
+     "backlink": {
+      "file": "Alpha.md",
+      "title": "Backlinks for Alpha",
+      "pinned": true,
+      "group": null
+     },
+     "outgoing-link": {
+      "file": "Delta.md",
+      "title": "Outgoing links",
+      "pinned": false,
+      "group": null
+     },
+     "outline": {
+      "file": "Alpha.md",
+      "title": "Outline of Alpha",
+      "pinned": false,
+      "group": "38fa889979a7e03d"
+     },
+     "file-properties": {
+      "file": "Alpha.md",
+      "title": "File properties for Alpha",
+      "pinned": false,
+      "group": "38fa889979a7e03d"
+     }
+    },
+    "roots": [
+     {
+      "type": "markdown",
+      "file": "Alpha.md",
+      "pinned": false,
+      "group": "38fa889979a7e03d",
+      "active": false,
+      "title": "Alpha"
+     },
+     {
+      "type": "markdown",
+      "file": "Delta.md",
+      "pinned": false,
+      "group": null,
+      "active": true,
+      "title": "Delta"
+     }
+    ],
+    "activeFile": "Delta.md"
+   },
+   "leaves": {
+    "backlink": "{\"id\":\"b37ea83dc4dcf483\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"backlink\",\"state\":{\"file\":\"Alpha.md\",\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\",\"showSearch\":false,\"searchQuery\":\"\",\"backlinkCollapsed\":false,\"unlinkedCollapsed\":true},\"pinned\":true,\"icon\":\"links-coming-in\",\"title\":\"Backlinks for Alpha\"}}",
+    "outgoing-link": "{\"id\":\"65fa711176ff6cd7\",\"type\":\"leaf\",\"state\":{\"type\":\"outgoing-link\",\"state\":{\"file\":\"Delta.md\",\"linksCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-going-out\",\"title\":\"Outgoing links\"}}",
+    "outline": "{\"id\":\"ec7fbb5f5290eeeb\",\"type\":\"leaf\",\"state\":{\"type\":\"outline\",\"state\":{\"file\":\"Alpha.md\",\"followCursor\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-list\",\"title\":\"Outline of Alpha\"},\"group\":\"38fa889979a7e03d\"}",
+    "file-properties": "{\"id\":\"f064ec7d77f68883\",\"type\":\"leaf\",\"state\":{\"type\":\"file-properties\",\"state\":{\"file\":\"Alpha.md\"},\"icon\":\"lucide-info\",\"title\":\"File properties for Alpha\"},\"group\":\"38fa889979a7e03d\"}"
+   },
+   "ws": "{\n  \"main\": {\n    \"id\": \"e7864270a0f84256\",\n    \"type\": \"split\",\n    \"children\": [\n      {\n        \"id\": \"01433347b207a4dd\",\n        \"type\": \"tabs\",\n        \"children\": [\n          {\n            \"id\": \"38deb4a81487e2b9\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"markdown\",\n              \"state\": {\n                \"file\": \"Alpha.md\",\n                \"mode\": \"source\",\n                \"source\": false\n              },\n              \"icon\": \"lucide-file\",\n              \"title\": \"Alpha\"\n            },\n            \"group\": \"38fa889979a7e03d\"\n          },\n          {\n            \"id\": \"87da1430b6d652fd\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"markdown\",\n              \"state\": {\n                \"file\": \"Delta.md\",\n                \"mode\": \"source\",\n                \"source\": false\n              },\n              \"icon\": \"lucide-file\",\n              \"title\": \"Delta\"\n            }\n          }\n        ],\n        \"currentTab\": 1\n      }\n    ],\n    \"direction\": \"vertical\"\n  },\n  \"left\": {\n    \"id\": \"eec2c8029c9ae4c6\",\n    \"type\": \"split\",\n    \"children\": [\n      {\n        \"id\": \"6dfbd49b688c9c85\",\n        \"type\": \"tabs\",\n        \"children\": [\n          {\n            \"id\": \"be4da8c6581cdf5f\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"file-explorer\",\n              \"state\": {\n                \"sortOrder\": \"alphabetical\",\n                \"autoReveal\": false,\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-folder-closed\",\n              \"title\": \"Files\"\n            }\n          },\n          {\n            \"id\": \"1c531eb067848b6c\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"search\",\n              \"state\": {\n                \"query\": \"\",\n                \"matchingCase\": false,\n                \"explainSearch\": false,\n                \"collapseAll\": false,\n                \"extraContext\": false,\n                \"sortOrder\": \"alphabetical\"\n              },\n              \"icon\": \"lucide-search\",\n              \"title\": \"Search\"\n            }\n          },\n          {\n            \"id\": \"e9ff99c3d924c8c5\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"bookmarks\",\n              \"state\": {\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-bookmark\",\n              \"title\": \"Bookmarks\"\n            }\n          }\n        ]\n      }\n    ],\n    \"direction\": \"horizontal\",\n    \"width\": 300\n  },\n  \"right\": {\n    \"id\": \"3c0ac5fcf4afdb7c\",\n    \"type\": \"split\",\n    \"children\": [\n      {\n        \"id\": \"c5f87433d9e9bbd4\",\n        \"type\": \"tabs\",\n        \"children\": [\n          {\n            \"id\": \"b37ea83dc4dcf483\",\n            \"type\": \"leaf\",\n            \"pinned\": true,\n            \"state\": {\n              \"type\": \"backlink\",\n              \"state\": {\n                \"file\": \"Alpha.md\",\n                \"collapseAll\": false,\n                \"extraContext\": false,\n                \"sortOrder\": \"alphabetical\",\n                \"showSearch\": false,\n                \"searchQuery\": \"\",\n                \"backlinkCollapsed\": false,\n                \"unlinkedCollapsed\": true\n              },\n              \"pinned\": true,\n              \"icon\": \"links-coming-in\",\n              \"title\": \"Backlinks for Alpha\"\n            }\n          },\n          {\n            \"id\": \"65fa711176ff6cd7\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"outgoing-link\",\n              \"state\": {\n                \"file\": \"Delta.md\",\n                \"linksCollapsed\": false,\n                \"unlinkedCollapsed\": true\n              },\n              \"icon\": \"links-going-out\",\n              \"title\": \"Outgoing links\"\n            }\n          },\n          {\n            \"id\": \"811b4472b1bf6bcf\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"tag\",\n              \"state\": {\n                \"sortOrder\": \"frequency\",\n                \"useHierarchy\": true,\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-tags\",\n              \"title\": \"Tags\"\n            }\n          },\n          {\n            \"id\": \"521eedc5383dd909\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"all-properties\",\n              \"state\": {\n                \"sortOrder\": \"frequency\",\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-archive\",\n              \"title\": \"All properties\"\n            }\n          },\n          {\n            \"id\": \"ec7fbb5f5290eeeb\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"outline\",\n              \"state\": {\n                \"file\": \"Alpha.md\",\n                \"followCursor\": false,\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-list\",\n              \"title\": \"Outline of Alpha\"\n            },\n            \"group\": \"38fa889979a7e03d\"\n          },\n          {\n            \"id\": \"f064ec7d77f68883\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"file-properties\",\n              \"state\": {\n                \"file\": \"Alpha.md\"\n              },\n              \"icon\": \"lucide-info\",\n              \"title\": \"File properties for Alpha\"\n            },\n            \"group\": \"38fa889979a7e03d\"\n          }\n        ],\n        \"currentTab\": 5\n      }\n    ],\n    \"direction\": \"horizontal\",\n    \"width\": 300\n  },\n  \"left-ribbon\": {\n    \"hiddenItems\": {\n      \"switcher:Open quick switcher\": false,\n      \"graph:Open graph view\": false,\n      \"canvas:Create new canvas\": false,\n      \"daily-notes:Open today's daily note\": false,\n      \"templates:Insert template\": false,\n      \"command-palette:Open command palette\": false,\n      \"bases:Create new base\": false\n    }\n  },\n  \"active\": \"87da1430b6d652fd\",\n  \"lastOpenFiles\": [\n    \"Alpha.md\",\n    \"Delta.md\",\n    \"Beta.md\",\n    \"Renamed.md\",\n    \"Renamed.md\",\n    \"Renamed.md\",\n    \"Renamed.md\",\n    \"Gamma.md\",\n    \"Renamed.md\"\n  ]\n}",
+   "ms": 16759
+  },
+  "r00": {
+   "title": "Delta - vault-side-pane-own-note - Obsidian 1.15.1",
+   "wsAtStart": "{\n  \"main\": {\n    \"id\": \"e7864270a0f84256\",\n    \"type\": \"split\",\n    \"children\": [\n      {\n        \"id\": \"01433347b207a4dd\",\n        \"type\": \"tabs\",\n        \"children\": [\n          {\n            \"id\": \"38deb4a81487e2b9\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"markdown\",\n              \"state\": {\n                \"file\": \"Alpha.md\",\n                \"mode\": \"source\",\n                \"source\": false\n              },\n              \"icon\": \"lucide-file\",\n              \"title\": \"Alpha\"\n            },\n            \"group\": \"38fa889979a7e03d\"\n          },\n          {\n            \"id\": \"87da1430b6d652fd\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"markdown\",\n              \"state\": {\n                \"file\": \"Delta.md\",\n                \"mode\": \"source\",\n                \"source\": false\n              },\n              \"icon\": \"lucide-file\",\n              \"title\": \"Delta\"\n            }\n          }\n        ],\n        \"currentTab\": 1\n      }\n    ],\n    \"direction\": \"vertical\"\n  },\n  \"left\": {\n    \"id\": \"eec2c8029c9ae4c6\",\n    \"type\": \"split\",\n    \"children\": [\n      {\n        \"id\": \"6dfbd49b688c9c85\",\n        \"type\": \"tabs\",\n        \"children\": [\n          {\n            \"id\": \"be4da8c6581cdf5f\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"file-explorer\",\n              \"state\": {\n                \"sortOrder\": \"alphabetical\",\n                \"autoReveal\": false,\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-folder-closed\",\n              \"title\": \"Files\"\n            }\n          },\n          {\n            \"id\": \"1c531eb067848b6c\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"search\",\n              \"state\": {\n                \"query\": \"\",\n                \"matchingCase\": false,\n                \"explainSearch\": false,\n                \"collapseAll\": false,\n                \"extraContext\": false,\n                \"sortOrder\": \"alphabetical\"\n              },\n              \"icon\": \"lucide-search\",\n              \"title\": \"Search\"\n            }\n          },\n          {\n            \"id\": \"e9ff99c3d924c8c5\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"bookmarks\",\n              \"state\": {\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-bookmark\",\n              \"title\": \"Bookmarks\"\n            }\n          }\n        ]\n      }\n    ],\n    \"direction\": \"horizontal\",\n    \"width\": 300\n  },\n  \"right\": {\n    \"id\": \"3c0ac5fcf4afdb7c\",\n    \"type\": \"split\",\n    \"children\": [\n      {\n        \"id\": \"c5f87433d9e9bbd4\",\n        \"type\": \"tabs\",\n        \"children\": [\n          {\n            \"id\": \"b37ea83dc4dcf483\",\n            \"type\": \"leaf\",\n            \"pinned\": true,\n            \"state\": {\n              \"type\": \"backlink\",\n              \"state\": {\n                \"file\": \"Alpha.md\",\n                \"collapseAll\": false,\n                \"extraContext\": false,\n                \"sortOrder\": \"alphabetical\",\n                \"showSearch\": false,\n                \"searchQuery\": \"\",\n                \"backlinkCollapsed\": false,\n                \"unlinkedCollapsed\": true\n              },\n              \"pinned\": true,\n              \"icon\": \"links-coming-in\",\n              \"title\": \"Backlinks for Alpha\"\n            }\n          },\n          {\n            \"id\": \"65fa711176ff6cd7\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"outgoing-link\",\n              \"state\": {\n                \"file\": \"Delta.md\",\n                \"linksCollapsed\": false,\n                \"unlinkedCollapsed\": true\n              },\n              \"icon\": \"links-going-out\",\n              \"title\": \"Outgoing links\"\n            }\n          },\n          {\n            \"id\": \"811b4472b1bf6bcf\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"tag\",\n              \"state\": {\n                \"sortOrder\": \"frequency\",\n                \"useHierarchy\": true,\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-tags\",\n              \"title\": \"Tags\"\n            }\n          },\n          {\n            \"id\": \"521eedc5383dd909\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"all-properties\",\n              \"state\": {\n                \"sortOrder\": \"frequency\",\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-archive\",\n              \"title\": \"All properties\"\n            }\n          },\n          {\n            \"id\": \"ec7fbb5f5290eeeb\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"outline\",\n              \"state\": {\n                \"file\": \"Alpha.md\",\n                \"followCursor\": false,\n                \"showSearch\": false,\n                \"searchQuery\": \"\"\n              },\n              \"icon\": \"lucide-list\",\n              \"title\": \"Outline of Alpha\"\n            },\n            \"group\": \"38fa889979a7e03d\"\n          },\n          {\n            \"id\": \"f064ec7d77f68883\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"file-properties\",\n              \"state\": {\n                \"file\": \"Alpha.md\"\n              },\n              \"icon\": \"lucide-info\",\n              \"title\": \"File properties for Alpha\"\n            },\n            \"group\": \"38fa889979a7e03d\"\n          }\n        ],\n        \"currentTab\": 5\n      }\n    ],\n    \"direction\": \"horizontal\",\n    \"width\": 300\n  },\n  \"left-ribbon\": {\n    \"hiddenItems\": {\n      \"switcher:Open quick switcher\": false,\n      \"graph:Open graph view\": false,\n      \"canvas:Create new canvas\": false,\n      \"daily-notes:Open today's daily note\": false,\n      \"templates:Insert template\": false,\n      \"command-palette:Open command palette\": false,\n      \"bases:Create new base\": false\n    }\n  },\n  \"active\": \"87da1430b6d652fd\",\n  \"lastOpenFiles\": [\n    \"Alpha.md\",\n    \"Delta.md\",\n    \"Beta.md\",\n    \"Renamed.md\",\n    \"Renamed.md\",\n    \"Renamed.md\",\n    \"Renamed.md\",\n    \"Gamma.md\",\n    \"Renamed.md\"\n  ]\n}",
+   "panes": {
+    "backlink": {
+     "file": null,
+     "title": "Backlinks for Alpha",
+     "pinned": true,
+     "group": null
+    },
+    "outgoing-link": {
+     "file": null,
+     "title": "Outgoing links",
+     "pinned": false,
+     "group": null
+    },
+    "outline": {
+     "file": null,
+     "title": "Outline of Alpha",
+     "pinned": false,
+     "group": "38fa889979a7e03d"
+    },
+    "file-properties": {
+     "file": "Alpha.md",
+     "title": "File properties for Alpha",
+     "pinned": false,
+     "group": "38fa889979a7e03d"
+    }
+   },
+   "roots": [
+    {
+     "type": "markdown",
+     "file": null,
+     "pinned": false,
+     "group": "38fa889979a7e03d",
+     "active": false,
+     "title": "Alpha"
+    },
+    {
+     "type": "markdown",
+     "file": "Delta.md",
+     "pinned": false,
+     "group": null,
+     "active": true,
+     "title": "Delta"
+    }
+   ],
+   "leaves": {
+    "backlink": "{\"id\":\"b37ea83dc4dcf483\",\"type\":\"leaf\",\"pinned\":true,\"state\":{\"type\":\"backlink\",\"state\":{\"file\":\"Alpha.md\",\"collapseAll\":false,\"extraContext\":false,\"sortOrder\":\"alphabetical\",\"showSearch\":false,\"searchQuery\":\"\",\"backlinkCollapsed\":false,\"unlinkedCollapsed\":true},\"pinned\":true,\"icon\":\"links-coming-in\",\"title\":\"Backlinks for Alpha\"}}",
+    "outgoing-link": "{\"id\":\"65fa711176ff6cd7\",\"type\":\"leaf\",\"state\":{\"type\":\"outgoing-link\",\"state\":{\"file\":\"Delta.md\",\"linksCollapsed\":false,\"unlinkedCollapsed\":true},\"icon\":\"links-going-out\",\"title\":\"Outgoing links\"}}",
+    "outline": "{\"id\":\"ec7fbb5f5290eeeb\",\"type\":\"leaf\",\"state\":{\"type\":\"outline\",\"state\":{\"file\":\"Alpha.md\",\"followCursor\":false,\"showSearch\":false,\"searchQuery\":\"\"},\"icon\":\"lucide-list\",\"title\":\"Outline of Alpha\"},\"group\":\"38fa889979a7e03d\"}",
+    "file-properties": "{\"id\":\"f064ec7d77f68883\",\"type\":\"leaf\",\"state\":{\"type\":\"file-properties\",\"state\":{\"file\":\"Alpha.md\"},\"icon\":\"lucide-info\",\"title\":\"File properties for Alpha\"},\"group\":\"38fa889979a7e03d\"}"
+   },
+   "headers": {
+    "backlink": {
+     "label": "Backlinks for Alpha",
+     "pinned": true,
+     "linked": false
+    },
+    "outgoing-link": {
+     "label": "Outgoing links",
+     "pinned": false,
+     "linked": false
+    },
+    "outline": {
+     "label": "Outline of Alpha",
+     "pinned": false,
+     "linked": true
+    },
+    "file-properties": {
+     "label": "File properties for Alpha",
+     "pinned": false,
+     "linked": true
+    }
+   },
+   "afterLinkedOpensDelta": {
+    "panes": {
+     "backlink": {
+      "file": null,
+      "title": "Backlinks for Alpha",
+      "pinned": true,
+      "group": null
+     },
+     "outgoing-link": {
+      "file": null,
+      "title": "Outgoing links",
+      "pinned": false,
+      "group": null
+     },
+     "outline": {
+      "file": null,
+      "title": "Outline of Alpha",
+      "pinned": false,
+      "group": "38fa889979a7e03d"
+     },
+     "file-properties": {
+      "file": "Delta.md",
+      "title": "File properties for Delta",
+      "pinned": false,
+      "group": "38fa889979a7e03d"
+     }
+    },
+    "roots": [
+     {
+      "type": "markdown",
+      "file": "Delta.md",
+      "pinned": false,
+      "group": "38fa889979a7e03d",
+      "active": false,
+      "title": "Delta"
+     },
+     {
+      "type": "markdown",
+      "file": "Delta.md",
+      "pinned": false,
+      "group": null,
+      "active": true,
+      "title": "Delta"
+     }
+    ]
+   },
+   "ok": true
+  }
+ },
+ "trust": null,
+ "windowAtStart": {
+  "title": "Delta - vault-side-pane-own-note - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "windowAtQuit": "Delta - vault-side-pane-own-note - Obsidian 1.15.1",
+ "finishedAt": "2026-12-25T18:02:34.877Z",
+ "windowAtEnd": {
+  "title": "Delta - vault-side-pane-own-note - Obsidian 1.15.1"
+ }
+}

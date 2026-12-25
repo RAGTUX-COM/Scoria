@@ -1,0 +1,239 @@
+{
+ "probe": "plugin-notice",
+ "startedAt": "2026-12-25T17:55:03.618Z",
+ "steps": {
+  "s00": {
+   "ok": true,
+   "enabled": [
+    "probe-notice"
+   ],
+   "posts": "function",
+   "title": "A - scoria-probe-vault.DQXiNR - Obsidian 1.15.1",
+   "globalNotice": "function",
+   "ms": 630
+  },
+  "s01": {
+   "ok": true,
+   "plain": {
+    "count": 1,
+    "classes": "notice",
+    "containerClasses": "notice-container",
+    "html": "<div class=\"notice\"><div class=\"notice-message\">Saved 3 notes</div></div>",
+    "textLength": 13,
+    "textStart": "Saved 3 notes",
+    "codePoints": [
+     "53",
+     "61",
+     "76",
+     "65",
+     "64",
+     "20",
+     "33",
+     "20",
+     "6e",
+     "6f",
+     "74",
+     "65"
+    ],
+    "innerTextStart": "Saved 3 notes",
+    "whiteSpace": "pre-wrap",
+    "width": 109,
+    "height": 33,
+    "childElements": 1
+   },
+   "appWords": {
+    "count": 1,
+    "classes": "notice",
+    "containerClasses": "notice-container",
+    "html": "<div class=\"notice\"><div class=\"notice-message\">Unrecognized URI action: probe-nobody</div></div>",
+    "textLength": 37,
+    "textStart": "Unrecognized URI action: probe-nobody",
+    "codePoints": [
+     "55",
+     "6e",
+     "72",
+     "65",
+     "63",
+     "6f",
+     "67",
+     "6e",
+     "69",
+     "7a",
+     "65",
+     "64"
+    ],
+    "innerTextStart": "Unrecognized URI action: probe-nobody",
+    "whiteSpace": "pre-wrap",
+    "width": 269,
+    "height": 33,
+    "childElements": 1
+   },
+   "twoLines": {
+    "count": 1,
+    "classes": "notice",
+    "containerClasses": "notice-container",
+    "html": "<div class=\"notice\"><div class=\"notice-message\">first line\nUnrecognized URI action: second line</div></div>",
+    "textLength": 47,
+    "textStart": "first line\nUnrecognized URI action: second line",
+    "codePoints": [
+     "66",
+     "69",
+     "72",
+     "73",
+     "74",
+     "20",
+     "6c",
+     "69",
+     "6e",
+     "65",
+     "a",
+     "55"
+    ],
+    "innerTextStart": "first line\nUnrecognized URI action: second line",
+    "whiteSpace": "pre-wrap",
+    "width": 251,
+    "height": 50,
+    "childElements": 1
+   },
+   "override": {
+    "count": 1,
+    "classes": "notice",
+    "containerClasses": "notice-container",
+    "html": "<div class=\"notice\"><div class=\"notice-message\">abc‮def</div></div>",
+    "textLength": 7,
+    "textStart": "abc‮def",
+    "codePoints": [
+     "61",
+     "62",
+     "63",
+     "202e",
+     "64",
+     "65",
+     "66"
+    ],
+    "innerTextStart": "abc‮def",
+    "whiteSpace": "pre-wrap",
+    "width": 65,
+    "height": 33,
+    "childElements": 1
+   },
+   "bell": {
+    "count": 1,
+    "classes": "notice",
+    "containerClasses": "notice-container",
+    "html": "<div class=\"notice\"><div class=\"notice-message\">a\u0007b</div></div>",
+    "textLength": 3,
+    "textStart": "a\u0007b",
+    "codePoints": [
+     "61",
+     "7",
+     "62"
+    ],
+    "innerTextStart": "a\u0007b",
+    "whiteSpace": "pre-wrap",
+    "width": 52,
+    "height": 33,
+    "childElements": 1
+   },
+   "long": {
+    "count": 1,
+    "classes": "notice",
+    "containerClasses": "notice-container",
+    "html": "<div class=\"notice\"><div class=\"notice-message\">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…",
+    "textLength": 5000,
+    "textStart": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "codePoints": [
+     "78",
+     "78",
+     "78",
+     "78",
+     "78",
+     "78",
+     "78",
+     "78",
+     "78",
+     "78",
+     "78",
+     "78"
+    ],
+    "innerTextStart": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "whiteSpace": "pre-wrap",
+    "width": 300,
+    "height": 2127,
+    "childElements": 1
+   },
+   "ms": 2422
+  },
+  "s02": {
+   "ok": true,
+   "plain": {
+    "count": 1,
+    "classes": "notice",
+    "containerClasses": "notice-container",
+    "html": "<div class=\"notice\"><div class=\"notice-message\">Saved 3 notes</div></div>",
+    "textLength": 13,
+    "textStart": "Saved 3 notes",
+    "codePoints": [
+     "53",
+     "61",
+     "76",
+     "65",
+     "64",
+     "20",
+     "33",
+     "20",
+     "6e",
+     "6f",
+     "74",
+     "65"
+    ],
+    "innerTextStart": "Saved 3 notes",
+    "whiteSpace": "pre-wrap",
+    "width": 109,
+    "height": 33,
+    "childElements": 1
+   },
+   "appWords": {
+    "count": 1,
+    "classes": "notice",
+    "containerClasses": "notice-container",
+    "html": "<div class=\"notice\"><div class=\"notice-message\">Unrecognized URI action: probe-nobody</div></div>",
+    "textLength": 37,
+    "textStart": "Unrecognized URI action: probe-nobody",
+    "codePoints": [
+     "55",
+     "6e",
+     "72",
+     "65",
+     "63",
+     "6f",
+     "67",
+     "6e",
+     "69",
+     "7a",
+     "65",
+     "64"
+    ],
+    "innerTextStart": "Unrecognized URI action: probe-nobody",
+    "whiteSpace": "pre-wrap",
+    "width": 269,
+    "height": 33,
+    "childElements": 1
+   },
+   "titleAtEnd": "A - scoria-probe-vault.DQXiNR - Obsidian 1.15.1",
+   "ms": 808
+  }
+ },
+ "trust": "Trust author and enable plugins",
+ "windowAtStart": {
+  "title": "New tab - scoria-probe-vault.DQXiNR - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "windowAtEnd": {
+  "title": "A - scoria-probe-vault.DQXiNR - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T17:55:11.249Z"
+}

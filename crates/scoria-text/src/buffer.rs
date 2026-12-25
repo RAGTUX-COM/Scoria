@@ -1364,6 +1364,16 @@ impl TextBuffer {
         self.history.undo.push(first);
     }
 
+    /// Makes the cursors as they are now the ones a redo of the last undo
+    /// step comes back to: a command that placed the cursor itself after
+    /// its edits (Vim's, through `edit_many`) says so with this.
+    pub fn redo_to_cursor(&mut self) {
+        let after = self.cursors();
+        if let Some(step) = self.history.undo.last_mut() {
+            step.after = after;
+        }
+    }
+
     /// Whether anything is on the undo stack, for a test that wants to
     /// wind a buffer all the way back.
     pub fn can_undo(&self) -> bool {
@@ -1439,7 +1449,14 @@ impl TextBuffer {
     /// `false` when the cursor is not in a table or the command cannot
     /// apply, so nothing is written and no undo step is made.
     pub fn table_command(&mut self, cmd: table::TableCommand) -> bool {
-        let Some(at) = table::table_at(&self.text, self.head) else {
+        self.table_command_at(self.head, cmd)
+    }
+
+    /// [`TextBuffer::table_command`] on the cell at `offset`, wherever the
+    /// cursor is: a row of the table's menu, which is opened on a cell the
+    /// cursor need not be in. An undo puts the cursor back where it was.
+    pub fn table_command_at(&mut self, offset: usize, cmd: table::TableCommand) -> bool {
+        let Some(at) = table::table_at(&self.text, offset) else {
             return false;
         };
         let Some(edit) = table::apply(&at, cmd) else {
@@ -2135,6 +2152,33 @@ pub fn char_class(c: char) -> u8 {
 mod tests {
     use super::*;
 
+    /// A row of a table's menu runs on the cell the menu was opened on,
+    /// wherever the cursor is, and its one undo puts the note and the
+    /// cursor back (Obsidian 1.15.1, `table-menu.mjs` `t03`).
+    #[test]
+    fn a_table_command_at_a_cell_is_one_step_that_restores_the_cursor() {
+        let before = "Start.\n\n| A | B |\n| --- | --- |\n| 2 | x |\n| 1 | y |\n\nEnd.\n";
+        let mut buf = TextBuffer::new();
+        buf.load(before);
+        buf.set_cursor(3, None);
+        let depth = buf.undo_depth();
+        let cell = before.find("| 2").unwrap() + 2;
+        assert!(buf.table_command_at(cell, table::TableCommand::SortAscending));
+        assert_eq!(
+            buf.text(),
+            "Start.\n\n| A   | B   |\n| --- | --- |\n| 1   | y   |\n| 2   | x   |\n\nEnd.\n"
+        );
+        // The cursor is in the cell the menu was on, which holds `1` now.
+        assert_eq!(&buf.text()[buf.head..buf.head + 1], "1");
+        assert_eq!(buf.undo_depth(), depth + 1);
+        assert!(buf.undo());
+        assert_eq!(buf.text(), before);
+        assert_eq!(buf.head, 3);
+        // Outside any table nothing is written.
+        assert!(!buf.table_command_at(0, table::TableCommand::RowAfter));
+        assert_eq!(buf.undo_depth(), depth);
+    }
+
     /// Observed on Obsidian 1.15.1 (`bases-cell-undo.mjs` `u08`): a Bases
     /// cell write to a note open in an editor is one step of that editor's
     /// history, and its Ctrl+Z takes the write back in the buffer.
@@ -2159,6 +2203,38 @@ mod tests {
         // The same bytes again change nothing and add no step.
         assert!(buf.absorb_file(after));
         assert_eq!(buf.undo_depth(), 1);
+    }
+
+    /// One note in two views, a property's field open in each, the rows a
+    /// line apart: written one after the other. The second view's edit of
+    /// the text as it was has no merge with what the first saved, and went
+    /// to a copy; a view that took the save in first writes its row beside
+    /// the other's, as an edit of the file as it is.
+    #[test]
+    fn a_view_that_took_anothers_save_in_writes_the_next_line_beside_it() {
+        let note = "---\nstatus: draft\nrating: 3\n---\nBody\n";
+        let after = |text: &str, word: &str| text.find(word).unwrap() + word.len();
+        let mut left = TextBuffer::from_file(note);
+        let at = after(note, "draft");
+        left.edit(at..at, "L", EditKind::Typing);
+        let saved = left.file_contents();
+
+        let mut stale = TextBuffer::from_file(note);
+        let at = after(note, "rating: 3");
+        stale.edit(at..at, "7", EditKind::Typing);
+        assert!(!stale.disk_unchanged(&saved));
+        assert!(!stale.can_merge(&saved));
+
+        let mut right = TextBuffer::from_file(note);
+        assert!(right.absorb_file(&saved));
+        assert!(!right.is_dirty());
+        let at = after(right.text(), "rating: 3");
+        right.edit(at..at, "7", EditKind::Typing);
+        assert!(right.disk_unchanged(&saved));
+        assert_eq!(
+            right.file_contents(),
+            "---\nstatus: draftL\nrating: 37\n---\nBody\n"
+        );
     }
 
     #[test]

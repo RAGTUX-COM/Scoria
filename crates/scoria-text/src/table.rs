@@ -32,6 +32,11 @@ pub enum TableCommand {
     AlignLeft,
     AlignCenter,
     AlignRight,
+    /// "Sort by column (A to Z)" and "(Z to A)": rows of the table's own
+    /// menu with no command id behind them (Obsidian 1.15.1 lists none,
+    /// `table-menu.mjs` `t06`), so [`TableCommand::from_id`] names neither.
+    SortAscending,
+    SortDescending,
 }
 
 impl TableCommand {
@@ -58,15 +63,19 @@ impl TableCommand {
     }
 }
 
-/// A table as the commands work on it: the header is row 0. The first body
-/// row does not move up into it: Obsidian 1.15.0 hides "Move row up" there
-/// (the palette on the gate vault, 2026-11-08), where the 1.14.4 plugin
-/// probe had recorded a swap with the header.
+/// A table as the commands work on it: the header is row 0, and a row like
+/// any other to them. The first body row moves up into it and it moves
+/// down: Obsidian 1.15.1 offers both and swaps the two, the delimiter row
+/// staying put (`table-menu.mjs` `t06`, `t09`, 2026-12-25).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Table {
     pub alignments: Vec<Alignment>,
     /// The header first, then the body rows, every row the same width.
     pub rows: Vec<Vec<String>>,
+    /// Widths the columns are at least, beside what their cells need:
+    /// empty but for the table Delete row writes, whose columns stay as
+    /// wide as the deleted row made them.
+    pub floor: Vec<usize>,
 }
 
 /// The table the cursor is in, and where in it the cursor is.
@@ -85,7 +94,7 @@ pub struct TableAt {
 
 /// What a command writes: the text replacing [`TableAt::span`], and where
 /// in it the cursor lands — the start of the cell it was in.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TableEdit {
     pub text: String,
     pub cursor: usize,
@@ -109,6 +118,7 @@ impl Table {
                     .iter()
                     .filter_map(|r| r.get(c))
                     .map(|cell| width(cell))
+                    .chain(self.floor.get(c).copied())
                     .chain(std::iter::once(MIN_WIDTH))
                     .max()
                     .unwrap_or(MIN_WIDTH)
@@ -224,12 +234,24 @@ fn push_delimiter(out: &mut String, widths: &[usize], alignments: &[Alignment]) 
     out.push('\n');
 }
 
-/// Every table in `text`, by the bytes it covers, from one parse.
+/// Whether the table starting at byte `start` of `text` is one Live Preview
+/// edits in place: its first line has no indent. A table indented by one
+/// to three spaces is a table to the parser and to the reading view, and
+/// in Obsidian 1.15.1's Live Preview it stays lines of text, with no table
+/// command offered while the caret is in them and nothing written by one
+/// run all the same (`table-callout-leftovers.mjs` `l05`, `l06`).
+pub fn edited_in_place(text: &str, start: usize) -> bool {
+    start == 0 || text.as_bytes().get(start - 1) == Some(&b'\n')
+}
+
+/// Every table in `text` the commands act on, by the bytes it covers, from
+/// one parse.
 pub fn tables(text: &str) -> Vec<Range<usize>> {
     parse(text)
         .blocks
         .iter()
         .filter(|b| matches!(b.kind, BlockKind::Table { .. }))
+        .filter(|b| edited_in_place(text, b.span.start))
         .map(|b| b.span.start..b.span.end)
         .collect()
 }
@@ -238,12 +260,16 @@ pub fn tables(text: &str) -> Vec<Range<usize>> {
 ///
 /// The cursor counts as inside the table anywhere in its lines, the
 /// delimiter row included; a cursor on the delimiter is treated as being in
-/// the header, which is the row its alignment belongs to.
+/// the header, which is the row its alignment belongs to. An indented
+/// table is none ([`edited_in_place`]).
 pub fn table_at(text: &str, offset: usize) -> Option<TableAt> {
     let doc = parse(text);
     let block = doc.blocks.iter().find(|b| {
         matches!(b.kind, BlockKind::Table { .. }) && (b.span.start..=b.span.end).contains(&offset)
     })?;
+    if !edited_in_place(text, block.span.start) {
+        return None;
+    }
     let BlockKind::Table {
         alignments,
         header,
@@ -258,6 +284,7 @@ pub fn table_at(text: &str, offset: usize) -> Option<TableAt> {
     let mut table = Table {
         alignments: alignments.clone(),
         rows: Vec::with_capacity(rows.len() + 1),
+        floor: Vec::new(),
     };
     table.alignments.resize(columns, Alignment::None);
     let mut spans: Vec<Vec<Range<usize>>> = Vec::with_capacity(rows.len() + 1);
@@ -298,8 +325,9 @@ pub fn table_at(text: &str, offset: usize) -> Option<TableAt> {
 }
 
 /// The text `cmd` writes for the table at the cursor, or `None` when it
-/// cannot apply — deleting the only column, or moving the first column
-/// left.
+/// cannot apply: moving the header up, the last row down, the first column
+/// left or the last one right. Deleting the only row or the only column
+/// takes the table away, so the text is then empty.
 pub fn apply(at: &TableAt, cmd: TableCommand) -> Option<TableEdit> {
     applies_inner(at, cmd)
 }
@@ -324,9 +352,9 @@ fn applies_inner(at: &TableAt, cmd: TableCommand) -> Option<TableEdit> {
             row += 1;
         }
         TableCommand::RowUp => {
-            // Row 1 is the first body row; the header is not a row it can
-            // change places with.
-            if row <= 1 {
+            // Row 1 is the first body row, and changes places with the
+            // header.
+            if row == 0 {
                 return None;
             }
             t.rows.swap(row, row - 1);
@@ -346,18 +374,28 @@ fn applies_inner(at: &TableAt, cmd: TableCommand) -> Option<TableEdit> {
         }
         TableCommand::RowDelete => {
             // The header is a row like any other: deleting it promotes the
-            // one below, and the last row standing cannot go.
+            // one below, and the table goes with its last row.
             if rows <= 1 {
-                return None;
+                return Some(TableEdit::default());
             }
+            // The columns stay as wide as the deleted row made them, and
+            // the cursor goes to the row above, the header's staying in
+            // the row that takes its place (Obsidian 1.15.1,
+            // `table-menu.mjs` `t03`, `t06`, `table-callout-leftovers.mjs`
+            // `l03`). The next key typed in a cell narrows them, and so
+            // does a step into another cell.
+            t.floor = t.widths();
             t.rows.remove(row);
-            row = row.min(t.rows.len() - 1);
+            row = row.saturating_sub(1);
         }
+        // The new column is aligned as the one the cursor is in.
         TableCommand::ColBefore => {
-            insert_column(&mut t, col, Alignment::None, None);
+            let align = t.alignments[col];
+            insert_column(&mut t, col, align, None);
         }
         TableCommand::ColAfter => {
-            insert_column(&mut t, col + 1, Alignment::None, None);
+            let align = t.alignments[col];
+            insert_column(&mut t, col + 1, align, None);
             col += 1;
         }
         TableCommand::ColLeft => {
@@ -381,8 +419,9 @@ fn applies_inner(at: &TableAt, cmd: TableCommand) -> Option<TableEdit> {
             col += 1;
         }
         TableCommand::ColDelete => {
+            // The table goes with its last column.
             if cols <= 1 {
-                return None;
+                return Some(TableEdit::default());
             }
             for r in &mut t.rows {
                 r.remove(col);
@@ -393,9 +432,25 @@ fn applies_inner(at: &TableAt, cmd: TableCommand) -> Option<TableEdit> {
         TableCommand::AlignLeft => t.alignments[col] = Alignment::Left,
         TableCommand::AlignCenter => t.alignments[col] = Alignment::Center,
         TableCommand::AlignRight => t.alignments[col] = Alignment::Right,
+        // The body rows by the cursor's column, the header left where it
+        // is; the cursor stays in the cell it was in, whatever row that is
+        // now.
+        TableCommand::SortAscending | TableCommand::SortDescending => {
+            sort_rows(&mut t, col, cmd == TableCommand::SortDescending);
+        }
     }
     let text = t.render();
-    let cursor = t.cursor_at(&text, row, col.min(t.columns() - 1));
+    let col = col.min(t.columns() - 1);
+    // On the cell's text, past the padding a right-aligned or a centred
+    // column puts before it: the padding is not the cell's, and a cursor in
+    // it is the cell before's.
+    let cell = t.rows[row].get(col).map(String::as_str).unwrap_or("");
+    let room = t.widths()[col].saturating_sub(width(cell));
+    let lead = match cell.is_empty() {
+        true => 0,
+        false => left_pad(room, t.alignments[col]),
+    };
+    let cursor = t.cursor_at(&text, row, col) + lead;
     Some(TableEdit { text, cursor })
 }
 
@@ -464,14 +519,16 @@ pub fn append_line(at: &TableAt, columns: bool) -> Option<TableEdit> {
     };
     at.row = row;
     at.col = col;
-    apply(
-        &at,
-        if columns {
-            TableCommand::ColAfter
-        } else {
-            TableCommand::RowAfter
-        },
-    )
+    if !columns {
+        return apply(&at, TableCommand::RowAfter);
+    }
+    // The bar's column has no alignment, where the command's takes the
+    // cursor column's: the bar was probed on tables with none.
+    let mut t = at.table.clone();
+    insert_column(&mut t, col + 1, Alignment::None, None);
+    let text = t.render();
+    let cursor = t.cursor_at(&text, row, col + 1);
+    Some(TableEdit { text, cursor })
 }
 
 fn insert_column(t: &mut Table, at: usize, align: Alignment, cells: Option<Vec<String>>) {
@@ -483,6 +540,191 @@ fn insert_column(t: &mut Table, at: usize, align: Alignment, cells: Option<Vec<S
         r.insert(at.min(r.len()), cell);
     }
     t.alignments.insert(at.min(t.alignments.len()), align);
+}
+
+/// Sorts the body rows by column `col`, the header staying first: what
+/// "Sort by column (A to Z)" and "(Z to A)" do in Obsidian 1.15.1
+/// (`table-menu.mjs` `t04`, `t07`, 2026-12-25). Rows are compared by the
+/// cell as it is drawn, not as it is written ([`drawn_text`]), the way
+/// [`collate`] orders two texts; rows that compare equal keep the order
+/// they were in, in both directions, so Z to A is not A to Z reversed.
+fn sort_rows(t: &mut Table, col: usize, descending: bool) {
+    let Some(body) = t.rows.get_mut(1..) else {
+        return;
+    };
+    let mut keyed: Vec<(Vec<Key>, Vec<String>)> = body
+        .iter_mut()
+        .map(|row| {
+            let cell = row.get(col).map(String::as_str).unwrap_or("");
+            (keys(&drawn_text(cell)), std::mem::take(row))
+        })
+        .collect();
+    keyed.sort_by(|a, b| match descending {
+        false => a.0.cmp(&b.0),
+        true => b.0.cmp(&a.0),
+    });
+    for (slot, (_, row)) in body.iter_mut().zip(keyed) {
+        *slot = row;
+    }
+}
+
+/// A cell's text as the table draws it, which is what the sort reads:
+/// `**b**` is `b`, `[d](x)` is `d`, `[[m#n]]` is `m > n`, `<b>e</b>` is
+/// `e`, a comment is nothing. Not as Obsidian draws them: an embed and an
+/// image are their link's text and their alt text here, where Obsidian
+/// sorts by what the embed shows; math is its source; and a footnote
+/// reference is its label, where Obsidian has its number.
+pub fn drawn_text(cell: &str) -> String {
+    use scoria_markdown::{Inline, InlineKind};
+    fn push(inlines: &[Inline<'_>], out: &mut String) {
+        for inline in inlines {
+            match &inline.kind {
+                InlineKind::Text(t) | InlineKind::Code(t) => out.push_str(t),
+                InlineKind::SoftBreak | InlineKind::HardBreak => out.push('\n'),
+                // A tag draws nothing itself, but `<br>` is a line's end.
+                InlineKind::Html(h) => {
+                    if h.to_ascii_lowercase().starts_with("<br") {
+                        out.push('\n');
+                    }
+                }
+                InlineKind::Emphasis(c)
+                | InlineKind::Strong(c)
+                | InlineKind::Strikethrough(c)
+                | InlineKind::Highlight { children: c, .. }
+                | InlineKind::Link { children: c, .. }
+                | InlineKind::Image { children: c, .. }
+                | InlineKind::InlineFootnote(c) => push(c, out),
+                InlineKind::Wikilink { body, .. } => {
+                    let link = scoria_markdown::parse_linktext(body);
+                    match link.alias {
+                        Some(alias) => out.push_str(alias),
+                        None => out.push_str(&body.trim_start_matches('#').replace('#', " > ")),
+                    }
+                }
+                InlineKind::Tag(t) => {
+                    out.push('#');
+                    out.push_str(t);
+                }
+                InlineKind::Math { content, .. } => out.push_str(content),
+                InlineKind::Comment(_) => {}
+                InlineKind::FootnoteReference(label) => out.push_str(label),
+            }
+        }
+    }
+    // A cell is inline content whatever it starts with: behind a word, `#`
+    // or `-` at its start opens no heading and no list.
+    let source = format!("x {cell}");
+    let doc = parse(&source);
+    let mut out = String::new();
+    match doc.blocks.first().map(|b| &b.kind) {
+        Some(BlockKind::Paragraph { content }) if doc.blocks.len() == 1 => push(content, &mut out),
+        _ => return cell.to_string(),
+    }
+    let drawn = out.strip_prefix('x').unwrap_or(&out);
+    drawn.strip_prefix(' ').unwrap_or(drawn).to_string()
+}
+
+/// One step of a text's place in the sort's order.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+enum Key {
+    /// White space, punctuation and symbols, before any digit: the ASCII
+    /// ones by their place in [`MARKS`], the rest after them by code point.
+    Mark(u32),
+    /// A run of digits as a number: its length without leading zeros, then
+    /// its digits, so `9` is before `10` and `03` is `3`.
+    Number(usize, String),
+    /// A letter, without its case and without its accent.
+    Letter(char),
+}
+
+/// The ASCII characters that are neither digits nor letters, in the order
+/// the sort has them (the default collation's, read off the collator
+/// Obsidian 1.15.1 sorts with).
+const MARKS: &str = "\t\n _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$";
+
+/// Letters of Latin-1 and Latin Extended-A and -B that sort as the plain
+/// letter each group starts with.
+const ACCENTED: &[&str] = &[
+    "aàáâãäåāăąǎǟǡǻȁȃȧ",
+    "cçćĉċč",
+    "dðďđ",
+    "eèéêëēĕėęěȅȇȩ",
+    "gĝğġģǧǵ",
+    "hĥħȟ",
+    "iìíîïĩīĭįǐȉȋ",
+    "jĵǰ",
+    "kķǩ",
+    "lĺļľŀł",
+    "nñńņňǹ",
+    "oòóôõöøōŏőơǒǫǭǿȍȏȫȭȯȱ",
+    "rŕŗřȑȓ",
+    "sśŝşšſș",
+    "tţťț",
+    "uùúûüũūŭůűųưǔǖǘǚǜȕȗ",
+    "wŵ",
+    "yýÿŷȳ",
+    "zźżž",
+];
+
+/// `text` as the sort compares it ([`collate`]).
+fn keys(text: &str) -> Vec<Key> {
+    let mut out = Vec::new();
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c.is_ascii_digit() {
+            let mut digits = String::from(c);
+            while let Some(d) = chars.peek().copied().filter(char::is_ascii_digit) {
+                digits.push(d);
+                chars.next();
+            }
+            let digits = digits.trim_start_matches('0');
+            out.push(Key::Number(digits.len(), digits.to_string()));
+            continue;
+        }
+        // The curly quotes are the straight ones, and two letters are two.
+        let c = match c {
+            '\u{2018}' | '\u{2019}' => '\'',
+            '\u{201c}' | '\u{201d}' => '"',
+            'ß' => {
+                out.extend([Key::Letter('s'), Key::Letter('s')]);
+                continue;
+            }
+            'æ' | 'Æ' => {
+                out.extend([Key::Letter('a'), Key::Letter('e')]);
+                continue;
+            }
+            'œ' | 'Œ' => {
+                out.extend([Key::Letter('o'), Key::Letter('e')]);
+                continue;
+            }
+            c => c,
+        };
+        if c.is_alphabetic() {
+            let lower = c.to_lowercase().next().unwrap_or(c);
+            let plain = ACCENTED
+                .iter()
+                .find(|group| group.contains(lower))
+                .and_then(|group| group.chars().next());
+            out.push(Key::Letter(plain.unwrap_or(lower)));
+        } else {
+            let rank = MARKS.chars().position(|m| m == c);
+            out.push(Key::Mark(
+                rank.map_or(MARKS.len() as u32 + c as u32, |r| r as u32),
+            ));
+        }
+    }
+    out
+}
+
+/// How the table's sort orders two texts: as JavaScript's
+/// `a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" })`
+/// orders them in English, over the characters notes are written in.
+/// White space, punctuation and symbols come first, then numbers by their
+/// value, then letters; a letter's case and its accent make no difference
+/// (`a`, `A` and `ä` are equal), and nothing is skipped, so the empty text
+/// is first of all.
+pub fn collate(a: &str, b: &str) -> std::cmp::Ordering {
+    keys(a).cmp(&keys(b))
 }
 
 fn swap_columns(t: &mut Table, a: usize, b: usize) {
@@ -547,6 +789,31 @@ pub enum CellWrite {
 }
 
 impl TypedCell {
+    /// Opens the cell at `offset` on the table's bytes as they are, with
+    /// nothing written: where a command has left the cursor, and where an
+    /// undo has. A table Delete row left wider than its cells stays so
+    /// until a key is typed, which renders it again as one step with the
+    /// typing, or the cell is left for another (Obsidian 1.15.1,
+    /// `table-callout-leftovers.mjs` `l03`: the widths were kept under the
+    /// caret and through Escape, and went with the first letter, with Tab,
+    /// Enter and Arrow Down). `None` outside the tables [`table_at`] finds.
+    pub fn open_as_written(buf: &TextBuffer, offset: usize) -> Option<TypedCell> {
+        let at = table_at(buf.text(), offset)?;
+        let (row, col, start) = (at.row, at.col, at.span.start);
+        let cell = at.cells.get(row)?.get(col)?.clone();
+        let bytes = buf.text()[at.span].to_string();
+        Some(TypedCell {
+            start,
+            row,
+            col,
+            table: at.table,
+            bytes,
+            cell,
+            undo_base: buf.undo_depth(),
+            wrote: false,
+        })
+    }
+
     /// Opens the cell at `offset`, and says whether the table was ragged
     /// and has been re-padded for it, as a step of its own: Obsidian 1.15.0
     /// pads a table on the first click into a cell, with nothing typed
@@ -655,6 +922,7 @@ pub fn insert_table() -> TableEdit {
     let table = Table {
         alignments: vec![Alignment::None; 2],
         rows: vec![vec![String::new(); 2]; 2],
+        floor: Vec::new(),
     };
     let text = format!("\n{}\n", table.render());
     // The cursor goes in the first header cell, just past its pipe.
@@ -797,11 +1065,12 @@ mod tests {
             run(PADDED, "1", TableCommand::RowAfter),
             "| A   | B   |\n| --- | --- |\n| 1   | 2   |\n|     |     |\n| 3   | 4   |\n"
         );
-        // The first body row has nowhere to go: it does not swap with the
-        // header (Obsidian 1.15.0 hides the command there). The second
-        // swaps with the first.
-        let first = table_at(PADDED, PADDED.find('1').unwrap()).unwrap();
-        assert_eq!(apply(&first, TableCommand::RowUp), None);
+        // The first body row changes places with the header, the delimiter
+        // row staying where it is; the second swaps with the first.
+        assert_eq!(
+            run(PADDED, "1", TableCommand::RowUp),
+            "| 1   | 2   |\n| --- | --- |\n| A   | B   |\n| 3   | 4   |\n"
+        );
         assert_eq!(
             run(PADDED, "3", TableCommand::RowUp),
             "| A   | B   |\n| --- | --- |\n| 3   | 4   |\n| 1   | 2   |\n"
@@ -958,17 +1227,318 @@ mod tests {
         assert_eq!(apply(&at, TableCommand::ColLeft), None);
         assert!(!applies(&at, TableCommand::RowUp));
         assert!(applies(&at, TableCommand::RowDown));
-        // The first body row cannot move up either, and the last cannot
-        // move down.
+        // The first body row moves up, into the header's place, and the
+        // last cannot move down.
         let at = table_at(PADDED, PADDED.find('1').unwrap()).unwrap();
-        assert!(!applies(&at, TableCommand::RowUp));
+        assert!(applies(&at, TableCommand::RowUp));
         assert!(applies(&at, TableCommand::RowDown));
         let at = table_at(PADDED, PADDED.find('3').unwrap()).unwrap();
         assert!(applies(&at, TableCommand::RowUp));
         assert!(!applies(&at, TableCommand::RowDown));
-        let one = "| A |\n| --- |\n| 1 |\n";
-        let at = table_at(one, one.find('1').unwrap()).unwrap();
-        assert_eq!(apply(&at, TableCommand::ColDelete), None);
+    }
+
+    /// Obsidian 1.15.1, `table-menu.mjs` `t06` and `t09`: the rows and the
+    /// commands of a table's edges, on the probe's own notes.
+    #[test]
+    fn the_edges_of_a_table_as_obsidian_1_15_1_has_them() {
+        const MENU: &str = "Start.\n\n| Name | Qty | Note |\n| :--- | ---: | :---: |\n| pear | 10 | x |\n| Apple | 9 | y |\n| fig | 2 | z |\n\nEnd.\n";
+        // Move row up in the first body row, and Move row down in the
+        // header: the two change places.
+        let swapped = "Start.\n\n| pear  |  10 |  x   |\n| :---- | --: | :--: |\n| Name  | Qty | Note |\n| Apple |   9 |  y   |\n| fig   |   2 |  z   |\n\nEnd.\n";
+        assert_eq!(run(MENU, "10", TableCommand::RowUp), swapped);
+        assert_eq!(run(MENU, "Qty", TableCommand::RowDown), swapped);
+        // A new column is aligned as the cursor's.
+        assert_eq!(
+            run(MENU, "9", TableCommand::ColBefore),
+            "Start.\n\n| Name  |     | Qty | Note |\n| :---- | --: | --: | :--: |\n| pear  |     |  10 |  x   |\n| Apple |     |   9 |  y   |\n| fig   |     |   2 |  z   |\n\nEnd.\n"
+        );
+        assert_eq!(
+            run(MENU, "9", TableCommand::ColAfter),
+            "Start.\n\n| Name  | Qty |     | Note |\n| :---- | --: | --: | :--: |\n| pear  |  10 |     |  x   |\n| Apple |   9 |     |  y   |\n| fig   |   2 |     |  z   |\n\nEnd.\n"
+        );
+        // The last column and the last row take the table with them.
+        let one = "Start.\n\n| Only |\n| --- |\n| a |\n| b |\n\nEnd.\n";
+        assert_eq!(
+            run(one, "| a", TableCommand::ColDelete),
+            "Start.\n\n\n\nEnd.\n"
+        );
+        let head = "Start.\n\n| H1 | H2 |\n| --- | --- |\n\nEnd.\n";
+        assert_eq!(
+            run(head, "H1", TableCommand::RowDelete),
+            "Start.\n\n\n\nEnd.\n"
+        );
+        // What is hidden where: Move row up in the header alone, Move row
+        // down in the last row, the column moves at the two ends.
+        let hidden = |src: &str, cursor: &str| -> Vec<TableCommand> {
+            let at = table_at(src, src.find(cursor).unwrap()).unwrap();
+            [
+                TableCommand::RowUp,
+                TableCommand::RowDown,
+                TableCommand::ColLeft,
+                TableCommand::ColRight,
+                TableCommand::RowDelete,
+                TableCommand::ColDelete,
+                TableCommand::SortAscending,
+            ]
+            .into_iter()
+            .filter(|cmd| !applies(&at, *cmd))
+            .collect()
+        };
+        use TableCommand::*;
+        assert_eq!(hidden(MENU, "Qty"), [RowUp]);
+        assert_eq!(hidden(MENU, "10"), []);
+        assert_eq!(hidden(MENU, "2 "), [RowDown]);
+        assert_eq!(hidden(MENU, "Apple"), [ColLeft]);
+        assert_eq!(hidden(MENU, "y |\n| fig"), [ColRight]);
+        assert_eq!(hidden(one, "| a"), [ColLeft, ColRight]);
+        assert_eq!(hidden(head, "H1"), [RowUp, RowDown, ColLeft]);
+    }
+
+    /// The probe's own tables (`table-menu.mjs` `t04`): `cells` down the
+    /// first column beside their place, sorted by a click in that column.
+    fn sorted(cells: &[&str], descending: bool) -> Vec<String> {
+        let mut src = String::from("| k | n |\n| --- | --- |\n");
+        for (i, cell) in cells.iter().enumerate() {
+            src.push_str(&format!("| {cell} | {} |\n", i + 1));
+        }
+        let cmd = match descending {
+            false => TableCommand::SortAscending,
+            true => TableCommand::SortDescending,
+        };
+        let at = table_at(&src, src.find("| 1 |").unwrap() - 1).expect("a table");
+        assert_eq!(at.col, 0);
+        let edit = apply(&at, cmd).expect("a sort applies");
+        let after = table_at(&edit.text, 0).expect("still a table");
+        after.table.rows[1..]
+            .iter()
+            .map(|r| format!("{}:{}", r[0], r[1]))
+            .collect()
+    }
+
+    #[test]
+    fn a_sort_orders_the_rows_as_obsidian_1_15_1_does() {
+        // Numbers by their value.
+        assert_eq!(
+            sorted(&["10", "9", "2", "1", "100"], false),
+            ["1:4", "2:3", "9:2", "10:1", "100:5"]
+        );
+        assert_eq!(
+            sorted(&["10", "9", "2", "1", "100"], true),
+            ["100:5", "10:1", "9:2", "2:3", "1:4"]
+        );
+        // Case makes no difference, and equal rows keep their order in
+        // both directions.
+        assert_eq!(
+            sorted(&["b", "A", "a", "B", "C", "c"], false),
+            ["A:2", "a:3", "b:1", "B:4", "C:5", "c:6"]
+        );
+        assert_eq!(
+            sorted(&["b", "A", "a", "B", "C", "c"], true),
+            ["C:5", "c:6", "b:1", "B:4", "A:2", "a:3"]
+        );
+        assert_eq!(
+            sorted(&["x", "y", "x", "y", "x"], false),
+            ["x:1", "x:3", "x:5", "y:2", "y:4"]
+        );
+        assert_eq!(
+            sorted(&["x", "y", "x", "y", "x"], true),
+            ["y:2", "y:4", "x:1", "x:3", "x:5"]
+        );
+        // Empty cells first, and last from Z to A.
+        assert_eq!(
+            sorted(&["b", "", "a", "", "c"], false),
+            [":2", ":4", "a:3", "b:1", "c:5"]
+        );
+        assert_eq!(
+            sorted(&["b", "", "a", "", "c"], true),
+            ["c:5", "b:1", "a:3", ":2", ":4"]
+        );
+        // An accent makes no difference either.
+        assert_eq!(
+            sorted(&["ä", "z", "a", "é", "Z", "ö", "e", "o"], false),
+            ["ä:1", "a:3", "é:4", "e:7", "ö:6", "o:8", "z:2", "Z:5"]
+        );
+        assert_eq!(
+            sorted(&["ä", "z", "a", "é", "Z", "ö", "e", "o"], true),
+            ["z:2", "Z:5", "ö:6", "o:8", "é:4", "e:7", "ä:1", "a:3"]
+        );
+        // Digits inside words, and a space before a digit.
+        assert_eq!(
+            sorted(&["item10", "item2", "Item1", "item1", "item 3"], false),
+            ["item 3:5", "Item1:3", "item1:4", "item2:2", "item10:1"]
+        );
+        assert_eq!(
+            sorted(&["item10", "item2", "Item1", "item1", "item 3"], true),
+            ["item10:1", "item2:2", "Item1:3", "item1:4", "item 3:5"]
+        );
+        // Signs, decimals, leading zeros and units: no number is read
+        // beyond a run of digits.
+        let mixed = [
+            "2", "apple", "10", "Banana", "-1", "1.5", "03", "1e3", "2 kg",
+        ];
+        assert_eq!(
+            sorted(&mixed, false),
+            ["-1:5", "1.5:6", "1e3:8", "2:1", "2 kg:9", "03:7", "10:3", "apple:2", "Banana:4"]
+        );
+        assert_eq!(
+            sorted(&mixed, true),
+            ["Banana:4", "apple:2", "10:3", "03:7", "2 kg:9", "2:1", "1e3:8", "1.5:6", "-1:5"]
+        );
+        let dates = ["2024-01-10", "2023-12-01", "2024-1-9", "10/02/2024"];
+        assert_eq!(
+            sorted(&dates, false),
+            ["10/02/2024:4", "2023-12-01:2", "2024-1-9:3", "2024-01-10:1"]
+        );
+        assert_eq!(
+            sorted(&dates, true),
+            ["2024-01-10:1", "2024-1-9:3", "2023-12-01:2", "10/02/2024:4"]
+        );
+        // An escaped pipe stays in its cell.
+        assert_eq!(
+            sorted(&["b \\| z", "a \\| y", "c"], false),
+            ["a \\| y:2", "b \\| z:1", "c:3"]
+        );
+        // Spaces around a cell's text are padding.
+        assert_eq!(
+            sorted(&[" b", "a ", "  c", "B"], false),
+            ["a:2", "b:1", "B:4", "c:3"]
+        );
+    }
+
+    #[test]
+    fn a_sort_reads_the_cell_as_it_is_drawn() {
+        // `t04` `markup`: the letters, not the marks around them.
+        let marked = ["**b**", "[[c]]", "`a`", "[d](x)", "*e*", "~~f~~", "==g=="];
+        assert_eq!(
+            sorted(&marked, false),
+            ["`a`:3", "**b**:1", "[[c]]:2", "[d](x):4", "*e*:5", "~~f~~:6", "==g==:7"]
+        );
+        assert_eq!(
+            sorted(&marked, true),
+            ["==g==:7", "~~f~~:6", "*e*:5", "[d](x):4", "[[c]]:2", "**b**:1", "`a`:3"]
+        );
+        // `t07`, the cells Scoria draws as Obsidian does, in Obsidian's order.
+        let drawn = [
+            "b",
+            "[a2](zzz)",
+            "<b>e</b>",
+            "#h",
+            "%%x%%j",
+            "\\*k",
+            "&amp;l",
+            "[[m#n]]",
+            "`o`",
+            "<br>p",
+            "_f_",
+            "***r***",
+            "https://example.invalid/v",
+        ];
+        assert_eq!(
+            sorted(&drawn, false),
+            [
+                "<br>p:10",
+                "\\*k:6",
+                "&amp;l:7",
+                "#h:4",
+                "[a2](zzz):2",
+                "b:1",
+                "<b>e</b>:3",
+                "_f_:11",
+                "https://example.invalid/v:13",
+                "%%x%%j:5",
+                "[[m#n]]:8",
+                "`o`:9",
+                "***r***:12",
+            ]
+        );
+        assert_eq!(drawn_text("[[m#n]]"), "m > n");
+        assert_eq!(drawn_text("[[z|shown]]"), "shown");
+        assert_eq!(drawn_text("# not a heading"), "# not a heading");
+        assert_eq!(drawn_text("- not a list"), "- not a list");
+        assert_eq!(drawn_text(""), "");
+    }
+
+    #[test]
+    fn a_sort_keeps_the_header_and_rewrites_the_table() {
+        // `t04` `second`: by the right-aligned column, from its second row.
+        let src = "| Name | Qty | Note |\n| :--- | ---: | :---: |\n| pear | 10 | x |\n| Apple | 9 | y |\n| fig | 2 | z |\n";
+        let at = table_at(src, src.find('9').unwrap()).unwrap();
+        let edit = apply(&at, TableCommand::SortAscending).unwrap();
+        assert_eq!(
+            edit.text,
+            "| Name  | Qty | Note |\n| :---- | --: | :--: |\n| fig   |   2 |  z   |\n| Apple |   9 |  y   |\n| pear  |  10 |  x   |"
+        );
+        // The cursor stays in the cell it was in: the second row's.
+        let after = table_at(&edit.text, edit.cursor).unwrap();
+        assert_eq!((after.row, after.col), (2, 1));
+        // From the header's cell the header stays first all the same.
+        let src = "| k | n |\n| --- | --- |\n| b | 1 |\n| c | 2 |\n| a | 3 |\n";
+        assert_eq!(
+            run(src, "k", TableCommand::SortDescending),
+            "| k   | n   |\n| --- | --- |\n| c   | 2   |\n| b   | 1   |\n| a   | 3   |\n"
+        );
+        // A table in order, and one of a header alone, are re-padded.
+        assert_eq!(
+            run(
+                "| k | n |\n|---|---|\n| a | 1 |\n| b | 2 |\n",
+                "a",
+                TableCommand::SortAscending
+            ),
+            "| k   | n   |\n| --- | --- |\n| a   | 1   |\n| b   | 2   |\n"
+        );
+        assert_eq!(
+            run(
+                "| H1 | H2 |\n| --- | --- |\n",
+                "H1",
+                TableCommand::SortAscending
+            ),
+            "| H1  | H2  |\n| --- | --- |\n"
+        );
+        // A ragged table written without its outer pipes.
+        assert_eq!(
+            run(
+                "h1|h2\n-|-\nb|1\nlonger a|2\n",
+                "b",
+                TableCommand::SortDescending
+            ),
+            "| h1       | h2  |\n| -------- | --- |\n| longer a | 2   |\n| b        | 1   |\n"
+        );
+    }
+
+    #[test]
+    fn the_sort_collates_as_the_default_collation_does() {
+        use std::cmp::Ordering::{Equal, Greater, Less};
+        // Read off `Intl.Collator(undefined, { numeric: true, sensitivity:
+        // "base" })` in the node Obsidian's probes run on.
+        for (a, b, want) in [
+            ("a", "A", Equal),
+            ("ä", "a", Equal),
+            ("03", "3", Equal),
+            ("00", "0", Equal),
+            ("a1", "a01", Equal),
+            ("ß", "ss", Equal),
+            ("æ", "ae", Equal),
+            ("\u{201c}", "\"", Equal),
+            ("1.5", "1e3", Less),
+            ("item 3", "item1", Less),
+            ("-1", "1", Less),
+            ("a b", "ab", Less),
+            ("a-b", "ab", Less),
+            ("", " ", Less),
+            ("é", "f", Less),
+            ("\n", " ", Less),
+            ("\t", "_", Less),
+            ("x2", "x02a", Less),
+            ("1", "a", Less),
+            ("1,000", "1000", Less),
+            ("$", "0", Less),
+            ("~", "$", Less),
+            ("a1b", "a01a", Greater),
+            ("0", "", Greater),
+            ("я", "z", Greater),
+        ] {
+            assert_eq!(collate(a, b), want, "{a:?} against {b:?}");
+        }
     }
 
     #[test]
@@ -1115,6 +1685,159 @@ mod tests {
         assert_eq!(buf.file_contents(), file);
         assert!(buf.redo() && buf.redo());
         assert!(buf.text().contains("| 1   | xy \\| |"));
+    }
+
+    /// Obsidian 1.15.1, `table-menu.mjs` `t03`, `t06` and
+    /// `table-callout-leftovers.mjs` `l03`, on the probes' own notes: Delete
+    /// row leaves every column as wide as the table's cells made it with
+    /// the row still there, whatever was written, and the cursor in the
+    /// row above.
+    #[test]
+    fn delete_row_keeps_the_widths_and_goes_to_the_row_above() {
+        // The note after, and the line and the column the cursor is at.
+        let run = |src: &str, cursor: &str| -> (String, usize, usize) {
+            let mut buf = TextBuffer::from_file(src);
+            assert!(buf.table_command_at(src.find(cursor).unwrap(), TableCommand::RowDelete));
+            let c = buf.cursor_at(buf.head);
+            (buf.text().to_string(), c.line, c.col)
+        };
+        const WIDE: &str = "Start.\n\n| Name | Qty |\n| --- | --- |\n| a very long cell | 1 |\n| b | 2 |\n| c | 3 |\n\nEnd.\n";
+        let wide = "Start.\n\n| Name             | Qty |\n| ---------------- | --- |\n| b                | 2   |\n| c                | 3   |\n\nEnd.\n";
+        assert_eq!(run(WIDE, "a very"), (wide.to_string(), 2, 2));
+        // A second Delete row has only the cells that are left to measure.
+        assert_eq!(
+            run(wide, "b  ").0,
+            "Start.\n\n| Name | Qty |\n| ---- | --- |\n| c    | 3   |\n\nEnd.\n"
+        );
+        const MENU: &str = "Start.\n\n| Name | Qty | Note |\n| :--- | ---: | :---: |\n| pear | 10 | x |\n| Apple | 9 | y |\n| fig | 2 | z |\n\nEnd.\n";
+        assert_eq!(
+            run(MENU, "9"),
+            ("Start.\n\n| Name  | Qty | Note |\n| :---- | --: | :--: |\n| pear  |  10 |  x   |\n| fig   |   2 |  z   |\n\nEnd.\n".to_string(), 4, 11)
+        );
+        // The header deleted: the row below takes its place and the cursor.
+        assert_eq!(
+            run(MENU, "Qty"),
+            ("Start.\n\n| pear  |  10 |  x   |\n| :---- | --: | :--: |\n| Apple |   9 |  y   |\n| fig   |   2 |  z   |\n\nEnd.\n".to_string(), 2, 11)
+        );
+        const TWO: &str = "Start.\n\n| a | b |\n| --- | --- |\n| x | the widest cell here |\n| long first | y |\n| z | w |\n\nEnd.\n";
+        assert_eq!(
+            run(TWO, "x "),
+            ("Start.\n\n| a          | b                    |\n| ---------- | -------------------- |\n| long first | y                    |\n| z          | w                    |\n\nEnd.\n".to_string(), 2, 2)
+        );
+        assert_eq!(
+            run(TWO, "long"),
+            ("Start.\n\n| a          | b                    |\n| ---------- | -------------------- |\n| x          | the widest cell here |\n| z          | w                    |\n\nEnd.\n".to_string(), 4, 2)
+        );
+        assert_eq!(
+            run(TWO, "z "),
+            ("Start.\n\n| a          | b                    |\n| ---------- | -------------------- |\n| x          | the widest cell here |\n| long first | y                    |\n\nEnd.\n".to_string(), 5, 2)
+        );
+        const ALIGNED: &str = "Start.\n\n| Name | Qty | Note |\n| :--- | ---: | :---: |\n| a very long cell | 1000000 | centred words |\n| b | 2 | y |\n\nEnd.\n";
+        assert_eq!(
+            run(ALIGNED, "a very").0,
+            "Start.\n\n| Name             |     Qty |     Note      |\n| :--------------- | ------: | :-----------: |\n| b                |       2 |       y       |\n\nEnd.\n"
+        );
+        const HEAD: &str =
+            "Start.\n\n| a very long header | Qty |\n| --- | --- |\n| b | 2 |\n| c | 3 |\n\nEnd.\n";
+        assert_eq!(
+            run(HEAD, "a very").0,
+            "Start.\n\n| b                  | 2   |\n| ------------------ | --- |\n| c                  | 3   |\n\nEnd.\n"
+        );
+        // The width is counted in characters, an escaped pipe's two.
+        const CJK: &str =
+            "Start.\n\n| k | n |\n| --- | --- |\n| 日本語日本語 | 1 |\n| b \\| c | 2 |\n\nEnd.\n";
+        assert_eq!(
+            run(CJK, "日").0,
+            "Start.\n\n| k      | n   |\n| ------ | --- |\n| b \\| c | 2   |\n\nEnd.\n"
+        );
+        assert_eq!(
+            run(CJK, "b ").0,
+            "Start.\n\n| k      | n   |\n| ------ | --- |\n| 日本語日本語 | 1   |\n\nEnd.\n"
+        );
+        // An id under the table stays under what is left of it (`l04`).
+        const ID: &str = "Start.\n\n| Only |\n| --- |\n| a |\n^tbl\n\nEnd.\n";
+        assert_eq!(
+            run(ID, "Only").0,
+            "Start.\n\n| a    |\n| ---- |\n^tbl\n\nEnd.\n"
+        );
+        assert_eq!(
+            run(ID, "a |").0,
+            "Start.\n\n| Only |\n| ---- |\n^tbl\n\nEnd.\n"
+        );
+    }
+
+    /// `l03`: the columns Delete row left wide stay wide while the cursor
+    /// rests in a cell, and the first letter typed there renders the
+    /// table to its cells again, as one step with the letter. Undo takes
+    /// that step back to the wide table, and one more the deleted row.
+    #[test]
+    fn a_cell_opened_after_delete_row_writes_nothing_until_a_key() {
+        const WIDE: &str = "Start.\n\n| Name | Qty |\n| --- | --- |\n| a very long cell | 1 |\n| b | 2 |\n| c | 3 |\n\nEnd.\n";
+        let wide = "Start.\n\n| Name             | Qty |\n| ---------------- | --- |\n| b                | 2   |\n| c                | 3   |\n\nEnd.\n";
+        let mut buf = TextBuffer::from_file(WIDE);
+        assert!(buf.table_command_at(WIDE.find("a very").unwrap(), TableCommand::RowDelete));
+        let mut cell = TypedCell::open_as_written(&buf, buf.head).unwrap();
+        assert_eq!((buf.text(), buf.undo_depth()), (wide, 1));
+        assert_eq!((cell.row, cell.col, cell.text()), (0, 0, "Name"));
+        assert_eq!(
+            &buf.text()[cell.text_start()..cell.text_start() + 4],
+            "Name"
+        );
+        // The caret moved in the cell, and the cell left, write nothing.
+        assert_eq!(cell.write(&mut buf, "Name", 2), CellWrite::Caret);
+        assert_eq!((buf.text(), buf.undo_depth()), (wide, 1));
+        assert_eq!(cell.write(&mut buf, "xName", 1), CellWrite::Table);
+        assert_eq!(cell.write(&mut buf, "xyName", 2), CellWrite::Table);
+        assert_eq!(
+            buf.text(),
+            "Start.\n\n| xyName | Qty |\n| ------ | --- |\n| b      | 2   |\n| c      | 3   |\n\nEnd.\n"
+        );
+        assert_eq!(buf.undo_depth(), 2);
+        assert!(buf.undo());
+        assert_eq!(buf.text(), wide);
+        // Open again where the undo left the cursor: still nothing written.
+        assert!(TypedCell::open_as_written(&buf, buf.head).is_some());
+        assert_eq!((buf.text(), buf.undo_depth()), (wide, 1));
+        assert!(buf.undo());
+        assert_eq!(buf.file_contents(), WIDE);
+        // A step into another cell pads the table, as a click does.
+        assert!(buf.redo());
+        let at = buf.text().find("| b").unwrap() + 2;
+        let (_, ragged) = TypedCell::open(&mut buf, at).unwrap();
+        assert!(ragged);
+        assert_eq!(
+            buf.text(),
+            "Start.\n\n| Name | Qty |\n| ---- | --- |\n| b    | 2   |\n| c    | 3   |\n\nEnd.\n"
+        );
+        // A row with too few cells has nowhere to type, and outside a
+        // table there is no cell.
+        assert!(TypedCell::open_as_written(&buf, 0).is_none());
+    }
+
+    /// Obsidian 1.15.1, `table-callout-leftovers.mjs` `l05`, `l06`: a table
+    /// indented by one to three spaces is lines of text in Live Preview.
+    /// No table command is offered with the caret in it, and one run by
+    /// its id writes nothing.
+    #[test]
+    fn an_indented_table_is_not_edited_in_place() {
+        for pad in [" ", "  ", "   "] {
+            let src = format!(
+                "Start.\n\n{pad}| Name | Qty |\n{pad}| --- | --- |\n{pad}| pear | 10 |\n{pad}| fig | 2 |\n\nEnd.\n"
+            );
+            assert!(tables(&src).is_empty(), "{pad:?}");
+            for at in 0..src.len() {
+                assert!(table_at(&src, at).is_none(), "{pad:?} at {at}");
+            }
+            let mut buf = TextBuffer::from_file(&src);
+            buf.set_cursor(src.find("pear").unwrap(), None);
+            assert!(!buf.table_command_applies(TableCommand::RowAfter));
+            assert!(!buf.table_command(TableCommand::RowAfter));
+            assert!(TypedCell::open(&mut buf, src.find("pear").unwrap()).is_none());
+            assert_eq!((buf.text(), buf.undo_depth()), (src.as_str(), 0));
+        }
+        let src = "Start.\n\n| Name | Qty |\n| --- | --- |\n| pear | 10 |\n";
+        assert_eq!(tables(src).len(), 1);
+        assert!(edited_in_place("| a |\n| - |", 0));
     }
 
     #[test]

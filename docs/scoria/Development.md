@@ -167,16 +167,60 @@ hold more than 200 colors. Windows draws with WARP and macOS with the runner's v
 this catches a crash on start, not a fault on real hardware. Run it locally with
 `tools/ci/launch-check.sh target/release/scoria` (on NixOS inside `nix-shell`, with `xvfb`,
 `openbox`, `xwd` and `imagemagick` on the path, or `SCORIA_LAUNCH_DISPLAY=native` to use your own
-display).
+display); `jig launch-check` builds the debug app and runs it.
+
+The same script then runs `crates/scoria-control/examples/smoke_check.rs` (2026-12-25), which is
+the only automated check of what the app crate does with a key or with another program's write:
+that crate has no gpui test harness, and Ctrl+Q saving nothing shipped in every release until it
+was driven by hand ([[#Unsaved canvas and base edits, 2026-12-24]]). It starts the app three more
+times, each on a throwaway vault with a configuration folder of its own (`SCORIA_CONFIG_DIR`), and
+reads the files from the disk itself:
+
+| Check (`--only`) | Driven | Has to hold |
+| --- | --- | --- |
+| `quit-note` | a new tab, a note opened in it, `type`, and the quit key through `keys` at once | after the exit the note holds the typing and `workspace.json` names the note |
+| `outside-change` | `type` on the first line, `write_file` changing the last | the merge notice, and the file holds both lines once the autosave has run |
+| | `type` on the first line again, `write_file` changing the first | `state.kept` lists the note as `changed`, the conflict notice, the file is the written bytes |
+| | the note's folder made read-only, the quit key | the "Do that again to lose them" notice, the process still there and answering, the file as written |
+| | the folder writable again, `notice_action` `copy`, `quit` | `Shared 1.md` holds the edits, exit 0, the file still as written |
+| `quit-canvas` | Select all, Right, and the quit key at once | after the exit the card's `x` in the file is right of where it was |
+
+The quit key is sent as `secondary-q`, which gpui resolves to Cmd+Q on macOS and Ctrl+Q elsewhere,
+as the app binds it. Nothing waits a fixed time: each wait asks `state` or reads the file every
+25 ms for up to 30 s and fails with what was there instead (the notices, `kept`, the file's
+bytes). The read-only folder is tried, not assumed: after `chmod 555` (on Windows an `icacls`
+entry denying everyone the right to add a file, since a folder's read-only attribute stops
+nothing there) the check creates a file in it, and where that works (root, or a Windows runner
+where the entry did not take) the refused quit is skipped with a `SKIPPED` line and the rest
+runs. A merge is not taken in until a second after the other program's write and the autosave
+runs two seconds after the first key, so `outside-change` cannot take under some two and a half
+seconds; the three together took 3.7 s on the debug build under Xvfb and lavapipe here. With the
+`cx.defer` of the Quit handler taken out again, all three fail: the note's bytes without the
+typing and no `workspace.json`, the app gone with exit 0 where the refusal was to be, and the
+card at `x` 0.
+
+**The app's tests and lint.** The library job tests and lints every crate but the app
+(`--exclude scoria`), since only the app job installs what gpui builds against. After the launch
+the app job therefore runs `cargo test -p scoria --locked` and
+`cargo clippy -p scoria --all-targets --locked`, under the workflow's `-D warnings`, on the Linux
+and Windows runners (since 2026-12-25; before it no job ran the app crate's tests). They are
+steps of that job, not a job of their own, so they fall under the required "App build and launch"
+checks and reuse the dependencies it has just built: a separate job would build gpui a second
+time for the same wall time and keep another cache of over a gigabyte per runner, in a repository
+already past GitHub's ten-gigabyte cache limit. macOS is left out for now: its runners are the
+scarce ones and its jobs the ones cancelled for capacity, and the tests have not been run there.
+None of the tests opens a window, reads the clipboard or reaches the network. `jig ci` runs the
+same cargo steps as the library job and these, without the launch.
 
 **The build without plugins.** `crates/scoria` has one cargo feature, `plugins`, on by default: it
 pulls in `scoria-plugin` (the wasmtime host) and gates it out of the app in some seventy places.
 The other jobs all build with it on, so `ci.yml` has a third job, "App without plugins", that runs
 `cargo clippy -p scoria --no-default-features --all-targets --locked` on the Linux runner alone,
 under the workflow's `-D warnings`: it fails on a gate that no longer compiles and on code only
-the host used. It checks and links nothing; no CI job runs the app crate's own tests, with the
-feature or without. `jig clippy-no-plugins` is the same lint with the warnings denied by
-`-- -D warnings`, and `cargo test -p scoria --no-default-features --locked` runs the tests.
+the host used. It checks and links nothing: the app job runs the app crate's own tests with the
+feature on, and no CI job runs them without it. `jig clippy-no-plugins` is the same lint with the
+warnings denied by `-- -D warnings`, and `cargo test -p scoria --no-default-features --locked`
+runs the tests.
 
 **Signing, when the certificates exist** (issue #55). macOS: `tools/macos-app/sign.sh` signs
 `Scoria.app` with the hardened runtime and `tools/macos-app/entitlements.plist`, notarizes it
@@ -492,7 +536,7 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Copy path's submenu | done 2026-11-22: as Obsidian URL, from vault folder and from system root, with their notices, on Search results, the Files view (two rows on a folder), the tab and view headers, a wikilink's editor menu, Backlinks rows and reading-view links; a Bases row keeps the flat row, see [[#Copy path's submenu on every file menu, 2026-11-22]] |
 | Link with tab | done 2026-11-22: **Link with tab...** and **Unlink tab** after Pin on every tab menu, the pick of the tab to link with (the target group washed in the accent, a press of any button links, the source or outside ends it), the link icon in the tab header, and linked tabs following each other's files both ways on the leaves' `group`, as Obsidian 1.15.1 does; Pin pins the whole link and a restored link settles on its last tab, see [[#Link with tab, 2026-11-22]] and [[Specification#Observed Link with tab, Obsidian 1.15.1]] |
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
-| Accessibility | started 2026-12-24: gpui 0.3.0's AccessKit tree read and checked through AT-SPI, Obsidian 1.15.1's tree probed twice; the ribbon and the pane headers' buttons have roles, names and a click, every text field is a text field with its text, caret and the focus, and the panes' trees are trees with the keyboard's row as the focus; since 2026-12-25 the command palette, the quick switcher, the choosers and the editor's suggestion popup are list boxes of options, the highlighted row the focus wherever a field drives the list, the tab headers are tab lists of tabs with the active one selected, the prompts, the open-link question, Settings and the palettes are modal dialogs, and a notice is announced as a polite live region; the note and the inside of Settings are still silent, and on Linux AccessKit's adapter drops a row's level, expanded state and set size, see [[#Accessibility, the lists, the tabs, the modals and the notices, 2026-12-25]], [[#Accessibility, the focus and the trees, 2026-12-24]], [[#Accessibility, the ribbon first, 2026-12-24]], [[Accessibility]] and [[Specification#Observed accessibility tree, Obsidian 1.15.1]] |
+| Accessibility | started 2026-12-24: gpui 0.3.0's AccessKit tree read and checked through AT-SPI, Obsidian 1.15.1's tree probed twice; the ribbon and the pane headers' buttons have roles, names and a click, every text field is a text field with its text, caret and the focus, and the panes' trees are trees with the keyboard's row as the focus; since 2026-12-25 the command palette, the quick switcher, the choosers and the editor's suggestion popup are list boxes of options, the highlighted row the focus wherever a field drives the list, the tab headers are tab lists of tabs with the active one selected, the prompts, the open-link question, Settings and the palettes are modal dialogs, and a notice is announced as a polite live region, and (third pass, 2026-12-25) the nine remaining titled modals are dialogs and the Files header, the view header, the sidebar toggles and "Clear search" are named buttons; the note and the inside of Settings are still silent, and on Linux AccessKit's adapter drops a row's level, expanded state and set size, see [[#Accessibility, the lists, the tabs, the modals and the notices, 2026-12-25]], [[#Accessibility, the focus and the trees, 2026-12-24]], [[#Accessibility, the ribbon first, 2026-12-24]], [[Accessibility]] and [[Specification#Observed accessibility tree, Obsidian 1.15.1]] |
 
 ### Image embeds in headings, cells and callout titles, 2026-12-24
 
@@ -744,7 +788,20 @@ does is in the paragraph "Scoria, with edits not yet saved" of
   again (`F/In 1.canvas` beside a folder that was `G` by then). `path_after` answers for those from the
   rename itself, and the tabs, the history and the line over a view whose file is gone go by it too.
 - **Deleting** in Scoria lets go of the edits only once the file is in the trash; it did before, so a
-  failed delete lost them.
+  failed delete lost them. Since 2026-12-25 it also saves them into the file first, so the trashed
+  copy holds what was typed in the two seconds before the autosave (`save_before_delete`; Obsidian's
+  copy does not, `delete-unsaved.mjs`); what the file cannot take goes to the copy a closing tab
+  writes. A permanent delete saves nothing first. Nothing is let go of before the trash has taken
+  the file: a delete that then fails (a `.trash` that cannot be written to) leaves the edits in
+  their view under their notice, where the first cut had already emptied the view. No "saved"
+  notice is shown for it, as Obsidian shows none. Text kept without a view because no copy of it
+  could be written (`Loose`) no longer goes with a delete of its file or folder
+  (`goes_with_deleted`): it went silently, under a notice saying it was kept. And a note open in
+  a second pane with nothing unsaved is emptied there when it is deleted; that pane went on
+  painting it under a "New tab" tab, and a click into it panicked (`TextBuffer::line_range`): the
+  press makes the pane active, which empties the buffer, and the editor then resolved the press
+  against the lines of the frame before. `Editor::display_hit` now hits nothing on a line the
+  buffer no longer has, which the same click needed when another program had deleted the file.
 
 Driven in the debug build over the control socket, in a private headless sway on scratch vaults, the
 bytes on disk compared each time: a note, a canvas, a base, a card's note, an embedded base and a
@@ -753,8 +810,10 @@ another file opened, tab, group and popout closed, rename, deletion in Scoria, r
 quitting, and a folder that cannot be written to.
 
 **Not covered:** a quit by signal or a crash; the desktop's own close button, which asks the same
-`on_quit` as "Close window" but was not pressed; the relaunch from Settings; a folder with kept edits
-deleted in Scoria; a merge waiting for a composition; a click on a notice's button. ~~The copy written at quit is named in a notice nobody sees~~ (said at the next launch now, below), and
+`on_quit` as "Close window" but was not pressed; ~~the relaunch from Settings; a folder with kept edits
+deleted in Scoria~~ (both driven 2026-12-25: Relaunch with nothing unsaved left one Scoria on the vault,
+and with a quit refused started none and left the notice; a folder trashed with its open note typed in
+a moment before held the typing in `.trash/`); a merge waiting for a composition; a click on a notice's button. ~~The copy written at quit is named in a notice nobody sees~~ (said at the next launch now, below), and
 only the moment between the last comparison and the write is open, as before.
 
 **Quitting, renaming, embeds and cards, driven again the same day** for a canvas and a base, each case
@@ -819,6 +878,77 @@ renaming a file the note does not link to, a new file and a change to another fi
 kept, and so does every one of these when the base was changed outside and not deleted, since the embed
 still resolves. "Reload app without saving" keeps the window, so a copy it writes is said twice, by its
 own notice and by the list's.
+
+**Saves that fail, 2026-12-25.** Three faults of a save the file allows (`Fate::Save`, `Fate::Merge`),
+each reproduced first in the build as it was, in a private headless sway over the control socket, the
+bytes on disk compared: a read-only note, a 512 KiB tmpfs filled to the last block, and a script that
+writes a note in eight parts half a second apart.
+
+- **A failed save was said in a passing notice and then forgotten.** The note stayed dirty with
+  nothing on screen (the notice gone between 8 and 14 s after the edit), and was written again only at
+  the next edit or two seconds after the next change to any file of the vault (`retry_held`), a failed
+  write on a full disk being such a change itself. Now `settle` records the failure (`FailedSaves`, the one list here, because the
+  disk cannot be asked whether a write would work), `review_kept` puts the edits under the kept-edits
+  notice with both buttons for as long as it lasts, and the save is tried again after 2, 4, 8, 16, 32
+  and then every 60 seconds (`retry_after`). A change to the file or its folder since the failure
+  (`seen`: time, length and permissions of both) tries at once; other changes to the vault no longer
+  do, the failed write's own among them. Driven: the notice up from the first failure, 4 tries in 23 s
+  where there was one; `chmod 644` had the bytes on disk and the notice gone within 0.7 s (between
+  1.7 and 4.2 s before); a change in another folder started no try, a new file beside the note did; on the full disk the old 106,000 bytes stayed whole through
+  each failure and the edit was written once the filler was deleted; both buttons; quitting meanwhile
+  wrote `N 1.md`, as it did.
+- **Quitting merged with a file still being written.** `merge_waits_on` waited for nothing once the
+  edits were about to go, so a quit 1.3 s into the writer's four seconds merged the first 1002 of 2670
+  bytes and saved them; the writer's later parts landed in that save, and the file ended up neither
+  program's (`THEIRS ritten by`, five bytes of a line gone). Now such edits wait for nothing open in
+  the note, as before, but are not merged with a file changed less than a second ago (`waits_on`):
+  they go to the copy, which the next launch names. Driven: `N.md` byte for byte the writer's,
+  `N 1.md` the edits. Quitting is not held back for the second: `on_quit` answers at once, in six
+  places, and a wait there would freeze the window or need a quit that can be put off. The cost is a
+  copy where a merge was possible, when the other program had in fact finished within that second;
+  the same goes for a tab closed in that second. Scoria's own save is no such writer: with a note in
+  two panes and an edit in each, the first pane's save at quit is the file's last change when the
+  second merges with it, and as first written the rule sent the second pane's edits to `N 1.md`
+  where the build before merged them. A save notes the file as it left it (`OwnWrite`: time and
+  length), and edits about to go do not wait for a file that is still so. Driven: both edits in
+  `N.md` and no copy.
+- **`write_no_follow` never synced**, so a failure that shows only as the bytes reach the disk or the
+  share went unseen, and a save that was not one counted. 200 saves of a 50 KB file, truncate, write
+  and close, timed with and without `fdatasync` on the reference machine:
+
+  | Filesystem | Plain, mean | Synced, mean | Synced, median / p95 / max |
+  | --- | --- | --- | --- |
+  | tmpfs (`/dev/shm`) | 0.7 ms | 0.6 ms | 0.06 / 0.11 / 37 ms |
+  | ext4 on NVMe (`/tmp`) | 0.2 ms | 6.8 to 8.7 ms | 6.4 to 7.1 / 10 to 14 / 18 to 104 ms |
+  | ZFS (the repository's own mount here, `findmnt -T .`) | 0.1 to 0.2 ms | 3.7 ms | 3.0 / 7.0 / 27 ms |
+
+  That is a few milliseconds for one file and seconds for many, so the choice is by caller, not for
+  all: `write_no_follow_synced` is what `settle` writes with (every save of a note, a canvas, a base
+  and a card's note: one file, a person's edits, at most every two seconds), and the copy was synced
+  already (`Vault::write_copy`). The plain `write_no_follow` stays behind the writes of many files at
+  once (the links a rename rewrites, the frontmatter migration, the Note composer, plugins), where 300
+  files would take two seconds for 50 ms and every file can be made again from the others. A sync that
+  fails is a write that failed: the old bytes go back as for a full disk
+  (`a_write_that_fails_halfway_leaves_the_old_bytes` asks both), and a file that cannot be synced at
+  all (`EINVAL`, unsupported, and by number `ENOTTY` and Windows' `ERROR_INVALID_FUNCTION` and
+  `ERROR_NOT_SUPPORTED`, which have no kind of their own) is not a failure: counted as one, such a
+  mount would refuse every save and put the old bytes back each time. **Not measured:** an SMB or NFS share, and macOS, where
+  `sync_data` is `F_FULLFSYNC` and may cost tens of milliseconds on the thread that draws; if it shows
+  in typing there, sync only the saves that follow a failure and the ones made as edits are dropped.
+
+Six tests hold the rules (`a_file_still_being_written_is_not_merged_with_even_at_quit`,
+`a_file_is_ones_own_write_until_it_is_written_again`, `a_failed_save_is_tried_again_later_each_time`,
+`a_failed_save_sees_its_file_or_folder_change`, `a_synced_write_writes_the_same_bytes`,
+`a_sync_that_fails_puts_the_old_bytes_back`); that the workspace asks them was driven only. The last
+hands the write a sync that fails (`write_whole` takes the sync as an argument): the error comes
+back, the old bytes are whole again, shorter or longer than the new ones, and a file that was not
+there is not left. In the app a sync was made to fail with a preloaded `fdatasync` that answers
+`EIO` while a flag file exists: a note with a byte order mark, CRLF and non-ASCII text kept its old
+bytes at every look through three failed tries (at 2, 4 and 8 s), under the notice with the system's
+words, and was saved within a second of the next try once the sync worked, BOM and line endings as
+they were. Timed the same way on a 1 MB note typed into for 40 s (758 keys, 20 saves, debug build,
+ext4 on NVMe): each `fdatasync` took 4.8 to 11.3 ms, less than a frame. Leaving the vault forgets its
+failed saves and their timer (`forget_failed_saves`); that was read, not driven.
 
 ### A folder copy that says what it left out, 2026-12-25
 
@@ -5086,7 +5216,8 @@ the whole note with the caret at the section's start: not probed, the probe clic
 The open note's edits are flushed first, so the popover starts from the disk. Its edits save two
 seconds after the first unsaved one through the same checked write as the open note's (`write_buffer`,
 split out of `flush_save`), and are flushed when it goes; the open note, if it is the same file,
-picks the write up from the watcher as it does any other. It stays when the pointer leaves;
+picks the write up from the watcher as it does any other (since 2026-12-25 at once, when it
+holds nothing unsaved: `Editor::takes_a_save`). It stays when the pointer leaves;
 Escape closes it and puts the keyboard back on the main view, a press outside closes it and
 leaves the keyboard where the press put it, and the popovers under it then go unless the pointer
 is over them. A link under an editing popover raises nothing that would replace it (inferred from
@@ -6860,8 +6991,10 @@ the last size asked for.
 Custom app icon: `VaultRegistry::install_icon` copies a PNG, ICO or ICNS beside `scoria.json` as
 `icon.<ext>`, deleting an earlier copy of another kind, and records it; `clear_icon` deletes and
 drops the key. The row shows the copy at 64 px in place of its description, Restore default only
-while one is chosen, and Relaunch once it has changed this session — which spawns
-`scoria <vault> --new-window` and quits. **What Scoria cannot do is wear the icon.** gpui takes a
+while one is chosen, and Relaunch once it has changed this session — which saves as a quit does
+and, only when the quit is not refused, spawns `scoria <vault> --new-window` and quits (the spawn
+came first until 2026-12-25, and a quit refused for edits that could be written nowhere left two
+Scorias on the vault). **What Scoria cannot do is wear the icon.** gpui takes a
 window icon only on X11 (`WindowOptions::icon`, which `custom_window_icon` now fills for every
 window); on Windows the icon is the executable's resource and on macOS the bundle's, so there the
 row keeps the choice and is tagged "not in Scoria yet", and on Linux "on restart".

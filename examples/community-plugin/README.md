@@ -31,6 +31,10 @@ What it does:
   selected.
 - **Count words in a note...** opens a **suggest modal** of the vault's notes and counts the
   one chosen.
+- The **link** `obsidian://example-count?path=Folder%2FNote.md` (or the same under
+  `scoria://`), opened in a browser or by another program, counts that note: its manifest
+  lists the action `example-count` under `protocolHandlers`. Scoria asks before the plugin
+  is run.
 
 ## Build it
 
@@ -56,7 +60,7 @@ plugin's folder, and implement the world's exports. The world is named in `src/l
 (`wit_bindgen::generate!`): `plugin` is commands and code blocks, and each addition has a
 world of `plugin` and itself: `plugin-settings` (a settings tab), `plugin-events` (an event
 handler), `plugin-workspace-events` (a handler of the workspace's events), `plugin-menus`
-(menu rows) and `plugin-suggest` (suggest modals);
+(menu rows), `plugin-suggest` (suggest modals) and `plugin-protocol-handler` (links);
 `plugin-events-settings` has the first two. A plugin with one addition names its world; a
 plugin with more writes its own, as this one does:
 
@@ -210,6 +214,47 @@ opens on something its manifest lets it read: `readVault` for any file or folder
 - `click(target, id)` is called when a row is clicked, and runs as a command does. Scoria
   calls it only for a row your last `items` returned for that menu, not disabled.
 
+## Links
+
+Obsidian's `registerObsidianProtocolHandler(action, handler)`. A plugin lists the actions it
+answers in the manifest, `"protocolHandlers": ["example-count"]`, exports `protocol-handler`
+(the world `plugin-protocol-handler`, or a line in a world of its own, as here) and implements
+`protocol_handler::Guest::handle(action, params)`. Then `obsidian://example-count?path=A.md`
+and `scoria://example-count?path=A.md` reach it: as an argument to `scoria`, which a second
+run hands to the window already open, which is how a browser's link arrives once the desktop
+entry is installed.
+
+- An action is lower-case ASCII letters, digits, `-` and `_`, at most 64 bytes, 16 to a
+  manifest. Not one of Obsidian's own (`open`, `new`, `search`, `daily`, `unique`,
+  `choose-vault`, `hook-get-address`, `show-plugin`, `show-theme`, `plugin-browser`): a plugin
+  that lists one is not loaded. Choose a name nobody else will, your plugin's id in it: of two
+  enabled plugins that list one action the second in the enabled list is not loaded at all.
+- **A link is not the person.** Anything can open one: a web page, a mail, another program.
+  So Scoria asks first, every time, showing the plugin, what its manifest lets it do and the
+  link's parameters, with the keyboard on Cancel; the person may tick not to be asked again
+  for your plugin until the vault is closed or its plugins are loaded again, which then lets
+  five links in any ten seconds run it and asks again at a sixth. For its first second the
+  question takes no answer but Cancel, so a key typed on into it runs nothing. The toggle that
+  enables the plugin says it can "be started by links from web pages and other programs,
+  after asking you". Obsidian asks nothing.
+- `params` are the link's, in the order written and percent-decoded: a key without `=` has an
+  empty value, a key written twice is listed twice, `vault` is among them if the link had it
+  (Scoria has already refused a link that names another vault). `action` is the first
+  argument and not among them. At most 64 parameters, a key within 256 bytes, 64 KiB in all,
+  no NUL: Scoria refuses a link past that without calling you. Within it, **every value is
+  whatever its author wanted it to be**. Take the keys you know, check each value for what it
+  is meant to be (a path of the vault, a number, a word from a short list), and do not put
+  one into a note, a file name or `data.json` just because it was sent.
+- `handle` runs as a command does: twenty ticks, the vault and `data.json` as the manifest
+  grants, changes made when it returns `ok`. It cannot open a suggest modal. Whatever your
+  manifest lets a command change, a link can now ask you to change, so the less a handler
+  does with what it is sent the better: this one reads one note and posts its count.
+- A handler that traps or runs past its limit three links in a row answers no more until the
+  plugin is reloaded; one that returns an error three in a row is still called and its errors
+  are shown no more.
+- A link whose action no enabled plugin lists is refused as before, "unknown obsidian://
+  action".
+
 ## Suggest modals
 
 A plugin that imports `suggest` and exports `suggest-handler` (the world `plugin-suggest`) can
@@ -224,9 +269,10 @@ a menu's `items` cannot open one.
 Command ids follow Obsidian's `<plugin-id>:<command-id>` (`example-plugin:count-words`).
 Built-in command ids and namespaces are reserved, and so are the fence languages `mermaid`,
 `query` and `base`; a plugin claiming one is not loaded. There is no network, WASI or
-timer; the only work a plugin does unasked is its event handler's. A component has memory,
+timer; the only work a plugin does unasked is its event handler's, and a link's handler runs
+when the person says the link may. A component has memory,
 size and time limits: a ticker advances the engine's epoch every 5 ms, a check has two ticks
 and a menu's rows two, and a command, a code block, a batch of events, a tab's `display`, a
-setting's `change`, a menu row's click or a modal's choice twenty. A call
+setting's `change`, a menu row's click, a modal's choice or a link twenty. A call
 that runs past its limit, or traps, is reported and the plugin is started again, so whatever it
 held in memory is gone. A command that fails changes nothing.

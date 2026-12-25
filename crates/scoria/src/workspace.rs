@@ -119,7 +119,10 @@ mod download_modal;
 
 // Show debug info and Show release notes: the app's commands about itself.
 mod app_info;
+#[cfg(feature = "plugins")]
+mod missing_plugins;
 mod open_address;
+mod plugin_link;
 mod release_notes;
 
 // Start presentation: the note as slides over the whole window.
@@ -4345,6 +4348,16 @@ pub struct Workspace {
     /// The plugin whose suggest modal the chooser shows, and the modal's id.
     #[cfg(feature = "plugins")]
     plugin_suggest: Option<(String, String)>,
+    /// A link from outside that would run a plugin, while the question
+    /// about it is up ([`plugin_link`]).
+    #[cfg(feature = "plugins")]
+    plugin_link: Option<plugin_link::PendingLink>,
+    /// The plugins the person said links may run without being asked
+    /// again, by id, and the links each has run so since. Kept in memory
+    /// alone, and emptied when the vault closes and whenever its plugins
+    /// are loaded again.
+    #[cfg(feature = "plugins")]
+    plugin_links_allowed: HashMap<String, plugin_link::Leave>,
     focus_handle: FocusHandle,
     /// The keyboard of the right dock's Tags, All properties and Outline
     /// trees (whichever is on screen): Obsidian's active side leaf.
@@ -5658,6 +5671,10 @@ impl Workspace {
             explorer_plugin_menu: None,
             #[cfg(feature = "plugins")]
             plugin_suggest: None,
+            #[cfg(feature = "plugins")]
+            plugin_link: None,
+            #[cfg(feature = "plugins")]
+            plugin_links_allowed: HashMap::new(),
             focus_handle: cx.focus_handle(),
             dock_tree_focus: cx.focus_handle(),
             dock_tree_keyboard: false,
@@ -5936,6 +5953,8 @@ impl Workspace {
                 .replace(scoria_plugin::Runtime::default());
             self.plugin_events = PluginEvents::default();
             self.plugin_menus = false;
+            self.plugin_link = None;
+            self.plugin_links_allowed.clear();
         }
         self.settings
             .update(cx, |s, cx| s.set_plugin_tabs(Vec::new(), cx));
@@ -6097,12 +6116,16 @@ impl Workspace {
         // nothing has been told yet, so the next paint tells it.
         let workspace = runtime.wants_workspace_events();
         self.plugin_menus = runtime.wants_menus();
+        let missing = runtime.missing().to_vec();
         self.native_plugins.replace(runtime);
         // A menu's rows and a suggest modal belong to the runtime that
         // answered them.
         self.plugin_menu = None;
         self.explorer_plugin_menu = None;
         self.plugin_suggest = None;
+        // So does leave to run a plugin from a link: the plugin of that id
+        // loaded now may be another file, with other grants.
+        self.plugin_links_allowed.clear();
         self.plugin_events = PluginEvents {
             wanted,
             waiting: Vec::from_iter(wanted.then_some(scoria_plugin::Event::Resolved.into())),
@@ -6112,6 +6135,8 @@ impl Workspace {
         for error in errors {
             self.report(format!("Community plugin: {error}"), cx);
         }
+        // An enabled plugin whose folder is gone is no error: said once.
+        self.say_missing_plugins(&state.root, &missing, cx);
         // Settings, if it is up, lists the tabs of the plugins as loaded
         // now; closed, it asks when it next opens.
         if self.settings_window.is_some() || self.modal == Modal::Settings {
@@ -18886,7 +18911,8 @@ impl Workspace {
             Uri::Open { vault, .. }
             | Uri::New { vault, .. }
             | Uri::Search { vault, .. }
-            | Uri::Daily { vault } => vault.clone(),
+            | Uri::Daily { vault }
+            | Uri::Other { vault, .. } => vault.clone(),
         };
         if !names_vault(vault.as_deref(), &vault_name) {
             return Err(format!(
@@ -18964,6 +18990,7 @@ impl Workspace {
                 self.open_daily(None, window, cx);
                 Ok(())
             }
+            Uri::Other { action, params, .. } => self.handle_plugin_uri(action, params, window, cx),
         }
     }
 

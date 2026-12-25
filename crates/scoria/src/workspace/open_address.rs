@@ -32,6 +32,7 @@ impl Workspace {
             Verdict::Open => hand_over(&judged.url, cx),
             Verdict::Refuse => self.report(refusal(&judged.url), cx),
             Verdict::Ask { .. } => {
+                self.forget_plugin_link();
                 self.close_editor_suggest(cx);
                 self.link_question.update(cx, |q, cx| q.open(judged, cx));
                 self.modal = Modal::LinkQuestion;
@@ -56,11 +57,15 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.close_modal(window, cx);
-        if let LinkQuestionEvent::Open { url, always } = event {
-            if let Some(Err(err)) = always.as_deref().map(remember) {
-                self.report(format!("Could not remember the choice: {err}"), cx);
+        match event {
+            LinkQuestionEvent::Open { url, always } => {
+                if let Some(Err(err)) = always.as_deref().map(remember) {
+                    self.report(format!("Could not remember the choice: {err}"), cx);
+                }
+                hand_over(url, cx);
             }
-            hand_over(url, cx);
+            LinkQuestionEvent::Run { always } => self.answer_plugin_link(*always, window, cx),
+            LinkQuestionEvent::Cancel => self.forget_plugin_link(),
         }
     }
 }

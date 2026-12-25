@@ -25,6 +25,11 @@ menus = ["events", "settings"]
 # The workspace events' handler beside the vault's, built without the tab:
 # `guest-workspace.wasm`.
 workspace = ["events"]
+# The links' handler, built alone: `guest-protocol.wasm`.
+protocol = []
+# A links' handler that changes a file and then spins, traps or fails, built
+# alone: `guest-protocol-late.wasm`.
+protocol-late = []
 
 [dependencies]
 wit-bindgen = { version = "0.63", default-features = false, features = ["macros", "realloc"] }

@@ -1326,6 +1326,8 @@ type Processed = (String, String, String);
 #[derive(Default)]
 pub struct Runtime {
     plugins: BTreeMap<String, Loaded>,
+    /// Their ids in the order they were loaded, which is the enabled list's.
+    order: Vec<String>,
     /// Fence language to the id of the plugin that renders it.
     languages: BTreeMap<String, String>,
     /// What each code block came out as, so a note drawn again does not
@@ -2209,6 +2211,7 @@ impl Runtime {
                         for language in &plugin.languages {
                             runtime.languages.insert(language.clone(), id.clone());
                         }
+                        runtime.order.push(id.clone());
                         runtime.plugins.insert(id.clone(), plugin);
                     }
                 }
@@ -2565,14 +2568,17 @@ impl Runtime {
 
     /// The rows the plugins add to a menu opened on `target`, asked of each
     /// plugin that exports `menus` and may read what the menu is on, in the
-    /// order of their ids, each under a check's time limit. A plugin that
+    /// order they were loaded, each under a check's time limit. A plugin that
     /// fails, traps or runs out of time adds no rows, and is said in
     /// `errors`; one that does so three menus in a row is asked about no
     /// more until it is loaded again. Nothing is changed while they are
     /// asked.
     pub fn menu_items(&mut self, target: &Target, context: &RunContext) -> MenuRows {
         let mut rows = MenuRows::default();
-        for (id, p) in self.plugins.iter_mut() {
+        for id in &self.order {
+            let Some(p) = self.plugins.get_mut(id) else {
+                continue;
+            };
             match p.menu_items(target, context) {
                 None => {}
                 Some(Ok(items)) => {

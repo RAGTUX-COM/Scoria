@@ -214,10 +214,11 @@ world plugin-events-settings {
 interface menus {
   /// A file or a folder of the vault, by its vault path.
   record file-target { path: string, folder: bool }
-  /// The note an editor holds and its selection while the menu is up: the
-  /// selected text, and where it is as byte offsets into the note's text
-  /// as `vault.read` gives it (`from` equals `to` with nothing selected,
-  /// at the caret).
+  /// The note an editor holds and its selection as it was before the right
+  /// click, which may since have moved the caret: the selected text, and
+  /// where it is as byte offsets into the note's text as `vault.read` gives
+  /// it (`from` equals `to` with nothing selected, at the caret). `click` is
+  /// told the same.
   record editor-target { path: string, selection: string, %from: u64, to: u64 }
   /// What a menu was opened on.
   variant target {
@@ -230,7 +231,8 @@ interface menus {
   /// One row. `id` names it to `click`: ASCII letters, digits, `-` and
   /// `_`, unique among the plugin's rows of the menu. `icon` is a Lucide
   /// icon's name, drawn when Scoria bundles that icon; `section` is
-  /// `MenuItem.setSection`'s name, empty for none.
+  /// `MenuItem.setSection`'s name, empty for none, and says where in the
+  /// menu the row goes, as it does in Obsidian.
   record menu-item {
     id: string,
     title: string,

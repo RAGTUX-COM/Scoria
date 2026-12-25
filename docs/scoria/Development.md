@@ -1044,6 +1044,62 @@ BOM, every `\r\n`, the comment and both quoting styles.
 **Not done**: the × at the end of each row is Live Preview's, where Obsidian has Remove in the
 type menu only; the key-suggestion popup a new row opens in Obsidian is not built in either view.
 
+### Plugin rows where Obsidian puts them, the header title, Create note to the right, and copies, 2026-12-24
+
+Four gaps the probe batch of 2026-12-24 found (Obsidian 1.15.1; the scripts and results are
+`plugin-menu-rows`, `new-note-view` and `folder-copy-links` in `tools/obsidian-probe`), closed.
+
+**A plugin's menu rows** (`file_menu::with_plugin_rows`). Each menu has its sections in Obsidian's
+order (`section_order`: the Files view's, More options', a tab's and the editor's). A row goes after
+the rows of its section; in a section the menu knows but does not draw, or with none, it gets a group
+at that section's place, so a row with no section stands above *Rename...* and *Delete*; any other
+name goes to the very end, a group for each. `goes_above` holds what Obsidian adds after it has asked
+the plugins, which stays below their rows: *Add file property* and *Export to PDF...*, *Open linked
+view*. The menus no probe opened (a link in reading view, a search result, a Bases row, the Links
+panes) take the Files view's order.
+
+- **Load order** is `scoria-community-plugins.json`'s: `Runtime` loads the plugins in the order the
+  list has them and now keeps it (`order`) beside its map by id. That is Scoria's counterpart of the
+  `community-plugins.json` order Obsidian showed. A plugin switched on in Settings goes to the end.
+- **The editor's target** carries the selection from before the right click (`ContextMenu::before`).
+  The host still keeps the target the rows were asked about and checks a click against it, so the
+  click is told the same selection. Which plugins are asked is the read grant's, unchanged.
+- **Not matched:** on a wikilink in the editor Obsidian fires `file-menu` and then `editor-menu` on
+  one menu; Scoria asks for `editor-menu` alone. The misspelled word a right click selects was not
+  probed; the plugin is told the selection before it there too.
+
+**A new note with `showInlineTitle` off** has the view header's title focused with the name selected
+(`Workspace::enter_view_title`), for every New note gesture, in a popout as well. With the header
+hidden too ("Show tab title bar" off, not probed) the rename prompt stays.
+
+**`file-explorer:new-file-in-new-pane`** makes a group to the right, half the width, with the note
+alone in it, titled as the others are. The note is made before the split, so a failure leaves no
+empty group. `split_off` is the half of `split_beside` the two share.
+
+**Make a copy.** A folder's copy has its row in inline rename (`name_new_folder`, New folder's own
+path) and a note's copy opens with its inline title focused. The copy now takes the files whose names
+start with a dot; a *folder* whose name does was not in the probe's fixture and is still left out.
+Copying also became stricter: the files are made with `create_new`, so nothing on disk is written
+over and no link standing at the new name is written through, and a symbolic link as the source is
+refused rather than copied as what it points at. A note's copy with `showInlineTitle` off just opens:
+that was not probed.
+
+**Tests.** The probe's own outlines, less the rows Scoria leaves out, on four file menus and two
+editor menus with two plugins and fourteen sections (`plugin_rows_stand_where_obsidian_puts_them_*`);
+the host's order with two guests enabled both ways round; the header title's text and selection; the
+dot file, and the links and names a copy must not touch.
+
+**Driven** in the debug build over the control socket in a private headless sway, on a throwaway vault
+with `examples/community-plugin` and a variant of it enabled, whose id sorts first and stands second
+in the list. The six menus read as above with *Count words* before the variant's row. With `First
+line` selected, a right click on the fifth line moved the caret to byte 37, and the rows and the
+click both said `First line`, 0 to 10. The rest: `file-explorer:new-file-in-new-pane` (two groups of
+equal width, focus `title-field`), a note copied from the command and from its row, a folder copied
+from its row (`Box 1` selected in the field, renamed on Enter, `Empty/.keep` in the copy, a link to
+`/etc/hostname` not), and with `showInlineTitle: false` and `defaultViewMode: preview` the header's
+title from the three new-file commands, the palette, a folder's menu and in a popout (focus
+`view-title`; Enter renames and goes to the editor, Escape leaves the name).
+
 ### Editing a note in its canvas card, and Reload page, 2026-12-24
 
 GitHub issue #48's last two rows. The canvas menus had been Obsidian's row for row since the

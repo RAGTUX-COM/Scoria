@@ -282,16 +282,19 @@ impl Vault {
     /// and `Name 1`, `Name 2`, ... for a folder, whose name is never split
     /// on a dot.
     ///
-    /// A folder copy takes what the scanner would index -- every regular
-    /// file and folder under it, dot-prefixed entries and links left out, as
-    /// in [`Vault::rescan`] -- and copies each file's bytes verbatim. No link
-    /// is rewritten: what Obsidian does to the links of the notes in a copied
-    /// folder is unobserved, and a byte-identical copy loses nothing. The
-    /// copy is a sibling of the original, so it can never land inside the
-    /// folder it is copying.
+    /// A folder copy takes every regular file under it, the ones whose names
+    /// start with a dot included, and copies its bytes verbatim; no link in a
+    /// note is rewritten (Obsidian 1.15.1,
+    /// [[Specification#Copying a folder, 2026-12-24]]). A folder whose name
+    /// starts with a dot was not in that run, and is left out as the scanner
+    /// leaves it out; a symbolic link is neither followed nor copied. The copy
+    /// is a sibling of the original, so it can never land inside the folder
+    /// it is copying, and nothing that is already there is written over.
     pub fn duplicate(&mut self, path: &str) -> Result<(String, Vec<FileChange>), OpError> {
         let path = path.trim_matches('/');
-        let from_abs = self.entry_path(path)?;
+        // Not `entry_path`: a link would be copied as what it points at,
+        // which may be outside the vault.
+        let from_abs = self.write_path(path)?;
         let meta = std::fs::metadata(&from_abs).map_err(|_| OpError::NotFound(path.to_string()))?;
         let (folder, name) = match path.rsplit_once('/') {
             Some((d, n)) => (d, n),
@@ -304,11 +307,9 @@ impl Vault {
         let target = self.available_path(folder, stem, ext);
         let to_abs = self.write_path(&target)?;
         let copied = if meta.is_dir() {
-            copy_indexed_tree(&from_abs, &to_abs)
+            copy_folder(&from_abs, &to_abs)
         } else {
-            std::fs::copy(&from_abs, &to_abs)
-                .map(|_| ())
-                .map_err(io("copy", &from_abs))
+            copy_new(&from_abs, &to_abs).map_err(io("copy", &from_abs))
         };
         // Whatever landed before a failure is on disk, and the list has to
         // say so either way.
@@ -487,16 +488,38 @@ impl Vault {
     }
 }
 
-/// Copies the folder `from` to `to`, which does not exist yet, as the
-/// scanner sees it: regular files and folders, with dot-prefixed entries
-/// skipped and links neither followed nor copied. Every file's bytes are
-/// copied as they are. (The trash's `copy_tree` below is the other thing:
-/// it takes everything, because a trashed folder must come back whole.)
-fn copy_indexed_tree(from: &Path, to: &Path) -> Result<(), OpError> {
+/// Copies the bytes and permissions of the file `from` to `to`, which must
+/// not exist: whatever is there, a link included, makes it fail.
+fn copy_new(from: &Path, to: &Path) -> std::io::Result<()> {
+    let mut read = std::fs::OpenOptions::new();
+    read.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        read.custom_flags(libc::O_NOFOLLOW);
+    }
+    let mut source = read.open(from)?;
+    let mut copy = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(to)?;
+    std::io::copy(&mut source, &mut copy)?;
+    copy.set_permissions(source.metadata()?.permissions())
+}
+
+/// Copies the folder `from` to `to`, which must not exist: every regular
+/// file and folder under it, but for folders whose names start with a dot,
+/// with links neither followed nor copied. Every file's bytes are copied as
+/// they are. (The trash's `copy_tree` below is the other thing: it takes
+/// everything, because a trashed folder must come back whole.)
+fn copy_folder(from: &Path, to: &Path) -> Result<(), OpError> {
     let walker = walkdir::WalkDir::new(from)
         .follow_links(false)
         .into_iter()
-        .filter_entry(|e| !(e.depth() > 0 && e.file_name().to_string_lossy().starts_with('.')));
+        .filter_entry(|e| {
+            let hidden = e.depth() > 0 && e.file_name().to_string_lossy().starts_with('.');
+            !(hidden && e.file_type().is_dir())
+        });
     for entry in walker {
         let entry = entry.map_err(|e| OpError::Io {
             action: "read",
@@ -514,9 +537,9 @@ fn copy_indexed_tree(from: &Path, to: &Path) -> Result<(), OpError> {
             .expect("entry under the folder");
         let dest = to.join(rel);
         if entry.file_type().is_dir() {
-            std::fs::create_dir_all(&dest).map_err(io("create folder", &dest))?;
+            std::fs::create_dir(&dest).map_err(io("create folder", &dest))?;
         } else if entry.file_type().is_file() {
-            std::fs::copy(entry.path(), &dest).map_err(io("copy", entry.path()))?;
+            copy_new(entry.path(), &dest).map_err(io("copy", entry.path()))?;
         }
     }
     Ok(())
@@ -751,9 +774,9 @@ mod tests {
     }
 
     /// A folder's copy is a sibling named by the same rule as a file's --
-    /// `Sub 1`, then `Sub 2` -- holding every file and folder the scanner
-    /// would index, byte for byte, with the dot-files the scanner skips left
-    /// behind and nothing of the original touched.
+    /// `Sub 1`, then `Sub 2` -- holding its files and folders byte for byte,
+    /// `Empty/.keep` among them as in Obsidian's own copy, with nothing of
+    /// the original touched and nothing listed that the scanner skips.
     #[test]
     fn a_folder_copy_is_a_byte_identical_sibling() {
         let (dir, mut v) = vault();
@@ -766,7 +789,9 @@ mod tests {
         )
         .unwrap();
         fs::write(r.join("Sub/board.canvas"), "{\"nodes\":[]}").unwrap();
-        fs::write(r.join("Sub/.hidden"), "h").unwrap();
+        fs::write(r.join("Sub/Empty/.keep"), "k").unwrap();
+        fs::create_dir(r.join("Sub/.git")).unwrap();
+        fs::write(r.join("Sub/.git/config"), "g").unwrap();
         v.rescan().unwrap();
         let originals = [
             "Sub/S.md",
@@ -790,10 +815,10 @@ mod tests {
             assert_eq!(&fs::read(r.join(&copied)).unwrap(), bytes, "{copied}");
             assert_eq!(&fs::read(r.join(p)).unwrap(), bytes, "{p} was touched");
         }
-        assert!(r.join("Sub 1/Empty").is_dir(), "empty folders come along");
+        assert_eq!(fs::read(r.join("Sub 1/Empty/.keep")).unwrap(), b"k");
         assert!(
-            !r.join("Sub 1/.hidden").exists(),
-            "what the scanner skips is not copied"
+            !r.join("Sub 1/.git").exists(),
+            "a dot folder's copy was not observed, and none is made"
         );
         let mut added: Vec<&str> = changes
             .iter()
@@ -826,6 +851,38 @@ mod tests {
         let (nested, _) = v.duplicate("Sub/Deep").unwrap();
         assert_eq!(nested, "Sub/Deep 1", "a nested folder copies beside itself");
         assert!(r.join("Sub/Deep 1/D.md").is_file());
+    }
+
+    /// A copy reads no link's target and writes over nothing: a link in the
+    /// folder is left out, a link asked for by name is refused, and one
+    /// standing where the copy would go stops it, its target untouched.
+    #[cfg(unix)]
+    #[test]
+    fn a_copy_follows_no_link_and_overwrites_nothing() {
+        use std::os::unix::fs::symlink;
+        let (dir, mut v) = vault();
+        let r = dir.path();
+        let outside = tempfile::tempdir().unwrap();
+        let secret = outside.path().join("secret.md");
+        fs::write(&secret, "secret").unwrap();
+        symlink(&secret, r.join("Sub/link.md")).unwrap();
+        symlink(outside.path(), r.join("Sub/linked")).unwrap();
+        v.duplicate("Sub").unwrap();
+        assert!(r.join("Sub 1/S.md").is_file());
+        assert!(fs::symlink_metadata(r.join("Sub 1/link.md")).is_err());
+        assert!(fs::symlink_metadata(r.join("Sub 1/linked")).is_err());
+        assert!(v.duplicate("Sub/link.md").is_err());
+
+        // A link to nothing is no file to `available_path`, which offers
+        // its name.
+        let unborn = outside.path().join("unborn");
+        symlink(&unborn, r.join("A 1.md")).unwrap();
+        symlink(&unborn, r.join("Sub 2")).unwrap();
+        assert!(v.duplicate("A.md").is_err());
+        assert!(v.duplicate("Sub").is_err());
+        assert!(!unborn.exists());
+        assert!(copy_new(&r.join("A.md"), &r.join("Sub/S.md")).is_err());
+        assert_eq!(fs::read(r.join("Sub/S.md")).unwrap(), b"s");
     }
 
     /// A file's copy puts the number before the extension; a folder's name

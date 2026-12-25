@@ -356,6 +356,9 @@ pub enum EditorEvent {
         spelling: Option<crate::spellcheck::SpellHit>,
         /// What the Format and Paragraph submenus check at the caret.
         checks: crate::file_menu::MenuChecks,
+        /// The selection as it stood when the click arrived, the caret for
+        /// an empty one: what a plugin's `editor-menu` rows are asked about.
+        before: Range<usize>,
     },
     /// Enter in the note's inline title: the file takes the typed name. The
     /// workspace owns renames, and the validator and link rewrite with them.
@@ -6733,7 +6736,8 @@ impl Editor {
         let Some(at) = self.offset_at_point(window, event.position) else {
             return;
         };
-        let mut selection = self.buf.clipboard_text(&[self.buf.selection()]);
+        let before = self.buf.selection();
+        let mut selection = self.buf.clipboard_text(std::slice::from_ref(&before));
         let mut keep = crate::file_menu::right_click_caret(&self.buf.selection(), at).is_none();
         // A misspelled word under the pointer is selected, the caret at its
         // end, and the menu leads with its corrections (Chromium's way).
@@ -6766,6 +6770,7 @@ impl Editor {
             link,
             spelling,
             checks,
+            before,
         });
         cx.notify();
     }
@@ -6802,6 +6807,7 @@ impl Editor {
             link,
             spelling: None,
             checks,
+            before: self.buf.selection(),
         });
         true
     }
@@ -10038,7 +10044,7 @@ mod tests {
     /// opens in]]): the basename without `.md`, all of it selected, so the
     /// first key typed replaces `Untitled`. With the inline title off, or
     /// over a canvas card's fixed title, there is nothing to open, and the
-    /// workspace falls back to the rename prompt.
+    /// workspace goes to the view header's title instead.
     #[test]
     fn a_new_notes_title_opens_with_all_of_its_name_selected() {
         let edit = selected_title_field(None, true, "Notes/Untitled 2.md")

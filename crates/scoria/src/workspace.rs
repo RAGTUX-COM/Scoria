@@ -3129,6 +3129,19 @@ struct TitleEdit {
     editing: inline_field::Editing,
 }
 
+impl TitleEdit {
+    /// The title of group `group`, showing the file `path`, opened with the
+    /// whole of its name selected, so that the first key typed replaces it.
+    fn selected(group: u64, path: String) -> TitleEdit {
+        let name = leaf_title(Some(&path), ViewMode::Reading).to_string();
+        TitleEdit {
+            group,
+            path,
+            editing: inline_field::Editing::selected(name),
+        }
+    }
+}
+
 /// The payload of a divider drag: which split, and the boundary between
 /// which two of its children.
 #[derive(Debug, Clone)]
@@ -4709,6 +4722,7 @@ fn view_subscriptions(
                     link,
                     spelling,
                     checks,
+                    before,
                 } => {
                     this.open_editor_menu(
                         *position,
@@ -4720,12 +4734,14 @@ fn view_subscriptions(
                         cx,
                     );
                     // What a plugin's `editor-menu` rows are told: the
-                    // note this editor holds and its selection now, after
-                    // the click placed the caret. Not copied out when no
-                    // plugin adds rows to menus.
+                    // note this editor holds and its selection from before
+                    // the click placed the caret, as Obsidian's handler
+                    // reads it (2026-12-24). A click on a row tells the
+                    // plugin the same. Not copied out when no plugin adds
+                    // rows to menus.
                     if this.plugins_want_menus() {
                         let held = editor.read(cx);
-                        let range = held.selection();
+                        let range = before.clone();
                         let asked = PluginEditorMenu {
                             path: held.name.to_string(),
                             selection: held.text().get(range.clone()).unwrap_or("").to_string(),
@@ -4940,7 +4956,7 @@ impl Workspace {
                     ExplorerEvent::MoveInto { path, folder } => {
                         this.drop_into_folder(path, folder, window, cx)
                     }
-                    ExplorerEvent::Duplicate(path) => this.duplicate(path, cx),
+                    ExplorerEvent::Duplicate(path) => this.duplicate(path, window, cx),
                     ExplorerEvent::Delete(path) => this.start_delete(path, window, cx),
                     ExplorerEvent::Bookmark(path) => this.start_bookmark_path(path, window, cx),
                     ExplorerEvent::MergeWith(path) => this.start_merge_of(path.clone(), window, cx),
@@ -8265,13 +8281,8 @@ impl Workspace {
             | "file-explorer:new-file-in-new-pane" => {
                 // Obsidian's "Create new note" goes to a new tab too, unless
                 // the active one is empty; "in current tab" replaces the
-                // note, and "to the right" would split, which is a new tab
-                // in the one strip Scoria has.
-                let fresh_tab = match id {
-                    "file-explorer:new-file-in-current-tab" => false,
-                    "file-explorer:new-file-in-new-pane" => true,
-                    _ => self.current.is_some(),
-                };
+                // note, and "Create note to the right" splits (below).
+                let fresh_tab = id == "file-explorer:new-file" && self.current.is_some();
                 // The folder follows the note that was open, so it is
                 // settled before the new tab empties the main area.
                 let folder = self
@@ -8285,6 +8296,10 @@ impl Workspace {
                         )
                     })
                     .unwrap_or_default();
+                if id == "file-explorer:new-file-in-new-pane" {
+                    self.new_note_to_the_right(&folder, window, cx);
+                    return;
+                }
                 if fresh_tab {
                     self.new_tab(cx);
                 }
@@ -8298,7 +8313,7 @@ impl Workspace {
             }
             "file-explorer:duplicate-file" => {
                 if let Some(current) = self.current.clone() {
-                    self.duplicate(&current, cx);
+                    self.duplicate(&current, window, cx);
                 }
             }
             "workspace:edit-file-title" => {
@@ -11555,33 +11570,93 @@ impl Workspace {
     /// `Untitled`, and Enter renames the file through the title's own
     /// commit. Which tab it lands in is the caller's.
     ///
-    /// With `showInlineTitle` off there is no inline title to focus. What
-    /// Obsidian focuses then is unrecorded, so the rename prompt this used
-    /// to open every time (the one `workspace:edit-file-title` opens) stays
-    /// for that case rather than a guess.
+    /// With `showInlineTitle` off the view header's title takes the focus
+    /// instead, selected the same way
+    /// ([[Specification#A new note without an inline title, in reading mode,
+    /// and in a new pane]]). With the header off too ("Show tab title bar")
+    /// there is no title on screen, which was not probed: the rename prompt
+    /// `workspace:edit-file-title` opens stays for that.
     fn new_note(&mut self, folder: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(state) = self.state.clone() else {
+        if let Some(path) = self.make_untitled_note(folder, cx) {
+            self.open_new_note(path, window, cx);
+        }
+    }
+
+    /// `file-explorer:new-file-in-new-pane` ("Create note to the right"): a
+    /// new group to the right of the active one, half its width, holding
+    /// only the new note, which opens as [`Workspace::new_note`]'s does
+    /// (Obsidian 1.15.1, 2026-12-24). The note is made first, so that a
+    /// failure leaves no empty group behind.
+    fn new_note_to_the_right(&mut self, folder: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(path) = self.make_untitled_note(folder, cx) else {
             return;
         };
+        self.flush_save(cx);
+        self.stash_active_group();
+        let mode = self.default_mode();
+        self.split_off(Tab::empty(mode), mode, SplitDirection::Vertical, window, cx);
+        self.open_new_note(path, window, cx);
+    }
+
+    /// Makes the empty `Untitled.md`, or the next free number, in `folder`;
+    /// a failure is reported.
+    fn make_untitled_note(&mut self, folder: &str, cx: &mut Context<Self>) -> Option<String> {
+        let state = self.state.clone()?;
         let path = state.vault().available_path(folder, "Untitled", "md");
         match state.create_note(&path, "") {
             Ok(changes) => {
                 self.after_changes(changes, cx);
-                self.open_file(path.clone(), None, cx);
-                // Editing even under `defaultViewMode: preview`, as before:
-                // the title the focus goes to is the editor's field.
-                let mode = self.editing_mode();
-                self.set_mode(mode, window, cx);
-                // Only the new note's own title: had it failed to open, the
-                // editor would still hold the note that was there before.
-                let titled = self.current.as_deref() == Some(path.as_str())
-                    && self.editor.update(cx, |e, cx| e.enter_title_from_above(cx));
-                if !titled {
-                    self.start_rename(&path, window, cx);
-                }
+                Some(path)
             }
-            Err(err) => self.report(err, cx),
+            Err(err) => {
+                self.report(err, cx);
+                None
+            }
         }
+    }
+
+    /// Opens the note just made at `path` in the active tab, for editing and
+    /// with its title focused ([`Workspace::new_note`]).
+    fn open_new_note(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_file(path.clone(), None, cx);
+        // Editing even under `defaultViewMode: preview`, as Obsidian opens
+        // it: the title the focus goes to is the editor's field.
+        let mode = self.editing_mode();
+        self.set_mode(mode, window, cx);
+        // Only the new note's own title: had it failed to open, the
+        // editor would still hold the note that was there before.
+        let titled = self.current.as_deref() == Some(path.as_str())
+            && (self.editor.update(cx, |e, cx| e.enter_title_from_above(cx))
+                || self.enter_view_title(window, cx));
+        if !titled {
+            self.start_rename(&path, window, cx);
+        }
+    }
+
+    /// The active group's view-header title opened with its text selected
+    /// and given the keyboard. Says whether there was one: none with "Show
+    /// tab title bar" off, and none over a leaf with no file.
+    fn enter_view_title(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(path) = self.current.clone().filter(|_| self.show_view_header()) else {
+            return false;
+        };
+        self.title_edit = Some(TitleEdit::selected(self.active_group_id(), path));
+        // As in [`Workspace::title_clicked`], the field may only be painted
+        // by the next frame; and as in [`Workspace::focus_main`], the
+        // active group may be in another window.
+        let focus = self.title_focus.clone();
+        let take = move |window: &mut Window, cx: &mut App| {
+            window.focus(&focus, cx);
+            window.on_next_frame(move |window, cx| window.focus(&focus, cx));
+        };
+        let target = self.active_window_handle();
+        if target == window.window_handle() {
+            take(window, cx);
+        } else {
+            target.update(cx, |_, window, cx| take(window, cx)).ok();
+        }
+        cx.notify();
+        true
     }
 
     /// `canvas:new-file`: `Untitled.canvas` (or the next free number) in
@@ -12629,11 +12704,16 @@ impl Workspace {
             return;
         }
         self.refresh_vault_views(cx);
-        // The field is on the row, so the row has to be on screen.
+        self.name_new_folder(&path, window, cx);
+    }
+
+    /// The row of a folder just made put into inline rename with its name
+    /// selected. The field is on the row, so the row has to be on screen.
+    fn name_new_folder(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.leave_search_field(window, cx);
         self.left_visible = true;
         self.left_tab = LeftTab::Files;
-        self.explorer.update(cx, |e, cx| e.start_rename(&path, cx));
+        self.explorer.update(cx, |e, cx| e.start_rename(path, cx));
         cx.notify();
     }
 
@@ -12693,15 +12773,19 @@ impl Workspace {
         }
     }
 
-    fn duplicate(&mut self, path: &str, cx: &mut Context<Self>) {
+    /// "Make a copy", as Obsidian 1.15.1 leaves it (2026-12-24,
+    /// `folder-copy-links.mjs`): a folder's copy has its row in inline
+    /// rename with the name selected, and a note's copy opens with its
+    /// inline title focused and selected. A note's copy with no inline title
+    /// to focus (`showInlineTitle` off, or a tab in reading view) was not
+    /// probed and just opens, as does a file that is not a note.
+    fn duplicate(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
         let Some(state) = self.state.clone() else {
             return;
         };
         let is_folder = state.vault().absolute(path).is_dir();
         match state.duplicate(path) {
-            // Nothing is reported for a copy that worked either; the new
-            // file opening, or the new folder showing in the tree, is the
-            // feedback.
+            // Nothing is reported for a copy that worked.
             Ok((copy, changes)) if is_folder => {
                 // An empty folder's copy changes no file, and
                 // `after_changes` would leave the tree as it was.
@@ -12710,13 +12794,17 @@ impl Workspace {
                 } else {
                     self.after_changes(changes, cx);
                 }
-                self.left_tab = LeftTab::Files;
-                self.explorer.update(cx, |e, cx| e.reveal_folder(&copy, cx));
-                cx.notify();
+                self.name_new_folder(&copy, window, cx);
             }
             Ok((copy, changes)) => {
                 self.after_changes(changes, cx);
-                self.open_file(copy, None, cx);
+                self.open_file(copy.clone(), None, cx);
+                if self.current.as_deref() == Some(copy.as_str())
+                    && self.main_view(cx) == MainView::Editor
+                    && self.editor.update(cx, |e, cx| e.enter_title_from_above(cx))
+                {
+                    self.focus_main(window, cx);
+                }
             }
             Err(err) => self.report(err, cx),
         }
@@ -15168,7 +15256,6 @@ impl Workspace {
     ) {
         self.flush_save(cx);
         self.stash_active_group();
-        let from = self.active_group_id();
         let (tab, mode_before_graph) = match path {
             None => (self.copy_of_active_tab(), self.mode_before_graph),
             Some(path) => {
@@ -15177,15 +15264,9 @@ impl Workspace {
                 (tab, mode)
             }
         };
-        let id = self.new_group(tab.mode, window, cx);
-        self.place_beside(from, id, direction, true);
-        let Some(ix) = self.group_ix(id) else {
+        if !self.split_off(tab, mode_before_graph, direction, window, cx) {
             return;
-        };
-        self.groups[ix].tabs = vec![tab];
-        self.groups[ix].active_tab = 0;
-        self.groups[ix].mode_before_graph = mode_before_graph;
-        self.load_group(ix, cx);
+        }
         // The new group's views are empty: put the note in them.
         if let (Some(path), Some(state)) = (self.current.clone(), self.state.clone()) {
             if self.mode.is_editing() {
@@ -15195,6 +15276,30 @@ impl Workspace {
             self.opening_note = true;
             self.show_file(&path, &state, cx);
         }
+    }
+
+    /// A new group beside the active one, holding `tab` alone, made the
+    /// active one. Call with the active group stashed. Its views are empty
+    /// until something is shown in them.
+    fn split_off(
+        &mut self,
+        tab: Tab,
+        mode_before_graph: ViewMode,
+        direction: SplitDirection,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let from = self.active_group_id();
+        let id = self.new_group(tab.mode, window, cx);
+        self.place_beside(from, id, direction, true);
+        let Some(ix) = self.group_ix(id) else {
+            return false;
+        };
+        self.groups[ix].tabs = vec![tab];
+        self.groups[ix].active_tab = 0;
+        self.groups[ix].mode_before_graph = mode_before_graph;
+        self.load_group(ix, cx);
+        true
     }
 
     /// A twin of the active tab, which is what a split and "Open in new
@@ -25478,6 +25583,22 @@ mod tests {
             );
             assert!(!header_shows_mode_switch(&closed.path, closed.mode));
         }
+    }
+
+    /// A new note with `showInlineTitle` off has the view header's title
+    /// focused with `Untitled` selected (Obsidian 1.15.1): the first key
+    /// typed replaces the name, and Enter renames the note where it is.
+    #[test]
+    fn a_new_notes_header_title_opens_with_its_name_selected() {
+        let mut edit = TitleEdit::selected(3, "Notes/Untitled 2.md".into());
+        assert_eq!(edit.group, 3);
+        assert_eq!(edit.editing.field.text(), "Untitled 2");
+        assert_eq!(edit.editing.field.selection(), 0.."Untitled 2".len());
+        edit.editing.field.insert("Plan");
+        assert_eq!(
+            renamed_path(&edit.path, edit.editing.field.text(), false).as_deref(),
+            Ok("Notes/Plan.md")
+        );
     }
 
     /// Enter in the view-header title renames the file the field opened on,

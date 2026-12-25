@@ -6671,7 +6671,7 @@ leaf's two keys read from and written back into `workspace.json`, and
 `FileExplorer::follow`, which highlights the open file and only expands to it
 with auto-reveal on. New folder makes `Untitled` and renames it on the row
 since 2026-11-16 (see [[#Observed New folder and the file pickers' order, Obsidian 1.15.0]]),
-and the search filter is not built.
+New note focuses the new note's inline title since 2026-12-24 (see [[#Which tab a new note opens in]]), and the search filter is not built.
 
 **Unprobed:** the computed colour and background of the `is-active` button
 (Scoria paints the accent on the hover wash); whether a visible row of the
@@ -14047,6 +14047,14 @@ With `Plan` open in the active tab:
 
 With an empty tab active, the first four all use that tab. The focus is the inline title each
 time.
+
+Scoria focuses the inline title with its whole text selected since 2026-12-24 (before, every
+gesture opened a "Rename file" prompt over the new note), so typing replaces `Untitled` and Enter
+renames the file; see
+[[Development#A new note opens with its inline title focused, 2026-12-24]]. **Unprobed:** what Obsidian focuses with `showInlineTitle` off, where Scoria still
+opens the rename prompt `workspace:edit-file-title` opens; and which view a new note opens in
+under `defaultViewMode: preview`, where Scoria edits it (`livePreview` choosing Live Preview or
+Source). `file-explorer:new-file-in-new-pane` opens a new tab rather than a split in Scoria.
 
 ### The Outline's heading drag
 

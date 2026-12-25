@@ -5902,15 +5902,20 @@ impl Editor {
     }
 
     /// The inline title opened with its text selected, which is where Arrow
-    /// Up from the first line leaves it (probe of 2026-11-08).
-    fn enter_title_from_above(&mut self, cx: &mut Context<Self>) -> bool {
-        if self.fixed_title.is_some() {
-            return false;
-        }
-        let Some(title) = self.inline_title().map(str::to_string) else {
+    /// Up from the first line leaves it (probe of 2026-11-08), and where a
+    /// new note opens (the workspace's `new_note`: Obsidian focuses the new
+    /// note's inline title, [[Specification#Which tab a new note opens
+    /// in]]). Says whether there was a title to open: none with
+    /// `showInlineTitle` off, and none over a fixed title.
+    pub fn enter_title_from_above(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(edit) = selected_title_field(
+            self.fixed_title.as_deref(),
+            self.show_inline_title,
+            self.name.as_ref(),
+        ) else {
             return false;
         };
-        self.title_edit = Some(inline_field::Editing::selected(title));
+        self.title_edit = Some(edit);
         cx.notify();
         true
     }
@@ -9874,9 +9879,44 @@ fn caret_menu_point(left: f32, top: f32, bottom: f32) -> (f32, f32) {
     ((left + 1.).ceil(), (middle + 1.).ceil())
 }
 
+/// The inline title of the note `name` opened as a field with all of its
+/// text selected, or `None` when there is no title to open: `showInlineTitle`
+/// off, a file that is not a note, or a fixed title (a canvas card's, which
+/// nothing typed may rename).
+fn selected_title_field(
+    fixed_title: Option<&str>,
+    show_inline_title: bool,
+    name: &str,
+) -> Option<inline_field::Editing> {
+    if fixed_title.is_some() {
+        return None;
+    }
+    crate::reading::view::shown_title(show_inline_title, Some(name))
+        .map(inline_field::Editing::selected)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A new note opens with its inline title focused and selected for
+    /// typing over (Obsidian 1.15.1, [[Specification#Which tab a new note
+    /// opens in]]): the basename without `.md`, all of it selected, so the
+    /// first key typed replaces `Untitled`. With the inline title off, or
+    /// over a canvas card's fixed title, there is nothing to open, and the
+    /// workspace falls back to the rename prompt.
+    #[test]
+    fn a_new_notes_title_opens_with_all_of_its_name_selected() {
+        let edit = selected_title_field(None, true, "Notes/Untitled 2.md")
+            .expect("a note with the inline title on has a title to open");
+        assert_eq!(edit.field.text(), "Untitled 2");
+        assert_eq!(edit.field.selection(), 0.."Untitled 2".len());
+        assert!(edit.marked.is_none());
+
+        assert!(selected_title_field(None, false, "Untitled.md").is_none());
+        assert!(selected_title_field(Some("Untitled"), true, "Untitled.md").is_none());
+        assert!(selected_title_field(None, true, "Board.canvas").is_none());
+    }
 
     /// Another text's spans can end inside a character of this line's; the
     /// runs given to the text system never do.

@@ -11152,8 +11152,17 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Creates `Untitled.md` (or the next free number) in `folder`, opens it
-    /// for editing and asks for its name, the way Ctrl+N does in Obsidian.
+    /// Creates `Untitled.md` (or the next free number) in `folder` and opens
+    /// it for editing with the inline title focused and its text selected,
+    /// the way every New note gesture does in Obsidian 1.15.1
+    /// ([[Specification#Which tab a new note opens in]]): typing replaces
+    /// `Untitled`, and Enter renames the file through the title's own
+    /// commit. Which tab it lands in is the caller's.
+    ///
+    /// With `showInlineTitle` off there is no inline title to focus. What
+    /// Obsidian focuses then is unrecorded, so the rename prompt this used
+    /// to open every time (the one `workspace:edit-file-title` opens) stays
+    /// for that case rather than a guess.
     fn new_note(&mut self, folder: &str, window: &mut Window, cx: &mut Context<Self>) {
         let Some(state) = self.state.clone() else {
             return;
@@ -11163,9 +11172,17 @@ impl Workspace {
             Ok(changes) => {
                 self.after_changes(changes, cx);
                 self.open_file(path.clone(), None, cx);
+                // Editing even under `defaultViewMode: preview`, as before:
+                // the title the focus goes to is the editor's field.
                 let mode = self.editing_mode();
                 self.set_mode(mode, window, cx);
-                self.start_rename(&path, window, cx);
+                // Only the new note's own title: had it failed to open, the
+                // editor would still hold the note that was there before.
+                let titled = self.current.as_deref() == Some(path.as_str())
+                    && self.editor.update(cx, |e, cx| e.enter_title_from_above(cx));
+                if !titled {
+                    self.start_rename(&path, window, cx);
+                }
             }
             Err(err) => self.report(err, cx),
         }

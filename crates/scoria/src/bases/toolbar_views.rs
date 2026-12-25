@@ -38,6 +38,32 @@ use scoria_bases::layout::{self, ImageFit, Layout, Markers, RowHeight, LAYOUTS};
 use scoria_formats::base::{Base, View, DEFAULT_VIEW_NAME, DEFAULT_VIEW_TYPE};
 use serde_json::json;
 
+/// One row of a page header's menu.
+pub(super) struct PageMenuRow {
+    pub id: &'static str,
+    pub icon: Option<&'static str>,
+    pub label: &'static str,
+    /// The label and icon in the warning colour.
+    pub warning: bool,
+    pub checked: bool,
+}
+
+impl PageMenuRow {
+    pub(super) const fn plain(
+        id: &'static str,
+        icon: Option<&'static str>,
+        label: &'static str,
+    ) -> PageMenuRow {
+        PageMenuRow {
+            id,
+            icon,
+            label,
+            warning: false,
+            checked: false,
+        }
+    }
+}
+
 impl BasesView {
     /// The rows the panel lists: every view, narrowed by the search field.
     fn views_rows(&self, base: &Base, cx: &Context<Self>) -> Vec<(usize, View)> {
@@ -393,7 +419,26 @@ impl BasesView {
             // error block instead.
             Layout::Unknown(_) => {}
         }
-        let menu = self.render_page_menu(ix, theme, cx);
+        let menu = self.render_page_menu(
+            vec![
+                Some(PageMenuRow {
+                    checked: ix == 0,
+                    ..PageMenuRow::plain("default", Some("layers-2"), "Default view")
+                }),
+                Some(PageMenuRow::plain(
+                    "duplicate",
+                    Some("files"),
+                    "Duplicate view",
+                )),
+                None,
+                Some(PageMenuRow {
+                    warning: true,
+                    ..PageMenuRow::plain("delete", Some("trash-2"), "Delete view")
+                }),
+            ],
+            theme,
+            cx,
+        );
         div()
             .flex()
             .flex_col()
@@ -517,10 +562,11 @@ impl BasesView {
         (ids, options)
     }
 
-    /// The page header's menu, hung under its `more-vertical` button.
-    fn render_page_menu(
+    /// The page header's menu, hung under its `more-vertical` button: its
+    /// rows, a `None` drawing a separator.
+    pub(super) fn render_page_menu(
         &self,
-        ix: usize,
+        rows: Vec<Option<PageMenuRow>>,
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
@@ -531,13 +577,14 @@ impl BasesView {
             .anchor(key("bases-page-menu", 0))
             .map(|b| Point::new(b.origin.x, b.origin.y + b.size.height + px(2.)))
             .unwrap_or_default();
-        let is_default = ix == 0;
-        let row = |id: &'static str,
-                   icon_name: &'static str,
-                   label: &'static str,
-                   warning: bool,
-                   checked: bool,
-                   cx: &mut Context<Self>| {
+        let row = |row: PageMenuRow, cx: &mut Context<Self>| {
+            let PageMenuRow {
+                id,
+                icon: icon_name,
+                label,
+                warning,
+                checked,
+            } = row;
             let color = if warning {
                 theme.tokens.text_error
             } else {
@@ -565,7 +612,7 @@ impl BasesView {
                     cx.stop_propagation();
                     this.page_menu_pick(id, window, cx);
                 }))
-                .child(icon(icon_name, ICON_SIZE, icon_color))
+                .children(icon_name.map(|name| icon(name, ICON_SIZE, icon_color)))
                 .child(
                     div()
                         .flex_1()
@@ -591,30 +638,17 @@ impl BasesView {
             .text_size(px(FONT_UI_SMALL))
             .occlude()
             .child(self.measure(key("bases-page-menu-list", 0)))
-            .child(row(
-                "default",
-                "layers-2",
-                "Default view",
-                false,
-                is_default,
-                cx,
-            ))
-            .child(row(
-                "duplicate",
-                "files",
-                "Duplicate view",
-                false,
-                false,
-                cx,
-            ))
-            .child(
-                div()
-                    .my(px(6.))
-                    .mx(px(-6.))
-                    .h(px(1.))
-                    .bg(theme.tokens.background_modifier_border),
-            )
-            .child(row("delete", "trash-2", "Delete view", true, false, cx));
+            .children(rows.into_iter().map(|entry| {
+                match entry {
+                    Some(entry) => row(entry, cx).into_any_element(),
+                    None => div()
+                        .my(px(6.))
+                        .mx(px(-6.))
+                        .h(px(1.))
+                        .bg(theme.tokens.background_modifier_border)
+                        .into_any_element(),
+                }
+            }));
         Some(
             deferred(
                 anchored()
@@ -631,6 +665,10 @@ impl BasesView {
     /// A row of the page header's menu.
     fn page_menu_pick(&mut self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) {
         self.toolbar.header_menu = false;
+        if id == "delete-summary" {
+            self.delete_new_summary(window, cx);
+            return;
+        }
         let Page::Configure(ix) = self.toolbar.page.clone() else {
             return;
         };

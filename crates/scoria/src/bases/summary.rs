@@ -29,7 +29,9 @@
 //! nothing. Once a name and a formula are typed the base holds a top-level
 //! `summaries: {name: formula}` and the column's summary is that name, with
 //! no button pressed; Escape goes back to the list, where the new summary is
-//! listed among the built-ins by name. [`BasesView::write_new_summary`]
+//! listed among the built-ins by name. The page's `more-vertical` menu holds
+//! one row, *Delete summary* ([`BasesView::delete_new_summary`]).
+//! [`BasesView::write_new_summary`]
 //! writes when the formula parses, which is the one point the run's bytes
 //! were read after; whether Obsidian writes a half-typed formula is unseen.
 //!
@@ -62,6 +64,7 @@ use crate::assets::icon;
 use crate::bases::cells::CELL_PAD;
 use crate::bases::table::{HEADER_ROW_KEY, MIN_COLUMN_WIDTH};
 use crate::bases::toolbar::{Field, Page, Panel, ROW_HEIGHT};
+use crate::bases::toolbar_views::PageMenuRow;
 use crate::bases::view::BasesView;
 use crate::bases::writes::same_property;
 use crate::theme::{Theme, FONT_UI_SMALL, FONT_UI_SMALLER, ICON_SIZE};
@@ -100,13 +103,14 @@ pub struct SummaryTarget {
 /// The ids the view's `summaries` names, so the table knows whether to draw
 /// the rows at all.
 pub fn has_summaries(view: &View) -> bool {
-    !view.summaries.is_empty()
+    view.summaries.as_ref().is_some_and(|m| !m.is_empty())
 }
 
 /// The summary the view sets for a column, by the column's id.
 pub fn summary_of<'a>(view: &'a View, id: &str) -> Option<&'a str> {
     view.summaries
         .iter()
+        .flatten()
         .find(|(k, _)| same_property(k, id))
         .map(|(_, v)| v.as_str())
 }
@@ -294,8 +298,9 @@ impl BasesView {
         };
         self.edit_view(
             move |view| {
-                view.summaries.retain(|k, _| !same_property(k, &id));
-                view.summaries.insert(id, name);
+                let map = view.summaries.get_or_insert_with(Default::default);
+                map.retain(|k, _| !same_property(k, &id));
+                map.insert(id, name);
             },
             cx,
         );
@@ -315,7 +320,7 @@ impl BasesView {
             return;
         };
         self.edit_view(
-            move |view| view.summaries.retain(|k, _| !same_property(k, &id)),
+            move |view| view.remove_summaries(|k| same_property(k, &id)),
             cx,
         );
         self.close_panel(window, cx);
@@ -406,8 +411,9 @@ impl BasesView {
                     }
                 }
                 if let Some(view) = base.views.get_mut(ix) {
-                    view.summaries.retain(|k, _| !same_property(k, &id));
-                    view.summaries.insert(id, key);
+                    let map = view.summaries.get_or_insert_with(Default::default);
+                    map.retain(|k, _| !same_property(k, &id));
+                    map.insert(id, key);
                 }
             },
             cx,
@@ -415,6 +421,31 @@ impl BasesView {
         if let Page::NewSummary { written, .. } = &mut self.toolbar.page {
             *written = Some(name);
         }
+    }
+
+    /// The page menu's *Delete summary*: a summary already written goes with
+    /// the column's use of it ([`scoria_bases::layout::delete_summary`]), and
+    /// the page goes back to the Summarize list (observed,
+    /// `2026-12-24-bases-cell-escape.json`, `s06`). With nothing written yet
+    /// there is nothing to delete; the run opened that menu but did not
+    /// click it.
+    pub(super) fn delete_new_summary(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Page::NewSummary { written, .. } = self.toolbar.page.clone() else {
+            return;
+        };
+        let id = self
+            .toolbar
+            .summary
+            .and_then(|t| self.table().and_then(|tb| tb.columns.get(t.column)))
+            .map(|c| c.id.clone());
+        if let (Some(name), Some(id)) = (written, id) {
+            let ix = self.view_ix();
+            self.edit_base(
+                move |base| scoria_bases::layout::delete_summary(base, ix, &id, &name),
+                cx,
+            );
+        }
+        self.page_back(window, cx);
     }
 
     /// How many rows the page's list has: the options, *Add summary*, and
@@ -669,12 +700,25 @@ impl BasesView {
                 )
                 .into_any_element(),
         ];
+        // Observed on 1.15.1 (`2026-12-24-bases-cell-escape.json`, `s06`):
+        // one row, in the danger section and with no icon, whether or not
+        // anything has been typed. Its colour was not read; it is drawn as
+        // the Configure view page's own delete row is.
+        let menu = self.render_page_menu(
+            vec![Some(PageMenuRow {
+                warning: true,
+                ..PageMenuRow::plain("delete-summary", None, "Delete summary")
+            })],
+            theme,
+            cx,
+        );
         div()
             .flex()
             .flex_col()
             .w_full()
-            .child(self.page_header(SharedString::from(title), false, theme, cx))
+            .child(self.page_header(SharedString::from(title), true, theme, cx))
             .child(self.page_form(rows))
+            .children(menu)
             .into_any_element()
     }
 

@@ -464,15 +464,13 @@ fn sorted(mut keyed: Vec<Keyed>, sort: &[Sort]) -> Vec<Keyed> {
 /// name `serde_yaml`: `scoria-bases` does not depend on it, and the entries'
 /// type arrives through [`scoria_formats`].
 ///
-/// `None` when the view has no `groupOrder`. The model keeps the key as a
-/// list that is empty when absent, so `groupOrder: []` reads as no key —
-/// which is also what the writer does with one.
+/// `None` when the view has no `groupOrder`. An empty one names no group, so
+/// it shows none (observed on 1.15.1, `2026-12-24-bases-cell-escape.json`,
+/// s05: no heading and no row under `groupOrder: []`).
 fn group_order_keys(view: &View) -> Option<Vec<Option<String>>> {
-    if view.group_order.is_empty() {
-        return None;
-    }
     let keys = view
         .group_order
+        .as_ref()?
         .iter()
         .map(|value| {
             if value.is_null() {

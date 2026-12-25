@@ -407,6 +407,92 @@ pub fn pill_backspace(
     crate::properties::pill_step(&field, selected)
 }
 
+/// Whether a cell of this kind shows the property's other values under it: a
+/// number, a date or a checkbox has none to show (`2026-12-24-bases-cell-escape.json`,
+/// `s01-number`, empty while open and while typed in).
+fn has_suggestions(kind: scoria_bases::rule::PropertyKind) -> bool {
+    use scoria_bases::rule::PropertyKind;
+    matches!(
+        kind,
+        PropertyKind::Text | PropertyKind::List | PropertyKind::Tags | PropertyKind::Unknown
+    )
+}
+
+/// The suggestions a list cell's input shows for what is typed: the values
+/// that hold it, the pills left out, the best match first.
+///
+/// Observed on 1.15.1 (`2026-12-24-bases-cell-escape.json`): `do` listed
+/// `done`, `doing`, `todo` (`s03`, a text cell), which is the fuzzy search's
+/// own order and not the alphabet's, and a value typed in full is still
+/// listed (`s01`, `todo`). The first of them is what Enter and Tab take.
+/// With nothing typed the list is every value left, in their order.
+pub fn pill_suggestions(values: &[String], typed: &str, taken: &[String]) -> Vec<String> {
+    let typed = typed.trim();
+    if typed.is_empty() {
+        return super::toolbar_filter::value_suggestions(values, "", taken);
+    }
+    let lower = typed.to_lowercase();
+    let mut found: Vec<(f64, &String)> = values
+        .iter()
+        .filter(|v| v.to_lowercase().contains(&lower))
+        .filter(|v| !taken.iter().any(|t| t.eq_ignore_ascii_case(v)))
+        .map(|v| {
+            let score = scoria_search::fuzzy_match(typed, v).map_or(f64::MIN, |m| m.score);
+            (score, v)
+        })
+        .collect();
+    found.sort_by(|a, b| b.0.total_cmp(&a.0));
+    found
+        .into_iter()
+        .take(MAX_SUGGESTIONS)
+        .map(|(_, v)| v.clone())
+        .collect()
+}
+
+/// A key that ends an item in a list cell's input.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PillKey {
+    Enter,
+    Tab,
+    Escape,
+}
+
+/// What such a key does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PillMove {
+    /// The item is written and the cell stays open for the next.
+    AddAndStay(String),
+    /// The item is written and the cell left.
+    AddAndLeave(String),
+    /// Nothing is written and the cell stays open.
+    Stay,
+    /// Nothing is written and the cell left.
+    Leave,
+    /// Only the suggestion list goes; the text stays.
+    CloseList,
+}
+
+/// What Enter, Tab and Escape do in a list cell's input, given what is typed,
+/// the highlighted suggestion and whether the list has rows up.
+///
+/// Observed on 1.15.1 (`2026-12-24-bases-cell-escape.json`, `s01-list*`,
+/// `s02`): Enter writes the highlighted value or the typed text and keeps
+/// the input, and with neither does nothing; Tab takes a highlighted value
+/// and stays, and otherwise writes the text and leaves; Escape first closes
+/// a list with rows, then leaves -- **writing** the typed text, which a text
+/// or number cell discards.
+pub fn pill_key(key: PillKey, typed: &str, highlighted: Option<&str>, listed: bool) -> PillMove {
+    let text = (!typed.trim().is_empty()).then(|| typed.to_string());
+    match (key, highlighted, text) {
+        (PillKey::Escape, _, _) if listed => PillMove::CloseList,
+        (PillKey::Enter | PillKey::Tab, Some(pick), _) => PillMove::AddAndStay(pick.to_string()),
+        (PillKey::Enter, None, Some(text)) => PillMove::AddAndStay(text),
+        (PillKey::Enter, None, None) => PillMove::Stay,
+        (PillKey::Tab | PillKey::Escape, _, Some(text)) => PillMove::AddAndLeave(text),
+        (PillKey::Tab | PillKey::Escape, _, None) => PillMove::Leave,
+    }
+}
+
 /// The width a header drag leaves a column at: the pointer, measured from
 /// the column's own left edge, floored at [`MIN_COLUMN_WIDTH`].
 ///
@@ -455,7 +541,7 @@ pub struct EditState {
     /// Whether the open field shows its value suggestions. Observed: a text
     /// or list cell opens with a `suggestion-container mod-property-value`
     /// under it, Escape closes the list alone, and a second Escape leaves
-    /// the cell.
+    /// the cell. With no row to show, one Escape leaves (1.15.1).
     pub suggestions: bool,
     /// The keyboard-selected suggestion, when one is.
     pub suggest: Option<usize>,
@@ -480,6 +566,10 @@ pub struct CellPills {
 /// The anchor key the open cell records its box under, so the suggestion
 /// list can hang under it.
 pub const CELL_KEY: u64 = 0x4345_4c4c;
+
+/// The anchor key the open cell's suggestion list records its box under: a
+/// press in it is not a press outside the cell.
+pub const CELL_LIST_KEY: u64 = 0x4345_4c53;
 
 /// How many suggestions the list shows at most. **Unprobed**: Obsidian's
 /// own cap, if any; the fixture never had more than six.
@@ -973,8 +1063,12 @@ impl BasesView {
             |this, _, event: &InputEvent, window, cx| match event {
                 // Enter commits the selected suggestion when one is, else
                 // what was typed, and leaves the cell with the cursor on it.
+                // A list cell stays open for the next item.
+                InputEvent::Submit if this.editing.pills.is_some() => {
+                    this.list_cell_key(PillKey::Enter, window, cx);
+                }
                 InputEvent::Submit => {
-                    if let Some(pick) = this.selected_suggestion() {
+                    if let Some(pick) = this.selected_suggestion(cx) {
                         this.take_suggestion(&pick, cx);
                     }
                     this.commit_cell_edit(cx);
@@ -983,9 +1077,14 @@ impl BasesView {
                 // Observed: the first Escape closes the suggestion list,
                 // the second leaves the cell without writing. On 1.15.1 the
                 // cursor stays on the cell, ringed (`2026-11-16` `s01`
-                // `escape2`); 1.14.5 had let it go.
+                // `escape2`); 1.14.5 had let it go. With no suggestion to
+                // show the first one leaves (`2026-12-24` `s01`), and a list
+                // cell writes what was typed ([`pill_key`]).
+                InputEvent::Cancel if this.editing.pills.is_some() => {
+                    this.list_cell_key(PillKey::Escape, window, cx);
+                }
                 InputEvent::Cancel => {
-                    if this.editing.suggestions {
+                    if !this.cell_suggestions(cx).is_empty() {
                         this.editing.suggestions = false;
                         this.editing.suggest = None;
                         cx.notify();
@@ -995,12 +1094,21 @@ impl BasesView {
                     }
                 }
                 InputEvent::Changed => {
-                    this.editing.suggestions = true;
+                    this.editing.suggestions = this.cell_suggests();
                     this.editing.suggest = None;
                     // Typing is not the second Backspace: a pill the first
                     // one selected loses the selection.
                     if let Some(pills) = this.editing.pills.as_mut() {
                         pills.selected = None;
+                        // Typing in a list cell highlights the first match,
+                        // which Enter and Tab then take (observed: `bl` and
+                        // Enter wrote `blue`); an empty input highlights
+                        // nothing, and Enter there writes nothing.
+                        if !this.suggestion_prefix(cx).is_empty()
+                            && !this.cell_suggestions(cx).is_empty()
+                        {
+                            this.editing.suggest = Some(0);
+                        }
                     }
                     cx.notify();
                 }
@@ -1071,10 +1179,7 @@ impl BasesView {
         window.focus(&field.focus_handle(cx), cx);
         // A text or list cell opens with its suggestions showing; a number
         // or a date has none to show.
-        self.editing.suggestions = matches!(
-            kind,
-            PropertyKind::Text | PropertyKind::List | PropertyKind::Tags | PropertyKind::Unknown
-        );
+        self.editing.suggestions = has_suggestions(kind);
         self.editing.suggest = None;
         self.editing.frame_asked = false;
         self.collapse_selection();
@@ -1172,10 +1277,9 @@ impl BasesView {
 
     /// A printable key on the cursor: the editor opens holding that
     /// character (observed, `s25` `typeOnFocused`: typing `7` on a focused
-    /// list cell opened its `multi-select-input`). The run then pressed
-    /// **Escape**, not Enter, and the note had changed
-    /// (`typeOnFocusedFileChanged`); what it wrote was not captured, so
-    /// Escape here still discards the typed text. **Unprobed.**
+    /// list cell opened its `multi-select-input`; the Escape after it wrote
+    /// the item, as [`pill_key`] has it). The 1.15.1 run of 2026-12-24 saw a
+    /// typed key open nothing (`s07`), so this is not settled there.
     pub(super) fn type_into_focused(
         &mut self,
         text: &str,
@@ -1202,12 +1306,20 @@ impl BasesView {
         if let Some(field) = self.editing.field.clone() {
             field.update(cx, |input, cx| input.set_text(text.to_string(), cx));
         }
-        self.editing.suggestions = true;
+        self.editing.suggestions = self.cell_suggests();
         self.editing.suggest = None;
         cx.notify();
     }
 
     // ----- the suggestion list -----------------------------------------------
+
+    /// Whether the open cell is of a kind that lists values under it.
+    fn cell_suggests(&self) -> bool {
+        self.editing
+            .cell
+            .as_ref()
+            .is_some_and(|cell| has_suggestions(self.note_kind(&cell.key)))
+    }
 
     /// The part of the field a suggestion completes: the whole text for a
     /// text property and for a list's pill input, the item after the last
@@ -1254,6 +1366,9 @@ impl BasesView {
             .pills
             .as_ref()
             .map_or(&[], |p| p.items.as_slice());
+        if self.editing.pills.is_some() {
+            return pill_suggestions(self.values_of(&cell.key), &prefix, taken);
+        }
         // The filter's value field narrows the same way, without the
         // pills it has. Observed for the cell (`s24` `cells.tags`): the
         // `tags` cell of a note tagged `rock` listed `glass`, `trip`,
@@ -1261,10 +1376,99 @@ impl BasesView {
         super::toolbar_filter::value_suggestions(self.values_of(&cell.key), &prefix, taken)
     }
 
-    /// The keyboard-selected suggestion, as the list last drew it.
-    fn selected_suggestion(&self) -> Option<String> {
+    /// The keyboard-selected suggestion.
+    fn selected_suggestion(&self, cx: &Context<Self>) -> Option<String> {
         let ix = self.editing.suggest?;
-        self.editing_shown.get(ix).cloned()
+        self.cell_suggestions(cx).into_iter().nth(ix)
+    }
+
+    /// Enter, Tab or Escape in an open list cell, answering whether the cell
+    /// was left. What each does is [`pill_key`]'s.
+    pub(super) fn list_cell_key(
+        &mut self,
+        key: PillKey,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let typed = self
+            .editing
+            .field
+            .as_ref()
+            .map(|f| f.read(cx).text().to_string())
+            .unwrap_or_default();
+        let highlighted = self.selected_suggestion(cx);
+        let listed = !self.cell_suggestions(cx).is_empty();
+        let leave = match pill_key(key, &typed, highlighted.as_deref(), listed) {
+            PillMove::AddAndStay(item) => {
+                self.add_cell_pill(&item, cx);
+                false
+            }
+            PillMove::AddAndLeave(item) => {
+                self.add_cell_pill(&item, cx);
+                true
+            }
+            PillMove::Stay => false,
+            PillMove::Leave => true,
+            PillMove::CloseList => {
+                self.editing.suggestions = false;
+                self.editing.suggest = None;
+                false
+            }
+        };
+        if leave {
+            self.cancel_cell_edit(cx);
+            self.focus_view(window, cx);
+        }
+        cx.notify();
+        leave
+    }
+
+    /// Writes one more item of the open list cell, at once, and empties the
+    /// input for the next.
+    fn add_cell_pill(&mut self, item: &str, cx: &mut Context<Self>) {
+        let Some((path, key)) = self
+            .editing
+            .cell
+            .as_ref()
+            .map(|edit| (edit.path.clone(), edit.key.clone()))
+        else {
+            return;
+        };
+        let Some(pills) = self.editing.pills.as_mut() else {
+            return;
+        };
+        let Some(value) = add_pill(&pills.items, item) else {
+            return;
+        };
+        if let Value::List(items) = &value {
+            pills.items = items.clone();
+        }
+        pills.selected = None;
+        self.editing.suggestions = true;
+        self.editing.suggest = None;
+        self.write_cell_value(&path, &key, value, cx);
+        if let Some(field) = self.editing.field.clone() {
+            field.update(cx, |input, cx| input.set_text(String::new(), cx));
+        }
+    }
+
+    /// The table was resolved again under an open list cell: its pills are
+    /// what the note holds now, so the next item is added to that list and
+    /// not to one another program has changed since.
+    pub(super) fn refresh_pills(&mut self, path: &str, key: &str) {
+        if self.editing.pills.is_none() {
+            return;
+        }
+        let items = self.note_text(path).and_then(|text| {
+            let props = scoria_cache::note_properties(&text);
+            pill_items(props.as_ref().and_then(|p| p.get(key)).map(|p| &p.value))
+        });
+        if let (Some(items), Some(pills)) = (items, self.editing.pills.as_mut()) {
+            if pills.items != items {
+                pills.items = items;
+                pills.selected = None;
+            }
+        }
     }
 
     fn move_suggestion(&mut self, delta: i32, cx: &mut Context<Self>) {
@@ -1295,13 +1499,10 @@ impl BasesView {
             .map(|c| c.key.clone())
             .unwrap_or_default();
         use scoria_bases::rule::PropertyKind;
-        // A list open as pills takes the pick into its input whole, and the
-        // commit after it makes the pill.
-        let is_list = self.editing.pills.is_none()
-            && matches!(
-                self.note_kind(&key),
-                PropertyKind::List | PropertyKind::Tags
-            );
+        let is_list = matches!(
+            self.note_kind(&key),
+            PropertyKind::List | PropertyKind::Tags
+        );
         let text = field.read(cx).text().to_string();
         let next = if is_list {
             let mut items: Vec<String> = text.split(',').map(|s| s.trim().to_string()).collect();
@@ -1320,10 +1521,27 @@ impl BasesView {
         self.editing.suggest = None;
     }
 
-    /// A click on a suggestion: taken and committed.
-    pub(super) fn pick_suggestion(&mut self, pick: String, cx: &mut Context<Self>) {
+    /// A click on a suggestion. Observed on 1.15.1
+    /// (`2026-12-24-bases-cell-escape.json`, `s03`): in a list cell the value
+    /// becomes a pill, is written, and the cell stays open with the input
+    /// focused; in a text cell it is written and the cell is left.
+    pub(super) fn pick_suggestion(
+        &mut self,
+        pick: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.editing.pills.is_some() {
+            self.add_cell_pill(&pick, cx);
+            if let Some(field) = self.editing.field.clone() {
+                window.focus(&field.focus_handle(cx), cx);
+            }
+            cx.notify();
+            return;
+        }
         self.take_suggestion(&pick, cx);
         self.commit_cell_edit(cx);
+        self.focus_view(window, cx);
     }
 
     /// The suggestion list under the open cell: Obsidian's
@@ -1336,8 +1554,8 @@ impl BasesView {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let shown = self.cell_suggestions(cx);
-        self.editing_shown = shown.clone();
         if shown.is_empty() {
+            self.forget_anchor(CELL_LIST_KEY);
             return None;
         }
         let cell = self.anchor(CELL_KEY)?;
@@ -1345,6 +1563,8 @@ impl BasesView {
         let selected = self.editing.suggest;
         let list = div()
             .id("bases-cell-suggestions")
+            .relative()
+            .child(self.measure(CELL_LIST_KEY))
             .flex()
             .flex_col()
             .min_w(px(66.))
@@ -1375,9 +1595,9 @@ impl BasesView {
                         d.bg(theme.tokens.background_modifier_hover)
                     })
                     .hover(|s| s.bg(theme.tokens.background_modifier_hover))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
-                        this.pick_suggestion(pick.clone(), cx);
+                        this.pick_suggestion(pick.clone(), window, cx);
                     }))
                     .child(SharedString::from(value))
             }));
@@ -1403,8 +1623,9 @@ impl BasesView {
         Some((row.file.path.clone(), key, text))
     }
 
-    /// Writes what was typed. Enter, a press outside the field and opening
-    /// another cell all come here.
+    /// Writes what was typed and closes the cell. Enter in a text or number
+    /// cell, a press outside the field and opening another cell all come
+    /// here; the keys of a list cell go to [`BasesView::list_cell_key`].
     pub(super) fn commit_cell_edit(&mut self, cx: &mut Context<Self>) {
         let Some(edit) = self.editing.cell.take() else {
             return;
@@ -1428,8 +1649,9 @@ impl BasesView {
         cx.notify();
     }
 
-    /// Escape: the note is not written and the field closes. A pill removed
-    /// while the cell was open was written when it went, and stays gone.
+    /// The field closes and nothing more is written: Escape in a text or
+    /// number cell, and leaving a list cell whose items were each written
+    /// as they came or went.
     pub(super) fn cancel_cell_edit(&mut self, cx: &mut Context<Self>) {
         self.editing.suggestions = false;
         self.editing.suggest = None;
@@ -2080,6 +2302,81 @@ mod tests {
         assert_eq!(pill_backspace(&items, "", Some(1)), PillStep::Remove(1));
         assert_eq!(pill_backspace(&items, "gl", None), PillStep::Text);
         assert_eq!(pill_backspace(&[], "", None), PillStep::Nothing);
+    }
+
+    /// Enter, Tab and Escape in the input, each case the run pressed
+    /// (`2026-12-24-bases-cell-escape.json`, `s01-list`, `s01-listMatching`,
+    /// `s02`).
+    #[test]
+    fn what_each_key_does_in_a_list_cell() {
+        use PillKey::*;
+        use PillMove::*;
+        let add = |s: &str| AddAndStay(s.to_string());
+        // `new`, which no value holds.
+        assert_eq!(pill_key(Enter, "new", None, false), add("new"));
+        assert_eq!(pill_key(Tab, "new", None, false), AddAndLeave("new".into()));
+        assert_eq!(
+            pill_key(Escape, "new", None, false),
+            AddAndLeave("new".into()),
+            "Escape keeps what was typed"
+        );
+        // `bl` with `blue` up: Enter and Tab take it, the first Escape only
+        // closes the list, and the second writes `bl`.
+        assert_eq!(pill_key(Enter, "bl", Some("blue"), true), add("blue"));
+        assert_eq!(pill_key(Tab, "bl", Some("blue"), true), add("blue"));
+        assert_eq!(pill_key(Escape, "bl", Some("blue"), true), CloseList);
+        assert_eq!(
+            pill_key(Escape, "bl", None, false),
+            AddAndLeave("bl".into())
+        );
+        // The empty input, its list up: nothing is highlighted.
+        assert_eq!(pill_key(Enter, "", None, true), Stay);
+        assert_eq!(pill_key(Tab, "", None, true), Leave);
+        assert_eq!(pill_key(Escape, "", None, false), Leave);
+    }
+
+    /// The run's own notes, `new` typed and one Escape: the bytes read back
+    /// (`s01-list` and `s01-listEmpty`, `escape.note`).
+    #[test]
+    fn escape_in_a_list_cell_writes_the_observed_notes() {
+        for (before, after) in [
+            (
+                "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n---\nAlpha body.\n",
+                "---\nstatus: todo\nprice: 1.5\nitems:\n  - red\n  - green\n  - new\n---\nAlpha body.\n",
+            ),
+            (
+                "---\nstatus: done\nprice: 30\nitems: []\n---\nCharlie body.\n",
+                "---\nstatus: done\nprice: 30\nitems:\n  - new\n---\nCharlie body.\n",
+            ),
+        ] {
+            let items = pills_of(before, "items").expect("a list");
+            let PillMove::AddAndLeave(item) = pill_key(PillKey::Escape, "new", None, false) else {
+                panic!("Escape writes the item");
+            };
+            let value = add_pill(&items, &item).expect("an item");
+            let out = write_values(before, &[("items".into(), value)]).expect("one edit");
+            assert_eq!(out, after);
+        }
+    }
+
+    /// `do` over the run's three statuses lists them as it did, and a list
+    /// of items in the order they come when nothing is typed.
+    #[test]
+    fn the_best_match_leads_a_list_cells_suggestions() {
+        let values: Vec<String> = ["doing", "done", "todo"].map(String::from).into();
+        assert_eq!(
+            pill_suggestions(&values, "do", &[]),
+            ["done", "doing", "todo"]
+        );
+        assert_eq!(
+            pill_suggestions(&values, "", &["done".into()]),
+            ["doing", "todo"]
+        );
+        assert!(pill_suggestions(&values, "new", &[]).is_empty());
+        // A value typed in full leads, so Enter never swaps it for a longer
+        // one.
+        let values: Vec<String> = ["redder", "red"].map(String::from).into();
+        assert_eq!(pill_suggestions(&values, "red", &[]), ["red", "redder"]);
     }
 
     /// The list leaves out the cell's own pills (`s24`: `rock` not listed).

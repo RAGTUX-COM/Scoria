@@ -3541,6 +3541,17 @@ const EMPTY_TAB_ACTIONS: [(&str, &str, &str); 4] = [
     ("empty-go-to-file", "Go to file", "switcher:open"),
 ];
 
+/// The window that draws the tooltip under the inline title being typed
+/// into: the one the active group is in, `active` (a popout's id, `None`
+/// for the vault window), since that is where the title is painted and its
+/// box measured. Every window asks, and exactly one answers: the tooltip is
+/// the only place a refused name is explained, so a title in a popout has
+/// to get it there. `open` says which popouts are up; one that is not has
+/// no frame to draw in.
+fn title_tooltip_window(active: Option<u64>, open: &impl Fn(u64) -> bool) -> Option<u64> {
+    active.filter(|id| open(*id))
+}
+
 /// The path a file or folder at `from` takes when the name a rename field
 /// holds becomes `value`, or the reason the filesystem would refuse it.
 ///
@@ -14822,15 +14833,19 @@ impl Workspace {
     }
 
     /// The tooltip itself, centred under the title: Obsidian's
-    /// `.tooltip.mod-error`. The title's box is the last frame's, and a
-    /// title painted in another window draws none here.
+    /// `.tooltip.mod-error`. The title's box is the last frame's, in the
+    /// window that painted it, so the tooltip is drawn by window `here` (a
+    /// popout's id, `None` for the vault window) only when the title is
+    /// there ([`title_tooltip_window`]). A refused Enter raises no notice,
+    /// so a window that did not draw it would refuse without a word.
     fn render_title_tooltip(
         &self,
+        here: Option<u64>,
         theme: &Theme,
-        window: &Window,
         cx: &App,
     ) -> Option<gpui::AnyElement> {
-        if self.active_window_handle() != window.window_handle() {
+        let open = |id| self.popout_open(id);
+        if title_tooltip_window(self.window_of_group(self.active_group_id()), &open) != here {
             return None;
         }
         let (reason, bounds) = self.inline_title_tooltip(cx)?;
@@ -15928,6 +15943,8 @@ impl Workspace {
         // So are the notices that went up while it was the active window;
         // it has no status bar to clear.
         let notices = self.render_notices(Some(id), px(16.), theme, cx);
+        // And the tooltip under an inline title typed into in this window.
+        let title_tooltip = self.render_title_tooltip(Some(id), theme, cx);
         let preview = self.render_hover_preview(Some(id), theme, window, cx);
         let tree = self.windows[wix].tree.clone();
         self.rendering_window = Some(id);
@@ -16002,6 +16019,7 @@ impl Workspace {
                 .children(file_menu)
                 .children(self.render_link_pick(Some(id), cx))
                 .children(notices)
+                .children(title_tooltip)
                 .children(preview)
                 .children(self.presentation_in(Some(id)))
                 .into_any_element(),
@@ -19227,11 +19245,17 @@ impl Workspace {
                 "text": edit.editing.field.text(),
                 "cursor": edit.editing.field.cursor(),
             })),
-            // The inline title being typed into, and the tooltip under it.
+            // The inline title being typed into, the tooltip under it and
+            // the window that draws it (a popout's id, null for the vault
+            // window).
             "inline_title": self.open_inline_title(cx).map(|(_, file, text, _)| json!({
                 "file": file,
                 "text": text,
                 "tooltip": self.inline_title_tooltip(cx).map(|(reason, _)| reason),
+                "tooltip_window": title_tooltip_window(
+                    self.window_of_group(self.active_group_id()),
+                    &|id| self.popout_open(id),
+                ),
             })),
             "notices": self.notices.texts(),
             // The window each of those draws in, the popout's id or null
@@ -24348,7 +24372,7 @@ impl Render for Workspace {
         {
             self.title_refusal = None;
         }
-        let title_tooltip = self.render_title_tooltip(&theme, window, cx);
+        let title_tooltip = self.render_title_tooltip(None, &theme, cx);
         let preview = self.render_hover_preview(None, &theme, window, cx);
 
         let left_visible = self.left_visible;
@@ -28514,6 +28538,25 @@ mod tests {
         n.clear();
         assert!(n.latest().is_none());
         assert_eq!(n.push("three".into(), None), 3, "ids keep counting up");
+    }
+
+    /// The tooltip under an inline title is drawn by the window the title
+    /// is typed in and by no other: a popout's own title gets it in the
+    /// popout, where the vault window alone used to draw it and a name
+    /// refused in a popout was refused without a word.
+    #[test]
+    fn the_title_tooltip_draws_in_the_window_of_the_active_group() {
+        let open = |id| id == 7;
+        // The active group in the vault window.
+        assert_eq!(title_tooltip_window(None, &open), None);
+        // In popout 7: the popout draws it, the vault window does not.
+        let here = title_tooltip_window(Some(7), &open);
+        assert_eq!(here, Some(7));
+        assert_ne!(here, None);
+        // Popout 9 is not the active group's, so it draws none.
+        assert_ne!(here, Some(9));
+        // A popout with no frame yet leaves it to the vault window.
+        assert_eq!(title_tooltip_window(Some(8), &open), None);
     }
 
     /// A notice stays in the window it went up in, whichever window has

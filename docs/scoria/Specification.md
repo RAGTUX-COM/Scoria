@@ -1008,7 +1008,8 @@ gives the keyboard back to the title, which reads the new name, the caret at its
 
 **Scoria matches this** since 2026-12-24, in the editor and in reading view, and the tooltip and the way back
 from the quick switcher since 2026-12-25 (`title_field::title_tooltip`, drawn by the workspace under the
-title; a refused Enter raises no notice). **Not matched:** the tooltip for a character lists every one
+title, in the window the title is typed in, a popout included; a refused Enter raises no notice, so the
+tooltip is the one place the reason is given). **Not matched:** the tooltip for a character lists every one
 Scoria refuses on any system (`* " \ / < > : | ?`), where Obsidian on Linux lists three; and with
 "Automatically update internal links" off, the question Scoria asks about the links takes the quick
 switcher's place.
@@ -8774,6 +8775,16 @@ written with Enter unless Escape closes the list first; Shift+Tab and a click ne
 in the app wrote the same notes and left the cursor in the same cells. **Not observed:** the list's order past
 these two properties (Scoria ranks by its fuzzy score and puts the exact value first), and a pointer hovering
 a row.
+
+**A cell that was only opened writes nothing**, in Scoria, whatever leaves it (Enter, Tab, Shift+Tab, a
+click elsewhere): the text the cell opened with is kept and compared (`edit::typed_change`), which is the
+probe's `untouched` and `emptyTab` rows made a rule. Two things follow that the probe's notes could not show.
+Where two notes spell one value two ways (`Todo` and `todo`), each cell lists its own spelling first, so Enter
+in the `Todo` cell leaves `status: Todo`; only a text no value spells exactly takes the one that differs by
+case (`TODO` typed writes `todo`). And an empty cell of a note whose properties do not hold the key adds no
+`stage:` line to it: the probe's empty note had no frontmatter at all, where Scoria never wrote, and a note
+with other properties got the empty key on Tab, on Enter in a number cell and on a click elsewhere until
+2026-12-25. **Not observed** in Obsidian: either of the two.
 
 ## Observed PDF view behavior, Obsidian 1.14.5 (installer build 1.13.7)
 

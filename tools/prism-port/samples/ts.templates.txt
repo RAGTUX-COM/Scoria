@@ -1,0 +1,5 @@
+const banner: string = html`<header class="top">${title as string}</header>`;
+const theme = css`
+  :root { --accent: ${accent}; }
+  a:not(.plain) { color: var(--accent) !important; }
+`;

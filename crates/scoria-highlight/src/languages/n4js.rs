@@ -56,31 +56,23 @@ pub static N4JS: Grammar = Grammar::new(&[
             ),
             pi(
                 &[
-                    r"((?:\b(?:markdown|md))\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|",
-                    r"(?!\$\{)[^\\`])*`",
+                    r"((?:\b(?:gql|graphql(?:\s*\.\s*experimental)?))\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|",
+                    r"\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
                 ],
                 LB | GR,
                 &N4JS_TEMPLATE_STRING_4,
             ),
             pi(
                 &[
-                    r"((?:\b(?:gql|graphql(?:\s*\.\s*experimental)?))\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|",
-                    r"\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
+                    r"((?:\bsql)\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
                 ],
                 LB | GR,
                 &N4JS_TEMPLATE_STRING_5,
             ),
             pi(
-                &[
-                    r"((?:\bsql)\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
-                ],
-                LB | GR,
-                &N4JS_TEMPLATE_STRING_6,
-            ),
-            pi(
                 &[r"`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`"],
                 GR,
-                &N4JS_TEMPLATE_STRING_7,
+                &N4JS_TEMPLATE_STRING_6,
             ),
         ],
     ),
@@ -392,33 +384,28 @@ pub(super) static N4JS_TEMPLATE_STRING_3: Grammar = Grammar::new(&[
 
 pub(super) static N4JS_TEMPLATE_STRING_4: Grammar = Grammar::new(&[
     e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
-    e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["markdown"])]),
+    e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["graphql"])]),
 ]);
 
 pub(super) static N4JS_TEMPLATE_STRING_5: Grammar = Grammar::new(&[
     e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
-    e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["graphql"])]),
-]);
-
-pub(super) static N4JS_TEMPLATE_STRING_6: Grammar = Grammar::new(&[
-    e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
     e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["sql"])]),
 ]);
 
-pub(super) static N4JS_TEMPLATE_STRING_7: Grammar = Grammar::new(&[
+pub(super) static N4JS_TEMPLATE_STRING_6: Grammar = Grammar::new(&[
     e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
     e(
         "interpolation",
         &[pi(
             &[r"((?:^|[^\\])(?:\\{2})*)\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}"],
             LB,
-            &N4JS_TEMPLATE_STRING_7_INTERPOLATION,
+            &N4JS_TEMPLATE_STRING_6_INTERPOLATION,
         )],
     ),
     e("string", &[p(&[r"[\s\S]+"])]),
 ]);
 
-pub(super) static N4JS_TEMPLATE_STRING_7_INTERPOLATION: Grammar = Grammar::with_rest(
+pub(super) static N4JS_TEMPLATE_STRING_6_INTERPOLATION: Grammar = Grammar::with_rest(
     &[e(
         "interpolation-punctuation",
         &[pa(&[r"^\$\{|\}$"], 0, &["punctuation"])],

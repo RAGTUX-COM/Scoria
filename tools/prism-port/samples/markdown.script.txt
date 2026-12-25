@@ -1,0 +1,6 @@
+A note with a script in it:
+
+<script>
+/** A doc comment, then a tagged template. */
+const view = html`<b>${x}</b>`;
+</script>

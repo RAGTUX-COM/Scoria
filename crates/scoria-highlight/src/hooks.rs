@@ -2,8 +2,8 @@
 //!
 //! Most of a Prism language is its grammar, but a few finish the job in a
 //! hook that runs round `tokenize`, and Obsidian runs them: what a
-//! highlighted block shows is the grammar's tokens *after* the hooks. Four
-//! kinds change what a block paints, and all four are here:
+//! highlighted block shows is the grammar's tokens *after* the hooks. Five
+//! kinds change what a block paints, and all five are here:
 //!
 //! - **The templating languages** (`prism-markup-templating.js`, and the
 //!   hook pair each of php, django and jinja2, ejs, erb, etlua, ftl,
@@ -14,6 +14,17 @@
 //!   off Prism's own hooks into [`languages::templating`]; what is code
 //!   rather than a pattern (PHP's `<?` test, and the `{% raw %}` and
 //!   `{literal}` blocks liquid, smarty and soy leave alone) is here.
+//! - **Tagged templates** (`prism-js-templates.js`, for `javascript`, `js`,
+//!   `typescript`, `ts`, `jsx` and `tsx`): the body of `` css`…` ``,
+//!   `` styled.h1`…` ``, `` html`…` ``, `` el.innerHTML = `…` ``,
+//!   `` svg`…` ``, `` gql`…` `` or `` sql`…` `` is tokenized in the
+//!   language its tag names, by the same placeholder swap, with each
+//!   `${…}` put back as JavaScript. The names and the two grammars it builds
+//!   are read off Prism into [`languages::js_templates`]. Which grammars
+//!   recognise a tag at all is Prism's load order, which `port.js` takes
+//!   from Obsidian 1.15.1 (`tools/obsidian-probe/results/2026-12-24-js-templates.json`):
+//!   JavaScript and JSX do, TypeScript and TSX do not, and no tag names
+//!   Markdown.
 //!
 //! - **JSX** (`prism-jsx.js`, for `jsx` and `tsx`): text between a tag's
 //!   open and close is prose, not code, so whatever the JavaScript grammar
@@ -38,15 +49,13 @@
 //! the template's grammar — Obsidian 1.15.1 renders them so
 //! (`tools/obsidian-probe/results/2026-12-24-fence-names.json`).
 //!
-//! Two are not ported. GraphQL's only adds aliases no theme rule styles, so
-//! it changes no colour. `js-templates`'s does: it highlights the body of a
-//! tagged template (`` html`…` ``, `` css`…` ``, `` sql`…` ``) in the
-//! language its tag names, and without it that body is one uncoloured
-//! `embedded-code` token between its backticks — a gap, filed in
-//! [[UI parity backlog]].
+//! One is not ported: GraphQL's, which only adds aliases no theme rule
+//! styles (to a `mutation`'s variables and fields), so it changes no
+//! colour, only the HTML of a block that has a `mutation`.
 
 use crate::engine::{tokenize, Node, Token};
 use crate::languages;
+use crate::languages::js_templates;
 use crate::languages::templating::{Placeholders, PLACEHOLDERS};
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -75,6 +84,12 @@ fn tokenize_nested(code: &str, name: &str, depth: usize) -> Option<Vec<Node>> {
         }
     }
     let mut nodes = tokenize(code, grammar);
+    // Before JSX's walk, as Prism registers them: JSX then turns the text
+    // of an `html` template's elements back into `plain-text`, its `${…}`
+    // included.
+    if js_templates::LANGUAGES.contains(&name.as_str()) {
+        walk_js_templates(code, &mut nodes, depth);
+    }
     match name.as_str() {
         "jsx" | "tsx" => walk_jsx(code, &mut nodes),
         "xquery" => walk_xquery(code, &mut nodes),
@@ -415,16 +430,26 @@ fn in_markup(code: &str, t: &'static Placeholders) -> Vec<Node> {
 
     let mut nodes = tokenize(&swapped, t.markup);
     let mut next = 0;
-    place_islands(&mut nodes, t, &blocks, &mut next);
-    remap(code, &mut nodes, t, &blocks);
+    place_islands(&mut nodes, t.language, t.alias, &blocks, &mut next);
+    remap(&mut nodes, t.language, &blocks, &|start, end| {
+        shifted(tokenize(&code[start..end], t.grammar), start)
+    });
     nodes
 }
 
-/// `tokenizePlaceholders`'s walk: the next placeholder is looked for in
-/// each run of text in turn, and where it is found the run is split round
-/// a token of the language. The token's content is filled once the ranges are back
-/// in the source's terms, by [`remap`].
-fn place_islands(tokens: &mut Vec<Node>, t: &Placeholders, blocks: &[Block], next: &mut usize) {
+/// `tokenizePlaceholders`'s walk, and `js-templates`' `walkTokens`, which
+/// is the same: the next placeholder is looked for in each run of text in
+/// turn, and where it is found the run is split round an empty `kind`
+/// token. Its content is filled once the ranges are back in the source's
+/// terms, by [`remap`]. A placeholder the grammar split across tokens is
+/// never found, and neither is any after it.
+fn place_islands(
+    tokens: &mut Vec<Node>,
+    kind: &'static str,
+    alias: &'static [&'static str],
+    blocks: &[Block],
+    next: &mut usize,
+) {
     let mut i = 0;
     while i < tokens.len() {
         if *next >= blocks.len() {
@@ -447,19 +472,19 @@ fn place_islands(tokens: &mut Vec<Node>, t: &Placeholders, blocks: &[Block], nex
                         start,
                         end: p_start,
                     }];
-                    place_islands(&mut before, t, blocks, next);
+                    place_islands(&mut before, kind, alias, blocks, next);
                     replacement.extend(before);
                 }
                 replacement.push(Node::Token(Token {
-                    kind: t.language,
-                    alias: t.alias,
+                    kind,
+                    alias,
                     start: p_start,
                     end: p_end,
                     content: Vec::new(),
                 }));
                 if p_end < end {
                     let mut after = vec![Node::Text { start: p_end, end }];
-                    place_islands(&mut after, t, blocks, next);
+                    place_islands(&mut after, kind, alias, blocks, next);
                     replacement.extend(after);
                 }
                 match &mut tokens[i] {
@@ -477,7 +502,7 @@ fn place_islands(tokens: &mut Vec<Node>, t: &Placeholders, blocks: &[Block], nex
             Some(_) => i += 1,
             None => {
                 if let Node::Token(token) = &mut tokens[i] {
-                    place_islands(&mut token.content, t, blocks, next);
+                    place_islands(&mut token.content, kind, alias, blocks, next);
                 }
                 i += 1;
             }
@@ -486,8 +511,14 @@ fn place_islands(tokens: &mut Vec<Node>, t: &Placeholders, blocks: &[Block], nex
 }
 
 /// Every range taken from the swapped text back to the source's, and each
-/// island token given its island tokenized in the language.
-fn remap(code: &str, nodes: &mut [Node], island: &Placeholders, blocks: &[Block]) {
+/// island token [`place_islands`] made given its content: `fill` with the
+/// island's range in the source, which answers in the source's terms too.
+fn remap(
+    nodes: &mut [Node],
+    kind: &str,
+    blocks: &[Block],
+    fill: &dyn Fn(usize, usize) -> Vec<Node>,
+) {
     let map = |pos: usize| -> usize {
         let mut shift: isize = 0;
         for b in blocks {
@@ -512,23 +543,133 @@ fn remap(code: &str, nodes: &mut [Node], island: &Placeholders, blocks: &[Block]
                 *end = map(*end);
             }
             Node::Token(t) => {
-                let is_island = t.kind == island.language
-                    && std::ptr::eq(t.alias, island.alias)
-                    && t.content.is_empty();
+                let is_island = t.kind == kind
+                    && t.content.is_empty()
+                    && blocks.iter().any(|b| b.placeholder == (t.start, t.end));
                 t.start = map(t.start);
                 t.end = map(t.end);
                 if is_island {
-                    let mut inner = tokenize(&code[t.start..t.end], island.grammar);
-                    for n in &mut inner {
-                        n.shift(t.start);
-                    }
-                    t.content = inner;
+                    t.content = fill(t.start, t.end);
                 } else {
-                    remap(code, &mut t.content, island, blocks);
+                    remap(&mut t.content, kind, blocks, fill);
                 }
             }
         }
     }
+}
+
+// ---- js-templates -----------------------------------------------------------
+
+/// The `after-tokenize` hook of `prism-js-templates.js`. It runs for the
+/// names in [`js_templates::LANGUAGES`]. It looks for every
+/// `template-string` whose content is a backtick, one `embedded-code` token
+/// and a backtick: that is a tagged template the grammar recognised. Its
+/// body becomes a token of the language the `embedded-code` token's alias
+/// names. A template string that is not tagged is left alone, and so is
+/// anything inside it: a tagged template inside a plain one's `${…}` stays
+/// `embedded-code`, as in Prism.
+fn walk_js_templates(text: &str, tokens: &mut [Node], depth: usize) {
+    for node in tokens {
+        let Node::Token(t) = node else { continue };
+        if t.kind != "template-string" {
+            walk_js_templates(text, &mut t.content, depth);
+            continue;
+        }
+        let language = match t.content.as_slice() {
+            [_, Node::Token(body), _] if body.kind == "embedded-code" => {
+                body.alias.first().copied()
+            }
+            _ => None,
+        };
+        // A body whose language has no grammar keeps its token.
+        let Some(language) = language.filter(|l| languages::resolve(l).is_some()) else {
+            continue;
+        };
+        let (start, end) = (t.content[1].start(), t.content[1].end());
+        let mut body = Node::Token(tokenize_embedded(&text[start..end], language, depth));
+        body.shift(start);
+        t.content[1] = body;
+    }
+}
+
+/// `tokenizeEmbedded`: each `${…}` in `code` is swapped for a placeholder
+/// spelled `___CSS_0___` (the language in capitals and a counter, skipping
+/// any the code already holds), the result is tokenized in the language
+/// with its own hooks, and each placeholder goes back in as an
+/// `interpolation` token. The token returned is `language`, with the class
+/// `language-…`, over the whole of `code`.
+///
+/// Prism leaves a placeholder the language split across tokens in the
+/// output as it is, and every placeholder after it, since it keeps looking
+/// for that one. Here a range cannot hold text the source does not, so
+/// those `${…}` show as their own source, uncoloured.
+fn tokenize_embedded(code: &str, language: &'static str, depth: usize) -> Token {
+    let upper = language.to_uppercase();
+    let mut blocks: Vec<Block> = Vec::new();
+    let mut swapped = String::with_capacity(code.len());
+    let mut counter = 0;
+    for node in tokenize(code, &js_templates::FIND_INTERPOLATION) {
+        match node {
+            Node::Text { start, end } => swapped.push_str(&code[start..end]),
+            Node::Token(t) => {
+                let placeholder = loop {
+                    let p = format!("___{upper}_{counter}___");
+                    counter += 1;
+                    if !code.contains(&p) {
+                        break p;
+                    }
+                };
+                let at = swapped.len();
+                swapped.push_str(&placeholder);
+                blocks.push(Block {
+                    placeholder: (at, swapped.len()),
+                    source: (t.start, t.end),
+                });
+            }
+        }
+    }
+    let mut nodes = tokenize_nested(&swapped, language, depth + 1).unwrap_or_else(|| {
+        vec![Node::Text {
+            start: 0,
+            end: swapped.len(),
+        }]
+    });
+    let mut next = 0;
+    let alias = js_templates::INTERPOLATION_ALIAS;
+    place_islands(&mut nodes, "interpolation", alias, &blocks, &mut next);
+    remap(&mut nodes, "interpolation", &blocks, &|start, end| {
+        shifted(tokenize_interpolation(&code[start..end], depth), start)
+    });
+    Token {
+        kind: language,
+        alias: language_class(language).unwrap_or(&[]),
+        start: 0,
+        end: code.len(),
+        content: nodes,
+    }
+}
+
+/// `tokenizeInterpolationExpression`: `${`, the expression tokenized as
+/// JavaScript with its hooks (so a tagged template inside is highlighted
+/// too), and `}`.
+fn tokenize_interpolation(expression: &str, depth: usize) -> Vec<Node> {
+    let mut parts = tokenize(expression, &js_templates::SPLIT_INTERPOLATION);
+    if parts.len() == 3 {
+        if let Node::Text { start, end } = parts[1] {
+            let inner = tokenize_nested(&expression[start..end], "javascript", depth + 1)
+                .unwrap_or_default();
+            parts.splice(1..2, shifted(inner, start));
+        }
+    }
+    parts
+}
+
+/// Nodes tokenized from a slice, moved to where the slice starts.
+fn shifted(mut nodes: Vec<Node>, by: usize) -> Vec<Node> {
+    for n in &mut nodes {
+        n.shift(by);
+    }
+    nodes
 }
 
 // ---- Markdown -------------------------------------------------------------
@@ -669,6 +810,69 @@ mod tests {
         let html = crate::to_html(code, &tokenize_language(code, "liquid").unwrap());
         assert_eq!(html.matches("token liquid language-liquid").count(), 2);
         assert!(html.contains("{{ x }}"));
+    }
+
+    fn js(code: &str, name: &str) -> String {
+        crate::to_html(code, &tokenize_language(code, name).unwrap())
+    }
+
+    #[test]
+    fn a_tagged_template_is_highlighted_in_its_tag_s_language() {
+        let html = js("css`a { color: ${c.x}; }`", "js");
+        assert!(
+            html.contains(r#"<span class="token css language-css">"#),
+            "{html}"
+        );
+        assert!(
+            html.contains(r#"<span class="token property">color</span>"#),
+            "{html}"
+        );
+        // The `${…}` is JavaScript, its punctuation split off.
+        assert!(
+            html.contains(concat!(
+                r#"<span class="token interpolation"><span class="token interpolation-punctuation punctuation">${</span>"#,
+                r#"c<span class="token punctuation">.</span><span class="token property-access">x</span>"#,
+                r#"<span class="token interpolation-punctuation punctuation">}</span></span>"#
+            )),
+            "{html}"
+        );
+        assert!(!html.contains("embedded-code"), "{html}");
+    }
+
+    #[test]
+    fn an_escaped_interpolation_stays_text() {
+        let html = js(r"html`<p>\${x}</p>`", "javascript");
+        assert!(html.contains(r"\${x}"), "{html}");
+        assert!(!html.contains("token interpolation"), "{html}");
+    }
+
+    #[test]
+    fn a_placeholder_the_body_spells_out_is_skipped() {
+        let code = "sql`___SQL_0___ ${a}`";
+        let html = js(code, "js");
+        assert!(
+            html.contains("___SQL_0___ <span class=\"token interpolation\">"),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn the_hook_runs_for_its_names_only() {
+        // TypeScript's grammar has no tagged templates in Obsidian, and
+        // MongoDB has them but no hook: its body stays `embedded-code`.
+        assert!(!js("html`<b>${x}</b>`", "ts").contains("language-html"));
+        let mongo = js("db.c.insertOne({ a: html`<b>${x}</b>` })", "mongodb");
+        assert!(mongo.contains("token embedded-code html"), "{mongo}");
+    }
+
+    #[test]
+    fn jsx_flattens_an_html_template_s_text_after_the_hook() {
+        let html = js("html`<p>hi ${x}</p>`", "jsx");
+        assert!(html.contains("token html language-html"), "{html}");
+        assert!(
+            html.contains(r#"<span class="token plain-text">hi ${x}</span>"#),
+            "{html}"
+        );
     }
 
     #[test]

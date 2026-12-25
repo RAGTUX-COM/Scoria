@@ -113,31 +113,23 @@ pub static JSX: Grammar = Grammar::new(&[
             ),
             pi(
                 &[
-                    r"((?:\b(?:markdown|md))\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|",
-                    r"(?!\$\{)[^\\`])*`",
+                    r"((?:\b(?:gql|graphql(?:\s*\.\s*experimental)?))\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|",
+                    r"\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
                 ],
                 LB | GR,
                 &JSX_DOC_COMMENT_OPTIONAL_PARAMETER_CODE_TEMPLATE_STRING_4,
             ),
             pi(
                 &[
-                    r"((?:\b(?:gql|graphql(?:\s*\.\s*experimental)?))\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|",
-                    r"\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
+                    r"((?:\bsql)\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
                 ],
                 LB | GR,
                 &JSX_DOC_COMMENT_OPTIONAL_PARAMETER_CODE_TEMPLATE_STRING_5,
             ),
             pi(
-                &[
-                    r"((?:\bsql)\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
-                ],
-                LB | GR,
-                &JSX_DOC_COMMENT_OPTIONAL_PARAMETER_CODE_TEMPLATE_STRING_6,
-            ),
-            pi(
                 &[r"`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`"],
                 GR,
-                &JSX_DOC_COMMENT_OPTIONAL_PARAMETER_CODE_TEMPLATE_STRING_7,
+                &JSX_DOC_COMMENT_OPTIONAL_PARAMETER_CODE_TEMPLATE_STRING_6,
             ),
         ],
     ),
@@ -491,31 +483,23 @@ pub(super) static JSX_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT: Grammar = Gramm
             ),
             pi(
                 &[
-                    r"((?:\b(?:markdown|md))\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|",
-                    r"(?!\$\{)[^\\`])*`",
+                    r"((?:\b(?:gql|graphql(?:\s*\.\s*experimental)?))\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|",
+                    r"\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
                 ],
                 LB | GR,
                 &JSX_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_4,
             ),
             pi(
                 &[
-                    r"((?:\b(?:gql|graphql(?:\s*\.\s*experimental)?))\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|",
-                    r"\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
+                    r"((?:\bsql)\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
                 ],
                 LB | GR,
                 &JSX_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_5,
             ),
             pi(
-                &[
-                    r"((?:\bsql)\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
-                ],
-                LB | GR,
-                &JSX_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_6,
-            ),
-            pi(
                 &[r"`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`"],
                 GR,
-                &JSX_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_7,
+                &JSX_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_6,
             ),
         ],
     ),
@@ -952,22 +936,16 @@ pub(super) static JSX_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_
 pub(super) static JSX_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_4: Grammar =
     Grammar::new(&[
         e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
-        e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["markdown"])]),
+        e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["graphql"])]),
     ]);
 
 pub(super) static JSX_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_5: Grammar =
     Grammar::new(&[
         e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
-        e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["graphql"])]),
-    ]);
-
-pub(super) static JSX_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_6: Grammar =
-    Grammar::new(&[
-        e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
         e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["sql"])]),
     ]);
 
-pub(super) static JSX_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_7: Grammar =
+pub(super) static JSX_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_6: Grammar =
     Grammar::new(&[
         e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
         e(
@@ -975,13 +953,13 @@ pub(super) static JSX_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_
             &[pi(
                 &[r"((?:^|[^\\])(?:\\{2})*)\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}"],
                 LB,
-                &JSX_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_7_INTERPOLATION,
+                &JSX_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_6_INTERPOLATION,
             )],
         ),
         e("string", &[p(&[r"[\s\S]+"])]),
     ]);
 
-pub(super) static JSX_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_7_INTERPOLATION:
+pub(super) static JSX_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_6_INTERPOLATION:
     Grammar = Grammar::with_rest(
     &[e(
         "interpolation-punctuation",
@@ -1529,31 +1507,23 @@ pub(super) static JSX_DOC_COMMENT_OPTIONAL_PARAMETER_CODE: Grammar = Grammar::ne
             ),
             pi(
                 &[
-                    r"((?:\b(?:markdown|md))\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|",
-                    r"(?!\$\{)[^\\`])*`",
+                    r"((?:\b(?:gql|graphql(?:\s*\.\s*experimental)?))\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|",
+                    r"\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
                 ],
                 LB | GR,
                 &JSX_DOC_COMMENT_OPTIONAL_PARAMETER_CODE_TEMPLATE_STRING_4,
             ),
             pi(
                 &[
-                    r"((?:\b(?:gql|graphql(?:\s*\.\s*experimental)?))\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|",
-                    r"\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
+                    r"((?:\bsql)\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
                 ],
                 LB | GR,
                 &JSX_DOC_COMMENT_OPTIONAL_PARAMETER_CODE_TEMPLATE_STRING_5,
             ),
             pi(
-                &[
-                    r"((?:\bsql)\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
-                ],
-                LB | GR,
-                &JSX_DOC_COMMENT_OPTIONAL_PARAMETER_CODE_TEMPLATE_STRING_6,
-            ),
-            pi(
                 &[r"`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`"],
                 GR,
-                &JSX_DOC_COMMENT_OPTIONAL_PARAMETER_CODE_TEMPLATE_STRING_7,
+                &JSX_DOC_COMMENT_OPTIONAL_PARAMETER_CODE_TEMPLATE_STRING_6,
             ),
         ],
     ),
@@ -1839,22 +1809,16 @@ pub(super) static JSX_DOC_COMMENT_OPTIONAL_PARAMETER_CODE_TEMPLATE_STRING_3: Gra
 pub(super) static JSX_DOC_COMMENT_OPTIONAL_PARAMETER_CODE_TEMPLATE_STRING_4: Grammar =
     Grammar::new(&[
         e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
-        e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["markdown"])]),
+        e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["graphql"])]),
     ]);
 
 pub(super) static JSX_DOC_COMMENT_OPTIONAL_PARAMETER_CODE_TEMPLATE_STRING_5: Grammar =
     Grammar::new(&[
         e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
-        e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["graphql"])]),
-    ]);
-
-pub(super) static JSX_DOC_COMMENT_OPTIONAL_PARAMETER_CODE_TEMPLATE_STRING_6: Grammar =
-    Grammar::new(&[
-        e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
         e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["sql"])]),
     ]);
 
-pub(super) static JSX_DOC_COMMENT_OPTIONAL_PARAMETER_CODE_TEMPLATE_STRING_7: Grammar =
+pub(super) static JSX_DOC_COMMENT_OPTIONAL_PARAMETER_CODE_TEMPLATE_STRING_6: Grammar =
     Grammar::new(&[
         e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
         e(
@@ -1862,13 +1826,13 @@ pub(super) static JSX_DOC_COMMENT_OPTIONAL_PARAMETER_CODE_TEMPLATE_STRING_7: Gra
             &[pi(
                 &[r"((?:^|[^\\])(?:\\{2})*)\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}"],
                 LB,
-                &JSX_DOC_COMMENT_OPTIONAL_PARAMETER_CODE_TEMPLATE_STRING_7_INTERPOLATION,
+                &JSX_DOC_COMMENT_OPTIONAL_PARAMETER_CODE_TEMPLATE_STRING_6_INTERPOLATION,
             )],
         ),
         e("string", &[p(&[r"[\s\S]+"])]),
     ]);
 
-pub(super) static JSX_DOC_COMMENT_OPTIONAL_PARAMETER_CODE_TEMPLATE_STRING_7_INTERPOLATION: Grammar =
+pub(super) static JSX_DOC_COMMENT_OPTIONAL_PARAMETER_CODE_TEMPLATE_STRING_6_INTERPOLATION: Grammar =
     Grammar::with_rest(
         &[e(
             "interpolation-punctuation",

@@ -10129,6 +10129,56 @@ highlighted list is sound and the other is not a negative. `Prism` itself is not
 object in 1.14.5 (neither a global nor through `require`), which is why the list was settled by
 rendering.
 
+### Tagged templates, Obsidian 1.15.1
+
+Recorded by `tools/obsidian-probe/js-templates.mjs` on 2026-12-24 against Obsidian 1.15.1 (the
+window title read "… - Obsidian 1.15.1" at the start and at the end; installer build 1.13.7),
+with a data folder of its own and `updateDisabled`, in a private headless sway. The raw run is
+`tools/obsidian-probe/results/2026-12-24-js-templates.json`: thirteen reading-view blocks, each
+on a sample of `tools/prism-port/samples/<name>.<variant>.txt`, so they compare byte for byte with
+Prism's own rendering.
+
+Obsidian runs Prism's `js-templates` component. In a `javascript`, `js` or `jsx` block the body
+of a tagged template is highlighted in the language its tag names, as a token of that language
+(`token css language-css`) between the template's backticks, and each `${…}` in it is an
+`interpolation` token holding JavaScript. The tags are Prism 1.29's; the samples covered every
+row, though not every spelling (`css.resolve`, `graphql` without `.experimental` and `+=` on
+`innerHTML` were not tried):
+
+| Tag | Language |
+| --- | --- |
+| `css`, `css.global`, `css.resolve`, `keyframes`, `createGlobalStyle`, `styled.x`, `styled(X)`, `styled.x.attrs(…)` | `css` |
+| `html`, and an assignment to `.innerHTML` or `.outerHTML` (`=` or `+=`) | `html` |
+| `svg` | `svg` |
+| `gql`, `graphql`, `graphql.experimental` | `graphql` |
+| `sql` | `sql` |
+
+`md` and `markdown` are **not** tags in Obsidian: their template is a plain template string.
+Prism has a Markdown entry, but Obsidian's copy loads `markdown` after `js-templates`, which
+makes its entry only for the languages already loaded. The same order shows elsewhere: GraphQL
+loads before Markdown, so a description (`"""…"""`) is a `language-markdown` token with no
+Markdown inside it; and Markdown's copy of HTML's `<script>` is taken after `js-extras` and
+`js-templates`, so a doc comment there is `doc-comment comment` and a tagged template an
+uncoloured `embedded-code` token.
+
+**TypeScript and TSX highlight no tagged template.** Their template string is the plain one:
+Obsidian's copy loads `typescript` before `js-templates`, and TSX takes TypeScript's template
+string. In JSX the template is highlighted, but JSX's own walk runs after it and turns the text
+between an `html` template's tags back into one `plain-text` token, `${…}` and all.
+
+A `${…}` written `\${…}` is text. A tagged template inside an untagged one's `${…}` is not
+highlighted; one inside a tagged template's `${…}` is. Languages that hold a copy of
+JavaScript's grammar but are not `javascript`, `js`, `typescript`, `ts`, `jsx` or `tsx` —
+`n4js`, `mongodb`, and `<script>` in `markup`, `wiki` and `parser` — recognise the tag but run
+no hook, so the body is one uncoloured `embedded-code <language>` token.
+
+Scoria matches all thirteen blocks byte for byte (`tagged_templates_match_obsidian` in
+`crates/scoria-highlight/tests/corpus.rs`). One divergence is deliberate and was not seen:
+when the embedded language splits a placeholder across tokens, Prism leaves the placeholder
+(`___CSS_0___`) in the output, and every later one. Scoria shows those `${…}` as their own
+source, uncoloured, because a token cannot hold text the source does not. No sample triggered
+this.
+
 ### Not observed
 
 Which Prism version Obsidian bundles; whether a theme can add a language; the `.cm-` rules'

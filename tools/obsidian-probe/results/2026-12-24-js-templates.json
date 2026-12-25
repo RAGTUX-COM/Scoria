@@ -1,0 +1,517 @@
+{
+ "jsTemplates": {
+  "fixtures": {
+   "startedAt": "2026-12-25T00:30:08.966Z",
+   "steps": {
+    "fixtures": {
+     "samples": {
+      "graphql.description": {
+       "name": "graphql",
+       "source": "\"\"\"\nA **user**, with a [link](https://example.com) and `code`.\n\"\"\"\ntype User {\n  \"The *display* name.\"\n  name: String\n}\n"
+      },
+      "javascript.templates": {
+       "name": "javascript",
+       "source": "// A tagged template's body is highlighted in the language its tag names.\nconst button = css`\n  .btn { color: #25f; padding: ${size * 2}px; }\n  .btn:hover { color: ${theme.accent}; }\n`;\nconst Title = styled.h1`font-size: 1.5em; text-align: ${(props) => props.align};`;\nconst Box = styled(Base).attrs({ role: \"region\" })`margin: 0 auto;`;\nconst Global = createGlobalStyle`body { margin: 0; }`;\nconst spin = keyframes`from { transform: rotate(0deg); } to { transform: rotate(360deg); }`;\nconst scoped = css.global`html { font-size: 62.5%; }`;\nconst view = html`<ul class=\"list ${cls}\">${items.map((i) => html`<li id=\"i-${i.id}\">${i.name}</li>`)}</ul>`;\nel.innerHTML = `<p class=\"note\">Hello, <b>${user}</b>!</p>`;\nel.outerHTML += `<hr>`;\nconst icon = svg`<path fill=\"#fff\" d=\"M0 0h${w}v${h}z\"/>`;\nconst doc = md`\n# Title\n\nSome *emphasis* and **strong** text for ${name}, and a [link](https://example.com).\n`;\nconst notes = markdown`- one\n- two ${n}`;\nconst query = gql`\n  query GetUser($id: ID!) {\n    user(id: $id) { name posts(first: ${count}) { title } }\n  }\n`;\nconst fragment = graphql.experimental`fragment F on User { id }`;\nconst rows = await sql`SELECT id, name FROM users WHERE id = ${id} AND name LIKE '%${q}%'`;\nconst plain = `no tag, ${just} a string with ${css`a { b: c }`} inside`;\nconst escaped = html`<p>\\${not} an interpolation, but ${this} is</p>`;\nconst nested = html`<div>${cond ? html`<b>${yes}</b>` : `plain ${no}`}</div>`;\nconst call = html(`<p>not tagged</p>`);\n"
+      },
+      "js.templates": {
+       "name": "js",
+       "source": "import { html, css } from \"lit\";\n\nclass Card extends LitElement {\n  static styles = css`:host { display: block; border: 1px solid ${unsafeCSS(color)}; }`;\n  render() {\n    return html`\n      <!-- a comment -->\n      <h2 @click=${this.toggle}>${this.title}</h2>\n      <p ?hidden=${!this.open}>&#169; ${year}</p>\n      <style>p { color: red; }</style>\n    `;\n  }\n}\n"
+      },
+      "jsx.templates": {
+       "name": "jsx",
+       "source": "const Button = styled.button`\n  color: ${(props) => props.color};\n  border: 2px solid;\n`;\n\nexport function Page({ user }) {\n  const banner = html`<p>Hello ${user.name}, if \"quoted\"</p>`;\n  return (\n    <Layout>\n      <Button color=\"red\">Save</Button>\n      {md`# ${user.name}`}\n    </Layout>\n  );\n}\n"
+      },
+      "markdown.script": {
+       "name": "markdown",
+       "source": "A note with a script in it:\n\n<script>\n/** A doc comment, then a tagged template. */\nconst view = html`<b>${x}</b>`;\n</script>\n"
+      },
+      "markup.templates": {
+       "name": "markup",
+       "source": "<p>A script in HTML: markup holds JavaScript itself, not a copy.</p>\n<script>\n  const view = html`<li class=\"${cls}\">${name}</li>`;\n  const rule = css`li { color: red; }`;\n</script>\n"
+      },
+      "mongodb.templates": {
+       "name": "mongodb",
+       "source": "// A JavaScript expression in a query: the tagged template in it.\ndb.users.find({ $where: function () { return sql`SELECT ${this.id}` != null; } });\ndb.pages.insertOne({ body: html`<h1>${title}</h1>`, at: new Date() });\n"
+      },
+      "n4js.templates": {
+       "name": "n4js",
+       "source": "// N4JS extends JavaScript: does its copy hold the tagged templates?\nexport public class View {\n    public render(): string { return html`<p class=\"x\">${this.name}</p>`; }\n}\nconst style = css`p { color: ${c}; }`;\n"
+      },
+      "parser.templates": {
+       "name": "parser",
+       "source": "@main[]\n$title[Parser]\n<script>const rule = css`li { color: ${c}; }`;</script>\n"
+      },
+      "ts.templates": {
+       "name": "ts",
+       "source": "const banner: string = html`<header class=\"top\">${title as string}</header>`;\nconst theme = css`\n  :root { --accent: ${accent}; }\n  a:not(.plain) { color: var(--accent) !important; }\n`;\n"
+      },
+      "tsx.templates": {
+       "name": "tsx",
+       "source": "const Row = styled.tr<{ odd: boolean }>`\n  background: ${(p) => (p.odd ? \"#eee\" : \"#fff\")};\n`;\n\nexport const Table = ({ rows }: { rows: Item[] }): JSX.Element => (\n  <table>\n    {rows.map((r, i) => <Row odd={i % 2 === 1}>{sql`SELECT ${r.id}`}</Row>)}\n  </table>\n);\nconst legacy = html`<em>${\"x\"}</em> for <b>${count}</b> items`;\n"
+      },
+      "typescript.templates": {
+       "name": "typescript",
+       "source": "interface User { id: number; name: string }\n\nexport async function load(db: Db, id: number): Promise<User[]> {\n  const rows = await db.query<User>(sql`\n    SELECT u.id, u.name\n    FROM users AS u\n    WHERE u.id = ${id} -- one user\n    ORDER BY u.name DESC\n  `);\n  return rows;\n}\n\nconst USER: DocumentNode = gql`query { user(id: ${1 + 1}) { name } }`;\nconst Wrapper = styled.section<{ wide: boolean }>`width: ${(p) => (p.wide ? \"100%\" : \"50%\")};`;\n"
+      },
+      "wiki.templates": {
+       "name": "wiki",
+       "source": "== A wiki page ==\n'''Bold''' text, then a script:\n<script>const rule = css`li { color: ${c}; }`;</script>\n"
+      }
+     }
+    }
+   }
+  },
+  "run": {
+   "startedAt": "2026-12-25T00:30:13.974Z",
+   "steps": {
+    "titleAtStart": "New tab - scoria-probe-vault.gH82aS - Obsidian 1.15.1",
+    "version": {
+     "app": "1.15.1",
+     "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36"
+    },
+    "highlight": {
+     "graphql.description": [
+      {
+       "codeClass": "language-graphql is-loaded",
+       "text": "\"\"\"\nA **user**, with a [link](https://example.com) and `code`.\n\"\"\"\ntype User {\n  \"The *display* name.\"\n  name: String\n}\n",
+       "tokenCount": 11,
+       "tokenTypes": [
+        "token attr-name",
+        "token class-name",
+        "token description string",
+        "token keyword",
+        "token language-markdown",
+        "token punctuation",
+        "token scalar"
+       ],
+       "embedded": {
+        "languageTokens": [],
+        "embeddedCodeLeft": []
+       },
+       "html": "<span class=\"token description string\">\"\"\"<span class=\"token language-markdown\">\nA **user**, with a [link](https://example.com) and `code`.\n</span>\"\"\"</span>\n<span class=\"token keyword\">type</span> <span class=\"token class-name\">User</span> <span class=\"token punctuation\">{</span>\n  <span class=\"token description string\">\"<span class=\"token language-markdown\">The *display* name.</span>\"</span>\n  <span class=\"token attr-name\">name</span><span class=\"token punctuation\">:</span> <span class=\"token scalar\">String</span>\n<span class=\"token punctuation\">}</span>\n"
+      }
+     ],
+     "javascript.templates": [
+      {
+       "codeClass": "language-javascript is-loaded",
+       "text": "// A tagged template's body is highlighted in the language its tag names.\nconst button = css`\n  .btn { color: #25f; padding: ${size * 2}px; }\n  .btn:hover { color: ${theme.accent}; }\n`;\nconst Title = styled.h1`font-size: 1.5em; text-align: ${(props) => props.align};`;\nconst Box = styled(Base).attrs({ role: \"region\" })`margin: 0 auto;`;\nconst Global = createGlobalStyle`body { margin: 0; }`;\nconst spin = keyframes`from { transform: rotate(0deg); } to { transform: rotate(360deg); }`;\nconst scoped = css.global`html { font-size: 62.5%; }`;\nconst view = html`<ul class=\"list ${cls}\">${items.map((i) => html`<li id=\"i-${i.id}\">${i.name}</li>`)}</ul>`;\nel.innerHTML = `<p class=\"note\">Hello, <b>${user}</b>!</p>`;\nel.outerHTML += `<hr>`;\nconst icon = svg`<path fill=\"#fff\" d=\"M0 0h${w}v${h}z\"/>`;\nconst doc = md`\n# Title\n\nSome *emphasis* and **strong** text for ${name}, and a [link](https://example.com).\n`;\nconst notes = markdown`- one\n- two ${n}`;\nconst query = gql`\n  query GetUser($id: ID!) {\n    user(id: $id) { name posts(first: ${count}) { title } }\n  }\n`;\nconst fragment = graphql.experimental`fragment F on User { id }`;\nconst rows = await sql`SELECT id, name FROM users WHERE id = ${id} AND name LIKE '%${q}%'`;\nconst plain = `no tag, ${just} a string with ${css`a { b: c }`} inside`;\nconst escaped = html`<p>\\${not} an interpolation, but ${this} is</p>`;\nconst nested = html`<div>${cond ? html`<b>${yes}</b>` : `plain ${no}`}</div>`;\nconst call = html(`<p>not tagged</p>`);\n",
+       "tokenCount": 469,
+       "tokenTypes": [
+        "token arrow operator",
+        "token attr-name",
+        "token attr-value",
+        "token class",
+        "token class-name",
+        "token comment",
+        "token constant",
+        "token css language-css",
+        "token definition-query function",
+        "token embedded-code css",
+        "token function",
+        "token graphql language-graphql",
+        "token hexcode color",
+        "token html language-html",
+        "token interpolation",
+        "token interpolation-punctuation punctuation",
+        "token keyword",
+        "token keyword control-flow",
+        "token literal-property property",
+        "token maybe-class-name",
+        "token method function property-access",
+        "token number",
+        "token operator",
+        "token parameter",
+        "token property",
+        "token property-access",
+        "token property-query",
+        "token pseudo-class",
+        "token punctuation",
+        "token punctuation attr-equals",
+        "token scalar",
+        "token selector",
+        "token sql language-sql",
+        "token string",
+        "token svg language-svg",
+        "token tag",
+        "token template-punctuation string",
+        "token template-string",
+        "token unit",
+        "token variable"
+       ],
+       "embedded": {
+        "languageTokens": [
+         "token css language-css",
+         "token css language-css",
+         "token css language-css",
+         "token css language-css",
+         "token css language-css",
+         "token css language-css",
+         "token html language-html",
+         "token html language-html",
+         "token html language-html",
+         "token html language-html",
+         "token svg language-svg",
+         "token graphql language-graphql",
+         "token graphql language-graphql",
+         "token sql language-sql",
+         "token html language-html",
+         "token html language-html",
+         "token html language-html"
+        ],
+        "embeddedCodeLeft": [
+         "token embedded-code css"
+        ]
+       },
+       "html": "<span class=\"token comment\">// A tagged template's body is highlighted in the language its tag names.</span>\n<span class=\"token keyword\">const</span> button <span class=\"token operator\">=</span> css<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token css language-css\">\n  <span class=\"token selector\"><span class=\"token class\">.btn</span></span> <span class=\"token punctuation\">{</span> <span class=\"token property\">color</span><span class=\"token punctuation\">:</span> <span class=\"token hexcode color\">#25f</span><span class=\"token punctuation\">;</span> <span class=\"token property\">padding</span><span class=\"token punctuation\">:</span> <span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>size <span class=\"token operator\">*</span> <span class=\"token number\">2</span><span class=\"token interpolation-punctuation punctuation\">}</span></span>px<span class=\"token punctuation\">;</span> <span class=\"token punctuation\">}</span>\n  <span class=\"token selector\"><span class=\"token class\">.btn</span><span class=\"token pseudo-class\">:hover</span></span> <span class=\"token punctuation\">{</span> <span class=\"token property\">color</span><span class=\"token punctuation\">:</span> <span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>theme<span class=\"token punctuation\">.</span><span class=\"token property-access\">accent</span><span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token punctuation\">;</span> <span class=\"token punctuation\">}</span>\n</span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n<span class=\"token keyword\">const</span> <span class=\"token maybe-class-name\">Title</span> <span class=\"token operator\">=</span> styled<span class=\"token punctuation\">.</span><span class=\"token property-access\">h1</span><span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token css language-css\"><span class=\"token property\">font-size</span><span class=\"token punctuation\">:</span> <span class=\"token number\">1.5</span><span class=\"token unit\">em</span><span class=\"token punctuation\">;</span> <span class=\"token property\">text-align</span><span class=\"token punctuation\">:</span> <span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span><span class=\"token punctuation\">(</span><span class=\"token parameter\">props</span><span class=\"token punctuation\">)</span> <span class=\"token arrow operator\">=&gt;</span> props<span class=\"token punctuation\">.</span><span class=\"token property-access\">align</span><span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token punctuation\">;</span></span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n<span class=\"token keyword\">const</span> <span class=\"token maybe-class-name\">Box</span> <span class=\"token operator\">=</span> <span class=\"token function\">styled</span><span class=\"token punctuation\">(</span><span class=\"token maybe-class-name\">Base</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">.</span><span class=\"token method function property-access\">attrs</span><span class=\"token punctuation\">(</span><span class=\"token punctuation\">{</span> <span class=\"token literal-property property\">role</span><span class=\"token operator\">:</span> <span class=\"token string\">\"region\"</span> <span class=\"token punctuation\">}</span><span class=\"token punctuation\">)</span><span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token css language-css\"><span class=\"token property\">margin</span><span class=\"token punctuation\">:</span> <span class=\"token number\">0</span> auto<span class=\"token punctuation\">;</span></span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n<span class=\"token keyword\">const</span> <span class=\"token maybe-class-name\">Global</span> <span class=\"token operator\">=</span> createGlobalStyle<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token css language-css\"><span class=\"token selector\">body</span> <span class=\"token punctuation\">{</span> <span class=\"token property\">margin</span><span class=\"token punctuation\">:</span> <span class=\"token number\">0</span><span class=\"token punctuation\">;</span> <span class=\"token punctuation\">}</span></span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n<span class=\"token keyword\">const</span> spin <span class=\"token operator\">=</span> keyframes<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token css language-css\"><span class=\"token selector\">from</span> <span class=\"token punctuation\">{</span> <span class=\"token property\">transform</span><span class=\"token punctuation\">:</span> <span class=\"token function\">rotate</span><span class=\"token punctuation\">(</span><span class=\"token number\">0</span><span class=\"token unit\">deg</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span> <span class=\"token punctuation\">}</span> <span class=\"token selector\">to</span> <span class=\"token punctuation\">{</span> <span class=\"token property\">transform</span><span class=\"token punctuation\">:</span> <span class=\"token function\">rotate</span><span class=\"token punctuation\">(</span><span class=\"token number\">360</span><span class=\"token unit\">deg</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span> <span class=\"token punctuation\">}</span></span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n<span class=\"token keyword\">const</span> scoped <span class=\"token operator\">=</span> css<span class=\"token punctuation\">.</span><span class=\"token property-access\">global</span><span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token css language-css\"><span class=\"token selector\">html</span> <span class=\"token punctuation\">{</span> <span class=\"token property\">font-size</span><span class=\"token punctuation\">:</span> <span class=\"token number\">62.5</span><span class=\"token unit\">%</span><span class=\"token punctuation\">;</span> <span class=\"token punctuation\">}</span></span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n<span class=\"token keyword\">const</span> view <span class=\"token operator\">=</span> html<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token html language-html\"><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;</span>ul</span> <span class=\"token attr-name\">class</span><span class=\"token attr-value\"><span class=\"token punctuation attr-equals\">=</span><span class=\"token punctuation\">\"</span>list <span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>cls<span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token punctuation\">\"</span></span><span class=\"token punctuation\">&gt;</span></span><span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>items<span class=\"token punctuation\">.</span><span class=\"token method function property-access\">map</span><span class=\"token punctuation\">(</span><span class=\"token punctuation\">(</span><span class=\"token parameter\">i</span><span class=\"token punctuation\">)</span> <span class=\"token arrow operator\">=&gt;</span> html<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token html language-html\"><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;</span>li</span> <span class=\"token attr-name\">id</span><span class=\"token attr-value\"><span class=\"token punctuation attr-equals\">=</span><span class=\"token punctuation\">\"</span>i-<span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>i<span class=\"token punctuation\">.</span><span class=\"token property-access\">id</span><span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token punctuation\">\"</span></span><span class=\"token punctuation\">&gt;</span></span><span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>i<span class=\"token punctuation\">.</span><span class=\"token property-access\">name</span><span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;/</span>li</span><span class=\"token punctuation\">&gt;</span></span></span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">)</span><span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;/</span>ul</span><span class=\"token punctuation\">&gt;</span></span></span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\nel<span class=\"token punctuation\">.</span><span class=\"token property-access\">innerHTML</span> <span class=\"token operator\">=</span> <span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token html language-html\"><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;</span>p</span> <span class=\"token attr-name\">class</span><span class=\"token attr-value\"><span class=\"token punctuation attr-equals\">=</span><span class=\"token punctuation\">\"</span>note<span class=\"token punctuation\">\"</span></span><span class=\"token punctuation\">&gt;</span></span>Hello, <span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;</span>b</span><span class=\"token punctuation\">&gt;</span></span><span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>user<span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;/</span>b</span><span class=\"token punctuation\">&gt;</span></span>!<span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;/</span>p</span><span class=\"token punctuation\">&gt;</span></span></span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\nel<span class=\"token punctuation\">.</span><span class=\"token property-access\">outerHTML</span> <span class=\"token operator\">+=</span> <span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token html language-html\"><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;</span>hr</span><span class=\"token punctuation\">&gt;</span></span></span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n<span class=\"token keyword\">const</span> icon <span class=\"token operator\">=</span> svg<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token svg language-svg\"><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;</span>path</span> <span class=\"token attr-name\">fill</span><span class=\"token attr-value\"><span class=\"token punctuation attr-equals\">=</span><span class=\"token punctuation\">\"</span>#fff<span class=\"token punctuation\">\"</span></span> <span class=\"token attr-name\">d</span><span class=\"token attr-value\"><span class=\"token punctuation attr-equals\">=</span><span class=\"token punctuation\">\"</span>M0 0h<span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>w<span class=\"token interpolation-punctuation punctuation\">}</span></span>v<span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>h<span class=\"token interpolation-punctuation punctuation\">}</span></span>z<span class=\"token punctuation\">\"</span></span><span class=\"token punctuation\">/&gt;</span></span></span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n<span class=\"token keyword\">const</span> doc <span class=\"token operator\">=</span> md<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token string\">\n# Title\n\nSome *emphasis* and **strong** text for </span><span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>name<span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token string\">, and a [link](https://example.com).\n</span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n<span class=\"token keyword\">const</span> notes <span class=\"token operator\">=</span> markdown<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token string\">- one\n- two </span><span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>n<span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n<span class=\"token keyword\">const</span> query <span class=\"token operator\">=</span> gql<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token graphql language-graphql\">\n  <span class=\"token keyword\">query</span> <span class=\"token definition-query function\">GetUser</span><span class=\"token punctuation\">(</span><span class=\"token variable\">$id</span><span class=\"token punctuation\">:</span> <span class=\"token scalar\">ID</span><span class=\"token operator\">!</span><span class=\"token punctuation\">)</span> <span class=\"token punctuation\">{</span>\n    <span class=\"token property-query\">user</span><span class=\"token punctuation\">(</span><span class=\"token attr-name\">id</span><span class=\"token punctuation\">:</span> <span class=\"token variable\">$id</span><span class=\"token punctuation\">)</span> <span class=\"token punctuation\">{</span> <span class=\"token property\">name</span> <span class=\"token property-query\">posts</span><span class=\"token punctuation\">(</span><span class=\"token attr-name\">first</span><span class=\"token punctuation\">:</span> <span class=\"token class-name\"><span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>count<span class=\"token interpolation-punctuation punctuation\">}</span></span></span><span class=\"token punctuation\">)</span> <span class=\"token punctuation\">{</span> <span class=\"token property\">title</span> <span class=\"token punctuation\">}</span> <span class=\"token punctuation\">}</span>\n  <span class=\"token punctuation\">}</span>\n</span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n<span class=\"token keyword\">const</span> fragment <span class=\"token operator\">=</span> graphql<span class=\"token punctuation\">.</span><span class=\"token property-access\">experimental</span><span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token graphql language-graphql\"><span class=\"token keyword\">fragment</span> <span class=\"token constant\">F</span> <span class=\"token keyword\">on</span> <span class=\"token class-name\">User</span> <span class=\"token punctuation\">{</span> <span class=\"token property\">id</span> <span class=\"token punctuation\">}</span></span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n<span class=\"token keyword\">const</span> rows <span class=\"token operator\">=</span> <span class=\"token keyword control-flow\">await</span> sql<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token sql language-sql\"><span class=\"token keyword\">SELECT</span> id<span class=\"token punctuation\">,</span> name <span class=\"token keyword\">FROM</span> users <span class=\"token keyword\">WHERE</span> id <span class=\"token operator\">=</span> <span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>id<span class=\"token interpolation-punctuation punctuation\">}</span></span> <span class=\"token operator\">AND</span> name <span class=\"token operator\">LIKE</span> <span class=\"token string\">'%<span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>q<span class=\"token interpolation-punctuation punctuation\">}</span></span>%'</span></span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n<span class=\"token keyword\">const</span> plain <span class=\"token operator\">=</span> <span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token string\">no tag, </span><span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>just<span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token string\"> a string with </span><span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>css<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token embedded-code css\">a { b: c }</span><span class=\"token template-punctuation string\">`</span></span><span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token string\"> inside</span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n<span class=\"token keyword\">const</span> escaped <span class=\"token operator\">=</span> html<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token html language-html\"><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;</span>p</span><span class=\"token punctuation\">&gt;</span></span>\\${not} an interpolation, but <span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span><span class=\"token keyword\">this</span><span class=\"token interpolation-punctuation punctuation\">}</span></span> is<span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;/</span>p</span><span class=\"token punctuation\">&gt;</span></span></span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n<span class=\"token keyword\">const</span> nested <span class=\"token operator\">=</span> html<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token html language-html\"><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;</span>div</span><span class=\"token punctuation\">&gt;</span></span><span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>cond <span class=\"token operator\">?</span> html<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token html language-html\"><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;</span>b</span><span class=\"token punctuation\">&gt;</span></span><span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>yes<span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;/</span>b</span><span class=\"token punctuation\">&gt;</span></span></span><span class=\"token template-punctuation string\">`</span></span> <span class=\"token operator\">:</span> <span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token string\">plain </span><span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>no<span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token template-punctuation string\">`</span></span><span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;/</span>div</span><span class=\"token punctuation\">&gt;</span></span></span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n<span class=\"token keyword\">const</span> call <span class=\"token operator\">=</span> <span class=\"token function\">html</span><span class=\"token punctuation\">(</span><span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token string\">&lt;p&gt;not tagged&lt;/p&gt;</span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span>\n"
+      }
+     ],
+     "js.templates": [
+      {
+       "codeClass": "language-js is-loaded",
+       "text": "import { html, css } from \"lit\";\n\nclass Card extends LitElement {\n  static styles = css`:host { display: block; border: 1px solid ${unsafeCSS(color)}; }`;\n  render() {\n    return html`\n      <!-- a comment -->\n      <h2 @click=${this.toggle}>${this.title}</h2>\n      <p ?hidden=${!this.open}>&#169; ${year}</p>\n      <style>p { color: red; }</style>\n    `;\n  }\n}\n",
+       "tokenCount": 113,
+       "tokenTypes": [
+        "token attr-name",
+        "token attr-value",
+        "token class-name",
+        "token color",
+        "token comment",
+        "token css language-css",
+        "token entity",
+        "token function",
+        "token html language-html",
+        "token imports",
+        "token interpolation",
+        "token interpolation-punctuation punctuation",
+        "token keyword",
+        "token keyword control-flow",
+        "token keyword module",
+        "token language-css",
+        "token number",
+        "token operator",
+        "token property",
+        "token property-access",
+        "token pseudo-class",
+        "token punctuation",
+        "token punctuation attr-equals",
+        "token selector",
+        "token string",
+        "token style",
+        "token tag",
+        "token template-punctuation string",
+        "token template-string",
+        "token unit"
+       ],
+       "embedded": {
+        "languageTokens": [
+         "token css language-css",
+         "token html language-html"
+        ],
+        "embeddedCodeLeft": []
+       },
+       "html": "<span class=\"token keyword module\">import</span> <span class=\"token imports\"><span class=\"token punctuation\">{</span> html<span class=\"token punctuation\">,</span> css <span class=\"token punctuation\">}</span></span> <span class=\"token keyword module\">from</span> <span class=\"token string\">\"lit\"</span><span class=\"token punctuation\">;</span>\n\n<span class=\"token keyword\">class</span> <span class=\"token class-name\">Card</span> <span class=\"token keyword\">extends</span> <span class=\"token class-name\">LitElement</span> <span class=\"token punctuation\">{</span>\n  <span class=\"token keyword\">static</span> styles <span class=\"token operator\">=</span> css<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token css language-css\"><span class=\"token selector\"><span class=\"token pseudo-class\">:host</span></span> <span class=\"token punctuation\">{</span> <span class=\"token property\">display</span><span class=\"token punctuation\">:</span> block<span class=\"token punctuation\">;</span> <span class=\"token property\">border</span><span class=\"token punctuation\">:</span> <span class=\"token number\">1</span><span class=\"token unit\">px</span> solid <span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span><span class=\"token function\">unsafeCSS</span><span class=\"token punctuation\">(</span>color<span class=\"token punctuation\">)</span><span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token punctuation\">;</span> <span class=\"token punctuation\">}</span></span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n  <span class=\"token function\">render</span><span class=\"token punctuation\">(</span><span class=\"token punctuation\">)</span> <span class=\"token punctuation\">{</span>\n    <span class=\"token keyword control-flow\">return</span> html<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token html language-html\">\n      <span class=\"token comment\">&lt;!-- a comment --&gt;</span>\n      <span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;</span>h2</span> <span class=\"token attr-name\">@click</span><span class=\"token attr-value\"><span class=\"token punctuation attr-equals\">=</span><span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span><span class=\"token keyword\">this</span><span class=\"token punctuation\">.</span><span class=\"token property-access\">toggle</span><span class=\"token interpolation-punctuation punctuation\">}</span></span></span><span class=\"token punctuation\">&gt;</span></span><span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span><span class=\"token keyword\">this</span><span class=\"token punctuation\">.</span><span class=\"token property-access\">title</span><span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;/</span>h2</span><span class=\"token punctuation\">&gt;</span></span>\n      <span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;</span>p</span> <span class=\"token attr-name\">?hidden</span><span class=\"token attr-value\"><span class=\"token punctuation attr-equals\">=</span><span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span><span class=\"token operator\">!</span><span class=\"token keyword\">this</span><span class=\"token punctuation\">.</span><span class=\"token property-access\">open</span><span class=\"token interpolation-punctuation punctuation\">}</span></span></span><span class=\"token punctuation\">&gt;</span></span><span class=\"token entity\" title=\"©\">&amp;#169;</span> <span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>year<span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;/</span>p</span><span class=\"token punctuation\">&gt;</span></span>\n      <span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;</span>style</span><span class=\"token punctuation\">&gt;</span></span><span class=\"token style\"><span class=\"token language-css\"><span class=\"token selector\">p</span> <span class=\"token punctuation\">{</span> <span class=\"token property\">color</span><span class=\"token punctuation\">:</span> <span class=\"token color\">red</span><span class=\"token punctuation\">;</span> <span class=\"token punctuation\">}</span></span></span><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;/</span>style</span><span class=\"token punctuation\">&gt;</span></span>\n    </span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n  <span class=\"token punctuation\">}</span>\n<span class=\"token punctuation\">}</span>\n"
+      }
+     ],
+     "jsx.templates": [
+      {
+       "codeClass": "language-jsx is-loaded",
+       "text": "const Button = styled.button`\n  color: ${(props) => props.color};\n  border: 2px solid;\n`;\n\nexport function Page({ user }) {\n  const banner = html`<p>Hello ${user.name}, if \"quoted\"</p>`;\n  return (\n    <Layout>\n      <Button color=\"red\">Save</Button>\n      {md`# ${user.name}`}\n    </Layout>\n  );\n}\n",
+       "tokenCount": 98,
+       "tokenTypes": [
+        "token arrow operator",
+        "token attr-name",
+        "token attr-value",
+        "token class-name",
+        "token css language-css",
+        "token function",
+        "token html language-html",
+        "token interpolation",
+        "token interpolation-punctuation punctuation",
+        "token keyword",
+        "token keyword control-flow",
+        "token keyword module",
+        "token maybe-class-name",
+        "token number",
+        "token operator",
+        "token parameter",
+        "token plain-text",
+        "token property",
+        "token property-access",
+        "token punctuation",
+        "token punctuation attr-equals",
+        "token string",
+        "token tag",
+        "token template-punctuation string",
+        "token template-string",
+        "token unit"
+       ],
+       "embedded": {
+        "languageTokens": [
+         "token css language-css",
+         "token html language-html"
+        ],
+        "embeddedCodeLeft": []
+       },
+       "html": "<span class=\"token keyword\">const</span> <span class=\"token maybe-class-name\">Button</span> <span class=\"token operator\">=</span> styled<span class=\"token punctuation\">.</span><span class=\"token property-access\">button</span><span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token css language-css\">\n  <span class=\"token property\">color</span><span class=\"token punctuation\">:</span> <span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span><span class=\"token punctuation\">(</span><span class=\"token parameter\">props</span><span class=\"token punctuation\">)</span> <span class=\"token arrow operator\">=&gt;</span> props<span class=\"token punctuation\">.</span><span class=\"token property-access\">color</span><span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token punctuation\">;</span>\n  <span class=\"token property\">border</span><span class=\"token punctuation\">:</span> <span class=\"token number\">2</span><span class=\"token unit\">px</span> solid<span class=\"token punctuation\">;</span>\n</span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n\n<span class=\"token keyword module\">export</span> <span class=\"token keyword\">function</span> <span class=\"token function\"><span class=\"token maybe-class-name\">Page</span></span><span class=\"token punctuation\">(</span><span class=\"token parameter\"><span class=\"token punctuation\">{</span> user <span class=\"token punctuation\">}</span></span><span class=\"token punctuation\">)</span> <span class=\"token punctuation\">{</span>\n  <span class=\"token keyword\">const</span> banner <span class=\"token operator\">=</span> html<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token html language-html\"><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;</span>p</span><span class=\"token punctuation\">&gt;</span></span><span class=\"token plain-text\">Hello ${user.name}, if \"quoted\"</span><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;/</span>p</span><span class=\"token punctuation\">&gt;</span></span></span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n  <span class=\"token keyword control-flow\">return</span> <span class=\"token punctuation\">(</span>\n    <span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;</span><span class=\"token class-name\">Layout</span></span><span class=\"token punctuation\">&gt;</span></span><span class=\"token plain-text\">\n      </span><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;</span><span class=\"token class-name\">Button</span></span> <span class=\"token attr-name\">color</span><span class=\"token attr-value\"><span class=\"token punctuation attr-equals\">=</span><span class=\"token punctuation\">\"</span>red<span class=\"token punctuation\">\"</span></span><span class=\"token punctuation\">&gt;</span></span><span class=\"token plain-text\">Save</span><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;/</span><span class=\"token class-name\">Button</span></span><span class=\"token punctuation\">&gt;</span></span><span class=\"token plain-text\">\n      </span><span class=\"token punctuation\">{</span>md<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token string\"># </span><span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>user<span class=\"token punctuation\">.</span><span class=\"token property-access\">name</span><span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">}</span><span class=\"token plain-text\">\n    </span><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;/</span><span class=\"token class-name\">Layout</span></span><span class=\"token punctuation\">&gt;</span></span>\n  <span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span>\n<span class=\"token punctuation\">}</span>\n"
+      }
+     ],
+     "markdown.script": [
+      {
+       "codeClass": "language-markdown is-loaded",
+       "text": "A note with a script in it:\n\n<script>\n/** A doc comment, then a tagged template. */\nconst view = html`<b>${x}</b>`;\n</script>\n",
+       "tokenCount": 18,
+       "tokenTypes": [
+        "token doc-comment comment",
+        "token embedded-code html",
+        "token keyword",
+        "token language-javascript",
+        "token operator",
+        "token punctuation",
+        "token script",
+        "token tag",
+        "token template-punctuation string",
+        "token template-string"
+       ],
+       "embedded": {
+        "languageTokens": [],
+        "embeddedCodeLeft": [
+         "token embedded-code html"
+        ]
+       },
+       "html": "A note with a script in it:\n\n<span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;</span>script</span><span class=\"token punctuation\">&gt;</span></span><span class=\"token script\"><span class=\"token language-javascript\">\n<span class=\"token doc-comment comment\">/** A doc comment, then a tagged template. */</span>\n<span class=\"token keyword\">const</span> view <span class=\"token operator\">=</span> html<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token embedded-code html\">&lt;b&gt;${x}&lt;/b&gt;</span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n</span></span><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;/</span>script</span><span class=\"token punctuation\">&gt;</span></span>\n"
+      }
+     ],
+     "markup.templates": [
+      {
+       "codeClass": "language-markup is-loaded",
+       "text": "<p>A script in HTML: markup holds JavaScript itself, not a copy.</p>\n<script>\n  const view = html`<li class=\"${cls}\">${name}</li>`;\n  const rule = css`li { color: red; }`;\n</script>\n",
+       "tokenCount": 32,
+       "tokenTypes": [
+        "token embedded-code css",
+        "token embedded-code html",
+        "token keyword",
+        "token language-javascript",
+        "token operator",
+        "token punctuation",
+        "token script",
+        "token tag",
+        "token template-punctuation string",
+        "token template-string"
+       ],
+       "embedded": {
+        "languageTokens": [],
+        "embeddedCodeLeft": [
+         "token embedded-code html",
+         "token embedded-code css"
+        ]
+       },
+       "html": "<span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;</span>p</span><span class=\"token punctuation\">&gt;</span></span>A script in HTML: markup holds JavaScript itself, not a copy.<span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;/</span>p</span><span class=\"token punctuation\">&gt;</span></span>\n<span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;</span>script</span><span class=\"token punctuation\">&gt;</span></span><span class=\"token script\"><span class=\"token language-javascript\">\n  <span class=\"token keyword\">const</span> view <span class=\"token operator\">=</span> html<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token embedded-code html\">&lt;li class=\"${cls}\"&gt;${name}&lt;/li&gt;</span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n  <span class=\"token keyword\">const</span> rule <span class=\"token operator\">=</span> css<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token embedded-code css\">li { color: red; }</span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n</span></span><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;/</span>script</span><span class=\"token punctuation\">&gt;</span></span>\n"
+      }
+     ],
+     "mongodb.templates": [
+      {
+       "codeClass": "language-mongodb is-loaded",
+       "text": "// A JavaScript expression in a query: the tagged template in it.\ndb.users.find({ $where: function () { return sql`SELECT ${this.id}` != null; } });\ndb.pages.insertOne({ body: html`<h1>${title}</h1>`, at: new Date() });\n",
+       "tokenCount": 48,
+       "tokenTypes": [
+        "token class-name",
+        "token comment",
+        "token embedded-code html",
+        "token embedded-code sql",
+        "token keyword",
+        "token keyword control-flow",
+        "token keyword null nil",
+        "token method function property-access",
+        "token operator",
+        "token property",
+        "token property-access",
+        "token punctuation",
+        "token template-punctuation string",
+        "token template-string"
+       ],
+       "embedded": {
+        "languageTokens": [],
+        "embeddedCodeLeft": [
+         "token embedded-code sql",
+         "token embedded-code html"
+        ]
+       },
+       "html": "<span class=\"token comment\">// A JavaScript expression in a query: the tagged template in it.</span>\ndb<span class=\"token punctuation\">.</span><span class=\"token property-access\">users</span><span class=\"token punctuation\">.</span><span class=\"token method function property-access\">find</span><span class=\"token punctuation\">(</span><span class=\"token punctuation\">{</span> <span class=\"token property\"><span class=\"token keyword\">$where</span></span><span class=\"token operator\">:</span> <span class=\"token keyword\">function</span> <span class=\"token punctuation\">(</span><span class=\"token punctuation\">)</span> <span class=\"token punctuation\">{</span> <span class=\"token keyword control-flow\">return</span> sql<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token embedded-code sql\">SELECT ${this.id}</span><span class=\"token template-punctuation string\">`</span></span> <span class=\"token operator\">!=</span> <span class=\"token keyword null nil\">null</span><span class=\"token punctuation\">;</span> <span class=\"token punctuation\">}</span> <span class=\"token punctuation\">}</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span>\ndb<span class=\"token punctuation\">.</span><span class=\"token property-access\">pages</span><span class=\"token punctuation\">.</span><span class=\"token method function property-access\">insertOne</span><span class=\"token punctuation\">(</span><span class=\"token punctuation\">{</span> <span class=\"token property\">body</span><span class=\"token operator\">:</span> html<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token embedded-code html\">&lt;h1&gt;${title}&lt;/h1&gt;</span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">,</span> <span class=\"token property\">at</span><span class=\"token operator\">:</span> <span class=\"token keyword\">new</span> <span class=\"token class-name\">Date</span><span class=\"token punctuation\">(</span><span class=\"token punctuation\">)</span> <span class=\"token punctuation\">}</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span>\n"
+      }
+     ],
+     "n4js.templates": [
+      {
+       "codeClass": "language-n4js is-loaded",
+       "text": "// N4JS extends JavaScript: does its copy hold the tagged templates?\nexport public class View {\n    public render(): string { return html`<p class=\"x\">${this.name}</p>`; }\n}\nconst style = css`p { color: ${c}; }`;\n",
+       "tokenCount": 28,
+       "tokenTypes": [
+        "token class-name",
+        "token comment",
+        "token embedded-code css",
+        "token embedded-code html",
+        "token function",
+        "token keyword",
+        "token operator",
+        "token punctuation",
+        "token template-punctuation string",
+        "token template-string"
+       ],
+       "embedded": {
+        "languageTokens": [],
+        "embeddedCodeLeft": [
+         "token embedded-code html",
+         "token embedded-code css"
+        ]
+       },
+       "html": "<span class=\"token comment\">// N4JS extends JavaScript: does its copy hold the tagged templates?</span>\n<span class=\"token keyword\">export</span> <span class=\"token keyword\">public</span> <span class=\"token keyword\">class</span> <span class=\"token class-name\">View</span> <span class=\"token punctuation\">{</span>\n    <span class=\"token keyword\">public</span> <span class=\"token function\">render</span><span class=\"token punctuation\">(</span><span class=\"token punctuation\">)</span><span class=\"token operator\">:</span> <span class=\"token keyword\">string</span> <span class=\"token punctuation\">{</span> <span class=\"token keyword\">return</span> html<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token embedded-code html\">&lt;p class=\"x\"&gt;${this.name}&lt;/p&gt;</span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span> <span class=\"token punctuation\">}</span>\n<span class=\"token punctuation\">}</span>\n<span class=\"token keyword\">const</span> style <span class=\"token operator\">=</span> css<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token embedded-code css\">p { color: ${c}; }</span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n"
+      }
+     ],
+     "parser.templates": [
+      {
+       "codeClass": "language-parser is-loaded",
+       "text": "@main[]\n$title[Parser]\n<script>const rule = css`li { color: ${c}; }`;</script>\n",
+       "tokenCount": 23,
+       "tokenTypes": [
+        "token embedded-code css",
+        "token function",
+        "token keyword",
+        "token language-javascript",
+        "token operator",
+        "token punctuation",
+        "token script",
+        "token tag",
+        "token template-punctuation string",
+        "token template-string",
+        "token variable"
+       ],
+       "embedded": {
+        "languageTokens": [],
+        "embeddedCodeLeft": [
+         "token embedded-code css"
+        ]
+       },
+       "html": "<span class=\"token function\">@main</span><span class=\"token punctuation\">[</span><span class=\"token punctuation\">]</span>\n<span class=\"token variable\">$title</span><span class=\"token punctuation\">[</span>Parser<span class=\"token punctuation\">]</span>\n<span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;</span>script</span><span class=\"token punctuation\">&gt;</span></span><span class=\"token script\"><span class=\"token language-javascript\"><span class=\"token keyword\">const</span> rule <span class=\"token operator\">=</span> css<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token embedded-code css\">li { color: ${c}; }</span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span></span></span><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;/</span>script</span><span class=\"token punctuation\">&gt;</span></span>\n"
+      }
+     ],
+     "ts.templates": [
+      {
+       "codeClass": "language-ts is-loaded",
+       "text": "const banner: string = html`<header class=\"top\">${title as string}</header>`;\nconst theme = css`\n  :root { --accent: ${accent}; }\n  a:not(.plain) { color: var(--accent) !important; }\n`;\n",
+       "tokenCount": 26,
+       "tokenTypes": [
+        "token builtin",
+        "token interpolation",
+        "token interpolation-punctuation punctuation",
+        "token keyword",
+        "token operator",
+        "token punctuation",
+        "token string",
+        "token template-punctuation string",
+        "token template-string"
+       ],
+       "embedded": {
+        "languageTokens": [],
+        "embeddedCodeLeft": []
+       },
+       "html": "<span class=\"token keyword\">const</span> banner<span class=\"token operator\">:</span> <span class=\"token builtin\">string</span> <span class=\"token operator\">=</span> html<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token string\">&lt;header class=\"top\"&gt;</span><span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>title <span class=\"token keyword\">as</span> <span class=\"token builtin\">string</span><span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token string\">&lt;/header&gt;</span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n<span class=\"token keyword\">const</span> theme <span class=\"token operator\">=</span> css<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token string\">\n  :root { --accent: </span><span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>accent<span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token string\">; }\n  a:not(.plain) { color: var(--accent) !important; }\n</span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n"
+      }
+     ],
+     "tsx.templates": [
+      {
+       "codeClass": "language-tsx is-loaded",
+       "text": "const Row = styled.tr<{ odd: boolean }>`\n  background: ${(p) => (p.odd ? \"#eee\" : \"#fff\")};\n`;\n\nexport const Table = ({ rows }: { rows: Item[] }): JSX.Element => (\n  <table>\n    {rows.map((r, i) => <Row odd={i % 2 === 1}>{sql`SELECT ${r.id}`}</Row>)}\n  </table>\n);\nconst legacy = html`<em>${\"x\"}</em> for <b>${count}</b> items`;\n",
+       "tokenCount": 119,
+       "tokenTypes": [
+        "token arrow operator",
+        "token attr-name",
+        "token builtin",
+        "token class-name",
+        "token constant",
+        "token interpolation",
+        "token interpolation-punctuation punctuation",
+        "token keyword",
+        "token maybe-class-name",
+        "token method function property-access",
+        "token number",
+        "token operator",
+        "token plain-text",
+        "token property-access",
+        "token punctuation",
+        "token script language-javascript",
+        "token script-punctuation punctuation",
+        "token string",
+        "token tag",
+        "token template-punctuation string",
+        "token template-string"
+       ],
+       "embedded": {
+        "languageTokens": [],
+        "embeddedCodeLeft": []
+       },
+       "html": "<span class=\"token keyword\">const</span> <span class=\"token maybe-class-name\">Row</span> <span class=\"token operator\">=</span> styled<span class=\"token punctuation\">.</span><span class=\"token property-access\">tr</span><span class=\"token operator\">&lt;</span><span class=\"token punctuation\">{</span> odd<span class=\"token operator\">:</span> <span class=\"token builtin\">boolean</span> <span class=\"token punctuation\">}</span><span class=\"token operator\">&gt;</span><span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token string\">\n  background: </span><span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span><span class=\"token punctuation\">(</span>p<span class=\"token punctuation\">)</span> <span class=\"token operator\">=&gt;</span> <span class=\"token punctuation\">(</span>p<span class=\"token punctuation\">.</span>odd <span class=\"token operator\">?</span> <span class=\"token string\">\"#eee\"</span> <span class=\"token operator\">:</span> <span class=\"token string\">\"#fff\"</span><span class=\"token punctuation\">)</span><span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token string\">;\n</span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n\n<span class=\"token keyword\">export</span> <span class=\"token keyword\">const</span> <span class=\"token maybe-class-name\">Table</span> <span class=\"token operator\">=</span> <span class=\"token punctuation\">(</span><span class=\"token punctuation\">{</span> rows <span class=\"token punctuation\">}</span><span class=\"token operator\">:</span> <span class=\"token punctuation\">{</span> rows<span class=\"token operator\">:</span> <span class=\"token maybe-class-name\">Item</span><span class=\"token punctuation\">[</span><span class=\"token punctuation\">]</span> <span class=\"token punctuation\">}</span><span class=\"token punctuation\">)</span><span class=\"token operator\">:</span> <span class=\"token constant\">JSX</span><span class=\"token punctuation\">.</span><span class=\"token property-access\"><span class=\"token maybe-class-name\">Element</span></span> <span class=\"token arrow operator\">=&gt;</span> <span class=\"token punctuation\">(</span>\n  <span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;</span>table</span><span class=\"token punctuation\">&gt;</span></span><span class=\"token plain-text\">\n    </span><span class=\"token punctuation\">{</span>rows<span class=\"token punctuation\">.</span><span class=\"token method function property-access\">map</span><span class=\"token punctuation\">(</span><span class=\"token punctuation\">(</span>r<span class=\"token punctuation\">,</span> i<span class=\"token punctuation\">)</span> <span class=\"token arrow operator\">=&gt;</span> <span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;</span><span class=\"token class-name\">Row</span></span> <span class=\"token attr-name\">odd</span><span class=\"token script language-javascript\"><span class=\"token script-punctuation punctuation\">=</span><span class=\"token punctuation\">{</span>i <span class=\"token operator\">%</span> <span class=\"token number\">2</span> <span class=\"token operator\">===</span> <span class=\"token number\">1</span><span class=\"token punctuation\">}</span></span><span class=\"token punctuation\">&gt;</span></span><span class=\"token punctuation\">{</span>sql<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token string\">SELECT </span><span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>r<span class=\"token punctuation\">.</span>id<span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">}</span><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;/</span><span class=\"token class-name\">Row</span></span><span class=\"token punctuation\">&gt;</span></span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">}</span><span class=\"token plain-text\">\n  </span><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;/</span>table</span><span class=\"token punctuation\">&gt;</span></span>\n<span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span>\n<span class=\"token keyword\">const</span> legacy <span class=\"token operator\">=</span> html<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token string\">&lt;em&gt;</span><span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span><span class=\"token string\">\"x\"</span><span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token string\">&lt;/em&gt; for &lt;b&gt;</span><span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>count<span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token string\">&lt;/b&gt; items</span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n"
+      }
+     ],
+     "typescript.templates": [
+      {
+       "codeClass": "language-typescript is-loaded",
+       "text": "interface User { id: number; name: string }\n\nexport async function load(db: Db, id: number): Promise<User[]> {\n  const rows = await db.query<User>(sql`\n    SELECT u.id, u.name\n    FROM users AS u\n    WHERE u.id = ${id} -- one user\n    ORDER BY u.name DESC\n  `);\n  return rows;\n}\n\nconst USER: DocumentNode = gql`query { user(id: ${1 + 1}) { name } }`;\nconst Wrapper = styled.section<{ wide: boolean }>`width: ${(p) => (p.wide ? \"100%\" : \"50%\")};`;\n",
+       "tokenCount": 93,
+       "tokenTypes": [
+        "token builtin",
+        "token class-name",
+        "token constant",
+        "token function",
+        "token generic class-name",
+        "token generic-function",
+        "token interpolation",
+        "token interpolation-punctuation punctuation",
+        "token keyword",
+        "token number",
+        "token operator",
+        "token punctuation",
+        "token string",
+        "token template-punctuation string",
+        "token template-string"
+       ],
+       "embedded": {
+        "languageTokens": [],
+        "embeddedCodeLeft": []
+       },
+       "html": "<span class=\"token keyword\">interface</span> <span class=\"token class-name\">User</span> <span class=\"token punctuation\">{</span> id<span class=\"token operator\">:</span> <span class=\"token builtin\">number</span><span class=\"token punctuation\">;</span> name<span class=\"token operator\">:</span> <span class=\"token builtin\">string</span> <span class=\"token punctuation\">}</span>\n\n<span class=\"token keyword\">export</span> <span class=\"token keyword\">async</span> <span class=\"token keyword\">function</span> <span class=\"token function\">load</span><span class=\"token punctuation\">(</span>db<span class=\"token operator\">:</span> Db<span class=\"token punctuation\">,</span> id<span class=\"token operator\">:</span> <span class=\"token builtin\">number</span><span class=\"token punctuation\">)</span><span class=\"token operator\">:</span> <span class=\"token builtin\">Promise</span><span class=\"token operator\">&lt;</span>User<span class=\"token punctuation\">[</span><span class=\"token punctuation\">]</span><span class=\"token operator\">&gt;</span> <span class=\"token punctuation\">{</span>\n  <span class=\"token keyword\">const</span> rows <span class=\"token operator\">=</span> <span class=\"token keyword\">await</span> db<span class=\"token punctuation\">.</span><span class=\"token generic-function\"><span class=\"token function\">query</span><span class=\"token generic class-name\"><span class=\"token operator\">&lt;</span>User<span class=\"token operator\">&gt;</span></span></span><span class=\"token punctuation\">(</span>sql<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token string\">\n    SELECT u.id, u.name\n    FROM users AS u\n    WHERE u.id = </span><span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span>id<span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token string\"> -- one user\n    ORDER BY u.name DESC\n  </span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span>\n  <span class=\"token keyword\">return</span> rows<span class=\"token punctuation\">;</span>\n<span class=\"token punctuation\">}</span>\n\n<span class=\"token keyword\">const</span> <span class=\"token constant\">USER</span><span class=\"token operator\">:</span> DocumentNode <span class=\"token operator\">=</span> gql<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token string\">query { user(id: </span><span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span><span class=\"token number\">1</span> <span class=\"token operator\">+</span> <span class=\"token number\">1</span><span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token string\">) { name } }</span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n<span class=\"token keyword\">const</span> Wrapper <span class=\"token operator\">=</span> styled<span class=\"token punctuation\">.</span>section<span class=\"token operator\">&lt;</span><span class=\"token punctuation\">{</span> wide<span class=\"token operator\">:</span> <span class=\"token builtin\">boolean</span> <span class=\"token punctuation\">}</span><span class=\"token operator\">&gt;</span><span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token string\">width: </span><span class=\"token interpolation\"><span class=\"token interpolation-punctuation punctuation\">${</span><span class=\"token punctuation\">(</span>p<span class=\"token punctuation\">)</span> <span class=\"token operator\">=&gt;</span> <span class=\"token punctuation\">(</span>p<span class=\"token punctuation\">.</span>wide <span class=\"token operator\">?</span> <span class=\"token string\">\"100%\"</span> <span class=\"token operator\">:</span> <span class=\"token string\">\"50%\"</span><span class=\"token punctuation\">)</span><span class=\"token interpolation-punctuation punctuation\">}</span></span><span class=\"token string\">;</span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span>\n"
+      }
+     ],
+     "wiki.templates": [
+      {
+       "codeClass": "language-wiki is-loaded",
+       "text": "== A wiki page ==\n'''Bold''' text, then a script:\n<script>const rule = css`li { color: ${c}; }`;</script>\n",
+       "tokenCount": 25,
+       "tokenTypes": [
+        "token bold",
+        "token embedded-code css",
+        "token emphasis",
+        "token heading",
+        "token important",
+        "token keyword",
+        "token language-javascript",
+        "token operator",
+        "token punctuation",
+        "token script",
+        "token tag",
+        "token template-punctuation string",
+        "token template-string"
+       ],
+       "embedded": {
+        "languageTokens": [],
+        "embeddedCodeLeft": [
+         "token embedded-code css"
+        ]
+       },
+       "html": "<span class=\"token heading\"><span class=\"token punctuation\">==</span><span class=\"token important\"> A wiki page </span><span class=\"token punctuation\">==</span></span>\n<span class=\"token emphasis\"><span class=\"token punctuation\">'''</span><span class=\"token bold\">Bold</span><span class=\"token punctuation\">'''</span></span> text, then a script:\n<span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;</span>script</span><span class=\"token punctuation\">&gt;</span></span><span class=\"token script\"><span class=\"token language-javascript\"><span class=\"token keyword\">const</span> rule <span class=\"token operator\">=</span> css<span class=\"token template-string\"><span class=\"token template-punctuation string\">`</span><span class=\"token embedded-code css\">li { color: ${c}; }</span><span class=\"token template-punctuation string\">`</span></span><span class=\"token punctuation\">;</span></span></span><span class=\"token tag\"><span class=\"token tag\"><span class=\"token punctuation\">&lt;/</span>script</span><span class=\"token punctuation\">&gt;</span></span>\n"
+      }
+     ]
+    },
+    "titleAtEnd": "wiki.templates - scoria-probe-vault.gH82aS - Obsidian 1.15.1"
+   }
+  }
+ }
+}

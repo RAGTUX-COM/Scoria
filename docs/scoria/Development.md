@@ -723,7 +723,7 @@ user starts again and again, and was left alone.
 
 ### Syntax highlighting's long tail, 2026-12-24
 
-[[UI parity backlog#Syntax highlighting covers the 171 names Obsidian highlights, js-templates aside]],
+[[UI parity backlog#Syntax highlighting covers the 171 names Obsidian highlights]],
 from 85 languages to 171, under 230 names with Prism's aliases. (The 2026-11-04 count of 122
 names was three short: the table it wrote held 125.)
 
@@ -1570,6 +1570,55 @@ not others (`Other` had one, the resolved `Target` in the Arabic paragraph none)
 paragraph is reordered by its own first strong character rather than the paragraph's; the Search pane's match line in a right-to-left note
 renders mostly empty.
 
+### Tagged templates, against Obsidian 1.15.1, 2026-12-24
+
+[[UI parity backlog#Syntax highlighting covers the 171 names Obsidian highlights]]: the
+`js-templates` hook, which [[#The templating hooks and the flair names, 2026-12-24]] left.
+
+**First, whether Obsidian runs it.** No earlier record held a tagged template: the 1.14.5
+corpus and the fence-names run have only untagged ones, which come out the same either way.
+So `tools/obsidian-probe/js-templates.mjs` was run on Obsidian 1.15.1 (the title said
+1.15.1 at the start and the end), with a data folder of its own, `updateDisabled`, CDP port
+9583 and a private headless sway from `tools/atspi-probe/session.sh`. It renders each
+`tools/prism-port/samples/<name>.<variant>.txt` in the reading view. Obsidian does highlight
+them, in `javascript`, `js` and `jsx` ([[Specification#Tagged templates, Obsidian 1.15.1]]).
+It also differs from Prism loaded the way `port.js` loaded it, in three places. `md` and
+`markdown` are not tags. TypeScript and TSX highlight no tagged template. And the hook runs
+before JSX's walk, which then flattens an `html` template's text to `plain-text`.
+
+**The load order, not the hook.** Prism's `createTemplate` makes an entry only for a language
+that is already loaded, and a language that extends JavaScript copies whatever JavaScript holds
+at that moment. Both differences fit one order: Prism's loader order with `typescript` moved
+just before `js-templates` and `markdown` just after. That order predicts two more things,
+and a second run checked both. A GraphQL description holds no Markdown, because GraphQL has to
+load before `js-templates` and so before Markdown. And Markdown's copy of `<script>` has
+`js-extras`' doc comments and the tagged-template patterns. Both held. `port.js` now takes the
+loader's order, moves those two, and requires the components one by one, since the loader
+would re-load their dependents and register their hooks twice. With that order, Prism renders
+all thirteen probed blocks, the 1.14.5 corpus and the eighteen fence-names blocks byte for
+byte as Obsidian did (51 of 51; the other two corpus entries name no grammar). Ten generated
+language files changed: `javascript`, `jsx`, `mongodb`, `n4js`, `parser` and `wiki` lost the Markdown
+entry, `typescript` and `tsx` lost the tags from their own template string, `graphql` lost Markdown in its descriptions, and
+`markdown` gained the doc comment and the tags. No existing Prism sample's HTML moved.
+
+**The hook.** `port.js` reads what the hook keeps in its closure into
+`languages/js_templates.rs`. That is the names it runs for, found by running the
+`after-tokenize` hooks on a made-up template under every name, and the two grammars it builds
+from JavaScript's interpolation. `hooks.rs` ports `tokenizeEmbedded` with the placeholder walk
+and the remap that `markup-templating` already had, made generic. Each `${…}` becomes a
+`___CSS_0___` placeholder, the body is tokenized in the language with its hooks, and the
+placeholders go back as `interpolation` tokens holding JavaScript, run through the hooks again.
+It runs before JSX's walk. One deliberate difference: a placeholder the language splits across
+tokens stays in Prism's output as `___CSS_0___`, along with every one after it. Scoria shows
+those `${…}` as their source. No sample split one.
+
+**Checked.** There are thirteen new Prism samples, keyed `<name>.<variant>` (the corpus test
+takes the name before the dot). `tagged_templates_match_obsidian` holds Scoria to the probe's
+thirteen blocks and checks that each block's source is still the sample's. The pattern test
+covers the two new grammars. Five unit tests cover the hook. Disabling the hook fails three of
+them plus the Prism and Obsidian corpora (javascript, js, jsx); running it after JSX's walk
+fails `jsx.templates` in both corpora and one unit test.
+
 ### The index's locks, 2026-12-24
 
 The window stopped answering, for good, during a burst of files changed outside the app with
@@ -1763,7 +1812,7 @@ order mark.
 
 ### The templating hooks and the flair names, 2026-12-24
 
-[[UI parity backlog#Syntax highlighting covers the 171 names Obsidian highlights, js-templates aside]],
+[[UI parity backlog#Syntax highlighting covers the 171 names Obsidian highlights]],
 what [[#Syntax highlighting's long tail, 2026-12-24]] left: from 171 languages to 184, under 247
 names.
 
@@ -5602,7 +5651,7 @@ the user's real setting, and the gate is about their real vault.
 
 ### Syntax highlighting breadth, 2026-11-04
 
-[[UI parity backlog#Syntax highlighting covers the 171 names Obsidian highlights, js-templates aside]],
+[[UI parity backlog#Syntax highlighting covers the 171 names Obsidian highlights]],
 from eleven languages to 85, under 122 names with Prism's aliases.
 
 **The grammars are written out by a script, not by hand.** Prism builds most

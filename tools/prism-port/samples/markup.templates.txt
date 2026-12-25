@@ -1,0 +1,5 @@
+<p>A script in HTML: markup holds JavaScript itself, not a copy.</p>
+<script>
+  const view = html`<li class="${cls}">${name}</li>`;
+  const rule = css`li { color: red; }`;
+</script>

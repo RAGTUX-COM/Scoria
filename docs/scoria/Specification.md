@@ -15432,8 +15432,10 @@ had made them, where every other row re-pads to the cells that are left.
 **In a cell whose field is open**, a right click inside it has the editor's rows first (*Add link*, *Add external
 link*, ---, *Format*, *Paragraph* and *Insert*, the last two disabled, ---, *Cut*, *Copy*, *Paste*, *Paste as plain
 text*, *Select all*; *Search for “…”* and *Extract current selection...* with a selection), then the table's. A
-right click on another cell while one is open has the table's rows alone. On a footnote's number in a cell the
-menu is the editor's without *Format*, *Delete footnote and reference*, then the table's. **The reading view**
+right click on another cell while one is open has the table's rows alone. On a footnote's reference in the open
+field (`[^1]`, as the field writes it) the menu is the editor's without *Format*, *Delete footnote and reference*,
+then the table's; on the number of a cell whose field is shut it is the table's alone
+([[#Links in a callout, and what is left of a table's commands, 2026-12-25]]). **The reading view**
 has no menu on a cell, and **Source mode** has the editor's own with no table rows.
 
 **The sorts** have no command id. One sorts the body rows by the column of the cell the menu was opened on; the
@@ -15463,18 +15465,80 @@ link's rows, then the table's; on a link to a file *Copy path* and the system ro
 **Scoria** since 2026-12-25 has the menu in Live Preview with those rows, icons (Lucide's own files) and
 omissions, under a link's rows and under the open field's, and none in the reading view or Source mode; the sorts
 (`TableCommand::SortAscending`, `SortDescending`, `table::collate`); and a cell's links followed as above through
-the workspace's own link path, a field that is open written first. Differences: *Delete row* narrows the columns
-to the rows that are left; a press on a cell's link that is let go elsewhere, or dragged, opens no cell; an embed
-of a note in a cell is drawn as a link to the note, so a click follows it and a right click has the link's rows
-above the table's; the editor's rows in an open field's menu are listed greyed and none runs, a selection's two
-rows are not listed, and the two separators between a link's or the field's rows and the table's are drawn as
-one; a footnote's number in a cell has the table's rows alone; a table inside a callout or a quote has neither the menu nor the
-links, a press on a link in its cell opening the cell as any press there does (a middle click follows the link); the sort reads Scoria's own rendering of a cell,
+the workspace's own link path, a field that is open written first, a property's field included
+([[#Links in a callout, and what is left of a table's commands, 2026-12-25]], which also has *Delete row*'s
+widths, the embed in a cell and a callout's links as built the same day). Differences: a press on a cell's link
+that is let go elsewhere, or dragged, opens no cell; an embed of a note in a cell is drawn as the note's name
+and not its content; the editor's rows in an open field's menu are listed greyed and none runs, a selection's two
+rows are never listed (the field has a caret and no selection), a footnote's reference in the open field has no
+*Delete footnote and reference* (Scoria has no such row anywhere), and the two separators between a link's or
+the field's rows and the table's are drawn as one; a table inside a callout has no menu; the sort reads Scoria's own rendering of a cell,
 so math sorts by its source, an embed by its link's words, a picture by its place rather than Obsidian's message
 for one that is missing, and letters with accents outside Latin-1 and Latin Extended-A and B, and punctuation
 outside ASCII, sort by code point. Not probed: where a plugin's rows land in a cell's menu, which Scoria puts
 by [[#Where a plugin's menu rows land, 2026-12-24]] with the table's two sections after `info`; and the column
 the "+" bar beside a table appends, which stays unaligned.
+
+### Links in a callout, and what is left of a table's commands, 2026-12-25
+
+Obsidian 1.15.1 at the start and the end of the run (`tools/obsidian-probe/table-callout-leftovers.mjs`, results
+in `tools/obsidian-probe/results/2026-12-25-table-callout-leftovers.json`), the opener replaced as above, in Live
+Preview.
+
+**A link in a callout** (`l01`), in its title, in its body or in a cell of a table in it. A click on a wikilink
+follows it in the same tab, on an external link opens it, on a tag opens Search on `tag:#tag`; Ctrl+click and a
+middle click on a wikilink open the note in a new tab; a middle click on an external link opens it, on a tag
+does nothing; Shift, Alt and a double click on an external link open it once. The callout stays drawn through
+all of them. A footnote reference in a callout is plain text (`note1`). A click on an embed, with Ctrl too,
+and a click beside the words (the body's words, the space after a link, the title, the icon, a cell of the
+callout's table, its header) select the callout's whole source, which shows it; a middle click on an embed does
+nothing. A table in a callout is drawn as the reading view draws it: no cell opens. A drag from a link, and a
+press on one let go elsewhere, follow nothing and leave the callout drawn. A right click on a link in a callout
+has *Edit*, ---, *Copy*, ---, *Callout type*, ---, the link's rows; beside the words *Edit*, ---, *Callout
+type*. A plain quote is no widget: its links are the lines' own, and a table in it is not drawn as one.
+
+**A property's field and a cell's link** (`l02`). With a property's value open and a letter typed in it, a click
+on an external link, a wikilink or a tag in a table cell below follows the link, and the note and the file hold
+the typed value; one undo takes the letter back.
+
+**Delete row's widths** (`l03`). *Delete row* writes every column as wide as the table's cells made it with the
+row still there (a table written unpadded included, the widths counted in characters, the alignments kept), also
+when the header is the row deleted, and puts the caret in the row above (in the row that took the header's
+place). A second command re-pads to the cells that are left. The wide table stays while the caret rests:
+Escape keeps it, on disk too. The first letter typed where the caret is re-pads the table as one step with the
+letter (undo: the wide table, then the note as it was); Tab, Enter and Arrow Down re-pad as they move; a click
+on another cell re-pads at the click, before any key. A table padded wider than its cells in the file is
+re-padded by a click on a cell the same way.
+
+**An id under a table** (`l04`). A `^id` on the line under a table stays where it is through every command, the
+sorts included. *Delete column* on a table of one column removes the table and leaves the id on its line, alone
+(`Start.\n\n\n^tbl\n\nEnd.\n`); *Delete row* on a header alone does the same.
+
+**An indented table** (`l05`, `l06`). A table whose lines are indented by one to three spaces is lines of text in
+Live Preview, every line indented alike or not: no table is drawn, no table command is offered with the caret in
+its lines (`editor:table-row-after` run by id writes nothing). The reading view draws it as a table. Four
+spaces or a tab make it code in both.
+
+**A footnote's number in a cell** (`l07`). With the field shut, a right click on the number has the table's rows
+alone, as on the words beside it. In the open field, on the reference: *Add link*, *Add external link*, ---,
+*Paragraph*, *Insert*, ---, *Cut*, *Copy*, *Paste*, *Paste as plain text*, *Select all*, ---, *Delete footnote
+and reference* (`lucide-file-signature`, section `action`), ---, ---, then the table's. In a paragraph that
+row removes the reference and its definition's line.
+
+**Scoria** since 2026-12-25: a link in a callout's title, body or table is followed as above, the middle click
+and the tag included, and a click beside the words selects the callout's source (`Renderer::with_widget_press`,
+`Editor::widget_link_pressed`); a property's field that is open is written at the press on a cell's or a
+callout's link and the link followed all the same, by the editor where the write redrew the block under the
+pointer (`WidgetLinkPress`); *Delete row* keeps the widths and goes to the row above (`Table::floor`), and the
+cell it leaves open writes nothing until a key (`TypedCell::open_as_written`); an embed of a note in a cell is
+no link, so a click opens the cell and the menu is the table's; an indented table stays lines in Live Preview
+and no command acts on it (`table::edited_in_place`). The id under a table was the same already. Differences:
+a cell of a callout's table still opens on a click beside its words, on a footnote's number or on an embed,
+where Obsidian selects the callout, and a middle click on a footnote's number there jumps to the footnote; a
+callout's own menu (*Edit*, *Callout type*) is not built; the field opens with the caret at the cell's end where
+Obsidian's is at its start, so the letter typed after *Delete row* lands at the other end of the cell; after
+*Delete row* a click on another cell re-pads as a step of its own. Not probed: a middle click
+on a tag in a note's own table cell, which searches in Scoria.
 
 ### The question before a link opens another application, 2026-12-25
 

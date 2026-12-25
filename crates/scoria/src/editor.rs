@@ -728,6 +728,50 @@ impl VisibleLine {
     }
 }
 
+/// A left press on a link in a block Live Preview renders (a table's cell,
+/// a callout), from the press to the release that follows the link.
+///
+/// The rendered text follows its own link when the button is let go on it,
+/// but only while it is the element the press landed on. A field that was
+/// open is written at the press, and where that changed the note (a
+/// property's value above the table) the block is drawn anew from other
+/// bytes and the release finds a text that saw no press: the field was
+/// written and the link not followed. The editor follows it then, and
+/// whichever of the two comes first is the only one.
+#[derive(Debug, Clone, PartialEq)]
+struct WidgetLinkPress {
+    at: Point<Pixels>,
+    target: LinkTarget,
+    /// Whether writing the open field at the press changed the note.
+    moved: bool,
+    followed: bool,
+}
+
+impl WidgetLinkPress {
+    /// A release this close to the press is on the link still.
+    fn near(&self, at: Point<Pixels>) -> bool {
+        let slack = px(3.);
+        (at.x - self.at.x).abs() <= slack && (at.y - self.at.y).abs() <= slack
+    }
+
+    /// Whether the button let go at `at` follows the link from here.
+    fn release(&mut self, at: Point<Pixels>) -> bool {
+        let follows = self.moved && !self.followed && self.near(at);
+        self.followed |= follows;
+        // One release ends the press, wherever it lands.
+        self.moved = false;
+        follows
+    }
+
+    /// Whether the text's own click, the pointer at `at`, still has the
+    /// link to follow.
+    fn click(&mut self, at: Point<Pixels>) -> bool {
+        let done = self.followed && self.near(at);
+        self.followed = true;
+        !done
+    }
+}
+
 /// The painted line a point `y` below the element's top is on, the row of
 /// it, and whether the point is on the line at all: one above the first
 /// line or below the last still names a row, so the caret has somewhere to
@@ -1241,6 +1285,9 @@ pub struct Editor {
     /// The cell a right press has just landed in, and where: the table
     /// widget names it before the press reaches whatever raises a menu.
     table_menu: Option<(Point<Pixels>, (usize, usize, usize))>,
+    /// The left press that has just landed on a link in a rendered block
+    /// ([`Editor::widget_link_pressed`]).
+    widget_link: Option<WidgetLinkPress>,
     /// The note's inline title while it is being edited: Obsidian's
     /// `.inline-title` is a field in its resting state, entered by a click or
     /// by Arrow Up from the first line.
@@ -1429,6 +1476,7 @@ impl Editor {
             table_select: None,
             table_drag: None,
             table_menu: None,
+            widget_link: None,
             title_edit: None,
             title_blur: None,
             title_layout: Rc::new(RefCell::new(None)),
@@ -6829,7 +6877,13 @@ impl Editor {
         };
         let col = if first { 0 } else { at.col };
         if let Some(cell) = at.cells.get(at.row).and_then(|r| r.get(col)).cloned() {
-            self.open_cell(cell, cx);
+            // An arrow key that enters the table pads it as a click does.
+            // A command, an undo and Escape leave the caret in a cell
+            // whose table is not written again for it.
+            match first {
+                true => self.open_cell(cell, cx),
+                false => self.open_cell_with(cell, false, cx),
+            }
         }
     }
 
@@ -6872,23 +6926,14 @@ impl Editor {
                 return;
             }
             // A press on a cell's link is a click away from any open field,
-            // which is written, and opens no cell. In a table that is not
-            // the note's own block (one in a callout or a quote) the press
-            // also puts the caret in the block's source, which is shown
-            // instead before the link can be followed: there the press
-            // opens the cell, as it did before links took presses.
-            TableAction::LinkPress { span, cell } => {
-                let own = cell
-                    .is_some_and(|(first, ..)| table::table_at(self.buf.text(), first).is_some());
-                if !own {
-                    (span, cell)
-                } else {
-                    self.table_select = None;
-                    self.commit_property_field(None, cx);
-                    self.commit_table_field(None, cx, None);
-                    cx.notify();
-                    return;
-                }
+            // which is written, and opens no cell, in a callout's table
+            // too ([`Editor::widget_link_pressed`]).
+            TableAction::LinkPress => {
+                self.table_select = None;
+                self.commit_property_field(None, cx);
+                self.commit_table_field(None, cx, None);
+                cx.notify();
+                return;
             }
             TableAction::LinkInNewTab(target) => {
                 self.table_select = None;
@@ -7009,10 +7054,20 @@ impl Editor {
     /// (the `inline-title-and-table-entry` probe of 2026-11-08). The cell
     /// then opens on its padded bytes.
     fn open_cell(&mut self, span: Range<usize>, cx: &mut Context<Self>) {
+        self.open_cell_with(span, true, cx)
+    }
+
+    /// [`Editor::open_cell`], with `pad` unset leaving a table that is not
+    /// padded to its cells as it is ([`TypedCell::open_as_written`]): the
+    /// columns Delete row left wide stay wide under the caret, and an
+    /// undo is not followed by a step of the editor's own.
+    fn open_cell_with(&mut self, span: Range<usize>, pad: bool, cx: &mut Context<Self>) {
         // The widget a click came from can be older than the text: the cell
         // the offset is in now is the one that opens.
         let mut typed = None;
-        if let Some((cell, ragged)) = TypedCell::open(&mut self.buf, span.start) {
+        if !pad {
+            typed = TypedCell::open_as_written(&self.buf, span.start);
+        } else if let Some((cell, ragged)) = TypedCell::open(&mut self.buf, span.start) {
             if ragged {
                 // Nothing is revealed: a clicked cell stays under the
                 // pointer, and a key that opens one reveals it itself.
@@ -7500,7 +7555,9 @@ impl Editor {
         else {
             return false;
         };
-        if w.embed {
+        // A press on a link in the block is the link's: the caret stays
+        // out of a callout, which stays drawn for the release to land on.
+        if w.embed || self.widget_link.as_ref().is_some_and(|p| p.at == position) {
             return true;
         }
         let lh = self.layout.line_height;
@@ -7513,10 +7570,79 @@ impl Editor {
         self.buf.collapse_cursors();
         self.buf.head = self.buf.line_starts()[line];
         self.buf.anchor = self.buf.head;
+        // A callout pressed beside its links is selected whole, from its
+        // first `>` to the end of its last line, which shows its source
+        // (Obsidian 1.15.1, `table-callout-leftovers.mjs` `l01`: the
+        // title's words and icon, the body's words, an embed, a table).
+        let callout = self.widgets.iter().find_map(|(l, widget)| {
+            (*l == w.lines && matches!(widget.block, RBlock::Callout { .. }))
+                .then(|| widget.span.clone())
+        });
+        if let Some(span) = callout.filter(|s| s.end <= self.buf.len()) {
+            let len = self.buf.text()[span.clone()]
+                .trim_end_matches(['\n', '\r'])
+                .len();
+            self.buf.anchor = span.start;
+            self.buf.head = span.start + len;
+        }
         self.buf.goal = None;
         self.buf.marked = None;
         cx.notify();
         true
+    }
+
+    /// A left or a middle press has landed on a link in a block Live
+    /// Preview renders (a table's cell, a callout, an embed), and nothing
+    /// has acted on the press yet. It is a click away from any open
+    /// field, which is written. The left press is then the link's: no
+    /// cell opens and no caret goes into a callout, and the link is
+    /// followed when the button is let go on it. A middle press opens the
+    /// link in a new tab, and does nothing on a tag (Obsidian 1.15.1,
+    /// `table-callout-leftovers.mjs` `l01`, `l02`).
+    fn widget_link_pressed(
+        &mut self,
+        target: LinkTarget,
+        button: MouseButton,
+        at: Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        let before = (self.buf.len(), self.buf.undo_depth());
+        self.table_select = None;
+        self.commit_property_field(None, cx);
+        self.commit_table_field(None, cx, None);
+        let moved = before != (self.buf.len(), self.buf.undo_depth());
+        cx.notify();
+        if button == MouseButton::Left {
+            self.widget_link = Some(WidgetLinkPress {
+                at,
+                target,
+                moved,
+                followed: false,
+            });
+            return;
+        }
+        self.widget_link = None;
+        if !matches!(target, LinkTarget::Tag(_)) {
+            cx.emit(EditorEvent::OpenLinkInNewTab(target));
+        }
+    }
+
+    /// The left button let go at `at`: the link pressed in a rendered
+    /// block is followed from here where its own text no longer can
+    /// ([`WidgetLinkPress`]).
+    fn widget_link_released(&mut self, at: Point<Pixels>, new_tab: bool, cx: &mut Context<Self>) {
+        let Some(press) = self.widget_link.as_mut() else {
+            return;
+        };
+        if !press.release(at) {
+            return;
+        }
+        let target = press.target.clone();
+        cx.emit(if new_tab {
+            EditorEvent::OpenLinkInNewTab(target)
+        } else {
+            EditorEvent::OpenLink(target)
+        });
     }
 
     /// The table cell the right press at `position` landed in, as the
@@ -7761,6 +7887,14 @@ impl Editor {
             return;
         }
         window.focus(&self.focus_handle, cx);
+        // Only the press a rendered link has just reported is the link's.
+        if self
+            .widget_link
+            .as_ref()
+            .is_some_and(|p| p.at != event.position)
+        {
+            self.widget_link = None;
+        }
         // A click shows the caret even where it lands it back in place.
         self.caret_blink.restart();
         cx.notify();
@@ -9643,7 +9777,13 @@ impl Element for EditorElement {
                 // opens it in a new tab, as a link in the text does.
                 move |target, window, cx| {
                     let new_tab = crate::keys::mod_held(&window.modifiers());
-                    entity.update(cx, |_, cx| {
+                    let at = window.mouse_position();
+                    entity.update(cx, |e, cx| {
+                        // The editor may have followed this press's link
+                        // already ([`WidgetLinkPress`]).
+                        if e.widget_link.as_mut().is_some_and(|p| !p.click(at)) {
+                            return;
+                        }
                         cx.emit(if new_tab {
                             EditorEvent::OpenLinkInNewTab(target)
                         } else {
@@ -9744,6 +9884,14 @@ impl Element for EditorElement {
                             position,
                             table,
                         })
+                    });
+                }
+            }))
+            .with_widget_press(Rc::new({
+                let entity = entity.clone();
+                move |target, button, position, _window, cx| {
+                    entity.update(cx, |e, cx| {
+                        e.widget_link_pressed(target, button, position, cx)
                     });
                 }
             }));
@@ -10933,6 +11081,8 @@ impl Element for EditorElement {
             }
             if phase == DispatchPhase::Bubble && event.button == MouseButton::Left {
                 editor.update(cx, |editor, cx| {
+                    let new_tab = crate::keys::mod_held(&event.modifiers);
+                    editor.widget_link_released(event.position, new_tab, cx);
                     editor.dragging = false;
                     if editor.thumb_drag.take().is_some() {
                         cx.notify();
@@ -11089,6 +11239,38 @@ fn table_row_box(rows: &[(Pixels, Pixels)], line: usize, line_height: Pixels) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A press on a rendered block's link is followed once: by the text's
+    /// own click where the block was not redrawn under the press, and by
+    /// the editor's release where writing the open field moved it.
+    #[test]
+    fn a_widget_link_press_is_followed_once() {
+        let at = gpui::point(px(100.), px(50.));
+        let press = |moved| WidgetLinkPress {
+            at,
+            target: LinkTarget::Tag("tag".into()),
+            moved,
+            followed: false,
+        };
+        // Nothing was written: the release leaves it to the text's click.
+        let mut p = press(false);
+        assert!(!p.release(at));
+        assert!(p.click(at));
+        // The field's write redrew the block: the release follows, and a
+        // click that arrives all the same does not follow again.
+        let mut p = press(true);
+        assert!(p.release(gpui::point(px(102.), px(49.))));
+        assert!(!p.click(at));
+        assert!(!p.release(at));
+        // The text's click first: the release has nothing left.
+        let mut p = press(true);
+        assert!(p.click(at));
+        assert!(!p.release(at));
+        // Let go off the link: nothing is followed, then or later.
+        let mut p = press(true);
+        assert!(!p.release(gpui::point(px(140.), px(50.))));
+        assert!(!p.release(at));
+    }
 
     /// A mouse move that arrives after the note was replaced by a shorter
     /// one and before the next paint is resolved against the last frame's

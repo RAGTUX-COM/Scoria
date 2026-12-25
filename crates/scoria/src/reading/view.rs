@@ -911,6 +911,15 @@ pub(crate) fn with_selection(
 /// document edit.
 #[derive(Debug, Clone, PartialEq)]
 pub enum PropertyAction {
+    /// A click on a row of the open field's suggestion list: the row is
+    /// taken as Enter takes the selected one.
+    PickSuggestion {
+        index: usize,
+    },
+    /// The pointer moved onto a row of that list, which selects it.
+    PointSuggestion {
+        index: usize,
+    },
     /// Start typing in a row's key or value.
     Edit {
         target: Target,
@@ -970,6 +979,9 @@ pub enum PropertyAction {
 pub(crate) struct PropertiesHost {
     /// The field being typed into, when it belongs to this block.
     pub field: Option<Field>,
+    /// The suggestion list under that field: the vault's property names
+    /// for a name, its values for a text, list or tags value.
+    pub suggest: Option<crate::suggest::PropertyList>,
     /// The pill a Backspace selected, by item index in `field`'s row: the
     /// first of the two presses that remove it moves focus there, and the
     /// pill is drawn focused until the second press takes it.
@@ -4861,7 +4873,7 @@ impl<'a> Renderer<'a> {
                                     .text_color(t.tokens.text_faint)
                                     .child(SharedString::from("T")),
                             )
-                            .child(self.property_field(&field, false)),
+                            .child(self.suggesting_field(&field, false)),
                     )
                 },
             )
@@ -4892,6 +4904,50 @@ impl<'a> Renderer<'a> {
                             }),
                     )
                 },
+            )
+            .into_any_element()
+    }
+
+    /// A properties field with its suggestion list hung under it, 5 px
+    /// below as Obsidian hangs its own (a name field ending at y 511.5 had
+    /// the list at 516.5). The list is drawn over whatever follows, and is
+    /// kept inside the window.
+    fn suggesting_field(&self, field: &Field, wide: bool) -> AnyElement {
+        let input = self.property_field(field, wide);
+        let Some((host, list)) = self
+            .properties_host
+            .and_then(|h| Some((h, h.suggest.as_ref()?)))
+        else {
+            return input;
+        };
+        let pick = host.on_action.clone();
+        let point = host.on_action.clone();
+        let popup = crate::suggest::render_property_list(
+            list,
+            self.theme,
+            Rc::new(move |index, window, cx| {
+                pick(PropertyAction::PickSuggestion { index }, window, cx)
+            }),
+            Rc::new(move |index, window, cx| {
+                point(PropertyAction::PointSuggestion { index }, window, cx)
+            }),
+        );
+        div()
+            .relative()
+            .flex()
+            .flex_row()
+            .when(wide, |d| d.flex_1())
+            .min_w_0()
+            .child(input)
+            .child(
+                div().absolute().left_0().top_full().mt(px(5.)).child(
+                    gpui::deferred(
+                        gpui::anchored()
+                            .snap_to_window_with_margin(px(8.))
+                            .child(popup),
+                    )
+                    .with_priority(2),
+                ),
             )
             .into_any_element()
     }
@@ -4980,7 +5036,7 @@ impl<'a> Renderer<'a> {
                         }
                     })
                     .child(match self.open_field(&row, Part::Key) {
-                        Some(field) => self.property_field(field, true),
+                        Some(field) => self.suggesting_field(field, true),
                         None => {
                             let cell = div()
                                 .flex_1()
@@ -5023,7 +5079,7 @@ impl<'a> Renderer<'a> {
                     .items_center()
                     .gap_1()
                     .child(match self.open_field(&row, Part::Value) {
-                        Some(field) => self.property_field(field, true),
+                        Some(field) => self.suggesting_field(field, true),
                         None => self.property_value_cell(&row, host),
                     })
                     .when(row.mismatched, |d| {
@@ -5415,7 +5471,7 @@ impl<'a> Renderer<'a> {
         let item_field = |field: &Field| {
             div()
                 .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .child(self.property_field(field, false))
+                .child(self.suggesting_field(field, false))
                 .into_any_element()
         };
         let mut cells: Vec<AnyElement> = Vec::new();

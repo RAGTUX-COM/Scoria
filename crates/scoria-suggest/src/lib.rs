@@ -22,6 +22,7 @@
 pub mod blocks;
 mod candidates;
 mod insert;
+pub mod property;
 pub mod slash;
 mod trigger;
 

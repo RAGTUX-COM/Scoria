@@ -125,6 +125,8 @@ actions!(
     ]
 );
 
+mod property_suggest;
+
 /// Binds the editor's navigation and editing keys; call once at startup.
 pub fn bind_keys(cx: &mut App) {
     crate::keys::bind(cx, editor_keys());
@@ -136,6 +138,11 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("right", MoveRight, ctx),
         KeyBinding::new("home", LineStart, ctx),
         KeyBinding::new("end", LineEnd, ctx),
+        // The field's suggestion list.
+        KeyBinding::new("up", MoveUp, ctx),
+        KeyBinding::new("down", MoveDown, ctx),
+        KeyBinding::new("pageup", PageUp, ctx),
+        KeyBinding::new("pagedown", PageDown, ctx),
         KeyBinding::new("backspace", Backspace, ctx),
         KeyBinding::new("shift-backspace", Backspace, ctx),
         KeyBinding::new("delete", Delete, ctx),
@@ -310,6 +317,10 @@ pub fn pane_field_keys<E: InteractiveElement>(
     let el = forward(el, editor, surface, Editor::move_right);
     let el = forward(el, editor, surface, Editor::line_start);
     let el = forward(el, editor, surface, Editor::line_end);
+    let el = forward(el, editor, surface, Editor::field_list_up);
+    let el = forward(el, editor, surface, Editor::field_list_down);
+    let el = forward(el, editor, surface, Editor::field_list_page_up);
+    let el = forward(el, editor, surface, Editor::field_list_page_down);
     let el = forward(el, editor, surface, Editor::backspace);
     let el = forward(el, editor, surface, Editor::delete);
     let el = forward(el, editor, surface, Editor::newline);
@@ -1079,6 +1090,9 @@ pub struct Editor {
     /// editor's keys go to the field instead of the document, and the
     /// document changes once on commit rather than per keystroke.
     property_field: Option<Field>,
+    /// The suggestion list that goes with `property_field` as it stands;
+    /// see [`property_suggest`].
+    property_suggest: RefCell<Option<property_suggest::PropertySuggest>>,
     /// The pill a Backspace in the open list field selected, by item index.
     /// Obsidian's Backspace takes two presses — the first moves focus from
     /// the trailing input to the last pill, the second removes it — so the
@@ -1297,6 +1311,7 @@ impl Editor {
             property_types: PropertyTypes::default(),
             properties_in_document: PropertiesInDocument::default(),
             property_field: None,
+            property_suggest: RefCell::new(None),
             selected_pill: None,
             properties_folded: false,
             callout_folds: HashSet::new(),
@@ -2339,6 +2354,10 @@ impl Editor {
             // The squiggled words, as text, in order.
             "misspelled": self.spelling.ranges.iter().filter_map(|r| self.buf.text().get(r.clone())).collect::<Vec<_>>(),
             "field": self.field_kind(),
+            // The open properties field, on whichever surface, and the
+            // suggestion list under it.
+            "property_field": self.describe_property_field(),
+            "property_suggest": self.describe_property_suggest(),
             "parsing": self.is_parsing(),
             "find": {
                 "open": self.find.open,
@@ -4038,6 +4057,9 @@ impl Editor {
     }
 
     fn page_up(&mut self, _: &PageUp, window: &mut Window, cx: &mut Context<Self>) {
+        if self.property_suggest_page(false, cx) {
+            return;
+        }
         let page = self.suggest.as_ref().map_or(0, SuggestState::page) as isize;
         if self.suggest_step(-page, cx) {
             return;
@@ -4046,6 +4068,9 @@ impl Editor {
     }
 
     fn page_down(&mut self, _: &PageDown, window: &mut Window, cx: &mut Context<Self>) {
+        if self.property_suggest_page(true, cx) {
+            return;
+        }
         let page = self.suggest.as_ref().map_or(0, SuggestState::page) as isize;
         if self.suggest_step(page, cx) {
             return;
@@ -4375,6 +4400,17 @@ impl Editor {
         // Tab commits a key field and moves to that property's value, as
         // Obsidian's key input does (`enterkeyhint="next"`). From a value
         // field it just commits, since there is nothing after it.
+        match self.tab_property_suggestion() {
+            property_suggest::TabPick::None => {}
+            property_suggest::TabPick::Entered => {
+                self.write_entered_property_field(window, cx);
+                return;
+            }
+            property_suggest::TabPick::Filled => {
+                cx.notify();
+                return;
+            }
+        }
         if let Some(field) = self.property_field.clone() {
             self.commit_property_field(Some(window), cx);
             if field.part == Part::Key {
@@ -4729,6 +4765,8 @@ impl Editor {
             // 2026-11-08). So the cell is written, not thrown away.
             self.commit_table_field(Some(window), cx, None);
             self.ensure_cell_at_caret(false, cx);
+        } else if self.close_property_suggest(cx) {
+            // The list goes; the field and its text stay.
         } else if self.cancel_property_field(cx) {
         } else if self.vim.is_some() && self.vim_key(vim::Key::Esc, window, cx) {
             // Insert mode, with no popup or field left to close first.
@@ -5030,6 +5068,11 @@ impl Editor {
     /// and Home and End all belong to the popup while it is, which is what
     /// Obsidian's popup binds.
     fn suggest_step(&mut self, delta: isize, cx: &mut Context<Self>) -> bool {
+        // A properties field's list takes them first: with a field open the
+        // document has no popup of its own.
+        if self.property_suggest_step(delta, cx) {
+            return true;
+        }
         let Some(s) = self.suggest.as_mut() else {
             return false;
         };
@@ -5775,6 +5818,7 @@ impl Editor {
         let own = e.property_surface == PropertySurface::Pane;
         PropertiesHost {
             field: e.property_field.clone().filter(|_| own),
+            suggest: e.property_list(PropertySurface::Pane),
             selected_pill: e.selected_pill.filter(|_| own),
             mode: PropertiesInDocument::Visible,
             menu: e.property_menu.clone().filter(|_| own),
@@ -5900,6 +5944,9 @@ impl Editor {
             cx.notify();
             return true;
         }
+        if self.close_property_suggest(cx) {
+            return true;
+        }
         self.cancel_property_field(cx)
     }
 
@@ -5964,6 +6011,7 @@ impl Editor {
         let own = e.property_surface == PropertySurface::Reading;
         Some(PropertiesHost {
             field: e.property_field.clone().filter(|_| own),
+            suggest: e.property_list(PropertySurface::Reading),
             selected_pill: e.selected_pill.filter(|_| own),
             // The reading view draws the table under "source" too; under
             // "hidden" its own setting draws nothing.
@@ -6052,6 +6100,14 @@ impl Editor {
         // the selection.
         self.selected_pill = None;
         match action {
+            PropertyAction::PickSuggestion { index } => {
+                if self.take_property_suggestion(Some(index)) {
+                    self.write_entered_property_field(window, cx);
+                }
+            }
+            PropertyAction::PointSuggestion { index } => {
+                self.point_property_suggestion(index, cx);
+            }
             PropertyAction::Edit { target, part } => {
                 self.property_menu = None;
                 self.commit_property_field(Some(window), cx);
@@ -6830,6 +6886,15 @@ impl Editor {
     /// the caret still there afterwards. The bytes are the commit's alone: a
     /// freshly opened input writes nothing until it is typed into.
     fn enter_property_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // With the field's suggestion list up, Enter takes its selected row
+        // in place of what was typed, and then does what Enter does.
+        self.take_property_suggestion(None);
+        self.write_entered_property_field(window, cx);
+    }
+
+    /// Enter in a properties field once the field holds what is to be
+    /// written: what was typed, or the suggestion taken in its place.
+    fn write_entered_property_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // Enter on a row's name writes the key and goes on to its value, as
         // Tab does: Obsidian's key input moves focus into the row's value
         // field, for a row being added
@@ -6869,12 +6934,10 @@ impl Editor {
         if key.is_empty() {
             return;
         }
+        // Through `value_field`, as a click on the value opens it: a list
+        // lands in the empty input after its pills.
         if let Some(row) = self.property_rows().into_iter().find(|r| r.key == key) {
-            self.property_field = Some(Field::new(
-                Target::Existing(key),
-                Part::Value,
-                row.edit_text,
-            ));
+            self.property_field = Some(properties::value_field(&row));
         }
     }
 
@@ -9029,6 +9092,7 @@ impl Element for EditorElement {
             let own = editor.property_surface == PropertySurface::Note;
             let properties_host = PropertiesHost {
                 field: editor.property_field.clone().filter(|_| own),
+                suggest: editor.property_list(PropertySurface::Note),
                 selected_pill: editor.selected_pill.filter(|_| own),
                 mode: editor.properties_in_document,
                 menu: editor.property_menu.clone().filter(|_| own),

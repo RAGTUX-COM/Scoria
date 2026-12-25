@@ -407,23 +407,36 @@ pub struct PropertyEntry {
 /// (`cssclasses` at 0). Sorted by frequency, high to low, ties by name
 /// case-insensitively, which puts digits before letters.
 pub fn all_properties(cache: &MetadataCache, types: &PropertyTypes) -> Vec<PropertyEntry> {
+    let mut out = known_properties(cache, types);
+    out.sort_by(|a, b| {
+        b.count
+            .cmp(&a.count)
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    out
+}
+
+/// The same keys in the order they became known: those `types.json` names,
+/// in the file's order, then the others as the notes are met (in path
+/// order). This is the order a property row's name field offers them in
+/// (Obsidian 1.15.1, `property-suggestions.mjs`, `s01`): the keys of
+/// `metadataTypeManager.getAllProperties()` as it holds them, unsorted.
+pub fn known_properties(cache: &MetadataCache, types: &PropertyTypes) -> Vec<PropertyEntry> {
     // Lowercased key -> entry, in first-seen order.
-    let mut rows: Vec<(String, PropertyEntry)> = Vec::new();
+    let mut rows: Vec<PropertyEntry> = Vec::new();
     let mut index: HashMap<String, usize> = HashMap::new();
     let mut insert = |name: &str, ty: Option<PropertyType>, count: usize| {
         let key = name.to_lowercase();
         match index.get(&key) {
-            Some(&ix) => rows[ix].1.count += count,
+            Some(&ix) => rows[ix].count += count,
             None => {
-                index.insert(key.clone(), rows.len());
-                rows.push((
-                    key,
-                    PropertyEntry {
-                        name: name.to_string(),
-                        count,
-                        ty,
-                    },
-                ));
+                index.insert(key, rows.len());
+                rows.push(PropertyEntry {
+                    name: name.to_string(),
+                    count,
+                    ty,
+                });
             }
         }
     };
@@ -444,13 +457,44 @@ pub fn all_properties(cache: &MetadataCache, types: &PropertyTypes) -> Vec<Prope
             insert(key, ty, 1);
         }
     }
-    let mut out: Vec<PropertyEntry> = rows.into_iter().map(|(_, e)| e).collect();
-    out.sort_by(|a, b| {
-        b.count
-            .cmp(&a.count)
-            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
-            .then_with(|| a.name.cmp(&b.name))
-    });
+    rows
+}
+
+/// Every distinct value the notes hold under `key` (any case of it), a
+/// list's items each a value of their own, sorted without regard to case:
+/// what a text or list property's value field offers (Obsidian 1.15.1,
+/// `property-suggestions.mjs`, `s07`: `Ada`, `ada`, `Bo`, and `done`,
+/// `draft`, `Draft`, `in review`). Values that differ only in case are both
+/// kept, in the order the notes are met (in path order). A list nested in a
+/// list, a mapping, a checkbox and an empty value give nothing.
+pub fn property_values(cache: &MetadataCache, key: &str) -> Vec<String> {
+    let wanted = key.to_lowercase();
+    let mut out: Vec<String> = Vec::new();
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut push = |value: &serde_yaml::Value| {
+        if let Some(s) = scalar_string(value) {
+            if !s.is_empty() && seen.insert(s.clone()) {
+                out.push(s);
+            }
+        }
+    };
+    for (_, meta) in cache.files() {
+        let Some(serde_yaml::Value::Mapping(map)) = &meta.frontmatter else {
+            continue;
+        };
+        for (k, value) in map {
+            if k.as_str().is_none_or(|k| k.to_lowercase() != wanted) {
+                continue;
+            }
+            match value {
+                serde_yaml::Value::Sequence(items) => items.iter().for_each(&mut push),
+                serde_yaml::Value::Bool(_) => {}
+                other => push(other),
+            }
+        }
+    }
+    // Stable: values that differ only in case stay in the order met.
+    out.sort_by_key(|v| v.to_lowercase());
     out
 }
 
@@ -725,6 +769,59 @@ mod tests {
         let keys: Vec<Option<&str>> = back.iter().map(|b| b.key).collect();
         assert_eq!(keys, vec![Some("related.0"), None]);
         assert_eq!(back[1].link.display_text.as_deref(), Some("here"));
+    }
+
+    /// The order a property row's name field lists the vault's keys in, and
+    /// the values a value field lists (Obsidian 1.15.1,
+    /// `property-suggestions.mjs`).
+    #[test]
+    fn known_properties_keep_the_order_met_and_values_sort_without_case() {
+        let c = MetadataCache::new(
+            LinkResolver::new(["a.md", "b.md", "c.md"]),
+            [
+                (
+                    "a.md",
+                    index_markdown(
+                        "---\nstatus: draft\nauthor: Ada\ntopics: [rock, ash]\nn: 3\n---\n",
+                    ),
+                ),
+                (
+                    "b.md",
+                    index_markdown(
+                        "---\nSTATUS: done\nzeta: 1\ntopics:\n  - Basalt\n  - ash\n  - [nested]\ndone: true\n---\n",
+                    ),
+                ),
+                (
+                    "c.md",
+                    index_markdown("---\nstatus: Draft\nauthor: ada\nalpha:\nn: 3\n---\n"),
+                ),
+            ],
+        );
+        let mut types = PropertyTypes::default();
+        types.types.insert("unused".into(), "number".into());
+        types.types.insert("topics".into(), "multitext".into());
+        let known = known_properties(&c, &types);
+        let names: Vec<&str> = known.iter().map(|e| e.name.as_str()).collect();
+        // `types.json` first, in its order; then each key where it is first
+        // met, casings merged under the first spelling.
+        assert_eq!(
+            names,
+            ["unused", "topics", "status", "author", "n", "zeta", "done", "alpha"]
+        );
+        assert_eq!(known[0].ty, Some(PropertyType::Number));
+        assert_eq!(known[0].count, 0);
+        assert_eq!(known[2].count, 3);
+        assert_eq!(known[4].ty, Some(PropertyType::Number));
+        // The pane's order is the same rows by frequency.
+        assert_eq!(all_properties(&c, &types).len(), known.len());
+
+        assert_eq!(property_values(&c, "status"), ["done", "draft", "Draft"]);
+        assert_eq!(property_values(&c, "author"), ["Ada", "ada"]);
+        assert_eq!(property_values(&c, "topics"), ["ash", "Basalt", "rock"]);
+        assert_eq!(property_values(&c, "n"), ["3"]);
+        assert!(property_values(&c, "done").is_empty());
+        assert!(property_values(&c, "alpha").is_empty());
+        assert!(property_values(&c, "missing").is_empty());
     }
 
     #[test]

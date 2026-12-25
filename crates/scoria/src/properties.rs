@@ -349,6 +349,14 @@ impl Field {
         }
     }
 
+    /// Puts `text` in the field in place of what it holds, the caret after
+    /// it: a suggestion taken.
+    pub fn set_text(&mut self, text: &str) {
+        self.text = text.to_string();
+        self.cursor = self.text.len();
+        self.marked = None;
+    }
+
     pub fn key(&self) -> Option<&str> {
         match &self.target {
             Target::Existing(k) => Some(k),

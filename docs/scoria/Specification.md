@@ -4808,9 +4808,106 @@ the routing is inferred, not probed. `editor:toggle-fold-properties` folds
 the reading view's own block (as does the heading's chevron), the fold
 handed to the editor on a mode switch and kept per note in the fold store,
 as Obsidian keeps it per file across views and relaunches. Differences left: Scoria draws a × at the end of each row (Live
-Preview's), where Obsidian keeps Remove in the menu only; the key-suggestion
-popup is not shown on a new row; and Ctrl+Z from reading view undoes nothing,
-which matches the CDP run.
+Preview's), where Obsidian keeps Remove in the menu only; and Ctrl+Z from reading view undoes nothing,
+which matches the CDP run. (The key-suggestion popup a new row opens, listed here until
+2026-12-25, is built: [[#Observed property suggestions, Obsidian 1.15.1]].)
+
+## Observed property suggestions, Obsidian 1.15.1
+
+`tools/obsidian-probe/property-suggestions.mjs`, thirteen steps over CDP on 2026-12-25 in a
+private headless sway with a data folder of its own (`updateDisabled`; the window title read
+`Obsidian 1.15.1` at the start and at the end), raw results in
+`results/2026-12-25-property-suggestions.json`. The vault: 137 notes whose keys differ in use
+count, case and type, a `types.json` typing ten keys (one of them, `unused`, on no note), a
+note with sixty keys and a key with 130 values. Everything below is the same in Live Preview's
+block and in the reading view's (`s01`, `s11`); Source mode has no block.
+
+**The name list** (`div.suggestion-container.mod-property-key`).
+
+- **When.** It is up 60 ms after "Add property" puts the caret in the empty name, with nothing
+  typed, and `markdown:add-metadata-property` on a note without properties opens it the same
+  way. A click into an existing row's name opens it too, the name as the query.
+- **What.** Every property the vault knows -- `metadataTypeManager.getAllProperties()`, so the
+  keys `types.json` names even where no note has them, and `aliases`, `cssclasses` and `tags`
+  with them since Obsidian writes those three into the file -- **without the names the note
+  already has**. A row being renamed keeps its own name in the list.
+- **Order, nothing typed.** The order the keys became known: `types.json`'s own order, then
+  each other key where a note first has it. Not use count, not the alphabet (`bulklist`,
+  `unused`, `author`, `Zeta`, `stat`, `last-status`, `alpha`, ...). No cap: 76 rows were listed,
+  in a box at most 300 px tall that scrolls.
+- **A row** is `div.suggestion-item.mod-complex`, 28.9 px tall: `div.suggestion-icon` with the
+  type's icon (`lucide-text`, `list`, `binary`, `check-square`, `calendar`, `clock`, `tags`,
+  `forward` for text, list, number, checkbox, date, date and time, tags, aliases) and the name
+  in `div.suggestion-title`. The type is `types.json`'s, else the one the key's values give
+  (`k01`, a number on its one note, has the number icon). The box hangs 5 px under the field,
+  left edges together, as wide as its widest row.
+- **Matching.** Every word of what is typed must be in the name, any case; characters spread
+  through it are not enough (`sts` and `mystatus` list nothing, `my s` lists `my status`).
+  Every place a word is found is wrapped in `span.suggestion-highlight`: `s` lights three runs
+  of `last-status`, `u s` lights `u` and `us` of `unused`. With no row the box is gone.
+- **Order, typed.** The best match first, and what makes one better, read off seventeen
+  queries: fewer lit runs, then a shorter stretch from the first run to the last, then a match
+  nearer the start, then a shorter name. `s` listed `stat`, `unused`, `bulklist`, `tsatus`,
+  `Status2`, `my status`, `last-status`; `a` listed `author`, `stat`, `tsatus`, `Status2`,
+  `Zeta`, `my status`, `alpha`, `last-status`.
+- **Keys.** The first row is selected from the start. Down and Up move one row and wrap (Up on
+  the first of 72 selected the last); End and Home go to the last and the first; PageDown went
+  from the first row to the tenth and PageUp back. The pointer over a row selects it. Escape
+  closes the list and leaves the row and its text; typing brings the list back; a second
+  Escape removes the unnamed row.
+- **Choosing.** Enter, or a click on a row, takes the selected row **in place of what was
+  typed**: `aut` wrote `author:`, `AUTHOR` wrote `author:`, and `status` on a note that has a
+  `status` wrote `Status2:`, the first row left. The key is written at once with no value, the
+  row takes the property's type (a number field for `rating` and for `k07`, whose type only its
+  values give; pills for `topics`), `types.json` is not touched, and the caret goes to the
+  value. Enter with a name no row holds writes that name. **Tab does not take a row**: `aut`
+  and Tab wrote `aut:` and went to the value. Tab on an empty name does nothing.
+
+**The value list** (`div.suggestion-container.mod-property-value`).
+
+- **Which types.** Text, list (`cssclasses` among them) and tags. **None** for aliases, number,
+  date, date and time or checkbox, whatever is typed (`s08`, `s09`).
+- **What.** The values the vault's notes hold under the key, a list's items each a value,
+  sorted without regard to case, values that differ only in case both kept (`done`, `draft`,
+  `Draft`, `in review`; `Ada`, `ada`, `Bo`). A tags field lists the vault's tags, those in a
+  note's text as well as in its properties, nested ones whole (`geo/lava`). A list or tags
+  field leaves out the items the note has; a text field lists its own value. A value that is a
+  wikilink reads as the link (`A`) with `lucide-link` in `div.suggestion-aux` at the row's end.
+- **Cap.** 100 rows, counted after matching: a key with 130 values listed `val001` to `val100`,
+  and `val1` typed listed the 31 that hold it, `val100` to `val130`.
+- **When.** On focus, with the field's text as the query: a text value `draft` opens on `draft`,
+  `Draft`; an empty field or a list's empty input opens on everything. It opens right after a
+  name is chosen, since the caret lands in the value.
+- **Matching and order** are the name list's. One exception: in a **text** field a query with a
+  capital in it lists nothing (`D`, `Dr`, `DRAFT`, `dRAFT`, `Do`, `IN` all empty, `d` three
+  rows), where a list's and a tag's input take any case (`A` lists `ash`, `Basalt`).
+- **Selection.** None while the field is empty and untouched -- Enter then takes nothing, and
+  the list stays -- and the first row once there is text, typed or already there. Down from
+  none selects the first row, Up the last; both wrap.
+- **Choosing in a text field.** Enter, Tab or a click writes the selected row over the text
+  (`do` wrote `status: done`) and the keyboard leaves the field for the row.
+- **Choosing in a list.** Enter or a click appends the row as an item (`ash` after `rock`), the
+  input stays focused and empty, and the list stays up without that item and with no row
+  selected. Tab does the same in a list; **in a tags field Tab only puts the row in the input**
+  (`fie` became `field`, the note unchanged) and Enter then writes it.
+- **Escape** closes the list and leaves the caret in the field; a second Escape leaves the
+  field.
+
+Not looked at: the File properties pane's fields, a pill opened for editing, and what the
+lists do while the note is changed from outside. Keys the session itself had written stayed
+listed after their notes dropped them (`aut`, `brandnew`), which is Obsidian's cache and not
+something the fixture can show the end of.
+
+**Scoria** lists both in all three places a property row is edited -- Live Preview's block, the
+reading view's and the File properties pane -- from `scoria_cache::known_properties` and
+`property_values`, matched and ordered by `scoria_suggest::property` and drawn by
+`suggest::render_property_list` under the open field. Differences left: the notes are met in
+path order, which is not the order Obsidian's cache has them in, so untyped keys and values
+that differ only in case can come in another order; a row whose key is in no `types.json`
+takes its type from the note's own value, so `k07` chosen opens a text field (with no list,
+since the list goes by the vault's type) where Obsidian opens a number field; the list draws
+ten rows and follows the selection instead of scrolling under the wheel; and Tab on an empty
+name closes the row.
 
 ## Observed auto-pair behavior, Obsidian 1.14.4
 

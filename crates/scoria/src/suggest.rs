@@ -364,6 +364,149 @@ fn render_slash(
         .children(rows)
 }
 
+/// The Properties block's list: property names under a row's name field,
+/// or the vault's values under a value field
+/// ([[Specification#Observed property suggestions, Obsidian 1.15.1]]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PropertyList {
+    pub rows: Vec<scoria_suggest::property::PropertyRow>,
+    /// The row the keyboard or the pointer is on. A value field that opens
+    /// empty has none until an arrow or a typed character gives it one.
+    pub selected: Option<usize>,
+    /// A list of names: each row leads with its type's icon.
+    pub names: bool,
+}
+
+/// A property row is 28.9 px in Obsidian 1.15.1 and the box at most 300 px
+/// tall, ten rows and a part of the eleventh; PageDown moved the selection
+/// from the first row to the tenth.
+const PROPERTY_ROW: f32 = 29.0;
+pub(crate) const PROPERTY_PAGE: usize = 9;
+const PROPERTY_VISIBLE: usize = 10;
+
+impl PropertyList {
+    /// Moves the selection: one step wraps at either end, as Obsidian's
+    /// does (Up on the first of 72 rows selected the last); a page stops at
+    /// the end, and `isize::MIN` and `isize::MAX` are Home and End.
+    pub fn step(&mut self, delta: isize) {
+        let n = self.rows.len() as isize;
+        if n == 0 {
+            return;
+        }
+        let next = match (delta, self.selected) {
+            (isize::MIN, _) => 0,
+            (isize::MAX, _) => n - 1,
+            (d, None) if d > 0 => 0,
+            (_, None) => n - 1,
+            (d, Some(at)) if d.abs() == 1 => (at as isize + d).rem_euclid(n),
+            (d, Some(at)) => (at as isize + d).clamp(0, n - 1),
+        };
+        self.selected = Some(next as usize);
+    }
+
+    /// The rows drawn, a window that follows the selection.
+    fn window(&self) -> Range<usize> {
+        let n = self.rows.len();
+        if n <= PROPERTY_VISIBLE {
+            return 0..n;
+        }
+        let start = self
+            .selected
+            .unwrap_or(0)
+            .saturating_sub(PROPERTY_VISIBLE / 2)
+            .min(n - PROPERTY_VISIBLE);
+        start..start + PROPERTY_VISIBLE
+    }
+}
+
+/// What a click on a row of the list, or the pointer moving onto one, goes
+/// to: the row's index.
+pub type PropertyListHandler = std::rc::Rc<dyn Fn(usize, &mut gpui::Window, &mut gpui::App)>;
+
+/// Draws the list for the field it hangs under: Obsidian's
+/// `suggestion-container mod-property-key` or `mod-property-value`, as
+/// wide as its widest row, each row its text with what was typed lit, a
+/// name behind its type's icon and a link before a chain. `on_pick` takes a click on
+/// a row and `on_point` the pointer moving onto one, which selects it.
+pub fn render_property_list(
+    list: &PropertyList,
+    theme: &Theme,
+    on_pick: PropertyListHandler,
+    on_point: PropertyListHandler,
+) -> gpui::AnyElement {
+    let rows = list.window().map(|ix| {
+        let row = &list.rows[ix];
+        let highlights: Vec<(Range<usize>, HighlightStyle)> = row
+            .ranges
+            .iter()
+            .map(|r| {
+                (
+                    r.clone(),
+                    HighlightStyle {
+                        font_weight: Some(FontWeight::BOLD),
+                        ..HighlightStyle::default()
+                    },
+                )
+            })
+            .collect();
+        let label =
+            StyledText::new(SharedString::from(row.label.clone())).with_highlights(highlights);
+        // A name leads with its type's icon (`suggestion-icon`); a value
+        // that is a link ends with a chain (`suggestion-aux`).
+        let glyph = |name: &'static str| crate::assets::icon(name, 16.0, theme.tokens.text_muted);
+        let lead = list
+            .names
+            .then(|| glyph(crate::panes::property_icon(row.ty)));
+        let trail = (!list.names && row.link).then(|| glyph("link"));
+        let pick = on_pick.clone();
+        let point = on_point.clone();
+        let selected = list.selected == Some(ix);
+        div()
+            .id(("property-suggest-row", ix))
+            .h(px(PROPERTY_ROW - 1.0))
+            .mb(px(1.))
+            .px(px(8.))
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(8.))
+            .rounded(px(4.))
+            .cursor_pointer()
+            .whitespace_nowrap()
+            .when(selected, |d| d.bg(theme.tokens.background_modifier_hover))
+            .on_mouse_move(move |_, window, cx| {
+                if !selected {
+                    point(ix, window, cx);
+                }
+            })
+            .on_mouse_down(gpui::MouseButton::Left, move |_, window, cx| {
+                cx.stop_propagation();
+                pick(ix, window, cx);
+            })
+            .children(lead)
+            .child(div().flex_1().child(label))
+            .children(trail)
+    });
+    div()
+        .id("property-suggest")
+        .flex()
+        .flex_col()
+        .min_w(px(66.))
+        .max_w(px(SLASH_MAX_WIDTH))
+        .p(px(SLASH_PAD))
+        .bg(theme.tokens.suggestion_background)
+        .border_1()
+        .border_color(theme.tokens.background_modifier_border)
+        .rounded(px(8.))
+        .shadow_lg()
+        .text_size(px(13.))
+        .text_color(theme.tokens.text_normal)
+        .occlude()
+        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .children(rows)
+        .into_any_element()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -418,5 +561,49 @@ mod tests {
         s.step(1);
         assert_eq!(s.selected, 19);
         assert_eq!(s.page(), VISIBLE);
+    }
+
+    /// `property-suggestions.mjs`, `s03`: Down, Down, Up, Up, Up over 72
+    /// names went 1, 2, 1, 0, 71, and Down from there 0; End 71, Home 0,
+    /// PageDown 9, PageUp 0. A value list that opens with no row selected
+    /// takes the first on Down and the last on Up (`s07`, `s08`).
+    #[test]
+    fn the_property_list_wraps_a_step_and_stops_a_page() {
+        let row = |i: usize| scoria_suggest::property::PropertyRow {
+            label: format!("k{i}"),
+            value: format!("k{i}"),
+            ty: None,
+            link: false,
+            ranges: Vec::new(),
+        };
+        let mut l = PropertyList {
+            rows: (0..72).map(row).collect(),
+            selected: Some(0),
+            names: true,
+        };
+        let mut seen = Vec::new();
+        for d in [1, 1, -1, -1, -1, 1] {
+            l.step(d);
+            seen.push(l.selected.unwrap());
+        }
+        assert_eq!(seen, [1, 2, 1, 0, 71, 0]);
+        l.step(isize::MAX);
+        assert_eq!(l.selected, Some(71));
+        assert_eq!(l.window(), 62..72);
+        l.step(isize::MIN);
+        assert_eq!(l.selected, Some(0));
+        l.step(PROPERTY_PAGE as isize);
+        assert_eq!(l.selected, Some(9));
+        l.step(-(PROPERTY_PAGE as isize));
+        assert_eq!(l.selected, Some(0));
+        l.selected = None;
+        l.step(1);
+        assert_eq!(l.selected, Some(0));
+        l.selected = None;
+        l.step(-1);
+        assert_eq!(l.selected, Some(71));
+        // A page from the last rows stops there.
+        l.step(PROPERTY_PAGE as isize);
+        assert_eq!(l.selected, Some(71));
     }
 }

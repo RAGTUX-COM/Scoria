@@ -463,7 +463,7 @@ browse their real vault with no missing content. Passed 2026-10-16, see
 | Quick switcher | done: fuzzy over names, aliases and paths, recent files first, unresolved targets shown as not created; Enter on one creates the note |
 | Graph | done: global and local graphs, filters, color groups, forces and display settings from `graph.json`; zoom, pan, drag, hover, click opens |
 | Command palette | done: Obsidian's command names and hotkeys, pinned commands from `command-palette.json`, this session's recent commands first; lists only the commands Scoria can run |
-| Settings, read-only | done: General, Appearance, Interface, Editor, Files and links, Hotkeys, Core plugins, Community plugins and the Quick switcher and Command palette plugin tabs, every value from `.obsidian/`; nothing was written in this phase (the tabs write since phase 3, and the Command palette tab adds, removes and reorders its pinned commands since 2026-12-25, see [[Specification#Observed pinned commands in Settings, Obsidian 1.15.1]]) |
+| Settings, read-only | done: General, Appearance, Interface, Editor, Files and links, Hotkeys, Core plugins, Community plugins and the Quick switcher and Command palette plugin tabs, every value from `.obsidian/`; nothing was written in this phase (the tabs write since phase 3, and the Command palette tab adds, removes and reorders its pinned commands since 2026-12-25, see [[Specification#Observed pinned commands in Settings, Obsidian 1.15.1]] and [[#Pinned commands in Settings, 2026-12-25]]) |
 
 ## Writer (phase 3)
 
@@ -536,7 +536,7 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Copy path's submenu | done 2026-11-22: as Obsidian URL, from vault folder and from system root, with their notices, on Search results, the Files view (two rows on a folder), the tab and view headers, a wikilink's editor menu, Backlinks rows and reading-view links; a Bases row keeps the flat row, see [[#Copy path's submenu on every file menu, 2026-11-22]] |
 | Link with tab | done 2026-11-22: **Link with tab...** and **Unlink tab** after Pin on every tab menu, the pick of the tab to link with (the target group washed in the accent, a press of any button links, the source or outside ends it), the link icon in the tab header, and linked tabs following each other's files both ways on the leaves' `group`, as Obsidian 1.15.1 does; Pin pins the whole link and a restored link settles on its last tab, see [[#Link with tab, 2026-11-22]] and [[Specification#Observed Link with tab, Obsidian 1.15.1]] |
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
-| Accessibility | started 2026-12-24: gpui 0.3.0's AccessKit tree read and checked through AT-SPI, Obsidian 1.15.1's tree probed twice; the ribbon and the pane headers' buttons have roles, names and a click, every text field is a text field with its text, caret and the focus, and the panes' trees are trees with the keyboard's row as the focus; since 2026-12-25 the command palette, the quick switcher, the choosers and the editor's suggestion popup are list boxes of options, the highlighted row the focus wherever a field drives the list, the tab headers are tab lists of tabs with the active one selected, the prompts, the open-link question, Settings and the palettes are modal dialogs, and a notice is announced as a polite live region, and (third pass, 2026-12-25) the nine remaining titled modals are dialogs and the Files header, the view header, the sidebar toggles and "Clear search" are named buttons; the note and the inside of Settings are still silent, and on Linux AccessKit's adapter drops a row's level, expanded state and set size, see [[#Accessibility, the focus and the trees, 2026-12-24]], [[#Accessibility, the ribbon first, 2026-12-24]], [[Accessibility]] and [[Specification#Observed accessibility tree, Obsidian 1.15.1]] |
+| Accessibility | started 2026-12-24: gpui 0.3.0's AccessKit tree read and checked through AT-SPI, Obsidian 1.15.1's tree probed twice; the ribbon and the pane headers' buttons have roles, names and a click, every text field is a text field with its text, caret and the focus, and the panes' trees are trees with the keyboard's row as the focus; since 2026-12-25 the command palette, the quick switcher, the choosers and the editor's suggestion popup are list boxes of options, the highlighted row the focus wherever a field drives the list, the tab headers are tab lists of tabs with the active one selected, the prompts, the open-link question, Settings and the palettes are modal dialogs, and a notice is announced as a polite live region, and (third pass, 2026-12-25) the nine remaining titled modals are dialogs and the Files header, the view header, the sidebar toggles and "Clear search" are named buttons; the note and the inside of Settings are still silent, and on Linux AccessKit's adapter drops a row's level, expanded state and set size, see [[#Accessibility, the lists, the tabs, the modals and the notices, 2026-12-25]], [[#Accessibility, the focus and the trees, 2026-12-24]], [[#Accessibility, the ribbon first, 2026-12-24]], [[Accessibility]] and [[Specification#Observed accessibility tree, Obsidian 1.15.1]] |
 
 ### Image embeds in headings, cells and callout titles, 2026-12-24
 
@@ -1010,6 +1010,283 @@ address and nothing else, the files were made where Obsidian makes them and open
 in them, and unsaved typing in the note left behind was written. The clipboard's content was not seen: a headless
 seat gives the app no selection to own, so only the notice and the string handed over are checked.
 
+### The harness's real shapes, the system trash and the build without plugins, 2026-12-25
+
+Three changes with no probe behind them. Each is written up where its subject stands; this is what
+landed and where to read it.
+
+**The round-trip harness over the notes editors leave.** GitHub issue #4 named two shapes no vault here
+has: BOM and CRLF notes as a person's editor makes them, and links to files that are not there beyond the
+small fixture's. `crates/scoria-text/tests/real-shapes` holds fifteen such notes byte for byte. Its
+`build.sh` spells every byte with `printf`, `.gitattributes` marks the folder `-text`, and
+`the_real_shapes_are_the_bytes_their_editors_wrote` holds each note to its length, checksum, mark, endings
+and final ending, so a hand edit or a converting checkout fails. The harness's walks take the notes in with
+the corpus, and four writes are held to the bytes each may change, against an expectation built without
+the writer: a task toggle (all 19 tasks), a property edit through the editor and through the path
+a note that is not open takes, a table cell edit, and renames with the links updated (a new name, into a
+folder, by case alone: exactly the 27 spans that name the note change), the hub moved two folders down and
+a note renamed onto the name the missing links use. No byte was lost. Two recorded behaviours are pinned
+on the way: an edit of a note with mixed endings in the editor saves every line in the file's dominant
+ending, and toggling back restores the file's own bytes; a property written to such a note that is not
+open leaves the other endings alone, and the new line takes CRLF when any line of the block has one. The
+fixtures are built to what those editors write, not taken from a vault someone lived in, so the issue
+stays open for runs over more real vaults. See [[#The round-trip harness over every vault here, 2026-12-24]].
+
+**The system trash on macOS and Windows.** With `trashOption` unset or `system`, only the freedesktop.org
+trash existed; the other two systems answered `Unsupported` and every delete went to the vault's
+`.trash/`. `crates/scoria-vault/src/system_trash.rs` now moves the item to the Trash on macOS
+(`NSFileManager`'s `trashItemAtURL`) and to the Recycle Bin on Windows (the shell's `IFileOperation` with
+`FOF_NO_UI | FOFX_ADDUNDORECORD | FOFX_RECYCLEONDELETE`, on a thread of its own), which is what Electron's
+`shell.trashItem` does for Obsidian. With every window suppressed the Windows shell would delete for good
+what the bin cannot hold, so a progress sink stops the operation in `PreDeleteItem`. `Unsupported` still
+means "no system trash for this item" and `Vault::trash` then uses `.trash/`: a volume without a trash, a
+refused permanent delete, a Windows path of `MAX_PATH` characters or more that the shell does not take.
+Any other error is reported. No crate is new to the lock file. The tests are in `system_trash.rs`,
+compiled only on the two systems, with `a_note_past_max_path_is_still_trashed` in `ops.rs`. It was written
+on Linux and type-checked for both targets there; CI's macOS and Windows library jobs were its first runs.
+**Not covered:** Finder's "Put Back" is not offered for an item trashed this way, as in Obsidian.
+
+**The build without plugins.** Nothing compiled the app with its one cargo feature, `plugins`, off, and
+that build failed clippy under `-D warnings` on one thing: `Flag::NativePlugin`, which only a gated block
+of `community_plugin_items` builds. The variant is allowed dead when the feature is off, the form the crate
+already used for `PluginControl`. `ci.yml` has a third job, "App without plugins (ubuntu-latest)", and
+`jig clippy-no-plugins` runs the same lint; see "The build without plugins" under [[#Releases]]. The job
+only checks: CI still runs none of the app crate's own tests, with the feature or without.
+
+### Vim visual block mode, 2026-12-25
+
+Vim's visual block mode, with block-wise registers and `gv`. Not probed: like the marks it is written from
+codemirror-vim's source and tests (`@replit/codemirror-vim` 6.4.0), the Vim mode Obsidian's editor runs,
+and [[Specification#Vim visual block mode, from codemirror-vim's source]] has the whole of it, with where
+it follows codemirror-vim rather than Vim and the six places it follows neither.
+
+**What was built.**
+
+- `Ctrl-V` in `scoria_text::vim` is a third visual mode whose selection is the buffer's multiple cursors,
+  one a line, between the columns of two corners. The fixed corner keeps a column; the moving one is
+  `vhead`, with the `j`/`k` goal standing in for the column a short line cannot hold and for `$`, which
+  makes the block ragged. `o` and `O` move the corners; `v` and `V` lead in and out.
+- The operators edit every line's part through `edit_many` as one undo step. `I`, `A` and `c` hand the
+  editor a cursor a line and leave the typing to its own multi-cursor path, so the text shows on every
+  line as it is typed, as in codemirror-vim, and Escape keeps the first cursor.
+- A register yanked or deleted in block mode carries a block flag, and `p` and `P` put it back as a block.
+- `gv` restores the last visual selection in its mode, for all three visual modes, from two bookmarks and
+  a kind kept in the buffer's `Marks`.
+- The app's part is one key binding. On Windows and Linux `Ctrl+V` no longer pastes in Vim's normal and
+  visual modes, as in Obsidian, and still pastes in insert mode; with the `/`, `?` or `:` line open it
+  pastes the clipboard's first line into that line. `Ctrl+Shift+V`, the menu and macOS are unchanged.
+  `Ctrl-Q` starts a block on macOS only: elsewhere it is the app's Quit and never reaches Vim.
+- The control socket's `state.editor.vim` reads `visual-block`.
+
+**What a review found**, each fixed with a test: a stale `j`/`$` goal made a new block the whole line, so
+`d` deleted the wrong text; a text object moved one corner of a block only; `h` and `l` from a corner
+resting past a short line's end jumped; and every line of a block but the primary drew its own cursor.
+
+**Checked.** Tests in `vim.rs` and `marks.rs`, the cases with digits being codemirror-vim's own tests with
+its results. **Driven** in the debug build over the control socket in a private headless sway, on a
+scratch vault with `vimMode` on: `Ctrl+V` in normal mode starts a block and pastes nothing with text on the
+clipboard, `j l d` and `u`, `I` typed and seen on three lines before Escape and taken back by one `u`,
+`$ A`, `gv`, a block yanked and put back, and `Ctrl+V` in insert mode pasting. **Not checked:** macOS and
+Windows, and how the block looks on screen. **Not there:** `.` on a visual-mode change, a count before
+`Ctrl-V`, macros and a vimrc; no mode indicator, since Obsidian shows none.
+
+### Accessibility, the lists, the tabs, the modals and the notices, 2026-12-25
+
+The next steps of [[Accessibility#What is next, in order]] after
+[[#Accessibility, the focus and the trees, 2026-12-24]], in two changes the same day. Obsidian 1.15.1 has
+no list box, tab list, tab or dialog anywhere ([[Specification#Observed accessibility tree, Obsidian 1.15.1]]),
+so the roles go past it, as the plan says; the names are Obsidian's.
+
+**A list driven from a text field.** The command palette, the quick switcher, the choosers and the
+editor's suggestion popup are list boxes of options: the row's name, `selected` on the highlighted row,
+its position and the set's size, and a `click`. The field that drives a list tells the highlighted row as
+the focus and the list as what it controls, and the Search pane's field does the same for the keyboard's
+row of its results tree. The keyboard is in a field beside the list, so gpui's own active descendant does
+not apply, and gpui 0.3.0 hands out no node id for AccessKit's; `a11y::ListFocus` works the row's id out
+from its element id path in prepaint. That leans on how gpui 0.3.0 hashes an id path, and a pin that
+changes it loses the focus silently. The editor's popup has no focus to give until the editor has a node.
+
+**Tabs, modals and notices.**
+
+| Surface | What a client is told |
+| --- | --- |
+| A group's tab strip, popouts too | a tab list of tabs named by their titles, the active one selected, a click activating a tab; "Close" in the active tab, or "Unpin" on a pinned one, and "New tab" beside |
+| A sidebar's tab icons | a tab list of tabs named by their panes, the one showing selected |
+| A prompt, the open-link question, Settings as the vault window's modal | a modal dialog named by its title, the text under it the description, the focus told inside it |
+| The palette, the switcher, a chooser | a modal dialog with no name, the highlighted row still the focus |
+| A notice | named by its text and a polite live region, announced when it comes up |
+
+`modal` and the live region are set on the raw AccessKit node, gpui having no builder for either.
+
+**Checked** through AT-SPI before and after, debug builds in the private headless session driven over the
+control socket, the dumps in `tools/atspi-probe/results/2026-12-25-{lists,tabs,dialogs,notices}-*`; a
+client's click activated, closed and unpinned a tab and switched the sidebars. Orca 50.3's log, speech
+off, has each dialog's name, "dialog", its description and the focused control, and the notice's text.
+`dump.py` gained `--listen` for announcements and `--role` for `--click`.
+
+**What could not be said.** The fields stay entries, not combo boxes. An option's hotkey reaches no AT-SPI
+client. An inactive tab has no "Close", and pinned is no state: a pinned tab is known by its "Unpin", as
+in Obsidian. A repeated notice is renewed in place and not announced again. **Left without a dialog:** the
+Note composer's confirmation, Download attachments, Copy search results, Debug info, the Frontmatter
+migration, File recovery, the export modals and Manage workspace layouts; nothing inside Settings has a
+node, and a stacked group's spines are no tabs. **Not run:** Orca on the lists, the slash commands' popup,
+macOS and Windows.
+
+### A Bases text cell's Enter, a unique link at every cursor and the inline title's tooltip, 2026-12-25
+
+Three small gaps the backlog still listed. The first two were asked first
+(`tools/obsidian-probe/text-cell-enter-unique-link-cursors.mjs`, 1.15.1); the third was already on record
+in the 2026-12-24 run ([[Specification#The inline title: reading view, and losing the focus]]).
+
+- **A Bases text cell** highlights the first suggestion whenever its text lists any, and Enter and Tab
+  write the highlighted row, Tab leaving the cursor on the cell. Shift+Tab, a click elsewhere, and Enter
+  after Escape or when nothing matches write what was typed. An empty cell lists every value with none
+  highlighted, and Enter there does nothing ([[Specification#Enter and Tab in a Bases text cell, 2026-12-25]]).
+  `edit::text_key` and `edit::text_suggestions`.
+- **Add unique internal link** writes a link at every cursor (`TextBuffer::insert_unique_links`): bare
+  carets share one name, each selection joins the name on its own and stays selected, the name is checked
+  per cursor against the vault, and one undo takes every link back. No file is made and no note opens.
+  Not copied: with the name taken, Obsidian once replaced the selected text with a bare later name and
+  lost the text; Scoria keeps the text and moves the time.
+- **The inline title** says why a name is refused in a tooltip under it while it is typed
+  (`title_field::title_tooltip`): a taken name, a forbidden character, a leading dot, and the warning for
+  `#`, which Enter still takes. An empty name says it only after Enter, and a refused Enter raises no
+  notice. Escape in the quick switcher gives the keyboard back to the title, the caret at its start.
+
+**What a review found**, each fixed with a test: Enter on an untouched text cell rewrote the note with
+another note's case variant (`Todo` became `todo`); an empty cell that was only opened wrote an empty key
+into a note with frontmatter, which it did before this too; and a refused title in a popout window gave no
+reason at all, the notice being gone and only the vault window drawing the tooltip.
+
+**Driven** in the debug build over the control socket in a private headless sway: the probe's nineteen
+cell cases, the cursors' cases with the second run and the undo, and the title in Live Preview and the
+reading view. **Left different:** the tooltip for a forbidden character lists all nine Scoria refuses,
+where Obsidian on Linux lists three; with "Automatically update internal links" off, Scoria's question
+about the links takes the quick switcher's place; a selection holding `]]`, `|`, `#` or a newline goes
+into the unique link as it is, as with one cursor.
+
+### Property suggestions, 2026-12-25
+
+Adding a property row opens a list of the vault's property names under the name field, and a text, list or
+tags value lists the values the vault's other notes hold for that key. Asked first
+(`tools/obsidian-probe/property-suggestions.mjs`, thirteen steps, 1.15.1,
+[[Specification#Observed property suggestions, Obsidian 1.15.1]]) and built to what it showed in Live
+Preview's block, the reading view's block and the File properties pane.
+
+**What changed.**
+
+- `scoria_cache::known_properties` gives the names in the order they became known (`types.json`'s, then
+  each key where a note first has it) and `property_values` a key's values across the vault.
+- `scoria_suggest::property` does the matching (every typed word a substring, any case), the order of the
+  matches, the note's own names and items left out, the cap of 100 values, and a text field's rule that a
+  query with a capital lists nothing. Its tests are the probe's own queries and rows.
+- `editor/property_suggest.rs` works the list out from the open field whenever it is asked for, so no
+  editing path has to keep it in step, and handles the keys and the pointer; `suggest::PropertyList` and
+  `render_property_list` draw it in the popup's own style, ten rows at a time.
+- Enter or a click takes the selected name in place of what was typed; Tab writes the name as typed. Enter
+  or Tab from a name into a list value lands in the empty input after the pills.
+- The control socket's `state.editor` gained `property_field` and `property_suggest`.
+
+**What a review found**, eight things, each fixed with a test: Enter or Tab in a text value nobody typed
+into rewrote the note with another note's case variant; hovering scrolled the list under the pointer, so a
+click took the wrong row (the list keeps its own scroll position now and scrolls under the wheel); a click
+into the note's text left the field and its list open with nothing written; at the window's bottom edge
+the list covered its own field (it hangs above now; Obsidian's placement there is not probed); a value
+typed for a key only the vault types was written in the wrong bytes (`k07: "5"` for a number key); long
+and multi-line values broke the box; a list that is not tags went on offering `#item` after the note had
+it; Tab on a new row's empty name closed the row.
+
+**Driven** in the debug build over the control socket in a private headless sway, on a copy of the probe's
+vault, reading `state.editor.property_suggest`: the name list with nothing typed and for sixteen of the
+probe's queries, the lit pieces, the selection's keys, Escape once and twice, what Enter and Tab write;
+the value lists of text, list, tags, `cssclasses` and a link value, none for aliases, number, date, date
+and time and checkbox, the cap, hover and click. In Live Preview and again in the reading view, with a
+shorter pass in the File properties pane. **Left different:** notes are met in path order, not the order
+of Obsidian's cache, so untyped keys and values that differ only in case can be ordered differently; a key
+in no `types.json` takes its row's look from the note's own value. **Not tested:** composing in the field.
+
+### Pinned commands in Settings, 2026-12-25
+
+Settings → Command palette listed the pins and changed nothing, the gate's D8
+([[Parity gate run]]). It adds, removes and reorders them now and writes `command-palette.json` in
+Obsidian's bytes. Asked first (`tools/obsidian-probe/command-palette-pins.mjs`, 1.15.1,
+[[Specification#Observed pinned commands in Settings, Obsidian 1.15.1]]): the "+" and its prompt, Delete,
+the drag handle, Alt+Down and Alt+Up, and the file after each. It is created at the first pin, `{}` after
+the last Delete, other keys stay in their order, and a pin whose command is not registered is kept in the
+file and not listed.
+
+**What changed.** `CommandPaletteConfig::{pin, unpin, move_pin, file_value}` in `scoria-formats`, tested
+against the probe's bytes. `Vault::write_command_palette` replaces `pinned` alone in the file as it is at
+that moment, since the merge every other config gets would keep the key after the last pin was removed;
+unknown keys, their order and a byte order mark survive, and nothing is written without a change. The pins
+in `VaultState` follow each write, so the next palette or slash popup lists them. The tab is
+`SettingsView::render_pins`: the "+" over the app's chooser, Delete, the drag handle and the probe's keys.
+
+**What a review found**, both fixed with tests: the tab and the palette kept stale pins after the file was
+written from outside, and a Delete or an add then did nothing without a word (the vault's watcher reloads
+the pins now); a pick over a file that cannot be read was dropped silently (it raises
+"command-palette.json could not be read" and leaves the file byte for byte).
+
+**Driven** in the debug build over the control socket in a private headless sway, in the Settings window
+and as the vault window's modal: the probe's own sequence of adds, drops, Alt+arrows and Deletes, the file
+byte-equal to Obsidian's after each step that has a counterpart in the probe, on the file with other keys
+and with an unregistered pin. **Left different:** the move is made when the handle is let go, the target
+row lit, where Obsidian shuffles the rows under the pointer, and let go outside the rows nothing moves;
+the rows have no command icons, which the registry does not carry; the chooser lists every match, does
+not wrap, and closes on Enter when nothing matches.
+
+### The link menus' leftovers and a sidebar tab's menu, 2026-12-25
+
+Two menu gaps, each asked first on Obsidian 1.15.1.
+
+**Links** (`tools/obsidian-probe/link-places.mjs`,
+[[Specification#Links in a cell, by reference, in a property and in a base, 2026-12-25]]), what
+[[#The link rows of the right-click menus, 2026-12-25]] left:
+
+- `[text][label]` and `[label][]` get the reference row's menu (*Open link in default browser* first,
+  *Copy URL* last, no *Edit link*) and are followed on a click in Live Preview and on Ctrl+click in both
+  modes. The address of a `[label]: address` line is a link where it stands. A shortcut `[label]` stays
+  text, as in Obsidian.
+- A link in a table's cell in Live Preview raises the reading view's link menus instead of the editor's
+  text menu.
+- *Copy* in the reading view's link menu copies the link's words as drawn.
+- An address in a property's value or a base's cell is a link by Obsidian's rule: the whole value has a
+  scheme and no space, or is a mail address, or is `[text](address)`; not `www.…`, a bare domain,
+  `javascript:`, `vbscript:` or `data:`. A click on the words opens it, a click beside them edits, and a
+  right click has *Open link in default browser* and *Copy URL*.
+
+Every one opens through `Workspace::open_address`, so
+[[#The question before a link opens another application, 2026-12-25|the question]] is asked and what it
+refuses is refused.
+
+**A sidebar tab** (`tools/obsidian-probe/side-tab-menu.mjs`,
+[[Specification#A sidebar tab's menu, 2026-12-25]]) has Obsidian's menu for its pane: *Close* alone on
+Files, Search and Tags, and on the others *Close*, *Pin*, *Link with tab...* and *Move to new window*,
+with the splits on the tab its dock shows.
+
+- *Close* is run for every pane, and the pane's command brings it back. A dock left with no tab collapses.
+  At a quit `workspace.json` loses the closed panes' leaves, an emptied dock has `"children": []`, and a
+  file whose docks lack a pane's leaf is read as that pane closed.
+- *Pin* is run on Bookmarks and All properties, where a pin is the flag alone, written as `"pinned": true`
+  and read back at the next start.
+- Drawn greyed and inert, the way the canvas menus draw what is not built: *Pin* on the panes that follow a
+  note, *Link with tab...*, *Move to new window* and *Split down*.
+
+**What a review found**, seven things, each fixed with a test: a start and a quit with no action between
+rewrote `workspace.json` in two cases (a one-dock file got a closed Search leaf back; a leaf pinned only
+at leaf level gained `state.pinned`); the Live Preview link menu swallowed right clicks on tags, footnote
+numbers and property values that are no link; a double click on a property's link or a base cell's address
+opened it twice; *Copy* on the second of two links to one address copied the first link's words; a line
+that only looks like a reference definition, in a fence or as a paragraph's lazy line, was a link; a folder
+bookmark clicked while Files was closed showed Search; and a pane closed from its tab stayed closed after
+its core plugin was turned off and on.
+
+**Driven** over the control socket. What *Copy* and *Copy URL* put on the clipboard was not read back, as
+before: the headless seat returns nothing. **Left**, and in [[UI parity backlog]]: a click on a link in a
+Live Preview table cell opens the cell's field, not the link; a table's own *Row*, *Column* and sort rows;
+the pencil beside a property's link and the rows of a list item; in a base only the table layout's text
+cells are links.
+
 ### The index's long readers, 2026-12-24
 
 The follow-up to [[#The index's locks, 2026-12-24]]: the long readers of the index made short,
@@ -1232,8 +1509,9 @@ the jump list with `Ctrl-O` and `Ctrl-I`, and `:delmarks`.
   of one replacement of every line, which would have deleted every mark inside them.
   CodeMirror edits per line for both. The case operators and `r` still replace their range
   whole, as codemirror-vim does, so a mark inside one is gone.
-- **What is not there**: `:marks`, which prints a table to a dialog; `gv`, which reselects
-  codemirror-vim's last selection rather than `<` and `>`; and the `]<character>` symbol
+- **What is not there**: `:marks`, which prints a table to a dialog; ~~`gv`, which reselects
+  codemirror-vim's last selection rather than `<` and `>`~~ (there since 2026-12-25, with visual
+  block mode: [[#Vim visual block mode, 2026-12-25]]); and the `]<character>` symbol
   motions beside `` ]` ``.
 
 Tested in `scoria-text`: the mapping, the names and the jump ring in `marks.rs`; every mark,
@@ -1525,7 +1803,8 @@ away (`demo: hello`); the type glyph's menu and its submenu drawn, List picked (
 BOM, every `\r\n`, the comment and both quoting styles.
 
 **Not done**: the × at the end of each row is Live Preview's, where Obsidian has Remove in the
-type menu only; the key-suggestion popup a new row opens in Obsidian is not built in either view.
+type menu only; ~~the key-suggestion popup a new row opens in Obsidian is not built in either view~~
+(built 2026-12-25, with the value lists: [[#Property suggestions, 2026-12-25]]).
 
 ### Plugin rows where Obsidian puts them, the header title, Create note to the right, and copies, 2026-12-24
 
@@ -4054,7 +4333,9 @@ gone, `currentTab: 4`). Every byte matched the probe's.
   app before the clash was noticed. Keep drive files in a folder named for the agent.
 
 **Left.** The sidebar tab menu has Close only (Pin, Link with tab, Move to new window and the
-splits are not run in a sidebar); the pane's key column keeps Live Preview's 160 px, which leaves
+splits are not run in a sidebar; since 2026-12-25 every sidebar tab has Obsidian's whole menu, with
+Close run on every pane and Pin on two, see
+[[#The link menus' leftovers and a sidebar tab's menu, 2026-12-25]]); the pane's key column keeps Live Preview's 160 px, which leaves
 a narrow value column in a 300 px dock; Undo after a pane edit and the pane in a popout were not
 probed.
 
@@ -11645,6 +11926,101 @@ together at the top of `crates/scoria-plugin/src/lib.rs`.
   other guests are untouched. The example plugin was built and its commands,
   fence, handler and tab run through the host over 300 notes of 20 KB, with
   the clock's ticks. Not run in the app.
+
+### Workspace events, 2026-12-25
+
+Obsidian's `workspace.on('file-open')` and `workspace.on('active-leaf-change')`, which
+[[Plugin SDK]] had under "Events beyond the eight". Asked first
+(`tools/obsidian-probe/workspace-events.mjs`, 1.15.1,
+[[Specification#Observed workspace events, Obsidian 1.15.1]]), which corrected three
+guesses: the leaf's event comes before the file's, it fires for a file opened in the
+same tab, and a rename fires neither.
+
+- **A second, optional interface**, `scoria:plugin/workspace-events@0.1.0`, with its own
+  variant (`file-open`, `active-leaf-change`, `rescan`) and its own `handle`, in the
+  world `plugin-workspace-events`. The `event` variant has shipped and a variant is
+  closed, so two more cases would have failed every component with a handler, as
+  `rescan` did. `apiVersion` stays 1, and
+  `components_built_before_workspace_events_load_and_hear_theirs` loads the older
+  guests, 0.8's included, and delivers their events while workspace events wait.
+- **Listed in `scoria.events`** beside the eight (`WORKSPACE_EVENT_NAMES`); the host asks
+  for the export only of a plugin that lists one of the two names. No capability is
+  added: `readVault` hears all, `readActiveNote` the events naming the note active as
+  they are delivered and those naming no file.
+- **The same queue, budget and strikes** as the vault's events. Both kinds wait in the
+  plugin's one queue in the order things happened, and a call takes a run of one kind
+  for that kind's handler.
+- **The app** compares the active leaf (group, tab, view type, file) with the one last
+  told at each paint and queues the difference, so one gesture is one change. A tab has
+  a session number, so another tab on the same file is another leaf; the told leaf
+  follows a renamed file. A plugin is told the active leaf when it loads.
+- **Not told**, where Obsidian tells: a sidebar pane's `active-leaf-change`, the second
+  one after a file opened in a new tab, and a split's first.
+- **A review** found no capability leak and two faults, fixed with tests. After the queue
+  overflowed, older workspace events were still delivered behind the `rescan`, leaving a
+  handler with a leaf no longer active as the latest word: a dropped workspace event
+  now discards the waiting ones. And the watcher cloned the active tab and its layout at
+  every paint: it compares borrowed values and allocates only on a change.
+
+**Driven** in the debug build over the control socket in a private headless sway, on a
+scratch vault with `tests/guest-workspace.wasm`, which says every batch in a notice: a
+note at launch, another in the same tab, a canvas, a new tab and a note in it, previous
+and next tab, a split and its close, the graph, closing down to an empty tab, a new
+note, the open note renamed (the vault's `rename` and nothing else) and deleted, each in
+the order and shape the probe recorded. The sample counts a note's words as it becomes
+the active one, with *Count when a note opens* on. **Not driven:** popout windows, a real
+mouse on the tab strip.
+
+### Links a plugin answers, and a plugin whose folder is gone, 2026-12-25
+
+**`obsidian://` links**, Obsidian's `registerObsidianProtocolHandler`, on top of
+[[#Workspace events, 2026-12-25]] and looked up the same way. The limits and the words
+are in [[Specification#Scoria plugins (experimental)]], "Links".
+
+- **The manifest** lists the actions in `scoria.protocolHandlers`: at most 16, of
+  lower-case ASCII letters, digits, `-` and `_`. An action of Obsidian's own stops the
+  plugin loading. The interface is `scoria:plugin/protocol-handler@0.1.0`, in the world
+  `plugin-protocol-handler`, with `handle(action, params)` taking a list of pairs
+  where Obsidian hands an object. `apiVersion` and `world plugin` are unchanged.
+- **A link is not the person's gesture**: a web page can open one. The parameters are
+  bounded before the plugin sees them (64 of them, 64 KiB in all) and a link past a bound
+  is refused whole. The person is asked before a link runs a plugin, in the open-link
+  question's modal ("Run a plugin from this link?"), with the plugin, what its manifest
+  grants, the action and every parameter shown, the keyboard starting on Cancel.
+  Obsidian asks nothing. "Do not ask again for ... while this vault is open" is kept in
+  memory only. One question at a time, and a link naming another vault is refused. The
+  call is a command's: its budget, its strikes, the manifest's grants.
+- **Two plugins, one action**: the first in the enabled list's order has it and the later
+  one is not loaded, with a notice naming both.
+- **A security review** found three faults, fixed with tests. Keys typed on into the
+  question ran the plugin unseen: the question takes nothing but Cancel for its first
+  second (`HOLD`), and each early key or click starts the second again. "Do not ask
+  again" let a loop of links run the plugin without bound: the leave covers five links
+  in any ten seconds (`UNASKED_LINKS`, `UNASKED_WINDOW`), and the next is asked about.
+  And `obsidian://open?file=%aé` panicked the app, in the decoder that was there before
+  and now feeds the parameters too.
+- **The probe came after** (`tools/obsidian-probe/protocol-handlers.mjs`, 1.15.1): a second
+  registration of one action throws and the first keeps it, registering `open` throws,
+  with the first plugin off the second never takes the action over, and no question is
+  asked. Scoria differs in the last two: a refused plugin takes the action once the
+  owner is turned off.
+
+**A plugin whose folder is gone.** Obsidian's Uninstall deletes the folder and leaves
+Scoria's enabled list naming it. That was an error notice at every open and every toggle,
+and no row in Settings to drop the id by. Such an id, one with no
+`plugins/<id>/manifest.json`, is *missing* now (`Runtime::missing`): said once, the
+saying remembered per machine outside the vault, and listed in Settings → Community
+plugins under "Missing plugins" with its toggle on. Turning it off writes the enabled
+list without it; Obsidian's `community-plugins.json` is not touched.
+
+**Driven** in the debug build in a private headless sway: a link on the command line
+raises the question at launch, one from a second `scoria` run is handed over and asked;
+Run plugin gives the sample's count (`obsidian://example-count?path=<note>`), Cancel and
+Escape run nothing; the bounds, another vault, an unknown action and hidden characters.
+The missing plugin before and after, across two opens, and the toggle's write. **For the
+maintainer**, under [[Plugin SDK#Open questions]]: asking at every link with a leave
+that lasts the session, the reviewer's two numbers, the list of reserved actions, and
+that a blind Enter or Space still cancels the question unseen.
 
 ## Spike gates
 

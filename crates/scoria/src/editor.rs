@@ -2054,15 +2054,26 @@ impl Editor {
         }
     }
 
-    /// The primary selection's text, which *Add unique internal link*
-    /// checks its name with.
+    /// The primary selection's text.
     pub fn selected_text(&self) -> &str {
         self.buf.selected_text()
     }
 
-    /// `insert-unique-link`: `[[inner]]` over the primary selection.
-    pub fn insert_unique_link(&mut self, inner: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if self.buf.insert_unique_link(inner) {
+    /// Every cursor's selected text, which *Add unique internal link*
+    /// checks each of its names with.
+    pub fn selected_texts(&self) -> Vec<&str> {
+        self.buf.selected_texts()
+    }
+
+    /// `insert-unique-link`: `[[inner]]` over every selection, each with
+    /// its own name.
+    pub fn insert_unique_links(
+        &mut self,
+        inners: &[String],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.buf.insert_unique_links(inners) {
             self.after_edit(Some(window), cx);
         }
     }

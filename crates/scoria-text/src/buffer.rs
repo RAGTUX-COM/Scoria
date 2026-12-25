@@ -1702,17 +1702,59 @@ impl TextBuffer {
         &self.text[self.selection()]
     }
 
-    /// *Add unique internal link*: `[[inner]]` over the primary selection,
-    /// one undo step, through [`format::unique_link_insertion`]. `inner` is
-    /// the unique name with the selection already joined to it, which is
-    /// what the name was checked as. The edit is the primary selection's
-    /// alone and the other cursors go: Obsidian's command reads one
-    /// selection, and **unprobed** is what it does with several.
-    pub fn insert_unique_link(&mut self, inner: &str) -> bool {
-        let range = self.selection();
-        let (new, sel) = format::unique_link_insertion(inner, range.len());
-        let start = range.start;
-        self.edit_many(vec![(range, new)], start + sel.end, Some(start + sel.start))
+    /// Every cursor's selected text in document order, empty for a bare
+    /// caret: what *Add unique internal link* checks each name with.
+    pub fn selected_texts(&self) -> Vec<&str> {
+        let cursors = self.cursors();
+        cursors
+            .sels
+            .iter()
+            .map(|sel| &self.text[sel.range()])
+            .collect()
+    }
+
+    /// *Add unique internal link*: `[[inner]]` over every selection, each
+    /// with its own `inner`, in one undo step, through
+    /// [`format::unique_link_insertion`]. An `inner` is the unique name with
+    /// that selection's text already joined to it, which is what the name
+    /// was checked as; `inners` are in document order, one per cursor, and
+    /// with any other count nothing is written.
+    ///
+    /// Observed on 1.15.1 (`2026-12-25-text-cell-enter-unique-link-cursors.json`,
+    /// `b01`): every cursor gets a link, a caret is left before its `]]`, a
+    /// selection is left over its `inner` the way round it was made, the
+    /// main cursor stays the main one, and one undo takes all of them back.
+    pub fn insert_unique_links<S: AsRef<str>>(&mut self, inners: &[S]) -> bool {
+        let cursors = self.cursors();
+        if inners.len() != cursors.sels.len() {
+            return false;
+        }
+        let mut edits: Vec<(Range<usize>, String)> = Vec::new();
+        let mut after = Vec::with_capacity(cursors.sels.len());
+        let mut delta: isize = 0;
+        for (sel, inner) in cursors.sels.iter().zip(inners) {
+            let range = sel.range();
+            let (new, kept) = format::unique_link_insertion(inner.as_ref(), range.len());
+            let at = (range.start as isize + delta) as usize;
+            let (anchor, head) = if sel.head < sel.anchor {
+                (at + kept.end, at + kept.start)
+            } else {
+                (at + kept.start, at + kept.end)
+            };
+            after.push(Sel {
+                anchor,
+                head,
+                goal: None,
+            });
+            delta += new.len() as isize - range.len() as isize;
+            edits.push((range, new));
+        }
+        let after = Cursors {
+            sels: after,
+            primary: cursors.primary,
+        };
+        self.apply_edits(edits, after, EditKind::Other);
+        true
     }
 
     /// What each cursor copies: its selection, or its whole line when
@@ -2643,7 +2685,7 @@ mod tests {
     fn a_unique_link_goes_in_at_the_caret_or_around_the_selection_in_one_undo_step() {
         let mut buf = TextBuffer::from_file("insert here: \n");
         buf.set_cursor(13, None);
-        assert!(buf.insert_unique_link("202611092023"));
+        assert!(buf.insert_unique_links(&["202611092023"]));
         assert_eq!(buf.text(), "insert here: [[202611092023]]\n");
         assert_eq!((buf.anchor, buf.head), (27, 27));
         assert!(buf.undo());
@@ -2652,7 +2694,7 @@ mod tests {
 
         buf.set_cursor(6, Some(0));
         assert_eq!(buf.selected_text(), "insert");
-        assert!(buf.insert_unique_link("202611092021 insert"));
+        assert!(buf.insert_unique_links(&["202611092021 insert"]));
         assert_eq!(
             buf.text(),
             "[[202611092021 insert]] here: [[202611092023]]\n"
@@ -2662,12 +2704,117 @@ mod tests {
 
         let mut buf = TextBuffer::from_file("x[[202611092023]]\n");
         buf.set_cursor(17, None);
-        assert!(buf.insert_unique_link("202611092023"));
-        assert!(buf.insert_unique_link("202611092023"));
+        assert!(buf.insert_unique_links(&["202611092023"]));
+        assert!(buf.insert_unique_links(&["202611092023"]));
         assert_eq!(
             buf.text(),
             "x[[202611092023]][[202611092023[[202611092023]]]]\n"
         );
+    }
+
+    /// The probe's `b01` runs over `one\ntwo\nthree\nfour words here\n` at
+    /// 02:40 on 2026-12-25: the offsets are the ones CodeMirror read back.
+    #[test]
+    fn a_unique_link_goes_in_at_every_cursor_in_one_undo_step() {
+        const LINK: &str = "one\ntwo\nthree\nfour words here\n";
+        let sel = |anchor: usize, head: usize| Sel {
+            anchor,
+            head,
+            goal: None,
+        };
+        let ranges = |buf: &TextBuffer| -> Vec<(usize, usize)> {
+            buf.cursors()
+                .sels
+                .iter()
+                .map(|s| (s.anchor, s.head))
+                .collect()
+        };
+        let stamp = "202612250240";
+
+        // Three carets: three links of the one name, each caret before its `]]`.
+        let mut buf = TextBuffer::from_file(LINK);
+        buf.set_cursors(Cursors {
+            sels: vec![Sel::at(3), Sel::at(7), Sel::at(13)],
+            primary: 2,
+        });
+        assert_eq!(buf.selected_texts(), ["", "", ""]);
+        assert!(buf.insert_unique_links(&[stamp, stamp, stamp]));
+        assert_eq!(
+            buf.text(),
+            "one[[202612250240]]\ntwo[[202612250240]]\nthree[[202612250240]]\nfour words here\n"
+        );
+        assert_eq!(ranges(&buf), [(17, 17), (37, 37), (59, 59)]);
+        assert_eq!(buf.cursors().primary, 2, "the main cursor stays the main");
+        // One undo takes all three back and puts the carets where they were.
+        assert!(buf.undo());
+        assert_eq!(buf.text(), LINK);
+        assert_eq!(ranges(&buf), [(3, 3), (7, 7), (13, 13)]);
+
+        // Two selections: each joins the name and stays selected.
+        let mut buf = TextBuffer::from_file(LINK);
+        buf.set_cursors(Cursors {
+            sels: vec![sel(0, 3), sel(8, 13)],
+            primary: 0,
+        });
+        assert_eq!(buf.selected_texts(), ["one", "three"]);
+        assert!(buf.insert_unique_links(&["202612250240 one", "202612250240 three"]));
+        assert_eq!(
+            buf.text(),
+            "[[202612250240 one]]\ntwo\n[[202612250240 three]]\nfour words here\n"
+        );
+        assert_eq!(ranges(&buf), [(2, 18), (27, 45)]);
+
+        // Made backwards, they stay backwards.
+        let mut buf = TextBuffer::from_file(LINK);
+        buf.set_cursors(Cursors {
+            sels: vec![sel(3, 0), sel(13, 8)],
+            primary: 0,
+        });
+        assert!(buf.insert_unique_links(&["202612250240 one", "202612250240 three"]));
+        assert_eq!(ranges(&buf), [(18, 2), (45, 27)]);
+
+        // A caret and a selection, the selection the main one.
+        let mut buf = TextBuffer::from_file(LINK);
+        buf.set_cursors(Cursors {
+            sels: vec![Sel::at(3), sel(19, 24)],
+            primary: 1,
+        });
+        assert_eq!(buf.selected_texts(), ["", "words"]);
+        assert!(buf.insert_unique_links(&[stamp, "202612250240 words"]));
+        assert_eq!(
+            buf.text(),
+            "one[[202612250240]]\ntwo\nthree\nfour [[202612250240 words]] here\n"
+        );
+        assert_eq!(ranges(&buf), [(17, 17), (37, 55)]);
+        assert_eq!(buf.cursors().primary, 1);
+
+        // Two carets on one line.
+        let mut buf = TextBuffer::from_file(LINK);
+        buf.set_cursors(Cursors {
+            sels: vec![Sel::at(18), Sel::at(24)],
+            primary: 0,
+        });
+        assert!(buf.insert_unique_links(&[stamp, stamp]));
+        assert_eq!(
+            buf.text(),
+            "one\ntwo\nthree\nfour[[202612250240]] words[[202612250240]] here\n"
+        );
+        assert_eq!(ranges(&buf), [(32, 32), (54, 54)]);
+        // A second run nests at every caret.
+        assert!(buf.insert_unique_links(&[stamp, stamp]));
+        assert_eq!(
+            buf.text(),
+            "one\ntwo\nthree\nfour[[202612250240[[202612250240]]]] words[[202612250240[[202612250240]]]] here\n"
+        );
+
+        // A name for each cursor or nothing.
+        let mut buf = TextBuffer::from_file(LINK);
+        buf.set_cursors(Cursors {
+            sels: vec![Sel::at(3), Sel::at(7)],
+            primary: 0,
+        });
+        assert!(!buf.insert_unique_links(&[stamp]));
+        assert_eq!(buf.text(), LINK);
     }
 
     /// A combining accent, a regional-indicator flag pair and a

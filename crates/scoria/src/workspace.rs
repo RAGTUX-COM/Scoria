@@ -6708,12 +6708,18 @@ impl Workspace {
         let Some(state) = self.state.clone() else {
             return;
         };
-        let selection = self.editor.read(cx).selected_text().to_string();
-        let picked = state.unique_link_name(&now(), &selection);
+        let at = now();
+        let picked: Result<Vec<String>, _> = self
+            .editor
+            .read(cx)
+            .selected_texts()
+            .into_iter()
+            .map(|selection| state.unique_link_name(&at, selection))
+            .collect();
         match picked {
-            Ok(inner) => self
+            Ok(inners) => self
                 .editor
-                .update(cx, |e, cx| e.insert_unique_link(&inner, window, cx)),
+                .update(cx, |e, cx| e.insert_unique_links(&inners, window, cx)),
             Err(err) => self.report(err.to_string(), cx),
         }
     }

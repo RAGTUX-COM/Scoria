@@ -11297,6 +11297,22 @@ inserted `[[202611092023]]`. With text selected the selection joins the name aft
 stays selected: `insert` → `[[202611092021 insert]]`, selection `202611092021 insert`.
 `folder` and `template` play no part (nothing is created).
 
+**With several cursors every one gets a link** (1.15.1, 2026-12-25,
+`tools/obsidian-probe/text-cell-enter-unique-link-cursors.mjs`, steps `b01` to `b03`, over
+`one\ntwo\nthree\nfour words here\n`). Three carets at 02:40 gave
+`one[[202612250240]]`, `two[[202612250240]]`, `three[[202612250240]]`: **one name for all**, each caret
+left before its `]]`, the main cursor still the main one, no file made and no note opened. Each
+selection joins the name on its own and stays selected the way round it was made:
+`one` and `three` became `[[202612250240 one]]` and `[[202612250240 three]]`, a caret beside a selection
+`one[[202612250240]]` and `four [[202612250240 words]] here`. A name is checked per cursor: with notes
+named this minute and the next, three carets all read the minute after, while a selection whose
+`<name> <selection>` was free kept this minute's. One undo takes every link back and restores the
+selections; a second run nests at every caret. Scoria does the same since 2026-12-25
+(`TextBuffer::insert_unique_links`). **One thing not copied:** with `<name> one` taken, Obsidian wrote
+`[[202612250243]]` over the selected `one`, the selection's text gone and the time moved past the bare
+names taken; Scoria keeps the text and moves the time (`[[202612250242 one]]`). Seen once, in a
+document the probe had not reset. **Not read:** redo.
+
 ## Observed Random note, Obsidian 1.15.0 (installer build 1.13.7)
 
 Same run. `random-note`, "Random note: Open random note", icon `dice-glyph`, a plain

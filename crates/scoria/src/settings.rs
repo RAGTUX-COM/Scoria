@@ -2531,6 +2531,9 @@ pub enum SettingsEvent {
     Report(String),
     /// File recovery's **View**: the snapshots modal over the vault.
     ViewSnapshots,
+    /// A new Scoria was started on this vault ("Relaunch"): this one quits,
+    /// with everything saved first.
+    Quit,
     /// File recovery's **Clear**, its question answered Clear: every
     /// snapshot of the vault deleted.
     ClearSnapshots,
@@ -5570,7 +5573,7 @@ impl SettingsView {
                 .spawn()
         });
         match spawned {
-            Ok(_) => cx.quit(),
+            Ok(_) => cx.emit(SettingsEvent::Quit),
             Err(err) => cx.emit(SettingsEvent::Report(format!(
                 "Scoria could not be relaunched: {err}"
             ))),

@@ -5957,6 +5957,7 @@ dependencies = [
  "scoria-formats",
  "scoria-markdown",
  "scoria-templates",
+ "scoria-text",
  "serde",
  "serde_json",
  "tempfile",

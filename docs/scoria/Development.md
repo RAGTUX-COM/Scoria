@@ -71,7 +71,7 @@ Preview and Source mode, Ctrl+F and Ctrl+H find and replace in the note,
 Ctrl+Alt+Left and Right walk the tab's history,
 Ctrl+O opens the quick switcher, Ctrl+Shift+F the Search tab, Ctrl+G the
 graph (again to return), Ctrl+, opens Settings, Ctrl+S saves (edits also save
-on their own two seconds after the last keystroke), Ctrl+N creates a note,
+on their own two seconds after the first unsaved one), Ctrl+N creates a note,
 F2 renames the open one, Ctrl+Q quits. A note opens in the vault's
 `defaultViewMode` (editing unless it says `preview`). Every shortcut except
 Ctrl+Q is an Obsidian command bound from its default hotkey, so the vault's
@@ -648,11 +648,93 @@ A card's note was not lost when only its canvas was deleted: letting go of the c
 
 Three tests hold the decisions; that the workspace asks them was driven only.
 
-**Open: a way out for kept edits.** Only undoing the other program's change lets them be saved. A copy
-beside the file, a merge or a question is a product decision and is not built, and what Obsidian does
-was not probed. **Not covered:** quitting drops refused edits and no one sees the notice; a base
-embedded in a note whose file is deleted; a kept canvas or base renamed in Scoria, whose view does not
-follow the rename as the editor does.
+**The autosave's timer, 2026-12-25.** `schedule_save` started its two seconds again at every edit and
+its comment called that Obsidian's way. It is not
+([[Specification#Observed a file changed on disk under unsaved edits, Obsidian 1.15.1 (installer build 1.13.7)]]):
+the save comes 2.0 s after the *first* unsaved change. Now an edit while a save is waiting starts
+nothing, for the note, the canvas and the base alike, and so for a note in a canvas card and one edited
+in a page preview, which share the rule and were not probed apart. A note typed into for five seconds
+was on disk at 2.06 and 4.11 s, a canvas and a base edited every 0.3 s at 2.3 s; before, nothing was
+written until the typing stopped.
+
+A save now lands in the middle of typing, so each thing it could disturb was driven in the debug build,
+over the control socket and a real input method in a private headless sway:
+
+- 5 s of typing without a pause, two saves in it: no key lost, the caret after the last one, and one
+  Ctrl+Z took the whole run back, as without a save.
+- The link popup open over the save kept its rows and selection; a table cell stayed open and took the
+  next key; a property field stayed open, and what was typed in it was not written until Enter.
+- **An open composition is written half-typed**: `ni` was in the file while it was being composed, and
+  `你好` two seconds after it was committed. It was so before after two idle seconds: a composition is
+  in the note's text (a table cell's too), only a property field's is held back. It is kept so, because
+  the next save puts it right and holding the save back would leave the typing before it unsaved for as
+  long as the composition is open. The composition itself goes on through the save.
+- **A card dragged while the save lands** is written where it is at that moment. One dragged back to
+  where it began records no step, and until now nothing then wrote the file again; `Scene` remembers a
+  save that caught an operation midway (`saved_midway`, tested).
+- **The autosave says nothing.** Its `… saved` notice would have stood over the text for as long as one
+  types; Obsidian shows none. Ctrl+S and the other asked-for saves still say it.
+
+**A way out for kept edits, 2026-12-25.** A proposal: built, driven, and not yet agreed on. What it
+does is in the paragraph "Scoria, with edits not yet saved" of
+[[Specification#Observed Bases write behavior, Obsidian 1.14.5 (installer build 1.13.7)]]; this is how.
+
+- **The merge** is `scoria_text::merge`. No crate in the lock file compares lines, and File recovery's
+  "Show changes" had its own LCS, so that walk moved here (`line_steps`) and both use it. A run of
+  changed lines that can slide (a blank line among blank lines) counts as touching every place it
+  could be. The buffer keeps the text of the bytes last read or written (`disk_text`), where it had
+  only a fingerprint, since that is what both sides are a change to. Line endings and the byte order
+  mark are the outside file's. More than 4000 changed lines a side are one change, not compared.
+  A review the same day found that the slide was not enough: a diff also chooses among equally short
+  tellings that no slide reaches, and one merge in 110 of small texts with many repeated and blank
+  lines came out as `git merge-file` calls a conflict or merges otherwise, or hung on which side was
+  called ours. Now only a line that *every* longest common subsequence pairs the same way counts as
+  untouched (`hunks`). Of 3.2 million random triples, the 964,478 that merge are all byte for byte
+  git's clean merge.
+- **What the review changed besides**, each reproduced first in the debug build. A save that ran out of
+  disk left the file cut short, and the next save merged the cut as somebody's deletion:
+  `write_no_follow` puts the old bytes back. A file written in parts was merged half and saved over
+  while its writer went on: a merge waits until the file has been left alone for a second, for ten
+  at most (`just_written`). A table cell is open for as long as the caret is in the table, and a merge
+  waited for it with no notice and nothing saved: the cell is opened again on its text instead, and
+  what a merge does wait for is named after two seconds. A change to a note the autosave had just
+  made clean reloaded the buffer under an open composition, whose half stayed in the text beside
+  what was committed, and closed an open cell: `Editor::reload` merges then. The Note composer's
+  "Merge" took a source with kept edits from the disk and deleted it, edits and all: it refuses.
+- **Undo.** The step a merge or "Use the version on disk" makes is marked `outside`; undoing one makes
+  the buffer *withheld* (`is_withheld`) and redo ends that. A withheld text is neither saved nor merged
+  again: the first would write over the other program without a word, the second would put back at the
+  next save what the person just took out. Leaving outside changes out of the history was the other
+  way; then Ctrl+Z could not take a bad merge back.
+- **One rule for every view** (`workspace/kept.rs`): `held` asks each view what it has unsaved, `fate`
+  says what the file on disk allows (save, merge, refused and why) and `settle` does it, reading and
+  comparing the file again right before each write, also after a merge. Nothing keeps a list, so a
+  notice comes and goes with the state it describes. Notes are settled before the cards on them.
+- **The notices** are the ones there were, with more than one button and no timer
+  (`Notices::keep_only`). `notice_clear` leaves them up. `state.kept` lists the edits, and the socket's
+  `notice_action` presses a button.
+- **Dropping** goes through `rescue`: settle, else copy (`Vault::write_copy`, made only if nothing has
+  the name, not following a link, and not in a vault folder that is gone), else the text is held without
+  a view (`Loose`). `on_quit` answers whether the app may go. "Reload app without saving" still drops
+  what a save would have written, as Obsidian does, and copies only what it could not have.
+- **An embedded base** whose view was no longer drawn went with its edit. The registry hands such a
+  view to the workspace now (`on_orphan`). Reproduced first: its file deleted, the edit stayed on screen
+  with a notice, and quitting lost it.
+- **Renaming** a canvas or a base in Scoria moves the view's path too (`kept_renamed`). It did not, so
+  the renamed file was loaded in place of the edits.
+- **Deleting** in Scoria lets go of the edits only once the file is in the trash; it did before, so a
+  failed delete lost them.
+
+Driven in the debug build over the control socket, in a private headless sway on scratch vaults, the
+bytes on disk compared each time: a note, a canvas, a base, a card's note, an embedded base and a
+popover, each through the cases that apply of merge, undo and redo, both buttons, F6, deletion outside,
+another file opened, tab, group and popout closed, rename, deletion in Scoria, reload, another vault and
+quitting, and a folder that cannot be written to.
+
+**Not covered:** a quit by signal or a crash; the desktop's own close button, which asks the same
+`on_quit` as "Close window" but was not pressed; the relaunch from Settings; a folder with kept edits
+deleted in Scoria; a merge waiting for a composition; a click on a notice's button. The copy written at quit is named in a notice nobody sees, and
+only the moment between the last comparison and the write is open, as before.
 
 ### A folder copy that says what it left out, 2026-12-25
 
@@ -1314,7 +1396,7 @@ it corrected or added:
 - **A card with a `subpath` edits its part of the note alone**: the lines under the heading up to
   the next heading of its level or higher, the heading's own line kept out and shown as the
   title; or the one block.
-- **The note is written two seconds after the last keystroke and at once on the way out**; the
+- **The note is written two seconds after the first unsaved keystroke and at once on the way out**; the
   `.canvas` and the canvas's history are not touched, so the canvas's Ctrl+Z does not undo it.
 - **A tab on the same note is the same document**: it showed the keystroke before the disk had
   it, and its Ctrl+Z took the card's edit back.
@@ -1444,8 +1526,8 @@ still open, showed the text without it. With *Read-only* on, a double click open
   again: after the refusal and Escape the card was open again holding `TYPED `, and Ctrl+Z back
   to what it read let it close with nothing written. The canvas going away with a refused edit
   (its tab shows another file or closes, the vault closes; every such route calls `flush_save`
-  first, so it takes a refusal there too) still loses it, as a tab's refused buffer does, and
-  its notice says "the card's edit is lost".
+  first, so it takes a refusal there too) still lost it, as a tab's refused buffer did; since
+  2026-12-25 both go to a copy ([[#Unsaved canvas and base edits, 2026-12-24]]).
 - *The probe ran on 1.16.2.* The first pass's data directory was fresh without `updateDisabled`,
   which `run-block.sh` wrote on macOS only, and moved itself to 1.16.2 before the run began.
   Both launches were run again on 1.15.1, its window title read at the start and the end
@@ -1596,8 +1678,8 @@ seconds after the edit (2.4 s under the touches); the canvas and the base rewrit
 unsaved edit kept the edit on screen and the other program's bytes on disk, with two notices in
 twelve seconds, "unsaved edits kept" and then the refused save's; and a clean base rewritten outside
 still reloaded. An edit kept that way has no way into the file but undoing the other program's
-change, as in a canvas or a note: opening something else drops it, after the refusal's notice (less
-of it since [[#Unsaved canvas and base edits, 2026-12-24]]).
+change, as in a canvas or a note: opening something else dropped it, after the refusal's notice (until
+[[#Unsaved canvas and base edits, 2026-12-24]]).
 
 Two traps for the next probe. Chromium's colour popup hears nothing from CDP, and nothing from
 sway's own `cursor` commands on a seat with no pointer: Xwayland and `xdotool` reach it, from the
@@ -4637,7 +4719,7 @@ frozen then). The caret goes where the click was, read through the editor's own 
 CodeMirror's `posAtCoords` on the new editor does in Obsidian. A popover showing a section opens
 the whole note with the caret at the section's start: not probed, the probe clicked a whole note.
 The open note's edits are flushed first, so the popover starts from the disk. Its edits save two
-seconds after the last one through the same checked write as the open note's (`write_buffer`,
+seconds after the first unsaved one through the same checked write as the open note's (`write_buffer`,
 split out of `flush_save`), and are flushed when it goes; the open note, if it is the same file,
 picks the write up from the watcher as it does any other. It stays when the pointer leaves;
 Escape closes it and puts the keyboard back on the main view, a press outside closes it and
@@ -8883,8 +8965,9 @@ Nothing that crosses the socket may panic.
 | `write_file` | `path`, `text` | `{"bytes"}` |
 | `list_files` | `folder?` | path, kind and size per file |
 | `list_commands` | – | id, name, hotkeys and whether it is runnable |
-| `notice_clear` | – | `{"ok"}` |
-| `quit` | – | `{"ok"}`, written before the app exits |
+| `notice_clear` | – | `{"ok"}`; a notice about edits that cannot be saved stays |
+| `notice_action` | `action`: copy, disk, undo; `path?` | `{"ok","copy"}`: presses that button of the newest notice that has it, or of the one about `path`; `copy` is the copy's path or null (added 2026-12-25) |
+| `quit` | – | `{"ok"}`, written before the app exits; an error, and no quit, when unsaved edits could be written nowhere, until asked again |
 
 A run that opens a vault binds a second socket of its own, named after the
 vault, so that the next `scoria` on it can hand its arguments over rather
@@ -8943,7 +9026,7 @@ are those.
   selection and rows, which is also how a driver tells a modal apart from a
   slow frame.
 - **Autosave's two-second delay makes `read_file` stale.** Edits save on their
-  own two seconds after the last keystroke, so a `read_file` straight after a
+  own two seconds after the first unsaved keystroke, so a `read_file` straight after a
   `type` reads the bytes from before the edit. Either wait the delay out or run
   the save command — `list_commands` has its id — before reading.
 - **`wait_idle` can time out with nothing wrong.** KWin stops delivering frame
@@ -11376,7 +11459,7 @@ revealing the cursor and clamping at the end all walk rows from that anchor.
 Saving: the buffer holds `\n`; the file's BOM and `\r\n` endings are
 remembered at load and put back on write, so a save changes nothing but the
 edited bytes (verified with `--stress` on a BOM-and-CRLF note in a scratch
-vault). Edits save two seconds after the last keystroke, on Ctrl+S
+vault). Edits save two seconds after the first unsaved keystroke, on Ctrl+S
 (`editor:save-file`), when another note opens, when the view switches to
 reading mode (which then rebuilds from the saved text), and when the window
 closes. The watcher's reload of the open note is skipped when the file is

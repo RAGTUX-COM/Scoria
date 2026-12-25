@@ -37,7 +37,7 @@ with the command inventory and bundle evidence.
 | Vault-wide cache: `resolvedLinks` and `unresolvedLinks` counts per source (links, embeds, frontmatter links), backlinks per occurrence, tags merged case-insensitively from inline text and the `tags` property (list or comma string, `#` optional), aliases from `aliases` | `scoria-cache::MetadataCache` |
 | Reading view from the same tree: embeds resolve to a whole note, a `#Heading` section (to the next heading of the same or higher level) or a `#^id` block, nested four deep; footnotes numbered by first reference; a single newline is a line break unless `strictLineBreaks` | `scoria::reading::model` |
 | Reading view tables follow HTML automatic layout: a column is as wide as its widest cell, never narrower than its longest word, and the slack is shared when the note is narrower; fenced code never wraps | `scoria::reading::view` |
-| Source editor: the buffer holds `\n`; a save restores the file's BOM and its dominant `\r\n` ending; a file whose endings disagree is written back verbatim until it is edited; autosave two seconds after the last edit, on Ctrl+S, on navigation, on leaving source mode and on close; only the open note is written | `scoria-text::FileText`, `scoria::workspace::Workspace::flush_save` |
+| Source editor: the buffer holds `\n`; a save restores the file's BOM and its dominant `\r\n` ending; a file whose endings disagree is written back verbatim until it is edited; autosave two seconds after the first unsaved edit, on Ctrl+S, on navigation, on leaving source mode and on close; only the open note is written | `scoria-text::FileText`, `scoria::workspace::Workspace::flush_save` |
 | Writer round trips: opening a note and saving it changes no bytes, every editing command undoes back to the file's bytes, typing changes only the bytes at the cursor, a property write stays inside its block, and a config file read and written back is unchanged | `scoria-text/tests/writer_roundtrip.rs` (ratchet) |
 | The caret never splits a grapheme cluster: every placement (click, drag, Up/Down and Page Up/Down with the goal x, the socket, Find all, a reload) and every motion (the arrows, word and line motion, Vim's motions and goal column) lands on a cluster boundary, line ends included; Backspace and Delete take a whole cluster; see "The caret and grapheme clusters" | `scoria-text::floor_grapheme_boundary` and its siblings, `TextBuffer::clamp_col`, `snap_col`, `clamp_sel` |
 | Smart lists: Enter continues quote markers, bullets, numbering (following siblings renumber) and task checkboxes, clears an empty item and outdents an empty nested one; Tab and Shift+Tab indent and outdent list items with a tab or `tabSize` spaces per `useTab`, and the ordered items they unsettle renumber: an item follows its previous sibling at its depth, one with none restarts at 1 | `scoria::lists` |
@@ -1967,7 +1967,7 @@ around the part in the editor (`reading::model::section_span`, the same
 blocks the card draws, less the heading's line), and the write for what the
 editor holds. The scene is not touched, so the canvas has nothing to save
 or undo. The write goes through `VaultState::write_card_note` two seconds
-after the last edit and at once when the editor closes (Escape, a press
+after the first unsaved edit and at once when the editor closes (Escape, a press
 elsewhere on the canvas, the canvas leaving the tab), under the vault's
 rules: the file must still be the bytes the card read or last wrote, a
 missing file is not made again, an unchanged text writes nothing, and **the
@@ -7908,15 +7908,44 @@ outside edit; it is only canonicalized.
 That base held no unsaved edit; for one that does, see
 [[#Observed a file changed on disk under unsaved edits, Obsidian 1.15.1 (installer build 1.13.7)]].
 
-**Scoria, with edits not yet saved** (one rule for a note, a canvas and a
-base): the save is refused unless the file is the bytes the view last read or
-wrote, so an earlier save put back by another program counts as that program's
-write. The edits stay on screen and a notice says the file changed. If the file
-is deleted outside they stay too, under a line saying that nothing saves them,
-the file is not made again, and one that comes back is taken up again. They are
-kept behind a file of another kind, and dropped, with a notice naming the file,
-when another file of the same kind opens in that group or the group or the vault
-closes. There is no way yet to save them beside the other program's version.
+**Scoria, with edits not yet saved.** A save is refused unless the file is the
+bytes the view last read or wrote, so an earlier save put back by another
+program counts as that program's write.
+
+*A note is merged* with the other program's version when the two changed
+different lines, counted from the text last saved. At least one line that
+neither changed has to lie between; an edited line that was removed, two
+insertions at one place, a neighbouring line and a change that could sit in
+either of two places (one of two equal lines gone) are conflicts. The same
+change made by both is taken once. A change that can be told in more than one
+way counts as touching every line that one of the tellings changes. The notice is Obsidian's, the caret stays
+with its text, and the merged text is saved by the next autosave. The merge is
+one undo step. Undoing it leaves the edits without the other program's change;
+that text is **not saved** until redo brings the change back or one of the
+buttons below is pressed, where Obsidian writes it over the change. A merge
+waits while a composition, a property field, a cell of a callout's table or the
+link popup is open, under a notice when that takes longer than a save would, and
+for a second after the last write to the file (ten at most), whose writer may not
+be done. An open table cell stays open over it. The same goes for a note edited in a canvas card or in a page preview.
+
+*Everything else* (a conflict in a note, any outside change to a canvas or a
+base, embedded ones too, a deleted file) leaves the edits on screen under a
+notice that stays for as long as they do, with two buttons. **Save a copy**
+writes them beside the file as `Name 1.ext`, or the next free number, never
+over anything and never under the file's own name, and shows the file as it is
+(the copy, when the file is gone). **Use the version on disk** gives them up; in
+a note undo has them back. It is not offered for a deleted file, which is not
+made again; one that comes back is taken up again. F6 puts the keyboard on the
+buttons (Tab and the arrows move, Enter or Space presses, Escape goes back).
+
+*What would drop such edits writes the copy by itself* and names it in a
+notice: another file of the same kind opening in the group, the tab, group,
+popout or preview closing, the embed taken out of its note, the vault left or
+reloaded, quitting. They stay kept behind a file of another kind. If the copy
+cannot be written either, quitting and leaving the vault are refused once, with
+the edits still there; the other cases go on and keep the text, under a notice
+with "Save a copy". Deleting the file in Scoria discards its edits; renaming it
+there takes them along.
 
 **Unprobed:** `bases:change-view` and `bases:add-item`; the *Summarize...*
 submenu (the row opens something that is not a `.menu`, so its options were not
@@ -13273,15 +13302,20 @@ the view showed the outside text while the file held the edit.
 
 Read in Scoria's code on this date, not run beside it:
 
-- Scoria merges nothing and reloads nothing over unsaved edits, whatever the kind of file. The
-  edits stay in the view, the status says `… changed on disk; unsaved edits kept`, and each save
-  is refused (`… not overwritten, your edits are still here`). Neither text is lost while the view
-  is open, but the edits have no way to the disk. Obsidian nearly always ends with view and disk
-  agreeing, at the price of the dropped, misplaced and overwritten texts above.
-- A note deleted from outside stays on screen, marked as saved nowhere; Obsidian leaves it.
+- Scoria merges a note by whole lines and only when the two changes are apart; Obsidian merges every
+  time, down to putting an edit on another line or dropping it. A canvas and a base are never
+  reloaded over unsaved edits. What cannot be merged stays in the view under a notice with "Save a
+  copy" and "Use the version on disk", and goes to a copy `Name 1.ext` when the view goes
+  ("Scoria, with edits not yet saved" in
+  [[#Observed Bases write behavior, Obsidian 1.14.5 (installer build 1.13.7)]]). Obsidian asks
+  nothing and makes no copy.
+- Undoing a merge leaves a text that is not saved over the other program's change; Obsidian saves it.
+- A note deleted from outside stays on screen, marked as saved nowhere; Obsidian leaves it, and the
+  edit is gone. Quitting then writes the edits to a copy; Obsidian makes nothing.
 - An outside change to a view with nothing unsaved drops the undo history in Scoria; in Obsidian
   it is a step of it, for a note and a canvas.
-- Scoria's autosave is two seconds after the *last* edit, Obsidian's after the first.
+- Scoria's autosave is two seconds after the first unsaved change too, since this probe; until then
+  every edit started the two seconds again.
 - Scoria compares the file's bytes before each save, so it does not write over an outside change
   the watcher has not told of yet, as Obsidian's closing tab did; only the moment between that
   check and the write is open.

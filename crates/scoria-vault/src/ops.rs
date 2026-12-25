@@ -372,6 +372,63 @@ impl Vault {
         Ok((target, changes))
     }
 
+    /// Writes `text` as a new file beside the one at `path`, under the first
+    /// free numbered name a copy of it takes ([`Vault::duplicate`]): `Name
+    /// 1.ext`, `Name 2.ext`, ... Never under `path` itself, also when that
+    /// is free: another program deleted the file then, and the copy must
+    /// not look like it coming back. The file is made only if nothing has
+    /// the name, so one that takes it in the same moment is left alone and
+    /// the next number is tried. Returns the copy's vault path.
+    pub fn write_copy(&self, path: &str, text: &str) -> Result<String, OpError> {
+        let path = path.trim_matches('/');
+        // A vault that is gone (a drive taken out) must not be made again.
+        if !self.root().is_dir() {
+            return Err(OpError::NotFound(self.root().display().to_string()));
+        }
+        let folder = folder_of(path);
+        let name = path.rsplit('/').next().unwrap_or(path);
+        let (stem, ext) = match name.rsplit_once('.') {
+            Some((s, e)) if !s.is_empty() => (s, format!(".{e}")),
+            _ => (name, String::new()),
+        };
+        for n in 1.. {
+            let target = join(folder, &format!("{stem} {n}{ext}"));
+            // A link whose target is gone has the name too.
+            let taken = std::fs::symlink_metadata(self.absolute(&target)).is_ok();
+            if taken || self.exists(&target) {
+                continue;
+            }
+            validate_path(&target)?;
+            let abs = self.write_path(&target)?;
+            if let Some(parent) = abs.parent() {
+                std::fs::create_dir_all(parent).map_err(io("create folder", parent))?;
+            }
+            // Made new, which follows no link and opens no file already there.
+            let made = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&abs);
+            let mut file = match made {
+                Ok(file) => file,
+                Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(err) => return Err(io("create", &abs)(err)),
+            };
+            use std::io::Write;
+            if let Err(err) = file
+                .write_all(text.as_bytes())
+                .and_then(|()| file.sync_all())
+            {
+                // Half a copy (a full disk) is worse than none: the edits
+                // are still held where they were.
+                drop(file);
+                std::fs::remove_file(&abs).ok();
+                return Err(io("write", &abs)(err));
+            }
+            return Ok(target);
+        }
+        unreachable!("some number is free")
+    }
+
     /// Files under `path` when it is a folder, or `path` itself when it is a
     /// file in the list.
     fn files_under(&self, path: &str) -> Vec<String> {
@@ -1157,6 +1214,49 @@ mod tests {
 
     /// A file's copy puts the number before the extension; a folder's name
     /// is never split on a dot.
+    /// Unsaved edits written beside their file: a numbered name, never the
+    /// file's own, and nothing that is there is written over.
+    #[test]
+    fn a_copy_of_kept_edits_takes_a_free_numbered_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("vault");
+        std::fs::create_dir_all(root.join("Sub")).unwrap();
+        std::fs::write(root.join("Sub/N.md"), "disk\r\n").unwrap();
+        std::fs::write(root.join("Sub/N 1.md"), "taken").unwrap();
+        std::fs::create_dir(root.join("Sub/N 2.md")).unwrap();
+        let v = Vault::open(&root).unwrap();
+        assert_eq!(v.write_copy("Sub/N.md", "mine\r\n").unwrap(), "Sub/N 3.md");
+        let read = |p: &str| std::fs::read_to_string(root.join(p)).unwrap();
+        assert_eq!(read("Sub/N 3.md"), "mine\r\n");
+        assert_eq!(read("Sub/N.md"), "disk\r\n");
+        assert_eq!(read("Sub/N 1.md"), "taken");
+        // The file is gone, and its folder with it: still not its own name.
+        assert_eq!(
+            v.write_copy("Gone/C.canvas", "{}").unwrap(),
+            "Gone/C 1.canvas"
+        );
+        assert!(!root.join("Gone/C.canvas").exists());
+        // Outside the vault, and a vault that is not there: refused.
+        assert!(v.write_copy("../N.md", "x").is_err());
+        std::fs::remove_dir_all(&root).unwrap();
+        assert!(v.write_copy("Sub/N.md", "x").is_err());
+        assert!(!root.exists());
+    }
+
+    /// A link with the copy's name leads out of the vault: not followed.
+    #[cfg(unix)]
+    #[test]
+    fn a_copy_of_kept_edits_does_not_follow_a_link() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("vault");
+        std::fs::create_dir_all(&root).unwrap();
+        std::os::unix::fs::symlink(dir.path().join("out.md"), root.join("N 1.md")).unwrap();
+        let v = Vault::open(&root).unwrap();
+        // Nor in the way: the name is taken, and the next number is free.
+        assert_eq!(v.write_copy("N.md", "mine").unwrap(), "N 2.md");
+        assert!(!dir.path().join("out.md").exists());
+    }
+
     #[test]
     fn a_file_copy_numbers_the_stem() {
         let (dir, mut v) = vault();

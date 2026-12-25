@@ -34,6 +34,7 @@ use crate::panes::{self, PaneSort};
 use crate::pdf::view::{PdfEvent, PdfView};
 use crate::popout::PopoutWindow;
 use crate::prompt::{Prompt, PromptAction, PromptButton, PromptEvent, PromptRow, PromptSpec};
+use crate::reading::view::PropertyAction;
 use crate::reading::{
     self, LinkTarget, PropertyItemRemoved, ReadingEvent, ReadingView, TaskMarker, TaskToggled,
 };
@@ -270,6 +271,18 @@ pub const EDITOR_ONLY: &[&str] = &[
 /// runs, Ctrl+C, Ctrl+X or Ctrl+V, where that key would
 /// ([`clipboard_command_applies`]).
 pub const CLIPBOARD: &[&str] = &["editor:copy", "editor:cut", "editor:paste"];
+
+/// Where a properties field a command opens in reading view goes: the
+/// reading view's own block under the default "visible", the File
+/// properties pane under "hidden" or "source" -- "source" included,
+/// although reading view draws the table then (`markdown:add-alias`,
+/// 2026-11-22, `add-alias-reading.mjs`, `s01` to `s03`).
+fn reading_add_row_surface(mode: PropertiesInDocument) -> PropertySurface {
+    match mode {
+        PropertiesInDocument::Visible => PropertySurface::Reading,
+        _ => PropertySurface::Pane,
+    }
+}
 
 /// Where a [`CLIPBOARD`] id does something, given that the note has the
 /// keyboard: all three in Source mode and Live Preview, and only the copy
@@ -4759,6 +4772,10 @@ impl Workspace {
         reading.update(cx, |r, _| r.set_embed_views(embed_views.clone()));
         editor.update(cx, |e, _| e.set_embed_views(embed_views.clone()));
         doc_backlinks::give_views_the_block(cx.weak_entity(), &editor, &reading, cx);
+        // The reading view's properties block is edited through this editor.
+        reading.update(cx, |r, cx| {
+            r.attach_property_editor(editor.clone(), window, cx)
+        });
         let subscriptions = vec![
             // The filter is applied as the pane is drawn; a keystroke only
             // has to ask for a draw.
@@ -7845,8 +7862,7 @@ impl Workspace {
             // it is named, which is what `add_property_row` does.
             "markdown:add-metadata-property" => {
                 if self.note_has_keys(window, cx) {
-                    self.editor
-                        .update(cx, |e, cx| e.add_property_row(window, cx));
+                    self.add_metadata_property(window, cx);
                 }
             }
             "markdown:add-alias" => self.add_alias(window, cx),
@@ -13397,15 +13413,15 @@ impl Workspace {
             if !self.reading_holds_note(cx) {
                 return;
             }
-            let table =
-                self.editor.read(cx).properties_in_document() == PropertiesInDocument::Visible;
+            let table = reading_add_row_surface(self.editor.read(cx).properties_in_document())
+                == PropertySurface::Reading;
             let changed = if table {
                 let changed = self.editor.update(cx, |e, cx| {
                     e.add_alias_on(PropertySurface::Reading, window, cx)
                 });
                 let editor = self.editor.clone();
                 self.reading
-                    .update(cx, |r, cx| r.edit_alias_with(editor, window, cx));
+                    .update(cx, |r, cx| r.edit_properties_with(editor, window, cx));
                 changed
             } else {
                 self.open_file_properties(window, cx);
@@ -13435,6 +13451,45 @@ impl Workspace {
         // autosave's debounce.
         if changed {
             self.flush_save(cx);
+        }
+        cx.notify();
+    }
+
+    /// `markdown:add-metadata-property`: an unnamed row at the end of the
+    /// block, nothing written until it is named. In reading view the row
+    /// opens where Add alias's field does ([`Self::add_alias`]): in the
+    /// reading view's own block when it draws the table, else in the File
+    /// properties pane. That routing is Add alias's, observed; for this
+    /// command it is inferred, not probed.
+    fn add_metadata_property(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.mode != ViewMode::Reading {
+            self.editor
+                .update(cx, |e, cx| e.add_property_row(window, cx));
+            return;
+        }
+        if !self.reading_holds_note(cx) {
+            return;
+        }
+        match reading_add_row_surface(self.editor.read(cx).properties_in_document()) {
+            PropertySurface::Reading => {
+                self.editor.update(cx, |e, cx| {
+                    e.surface_property_action(
+                        PropertySurface::Reading,
+                        PropertyAction::AddRow,
+                        window,
+                        cx,
+                    )
+                });
+                let editor = self.editor.clone();
+                self.reading
+                    .update(cx, |r, cx| r.edit_properties_with(editor, window, cx));
+            }
+            _ => {
+                self.open_file_properties(window, cx);
+                self.editor.update(cx, |e, cx| {
+                    e.pane_property_action(PropertyAction::AddRow, window, cx)
+                });
+            }
         }
         cx.notify();
     }
@@ -14993,6 +15048,10 @@ impl Workspace {
         reading.update(cx, |r, _| r.set_embed_views(self.embed_views.clone()));
         editor.update(cx, |e, _| e.set_embed_views(self.embed_views.clone()));
         doc_backlinks::give_views_the_block(cx.weak_entity(), &editor, &reading, cx);
+        // The reading view's properties block is edited through this editor.
+        reading.update(cx, |r, cx| {
+            r.attach_property_editor(editor.clone(), window, cx)
+        });
         self._subscriptions.extend(view_subscriptions(
             &editor, &reading, &canvas, &bases, &pdf, cx,
         ));
@@ -18936,8 +18995,8 @@ impl Workspace {
             };
         }
         if self.reading.focus_handle(cx).is_focused(window) {
-            // Add alias's field in the block, which takes typed text into
-            // the editor that holds the note.
+            // A field in the block (a click, Add alias, Add property),
+            // which takes typed text into the editor that holds the note.
             return if self.reading.read(cx).property_field(cx).is_some() {
                 "reading-field"
             } else {
@@ -27566,6 +27625,33 @@ mod tests {
             Workspace::typed_text_target("reading", MainView::Reading),
             "none"
         );
+    }
+
+    /// A row or field a command opens in reading view goes in the reading
+    /// view's own block only when it draws the table by default; "hidden"
+    /// and "source" send it to the File properties pane, as Add alias was
+    /// observed doing.
+    #[test]
+    fn a_reading_view_command_field_goes_where_add_alias_goes() {
+        assert_eq!(
+            reading_add_row_surface(PropertiesInDocument::Visible),
+            PropertySurface::Reading
+        );
+        for mode in [PropertiesInDocument::Hidden, PropertiesInDocument::Source] {
+            assert_eq!(reading_add_row_surface(mode), PropertySurface::Pane);
+        }
+    }
+
+    /// The reading view's block edits only through the editor holding the
+    /// note it shows: a view built for another note, or for none, is drawn
+    /// read-only.
+    #[test]
+    fn the_reading_block_edits_only_the_note_its_editor_holds() {
+        use crate::editor::reading_edits_note;
+        assert!(reading_edits_note(Some("Notes/A.md"), "Notes/A.md"));
+        assert!(!reading_edits_note(Some("Notes/A.md"), "Notes/B.md"));
+        assert!(!reading_edits_note(None, "Notes/A.md"));
+        assert!(!reading_edits_note(Some(""), ""));
     }
 
     /// The File properties leaf's state is only the file it shows: the

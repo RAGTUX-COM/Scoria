@@ -479,6 +479,7 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | The local graph pane | done 2026-11-22: `graph:open-local` splits the main area with a `localgraph` tab linked to the note's tab (the leaves' `group`), as Obsidian 1.15.1 does, following that tab's file; a right-dock `localgraph` leaf from `workspace.json` follows the active file; both keep their Depth, direction toggles and every other setting in the leaf in Obsidian's bytes, see [[#Local graph pane, 2026-11-22]] and [[Specification#Observed local graph pane, Obsidian 1.15.1]] |
 | A full path in the template pickers | done 2026-11-22: a query is fuzzy-matched against the whole path, `.md` included and case ignored, and only the shown part is highlighted, as Obsidian 1.15.0's template pickers do; Merge file and the quick switcher keep their own matchers, see [[#A full path in the template file pickers, 2026-11-22]] and [[Specification#Observed a full path typed into the file pickers, Obsidian 1.15.0]] |
 | Add alias in reading view | done 2026-11-22: `markdown:add-alias` runs in reading view, typing into the reading view's own properties block when properties are visible and into the File properties pane otherwise, written on Enter or blur, see [[#Add alias in reading view, 2026-11-22]] and [[Specification#Observed Add alias in reading view, Obsidian 1.15.0 (installer build 1.13.7)]] |
+| Properties in reading view | done 2026-12-24: the reading view's block is Live Preview's widget, keys, values, the type menu, pills, checkboxes and Add property edited through the editor holding the note in Live Preview's bytes, see [[#Properties edited in reading view, 2026-12-24]] and [[Specification#Observed properties-in-reading-view behavior, Obsidian 1.14.4]] |
 | Copy path's submenu | done 2026-11-22: as Obsidian URL, from vault folder and from system root, with their notices, on Search results, the Files view (two rows on a folder), the tab and view headers, a wikilink's editor menu, Backlinks rows and reading-view links; a Bases row keeps the flat row, see [[#Copy path's submenu on every file menu, 2026-11-22]] |
 | Link with tab | done 2026-11-22: **Link with tab...** and **Unlink tab** after Pin on every tab menu, the pick of the tab to link with (the target group washed in the accent, a press of any button links, the source or outside ends it), the link icon in the tab header, and linked tabs following each other's files both ways on the leaves' `group`, as Obsidian 1.15.1 does; Pin pins the whole link and a restored link settles on its last tab, see [[#Link with tab, 2026-11-22]] and [[Specification#Observed Link with tab, Obsidian 1.15.1]] |
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
@@ -987,6 +988,61 @@ whatever the keyboard does.
   from `dbus-run-session`. The desktop's `IsEnabled` read `false` before and after.
 - **A `run-block.sh` run under `NIXOS_OZONE_WL=1` leaves its Obsidian running**, and a fresh
   data directory updates itself; both are in `tools/obsidian-probe/README.md`'s traps.
+
+### Properties edited in reading view, 2026-12-24
+
+The reading view's properties block was read-only but for a pill's × and Add alias's field.
+Obsidian's is the same live widget as Live Preview's
+([[Specification#Observed properties-in-reading-view behavior, Obsidian 1.14.4]]): key inputs,
+value fields, the type icon's menu and "Add property". Now Scoria's is too, with no second
+implementation:
+
+- **One widget, one write.** `Editor::reading_properties_host` builds the reading view's
+  `PropertiesHost` the way `pane_properties_host` builds the File properties pane's, every click
+  going to `Editor::surface_property_action` (the pane's handler, generalised over
+  `PropertySurface`) with `PropertySurface::Reading`, and from there to the editor's own
+  `property_action`. The bytes come from `properties::buffer_edits`, now the one function every
+  surface ends in (`scoria_formats::properties::plan`, or a new block over a note with none).
+- **Pairing.** The workspace hands each group's reading view its editor as it makes the two
+  (`ReadingView::attach_property_editor`), so the field, its keys (`pane_field_keys`), typed text
+  and Escape already built for Add alias's field work for every field. The host is only built
+  while the editor holds the note the view shows (`reading_edits_note`); otherwise the block is
+  read-only, as before.
+- **Writing.** The editor's `Edited` already rebuilt the reading view from the buffer and saved
+  at once in reading view (`reading_follows_pane_edit`), so no new event was needed. A click on
+  an affordance takes the keyboard into the view and stops there, or the view's own press handler
+  took it for a click away and wrote the field just opened.
+- **Commands.** `markdown:add-metadata-property` in reading view opens its row in the block under
+  "visible" and in the File properties pane otherwise, where Add alias goes (inferred for this
+  command). `editor:toggle-fold-properties` already folded the reading view's own block; the fold
+  is handed across on a mode switch and kept per note in the fold store, as the spec has it.
+- **A CRLF bug in the shared path.** A property added to a CRLF note with no block made the block
+  with `\r\n` inside the `\n`-ended buffer, which the save wrote back as `\r\r\n`. Now `\n`.
+
+**Tests**: nine in `properties.rs` (`reading_*` and `a_new_block_takes_the_files_line_endings`)
+run a reading-view edit end to end through a `TextBuffer` -- the file loaded, rows built, a field
+typed and committed, `buffer_edits` applied, the file contents written -- over a block with a
+comment, keys out of order, double and single quotes, a checkbox and a block list, each with and
+without a BOM and in LF and CRLF: a value edit, a key rename in place, a retype to List, a
+checkbox, Add property (`demo:` then `demo: hello`, an unnamed row writing nothing), a pill, the
+menu's Remove and an untouched field each change exactly their own line. Two in `workspace.rs`
+pin the command's routing and the editor-holds-the-note gate.
+
+**Driven** in the debug build over the control socket in a private headless sway
+(`tools/atspi-probe/session.sh` with its own runtime directory) on a throwaway vault whose
+`Note A.md` had a BOM and CRLF endings, a comment, `link: "[[Note B]]"` and `quoted: 'single'`:
+a click past `alpha-note`, ` edited` typed (file unchanged), a click on the body (file
+`zebra: alpha-note edited`); the `count` key clicked, End, `9` and a click away (`count9: 3` in
+place); Add property, `demo`, Enter (`demo:` written, focus in the value), `hello` and a click
+away (`demo: hello`); the type glyph's menu and its submenu drawn, List picked (`Status:` and
+`  - draft`, `types.json` gaining `"Status": "multitext"`); a pill's × (`tags:` then `  - two`);
+`zzz` then Escape in a value (file unchanged, keyboard left in the view); the checkbox
+(`done: false`); `editor:toggle-fold-properties` folding the block; and
+`markdown:add-metadata-property`, `viacmd`, Enter, `x`, Tab (`viacmd: x`). Every read kept the
+BOM, every `\r\n`, the comment and both quoting styles.
+
+**Not done**: the × at the end of each row is Live Preview's, where Obsidian has Remove in the
+type menu only; the key-suggestion popup a new row opens in Obsidian is not built in either view.
 
 ### Editing a note in its canvas card, and Reload page, 2026-12-24
 

@@ -265,9 +265,16 @@ pub enum PropertySurface {
     Note,
     /// The File properties pane.
     Pane,
-    /// The reading view's properties block, which only
-    /// `markdown:add-alias` opens a field in.
+    /// The reading view's properties block.
     Reading,
+}
+
+/// Whether the reading view showing `shown` may edit its properties block
+/// through the editor holding `held`: only when the two are one note, so a
+/// view built before the editor moved on (or a view with no note) is drawn
+/// read-only rather than written through another note's buffer.
+pub(crate) fn reading_edits_note(shown: Option<&str>, held: &str) -> bool {
+    shown.is_some_and(|path| !path.is_empty() && path == held)
 }
 
 /// Hands the keys of the File properties pane, or of the reading view's
@@ -5413,24 +5420,18 @@ impl Editor {
         window: Option<&mut Window>,
         cx: &mut Context<Self>,
     ) {
-        let Some(block) = self.properties() else {
-            // No block yet: a new property creates one above the body.
-            if let Some(props::Change::Set { key, value }) = changes.first() {
-                let nl = if self.buf.crlf() { "\r\n" } else { "\n" };
-                let text = props::new_block(key, value, nl);
-                // The buffer holds no BOM (it travels in `self.buf.bom()` and is
-                // put back on save), so the block goes at offset zero.
-                self.edit(0..0, &text, EditKind::Other, window, cx);
+        let had_block = self.properties().is_some();
+        let Some(ranges) = properties::buffer_edits(self.buf.text(), changes) else {
+            return;
+        };
+        if !had_block {
+            // No block yet: a new property creates one above the body, at
+            // offset zero, since the BOM travels outside the buffer.
+            if let Some((range, text)) = ranges.into_iter().next() {
+                self.edit(range, &text, EditKind::Other, window, cx);
             }
             return;
-        };
-        let Some(edits) = props::plan(self.buf.text(), &block, changes) else {
-            return;
-        };
-        let ranges: Vec<(Range<usize>, String)> = edits
-            .into_iter()
-            .map(|e| (e.start..e.end, e.text))
-            .collect();
+        }
         // Keep the cursor where it was, clamped: the block above it may have
         // grown or shrunk, and the caret lives in a field, not the document.
         let head = self.buf.head.min(self.buf.len());
@@ -5515,17 +5516,29 @@ impl Editor {
         }
     }
 
-    /// A click in the File properties pane: the same action Live Preview's
-    /// block raises, through the same handler, so the pane writes the same
-    /// bytes. A field or table cell open in the note is written first, as a
-    /// click elsewhere in the note would write it.
+    /// A click in the File properties pane.
     pub fn pane_property_action(
         &mut self,
         action: PropertyAction,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.property_surface != PropertySurface::Pane {
+        self.surface_property_action(PropertySurface::Pane, action, window, cx);
+    }
+
+    /// A click in the File properties pane or the reading view's block: the
+    /// same action Live Preview's block raises, through the same handler, so
+    /// every surface writes the same bytes. A field open on another surface,
+    /// or a table cell open in the note, is written first, as a click
+    /// elsewhere would write it.
+    pub fn surface_property_action(
+        &mut self,
+        surface: PropertySurface,
+        action: PropertyAction,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.property_surface != surface {
             self.commit_property_field(Some(window), cx);
             self.property_menu = None;
         }
@@ -5533,7 +5546,7 @@ impl Editor {
             self.commit_table_field(Some(window), cx, None);
         }
         self.title_edit = None;
-        self.property_surface = PropertySurface::Pane;
+        self.property_surface = surface;
         self.property_action(action, window, cx);
     }
 
@@ -5547,6 +5560,11 @@ impl Editor {
     /// Whether the pane has a field or a type menu open.
     pub fn pane_field_open(&self) -> bool {
         self.surface_field_open(PropertySurface::Pane)
+    }
+
+    /// Which surface the properties field and menu belong to.
+    pub fn property_surface(&self) -> PropertySurface {
+        self.property_surface
     }
 
     /// The field `surface` has open, for the state dump.
@@ -5645,33 +5663,49 @@ impl Editor {
 
     // ------------------------------------------- the reading view's block
 
-    /// The host the reading view draws its properties block with while
-    /// `markdown:add-alias` has a field open there: the field and the pill
-    /// a Backspace selected, nothing more. The rows stay read-only
-    /// (`edits_rows` off: no value opens, no type menu, no Add property),
-    /// as the reading view's block is everywhere else; a pill's remove
-    /// control keeps going through the reading view's own handler. `None`
-    /// when the reading view has no field, which is the block as it always
-    /// is.
+    /// The host the reading view draws its properties block with, which
+    /// makes the block the editable widget Obsidian's reading view has
+    /// ([[Specification#Observed properties-in-reading-view behavior, Obsidian 1.14.4]]):
+    /// a key or value opens a field, the type icon opens its menu, a pill
+    /// opens or drops its item, and "Add property" ends the block. The
+    /// field, the menu and the pill a Backspace selected are drawn here when
+    /// they are the reading view's, and every click goes to
+    /// [`Editor::surface_property_action`] with [`PropertySurface::Reading`],
+    /// so the reading view writes what Live Preview writes, through the
+    /// same planner.
+    ///
+    /// `None` -- the block drawn read-only -- unless this editor holds the
+    /// note the reading view shows (`shown`): an edit is only ever written
+    /// through the buffer of the note it was made on.
     pub(crate) fn reading_properties_host(
         editor: &Entity<Editor>,
+        shown: Option<&str>,
         cx: &App,
     ) -> Option<PropertiesHost> {
         let e = editor.read(cx);
-        if e.property_surface != PropertySurface::Reading {
+        if !reading_edits_note(shown, e.name.as_ref()) {
             return None;
         }
-        let field = e.property_field.clone()?;
+        let own = e.property_surface == PropertySurface::Reading;
         Some(PropertiesHost {
-            field: Some(field),
-            selected_pill: e.selected_pill,
+            field: e.property_field.clone().filter(|_| own),
+            selected_pill: e.selected_pill.filter(|_| own),
+            // The reading view draws the table under "source" too; under
+            // "hidden" its own setting draws nothing.
             mode: PropertiesInDocument::Visible,
-            menu: None,
-            menu_types: false,
-            menu_assigned: false,
+            menu: e.property_menu.clone().filter(|_| own),
+            menu_types: e.property_menu_types,
+            menu_assigned: e.property_menu_assigned(),
             heading: true,
-            edits_rows: false,
-            on_action: Rc::new(|_, _, _| {}),
+            edits_rows: true,
+            on_action: Rc::new({
+                let editor = editor.clone();
+                move |action, window, cx| {
+                    editor.update(cx, |e, cx| {
+                        e.surface_property_action(PropertySurface::Reading, action, window, cx)
+                    });
+                }
+            }),
         })
     }
 
@@ -5710,8 +5744,8 @@ impl Editor {
         window: Option<&mut Window>,
         cx: &mut Context<Self>,
     ) -> bool {
-        // A pill removed in reading view while Add alias has the block's
-        // field open: the click left the field, which writes what was
+        // A pill removed in reading view while the block has a field
+        // open: the click left the field, which writes what was
         // typed, as a click anywhere else does. The new item goes last, so
         // `index` still names the pill that was clicked.
         let mut window = window;

@@ -4460,6 +4460,34 @@ file indexed" fits but is unproven). `markdown:add-metadata-property` was not ru
 search box receives from a property row was not re-read (`["tags"]` from the
 plugin run stands).
 
+**What Scoria does** (2026-12-24). The reading view's block is Live Preview's
+widget, edited through the editor that holds the note
+(`Editor::reading_properties_host`): a click on a key or a value opens a field
+in place, the type glyph opens the type menu (Property type and its submenu,
+Cut, Copy, Paste, Remove), a pill opens its own item or drops it with its ×,
+a checkbox flips, and "Add property" ends the block. Every click goes to the
+editor's own property handler on the reading view's surface, so the bytes are
+Live Preview's: one planner (`properties::buffer_edits` over
+`scoria_formats::properties::plan`), one undo step, and the file's BOM, line
+endings, comments, key order and quoting kept outside the entry that changed.
+The keys in a field are the Live Preview field's (Enter, Tab, Backspace over
+pills); Escape abandons the field and keeps the keyboard in the view. A field
+is written when it commits -- Enter, Tab, a click elsewhere in the view, or
+the view losing the keyboard -- and the note is saved at once rather than on
+the editor's two-second debounce, as Obsidian's 400 ms read found it. A
+renamed key stays on its line, Add property writes a bare `demo:` then
+`demo: hello`, and an unnamed row left empty writes nothing, as above.
+`markdown:add-metadata-property` in reading view opens its row in the block
+under `"visible"` and in the File properties pane under `"hidden"` and
+`"source"`, which is where Add alias was observed to go; for this command
+the routing is inferred, not probed. `editor:toggle-fold-properties` folds
+the reading view's own block (as does the heading's chevron), the fold
+handed to the editor on a mode switch and kept per note in the fold store,
+as Obsidian keeps it per file across views and relaunches. Differences left: Scoria draws a × at the end of each row (Live
+Preview's), where Obsidian keeps Remove in the menu only; the key-suggestion
+popup is not shown on a new row; and Ctrl+Z from reading view undoes nothing,
+which matches the CDP run.
+
 ## Observed auto-pair behavior, Obsidian 1.14.4
 
 Observed on 2026-10-18 with a throwaway plugin in a scratch vault, against

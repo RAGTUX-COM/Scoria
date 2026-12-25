@@ -684,6 +684,36 @@ pub fn alias_field(rows: &[Row]) -> Option<Field> {
         .map(Row::append_field)
 }
 
+/// The buffer edits `changes` make to a note, which is the one write every
+/// properties surface ends in -- Live Preview's block, the File properties
+/// pane and the reading view's block all commit through the editor, and the
+/// editor applies these. Outside the bytes the planner rewrites nothing
+/// moves: comments, key order, quoting and indentation stay as they were.
+///
+/// `text` is an editor buffer's text, `\n`-ended and without the BOM (the
+/// buffer puts the file's own line endings and BOM back when it is saved),
+/// so a block made for a note with none is written with `\n` whatever the
+/// file uses. Writing the file's `\r\n` here would come back on save as
+/// `\r\r\n`.
+pub fn buffer_edits(text: &str, changes: &[Change]) -> Option<Vec<(Range<usize>, String)>> {
+    match scoria_cache::note_properties(text) {
+        // No block yet: a new property creates one above the body.
+        None => match changes.first() {
+            Some(Change::Set { key, value }) => Some(vec![(
+                0..0,
+                scoria_formats::properties::new_block(key, value, "\n"),
+            )]),
+            _ => None,
+        },
+        Some(block) => scoria_formats::properties::plan(text, &block, changes).map(|edits| {
+            edits
+                .into_iter()
+                .map(|e| (e.start..e.end, e.text))
+                .collect()
+        }),
+    }
+}
+
 /// Every property of the block removed, for `markdown:clear-metadata-properties`.
 /// [`plan`](scoria_formats::properties::plan) turns a full set of removals into
 /// one edit that takes the fences with it.
@@ -1849,5 +1879,211 @@ mod tests {
         assert_eq!(commit(&field, PropertyType::Aliases), None);
         let (run, enter) = add_alias("Body only.\n", "");
         assert_eq!(enter, run);
+    }
+
+    // ------------------------------------- editing in reading view
+    //
+    // The reading view's block commits through the editor holding the note,
+    // so a reading-view edit is: the file loaded into the editor's buffer
+    // (which takes the BOM and `\r\n` off), the rows built from that text,
+    // a field typed and committed, `buffer_edits` applied to the buffer,
+    // and the buffer's file contents written. These run exactly that and
+    // check that the frontmatter's other bytes do not move.
+
+    use scoria_text::{Cursors, EditKind, TextBuffer};
+
+    /// A block with a comment, keys out of order, three quoting styles, a
+    /// checkbox and a block list (`link` quoted, as the CDP run seeded it).
+    const SEED: &str = "---\n# kept comment\nzebra: alpha-note\nStatus: draft\nlink: \"[[Note B]]\"\nquoted: 'single'\ncount: 3\ndone: true\ntags:\n  - one\n  - two\n---\nBody.\n";
+
+    /// `lf` as a file: with or without a BOM, `\n` or `\r\n`.
+    fn as_file(lf: &str, bom: bool, crlf: bool) -> String {
+        let text = if crlf {
+            lf.replace('\n', "\r\n")
+        } else {
+            lf.to_string()
+        };
+        if bom {
+            format!("\u{feff}{text}")
+        } else {
+            text
+        }
+    }
+
+    /// The file after one reading-view edit, through the editor's buffer.
+    fn reading_edit(raw: &str, edit: impl Fn(&[Row]) -> Option<Change>) -> String {
+        let mut buf = TextBuffer::from_file(raw);
+        let Some(change) = edit(&note_rows(buf.text())) else {
+            return buf.file_contents();
+        };
+        let edits = buffer_edits(buf.text(), &[change]).expect("an edit");
+        buf.apply_edits(edits, Cursors::at(0), EditKind::Other);
+        buf.file_contents()
+    }
+
+    /// A field with the caret sent to the end, `typed` typed, and the field
+    /// committed, as a click away commits it.
+    fn type_into(mut field: Field, typed: &str, ty: PropertyType) -> Option<Change> {
+        field.end();
+        field.insert(typed);
+        commit(&field, ty)
+    }
+
+    /// The same edit over every encoding of the seed: the file must be the
+    /// seed with `from` replaced by `to`, in the seed's own BOM and line
+    /// endings, and nothing else.
+    fn check_every_encoding(from: &str, to: &str, edit: impl Fn(&[Row]) -> Option<Change>) {
+        assert!(SEED.contains(from), "{from:?} is in the seed");
+        let want = SEED.replacen(from, to, 1);
+        for bom in [false, true] {
+            for crlf in [false, true] {
+                let raw = as_file(SEED, bom, crlf);
+                assert_eq!(
+                    reading_edit(&raw, &edit),
+                    as_file(&want, bom, crlf),
+                    "bom {bom}, crlf {crlf}"
+                );
+            }
+        }
+    }
+
+    /// A value typed into and left (the CDP run: `zebra: alpha-note
+    /// edited`, one line changed, `link`'s double quotes kept).
+    #[test]
+    fn reading_value_edit_moves_no_other_byte() {
+        check_every_encoding(
+            "zebra: alpha-note\n",
+            "zebra: alpha-note edited\n",
+            |rows| {
+                type_into(
+                    value_field(row(rows, "zebra")),
+                    " edited",
+                    PropertyType::Text,
+                )
+            },
+        );
+    }
+
+    /// A key renamed in place, value and position kept (the CDP run:
+    /// `count: 3` to `count9: 3` on the same line).
+    #[test]
+    fn reading_key_rename_stays_in_place() {
+        check_every_encoding("count: 3\n", "count9: 3\n", |rows| {
+            let r = row(rows, "count");
+            type_into(
+                Field::new(Target::Existing(r.key.clone()), Part::Key, r.key.clone()),
+                "9",
+                r.ty,
+            )
+        });
+    }
+
+    /// The type icon's menu: a text value retyped as a list keeps its text
+    /// as the one item, and only its own entry becomes the list.
+    #[test]
+    fn reading_retype_rewrites_only_its_entry() {
+        check_every_encoding("Status: draft\n", "Status:\n  - draft\n", |rows| {
+            Some(retype(row(rows, "Status"), PropertyType::MultiText))
+        });
+    }
+
+    /// A checkbox flipped from the block.
+    #[test]
+    fn reading_checkbox_toggle_rewrites_only_its_value() {
+        check_every_encoding("done: true\n", "done: false\n", |_| {
+            Some(Change::Set {
+                key: "done".into(),
+                value: Value::Checkbox(false),
+            })
+        });
+    }
+
+    /// Add property: the row named `demo` is written as a bare `demo:` at
+    /// the end of the block, then its value `hello` on the same line (the
+    /// CDP run's bytes); an unnamed row left empty writes nothing.
+    #[test]
+    fn reading_add_property_writes_a_bare_key_then_its_value() {
+        let named = |_: &[Row]| {
+            type_into(
+                Field::new(Target::New, Part::Key, ""),
+                "demo",
+                PropertyType::Text,
+            )
+        };
+        check_every_encoding("  - two\n---\n", "  - two\ndemo:\n---\n", named);
+        for bom in [false, true] {
+            for crlf in [false, true] {
+                let raw = as_file(SEED, bom, crlf);
+                let added = reading_edit(&raw, named);
+                let valued = reading_edit(&added, |rows| {
+                    type_into(value_field(row(rows, "demo")), "hello", PropertyType::Text)
+                });
+                assert_eq!(
+                    valued,
+                    as_file(
+                        &SEED.replacen("  - two\n---\n", "  - two\ndemo: hello\n---\n", 1),
+                        bom,
+                        crlf
+                    ),
+                    "bom {bom}, crlf {crlf}"
+                );
+                let abandoned = reading_edit(&raw, |_| {
+                    commit(&Field::new(Target::New, Part::Key, ""), PropertyType::Text)
+                });
+                assert_eq!(abandoned, raw, "an unnamed row writes nothing");
+            }
+        }
+    }
+
+    /// A pill's remove control: the list stays in block form.
+    #[test]
+    fn reading_pill_removal_keeps_block_form() {
+        check_every_encoding("tags:\n  - one\n  - two\n", "tags:\n  - two\n", |rows| {
+            remove_item(row(rows, "tags"), 0)
+        });
+    }
+
+    /// The menu's Remove takes the entry's own line and nothing else.
+    #[test]
+    fn reading_remove_takes_only_its_line() {
+        check_every_encoding("quoted: 'single'\n", "", |_| {
+            Some(Change::Remove {
+                key: "quoted".into(),
+            })
+        });
+    }
+
+    /// A value opened and left untouched writes nothing at all.
+    #[test]
+    fn reading_untouched_field_writes_nothing() {
+        for bom in [false, true] {
+            for crlf in [false, true] {
+                let raw = as_file(SEED, bom, crlf);
+                let out = reading_edit(&raw, |rows| {
+                    commit(&value_field(row(rows, "link")), PropertyType::Text)
+                });
+                assert_eq!(out, raw);
+            }
+        }
+    }
+
+    /// A property added to a note with no block (Add alias from reading
+    /// view, or Add file property) makes one in the file's own line
+    /// endings: the buffer is `\n`-ended, so the block is written with `\n`
+    /// and the save turns each into `\r\n`. Written with `\r\n` it came back
+    /// as `\r\r\n`.
+    #[test]
+    fn a_new_block_takes_the_files_line_endings() {
+        for bom in [false, true] {
+            for crlf in [false, true] {
+                let raw = as_file("Body only.\n", bom, crlf);
+                let out = reading_edit(&raw, alias_key);
+                assert_eq!(
+                    out,
+                    as_file("---\naliases:\n---\nBody only.\n", bom, crlf),
+                    "bom {bom}, crlf {crlf}"
+                );
+            }
+        }
     }
 }

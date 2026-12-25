@@ -764,9 +764,10 @@ pub(crate) fn with_selection(
     out
 }
 
-/// Something the reader did to a property row. Live Preview turns each into
-/// a document edit; the reading view raises only [`PropertyAction::RemoveItem`],
-/// which the workspace turns into the same edit.
+/// Something the reader did to a property row. Every surface that draws the
+/// block -- Live Preview, the File properties pane, the reading view -- hands
+/// these to the editor holding the note, which turns each into the same
+/// document edit.
 #[derive(Debug, Clone, PartialEq)]
 pub enum PropertyAction {
     /// Start typing in a row's key or value.
@@ -820,12 +821,11 @@ pub enum PropertyAction {
     Paste,
 }
 
-/// Lets the properties block be edited. The reading view passes `None` and
-/// draws the rows read-only, but for the pills' remove control, which
-/// [`ReadingHost::on_remove_item`] takes; Live Preview passes the open field
-/// and a sink for what the reader does. While `markdown:add-alias` has a
-/// field open in the reading view's block, the reading view passes one with
-/// `edits_rows` off: the field is drawn and the rows stay read-only.
+/// Lets the properties block be edited: the open field and a sink for what
+/// the reader does. Live Preview, the File properties pane and the reading
+/// view each pass one the editor holding the note builds. `None` draws the
+/// rows read-only, but for the pills' remove control when
+/// [`ReadingHost::on_remove_item`] takes it.
 pub(crate) struct PropertiesHost {
     /// The field being typed into, when it belongs to this block.
     pub field: Option<Field>,
@@ -992,11 +992,12 @@ pub(crate) struct ReadingHost {
     pub copied: Option<usize>,
     pub on_copy: CopyHandler,
     pub on_task: TaskHandler,
-    /// The one property affordance the reading view has: a pill's remove
-    /// control, handed [`PropertyAction::RemoveItem`] and nothing else. The
-    /// rest of the block stays read-only, with no [`PropertiesHost`] to
-    /// open a field or a menu. `None` draws no control at all, for a host
-    /// with no way to write the note (a canvas card).
+    /// A pill's remove control where the block has no [`PropertiesHost`]
+    /// (the reading view before its editor holds the note it shows), handed
+    /// [`PropertyAction::RemoveItem`] and nothing else. With a host the
+    /// pill's control goes to the host like every other affordance. `None`
+    /// draws no control at all, for a host with no way to write the note
+    /// (a canvas card).
     pub on_remove_item: Option<PropertyHandler>,
     /// What a right click on a rendered link raises. The reading view
     /// passes the file menu; a host with no menu of its own passes `None`
@@ -1112,14 +1113,19 @@ pub struct ReadingView {
     /// The note the current `model` was built from, which is what a reload
     /// of the same note compares against to keep the reader's place.
     built_path: Option<String>,
-    /// The editor holding the note, once `markdown:add-alias` has put a
-    /// field in this view's properties block: the field, its keys and its
-    /// writer are that editor's ([`Editor::reading_properties_host`]), and
-    /// the block draws it while the editor says it is the reading view's.
+    /// The editor behind this view, which holds the note it shows: the
+    /// properties block is edited through it -- its field, keys, menu and
+    /// writer ([`Editor::reading_properties_host`]) -- and draws the field
+    /// while the editor says it is the reading view's. `None` (a view with
+    /// no editor, such as a stacked tab's) draws the block read-only.
     property_editor: Option<Entity<Editor>>,
     /// Redraws the view as the editor's field changes, and writes the field
     /// when the view loses the keyboard.
     property_subscriptions: Vec<Subscription>,
+    /// Whether the editor's field or menu was this view's at its last
+    /// change, so the view redraws when one leaves as well as when it
+    /// comes, and not on every keystroke typed in Live Preview.
+    property_shown: bool,
 }
 
 impl EventEmitter<ReadingEvent> for ReadingView {}
@@ -1213,37 +1219,56 @@ impl ReadingView {
             built_path: None,
             property_editor: None,
             property_subscriptions: Vec::new(),
+            property_shown: false,
         }
     }
 
-    /// `markdown:add-alias` in reading view with the properties table
-    /// shown: the field goes in this view's own block, as Obsidian 1.15.0
-    /// puts it there (`add-alias-reading.mjs`, `s01`). `editor` holds the
-    /// note and has already opened the field
-    /// ([`Editor::add_alias_on`] with [`PropertySurface::Reading`]); this
-    /// unfolds the block, as the command does a collapsed one (`s04`), and
-    /// takes the keyboard. The view follows the field from then on, and
-    /// writes it when it loses the keyboard, as a click away does (`s05`).
-    pub fn edit_alias_with(
+    /// Pairs the view with the editor behind it, through which its
+    /// properties block is edited. Called once, when the workspace makes
+    /// the two; a second call with the same editor does nothing.
+    pub fn attach_property_editor(
+        &mut self,
+        editor: Entity<Editor>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self
+            .property_editor
+            .as_ref()
+            .is_some_and(|e| e.entity_id() == editor.entity_id())
+        {
+            return;
+        }
+        self.property_subscriptions = vec![
+            cx.observe(&editor, |this, editor, cx| {
+                let shown = editor.read(cx).property_surface() == PropertySurface::Reading;
+                if shown || this.property_shown {
+                    cx.notify();
+                }
+                this.property_shown = shown;
+            }),
+            cx.on_focus_out(&self.focus_handle, window, |this, _, window, cx| {
+                this.leave_property_field(window, cx)
+            }),
+        ];
+        self.property_editor = Some(editor);
+    }
+
+    /// A field the editor has just opened in this view's block from a
+    /// command -- `markdown:add-alias` (Obsidian 1.15.0 puts it there,
+    /// `add-alias-reading.mjs`, `s01`) or `markdown:add-metadata-property`
+    /// -- with `editor` already holding it on [`PropertySurface::Reading`].
+    /// This unfolds the block, as the command does a collapsed one (`s04`),
+    /// and takes the keyboard. The view writes the field when it loses the
+    /// keyboard, as a click away does (`s05`).
+    pub fn edit_properties_with(
         &mut self,
         editor: Entity<Editor>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         self.toggled.remove(&PROPERTIES_FOLD_ID);
-        let same = self
-            .property_editor
-            .as_ref()
-            .is_some_and(|e| e.entity_id() == editor.entity_id());
-        if !same {
-            self.property_subscriptions = vec![
-                cx.observe(&editor, |_, _, cx| cx.notify()),
-                cx.on_focus_out(&self.focus_handle, window, |this, _, window, cx| {
-                    this.leave_property_field(window, cx)
-                }),
-            ];
-            self.property_editor = Some(editor);
-        }
+        self.attach_property_editor(editor, window, cx);
         window.focus(&self.focus_handle, cx);
         cx.notify();
     }
@@ -1921,9 +1946,9 @@ impl ReadingView {
         let on_remove_item: PropertyHandler = Rc::new({
             let view = view.clone();
             move |action, _window, cx| {
-                // The block is read-only but for this one gesture; a host
-                // that handed anything else over would be a bug, and it is
-                // ignored rather than written.
+                // Only the pill gesture, for a view whose editor does not
+                // hold its note; anything else handed over is ignored
+                // rather than written.
                 if let PropertyAction::RemoveItem { key, index } = action {
                     view.update(cx, |v, cx| {
                         if let Some(path) = v.path.clone() {
@@ -1982,13 +2007,24 @@ impl ReadingView {
                 }
             }),
         };
-        // Read-only: the reading view edits neither properties nor table
-        // cells, but for the field Add alias opens in the properties block.
+        // The properties block is the editor's widget, edited through the
+        // editor holding the note, as Obsidian's reading view edits it.
+        // A click on one of its affordances takes the keyboard into the
+        // view, whose keys then go to the field, and stops there: the
+        // view's own press handler would otherwise take it for a click
+        // away and write the field it has just opened.
         let properties_host = match block {
-            RBlock::Properties(_) => self
-                .property_editor
-                .as_ref()
-                .and_then(|e| Editor::reading_properties_host(e, cx)),
+            RBlock::Properties(_) => self.property_editor.as_ref().and_then(|e| {
+                let mut host = Editor::reading_properties_host(e, self.path.as_deref(), cx)?;
+                let inner = host.on_action.clone();
+                let focus = self.focus_handle.clone();
+                host.on_action = Rc::new(move |action, window, cx| {
+                    window.focus(&focus, cx);
+                    inner(action, window, cx);
+                    cx.stop_propagation();
+                });
+                Some(host)
+            }),
             _ => None,
         };
         let r = Renderer::new(
@@ -3888,11 +3924,12 @@ impl<'a> Renderer<'a> {
 
     /// The properties block: a foldable "Properties" heading and one row per
     /// property, each with its type glyph, its key and its value. Links and
-    /// tags inside a value are clickable. Without a [`PropertiesHost`] the
-    /// rows are not editable, bar a list pill's remove control, which the
-    /// reading view takes through [`ReadingHost::on_remove_item`]; the fields,
-    /// type menu and add-row control are the way the reading view still
-    /// differs from Obsidian's (it edits properties in reading view too).
+    /// tags inside a value are clickable. With a [`PropertiesHost`] whose
+    /// rows edit (Live Preview, the File properties pane, the reading view)
+    /// a key or value opens a field, the type icon its menu, and "Add
+    /// property" ends the block. Without one the rows are not editable, bar
+    /// a list pill's remove control when [`ReadingHost::on_remove_item`]
+    /// takes it.
     pub(crate) fn properties(&self, entries: &[Property]) -> AnyElement {
         let t = self.theme;
         let base = t.base_font_size;
@@ -4493,16 +4530,14 @@ impl<'a> Renderer<'a> {
     /// field past the last item draws last, as the empty input Obsidian
     /// keeps after the pills.
     ///
-    /// In Live Preview each pill is its own affordance — clicking it opens
-    /// that item alone, and its remove button drops that item — which is
-    /// the markup a real Obsidian was observed to draw
+    /// With an editing host each pill is its own affordance — clicking it
+    /// opens that item alone, and its remove button drops that item — which
+    /// is the markup a real Obsidian was observed to draw in both views
     /// (`div.multi-select-pill` with its own
-    /// `div.multi-select-pill-remove-button` holding a `lucide-x`). The
-    /// reading view passes no properties host, so a click on the pill
-    /// itself opens nothing there, but it draws the same remove button —
-    /// Obsidian draws one in its reading view too — and routes it through
-    /// [`ReadingHost::on_remove_item`] to the workspace, which writes the
-    /// note.
+    /// `div.multi-select-pill-remove-button` holding a `lucide-x`). With no
+    /// host a click on the pill opens nothing, but the remove button is
+    /// still drawn when [`ReadingHost::on_remove_item`] can take it to the
+    /// workspace, which writes the note.
     fn property_pills(
         &self,
         row: &crate::properties::Row,

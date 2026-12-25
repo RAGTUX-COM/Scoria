@@ -755,6 +755,20 @@ store it outside the vault, the way Obsidian does.
 properties block from a preview leaf. The `PropertiesHost` half (editing properties from reading
 view) is still open.
 
+**Landed 2026-12-24**: the `PropertiesHost` half. The reading view is paired with the editor
+behind it when the workspace makes the two, and draws its block with
+`Editor::reading_properties_host`, whose every click goes to the editor's own property handler on
+`PropertySurface::Reading` -- the handler, field, keys and planner Live Preview and the File
+properties pane use -- so a key, a value, the type menu, a checkbox and Add property write Live
+Preview's bytes, one undo step each, and the note is saved at once. No `ReadingEvent` was needed:
+the editor's own `Edited` already rebuilt the reading view and saved
+(`reading_follows_pane_edit`). `markdown:add-metadata-property` in reading view now opens its row
+in the block (under "visible"; in the File properties pane otherwise, where Add alias goes). The
+fold is settled as the spec has it: the command and the chevron fold the reading view's own block,
+the fold is handed across on a mode switch and kept per note in the fold store. Nothing of this
+entry is open; what is left of the block is listed under
+[[#The reading view's property pills have no remove control, and the block is read-only]].
+
 **Scoria.** Two thirds of this is now fixed: the gate moved from `mode.is_editing()` to
 `note_has_keys()`, and `markdown:clear-metadata-properties` really does edit and autosave from
 reading view. What is left is the fold: the command flips the hidden editor's `properties_folded`
@@ -973,6 +987,22 @@ buffer and `Editor::remove_property_item`, so a pill removed in either view writ
 one undo step and the file's BOM and line endings come through untouched. A canvas card passes no
 sink and draws no control, having no note to write. Still read-only in reading view, and still the
 gap with Obsidian: the key and value fields, the type menu and the "Add property" row.
+
+**Landed 2026-12-24**: the block is editable. The reading view draws it with a `PropertiesHost`
+the editor holding the note builds (`Editor::reading_properties_host`), the one Add alias's field
+(2026-11-22) already rode on, now with its rows live: a key or value opens a field in place, the
+type glyph opens the type menu (Property type, Cut, Copy, Paste, Remove), a pill opens its item,
+a checkbox flips, and "Add property" ends the block. Each click goes to
+`Editor::surface_property_action` with `PropertySurface::Reading`, the pane's path generalised, so
+every surface ends in one write, `properties::buffer_edits` over `scoria_formats::properties::plan`.
+A pill's × now goes the same way; `ReadingHost::on_remove_item` stays only for a reading view
+whose editor does not hold the note it shows (drawn otherwise read-only). Fixed on the way: a
+property added to a CRLF note with no block wrote `\r\r\n` endings (the block was made with the
+file's `\r\n` inside the `\n`-ended buffer). Round-trip tests in `properties.rs` (`reading_*`, over
+a comment, quoting, key order, a BOM and CRLF). **Still open**: the × at each row's end is Live
+Preview's, where Obsidian keeps Remove in the type menu only; the key-suggestion popup a new row
+opens in Obsidian is not built (in either view); and where `markdown:add-metadata-property` opens
+its row in reading view is inferred from Add alias, not probed.
 
 **Obsidian.** Obsidian edits properties in reading view as well as in Live Preview, and the reading
 view's own DOM carries the control: a tag pill is `div.multi-select-pill[tabindex=0]` holding

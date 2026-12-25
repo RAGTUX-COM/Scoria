@@ -963,7 +963,8 @@ shapes, selected what Obsidian selects and left the note unchanged on disk.
 **Still open.** *Open link in default browser*, *Copy URL* and *Create this file*, which the same
 menus hold in Obsidian, are not drawn. Link suggestions still do not open in a cell. Clicking into the
 ragged 300-row table scrolled to its end: the re-pad reveals the caret's line, which is folded
-into the table. Leaving a cell that was typed in reveals the same line. Both did so before.
+into the table. Leaving a cell that was typed in reveals the same line. Both did so before, and are
+fixed in [[#The view under a table cell, and composing in a field, 2026-12-24]].
 
 ### Dashes and callout icons in Export to PDF, 2026-12-24
 
@@ -1939,6 +1940,77 @@ thirteen blocks and checks that each block's source is still the sample's. The p
 covers the two new grammars. Five unit tests cover the hook. Disabling the hook fails three of
 them plus the Prism and Obsidian corpora (javascript, js, jsx); running it after JSX's walk
 fails `jsx.templates` in both corpora and one unit test.
+
+### The view under a table cell, and composing in a field, 2026-12-24
+
+Two faults in the editor, both there in 0.8.2.
+
+**The view jumped to the end of a tall table.** A table's source lines are folded into its first
+one, which has the whole table's height; the others have none. `reveal_cursor` added those heights
+up to the caret's line, so for a caret in any cell it came to the table's foot, and when that was
+under the view it scrolled there. Opening a cell of a ragged table asked for a reveal (its re-pad
+went through `after_edit`), and so did leaving a cell that had been typed in, a drop of a dragged
+row and the "+" bars. Now:
+
+- The table's grid reports its rows' boxes as it is laid out (`TableHost::rows`), the editor keeps
+  them by the table's first line (`table_rows`), and `reveal_cursor` takes the caret's row from
+  them (`table_row_at`). `least_reveal` moves the view only for a row that is not fully on screen;
+  one taller than the view counts as on screen while any of it shows.
+- A click asks for no reveal of its own. Closing a cell asks for none either: the key that closed
+  it reveals the caret it moves. Where a click does write something first (a property field, a cell
+  in a callout), the reveal waits for the frame, when the caret is in the clicked cell.
+- With the row known, a key that opens a cell now follows it off the screen, and so does typing in
+  a cell the view was scrolled away from. Before, neither did.
+
+**Composed text went to the document.** The editor's input handler gave a commit to the open field
+but everything else to the buffer: `replace_and_mark_text_in_range`, `marked_text_range`,
+`selected_text_range`, `text_for_range`, `bounds_for_range` and `unmark_text` knew of no field, the
+inline title included, whose `marked` nothing in the editor set. So a composition in a property's
+value wrote its preedit into the frontmatter at the document's caret, the commit went to the field,
+and the preedit stayed behind: typing `漢字` over `kan` left `kantitle: old` in the note. In the File
+properties pane and the reading view the same happened, and with only a type menu open there even
+plain typing reached the note, since that handler is registered for the menu too.
+
+The title's half (`inline_field`) now works on a trait, `Composing`, that `Editing` and
+`properties::Field` implement, and the editor's handler asks `Editor::composing` for the open field
+before it looks at the buffer. `Field` gained its `marked` range, dropped by any other edit or caret
+move, and a `CaretBox` its clones share, which the caret element fills as it is laid out: that is
+where the candidate window goes, on every surface. With no field open and another surface's menu
+holding the keyboard, the handler answers nothing. The reading view's own title already used
+`inline_field` in full.
+
+**Driven** in debug builds from before and after, each in a private headless sway. A ragged table of
+300 rows, over the control socket (scroll in pixels into the table):
+
+| | Before | After |
+| --- | --- | --- |
+| click a cell at the top of the note | 9052 | 0 |
+| scrolled to 2884, click a cell | 9052 | 2884 |
+| type there, click another cell | 9052 | 2884 |
+| type, scroll on to 4884, click a cell | under the table | 4884 |
+| click the text above, a cell typed in | 9052 | 0 |
+| at 5448, drag a row two down | 9153 | 5448 |
+
+Then 40 times Arrow Down and 60 times Arrow Up in the cells, typing after scrolling 2000 px away,
+Enter on the last row, undo and Ctrl+Home, each with the caret's row on screen.
+
+The input method was a real one as far as the app can tell: a small client of sway's
+`input-method-v2` that set a preedit `ni`, then `に𝒳`, cancelled it, and committed `漢字` over `kan`,
+and then `wtype` for a dead acute and `e`. In a table cell, a property's value and key, a list's
+trailing input, the inline title, the pane's value and the reading view's value and title, the text
+landed in the field alone and the note held exactly what the field committed; before, all but the
+reading view's title wrote into the note. One Ctrl+Z took a cell's whole composition. The rectangle
+sent to the compositor (`set_cursor_rectangle`) was in the field. It follows the caret a step late,
+as in the document: gpui asks before the frame that draws the new text.
+
+**Unit tests.** `inline_field` runs a composition through the title and each kind of property field:
+UTF-16 ranges after multi-byte text, a commit with text on both sides, the three ways a platform
+cancels, a selection replaced, a key ending a composition; `editor` has a cell's composition against
+the note's bytes and its undo, and the row geometry of a 300-row table.
+
+**Not checked.** A real input method (fcitx, ibus), X11, macOS and Windows; a popout; a composition
+in a callout's table. The property fields still have no selection, and no composition is underlined
+anywhere.
 
 ### The index's locks, 2026-12-24
 

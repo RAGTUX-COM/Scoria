@@ -23,7 +23,7 @@
 
 use crate::fold::{self, Foldable};
 use crate::gutter;
-use crate::inline_field;
+use crate::inline_field::{self, Composing};
 use crate::math::SpaceWidths;
 use crate::preview::{self, DisplayLine, Piece};
 use crate::properties::{self, Field, Part, PillStep, Target};
@@ -1019,6 +1019,11 @@ pub struct Editor {
     /// Height of each widget as last painted, by first line; an unpainted
     /// one is taken as one row per source line.
     widget_heights: HashMap<usize, Pixels>,
+    /// Where each row of a table was last laid out, by the table's first
+    /// line: its top under the table's own and its height, the header
+    /// first. The caret of a table's cell is on one of them, not on a line
+    /// of its own.
+    table_rows: HashMap<usize, Vec<(Pixels, Pixels)>>,
     /// The pictures Live Preview draws inside lines of text, by the source
     /// of the span naming each, from the same parse (`line_pictures`).
     pictures: Arc<HashMap<String, Embed>>,
@@ -1263,6 +1268,7 @@ impl Editor {
             widgets: Arc::new(Vec::new()),
             flairs: Arc::new(Vec::new()),
             widget_heights: HashMap::new(),
+            table_rows: HashMap::new(),
             pictures: Arc::new(HashMap::new()),
             remote_sizes: RefCell::new(HashMap::new()),
             remote_wanted: RefCell::new(Vec::new()),
@@ -1381,6 +1387,7 @@ impl Editor {
         self.highlights = Arc::new(vec![Vec::new()]);
         self.code_runs = Arc::new(vec![Vec::new()]);
         self.widget_heights.clear();
+        self.table_rows.clear();
         self.sync_embed_views(cx);
         self.scroll_line = 0;
         self.scroll_px = px(0.);
@@ -1748,10 +1755,14 @@ impl Editor {
                 .map(inline_field::Editing::caret_key),
             self.property_field
                 .as_ref()
-                .map(|f| (f.cursor, f.text.len())),
-            self.table_field
-                .as_ref()
-                .map(|c| (c.field.cursor, c.field.text.len())),
+                .map(|f| (f.cursor, f.text.as_str(), f.marked.clone())),
+            self.table_field.as_ref().map(|c| {
+                (
+                    c.field.cursor,
+                    c.field.text.as_str(),
+                    c.field.marked.clone(),
+                )
+            }),
         ))
     }
 
@@ -2204,7 +2215,7 @@ impl Editor {
         else {
             return;
         };
-        self.table_action(TableAction::Edit { span, cell: None }, window, cx);
+        self.table_action(TableAction::Edit { span, cell: None }, cx);
     }
 
     /// One step of the self-driving stress run: types, breaks lines, pages
@@ -3190,53 +3201,81 @@ impl Editor {
             return;
         }
         let c = self.buf.cursor_at(self.buf.head);
-        let Some(shaped) = self.shape(window, c.line) else {
-            self.pending_reveal = true;
-            return;
+        // The line the cursor's row is in, the row's top in that line's
+        // scroll space, and its height. A table's lines are folded into its
+        // first one, so a cursor in a cell is on the row drawn there; the
+        // height of the lines above it in the source says nothing.
+        let in_table = self.table_row_at(c.line);
+        let (at, row_px, rh) = if let Some((first, top, height)) = in_table {
+            (first, self.row_top(first, top), height)
+        } else {
+            let Some(shaped) = self.shape(window, c.line) else {
+                self.pending_reveal = true;
+                return;
+            };
+            let (row, _) = shaped.row_and_x(c.col);
+            let rh = shaped.row_height;
+            // Line 0's first row brings the header above it into view too,
+            // so the document start shows the inline title.
+            let row_px = if c.line == 0 && row == 0 {
+                px(0.)
+            } else {
+                self.row_top(c.line, rh * row as f32)
+            };
+            (c.line, row_px, rh)
         };
         // From here the view follows the cursor again.
         self.scrolled_away = false;
         self.entered_above = None;
-        let (row, _) = shaped.row_and_x(c.col);
-        let rh = shaped.row_height;
-        // The row's top in its line's scroll space; line 0's first row
-        // brings the header above it into view too, so the document start
-        // shows the inline title.
-        let row_px = self.row_top(c.line, rh * row as f32);
-        let row_px = if c.line == 0 && row == 0 {
-            px(0.)
-        } else {
-            row_px
-        };
         let center = std::mem::take(&mut self.pending_center);
         if center {
-            self.scroll_row_to(c.line, row_px, (h - rh) / 2., window);
+            self.scroll_row_to(at, row_px, ((h - rh) / 2.).max(px(0.)), window);
             return;
         }
-        if c.line < self.scroll_line || (c.line == self.scroll_line && row_px < self.scroll_px) {
-            self.scroll_line = c.line;
-            self.scroll_px = row_px;
-            return;
-        }
-        // Walk down from the anchor; stop once past the viewport.
-        let mut y = -self.scroll_px;
-        let mut line = self.scroll_line;
-        let mut cursor_y = None;
-        while line <= c.line && y <= h {
-            if line == c.line {
-                cursor_y = Some(y + row_px);
-                break;
+        // Where the row is now: above the view, on the walk down from the
+        // anchor, or under the view, which ends the walk.
+        let top = if at < self.scroll_line {
+            -rh
+        } else {
+            let mut y = -self.scroll_px;
+            let mut line = self.scroll_line;
+            while line < at && y <= h {
+                y += self.height_of(window, line);
+                line += 1;
             }
-            y += self.height_of(window, line);
-            line += 1;
-        }
-        if let Some(cy) = cursor_y {
-            if cy + rh <= h {
+            if line == at {
+                y + row_px
+            } else {
+                h
+            }
+        };
+        if let Some(need) = least_reveal(top, rh, h) {
+            if in_table.is_some() && c.line == 0 && need == px(0.) {
+                // A table that starts the note brings the inline title into
+                // view with its header row, as a line of text does.
+                self.scroll_row_to(0, px(0.), need, window);
                 return;
             }
+            self.scroll_row_to(at, row_px, need, window);
         }
-        // Put the cursor's row at the bottom of the view.
-        self.scroll_row_to(c.line, row_px, h - rh, window);
+    }
+
+    /// The table row a cursor on `line` is drawn in, when `line` is folded
+    /// into a table: the table's first line, and the row's top and height
+    /// under the table's own top. A table nothing has laid out yet is taken
+    /// at `own_height_of`'s word, a row to a source line.
+    fn table_row_at(&self, line: usize) -> Option<(usize, Pixels, Pixels)> {
+        let (lines, widget) = self.folded_widget(line)?;
+        if !matches!(widget.block, RBlock::Table { html: None, .. }) {
+            return None;
+        }
+        let rows = self.table_rows.get(&lines.start).map(Vec::as_slice);
+        let (top, height) = table_row_box(
+            rows.unwrap_or_default(),
+            line - lines.start,
+            self.layout.line_height,
+        );
+        Some((lines.start, top, height))
     }
 
     /// Scrolls so the row `row_px` into `line` sits `need` pixels under the
@@ -3462,6 +3501,9 @@ impl Editor {
                 let widgets = result.6;
                 editor
                     .widget_heights
+                    .retain(|first, _| widgets.iter().any(|(l, _)| l.start == *first));
+                editor
+                    .table_rows
                     .retain(|first, _| widgets.iter().any(|(l, _)| l.start == *first));
                 // Widgets change the heights above the cursor: keep it on screen.
                 let same_widgets = editor.widgets.len() == widgets.len()
@@ -4170,6 +4212,7 @@ impl Editor {
         let end = to(&TextBuffer::from_file(&cell.field.text), at);
         cell.field.text.replace_range(at.min(end)..at.max(end), "");
         cell.field.cursor = at.min(end);
+        cell.field.marked = None;
         self.sync_table_field(cx);
         true
     }
@@ -4275,7 +4318,7 @@ impl Editor {
         if self.table_field.is_some() {
             let place = self.open_cell_place();
             if !self.step_table_cell(0, 1, window, cx) {
-                self.append_table_row(place, false, window, cx);
+                self.append_table_row(place, false, cx);
             }
             return;
         }
@@ -4310,7 +4353,7 @@ impl Editor {
         if self.table_field.is_some() {
             let place = self.open_cell_place();
             if !self.step_table_cell(1, 0, window, cx) {
-                self.append_table_row(place, true, window, cx);
+                self.append_table_row(place, true, cx);
             }
             return;
         }
@@ -6144,6 +6187,39 @@ impl Editor {
         }
     }
 
+    /// The open field as the input method sees it, in the order the keys
+    /// find one; `None` when what is typed goes to the document.
+    fn composing(&self) -> Option<&dyn Composing> {
+        if let Some(edit) = self.title_edit.as_ref() {
+            return Some(edit);
+        }
+        if let Some(field) = self.property_field.as_ref() {
+            return Some(field);
+        }
+        Some(&self.table_field.as_ref()?.field)
+    }
+
+    /// [`Editor::composing`] to write to, which drops a selected pill as
+    /// any typing does.
+    fn composing_mut(&mut self) -> Option<&mut dyn Composing> {
+        self.selected_pill = None;
+        if let Some(edit) = self.title_edit.as_mut() {
+            return Some(edit);
+        }
+        if let Some(field) = self.property_field.as_mut() {
+            return Some(field);
+        }
+        Some(&mut self.table_field.as_mut()?.field)
+    }
+
+    /// Whether text with no field open is the document's. The File
+    /// properties pane and the reading view register this editor's input
+    /// handler for their fields, and also with only a type menu open: the
+    /// document then has no keyboard, and takes nothing.
+    fn document_takes_text(&self, window: &Window) -> bool {
+        self.property_surface == PropertySurface::Note || self.focus_handle.is_focused(window)
+    }
+
     /// Runs `f` on the open inline title and says whether there was one.
     /// Any edit drops the composition the input method was holding.
     fn title_apply(
@@ -6326,14 +6402,14 @@ impl Editor {
 
     /// A click on a table cell: commit whatever field was open, then take
     /// this cell's text into a new one.
-    fn table_action(&mut self, action: TableAction, window: &mut Window, cx: &mut Context<Self>) {
+    fn table_action(&mut self, action: TableAction, cx: &mut Context<Self>) {
         let (span, cell) = match action {
             TableAction::Edit { span, cell } => (span, cell),
             // A press on a handle selects its line. The open cell is written
             // first so the bytes the move works on are current.
             TableAction::Select { table, axis, index } => {
-                self.commit_property_field(Some(window), cx);
-                self.commit_table_field(Some(window), cx, None);
+                self.commit_property_field(None, cx);
+                self.commit_table_field(None, cx, None);
                 self.table_select = Some(TableSelect { table, axis, index });
                 self.table_drag = None;
                 cx.notify();
@@ -6359,13 +6435,15 @@ impl Editor {
                 return;
             }
             TableAction::Append { table, axis } => {
-                self.append_table_line(table, axis, window, cx);
+                self.append_table_line(table, axis, cx);
                 return;
             }
         };
         // A click on a cell ends a handle's selection.
         self.table_select = None;
-        self.commit_property_field(Some(window), cx);
+        // With no window any reveal waits for the frame, when the caret is
+        // in the clicked cell: the view stays where the pointer is.
+        self.commit_property_field(None, cx);
         // Another cell of the open cell's table is found by its row and
         // column: the last key can have moved every cell of it since the
         // widget was drawn.
@@ -6375,7 +6453,7 @@ impl Editor {
         // The click arrives in the coordinates the widget was built from,
         // which the commit may shift.
         let mut span = self
-            .commit_table_field(Some(window), cx, Some(span.clone()))
+            .commit_table_field(None, cx, Some(span.clone()))
             .unwrap_or(span);
         if let (Some(place), Some((_, row, col))) = (same, cell) {
             let now = table::table_at(self.buf.text(), place.header.start)
@@ -6395,10 +6473,9 @@ impl Editor {
         axis: TableAxis,
         from: usize,
         slot: usize,
-        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.commit_table_field(Some(window), cx, None);
+        self.commit_table_field(None, cx, None);
         let Some(at) = table::table_at(self.buf.text(), table) else {
             return;
         };
@@ -6407,13 +6484,9 @@ impl Editor {
             return;
         };
         let start = at.span.start;
-        self.edit(
-            at.span.clone(),
-            &edit.text,
-            EditKind::Other,
-            Some(window),
-            cx,
-        );
+        // Revealed in the next frame, once the cell below is open: the edit
+        // leaves the caret at the table's end.
+        self.edit(at.span.clone(), &edit.text, EditKind::Other, None, cx);
         let dest = table::move_destination(from, slot);
         self.table_select = Some(TableSelect {
             table,
@@ -6434,15 +6507,9 @@ impl Editor {
     /// — the new row's first cell, or the new column's header cell, where
     /// Obsidian 1.15.0 puts the cursor (probe of 2026-11-08). The bar is not
     /// a handle, so a line a handle had selected is let go.
-    fn append_table_line(
-        &mut self,
-        table: usize,
-        axis: TableAxis,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.commit_property_field(Some(window), cx);
-        self.commit_table_field(Some(window), cx, None);
+    fn append_table_line(&mut self, table: usize, axis: TableAxis, cx: &mut Context<Self>) {
+        self.commit_property_field(None, cx);
+        self.commit_table_field(None, cx, None);
         self.table_select = None;
         self.table_drag = None;
         let Some(at) = table::table_at(self.buf.text(), table) else {
@@ -6455,13 +6522,9 @@ impl Editor {
             return;
         };
         let start = at.span.start;
-        self.edit(
-            at.span.clone(),
-            &edit.text,
-            EditKind::Other,
-            Some(window),
-            cx,
-        );
+        // Revealed in the next frame, once the cell below is open: the edit
+        // leaves the caret at the table's end.
+        self.edit(at.span.clone(), &edit.text, EditKind::Other, None, cx);
         if let Some(after) = table::table_at(self.buf.text(), start + edit.cursor) {
             let (row, col) = if columns {
                 (0, after.table.columns().saturating_sub(1))
@@ -6487,7 +6550,9 @@ impl Editor {
         let mut typed = None;
         if let Some((cell, ragged)) = TypedCell::open(&mut self.buf, span.start) {
             if ragged {
-                self.after_edit(None, cx);
+                // Nothing is revealed: a clicked cell stays under the
+                // pointer, and a key that opens one reveals it itself.
+                self.table_rewritten(cx);
             }
             typed = Some(cell);
         }
@@ -6504,6 +6569,7 @@ impl Editor {
         self.buf.collapse_cursors();
         self.buf.head = span.end;
         self.buf.anchor = span.end;
+        self.buf.marked = None;
         self.table_field = Some(CellEdit {
             span,
             field: Field::new(Target::New, Part::Value, was.clone()),
@@ -6534,19 +6600,28 @@ impl Editor {
         match typed.write(&mut self.buf, &field.text, field.cursor) {
             CellWrite::Caret => {}
             CellWrite::Table => {
-                // What `after_edit` does, but for revealing the caret: its
-                // line is folded into the table, whose height the view has
-                // no rows of.
-                self.request_parse(cx);
-                self.refresh_matches(cx);
-                self.close_suggest(cx);
-                cx.emit(EditorEvent::Edited);
+                self.table_rewritten(cx);
+                // Typing into a cell the view was scrolled away from.
+                if self.scrolled_away {
+                    self.pending_reveal = true;
+                }
             }
             CellWrite::Lost => {
                 self.table_field = None;
                 self.ensure_cell_at_caret(false, cx);
             }
         }
+    }
+
+    /// What [`Editor::after_edit`] does for the bytes of a table rewritten
+    /// under its widget, but for revealing the caret, which is the caller's
+    /// to ask for.
+    fn table_rewritten(&mut self, cx: &mut Context<Self>) {
+        self.request_parse(cx);
+        self.refresh_matches(cx);
+        self.close_suggest(cx);
+        cx.emit(EditorEvent::Edited);
+        cx.notify();
     }
 
     /// Closes the open cell. What was typed is in the document already, but
@@ -6580,15 +6655,12 @@ impl Editor {
                 let cursor = cell.field.cursor.saturating_sub(lead).min(text.len());
                 cell.field.text = text.to_string();
                 cell.field.cursor = cursor;
+                cell.field.marked = None;
                 self.sync_table_field(cx);
             }
-            let typed = self.table_field.take().and_then(|c| c.typed);
-            if typed.is_some_and(|t| t.wrote()) {
-                match window {
-                    Some(window) => self.reveal_cursor(window),
-                    None => self.pending_reveal = true,
-                }
-            }
+            // Where the view goes is for what ends the cell: a click leaves
+            // it where it is, a key reveals the caret it moves.
+            self.table_field = None;
             return shifted(keep, end, self.buf.text().len() as isize - len as isize);
         }
         let CellEdit {
@@ -6627,13 +6699,7 @@ impl Editor {
     /// cell it was in, taken before stepping out of it: the step has
     /// already committed and closed the field by the time this runs.
     /// Nothing happens when the table cannot be found again.
-    fn append_table_row(
-        &mut self,
-        place: Option<NoteCell>,
-        first: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    fn append_table_row(&mut self, place: Option<NoteCell>, first: bool, cx: &mut Context<Self>) {
         let Some(place) = place else {
             return;
         };
@@ -6646,13 +6712,9 @@ impl Editor {
             return;
         };
         let start = at.span.start;
-        self.edit(
-            at.span.clone(),
-            &edit.text,
-            EditKind::Other,
-            Some(window),
-            cx,
-        );
+        // Revealed in the next frame, once the cell below is open: the edit
+        // leaves the caret at the table's end.
+        self.edit(at.span.clone(), &edit.text, EditKind::Other, None, cx);
         let Some(after) = table::table_at(self.buf.text(), start + edit.cursor) else {
             return;
         };
@@ -6748,6 +6810,7 @@ impl Editor {
             return false;
         };
         self.open_cell(next, cx);
+        self.reveal_cursor(window);
         self.table_field.is_some()
     }
 
@@ -7123,7 +7186,7 @@ impl Editor {
         // A click that is not on a cell ends the open one. Its commit may
         // change the cell's length, so the click's offset moves with it.
         if self.table_field.is_some() {
-            if let Some(moved) = self.commit_table_field(Some(window), cx, Some(at..at)) {
+            if let Some(moved) = self.commit_table_field(None, cx, Some(at..at)) {
                 at = moved.start;
             }
         }
@@ -7722,9 +7785,15 @@ impl EntityInputHandler for Editor {
         &mut self,
         range_utf16: Range<usize>,
         adjusted_range: &mut Option<Range<usize>>,
-        _window: &mut Window,
+        window: &mut Window,
         _cx: &mut Context<Self>,
     ) -> Option<String> {
+        if let Some(field) = self.composing() {
+            return inline_field::text_for_range(field, range_utf16, adjusted_range);
+        }
+        if !self.document_takes_text(window) {
+            return None;
+        }
         let line = self.buf.line_text(self.cursor().line);
         let start = Self::utf16_to_byte(line, range_utf16.start);
         let end = Self::utf16_to_byte(line, range_utf16.end);
@@ -7735,9 +7804,15 @@ impl EntityInputHandler for Editor {
     fn selected_text_range(
         &mut self,
         _ignore_disabled_input: bool,
-        _window: &mut Window,
+        window: &mut Window,
         _cx: &mut Context<Self>,
     ) -> Option<UTF16Selection> {
+        if let Some(field) = self.composing() {
+            return Some(inline_field::selected_text_range(field));
+        }
+        if !self.document_takes_text(window) {
+            return None;
+        }
         let c = self.cursor();
         let range = self.buf.line_range(c.line);
         let line = &self.buf.text()[range.clone()];
@@ -7755,9 +7830,15 @@ impl EntityInputHandler for Editor {
 
     fn marked_text_range(
         &self,
-        _window: &mut Window,
+        window: &mut Window,
         _cx: &mut Context<Self>,
     ) -> Option<Range<usize>> {
+        if let Some(field) = self.composing() {
+            return inline_field::marked_text_range(field);
+        }
+        if !self.document_takes_text(window) {
+            return None;
+        }
         let c = self.cursor();
         let range = self.buf.line_range(c.line);
         let marked = self.buf.marked.clone()?;
@@ -7772,7 +7853,10 @@ impl EntityInputHandler for Editor {
     }
 
     fn unmark_text(&mut self, _window: &mut Window, _cx: &mut Context<Self>) {
-        self.buf.marked = None;
+        match self.composing_mut() {
+            Some(field) => field.set_marked(None),
+            None => self.buf.marked = None,
+        }
     }
 
     fn replace_text_in_range(
@@ -7782,18 +7866,15 @@ impl EntityInputHandler for Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // The inline title takes them with its selection, as a field does.
-        if let Some(edit) = self.title_edit.as_mut() {
-            inline_field::replace_text_in_range(edit, range_utf16, new_text);
-            cx.notify();
+        // An open field takes the keystrokes, and a composition's committed
+        // text in the composition's place. The document changes once, when
+        // a properties field commits; a table cell's is written on every key.
+        if let Some(field) = self.composing_mut() {
+            inline_field::replace_text_in_range(field, range_utf16, new_text);
+            self.sync_table_field(cx);
             return;
         }
-        // A properties field takes the keystrokes while it is open; the
-        // document changes once, when the field commits. A table cell's is
-        // written on every key.
-        if let Some(field) = self.active_field() {
-            field.insert(new_text);
-            self.sync_table_field(cx);
+        if !self.document_takes_text(window) {
             return;
         }
         // Text that got here in Vim's normal mode (an input method, a
@@ -7829,8 +7910,21 @@ impl EntityInputHandler for Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Text is composed in the open field, never in the document behind
+        // it. A table cell's composition is written as its keys are, all of
+        // them one undo step.
+        if let Some(field) = self.composing_mut() {
+            inline_field::replace_and_mark_text_in_range(
+                field,
+                range_utf16,
+                new_text,
+                new_selected_range,
+            );
+            self.sync_table_field(cx);
+            return;
+        }
         // Nothing is composed into the text in Vim's normal mode.
-        if self.vim_commands() {
+        if self.vim_commands() || !self.document_takes_text(window) {
             return;
         }
         let range = range_utf16
@@ -7851,9 +7945,32 @@ impl EntityInputHandler for Editor {
         &mut self,
         range_utf16: Range<usize>,
         _element_bounds: Bounds<Pixels>,
-        _window: &mut Window,
+        window: &mut Window,
         _cx: &mut Context<Self>,
     ) -> Option<Bounds<Pixels>> {
+        // The handler covers the whole view; the text is where the title
+        // is, or at the caret of the open field, and nowhere before either
+        // has been drawn.
+        if let Some(edit) = self.title_edit.as_ref() {
+            let layout = self.title_layout.borrow();
+            let layout = layout.as_ref()?;
+            return Some(inline_field::bounds_for_range(
+                edit,
+                layout,
+                range_utf16,
+                layout.bounds,
+            ));
+        }
+        if let Some(field) = self
+            .property_field
+            .as_ref()
+            .or(self.table_field.as_ref().map(|c| &c.field))
+        {
+            return field.caret.get();
+        }
+        if !self.document_takes_text(window) {
+            return None;
+        }
         let shaped = self.layout.cursor_line.clone()?;
         let line = self.buf.line_text(self.cursor().line);
         let start = Self::utf16_to_byte(line, range_utf16.start);
@@ -8919,6 +9036,7 @@ impl Element for EditorElement {
                     }
                 }),
             };
+            let table_rows = Rc::new(RefCell::new(Vec::new()));
             let table_host = TableHost {
                 cell: editor.table_field.as_ref().map(|c| OpenCell {
                     span: c.span.clone(),
@@ -8927,10 +9045,11 @@ impl Element for EditorElement {
                 }),
                 select: editor.table_select,
                 drag: editor.table_drag,
+                rows: table_rows.clone(),
                 on_action: Rc::new({
                     let entity = entity.clone();
-                    move |action, window, cx| {
-                        entity.update(cx, |e, cx| e.table_action(action, window, cx));
+                    move |action, _, cx| {
+                        entity.update(cx, |e, cx| e.table_action(action, cx));
                     }
                 }),
             };
@@ -8955,6 +9074,7 @@ impl Element for EditorElement {
             .with_caret_shown(caret_on);
             let mut lines: Vec<(VisibleLine, Shaped)> = Vec::new();
             let mut widgets: Vec<WidgetPaint> = Vec::new();
+            let mut measured_rows: Vec<(usize, Vec<(Pixels, Pixels)>)> = Vec::new();
             let mut flair_elements: Vec<AnyElement> = Vec::new();
             let mut decor_quads = Vec::new();
             let mut guide_quads = Vec::new();
@@ -9243,6 +9363,14 @@ impl Element for EditorElement {
                         y = bounds.origin.y;
                     }
                     element.prepaint_at(point(content_x + indent, y), window, cx);
+                    if matches!(widget.block, RBlock::Table { html: None, .. }) {
+                        let rows: Vec<(Pixels, Pixels)> = table_rows
+                            .take()
+                            .iter()
+                            .map(|b: &Bounds<Pixels>| (b.origin.y - y, b.size.height))
+                            .collect();
+                        measured_rows.push((wlines.start, rows));
+                    }
                     if let (Some(g), false) = (columns.gutter, properties) {
                         numbers.push(gutter::number(
                             window,
@@ -9658,6 +9786,7 @@ impl Element for EditorElement {
                 y += height;
                 line += 1;
             }
+            editor.table_rows.extend(measured_rows);
             for w in &widgets {
                 let height = w.visible.row_height;
                 let previous = editor.widget_heights.insert(w.lines.start, height);
@@ -10142,14 +10271,13 @@ impl Element for EditorElement {
                         cx.notify();
                         if let Some((index, after)) = drag.target {
                             let entity = entity_for_drop.clone();
-                            window.defer(cx, move |window, cx| {
+                            window.defer(cx, move |_, cx| {
                                 entity.update(cx, |editor, cx| {
                                     editor.move_table_line(
                                         drag.table,
                                         drag.axis,
                                         drag.from,
                                         index + usize::from(after),
-                                        window,
                                         cx,
                                     )
                                 });
@@ -10259,6 +10387,32 @@ fn selected_title_field(
         .map(inline_field::Editing::selected)
 }
 
+/// Where the top of a row now at `top` goes in a view `view` tall for the
+/// least scroll that shows it; `None` when it is on screen already. A row
+/// taller than the view is, as long as any of it shows.
+fn least_reveal(top: Pixels, height: Pixels, view: Pixels) -> Option<Pixels> {
+    if height > view {
+        (top + height <= px(0.) || top >= view).then_some(px(0.))
+    } else if top < px(0.) {
+        Some(px(0.))
+    } else {
+        (top + height > view).then_some(view - height)
+    }
+}
+
+/// The top and height, under the table's top, of the row that source line
+/// `line` of a table is drawn in. `rows` are its rows as last laid out, the
+/// header first; the delimiter line is drawn as nothing and counts as the
+/// header's. A line past the rows (one just added) is taken for the last;
+/// with no rows known, every line is one `line_height`.
+fn table_row_box(rows: &[(Pixels, Pixels)], line: usize, line_height: Pixels) -> (Pixels, Pixels) {
+    let row = line.saturating_sub(1);
+    rows.get(row)
+        .or(rows.last())
+        .copied()
+        .unwrap_or((line_height * line as f32, line_height))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -10359,6 +10513,87 @@ mod tests {
 
     /// The probe's five carets (`coordsAtPos` left, top and bottom) and the
     /// menu corner each gave, Live Preview and Source mode alike.
+    #[test]
+    fn a_row_is_revealed_by_the_least_scroll_and_only_from_off_screen() {
+        let at = |top: f32, height: f32| least_reveal(px(top), px(height), px(500.));
+        assert_eq!(at(0., 30.), None);
+        assert_eq!(at(470., 30.), None);
+        assert_eq!(at(471., 30.), Some(px(470.)));
+        assert_eq!(at(9000., 30.), Some(px(470.)));
+        assert_eq!(at(-1., 30.), Some(px(0.)));
+        // Taller than the view: any of it showing is on screen.
+        assert_eq!(at(-200., 800.), None);
+        assert_eq!(at(499., 800.), None);
+        assert_eq!(at(-800., 800.), Some(px(0.)));
+        assert_eq!(at(500., 800.), Some(px(0.)));
+    }
+
+    /// The caret of a cell in a table taller than the view is on its own
+    /// row: taken under the whole table's height, every reveal ended at the
+    /// table's foot.
+    #[test]
+    fn a_caret_in_a_tall_table_is_on_its_row_not_at_the_tables_foot() {
+        // A header and 300 rows of 32 px, scrolled 3200 px in, 500 px seen.
+        let rows: Vec<(Pixels, Pixels)> = (0..301).map(|i| (px(32. * i as f32), px(32.))).collect();
+        let reveal = |line: usize| {
+            let (top, height) = table_row_box(&rows, line, px(24.));
+            least_reveal(top - px(3200.), height, px(500.))
+        };
+        // Source lines: 0 the header, 1 the delimiter, 2 the first row.
+        assert_eq!(table_row_box(&rows, 0, px(24.)).0, px(0.));
+        assert_eq!(table_row_box(&rows, 1, px(24.)).0, px(0.));
+        assert_eq!(table_row_box(&rows, 2, px(24.)).0, px(32.));
+        assert_eq!(table_row_box(&rows, 301, px(24.)).0, px(9600.));
+        assert_eq!(reveal(110), None, "a row on screen stays where it is");
+        assert_eq!(reveal(2), Some(px(0.)));
+        assert_eq!(reveal(301), Some(px(468.)));
+        // A row the last layout has not seen is taken for the last one, and
+        // a table never laid out for a row to a line.
+        assert_eq!(table_row_box(&rows, 302, px(24.)).0, px(9600.));
+        assert_eq!(table_row_box(&[], 10, px(24.)), (px(240.), px(24.)));
+    }
+
+    /// A composition in a table cell: every step is written around the cell
+    /// and nowhere else, cancelling it leaves the table's bytes as they
+    /// were, and one undo takes the whole of it.
+    #[test]
+    fn a_composition_in_a_table_cell_stays_in_its_cell() {
+        let src = "caret\n\n| Á𝒳  | B   |\n| --- | --- |\n| 1   | 2   |\n\nafter\n";
+        let mut buf = TextBuffer::from_file(src);
+        let (mut cell, _) = TypedCell::open(&mut buf, src.find("Á𝒳").unwrap()).expect("a cell");
+        // The re-padding, if there was any, is a step of its own.
+        let opened = buf.text().to_string();
+        let mut field = Field::new(Target::New, Part::Value, cell.text());
+        let mut step = |buf: &mut TextBuffer, field: &Field| {
+            cell.write(buf, &field.text, field.cursor);
+            let (before, rest) = buf.text().split_once("| ").expect("a table");
+            assert_eq!(before, "caret\n\n");
+            assert!(rest.ends_with(" 2   |\n\nafter\n"), "{rest}");
+        };
+        for text in ["n", "ni", "に"] {
+            inline_field::replace_and_mark_text_in_range(&mut field, None, text, None);
+            step(&mut buf, &field);
+            assert!(
+                buf.text().contains(&format!("| Á𝒳{text} ")),
+                "{}",
+                buf.text()
+            );
+        }
+        // `Á𝒳` is three UTF-16 units.
+        assert_eq!(inline_field::marked_text_range(&field), Some(3..4));
+        // Cancelled, the way the Linux backends do it.
+        inline_field::replace_text_in_range(&mut field, Some(3..4), "");
+        step(&mut buf, &field);
+        assert_eq!(buf.text(), opened);
+        inline_field::replace_and_mark_text_in_range(&mut field, None, "kan", None);
+        step(&mut buf, &field);
+        inline_field::replace_text_in_range(&mut field, None, "漢|字");
+        step(&mut buf, &field);
+        assert!(buf.text().contains("| Á𝒳漢\\|字 "), "{}", buf.text());
+        assert!(buf.undo());
+        assert_eq!(buf.text(), opened, "one undo step");
+    }
+
     #[test]
     fn the_caret_menu_opens_a_pixel_past_the_caret_at_its_lines_middle() {
         for (left, top, bottom, corner) in [

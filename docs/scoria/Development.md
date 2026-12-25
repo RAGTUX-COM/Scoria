@@ -484,6 +484,68 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
 | Accessibility | started 2026-12-24: gpui 0.3.0's AccessKit tree read and checked through AT-SPI, Obsidian 1.15.1's tree probed twice; the ribbon and the pane headers' buttons have roles, names and a click, every text field is a text field with its text, caret and the focus, and the panes' trees are trees with the keyboard's row as the focus; the note, the tabs, the modals and the suggestion lists are still silent, and on Linux AccessKit's adapter drops a row's level, expanded state and set size, see [[#Accessibility, the focus and the trees, 2026-12-24]], [[#Accessibility, the ribbon first, 2026-12-24]], [[Accessibility]] and [[Specification#Observed accessibility tree, Obsidian 1.15.1]] |
 
+### List cells as pills and a wrapping filter row, 2026-12-24
+
+Two Bases entries of [[UI parity backlog]], built to the 2026-11-01 record
+(`tools/obsidian-probe/results/2026-11-01-bases-ui.json`, `s24` `cells.tags`, `s25`; its
+screenshots are not in this checkout).
+
+**A list or tags cell edits as pills.** It had opened as its comma-joined text in the one cell
+field. Now a click, Enter, Delete or a typed character opens it as the run saw: one pill per item
+and the field after them, empty and focused, with the property's values suggested less the
+cell's own (`glass`, `trip`, `volcanic` beside `rock`). Enter, a press outside or opening another
+cell appends what was typed as one item, and Enter leaves the cell. The pick of a suggestion goes
+in whole and commits the same way. An empty input writes nothing. The value goes as a built
+`Value::List`, never as joined text, through `BasesEvent::SetProperties` and so `write_values`,
+the planner the properties block uses, with the workspace's buffer guard and the table's undo
+step. The model is the properties block's own: `ListEdit::value` (now `pub`) for what an add or a
+remove writes, `pill_step` for the two-press Backspace, and the filter's `value_suggestions` for
+the list. The new pieces are in `bases/edit.rs` (`pill_items`, `add_pill`, `remove_pill`,
+`pill_backspace`, `EditState::pills`) and `bases/table.rs` (`render_open_pills`, whose Backspace
+is caught with `capture_action` before the field's own). The pills are drawn there in the
+properties block's tokens rather than shared with it: the reading view's pill is built on its
+rich text and its action sink.
+
+Tests: the run's own `Andesite.md` gets `newtag` typed after `rock` and must come out as the run
+read it back, byte for byte. A BOM, CRLF note with a comment, odd spacing, a flow list holding a
+comma, a quoted scalar and a nested map keeps every byte outside `tags` through an add and then a
+remove. A typed `d, e` stays one item. The last pill removed leaves `tags:`. A missing, empty,
+`[]` or scalar key opens as pills, a mapping does not. Backspace selects, then removes. The
+suggestions leave out the cell's pills.
+
+**Not observed in a cell**, and so either the properties block's behaviour or left as it was:
+the × and Backspace (the properties block's record, on the strength of the identical markup); a
+typed comma (kept in the item); Tab while editing; whether a clicked suggestion leaves the cell
+(it does, as before); and Escape with text typed. `s25` typed `7` on a focused `kinds` cell,
+pressed Escape, and the note had changed, but the run did not save what it wrote, so Escape still
+discards. The old comment that said the change came "on Enter" was wrong about the key and is
+corrected.
+
+**The filter row wraps.** A list row's value box (`.filter-rhs-container`) is a wrapping flex
+row now, and the box and its row have a 28 px floor rather than a fixed height, so a third or
+fourth pill starts a new line with the input instead of pushing it out of the box. Rows of other
+kinds keep their fixed box. Obsidian with several pills in one row was never captured, so this is
+a reading, resting on the recorded `min-height: 28px`.
+
+**Driven.** I ran the debug build over the control socket in a private headless sway
+(`tools/atspi-probe/session.sh`, its own runtime folder) on a throwaway copy of
+`docs/scoria-demo`. In that copy, `Rocks.base`'s first view showed `tags` and `minerals` and had
+a five-tag `file.hasTag` filter. Clicking Andesite's `minerals` cell opened three pills with
+`alkali feldspar`, `olivine` and `quartz` suggested. Typing `garnet, red` and pressing Enter
+added the single line `  - garnet, red` and left the cell. Two Backspaces in the reopened, empty
+input selected that pill, then removed it, and the note was byte-identical to the original.
+Clicking a pill's × on Rhyolite took out exactly one line and kept the cell open. Ctrl+Z on the
+table then put the note back byte for byte. The filter panel drew the five pills over four lines
+inside the value box, with the input after the last pill. One fix came from driving it: in a
+column too narrow for its pills, the open cell pinned the pills at the start, so the input sat
+past the cell's right edge, out of sight. The row is now pinned at its end, so the input and the
+pills nearest it stay visible.
+
+The backlog's stale "Still out: shift-click cell selection with Copy, Paste, Undo and Redo" is
+corrected: that landed 2026-11-16
+([[#Bases cell selection and the Search result menu, 2026-11-16]],
+[[#Bases cell undo, 2026-11-16]]).
+
 ### The round-trip harness over every vault here, 2026-12-24
 
 GitHub issue #4 asks for the Writer harness over more real vaults. It ran, release build, over

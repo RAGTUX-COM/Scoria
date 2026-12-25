@@ -2298,6 +2298,15 @@ mod tests {
         );
         assert_eq!(std::fs::read_to_string(&copy).unwrap(), cut);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), written);
+        // The layout is written again a second after every change to it:
+        // the copy is made once, and none of those writes touches it.
+        for id in ["b", "c", "d"] {
+            let next = serde_json::json!({"main": {"id": id}, "active": id});
+            assert_eq!(vault.write_workspace_json(&next).unwrap(), None);
+            assert_eq!(vault.write_workspace_json(&next).unwrap(), None);
+        }
+        assert_eq!(std::fs::read_to_string(&copy).unwrap(), cut);
+        assert!(std::fs::read_to_string(&path).unwrap().contains("\"d\""));
     }
 
     /// A layout that was half written when the vault was opened and whole

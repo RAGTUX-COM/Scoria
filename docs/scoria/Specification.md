@@ -18222,7 +18222,18 @@ next launch restored the tab with the typing.
   rewrites the same bytes, and the file's mtime does not move while nothing changes. The second
   counts from the first frame drawn after the last check, not from the change itself, so a write
   comes anywhere from at once to a second after its change, where Obsidian's comes after the full
-  second.
+  second. Each of these writes is the whole-file write of
+  [[#Observed a config file changed by another program, Obsidian 1.15.1]]
+  (`Vault::write_workspace_json`): a layout another program wrote meanwhile is replaced at the next
+  change here, not merged with, and is left alone until then; a file that does not parse is copied
+  to `workspace.json.unreadable` by the first such write, so within a second of the start or of the
+  next change rather than at the quit, once and under one notice, and the writes that follow leave
+  the copy as it is. While the copy cannot be made the file is left alone and the refusal said once,
+  not once a second. Driven 2026-12-25 on the two together: junk put in the file under the running
+  app and six layout changes (one copy holding the junk, one notice, the copy's mtime unmoved); a
+  start on junk (the copy 0.7 s later); a valid layout of another program's (none of its ids or keys
+  in the file after the next change); ten idle seconds (no config file's mtime moved); a setting
+  and a bookmark written from outside, then a change in the app and SIGTERM at once (both kept).
 - **SIGTERM, SIGHUP and SIGINT run the quit's save and quit** (Unix), as does the session ending on
   Windows and macOS and the compositor's connection closing on Linux. A signal the app was started
   ignoring (`nohup`, a shell's background job) stays ignored. Where a quit would be refused, for

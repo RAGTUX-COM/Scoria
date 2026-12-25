@@ -188,9 +188,9 @@ impl Query {
     /// caller showing results should do nothing for such a query rather than
     /// list the whole vault.
     ///
-    /// `foo (` and `foo AND` are *not* empty: each holds a term beside a
-    /// group with no term, so the search runs and finds nothing — Obsidian's
-    /// "No matches found.", a real 0 rather than an untouched pane.
+    /// `foo (` is *not* empty: it holds a term beside a group with no term,
+    /// so the search runs and finds nothing — Obsidian's "No matches
+    /// found.", a real 0 rather than an untouched pane.
     pub fn is_empty(&self) -> bool {
         match self {
             Query::All(c) | Query::Any(c) => c.iter().all(Query::is_empty),
@@ -314,17 +314,6 @@ impl Parser {
         self.at_keyword("OR")
     }
 
-    /// `AND` with no term after it. Obsidian shows "No matches found." for
-    /// `foo AND` where it ignores a dangling `OR`, so a trailing `AND` is an
-    /// operator whose right-hand side is still missing and the query matches
-    /// nothing. Whether an `AND` *between* two terms is an operator at all is
-    /// not observed — only `OR` is documented as one, and the AND between
-    /// adjacent terms is implicit — so such an `AND` stays an ordinary word
-    /// until a probe settles it.
-    fn at_dangling_and(&self, close: Option<char>) -> bool {
-        self.at_keyword("AND") && self.nothing_follows(3, close)
-    }
-
     /// Whether the input `offset` chars ahead holds nothing but whitespace
     /// before the end or the enclosing group's `close`: the test for an
     /// operator typed with its right-hand side still missing.
@@ -367,13 +356,6 @@ impl Parser {
             }
             if close.is_none() && self.peek() == Some(')') {
                 self.pos += 1;
-                continue;
-            }
-            if self.at_dangling_and(close) {
-                // An operator with no operand: a group with no term, which
-                // matches nothing, rather than a search for the word "AND".
-                self.pos += 3;
-                terms.push(Query::All(Vec::new()));
                 continue;
             }
             match self.unary(close) {
@@ -733,27 +715,44 @@ mod tests {
             Query::All(vec![text("-"), text("a")]),
             "a `-` with a term later in the query is unprobed and stays a word"
         );
-        // An unclosed trailing `(` and a dangling `AND` keep a group with no
-        // term, which never matches; an `AND` with a term after it is a word.
+        // An unclosed trailing `(` keeps a group with no term, which never
+        // matches.
         let nothing = Query::All(Vec::new());
-        assert_eq!(
-            parse("foo ("),
-            Query::All(vec![text("foo"), nothing.clone()])
-        );
-        assert_eq!(
-            parse("foo AND"),
-            Query::All(vec![text("foo"), nothing.clone()])
-        );
-        assert_eq!(parse("(foo AND)"), Query::All(vec![text("foo"), nothing]));
-        assert_eq!(
-            parse("a AND b"),
-            Query::All(vec![text("a"), text("AND"), text("b")])
-        );
-        assert_eq!(parse("ANDY"), text("ANDY"));
+        assert_eq!(parse("foo ("), Query::All(vec![text("foo"), nothing]));
         // A dangling `OR` keeps its empty branch, which the matcher fails.
         assert_eq!(
             parse("foo OR"),
             Query::Any(vec![text("foo"), Query::All(Vec::new())])
+        );
+    }
+
+    /// Obsidian's own reading of each query ("Explain search term", the
+    /// `search-and` probe of 2026-12-24): `AND` is the word "and" in every
+    /// place, the end of a group included.
+    #[test]
+    fn and_is_a_word_in_every_place() {
+        let all = |words: &[&str]| Query::All(words.iter().map(|w| text(w)).collect());
+        assert_eq!(parse("AND"), text("AND"));
+        assert_eq!(parse("foo AND"), all(&["foo", "AND"]));
+        assert_eq!(parse("foo AND  "), all(&["foo", "AND"]));
+        assert_eq!(parse("AND foo"), all(&["AND", "foo"]));
+        assert_eq!(parse("(foo AND)"), all(&["foo", "AND"]));
+        assert_eq!(parse("foo AND bar"), all(&["foo", "AND", "bar"]));
+        assert_eq!(
+            parse("foo AND bar OR baz"),
+            Query::Any(vec![all(&["foo", "AND", "bar"]), text("baz")])
+        );
+        assert_eq!(
+            parse("foo OR AND bar"),
+            Query::Any(vec![text("foo"), all(&["AND", "bar"])])
+        );
+        assert_eq!(
+            parse("(foo OR baz) AND bar"),
+            Query::All(vec![
+                Query::Any(vec![text("foo"), text("baz")]),
+                text("AND"),
+                text("bar"),
+            ])
         );
     }
 
@@ -767,7 +766,6 @@ mod tests {
             "()",
             "\"",
             "OR",
-            "AND",
             "-",
             "file:",
             "path:",
@@ -776,10 +774,9 @@ mod tests {
         ] {
             assert!(parse(q).is_empty(), "{q:?} should hold no matcher");
         }
-        // `foo (` and `foo AND` hold a matcher that fails, not none at all:
-        // Obsidian runs the search and reports "No matches found.".
+        // `foo (` holds a matcher that fails, not none at all: Obsidian runs the search and reports "No matches found.".
         for q in [
-            "a", "(a", "file:x", "OR a", "-a", "[p]", "/x/", "a (", "a AND",
+            "a", "(a", "file:x", "OR a", "-a", "[p]", "/x/", "a (", "a AND", "AND",
         ] {
             assert!(!parse(q).is_empty(), "{q:?} holds a matcher");
         }

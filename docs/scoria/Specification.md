@@ -797,7 +797,10 @@ nothing**. A change to one cell's text leaves every other byte of the table
 as it was, and it stays that way when the cursor moves to another cell and
 when it leaves the table altogether — `| 1 | 2 |` edited to `| WIDE | 2 |`
 stays ragged until a table command runs. So the padded form is what the
-commands write, not an invariant Obsidian maintains.
+commands write, not an invariant Obsidian maintains. **This was a plugin
+editing the text, not a person typing in a cell, and it does not hold for one**
+on 1.15.1: there every key re-pads the table, see
+[[#Typing into an empty table cell, 2026-12-24]].
 
 The widget itself is a real `table.table-editor` inside a `.table-wrapper`,
 each cell holding a `.table-cell-wrapper`; the cells are not
@@ -825,9 +828,10 @@ all (caret and bytes unmoved, still in the cell), and typing goes into the sourc
 growing the cell as it is typed.
 
 **A click into a cell re-pads the whole table.** `| A | B |` / `| --- | --- |` / `| 1 | 2 |` became
-`| A   | B   |` / `| --- | --- |` / `| 1   | 2   |` on the first click, with nothing typed. The note
-above says typing re-pads nothing, and that stays true (typing `Z` into `1` wrote `| 1Z  |`, the width
-the click had already set), but a table is not left ragged once a caret has been in it.
+`| A   | B   |` / `| --- | --- |` / `| 1   | 2   |` on the first click, with nothing typed. A table
+is not left ragged once a caret has been in it. (This run read `| 1Z  |` after `Z` was typed into `1` as
+"typing re-pads nothing", the width being the one the click had set; it is just as well what re-padding
+gives, and the 2026-12-24 run below shows that it is.)
 
 | Key, from | What happens |
 | --- | --- |
@@ -853,9 +857,39 @@ re-pads the table), Arrow Down from the last row and Arrow Right at the end of i
 the next line (adding a newline when the table ends the note without one), Arrow Up from the header
 row goes to the end of the line before the table, and Escape **writes** the cell and closes it, since in
 Obsidian what was typed is already in the note. Any other caret move or a click that is not on a cell
-closes the field first, so the keys can never go to a cell the caret has left. **Not matched:** a click
-into a cell does not re-pad the table the way Obsidian's does. See
-[[UI parity backlog#The table cell keyboard is a field that never lets go]].
+closes the field first, so the keys can never go to a cell the caret has left. A click into a cell re-pads
+the table as Obsidian's does (`open_cell`, `repad_table_at`). **Not matched:** the re-pad while typing, next.
+See [[UI parity backlog#The table cell keyboard is a field that never lets go]].
+
+### Typing into an empty table cell, 2026-12-24
+
+Obsidian 1.15.1, Live Preview, real clicks and keys (`tools/obsidian-probe/table-empty-cell.mjs`, results in
+`tools/obsidian-probe/results/2026-12-24-table-empty-cell.json`), the bytes read from the editor after each
+key and from the file after the save.
+
+| The table before | After a click in the empty cell | `x` | `xy` | `xy ` | `xy z` |
+| --- | --- | --- | --- | --- | --- |
+| padded, `\| 1   \|     \|` | unchanged | `\| x   \|` | `\| xy  \|` | `\| xy  \|` | `\| xy z \|` |
+| one space, `\| 1 \| \|` | the padded table | the same | the same | the same | the same |
+| none, `\|1\|\|` | the padded table | the same | the same | the same | the same |
+| no outer pipes, `1 \| ` | the padded table, outer pipes added | the same | the same | the same | the same |
+| under an 11-wide header | the wide cell kept | `\| x           \|` | `\| xy          \|` | the same | `\| xy z        \|` |
+| right-aligned | unchanged | `\|   x \|` | `\|  xy \|` | `\| xy  \|` | `\| xy z \|` |
+| centred | unchanged | `\|  x  \|` | `\| xy  \|` | `\| xy  \|` | `\| xy z \|` |
+
+- **The text takes the padding's place**: one space, the text, then spaces to the column's width. It is
+  not put in front of the five spaces or after them.
+- **The whole table is re-padded on every key**, not only the cell. Once `xy z` outgrows the column, the
+  header and the delimiter row are rewritten with it (`| A   | B    |`, `| --- | ---- |`), and that is what
+  the file holds. The same goes for typing at the end of a filled cell.
+- The click alone re-pads and saves the table with nothing typed. It also narrows a column that is wider
+  than its longest cell (`| A    |` to `| A   |`), never below three.
+- A trailing space is not seen in the bytes until more text follows it; then it is one space in the text.
+- Tab into the cell gives the same bytes. Backspace back to nothing leaves `|     |`.
+
+**Scoria** matches the click. Typing differs: the parser's span of an empty cell is zero-width at the cell's
+start and only the cell is written, so `xy` gives `|xy     |`, and a cell that outgrows its column leaves the
+other rows as they were until the next cell is opened.
 
 ## Observed inline title and table entry, Obsidian 1.15.0
 
@@ -3968,16 +4002,16 @@ vault where two notes contain `foo`:
 | `(foo` | 2 |
 | `"foo`, `foo "` | 2 |
 | `foo OR bar` | 2 |
-| **`foo AND`** | **0**, "No matches found." |
+| `foo AND` | 0, "No matches found." (neither note holds "and", see below) |
 | **`foo (`** | **0**, "No matches found." |
 | `OR` alone | 0 |
 | `(` alone | 0 |
 
 So Obsidian is not uniform: a dangling `OR`, `-`, `)`, a leading `(` and an
-unclosed quote all match as if they were not there, while a dangling `AND` and
-an unclosed trailing `(` make the whole query match nothing.
+unclosed quote all match as if they were not there, while an unclosed
+trailing `(` makes the whole query match nothing.
 
-Built on 2026-10-28. Both of the second group parse to a group holding no term
+Built on 2026-10-28, with `foo AND` read as a second such query. Both of these parse to a group holding no term
 at all, which the matcher now fails: an `All` node with no children used to be
 vacuously *true*, so `foo OR` matched every note in the vault — the dangling
 branch became an empty `All` under the `Any`, and the whole vault satisfied it.
@@ -3987,13 +4021,38 @@ because `foo (` and `foo AND` do hold a matcher — Obsidian runs the search and
 prints "No matches found.", which is a real zero and not a gated pane. A
 dangling `-` no longer searches for a literal hyphen either.
 
-What stays unprobed is whether `AND` is an operator at all. The observation
-above is consistent with two readings — `AND` as a dangling operator, or `AND`
-as an ordinary word that happens to appear in neither note — because the probe
-vault's two `foo` notes contain no `and`. Only the trailing shape is
-implemented, so `a AND b` is still three terms with `AND` among them. OBSERVE:
-whether `a AND b` matches the notes holding both words and nothing else, and
-what the explain panel prints for `foo AND` and `foo (`.
+The reading of `foo AND` above, a dangling operator, was wrong. The probe vault's two `foo` notes hold no
+`and`, so the zero was an ordinary word that matched nothing:
+
+### AND is a word, 2026-12-24
+
+Obsidian 1.15.1 (`tools/obsidian-probe/search-and.mjs`, results in
+`tools/obsidian-probe/results/2026-12-24-search-and.json`): 42 queries over thirteen notes made to tell the
+readings apart, each with the files found and what "Explain search term" prints.
+
+**There is no `AND` operator.** `AND`, `and` and `And` are the search term "and", in any place and any case
+(unless Match case is on, when `AND` finds only `AND`):
+
+| Query | Explained as | Found |
+| --- | --- | --- |
+| `foo bar` | all of "foo", "bar" | notes with both |
+| `foo AND bar` | all of "foo", "AND", "bar" | only notes that also hold "and", exactly as `foo and bar` |
+| `foo AND`, `AND foo`, `(foo AND)` | all of "foo", "AND" | notes with both words |
+| `foo AND bar OR baz` | any of (all of "foo", "AND", "bar"), "baz" | |
+| `(foo OR baz) AND bar` | all of (any of "foo", "baz"), "AND", "bar" | |
+| `foo OR AND bar` | any of "foo", (all of "AND", "bar") | |
+| `foo AND -bar` | all of "foo", "AND", excluding "bar" | |
+| `line:(foo AND bar)`, `foo AND "bar"`, `foo AND /ba./` | "AND" one more term | |
+| `foo "AND" bar` | the middle term as exact text | the same notes |
+| `"foo AND bar"` | exact text | the phrase |
+| `foo (` | all of "foo" and an empty text | nothing, "No matches found." |
+
+So `foo (` is empty because its open group holds an empty text that nothing matches. One case is not clean:
+in `foo AND )` the pane's own suggestions put `path:` into the field.
+
+**Scoria** agrees everywhere but at the end of a group: `at_dangling_and` in `scoria-search`'s `query.rs`
+makes a trailing `AND` match nothing, where it should be a word like any other. The special case and its
+tests should go.
 
 ### The search collation tie, explained
 
@@ -4093,6 +4152,25 @@ bundled drawing is under the current name instead: `lucide-edit` is
 `square-pen` and `lucide-edit-3` is `pen-line`, both from Lucide's own
 `aliases` metadata rather than from a guess. The same already held for
 `check-circle-2`, `alert-triangle` and `help-circle` in the callout table.
+
+### Copying a folder, 2026-12-24
+
+Obsidian 1.15.1 (`tools/obsidian-probe/folder-copy-links.mjs`, results in
+`tools/obsidian-probe/results/2026-12-24-folder-copy-links.json`), *Make a copy* clicked on folders whose
+notes link to each other, to themselves by path, outward and from outside, in text, frontmatter and a canvas.
+
+- **No link is rewritten.** Every file of the copy is its original byte for byte (CRLF endings and a canvas's
+  `file` paths included), and no original or outside note changes. There is no modal and no notice, with
+  `alwaysUpdateLinks` on or off.
+- So what a link in the copy means follows from how it is written: `[[B]]` in `Box 1/A.md` resolves to
+  `Box 1/B.md`, the nearer note, and `[[Box/B]]` still to the original.
+- The copy of `Box` is `Box 1` beside it, then `Box 2`; an inner folder copies the same way.
+- Files whose names start with a dot are copied too (`Empty/.keep`).
+- The new folder's row goes straight into inline rename with the name selected. A single note's *Make a copy*
+  opens the copy, also byte-identical, with its inline title focused and selected.
+
+**Scoria** writes the same bytes for every file it copies (`Vault::duplicate`), but leaves out entries whose
+names start with a dot, only reveals the new folder's row, and opens a note's copy without focusing the title.
 
 ### The modal backdrop
 
@@ -8220,7 +8298,9 @@ property list open and writes nothing until a property is picked.
 present: the kanban's *Hide column* wrote `groupOrder: [todo, doing]` while
 `direction` stayed `ASC`, the third group disappeared, and the combobox read
 *Manual*. Under it `.bases-group-list`: grip rows with a checkbox per value,
-**Add group** (`plus`), **Hide all** (`eye-off`).
+**Add group** (`plus`), **Hide all** (`eye-off`), which reads *Show all* while no
+group is ticked. What each writes is in
+[[#Leaving a Bases cell, its list keys and three panels, 2026-12-24]].
 
 **Results.** **Limit number of results** over `input[type=number]`
 (placeholder `e.g. 10`, min 1); **Show all** (`rotate-ccw`, `mod-hidden` until
@@ -8394,19 +8474,16 @@ and the write going through the same planner as the properties block, so the
 rest of the frontmatter keeps its bytes. The × and the two-press Backspace
 (the first selects the last pill, the second removes it and writes; the last
 removed leaves `tags:`) are the properties block's recorded gestures
-([[#The property pills]]), built on the strength of the shared widget: no run
-pressed either in a Bases cell. **Unprobed in a cell**: the ×, Backspace,
-a comma typed (Scoria keeps it in the item), Tab while editing, a click on a
-suggestion (Scoria adds it and leaves, as Enter on it does), and Escape with
-text typed — `s25` typed `7` on a focused `kinds` cell, pressed Escape and
-the note **had** changed (`typeOnFocusedFileChanged`), but what was written
-was not captured; Scoria still discards the text on Escape.
+([[#The property pills]]), and the 2026-12-24 run below found the same two in a
+cell. It also found what Escape writes in a list cell, the typed item, which is
+most likely the change `s25` saw and did not capture (`typeOnFocusedFileChanged`).
+Three things differ from Scoria's cell, see
+[[#Leaving a Bases cell, its list keys and three panels, 2026-12-24]].
 
 **A filter row's pills wrap** in Scoria since 2026-12-24: the value box of a
 list row (`contains any of`, `has tag`) grows a line instead of pushing the
-input past its right edge. The record does not show Obsidian with more than
-one pill in a row — the fixture's one list row held `rock` alone — so how
-Obsidian lays out three or four is **unprobed**; what it does record is a
+input past its right edge. Obsidian wraps too (2026-12-24, seven pills over
+four lines, below). The 2026-11-01 record held one pill in a row; it gives a
 `.filter-rhs-container` with `min-height: 28px` (a floor, not a height),
 `gap: 4px` and `overflow: hidden`, and a `.filter-row` that centres its
 children.
@@ -8464,6 +8541,72 @@ embed unchanged.
 resolves to no rows draws "0 results", which is what `BadFilter.base` reports;
 where Obsidian puts that count, and what an empty table's body looks like, were
 never read.
+
+### Leaving a Bases cell, its list keys and three panels, 2026-12-24
+
+Obsidian 1.15.1 (`tools/obsidian-probe/bases-cell-escape.mjs`, results in
+`tools/obsidian-probe/results/2026-12-24-bases-cell-escape.json`), real clicks and keys on a table of four
+notes with a text, a number and a list property. Nothing is written while typing.
+
+**What the note holds after typing in a cell:**
+
+| Cell | Escape | Enter | Tab, Shift+Tab, a click in another cell |
+| --- | --- | --- | --- |
+| text | **unchanged**, the cell shows the old value | the text | the text |
+| number | **unchanged** | the number | the number |
+| list | **the typed text, added as an item** | the item, and the cell stays open | the item |
+
+- One Escape leaves the cell, with the focus on the table and the cursor on the cell. If the suggestion
+  list has rows, the first Escape only closes it and the typed text stays; the second leaves. A second or
+  third Escape after leaving does nothing.
+- So **a list cell keeps on Escape what the other two discard**: `new` typed after `red` and `green` and
+  one Escape gives `items:\n  - red\n  - green\n  - new`, in an empty list `items:\n  - new`.
+- Enter in a list cell writes the item and keeps the input open and focused for the next, with the list of the remaining
+  values up. (The 2026-11-01 run on 1.14.5 had read the cell as left.) Enter in a text or number cell leaves it.
+- With a suggestion highlighted, Enter takes it: `do` typed over `todo` wrote `done`, `bl` in the list wrote
+  `blue`. Tab in the list with a suggestion up takes it as well and stays in the cell.
+- A text typed in a note without frontmatter gives it one (`---\nstatus: new\n---\n`) on Enter or Tab,
+  nothing on Escape.
+- **Typing on the table's cursor** (a cell ringed but not open) opened nothing in this run: nine tries over the
+  three kinds of cell, each a real key press, after which Enter still opened the cell as it was. The 2026-11-01
+  run on 1.14.5 had seen `7` open a list cell. Not followed up, so take neither as settled for 1.15.1.
+
+**In a list cell:**
+
+- A **comma** is a character of the item: `x,y` and Enter is the one item `x,y`, `x, y` likewise, a lone
+  comma `","`.
+- **Tab** with the input empty leaves the cell and writes nothing.
+- **Backspace** in the empty input selects the last pill, a second removes and writes it. The **×** removes
+  and writes at once and the input keeps the focus.
+- A **clicked suggestion** becomes a pill, is written, and **the cell stays open** with the input focused. In a text
+  cell the click writes the value and leaves the cell.
+
+**A filter row of seven pills wraps** inside its box: four lines of 16.9 px pills, 6 px between them in both
+directions, in a `multi-select-container` with `flex-wrap: wrap` and no `max-height`, the input after the
+last. The row grew to 93.6 px and the panel with it.
+
+**The group list.** Picking *Manual* writes `groupOrder: []` at once: every group is unticked
+(`mod-hidden`) and the table shows no group and no row. Ticking one writes its value (`groupOrder:\n  -
+doing`) and draws that group alone. The row under *Add group* reads *Hide all* while any group is ticked and
+*Show all* while none is:
+
+| Click | `.base` | Table |
+| --- | --- | --- |
+| *Hide all* | `groupOrder: []` | empty |
+| *Show all* | all the values, in the order listed; the no-value group as an empty entry (`      - ` with its trailing space) | all groups |
+
+Neither touches `groupBy`. A base reopened with `groupOrder: []` still reads *Manual*, with nothing ticked.
+
+**The Add summary page's `more-vertical` menu** holds one row, **Delete summary** (`danger`), whether or not
+anything has been typed. Clicked on a summary in use it goes back to the Summarize list and leaves an empty
+map where the entry was, at both levels: `summaries: {}` in the base and `summaries: {}` in the view.
+
+**Scoria** matches Escape in a text or number cell, the comma, Tab with no suggestion up, Backspace, the ×
+and the wrapping row. It differs in that Escape in a list cell discards the typed item; Enter and a clicked suggestion write the item but leave
+the cell; Tab commits what was typed rather than the suggestion; Manual writes the groups as they stand instead of `[]`; Hide all is drawn inert, and an
+empty `groupOrder` is not representable: a file that has one is read as not Manual, so all its groups show,
+and the key is dropped when Scoria next writes that view; a view's empty `summaries` is dropped the same way; and the page's
+menu is not built.
 
 ## Observed PDF view behavior, Obsidian 1.14.5 (installer build 1.13.7)
 
@@ -13950,6 +14093,76 @@ So a menu turned upward keeps its left edge and puts its bottom where its top wo
 one turned leftward keeps its top and puts its right edge about 2 px left of the caret (or the
 click), 4 px left of where its left edge would have been.
 
+### What Edit link and Edit tag do, 2026-12-24
+
+Obsidian 1.15.1 (`tools/obsidian-probe/edit-link-tag.mjs`, results in
+`tools/obsidian-probe/results/2026-12-24-edit-link-tag.json`), the rows clicked in Live Preview and Source
+mode, which agree.
+
+**Each row only selects text.** The menu closes, the editor has the focus, and the part one would retype is
+selected. Nothing is written, no modal opens, no other note changes:
+
+| Clicked on | Row | Selected |
+| --- | --- | --- |
+| `[[Target]]`, `[[Target#Part]]`, the dangling `[[Nowhere]]` | Edit link | all between the brackets |
+| `[[Target\|shown text]]` | Edit link | `Target\|shown text`, alias included |
+| `[label](Target.md)`, `[site](https://example.com/)` | Edit link | the destination, not the label |
+| `https://example.com/` | Edit link | the address |
+| `![[Target]]` (Source mode) | Edit link | `Target` |
+| `#probe`, `#area/sub` | Edit tag | the name without the `#` |
+
+Typing then replaces the selection as any typing does; inside a wikilink it raises the link suggestions. So
+neither row is a rename: the tag's other uses and the link's target stay as they are.
+
+The menus around the row: an external link or a bare address starts with *Open link in default browser*, a
+dangling link with *Create this file*, each then the text rows. **Not observed:** an embed in Live Preview,
+where the probe's right click landed beside the embed and raised the margin's menu (*Readable line length*,
+*Line numbers*, *Inline title*).
+
+**Scoria** draws neither row.
+
+### Where a plugin's menu rows land, 2026-12-24
+
+Obsidian 1.15.1, two throwaway plugins adding a row for each of a list of sections in `file-menu` and
+`editor-menu` (`tools/obsidian-probe/plugin-menu-rows.mjs`, results in
+`tools/obsidian-probe/results/2026-12-24-plugin-menu-rows.json`; `s01-one-each` and `s02-one-each` have one
+known section, none, and an unknown one).
+
+**A section the menu draws**: the row goes after that section's rows, but only after those already in the
+menu when the event fires. More options and a tab's menu add some of their own later, so there a plugin's
+`action` rows come after *Merge entire file with...* and before *Add file property* and *Export to PDF...*,
+its `pane` rows after *Backlinks in document* and before *Reading view*, its `view` rows before *Open linked
+view*. Copy path has no section of its own and stands with `info`, whose rows go before it.
+
+**A section Obsidian knows but this menu does not draw** has a fixed place, in a group of its own: `title`
+first of all, `open` near the top, `info` before Copy path, `view` after it.
+
+**No section** (or an empty one): one group, after `system` and **before** `danger`, so above *Rename...* and
+*Delete*. In the editor's menu it is after the clipboard rows, `info`, `action` and `view`.
+
+**An unknown section**, and in a file's menu also the editor's own names (`clipboard`, `selection`, ...): the
+very end, after `danger`, a group for each name.
+
+**Several plugins**: in each section the plugins' rows stand in the order the plugins were loaded, which is
+the order of `community-plugins.json`; the same two written the other way round gave the other order. A
+plugin's own rows keep the order it added them in.
+
+**On a wikilink** in the editor `file-menu` fires first (source `link-context-menu`) and `editor-menu` second,
+on the one menu, so a plugin that listens to both has rows from both. The other sources seen are
+`file-explorer-context-menu`, `more-options` and `tab-header`.
+
+**What `editor-menu` sees after a right click outside the selection**: the *old* selection and caret. With
+`First line` selected and a click three lines down, `getSelection()` in the handler is `First line` and the
+cursor its end; by the time the menu is drawn the caret is at the click and nothing is selected. With nothing
+selected the handler sees the old caret, too. A click inside the selection leaves it as it is. This held in
+28 of 28 clicks of the recorded run, in both modes; an earlier run of the same script had one click in Source
+mode where the handler saw the new caret and no selection.
+
+**Scoria** (`file_menu::with_plugin_rows`) differs in all but the common case. A row of a drawn section goes
+after the section's last row, never before *Add file property*; a row with no section, or with one the menu
+does not draw, goes to the very end, after Delete; the plugins' rows are in the order of their ids; and an
+editor target carries the selection and caret as they are after the click.
+
 ### The editor menu's submenus
 
 Hovering **Format**, **Paragraph** and **Insert** (real pointer moves) opens each. The rows were
@@ -14469,10 +14682,27 @@ time.
 Scoria focuses the inline title with its whole text selected since 2026-12-24 (before, every
 gesture opened a "Rename file" prompt over the new note), so typing replaces `Untitled` and Enter
 renames the file; see
-[[Development#A new note opens with its inline title focused, 2026-12-24]]. **Unprobed:** what Obsidian focuses with `showInlineTitle` off, where Scoria still
-opens the rename prompt `workspace:edit-file-title` opens; and which view a new note opens in
-under `defaultViewMode: preview`, where Scoria edits it (`livePreview` choosing Live Preview or
-Source). `file-explorer:new-file-in-new-pane` opens a new tab rather than a split in Scoria.
+[[Development#A new note opens with its inline title focused, 2026-12-24]].
+
+### A new note without an inline title, in reading mode, and in a new pane
+
+Obsidian 1.15.1, 2026-12-24 (`tools/obsidian-probe/new-note-view.mjs`, results in
+`tools/obsidian-probe/results/2026-12-24-new-note-view.json`): the five gestures of the table above under
+`showInlineTitle` on and off and `defaultViewMode` `source` and `preview`, twenty runs that differ only as
+follows.
+
+- **With `showInlineTitle` off the view header's title takes the focus** (`.view-header-title`, which is
+  always `contenteditable`), with `Untitled` selected, as the inline title does when it is on. Typing replaces the name;
+  Enter renames the file and puts the focus in the editor. No modal and no row in the file tree is involved.
+- **A new note opens for editing under `defaultViewMode: preview` too**, in Live Preview. The setting had
+  taken: in the same session an existing note opened in a new tab came up in reading view
+  (`2026-12-24-new-note-view-control.json`).
+- **`file-explorer:new-file-in-new-pane`** ("Create note to the right") makes a new tab group to the right of
+  the current one, half its width, holding only the new note, which is active.
+
+**Scoria** matches the second. With `showInlineTitle` off it opens the rename prompt that
+`workspace:edit-file-title` opens, though its view header title is already a field; and
+`file-explorer:new-file-in-new-pane` opens a new tab in the same group.
 
 ### The Outline's heading drag
 
@@ -15611,13 +15841,15 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
     lowercase ASCII letters, digits and `-` (a section also `_` and `.`) within 64 bytes, or
     empty; one that is not adds no rows and is reported. A plugin that traps or runs out of
     time adds no rows, is reported and started again, and the menu opens with the others'
-    rows; three menus in a row and it is asked about none until it is loaded again.
+    rows. Three menus in a row that end in any of these, a wrong answer included, and it is
+    asked about none until it is loaded again.
   - *Drawing.* A row is drawn like the menu's own: its title, its icon if the app bundles a
     Lucide icon of that name (`lucide-` in front is taken off; none otherwise), greyed and
     inert when `disabled`, a check at its right when `checked`. A row whose section is one of
     the menu's `data-section` names and is drawn in this menu goes after that section's last
     row; every other row goes after the menu's own rows, rows of one section together, a
-    separator between sections. Where Obsidian puts a plugin's row was not probed.
+    separator between sections. Obsidian's placement was probed later the same day and
+    differs, see [[#Where a plugin's menu rows land, 2026-12-24]].
   - *A click.* Told to `menus.click(target, id)` with the target the rows were asked for, and
     run as a command's `run` is: the same grants and time limit, changes made when it returns
     `ok`, the active note and the open notes as their editors hold them. Refused without a
@@ -15641,7 +15873,12 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   within its ticks it is started at its next call instead, and that call says why when it
   still cannot. The ticks are of the wall clock, so a machine too busy to run a plugin can
   make a healthy one miss them. A component is at most 8 MiB,
-  a note handed to one at most 2 MiB, a plugin's memory at most 32 MiB.
+  a note handed to one at most 2 MiB, a plugin's linear memory at most 32 MiB. One answer of a
+  plugin's, or the arguments of one call it makes to the host, copies at most 32 MiB out of it,
+  counted as wasmtime copies: a string a list names twice counts twice. Past that the call is a
+  trap ("the plugin stopped: it handed over more than 32 MiB at once"), with what a trap brings
+  wherever it happens; in `commands` or `code-blocks` the plugin is not loaded. The message of an
+  error a plugin answers with is cut to 4,096 bytes, the most a notice may have.
 - **Compiled code.** Kept outside the vault, in Scoria's configuration folder (the one
   `scoria.json` is in): `plugin-cache/<name>.cwasm`, the name the SHA-256 of the component's
   bytes and of what wasmtime's compiled code depends on, the file the SHA-256 of the code followed

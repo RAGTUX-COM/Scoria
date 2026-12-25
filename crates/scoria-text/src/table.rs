@@ -7,6 +7,7 @@
 //! rewrites the whole table, which is what Obsidian does: see
 //! [[Specification#Observed table editing behavior, Obsidian 1.14.4]].
 
+use crate::buffer::{EditKind, TextBuffer};
 use scoria_markdown::{parse, Alignment, BlockKind};
 use std::ops::Range;
 
@@ -149,22 +150,40 @@ impl Table {
         start + self.cell_start(row, col)
     }
 
+    /// Puts `text` in the cell at `row`, `col` and renders the table: what
+    /// each key typed in a cell writes in Obsidian 1.15.1, where the header
+    /// and the delimiter row grow and shrink with the cell
+    /// ([[Specification#Typing into an empty table cell, 2026-12-24]]).
+    /// With it, the bytes of the cell's text in the rendered table.
+    /// `text` is already what [`cell_text`] makes of the typing; a space at
+    /// its end counts in the column's width.
+    pub fn type_cell(&mut self, row: usize, col: usize, text: &str) -> (String, Range<usize>) {
+        self.rows[row][col] = text.to_string();
+        let out = self.render();
+        let room = self.widths()[col].saturating_sub(width(text));
+        let start = self.cursor_at(&out, row, col) + left_pad(room, self.alignments[col]);
+        (out, start..start + text.len())
+    }
+
     fn empty_row(&self) -> Vec<String> {
         vec![String::new(); self.columns()]
     }
 }
 
+/// How much of a cell's padding stands before its text.
+fn left_pad(room: usize, align: Alignment) -> usize {
+    match align {
+        Alignment::Right => room,
+        // The odd space goes on the right.
+        Alignment::Center => room / 2,
+        _ => 0,
+    }
+}
+
 fn pad(cell: &str, to: usize, align: Alignment) -> String {
     let room = to.saturating_sub(width(cell));
-    match align {
-        Alignment::Right => format!("{}{cell}", " ".repeat(room)),
-        // The odd space goes on the right.
-        Alignment::Center => {
-            let left = room / 2;
-            format!("{}{cell}{}", " ".repeat(left), " ".repeat(room - left))
-        }
-        _ => format!("{cell}{}", " ".repeat(room)),
-    }
+    let left = left_pad(room, align);
+    format!("{}{cell}{}", " ".repeat(left), " ".repeat(room - left))
 }
 
 fn push_row(out: &mut String, row: &[String], widths: &[usize], alignments: &[Alignment]) {
@@ -426,22 +445,6 @@ pub fn move_line(at: &TableAt, columns: bool, from: usize, slot: usize) -> Optio
     Some(TableEdit { text, cursor })
 }
 
-/// The table at `at` written as a command writes it, every cell padded to
-/// its column, with the cursor at the start of the cell it was in. The
-/// caller compares the text with the bytes it replaces: a table that is
-/// already padded is left alone.
-///
-/// Obsidian 1.15.0 rewrites a table this way on the first click into a
-/// cell, with nothing typed (`| A | B |` became `| A   | B   |`), so a
-/// table is not left ragged once a caret has been in it, even though
-/// typing itself re-pads nothing ([[Specification#Observed table
-/// behavior]], the `inline-title-and-table-entry` probe of 2026-11-08).
-pub fn repad(at: &TableAt) -> TableEdit {
-    let text = at.table.render();
-    let cursor = at.table.cursor_at(&text, at.row, at.col);
-    TableEdit { text, cursor }
-}
-
 /// Appends an empty row under the last row, or an empty column to the
 /// right of the last when `columns` is set: what the "+" bar below a table
 /// and the one to its right do (probe of 2026-11-08, `table-handles`). The
@@ -492,9 +495,7 @@ fn swap_columns(t: &mut Table, a: usize, b: usize) {
 /// What text typed into a cell is written as.
 ///
 /// A bare `|` would split the cell in two and a newline would end the row,
-/// so both are kept inside the cell they were typed in. Editing a cell
-/// re-pads nothing: Obsidian only re-pads when a table command runs, so the
-/// rest of the table keeps its bytes.
+/// so both are kept inside the cell they were typed in.
 pub fn cell_text(typed: &str) -> String {
     let mut out = String::with_capacity(typed.len());
     let mut chars = typed.chars().peekable();
@@ -511,6 +512,141 @@ pub fn cell_text(typed: &str) -> String {
         }
     }
     out
+}
+
+/// A cell of a [`TextBuffer`]'s table that is being typed into, from the
+/// click that opens it to the key that leaves it. Every key renders the
+/// table again around the cell, and all of them are one undo step.
+#[derive(Debug, Clone)]
+pub struct TypedCell {
+    /// Where the table starts, which no key in it moves.
+    pub start: usize,
+    /// The cell's row, the header being 0, and its column.
+    pub row: usize,
+    pub col: usize,
+    table: Table,
+    /// The table's bytes as they were last written.
+    bytes: String,
+    /// The bytes of the cell's text in the buffer.
+    cell: Range<usize>,
+    /// The undo history's depth when the cell opened.
+    undo_base: usize,
+    wrote: bool,
+}
+
+/// What [`TypedCell::write`] did to the buffer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CellWrite {
+    /// Only the caret moved.
+    Caret,
+    /// The table was rewritten.
+    Table,
+    /// Nothing: the table's bytes are not the ones last written, so
+    /// something else has changed the text and the cell is no longer open.
+    Lost,
+}
+
+impl TypedCell {
+    /// Opens the cell at `offset`, and says whether the table was ragged
+    /// and has been re-padded for it, as a step of its own: Obsidian 1.15.0
+    /// pads a table on the first click into a cell, with nothing typed
+    /// (`| A | B |` became `| A   | B   |`, the
+    /// `inline-title-and-table-entry` probe of 2026-11-08). One already
+    /// padded is left alone. `None` outside the tables [`table_at`] finds.
+    pub fn open(buf: &mut TextBuffer, offset: usize) -> Option<(TypedCell, bool)> {
+        let at = table_at(buf.text(), offset)?;
+        let (row, col, start) = (at.row, at.col, at.span.start);
+        // A row written with too few cells has nowhere to type.
+        at.cells.get(row)?.get(col)?;
+        let mut table = at.table;
+        let text = table.rows[row][col].clone();
+        let (bytes, cell) = table.type_cell(row, col, &text);
+        let ragged = buf.text()[at.span.clone()] != bytes;
+        if ragged {
+            buf.edit(at.span, &bytes, EditKind::Other);
+        }
+        let open = TypedCell {
+            start,
+            row,
+            col,
+            table,
+            bytes,
+            cell: start + cell.start..start + cell.end,
+            undo_base: buf.undo_depth(),
+            wrote: false,
+        };
+        Some((open, ragged))
+    }
+
+    /// The cell's source.
+    pub fn text(&self) -> &str {
+        &self.table.rows[self.row][self.col]
+    }
+
+    /// Where the cell's text starts in the buffer.
+    pub fn text_start(&self) -> usize {
+        self.cell.start
+    }
+
+    /// Where the table ends, its last newline excluded.
+    pub fn end(&self) -> usize {
+        self.start + self.bytes.len()
+    }
+
+    /// The bytes of the table's header line.
+    pub fn header(&self) -> Range<usize> {
+        self.start..self.start + self.bytes.find('\n').unwrap_or(self.bytes.len())
+    }
+
+    /// Whether this is the table's last cell.
+    pub fn is_last(&self) -> bool {
+        self.row + 1 == self.table.rows.len() && self.col + 1 == self.table.columns()
+    }
+
+    /// Whether anything has been written since the cell opened.
+    pub fn wrote(&self) -> bool {
+        self.wrote
+    }
+
+    /// Writes `typed`, the cell's text as it is after a key, with the
+    /// buffer's caret at byte `caret` of it.
+    pub fn write(&mut self, buf: &mut TextBuffer, typed: &str, caret: usize) -> CellWrite {
+        let range = self.start..self.end();
+        if buf.text().get(range.clone()) != Some(self.bytes.as_str()) {
+            return CellWrite::Lost;
+        }
+        let text = cell_text(typed);
+        let caret = cell_text(&typed[..caret]).len().min(text.len());
+        let mut new = None;
+        if self.text() != text {
+            let (bytes, cell) = self.table.type_cell(self.row, self.col, &text);
+            self.cell = self.start + cell.start..self.start + cell.end;
+            // A space typed at the end can leave the bytes as they are.
+            new = Some(bytes).filter(|bytes| *bytes != self.bytes);
+        }
+        let head = self.cell.start + caret;
+        let Some(new) = new else {
+            buf.head = head;
+            buf.anchor = head;
+            return CellWrite::Caret;
+        };
+        buf.rewrite(range, &new, head, self.undo_base);
+        self.bytes = new;
+        self.wrote = true;
+        CellWrite::Table
+    }
+}
+
+/// What `text` typed into the empty cell at `at` replaces, and with what:
+/// it takes the padding's place, one space either side of it and the cell
+/// as wide as it was where there is room. For a table [`table_at`] does not
+/// find, one inside a callout, whose other rows are left alone.
+pub fn fill_empty_cell(source: &str, at: usize, text: &str) -> (Range<usize>, String) {
+    let blank = |c: char| c == ' ' || c == '\t';
+    let start = source[..at].trim_end_matches(blank).len();
+    let end = source.len() - source[at..].trim_start_matches(blank).len();
+    let room = (end - start).saturating_sub(width(text) + 2);
+    (start..end, format!(" {text}{} ", " ".repeat(room)))
 }
 
 /// The table `editor:insert-table` writes: a blank line, then two by two
@@ -718,20 +854,23 @@ mod tests {
     }
 
     /// A ragged table is re-padded as a click into a cell re-pads it, the
-    /// cursor staying in the cell; one already padded renders to itself.
+    /// cursor staying in the cell; one already padded is not touched.
     #[test]
-    fn repad_pads_every_cell_and_keeps_the_cursor_in_its_cell() {
+    fn opening_a_cell_pads_a_ragged_table_and_only_that() {
         let text = "x\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n| 3 | 4444 |\n\ny\n";
-        let at = table_at(text, text.find("| 3").unwrap() + 2).expect("a table");
-        let edit = repad(&at);
+        let mut buf = TextBuffer::from_file(text);
+        let (cell, ragged) = TypedCell::open(&mut buf, text.find("| 3").unwrap() + 2).unwrap();
+        assert!(ragged);
+        let padded = "x\n\n| A   | B    |\n| --- | ---- |\n| 1   | 2    |\n| 3   | 4444 |\n\ny\n";
+        assert_eq!(buf.text(), padded);
         assert_eq!(
-            edit.text,
-            "| A   | B    |\n| --- | ---- |\n| 1   | 2    |\n| 3   | 4444 |"
+            (cell.text(), cell.text_start()),
+            ("3", padded.find('3').unwrap())
         );
-        assert_eq!(&edit.text[edit.cursor..edit.cursor + 1], "3");
-        let padded = format!("x\n\n{}\n\ny\n", edit.text);
-        let at = table_at(&padded, padded.find("| 3").unwrap() + 2).expect("a table");
-        assert_eq!(repad(&at).text, edit.text);
+        let mut buf = TextBuffer::from_file(padded);
+        let (_, ragged) = TypedCell::open(&mut buf, padded.find('4').unwrap()).unwrap();
+        assert!(!ragged && !buf.can_undo());
+        assert!(TypedCell::open(&mut buf, 0).is_none(), "no table there");
     }
 
     #[test]
@@ -856,6 +995,179 @@ mod tests {
         // A newline would end the row.
         assert_eq!(cell_text("two\nlines"), "two lines");
         assert_eq!(cell_text("`a|b`"), "`a\\|b`");
+    }
+
+    /// Types `keys` one at a time into the empty second cell of the last
+    /// row and returns the table after each, the caret's column in its row
+    /// checked against the probe's.
+    fn typed(src: &str, keys: &str, carets: &[usize]) -> Vec<String> {
+        let at = table_at(src, 0).expect("a table");
+        // The click has padded the table already.
+        let mut table = table_at(&at.table.render(), 0).unwrap().table;
+        let row = table.rows.len() - 1;
+        let mut text = String::new();
+        keys.chars()
+            .enumerate()
+            .map(|(ix, key)| {
+                text.push(key);
+                let (out, cell) = table.type_cell(row, 1, &text);
+                assert_eq!(&out[cell.clone()], text);
+                let line = out[..cell.end].rfind('\n').unwrap() + 1;
+                assert_eq!(cell.end - line, carets[ix], "the caret after {text:?}");
+                out
+            })
+            .collect()
+    }
+
+    /// The rows Obsidian 1.15.1 showed after each of `x`, `y`, a space and
+    /// `z`, and the file at the end (`table-empty-cell.mjs`, `s01`).
+    #[test]
+    fn each_key_in_an_empty_cell_pads_the_whole_table() {
+        let last = |tables: &[String]| -> Vec<String> {
+            let rows = tables.iter().map(|t| t.lines().last().unwrap());
+            rows.map(str::to_string).collect()
+        };
+        for src in [
+            "| A   | B   |\n| --- | --- |\n| 1   |     |",
+            "| A | B |\n| --- | --- |\n| 1 | |",
+            "|A|B|\n|---|---|\n|1||",
+            "A | B\n--- | ---\n1 | ",
+        ] {
+            let out = typed(src, "xy z", &[9, 10, 11, 12]);
+            assert_eq!(
+                last(&out),
+                [
+                    "| 1   | x   |",
+                    "| 1   | xy  |",
+                    "| 1   | xy  |",
+                    "| 1   | xy z |"
+                ]
+            );
+            assert_eq!(out[1], "| A   | B   |\n| --- | --- |\n| 1   | xy  |");
+            assert_eq!(out[3], "| A   | B    |\n| --- | ---- |\n| 1   | xy z |");
+        }
+        let wide = "| A    | Bigger head |\n| ---- | ----------- |\n| 1    |             |";
+        assert_eq!(
+            typed(wide, "xy z", &[9, 10, 11, 12])[3],
+            "| A   | Bigger head |\n| --- | ----------- |\n| 1   | xy z        |"
+        );
+        let right = "| A   |   B |\n| --- | --: |\n| 1   |     |";
+        let out = typed(right, "xy z", &[11, 11, 11, 12]);
+        assert_eq!(
+            last(&out),
+            [
+                "| 1   |   x |",
+                "| 1   |  xy |",
+                "| 1   | xy  |",
+                "| 1   | xy z |"
+            ]
+        );
+        assert!(out[3].starts_with("| A   |    B |\n| --- | ---: |\n"));
+        let centre = "| A   |  B  |\n| --- | :-: |\n| 1   |     |";
+        let out = typed(centre, "xy z", &[10, 10, 11, 12]);
+        assert_eq!(
+            last(&out),
+            [
+                "| 1   |  x  |",
+                "| 1   | xy  |",
+                "| 1   | xy  |",
+                "| 1   | xy z |"
+            ]
+        );
+        assert!(out[3].starts_with("| A   |  B   |\n| --- | :--: |\n"));
+    }
+
+    /// Opens the cell at `at` and writes each of `texts` in turn, the caret
+    /// at its end.
+    fn type_at(buf: &mut TextBuffer, at: usize, texts: &[&str]) -> TypedCell {
+        let (mut cell, _) = TypedCell::open(buf, at).expect("a cell");
+        for text in texts {
+            assert_ne!(cell.write(buf, text, text.len()), CellWrite::Lost);
+        }
+        cell
+    }
+
+    #[test]
+    fn a_word_typed_in_a_cell_is_one_undo_step_and_keeps_the_files_endings() {
+        let file = "é\r\n\r\n| A | B |\r\n| --- | --- |\r\n| 1 | |\r\n\r\nend\r\n";
+        let mut buf = TextBuffer::from_file(file);
+        let at = buf.text().find("| |").unwrap() + 1;
+        let (mut cell, ragged) = TypedCell::open(&mut buf, at).unwrap();
+        assert!(ragged && !cell.wrote());
+        let padded = buf.text().to_string();
+        assert_eq!(buf.undo_depth(), 1);
+        for text in ["x", "xy", "xy ", "xy |"] {
+            cell.write(&mut buf, text, text.len());
+        }
+        assert_eq!(
+            buf.file_contents(),
+            "é\r\n\r\n| A   | B     |\r\n| --- | ----- |\r\n| 1   | xy \\| |\r\n\r\nend\r\n"
+        );
+        // The caret counts the escape the pipe is written with.
+        assert_eq!(
+            &buf.text()[..buf.head],
+            &buf.text()[..cell.text_start() + 5]
+        );
+        assert_eq!(buf.undo_depth(), 2);
+        assert!(buf.undo());
+        assert_eq!(buf.text(), padded);
+        assert!(buf.undo());
+        assert_eq!(buf.file_contents(), file);
+        assert!(buf.redo() && buf.redo());
+        assert!(buf.text().contains("| 1   | xy \\| |"));
+    }
+
+    #[test]
+    fn a_second_visit_to_a_cell_is_a_second_step() {
+        let mut buf = TextBuffer::from_file("| A   |\n| --- |\n|     |\n");
+        let at = 17;
+        type_at(&mut buf, at, &["o", "on", "one"]);
+        type_at(&mut buf, at, &["one ", "one t"]);
+        assert_eq!(buf.text(), "| A     |\n| ----- |\n| one t |\n");
+        assert_eq!(buf.undo_depth(), 2);
+        buf.undo();
+        assert_eq!(buf.text(), "| A   |\n| --- |\n| one |\n");
+    }
+
+    #[test]
+    fn a_cell_deleted_back_to_nothing_leaves_nothing_to_undo() {
+        let file = "| A   | B   |\n| --- | --- |\n| 1   |     |\n";
+        let mut buf = TextBuffer::from_file(file);
+        let at = file.len() - 3;
+        let mut cell = type_at(&mut buf, at, &["wide", "wid", ""]);
+        assert_eq!((buf.text(), buf.undo_depth()), (file, 0));
+        // Something else writing in the table closes the cell.
+        buf.edit(2..3, "Q", EditKind::Other);
+        assert_eq!(cell.write(&mut buf, "x", 1), CellWrite::Lost);
+        assert!(buf.text().starts_with("| Q   | B   |"));
+    }
+
+    #[test]
+    fn a_typed_cell_reads_back_as_what_was_typed() {
+        let src = "| é | 字 |\n| :-- | --: |\n| ü |  |\n| `a\\|b` | x |";
+        let mut table = table_at(src, 0).unwrap().table;
+        for text in ["字é", "a\\|b", "\u{1f469}\u{200d}\u{1f52c} q", ""] {
+            let (out, cell) = table.type_cell(1, 1, text);
+            assert_eq!(&out[cell], text);
+            let again = table_at(&out, 0).expect("still a table").table;
+            assert_eq!(again, table, "{text:?}");
+        }
+        // Emptied, the table is what the padding alone makes it.
+        assert_eq!(table.render(), table_at(src, 0).unwrap().table.render());
+    }
+
+    #[test]
+    fn a_nested_empty_cell_is_filled_in_place_of_its_padding() {
+        let fill = |src: &str, at: usize, text: &str| {
+            let (range, new) = fill_empty_cell(src, at, text);
+            let mut out = src.to_string();
+            out.replace_range(range, &new);
+            out
+        };
+        assert_eq!(fill("> | 1   |     |", 9, "xy"), "> | 1   | xy  |");
+        assert_eq!(fill("> | 1   |     |", 9, "é字"), "> | 1   | é字  |");
+        assert_eq!(fill("> |1||", 5, "xy"), "> |1| xy |");
+        assert_eq!(fill("> | 1 | |", 7, "long one"), "> | 1 | long one |");
     }
 
     #[test]

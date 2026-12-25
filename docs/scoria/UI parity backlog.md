@@ -30,11 +30,14 @@ collected under [[#Was declined until Obsidian was probed — all of it now is]]
 **Read the `Landed` lines first.** An entry whose first line after the severity reads
 `**Landed <date>**` describes behaviour that has since been fixed; the evidence under it is kept
 because the Obsidian half is still the record of what was observed, but the **Scoria** paragraph
-describes a binary that no longer exists. Forty entries are marked so far, twenty-five of
-them on 2026-10-24, three (the folding ones) on 2026-10-26 and two on
-2026-10-28 — the pass of 2026-10-28 also found that eleven unmarked items of
-the UI-rules entry had been built without anyone striking them off, which is
-the clearest warning this file can give about acting on an unmarked entry. Before acting on an unmarked entry, check the behaviour in the running app:
+describes a binary that no longer exists. Counted on 2026-12-24, the file has 94 `###` headings and
+90 of them open on such a line (one, "HTML other than an `<img>`-only block", on a *Half landed* with
+the rest under it). The four without one are "Status of the commands" and "Wave 8", which are
+records, and "Manage" and "Check for updates", which are left as they are on purpose. What is open
+now is therefore not a list of entries but the **Still open** and **Still out** sentences inside
+landed ones: search for those. The pass of 2026-10-28 found eleven unmarked items of the UI-rules
+entry built without anyone striking them off, and the one of 2026-12-24 found several "still open"
+sentences whose half had landed elsewhere, so before acting on either, check the behaviour in the running app:
 several of the ones marked that day turned out to have been fixed already, by work that landed
 after this audit was written.
 
@@ -77,8 +80,8 @@ Plus one the triage found that neither audit had: a panic that killed the app, f
 Most of the 50 are the same large gaps the first pass had already filed — no tabs, no ribbon, the
 Hotkeys tab, the graph controls panel — and they are not duplicated below. What the triage added is
 twenty entries nobody had filed before and fresh evidence on a dozen more; both are folded into the
-sections that follow, so the sections held **61 open entries** in total; the five large builds of 2026-10-20 and the
-four small entries they carried closed nine of them, so **52 remain** — plus one filed after the frame work of the same evening, below; the Files header of 2026-10-21 closed one more and halved two, and the explorer keyboard the same day closed the halved header entry. The UI-rules pass of 2026-10-28 closed two more and filed two of its own (the explorer's context menus and the reading view's property pills), both of them work its own build deliberately left. The Bases pass of 2026-11-01 filed thirteen more under [[#Bases]], the first entries this file holds for that view, and the build of the same day landed the first seven.
+sections that follow, so on 2026-10-20 the sections held **61 open entries** in total; the five large builds of 2026-10-20 and the
+four small entries they carried closed nine of them, so 52 remained that evening — plus one filed after the frame work of the same evening, below; the Files header of 2026-10-21 closed one more and halved two, and the explorer keyboard the same day closed the halved header entry. The UI-rules pass of 2026-10-28 closed two more and filed two of its own (the explorer's context menus and the reading view's property pills), both of them work its own build deliberately left. The Bases pass of 2026-11-01 filed thirteen more under [[#Bases]], the first entries this file holds for that view, and the build of the same day landed the first seven. The count was not kept up after that; the paragraph under *Read the `Landed` lines first* has the current one.
 
 ## Files view and file operations
 
@@ -122,9 +125,10 @@ abandoned the rename altogether — a fourth answer Obsidian does not have. Esca
 outside are now "Do not update". Scoria still asks before it renames rather than after, which is
 not observable: all four answers leave the same bytes.
 
-Which of the three buttons carries `mod-cta` was never recorded, so Enter keeps doing what it did
-before the third button arrived — updating once — and "Just once" is the accented one. That is the
-one piece of this modal still unprobed.
+**The accented button was settled on 2026-11-09** (`gate-leftovers.mjs`, `s04`, 1.15.0): none of the
+three carries `mod-cta`, focus starts on "Always update", and Enter left the modal up. Scoria draws
+none of them accented either; see
+[[Specification#The 2026-10-25 pass: real drags, and the inline rename committed]].
 
 ### The explorer renames in a modal where Obsidian edits the row in place
 
@@ -186,12 +190,15 @@ replaces the name and Enter renames the file through the title's own commit. Eve
 gesture goes through it: the Files header's button and the empty tab's pill (both run
 `file-explorer:new-file`), the command and its `-in-current-tab` and `-in-new-pane` variants
 (Ctrl+N), and a folder's menu. The ribbon has no New note button, in Obsidian's default ribbon
-or Scoria's. Held by `a_new_notes_title_opens_with_all_of_its_name_selected`. **Still open:**
-with `showInlineTitle` off there is no inline title to focus, and what Obsidian focuses then
-is unrecorded, so Scoria keeps the old rename prompt for
-that case; and a new note always opens in editing (Live Preview or Source, by `livePreview`),
-even under `defaultViewMode: preview`, which is also unprobed in Obsidian. Driven in the app
+or Scoria's. Held by `a_new_notes_title_opens_with_all_of_its_name_selected`. Driven in the app
 through the command only; a folder's menu and the header button's click were not.
+
+**Probed 2026-12-24** (`new-note-view.mjs`, 1.15.1,
+[[Specification#A new note without an inline title, in reading mode, and in a new pane]]). A new note
+opens for editing under `defaultViewMode: preview` too, so Scoria matches there. **Still open**, both
+now specified: with `showInlineTitle` off Obsidian focuses the *view header's* title with `Untitled`
+selected, where Scoria still opens the rename prompt; and `file-explorer:new-file-in-new-pane` splits
+to the right, where Scoria opens a tab.
 
 Found while landing the row's inline rename above, by checking its claim about New note against
 the measurement rather than the gate log.
@@ -386,9 +393,8 @@ were cut from Lucide's own source (`clipboard`, `folder-open`, `folder-search`,
 `separator-vertical`, `pen-line`). See
 [[Development#The explorer's context menus, 2026-10-28]].
 
-What is still left out, and why, is
-[[#Five context-menu items wait on features Scoria has not got]] -- four items
-plus a folder's "Make a copy". Obsidian's file row has no creation items;
+What was still left out, and why, is
+[[#Five context-menu items wait on features Scoria has not got]]; one of the five is out today. Obsidian's file row has no creation items;
 Scoria's used to offer "New note" and "New folder" there, which was the one
 thing in these menus that was wrong rather than merely missing, and it is gone.
 
@@ -421,20 +427,25 @@ dead rows. Nine icons would need cutting from lucide's own source first (`separa
 
 *low, missing-feature, large* · **Filed:** 2026-10-28
 
-**Two of the five landed 2026-10-30.** *Show in system explorer* is in the file, folder and Links
-menus: the D-Bus `org.freedesktop.FileManager1.ShowItems` call through `dbus-send`, with `xdg-open`
-on the parent folder as the fallback, `open -R` on macOS and `explorer /select,` on Windows, one
-platform table with the file-URL escaping tested beside it. *Make a copy* is a folder row:
-`Vault::duplicate` takes a file or a folder, the copy is a sibling on the first free name (a folder's
-name is never split on a dot), and a folder's copy walks what the scanner would index and copies
-every file's bytes verbatim. **No link is rewritten** -- this entry assumed a folder copy must
-rewrite the links of the notes it copies, and that is unobserved; a byte-identical copy loses
-nothing, so it waits for a probe. OBSERVE: what Obsidian does to the links of a copied folder's
-notes. Three items are still out: *Open in new window* (no second window), *Merge entire file
-with...* and *Open version history*. **Landed 2026-11-09**: *Open in new window* is drawn on every
-menu that had it, since the popout windows exist (multi-window step 3, see
-[[Development#Multi-window, the design, 2026-11-09]]), and `open-link-in-new-window` runs; the
-two others stay out.
+**Landed 2026-10-30, 2026-11-09**: four of the five; only *Open version history* is still out, since
+it is Obsidian Sync's and Scoria has no store for it.
+
+- *Show in system explorer* (2026-10-30) is in the file, folder and Links menus: the D-Bus
+  `org.freedesktop.FileManager1.ShowItems` call through `dbus-send`, with `xdg-open` on the parent
+  folder as the fallback, `open -R` on macOS and `explorer /select,` on Windows, one platform table
+  with the file-URL escaping tested beside it.
+- *Make a copy* on a folder (2026-10-30): `Vault::duplicate` takes a file or a folder, the copy is a
+  sibling on the first free name (a folder's name is never split on a dot), and every file's bytes
+  are copied verbatim. This entry had assumed that a folder copy rewrites the links of the notes it
+  copies. **Probed 2026-12-24** (`folder-copy-links.mjs`, 1.15.1,
+  [[Specification#Copying a folder, 2026-12-24]]): it rewrites none, so the bytes match. **Still
+  open**: Obsidian puts the new folder's row straight into inline rename and also copies files whose
+  names start with a dot; Scoria only reveals the row and leaves dot entries out. For a single note,
+  Obsidian opens the copy with its inline title focused and selected; Scoria opens it without.
+- *Open in new window* (2026-11-09) is drawn on every menu that had it, since the popout windows
+  exist (multi-window step 3, see [[Development#Multi-window, the design, 2026-11-09]]), and
+  `open-link-in-new-window` runs.
+- *Merge entire file with...* (2026-11-09) came with the Note composer.
 
 **Obsidian.** The captured menus
 ([[Specification#The file explorer's context menus]]) hold five rows the
@@ -452,7 +463,7 @@ two others stay out.
 it can run. Dropping the only item of a section drops that section's separator
 with it, so the file menu has no `view` separator where the capture has one.
 
-**Fix.** Four jobs in rising order of size. *Show in system explorer* is the
+**Fix, as it was planned.** Four jobs in rising order of size. *Show in system explorer* is the
 nearest: a D-Bus call with an `xdg-open` on the parent folder as the fallback,
 beside the `open_in_default_app` that landed. *Make a copy* on a folder is a
 `scoria-vault` job -- walk the folder, copy it to `available_path`, and run the
@@ -850,8 +861,10 @@ above line 0 from the same `header_height`, so the first line sits at one y in b
 switch does not move the text; for the scroll maths the header belongs to line 0. Only a markdown
 note gets one -- not the image a synthetic model embeds, nor a file no view can draw. The h1
 metrics are the reading view's own `heading_style(1)`, not a fresh measurement of Obsidian's
-`.inline-title`. Click-to-rename on the inline title is **not** built, and the entry's own note
-stands: what a plain click on the *view header* title does was never settled.
+`.inline-title`. Click-to-rename was not built that day; both titles are fields now, the view
+header's since 2026-10-28 and the inline title in Live Preview and Source mode since 2026-11-08
+([[#The inline title is not a field, and an arrow key into a table loses the caret]]). **Still open**:
+the reading view's inline title is not one.
 
 **Amended 2026-12-12** (issue #72): the sibling row was the bug. Drawn outside the list it stayed
 pinned at the top of the view while the blocks scrolled under it, on every platform (first seen on
@@ -929,12 +942,12 @@ with the fold-persistence fix above, since both want the same per-path store.
 
 *low, bug, medium*
 
+**Landed 2026-11-02**: a note opened in an editing mode hands the reading view its text without building it (`ReadingView::set_note_later`), and the model is built on the first read -- the switch to reading view, a fold sync, a control-socket state dump -- so an editing session no longer pays for a view it is not showing. The debug status still times the build where it happens.
+
 **Half landed 2026-10-24** (`48e76a2`): nothing about a build time reaches the status bar any
 more -- the "reading view built in N ms" suffix is behind `SCORIA_DEBUG_STATUS`. The work
 itself is unchanged: `show_file` still calls `reading::build_with` for every markdown open in
 every mode, so an editing session still pays for a view it is not showing.
-
-**Landed 2026-11-02**: a note opened in an editing mode hands the reading view its text without building it (`ReadingView::set_note_later`), and the model is built on the first read -- the switch to reading view, a fold sync, a control-socket state dump -- so an editing session no longer pays for a view it is not showing. The debug status still times the build where it happens.
 
 **Scoria.** Opening three notes in each of live, source and reading gives the same work and the same
 wording in all three: "Specification.md · reading view built in 2.9 ms",
@@ -1097,32 +1110,11 @@ needs nothing new — `properties::remove_item` is already the editor's.
 
 *medium, parity-gap, large*
 
-**Half landed 2026-10-30**: the inline subset is mapped onto styles -- see the Live Preview entry
-above for exactly which tags and what is left. Remote images are untouched: `![remote](https://…)`
-is still an External link rather than a fetched `<img>`, and `EmbedKind::Remote` does not exist.
+**Landed 2026-10-30, 2026-11-04, 2026-12-11 and 2026-12-24**: the inline tags, remote images, their
+inline placement, and last the two things those left (a failed image drawn as its alt in Live
+Preview, and asked for again when Obsidian asks). The newest first; the older halves follow it.
 
-**The remote-image half landed 2026-11-04**: `EmbedKind::Remote(url)` is built in the model for an
-`http:`/`https:` destination of `![alt](…)`, of a reference image and of a raw `<img src>`, the
-`|WxH` hint read off the alt by the same `alias_parts` a vault image uses, the URL kept as written.
-Both views draw it through gpui's `img()`, which fetches through the app's HTTP client
-(`remote.rs`: ureq on rustls/ring, `GET` only, an image `Accept`, no referrer or cookies, redirects
-followed, a 64 MB cap); gpui caches a loaded image for the session. Nothing is reserved while it
-loads, and a failed load is its alt text -- the 2026-11-04 probe saw Obsidian's broken image show
-the alt beside Chromium's broken glyph, not a blank. `![[https://…]]` stays a missing file and
-`//host/x.png` stays a vault path that names no file, as observed: nothing is requested. **Still open**: a remote image in a heading or a table
-cell is still the link it was, and one mid-sentence breaks its paragraph in the reading view (as a
-vault image does) and stays text in Live Preview -- both the inline-placement case; and a 404 is
-not re-requested on the next render the way Obsidian re-requests one. **The inline placement
-landed 2026-12-11** with the vault image's ([[#Image embeds render only as a whole top-level paragraph]]):
-a remote image in a heading, a cell or mid-sentence is drawn there, at its hint or, in Live
-Preview, at the size gpui loaded it at. The 404 is still open, and Live Preview shows a failed
-one's source where the reading view shows its alt. **2026-12-24**: Obsidian 1.15.1 measured
-drawing `![](http://…)` in a heading, a cell and a callout title as a bare
-`<img referrerpolicy="no-referrer">` among the words, as Scoria does; in a Live Preview line it
-stands on the line's foot, as Scoria's now does
-([[Specification#Image embeds in headings, table cells and callout titles, Obsidian 1.15.1]]).
-
-**Landed 2026-12-24**: both remainders, on a probe that counted the requests of each step
+**2026-12-24**: the failed image, on a probe that counted the requests of each step
 ([[Specification#The 2026-12-24 pass: when a failed remote image is asked for again]],
 `tools/obsidian-probe/remote-image-retry.mjs`, 1.15.1). Live Preview draws a failed remote image
 as its alt, one line of it in the body colour, as the reading view does (both views showed
@@ -1141,6 +1133,31 @@ Preview, hover previews, embeds and canvas cards are unprobed and ask nothing; a
 connection or a timeout (only a 404 was seen), and a failed image with a size hint, whose box
 was not measured -- Live Preview draws its alt box, the reading view gpui's fallback in the
 hinted box.
+
+**Half landed 2026-10-30**: the inline subset is mapped onto styles -- see the Live Preview entry
+above for exactly which tags and what is left. Remote images were untouched that day: `![remote](https://…)`
+was still an External link rather than a fetched `<img>`.
+
+**The remote-image half landed 2026-11-04**: `EmbedKind::Remote(url)` is built in the model for an
+`http:`/`https:` destination of `![alt](…)`, of a reference image and of a raw `<img src>`, the
+`|WxH` hint read off the alt by the same `alias_parts` a vault image uses, the URL kept as written.
+Both views draw it through gpui's `img()`, which fetches through the app's HTTP client
+(`remote.rs`: ureq on rustls/ring, `GET` only, an image `Accept`, no referrer or cookies, redirects
+followed, a 64 MB cap); gpui caches a loaded image for the session. Nothing is reserved while it
+loads, and a failed load is its alt text -- the 2026-11-04 probe saw Obsidian's broken image show
+the alt beside Chromium's broken glyph, not a blank. `![[https://…]]` stays a missing file and
+`//host/x.png` stays a vault path that names no file, as observed: nothing is requested. **Still open**: a remote image in a heading or a table
+cell is still the link it was, and one mid-sentence breaks its paragraph in the reading view (as a
+vault image does) and stays text in Live Preview -- both the inline-placement case; and a 404 is
+not re-requested on the next render the way Obsidian re-requests one. **The inline placement
+landed 2026-12-11** with the vault image's ([[#Image embeds render only as a whole top-level paragraph]]):
+a remote image in a heading, a cell or mid-sentence is drawn there, at its hint or, in Live
+Preview, at the size gpui loaded it at. The 404 and Live Preview's failed image were left, and
+landed on 2026-12-24. **2026-12-24**: Obsidian 1.15.1 measured
+drawing `![](http://…)` in a heading, a cell and a callout title as a bare
+`<img referrerpolicy="no-referrer">` among the words, as Scoria does; in a Live Preview line it
+stands on the line's foot, as Scoria's now does
+([[Specification#Image embeds in headings, table cells and callout titles, Obsidian 1.15.1]]).
 
 **Scoria.** `line one<br>line two`, `<u>underlined</u>` and `<sup>2</sup>` all appear as their tags;
 `![remote](https://…)` becomes a link-styled run with an External target, so clicking it would open
@@ -1452,11 +1469,11 @@ Open in default app, Show in system explorer, Reveal file in navigation.
 
 *low, bug, small* · **Filed:** 2026-10-30
 
+**Landed 2026-11-02**: every menu drawn through `file_menu::menu_box` -- the workspace's file menu and its three pane sort menus, the explorer's row and sort menus -- takes the keyboard under a `Menu` key context whose Escape closes it, and hands focus back where it was; the canvas's context menu closes on its own Escape before the selection does, and the Bases header and kanban menus already did. See [[Development#Escape closes every menu, 2026-11-02]].
+
 **Obsidian.** Escape closes an open context menu. Every probe run relies on it: `ui-rules.mjs` and
 `outgoing-links.mjs` both press Escape between captures to take one menu down before raising the
 next, and the captures that follow are of a window with no menu in it.
-
-**Landed 2026-11-02**: every menu drawn through `file_menu::menu_box` -- the workspace's file menu and its three pane sort menus, the explorer's row and sort menus -- takes the keyboard under a `Menu` key context whose Escape closes it, and hands focus back where it was; the canvas's context menu closes on its own Escape before the selection does, and the Bases header and kanban menus already did. See [[Development#Escape closes every menu, 2026-11-02]].
 
 **Scoria.** Neither menu closes on Escape. The explorer's and the workspace's file menus are both
 dismissed by `on_mouse_down_out` alone, with no key binding and no action; a press on the running
@@ -1473,10 +1490,6 @@ runs before `capture_key_down`, so a menu that wants Escape before anything else
 
 *low, missing-feature, medium*
 
-**Scoria.** A right click on a tag, property or outline row does nothing, and the rows take no
-keys. Everything else these panes do landed on 2026-10-22
-([[Development#Tags, All properties and Outline panes, 2026-10-22]]).
-
 **The properties half landed 2026-11-02**: a right click on an All properties row raises Rename, Property type ▸ (the six types, the current one checked, writing `types.json`), a separator, Delete property in the warning colour; Rename prompts for the key and rewrites it in every note that carries it with the entry kept in place, Delete removes it from every note, both skipping a note with unsaved edits and taking the `types.json` entry along.
 
 **Landed 2026-11-04**, after a probe with real input
@@ -1488,6 +1501,10 @@ clicked: Down and Up move a 2 px `--background-modifier-border-focus` ring (firs
 when none has it, no wrap), Left folds an open row or climbs to the parent, Right opens a
 folded one, Enter and Space do what a click does. See
 [[Development#Dock pane keyboard and the outline highlight, 2026-11-04]].
+
+**Scoria.** A right click on a tag, property or outline row does nothing, and the rows take no
+keys. Everything else these panes do landed on 2026-10-22
+([[Development#Tags, All properties and Outline panes, 2026-10-22]]).
 
 **Obsidian.** [[Specification#Observed all properties pane behavior, Obsidian 1.14.4 (installer build 1.13.7)]]:
 a property row's menu is Rename (`lucide-edit-3`), Property type (`lucide-menu`, with a submenu),
@@ -1503,18 +1520,18 @@ outline rows before building theirs.
 
 *low, parity-gap, small*
 
+**Landed 2026-11-04**: the measurement is in (block 12 of [[Interaction probes]]). The only rule
+on `span.suggestion-highlight` is `font-weight: bold` -- no colour, no background, no token -- so
+a match is bold in the row's own colour, muted at rest and brightened under the pointer, in both
+themes; the accent is gone. See
+[[Development#Dock pane keyboard and the outline highlight, 2026-11-04]].
+
 **Settled 2026-10-30, by decision rather than by a build.** The label already never changes
 (`Workspace::toggle_tag_folds` is documented as such and the button is drawn with one label), which
 is the parity point; the inert first click is a flag in Obsidian that starts out of step with its
 rows -- a defect, not a behaviour -- and Scoria does not reproduce it. The outline's match colour
 stays the accent until a probe reads `suggestion-highlight`'s computed style; that single
 measurement is all that is left, and it is listed in [[Interaction probes]] rather than here.
-
-**Landed 2026-11-04**: the measurement is in (block 12 of [[Interaction probes]]). The only rule
-on `span.suggestion-highlight` is `font-weight: bold` -- no colour, no background, no token -- so
-a match is bold in the row's own colour, muted at rest and brightened under the pointer, in both
-themes; the accent is gone. See
-[[Development#Dock pane keyboard and the outline highlight, 2026-11-04]].
 
 **Scoria.** "Expand all" folds every tag on its first click and opens them on the second, and the
 outline's search matches are drawn in the accent colour.
@@ -1730,16 +1747,17 @@ config type in `scoria-formats`, loaded by `VaultState` and written through its 
 Only twelve core plugins have a tab at all. Sync gets a row of its own saying it is a paid Obsidian
 service Scoria does not speak, rather than the placeholder, which would have been false twice over.
 
-**Every new row is tagged "not in Scoria yet", and that is the honest part**: the values are written
-for the vault, which Obsidian reads, but no Scoria behaviour reads one of these keys yet. The
-ratchet test now runs in both directions -- a toggle may lose its tag only when something really
-reads the key.
+Every new row was tagged "not in Scoria yet" that day: the values were written for the vault, which
+Obsidian reads, but no Scoria behaviour read one of the keys. A ratchet test runs in both directions,
+so a toggle may lose its tag only when something really reads the key.
 
-The rows with no observed key are drawn and write **nothing**, rather than guessing: the canvas
-folder name and zoom threshold, all three Unique note creator rows, all four File recovery rows, the
-Note composer template path, and the Web viewer homepage, saved-page folder, ad-block rules and
-update frequency. OBSERVE: each of those keys needs a probe that drives a file suggester, types into
-a `type=number` field, edits a textarea or drags a slider.
+**Amended 2026-12-24**, checked in `settings.rs`: most of that is history. The keys that had not been
+observed then have been since, and Canvas, Unique note creator (all three rows), File recovery
+(interval, history length, View and Clear), the Note composer's template and Page preview write
+theirs and are read; of Page preview's rows only "Properties view" keeps the tag. **Still out** are
+the Web viewer's: its homepage, saved-page folder, ad-block rules and update frequency write
+**nothing**, and every row of that tab is tagged, since Scoria has no web view. OBSERVE: those four
+keys, if the tab is ever worth more.
 
 **Scoria.** `plugin_items` matches only `switcher` and `command-palette`; everything else falls to a
 catch-all returning the single row "Options not shown yet — Scoria does not read this plugin's
@@ -1806,10 +1824,9 @@ the Files/Graph/Backlinks panes is the larger half and can follow.
 dropdown writing `/`, `./`, `./Attachments` and `Attachments`, and the
 Subfolder name / Attachment folder path rows appear off the selected option.
 The resolution rule is `scoria_vault::ops::attachment_path`, with the spec's
-six rows as tests. The row keeps its `not_yet()` tag even so: nothing in
-Scoria creates an attachment, so the value really is written for Obsidian and
-nothing else, which is what `Honored::No` means. The tag comes off with the
-first caller. See [[Development#The settled UI rules, 2026-10-28]].
+six rows as tests. The row carries no `not_yet()` tag any more: attachments and the Audio recorder's
+files are saved where it says (`scoria_vault::ops::attachment_folder`). See
+[[Development#The settled UI rules, 2026-10-28]].
 
 **Scoria.** Clicks down the whole row band leave `modal.menu` null and `app.json` byte-identical, and
 no "Attachment folder path" or "Subfolder name" row ever appears. The row is built with
@@ -1824,8 +1841,7 @@ under current folder (`./<name>`) and In the folder specified below (`<folder>`)
 **Fix.** Replace the `dropdown(...)` with a `choice(...)` over a `Typed` on `attachmentFolderPath`,
 and key the dependent rows off the selected option rather than the stored string's shape. The
 `ATTACHMENT_FOLDER` text field already implements the write, Obsidian's empty→"Attachments" rule
-included. Keep the `.not_yet()` tag until the labels and stored values are probed —
-[[Interaction probes]] records them as an unperformed probe.
+included. (Written before the labels and stored values were probed, on 2026-10-25.)
 
 ### A click that dismisses a dropdown also activates whatever it lands on
 
@@ -1868,14 +1884,18 @@ rows in the whole file menu; a dangling link reads as plain text, since Rename
 and Move would have no file. The reading view gets **no** text menu, as
 observed -- only a link raises one.
 
-Rows left out for want of a command, rather than drawn dead: the **Format,
-Paragraph and Insert submenus** (never opened in the probe, so their contents
-are unobserved and were not guessed -- OBSERVE), *Extract current selection...*
-(no note composer), *Edit link* and *Edit tag* (no inline rename), *Open in new
-window* and *Start presentation*. Dropping the last empties the `view` section,
-so the capture's two consecutive separators are one here.
+Rows left out that day for want of a command, rather than drawn dead: the three
+submenus, *Extract current selection...*, *Open in new window*, *Edit link*, *Edit
+tag* and *Start presentation*. The first three are built since (*Open in new window*
+on 2026-11-09, *Extract current selection...* with the Note composer, the submenus
+below). **Still open**: *Start presentation*, whose absence empties the `view`
+section, so the capture's two consecutive separators are one here; and the two Edit
+rows, which are now specified and small. They had been left out as "no inline
+rename", and they are no rename at all: **probed 2026-12-24** (`edit-link-tag.mjs`,
+1.15.1, [[Specification#What Edit link and Edit tag do, 2026-12-24]]), each only
+*selects* the link's inside or the tag's name in the editor and writes nothing.
 
-The three submenus landed on 2026-11-16 once a probe had opened them: every row is the editor
+The three submenus landed on 2026-11-16, once a probe had opened them: every row is the editor
 command of its name, checked byte for byte
 ([[Specification#The editor menu's submenus]]).
 
@@ -1899,22 +1919,14 @@ overlay list dispatching command ids, which the explorer's menu could be general
 
 - **Severity:** low · **Kind:** parity-gap · **Filed:** 2026-10-20
 
-**Obsidian.** "Window frame style" sits in Settings → Interface with `hidden` (the Linux default),
-`custom` and `native`, needs a restart, and writes nothing under `.obsidian` — the choice is kept
-in Obsidian's own config directory, outside the vault
-([[Specification#Observed shell typography and chrome, Obsidian 1.14.4 (installer build 1.13.7)]]).
-The hidden frame's title row also has a tab-list button (`lucide-chevron-down`) at the right end of
-the tab strip, and the view header has a bookmark action and a "More options" menu beside the mode
-toggle; the Files pane header has its five buttons (#24).
-
 **Landed 2026-10-30, the store**: the "Window frame style" row is a real dropdown
 (`settings.rs` `FRAME_STYLE`, the three options and stored strings of the 2026-10-20 probe) and a
 pick is `SettingChange::Frame`, which `Workspace::change_setting` writes to the `frame` key of
 `scoria.json` beside the vault list -- where Obsidian's own `obsidian.json` keeps its `frame` -- and
 never to the vault; `main.rs` reads it on the next start, under `--frame` and `SCORIA_FRAME`, which
 now override it for one run. The row keeps its "on restart" tag because the open window keeps the
-frame it was opened with. The two header controls are the half still open; see the probe of the
-same day below.
+frame it was opened with. The two header controls, open that day, landed on 2026-11-07 (the bookmark)
+and 2026-12-11 (More options), below.
 
 **Landed 2026-12-11, More options on a note** (issue #47): the bookmark action landed on
 2026-11-07, and a markdown leaf's header now ends in More options (`render_more_options`, shared
@@ -1975,7 +1987,16 @@ and the close button's place, neither measured; whether a click outside the moda
 (Scoria's does not); and the graph's Copy screenshot and the `separator-horizontal` icon as
 before.
 
-**Scoria.** Since [[Development#The frame, the type and the icons, 2026-10-20]] the window draws
+**Obsidian.** "Window frame style" sits in Settings → Interface with `hidden` (the Linux default),
+`custom` and `native`, needs a restart, and writes nothing under `.obsidian` — the choice is kept
+in Obsidian's own config directory, outside the vault
+([[Specification#Observed shell typography and chrome, Obsidian 1.14.4 (installer build 1.13.7)]]).
+The hidden frame's title row also has a tab-list button (`lucide-chevron-down`) at the right end of
+the tab strip, and the view header has a bookmark action (on a bookmarked note) and a "More options" menu beside the mode
+toggle; the Files pane header has its five buttons (#24).
+
+**Scoria, as it was on 2026-11-04** (every gap named here has landed, see above). Since
+[[Development#The frame, the type and the icons, 2026-10-20]] the window draws
 Obsidian's hidden frame by default and `--frame native` / `SCORIA_FRAME=native` asks for the
 desktop's; the Interface tab shows the row with that value but cannot change it, since Scoria has
 no per-user settings file to keep it in. The tab-list button and its menu are drawn since
@@ -2189,11 +2210,10 @@ hangs past the box's right edge).
 
 **Landed 2026-12-24**: the pill row wraps. A list row's value box grows a line for the pills
 that do not fit, with the input after the last of them, so the field and its suggestion list
-stay inside the box at any count. The rows of every other kind keep their one-line box. **Still
-out**: how Obsidian itself lays out three or four pills, which no run captured (the fixture's
-list row held one); the wrap stands on the recorded `min-height: 28px` floor of
-`.filter-rhs-container` and is this build's reading, see
-[[Specification#What building the rest of the Bases view settled, 2026-10-25]].
+stay inside the box at any count. The rows of every other kind keep their one-line box. **Probed
+2026-12-24** (`bases-cell-escape.mjs`, `s04`, 1.15.1): Obsidian wraps the same way, seven pills over four
+lines with no limit to the height, see
+[[Specification#Leaving a Bases cell, its list keys and three panels, 2026-12-24]].
 
 **Obsidian.** A 520 px panel of two collapsible sections, **All views** and **This view**, each
 with a count flair. A group is a header select — **All the following are true** (`and`), **Any of
@@ -2223,7 +2243,7 @@ the row UI and the mapping from a statement to a row, observed for every operato
 
 *medium, parity-gap, medium*
 
-**Landed 2026-11-01**: both headers, grips that reorder by drag, Add sort at the bottom appending a row that waits for its property, number directions, the group panel's empty row, *Manual* writing `groupOrder` and the group list with checkboxes and grips. **Still out**: *Hide all* in the group list, drawn faint, since an empty `groupOrder` is not representable.
+**Landed 2026-11-01**: both headers, grips that reorder by drag, Add sort at the bottom appending a row that waits for its property, number directions, the group panel's empty row, *Manual* writing `groupOrder` and the group list with checkboxes and grips. **Still out**: *Hide all* in the group list, drawn faint, since an empty `groupOrder` is not representable. **Probed 2026-12-24** (`bases-cell-escape.mjs`, `s05`, 1.15.1, [[Specification#Leaving a Bases cell, its list keys and three panels, 2026-12-24]]): Hide all writes exactly that, `groupOrder: []`, and the table goes empty; the row then reads *Show all*. Picking *Manual* writes it as well, where Scoria writes the groups as they stand. So `groupOrder` wants the treatment `order` already has (absent and empty are two states), which also stops Scoria from dropping the key from a file that has it.
 
 **Obsidian.** Sort: header **Sort by**; each rule a `grip-vertical` handle, property combobox,
 direction combobox (**A → Z** / **Z → A**, **0 → 1** / **1 → 0** on numbers), `trash-2`; **Add
@@ -2255,6 +2275,22 @@ base dirty and saves it. No Export CSV.
 
 *high, missing-feature, large*
 
+**Landed 2026-11-01**: the type icon, the sort chevron, the 6 px accent resizer, drag-to-reorder with the drop line (writing `order`), and the whole menu per kind of column — Group by this property, Edit property... / Edit formula... opening the properties panel's page under the header, the Property type submenu writing `types.json`, Clear sort in the warning colour — with Escape closing it. Summaries are built: the footer and the row under each group heading, the Summarize page with every observed option computed (`scoria_bases::summary`), Hide summary. **Still out**: *Add summary*, drawn inert, since what it creates was never observed. See [[Development#The column header, summaries, cells and the table keyboard, 2026-11-01]].
+
+**Add summary landed 2026-11-04** after the probe (`bases-leftovers.mjs` `s03`): the row opens an
+**Edit new summary** page in the same menu -- *Summary name* (value and placeholder `new summary`,
+focused), *Formula* (placeholder `values.reduce( ... )`) and the validity line -- and the click
+writes nothing. Once the name is set and the formula parses, the base gets a top-level
+`summaries: {name: formula}` and the column's summary becomes that name; a later rename moves the
+key in place. Escape goes back to the Summarize list, where the summary is listed by name among
+the built-ins. The same pass lets a panel hung from a summary row near the window's foot slide up
+to fit, as Obsidian's did, instead of being cut off below. **Still out**: the page header's
+`more-vertical` menu (**probed 2026-12-24**: one row, *Delete summary*, which leaves `summaries: {}` in the
+base and in the view, [[Specification#Leaving a Bases cell, its list keys and three panels, 2026-12-24]]), and whether Obsidian writes a half-typed
+formula -- Scoria writes each version that parses. The icon a custom summary's row wears is
+unsettled: the 2026-11-01 run drew `square-function` for `customMean` in most captures and
+`binary` in some, the 2026-11-04 run `binary` for `Doubled`.
+
 **Obsidian.** Each header is the type icon + name in 13 px muted, a `chevron-up` / `chevron-down`
 when sorted, a 6 px resizer that turns accent on hover, and the header is draggable to reorder
 columns (a `.table-drag-target.mod-col` line marks the drop). A left click does nothing; there is
@@ -2273,21 +2309,6 @@ Filled, Unique. A `.bases-table-footer` row holds the table's summaries and a
 `.bases-table-group-summary-row` sits under each group heading, with a `Summary` placeholder in
 `#666` and a `chevrons-up-down` expand button.
 
-**Landed 2026-11-01**: the type icon, the sort chevron, the 6 px accent resizer, drag-to-reorder with the drop line (writing `order`), and the whole menu per kind of column — Group by this property, Edit property... / Edit formula... opening the properties panel's page under the header, the Property type submenu writing `types.json`, Clear sort in the warning colour — with Escape closing it. Summaries are built: the footer and the row under each group heading, the Summarize page with every observed option computed (`scoria_bases::summary`), Hide summary. **Still out**: *Add summary*, drawn inert, since what it creates was never observed. See [[Development#The column header, summaries, cells and the table keyboard, 2026-11-01]].
-
-**Add summary landed 2026-11-04** after the probe (`bases-leftovers.mjs` `s03`): the row opens an
-**Edit new summary** page in the same menu -- *Summary name* (value and placeholder `new summary`,
-focused), *Formula* (placeholder `values.reduce( ... )`) and the validity line -- and the click
-writes nothing. Once the name is set and the formula parses, the base gets a top-level
-`summaries: {name: formula}` and the column's summary becomes that name; a later rename moves the
-key in place. Escape goes back to the Summarize list, where the summary is listed by name among
-the built-ins. The same pass lets a panel hung from a summary row near the window's foot slide up
-to fit, as Obsidian's did, instead of being cut off below. **Still out**: the page header's
-`more-vertical` menu (its rows were not opened), and whether Obsidian writes a half-typed
-formula -- Scoria writes each version that parses. The icon a custom summary's row wears is
-unsettled: the 2026-11-01 run drew `square-function` for `customMean` in most captures and
-`binary` in some, the 2026-11-04 run `binary` for `Doubled`.
-
 **Scoria.** Name only, no icon, no sort mark, no reorder. The menu is Hide column, Summarize...
 (inert), Sort A → Z, Sort Z → A, Clear sort, Edit property... (inert), with no icons. No Group by
 this property, no Property type, no summaries at all (`summaries` only round-trips).
@@ -2295,18 +2316,6 @@ this property, no Property type, no summaries at all (`summaries` only round-tri
 ### Cells edit through one text field; Obsidian has an editor per type, a file menu and a keyboard
 
 *high, parity-gap, large*
-
-**Obsidian.** The name cell is an `internal-link` (click opens the note in the leaf; right-click
-raises the file menu, with **Copy path ▸** as Obsidian URL / from vault folder / from system
-root). Every other property cell clicks straight into an editor with a 2 px accent ring: text is a
-contenteditable with a value suggestion list, number an `input[type=number]`, date an
-`input[type=date]` with a hover-only **Open daily note** (`link`) icon, checkbox an input that
-writes on click, list and tags a pill container with suggestions, a link shows `[[Basalt]]` raw.
-Enter commits and leaves; Escape reverts; double-click is a click; formula cells are read-only
-and Enter on one opens Edit formula. With nothing editing the table holds an invisible cursor:
-Tab, Shift+Tab and the arrows move it, Enter opens the cell, typing starts editing, Delete opens
-the editor without clearing. The docs add shift-click cell selection with Copy, Paste, Undo and
-Redo, which the probe did not drive.
 
 **Landed 2026-11-01**: the name cell is a link with the file menu on a right click; a frontmatter cell opens its editor in the 2 px accent ring with the value selected, a text or list cell with the property's values suggested under it (Up, Down, Enter, click; Escape closes the list, then the cell), a list cell drawn as pills, a date cell with *Open daily note* on hover, a checkbox written on click; `file.*` and formula cells take no click. The keyboard: an invisible cursor moved by Tab, Shift+Tab and the arrows, Enter and Delete opening the cell (a formula's Edit formula page), typing opening it with the character. **Still out**: shift-click cell selection with Copy, Paste, Undo and Redo, which the probe never drove; a list cell edits as its comma-joined text rather than as pills with an input.
 
@@ -2323,11 +2332,23 @@ newtag` the 2026-11-01 run read back, with the rest of the note's bytes kept; an
 writes nothing. Each pill has its × and the empty input takes the two-press Backspace, both
 writing at once and leaving `key:` when the last item goes, as the properties block's pills
 do. See [[Development#List cells as pills and a wrapping filter row, 2026-12-24]].
-**Still out**, all unprobed in a cell: the × and Backspace themselves (built from the properties
-block's record, the cell's markup being the same widget); a typed comma (kept in the item);
-Tab while editing; whether a clicked suggestion leaves the cell (it does here); and Escape with
-text typed, after which the run found the note changed without capturing what it wrote (here
-Escape still discards the text).
+**Probed 2026-12-24** (`bases-cell-escape.mjs`, 1.15.1,
+[[Specification#Leaving a Bases cell, its list keys and three panels, 2026-12-24]]): the ×, Backspace, the
+typed comma and Tab do what is built here. **Still open**, both now specified: **Escape in a list cell writes the
+typed item** (a text or number cell discards, as here), where Scoria loses it; and Enter and a clicked
+suggestion keep the cell open for the next item, where Scoria closes it. (A text cell does close on both.)
+
+**Obsidian.** The name cell is an `internal-link` (click opens the note in the leaf; right-click
+raises the file menu, with **Copy path ▸** as Obsidian URL / from vault folder / from system
+root). Every other property cell clicks straight into an editor with a 2 px accent ring: text is a
+contenteditable with a value suggestion list, number an `input[type=number]`, date an
+`input[type=date]` with a hover-only **Open daily note** (`link`) icon, checkbox an input that
+writes on click, list and tags a pill container with suggestions, a link shows `[[Basalt]]` raw.
+Enter commits and leaves; Escape reverts; double-click is a click; formula cells are read-only
+and Enter on one opens Edit formula. With nothing editing the table holds an invisible cursor:
+Tab, Shift+Tab and the arrows move it, Enter opens the cell, typing starts editing, Delete opens
+the editor without clearing. The docs add shift-click cell selection with Copy, Paste, Undo and
+Redo, which the probe did not drive.
 
 **Scoria.** One shared `TextInput` for text, number, date and list alike (a list is edited as its
 joined text); checkbox clicks write; Enter commits, Escape cancels. No row or cell menu, no
@@ -2337,14 +2358,6 @@ inert with nothing editing.
 ### Kanban cards and columns have no drag and no menus
 
 *medium, missing-feature, large*
-
-**Obsidian.** A column is 280 px, `#232323`, radius 8; its header is draggable (grab cursor) with
-the value, the count and a `plus` **Create new note**; right-click on a header or a card gives
-**Add item** (`plus`) | **Hide column** (`eye-off`) · **Edit groups...** (`stretch-horizontal`,
-opens the Group panel). A card is draggable with `is-being-dragged` and a drop placeholder in the
-target column; the drop writes the grouped property to the note (`status: done`). A column drop
-reorders in memory until the order is Manual; Hide column writes `groupOrder` and sets Manual.
-Cards hover with a `#3f3f3f` shadow, any click opens the note, right-click is the file menu.
 
 **Landed 2026-11-01**: a card drags with a card-sized placeholder in the target column and the drop writes the grouped property to its note; a column header wears the grab cursor and drags, reordering the board in memory and writing `groupOrder` once the order is Manual; the header carries the count and *Create new note* on hover, the footer *New*, both prefilling the column's value; a right click on a header or a card is *Add item* | *Hide column* · *Edit groups...*, with Hide column writing `groupOrder` without the column and Edit groups opening the Group panel. **Still out**: where a dropped card lands inside its column (the sort re-resolves it), and the `obsidian://` drag-out. See [[Development#The kanban board, 2026-11-02]].
 
@@ -2357,6 +2370,14 @@ re-resolving sort *is* the behaviour. The drag carries no `obsidian://` URL: its
 `text/plain`, the note's basename (`Tuff`), after a `setDragImage`. A board with an explicit sort
 or a Manual group order was not tried.
 
+**Obsidian.** A column is 280 px, `#232323`, radius 8; its header is draggable (grab cursor) with
+the value, the count and a `plus` **Create new note**; right-click on a header or a card gives
+**Add item** (`plus`) | **Hide column** (`eye-off`) · **Edit groups...** (`stretch-horizontal`,
+opens the Group panel). A card is draggable with `is-being-dragged` and a drop placeholder in the
+target column; the drop writes the grouped property to the note (`status: done`). A column drop
+reorders in memory until the order is Manual; Hide column writes `groupOrder` and sets Manual.
+Cards hover with a `#3f3f3f` shadow, any click opens the note, right-click is the file menu.
+
 **Scoria.** 300 px columns, `active 3` headers that take nothing, cards that highlight on hover
 and open on click. No drag (`kanban.rs:35-40` leaves it out on purpose), no column plus, no
 menus.
@@ -2365,11 +2386,6 @@ menus.
 
 *low, parity-gap, small*
 
-**Obsidian.** A card (`#1C1C1C`, radius 8, hover shadow `#3f3f3f`) opens on click, raises the
-file menu on right-click, and drags out as an `obsidian://` URL. A list item is a `.list-bullet`,
-the link, and `.bases-list-separator`; only the link opens, and right-click on the link is the
-file menu.
-
 **Landed 2026-11-01**: a card's and a list link's right click raise the file menu; only the link of a list line opens the note. **Still out**: the empty grey box a cover-less card draws, and a card's drag-out as an `obsidian://` URL.
 
 **The grey box is right, settled 2026-11-04 by the probe** (`bases-leftovers.mjs` `s01`): a card
@@ -2377,6 +2393,11 @@ whose note has no `cover`, or an empty one, still gets its `.bases-cards-cover` 
 cover height, `background-color` rgb(35, 35, 35), no image, no children -- and every card keeps
 the same height, so the entry's "Obsidian draws no cover at all" was never observed and is
 wrong. The drag-out is not an `obsidian://` URL either: see the kanban entry above.
+
+**Obsidian.** A card (`#1C1C1C`, radius 8, hover shadow `#3f3f3f`) opens on click, raises the
+file menu on right-click, and drags out as an `obsidian://` URL. A list item is a `.list-bullet`,
+the link, and `.bases-list-separator`; only the link opens, and right-click on the link is the
+file menu.
 
 **Scoria.** Cards and list lines open on a click anywhere and have no menu; a card with no cover
 draws an empty grey box where Obsidian draws no cover at all.
@@ -2802,10 +2823,12 @@ and the raw run is `tools/obsidian-probe/results/2026-10-25-ui-rules.json`.
   2026-10-28, and narrower was not the whole story: `foo OR` was matching every
   note in the vault, because an `All` node with no children was vacuously true.
   Fixed in the matcher, where every other consumer of a `Search` inherited it
-  too. All ten shapes are a fixture now. Whether `AND` is an operator rather
-  than a word is still unprobed — the probe vault's `foo` notes hold no `and`,
-  so the observed zero does not tell the two apart — and only the trailing
-  shape is implemented.*
+  too. All ten shapes are a fixture now. **Settled 2026-12-24**
+  (`search-and.mjs`, 1.15.1, [[Specification#AND is a word, 2026-12-24]]):
+  `AND` is not an operator but the word "and", trailing or not, and the zero
+  above was a vault whose `foo` notes hold no "and". **Still open**: Scoria's
+  special case for a trailing `AND` (`at_dangling_and` in `query.rs`) makes
+  `foo AND` match nothing even where the word is there, and should go.*
 - **The search collation tie is explained.** The sort is a *stable* sort on
   the basename over a file list already in **full-path descending** order:
   eight `apple` notes come back `zzz/`, `z/`, `m/n/`, `m/`, root, `a/b/c/`,
@@ -3007,6 +3030,10 @@ is what that left.
 
 ### "Edit bookmark" is the one-field prompt; Obsidian's is setting rows with a group dropdown
 
+**Landed 2026-11-07**: `PromptSpec::rows` draws a prompt as setting rows (a fixed field, the text
+field, a dropdown) with a danger button at the left; both bookmark modals use it, the dropdown
+preselects the item's group (or the group whose menu asked), and Save moves the item.
+
 **Obsidian.** Rows: Path (a disabled field), URL or Query; Title; "Bookmark group", a dropdown of
 the groups with nested ones indented — then a red Remove on the left, Cancel and Save on the right.
 "Add bookmark" has the same rows. Moving an item between groups from here is the only way that is
@@ -3016,31 +3043,27 @@ not a drag.
 Save in a row. Save and Remove do what Obsidian's do; there is no way to choose a group. Needs a
 dropdown row in `prompt.rs`.
 
-**Landed 2026-11-07**: `PromptSpec::rows` draws a prompt as setting rows (a fixed field, the text
-field, a dropdown) with a danger button at the left; both bookmark modals use it, the dropdown
-preselects the item's group (or the group whose menu asked), and Save moves the item.
-
 ### A note dragged in from the Files pane is not bookmarked
-
-**Obsidian.** Dropped on the Bookmarks pane, a note from Files becomes a `file` item at the drop
-(`s16`). **Scoria.** The Files view has no drag source at all, so this waits on the explorer's
-drags (block 5 of [[Interaction probes]]).
 
 **Landed 2026-11-07**, with the explorer's drags: a Files row drags with Obsidian's ghost, washes
 its target folder, and drops by moving (numbered on a clash, links by the rename rules); held over
 the Bookmarks tab it opens that pane, and dropped there it is a new bookmark at the drop. A rename
 of any kind now carries bookmarks with it, as Obsidian's does.
 
+**Obsidian.** Dropped on the Bookmarks pane, a note from Files becomes a `file` item at the drop
+(`s16`). **Scoria.** The Files view has no drag source at all, so this waits on the explorer's
+drags (block 5 of [[Interaction probes]]).
+
 ### The view header has no filled bookmark on a bookmarked note
+
+**Landed 2026-11-07**, after `view-header-bookmark.mjs` settled it: "Bookmarked" is drawn first in
+the header's actions while the file has a plain bookmark, filled in `--icon-color-active`, and a
+click opens "Edit bookmark" on it.
 
 **Obsidian 1.15.0** draws a filled `bookmark` action in the view header of a bookmarked note, to the
 left of the mode button, and none on a note that is not bookmarked — which is why 1.14.5's
 was measured zero-rect on an unbookmarked note. **Scoria** draws no bookmark action there. Unprobed:
 what a click on it does (likely "Edit bookmark").
-
-**Landed 2026-11-07**, after `view-header-bookmark.mjs` settled it: "Bookmarked" is drawn first in
-the header's actions while the file has a plain bookmark, filled in `--icon-color-active`, and a
-click opens "Edit bookmark" on it.
 
 ## The table cell keyboard, against the probe of 2026-11-08
 
@@ -3049,6 +3072,19 @@ Filed from `tools/obsidian-probe/table-keys.mjs`
 end of a table would not end it and that typing stopped working in the app.
 
 ### The table cell keyboard is a field that never lets go
+
+**Landed 2026-11-08**: all three, and one more the probe showed. Arrow Up/Down walk the cells while one
+is open, leaving above the header or below the last row; Arrow Right at the end of the last cell leaves
+below; Enter in the last row and Tab in the last cell append a row (`RowAfter`) and open the cell in the
+same column or the first. A click that is not on a cell, undo, redo, a table command and any other
+movement through the document close the field first, which is what the stuck typing was. **Escape now
+writes the cell** instead of discarding it, because Obsidian's typed text is already in the note and a
+discard could lose it. Driven on a scratch vault: Enter and Tab appended padded rows, Arrow Down put a
+typed character on the line after the table, Arrow Up on the line before it, a click on the paragraph
+below left typing working, and Escape kept `4w`. The re-pad on
+entering a cell was out then and is built since (`open_cell` calls `repad_table_at`). **Still out**: the re-pad *while
+typing*, which Obsidian does on every key ([[Specification#Typing into an empty table cell, 2026-12-24]]); and the
+table commands, which act on the buffer's caret and so do nothing for an open cell.
 
 **Obsidian.** The caret lives in the editor, inside the table's source; there is no separate cell
 field. Enter in the last row appends a row, Tab in the last cell appends a row, and the way out is
@@ -3063,20 +3099,19 @@ key goes to a cell nobody can see**. Seen live on 2026-11-08: the editor caret o
 `field: "cell"`, typing swallowed until Escape. Three things to do, in this order of importance:
 close the field whenever the caret leaves the cell's table; make Arrow Down and Arrow Right at the end
 of the last cell leave the table to the next line; make Enter in the last row and Tab in the last cell
-append a row. Whether a click should re-pad the table is a byte question and wants its own decision.
-
-**Landed 2026-11-08**: all three, and one more the probe showed. Arrow Up/Down walk the cells while one
-is open, leaving above the header or below the last row; Arrow Right at the end of the last cell leaves
-below; Enter in the last row and Tab in the last cell append a row (`RowAfter`) and open the cell in the
-same column or the first. A click that is not on a cell, undo, redo, a table command and any other
-movement through the document close the field first, which is what the stuck typing was. **Escape now
-writes the cell** instead of discarding it, because Obsidian's typed text is already in the note and a
-discard could lose it. Driven on a scratch vault: Enter and Tab appended padded rows, Arrow Down put a
-typed character on the line after the table, Arrow Up on the line before it, a click on the paragraph
-below left typing working, and Escape kept `4w`. **Still out**: the re-pad on entering a cell, and the
-table commands, which act on the buffer's caret and so do nothing for an open cell.
+append a row. (Whether a click should re-pad the table was left as a
+byte question; it does since, as Obsidian's.)
 
 ### The inline title is not a field, and an arrow key into a table loses the caret
+
+**Landed 2026-11-08**: both. The title is the editor's own field (`title_edit`), with a selection, the
+editing keys and the clipboard, painted through `inline_field` and renamed through the workspace's
+`rename_with_links`; an arrow key entering a table opens its first cell, and the caret follows the open
+cell. Driven on a scratch vault: a click put the caret mid-word and typing edited it, Escape restored
+it, Arrow Up selected it, Enter renamed the file, Arrow Down left it, and three Downs from above a table
+went blank line, header cell, first body cell. **Still out**: the reading view's inline title, Obsidian's
+behaviour when the title loses focus (a press elsewhere abandons it here). The re-pad on entering a table,
+out that day too, is built since.
 
 Filed from `tools/obsidian-probe/inline-title-and-table-entry.mjs`
 ([[Specification#Observed inline title and table entry, Obsidian 1.15.0]]), after a report that the
@@ -3090,18 +3125,14 @@ arrow key into a table puts the caret in its first cell.
 **Scoria.** The inline title was only painted, and a table is always folded to its grid, so the
 editor's own caret in its lines was never drawn and no field was open to take the keys.
 
-**Landed 2026-11-08**: both. The title is the editor's own field (`title_edit`), with a selection, the
-editing keys and the clipboard, painted through `inline_field` and renamed through the workspace's
-`rename_with_links`; an arrow key entering a table opens its first cell, and the caret follows the open
-cell. Driven on a scratch vault: a click put the caret mid-word and typing edited it, Escape restored
-it, Arrow Up selected it, Enter renamed the file, Arrow Down left it, and three Downs from above a table
-went blank line, header cell, first body cell. **Still out**: the reading view's inline title, Obsidian's
-behaviour when the title loses focus (a press elsewhere abandons it here), and a re-pad on entering a
-table.
-
 ### Move row up swapped the first body row with the header
 
 *low, parity-gap, small* · **Filed:** 2026-11-08, from the Writer gate's day 3 ([[Writer gate run#Day 3, 2026-11-08]]).
+
+**Landed 2026-11-09**: the first body row no longer moves up, and the palette lists a table command
+only when it would write something (`table::applies`, through `can_run`), which also hides Move row
+down in the last row and the two column moves at the edges — inferred from the one case seen, and
+recorded as such in [[Specification#Observed table editing behavior, Obsidian 1.14.4]].
 
 **Obsidian.** 1.15.0, Live Preview, caret in the first body row: the palette offers *Table: Move row
 down* and no *Move row up*. The check fails, so the row stays under the header.
@@ -3109,21 +3140,7 @@ down* and no *Move row up*. The check fails, so the row stays under the header.
 **Scoria.** `table::apply` swapped the first body row with the header, as the 1.14.4 plugin probe had
 recorded, and the palette offered the command anywhere in a table.
 
-**Landed 2026-11-09**: the first body row no longer moves up, and the palette lists a table command
-only when it would write something (`table::applies`, through `can_run`), which also hides Move row
-down in the last row and the two column moves at the edges — inferred from the one case seen, and
-recorded as such in [[Specification#Observed table editing behavior, Obsidian 1.14.4]].
-
 ### A table has no row or column handles
-
-Filed from `tools/obsidian-probe/table-handles.mjs`
-([[Specification#Observed table handles, Obsidian 1.15.0]]).
-
-**Obsidian.** A grip above each column and left of each row, shown while hovered, that selects the line
-when pressed and moves it when dragged, with an accent bar marking where it would land.
-
-**Scoria.** The table was a grid with no handles, so a row or column could only be moved with the table
-commands.
 
 **Landed 2026-11-08**: the grips, the selection outline, the drag and its drop bar, and the move itself
 (`table::move_line`, tested). Pressing a handle commits the open cell, selects the line and leaves the
@@ -3141,9 +3158,20 @@ re-padded as Obsidian's is) and opens the new row's first cell or the new column
 is where the probe found Obsidian's cursor. The bar is not a handle, so it also drops a handle's
 selection. Driven on a scratch vault over the socket: a click just past the last column wrote a fourth
 `|     |` column with the header cell open, a click just under the last row wrote `|     |     |     |     |`
-with its first cell open, and typing there landed in the file. Seen in passing: typing into an empty
-cell inserts before its padding (`|xy     |`), because the parser's span for an empty cell is zero-width
-at the cell's start; what Obsidian writes there is not probed.
+with its first cell open, and typing there landed in the file. **Still open**, seen in passing and
+**probed 2026-12-24** (`table-empty-cell.mjs`, 1.15.1, [[Specification#Typing into an empty table cell, 2026-12-24]]):
+typing `xy` into an empty cell here writes `|xy     |`, because the parser's span for an empty cell is
+zero-width at the cell's start and nothing re-pads after the key. Obsidian writes `| xy  |`: the text takes
+the padding's place, and the whole table is re-padded as each key lands.
+
+Filed from `tools/obsidian-probe/table-handles.mjs`
+([[Specification#Observed table handles, Obsidian 1.15.0]]).
+
+**Obsidian.** A grip above each column and left of each row, shown while hovered, that selects the line
+when pressed and moves it when dragged, with an accent bar marking where it would land.
+
+**Scoria.** The table was a grid with no handles, so a row or column could only be moved with the table
+commands.
 
 ## The canvas menus, against the probe of 2026-12-12
 
@@ -3153,16 +3181,6 @@ second pass over #48: the rows the first pass had drawn and marked not built bec
 what they write.
 
 ### Eight canvas menu rows were drawn and did nothing
-
-**Obsidian** (1.14.5 and 1.15.1 agree). *Set background* picks an image and writes `background`;
-*Edit background* then replaces, removes, or styles it (*Keep aspect ratio* also resizes the group).
-*Swap file...* rewrites `file` and drops `subpath`; the two *Narrow to...* write a `subpath`, giving
-a block an id in the note when it has none; *Change URL...* is "Enter URL", Save only. *Align* on a
-single group lays out its members inside it, inset 20; *Arrange* goes by the cards' tops, the grid in
-rows of overlapping cards, and its gap follows the zoom.
-
-**Scoria** drew every one of them with the not-built mark, and arranged by file order with a fixed
-gap, the grid as a column.
 
 **Landed 2026-12-12**: all of the above, each one undo step, byte-exact against the probe's files
 in `scoria-canvas`'s tests. Still drawn and marked: *Edit* on a Markdown card (Obsidian edits the
@@ -3178,17 +3196,17 @@ name Lucide now gives `edit`. See [[Specification#Observed the canvas's custom c
 icons for Line direction and Remove label are `arrow-right` and `x-square`, where Scoria draws
 `arrow-left-right` and `type`.
 
+**Obsidian** (1.14.5 and 1.15.1 agree). *Set background* picks an image and writes `background`;
+*Edit background* then replaces, removes, or styles it (*Keep aspect ratio* also resizes the group).
+*Swap file...* rewrites `file` and drops `subpath`; the two *Narrow to...* write a `subpath`, giving
+a block an id in the note when it has none; *Change URL...* is "Enter URL", Save only. *Align* on a
+single group lays out its members inside it, inset 20; *Arrange* goes by the cards' tops, the grid in
+rows of overlapping cards, and its gap follows the zoom.
+
+**Scoria** drew every one of them with the not-built mark, and arranged by file order with a fixed
+gap, the grid as a column.
+
 ### Edit on a Markdown card and Reload page were drawn and did nothing
-
-**Obsidian** (1.15.1, `tools/obsidian-probe/canvas-card-edit.mjs`,
-[[Specification#Observed editing a note in its canvas card, Obsidian 1.15.1]]). *Edit* on a Markdown
-file card, in the floating row and the right-click list, and a double click on the card, open the
-note in a Live Preview editor inside the card: the whole note, or the heading's section or the one
-block a `subpath` names. The note is written two seconds after the last keystroke and at once when
-the editor closes (Escape, a press on the background or on another card); the `.canvas` and its
-history are not touched. *Reload page* reloads the page in a link card's `webview`.
-
-**Scoria** drew both rows greyed, tagged "not in Scoria yet".
 
 **Landed 2026-12-24**: *Edit* and the double click, with the note written under the byte rules (line
 endings and byte order mark kept, an unchanged note not written) and an editor that already holds
@@ -3205,6 +3223,16 @@ own custom colour, and opens the accent colour's picker. It writes what Obsidian
 puts back the colours the objects had, where Obsidian writes `#000000` over a preset. Remains: no
 eye dropper, and which swatch is marked when the selected objects differ. See
 [[Development#The canvas's custom colour, a swapped image and two icons, 2026-12-24]].
+
+**Obsidian** (1.15.1, `tools/obsidian-probe/canvas-card-edit.mjs`,
+[[Specification#Observed editing a note in its canvas card, Obsidian 1.15.1]]). *Edit* on a Markdown
+file card, in the floating row and the right-click list, and a double click on the card, open the
+note in a Live Preview editor inside the card: the whole note, or the heading's section or the one
+block a `subpath` names. The note is written two seconds after the last keystroke and at once when
+the editor closes (Escape, a press on the background or on another card); the `.canvas` and its
+history are not touched. *Reload page* reloads the page in a link card's `webview`.
+
+**Scoria** drew both rows greyed, tagged "not in Scoria yet".
 
 ## Blocked by the harness, not by the code
 

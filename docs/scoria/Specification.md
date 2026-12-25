@@ -7944,8 +7944,16 @@ popout or preview closing, the embed taken out of its note, the vault left or
 reloaded, quitting. They stay kept behind a file of another kind. If the copy
 cannot be written either, quitting and leaving the vault are refused once, with
 the edits still there; the other cases go on and keep the text, under a notice
-with "Save a copy". Deleting the file in Scoria discards its edits; renaming it
-there takes them along.
+with "Save a copy". Deleting the file in Scoria discards its edits; renaming or
+moving it there takes them along, and so does renaming or moving a folder above
+it, also when another program has deleted the file: the copy is then written
+in the folder under its new name. A copy written as the app quits or the vault
+is left is named in a notice nobody reads, so it is said again, once, when the
+vault is opened next ("When this vault was last closed, your unsaved edits to
+... could not be saved in it. They are in ..."), unless the copy is gone by
+then. The list of such copies is kept under Scoria's configuration folder
+(`kept-copies/<vault id>.json`), not in the vault. Quit (Ctrl+Q, Cmd+Q) asks
+the same as closing the window does.
 
 **Unprobed:** `bases:change-view` and `bases:add-item`; the *Summarize...*
 submenu (the row opens something that is not a `.menu`, so its options were not

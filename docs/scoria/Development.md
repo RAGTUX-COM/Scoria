@@ -722,6 +722,10 @@ does is in the paragraph "Scoria, with edits not yet saved" of
   with a notice, and quitting lost it.
 - **Renaming** a canvas or a base in Scoria moves the view's path too (`kept_renamed`). It did not, so
   the renamed file was loaded in place of the edits.
+  A file another program deleted is in no list of what a rename moved, so edits kept of one stayed at
+  the old path when its folder was renamed or moved, a note's as well, and their copy made the old folder
+  again (`F/In 1.canvas` beside a folder that was `G` by then). `path_after` answers for those from the
+  rename itself, and the tabs, the history and the line over a view whose file is gone go by it too.
 - **Deleting** in Scoria lets go of the edits only once the file is in the trash; it did before, so a
   failed delete lost them.
 
@@ -733,8 +737,48 @@ quitting, and a folder that cannot be written to.
 
 **Not covered:** a quit by signal or a crash; the desktop's own close button, which asks the same
 `on_quit` as "Close window" but was not pressed; the relaunch from Settings; a folder with kept edits
-deleted in Scoria; a merge waiting for a composition; a click on a notice's button. The copy written at quit is named in a notice nobody sees, and
+deleted in Scoria; a merge waiting for a composition; a click on a notice's button. ~~The copy written at quit is named in a notice nobody sees~~ (said at the next launch now, below), and
 only the moment between the last comparison and the write is open, as before.
+
+**Quitting, renaming, embeds and cards, driven again the same day** for a canvas and a base, each case
+first in the build as it was, the bytes on disk compared:
+
+- **Ctrl+Q saved nothing**, kept edits or not. The `Quit` action reaches the app while the window that
+  took the key is being updated, and gpui cannot update a window from inside its own update: `on_quit`
+  was asked through the window, the call failed, and the failure was read as "no window, nothing to
+  save". A note typed into less than two seconds before Ctrl+Q lost the typing (`TYPED ` not in the
+  file, with a real key from `wtype` as with the socket's `keys`), a kept canvas or base got no copy, and
+  the layout was not written. It was so on `main` before the kept edits. The action now waits for the
+  dispatch to end (`cx.defer`). The socket's `quit` and "Close window" ask the workspace directly
+  and were right.
+- **The copy at quit is said at the next launch.** `rescue_all` and `rescue_for_reload` list the copies
+  they wrote in `kept-copies/<vault id>.json` under Scoria's configuration folder, where the fold records
+  are, never in the vault; opening the vault reads the list, deletes it and puts up one notice for each
+  copy that is still there ("When this vault was last closed, your unsaved edits to ... They are in
+  ..."). It is the same for a note, whose copy was as unseen. A copy written while the window stays
+  (another file opened, a tab closed) is not listed: its notice was on screen. The notice is an ordinary
+  one and goes after five seconds.
+- **Renaming and moving** a kept canvas or base, and renaming the folder above it, already took the
+  edits along when the file was there (changed outside). Deleted outside, they did not follow the
+  folder: fixed as above.
+- **An embedded base whose file is deleted or changed**, the edit made through the embed: kept under the
+  notice, copied when the note is left, the tab closed or the app quit. Nothing was lost before either.
+  Renaming the base in Scoria rewrites the embed's link, which makes it another embed: the edits go to
+  a copy beside the new name at once, with the notice.
+- **A note in a canvas card** whose file is deleted or changed: kept, and copied at quit.
+- **Two holders of one note with different edits.** Not reached on one canvas: opening a second card of
+  the note closes the first, whose refused write opens it again in the next frame, so the second never
+  takes a key. A tab and a card, or two canvases, do not diverge while the file takes a save, because
+  starting the second edit writes the first. They do once the first is refused: a card kept over an
+  outside change, the tab then typed into, the note then deleted, left `N 1.md` with the tab's text and
+  `N 2.md` with the card's at quit. Both are copied.
+
+Two tests hold the new decisions (`kept_edits_follow_a_rename_also_of_a_file_that_is_gone`,
+`copies_written_at_quit_are_listed_until_they_are_said`); the Ctrl+Q path needs a window and was driven
+only. **Seen and left:** a kept canvas or base moved to a new window stays kept in the group it came
+from, behind what that group shows, while the new window shows the file as it is; its copy is written
+at quit. Renaming an unrelated file while an embedded base holds kept edits rebuilt the note and sent
+them to their copy early.
 
 ### A folder copy that says what it left out, 2026-12-25
 

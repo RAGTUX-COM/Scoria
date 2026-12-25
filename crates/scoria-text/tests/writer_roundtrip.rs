@@ -1625,8 +1625,8 @@ fn collect_bases(dir: &Path, out: &mut Vec<PathBuf>) {
 type ConfigWriter = fn(&Vault) -> Result<(), scoria_vault::VaultError>;
 
 /// One entry per file the app writes (`VaultState::apply_setting`, the
-/// property type menu, the graph view, bookmarks, saved layouts and
-/// `workspace.json`), plus `command-palette.json`, which the app only reads.
+/// property type menu, the graph view, bookmarks, saved layouts, the pinned
+/// commands and `workspace.json`).
 /// Each body puts unknown keys first and in the middle, the known ones out of
 /// the order the types declare them, nested unknown keys, and every JSON type.
 fn config_writers() -> Vec<(&'static str, ConfigWriter, serde_json::Value)> {
@@ -1737,7 +1737,8 @@ fn config_writers() -> Vec<(&'static str, ConfigWriter, serde_json::Value)> {
         ),
         (
             "command-palette.json",
-            |v| v.write_config("command-palette.json", &v.command_palette_config()?),
+            // As the Command palette tab writes it.
+            |v| v.write_command_palette(&v.command_palette_config()?),
             json!({"futureKey": {"nested": [1, 2.5, "x"]},
                    "pinned": ["editor:toggle-bold", "command-palette:open"], "zzz": null}),
         ),

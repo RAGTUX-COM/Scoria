@@ -1,0 +1,1626 @@
+{
+ "probe": "command-palette-pins",
+ "startedAt": "2026-12-25T09:16:47.777Z",
+ "steps": {
+  "s01": {
+   "ok": true,
+   "file": null,
+   "window": {
+    "title": "Settings - <vault> - Obsidian 1.15.1",
+    "body": "theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars show-inline-title is-floating-nav auto-full-screen show-ribbon show-view-header is-maximized is-popout-window is-popout-modal is-focused",
+    "size": [
+     800,
+     1000
+    ]
+   },
+   "html": "<div class=\"vertical-tab-content\"><div class=\"setting-group mod-list mod-no-icon\"><div class=\"setting-item setting-item-heading\"><div class=\"setting-item-name\">Pinned commands</div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Add a command...\"><svg svg-icon lucide-plus/></div></div></div><div class=\"setting-group-search\" tabindex=\"-1\"></div><div class=\"setting-items\"><div class=\"setting-item mod-empty-state\" tabindex=\"-1\"><div class=\"setting-item-info\"><div class=\"setting-item-name\">No commands found.</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"></div></div></div></div></div>",
+   "rows": [
+    {
+     "cls": "setting-item mod-empty-state",
+     "name": "No commands found.",
+     "desc": "",
+     "tabindex": "-1",
+     "box": {
+      "x": 232,
+      "y": 118,
+      "w": 536,
+      "h": 48.9
+     },
+     "parts": []
+    }
+   ],
+   "plus": {
+    "aria": "Add a command...",
+    "icon": "lucide-plus",
+    "box": {
+     "x": 728,
+     "y": 78,
+     "w": 24,
+     "h": 24
+    },
+    "tabindex": "0"
+   },
+   "search": {
+    "shown": false,
+    "html": "<div class=\"setting-group-search\" tabindex=\"-1\"></div>"
+   },
+   "pinned": "(no key)",
+   "registered": 204,
+   "ms": 2325
+  },
+  "s02": {
+   "ok": true,
+   "tooltip": {
+    "tooltip": [
+     "Add a command..."
+    ],
+    "cursor": "default"
+   },
+   "opened": {
+    "hit": true,
+    "opened": true
+   },
+   "where": {
+    "settingsWindow": [
+     "modal-container mod-dim > prompt"
+    ],
+    "vaultWindow": [],
+    "active": "Settings window"
+   },
+   "chooser": {
+    "cls": "prompt",
+    "placeholder": "Select a command...",
+    "value": "",
+    "focusInField": true,
+    "count": 100,
+    "rows": [
+     "> Save current file",
+     "Download attachments for current file",
+     "Follow link under cursor",
+     "Open link under cursor in new tab",
+     "Open link under cursor in new window",
+     "Toggle pin",
+     "Open link under cursor to the right",
+     "Focus on tab group above",
+     "Focus on tab group below",
+     "Focus on tab group to the left",
+     "Focus on tab group to the right",
+     "Split right"
+    ],
+    "firstRowHtml": "<div class=\"suggestion-item is-selected\">Save current file</div>",
+    "footer": [],
+    "empty": ""
+   },
+   "html": "modal-container mod-dim > <div class=\"prompt\"><div class=\"prompt-input-container mod-raised\"><input class=\"prompt-input\" autocapitalize=\"off\" spellcheck=\"false\" enterkeyhint=\"done\" type=\"text\" placeholder=\"Select a command...\"><div class=\"prompt-input-cta\"></div><div class=\"search-input-clear-button\"></div></div><div class=\"prompt-results\"><div class=\"suggestion-item is-selected\">Save current file</div><div class=\"suggestion-item\">Download attachments for current file</div><div class=\"suggestion-item\">Follow link under cursor</div><div class=\"suggestion-item\">Open link under cursor in new tab</div><div class=\"suggestion-item\">Open link under cursor in new window</div><div class=\"suggestion-item\">Toggle pin</div><div class=\"suggestion-item\">Open link under cursor to the right</div><div class=\"suggestion-item\">Focus on tab group above</div><div class=\"suggestion-item\">Focus on tab group below</div><div class=\"sugge",
+   "order": {
+    "shown": 100,
+    "registered": 204,
+    "isRegistryPrefix": true,
+    "first": [
+     "Save current file",
+     "Download attachments for current file",
+     "Follow link under cursor",
+     "Open link under cursor in new tab",
+     "Open link under cursor in new window",
+     "Toggle pin"
+    ],
+    "registryFirst": [
+     {
+      "id": "editor:save-file",
+      "name": "Save current file",
+      "icon": null,
+      "has": [
+       "checkCallback"
+      ]
+     },
+     {
+      "id": "editor:download-attachments",
+      "name": "Download attachments for current file",
+      "icon": null,
+      "has": [
+       "checkCallback"
+      ]
+     },
+     {
+      "id": "editor:follow-link",
+      "name": "Follow link under cursor",
+      "icon": "lucide-link",
+      "has": [
+       "checkCallback"
+      ]
+     },
+     {
+      "id": "editor:open-link-in-new-leaf",
+      "name": "Open link under cursor in new tab",
+      "icon": "lucide-link",
+      "has": [
+       "checkCallback"
+      ]
+     },
+     {
+      "id": "editor:open-link-in-new-window",
+      "name": "Open link under cursor in new window",
+      "icon": "lucide-link",
+      "has": [
+       "checkCallback"
+      ]
+     },
+     {
+      "id": "workspace:toggle-pin",
+      "name": "Toggle pin",
+      "icon": "lucide-pin",
+      "has": [
+       "checkCallback"
+      ]
+     }
+    ],
+    "sample": [
+     {
+      "id": "editor:save-file",
+      "name": "Save current file",
+      "icon": null,
+      "has": [
+       "checkCallback"
+      ]
+     },
+     {
+      "id": "editor:toggle-bold",
+      "name": "Toggle bold",
+      "icon": "lucide-bold",
+      "has": [
+       "editorCallback",
+       "checkCallback"
+      ]
+     },
+     {
+      "id": "switcher:open",
+      "name": "Quick switcher: Open quick switcher",
+      "icon": "lucide-navigation",
+      "has": [
+       "callback"
+      ]
+     },
+     {
+      "id": "graph:open",
+      "name": "Graph view: Open graph view",
+      "icon": "lucide-git-fork",
+      "has": [
+       "callback"
+      ]
+     }
+    ]
+   },
+   "scrolled": 100,
+   "focus": {
+    "vaultWindow": {
+     "hasFocus": false,
+     "active": "theme-dark mod-linux is-frameless is-hid"
+    },
+    "settingsWindow": {
+     "hasFocus": true,
+     "active": "prompt-input"
+    }
+   },
+   "down": "> Download attachments for current file",
+   "upFromFirst": {
+    "selectedIndex": 99,
+    "of": 100
+   },
+   "afterEscape": {
+    "chooser": false,
+    "settingsStillOpen": true,
+    "file": null,
+    "pinned": "(no key)",
+    "rows": [
+     "No commands found."
+    ]
+   },
+   "whereAfterVaultInFront": {
+    "settingsWindow": [],
+    "vaultWindow": [
+     "modal-container mod-dim > prompt"
+    ],
+    "active": "vault window"
+   },
+   "whereAfterSettingsInFront": {
+    "settingsWindow": [],
+    "vaultWindow": [
+     "modal-container mod-dim > prompt"
+    ],
+    "active": "vault window"
+   },
+   "palette": {
+    "count": 65,
+    "rows": [
+     "> (Backlinks) Show backlinks",
+     "(Bases) Create new base",
+     "(Bookmarks) Bookmark all tabs...",
+     "(Bookmarks) Bookmark current search...",
+     "(Bookmarks) Show bookmarks",
+     "(Canvas) Create new canvas",
+     "Change theme...",
+     "Change vault...",
+     "Close current tab {Ctrl + W}",
+     "Close this tab group",
+     "Close window {Ctrl + Shift + W}",
+     "(Command palette) Open command palette {Ctrl + P}"
+    ],
+    "firstRowHtml": "<div class=\"suggestion-item mod-complex is-selected\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-prefix\">Backlinks</span><span>Show backlinks</span></div></div><div class=\"suggestion-aux\"></div></div>",
+    "placeholder": "Select a command...",
+    "footer": []
+   },
+   "paletteCount": 65,
+   "ms": 9512
+  },
+  "s03": {
+   "ok": true,
+   "opened": {
+    "hit": true,
+    "opened": true
+   },
+   "typed": {
+    "count": 4,
+    "rows": [
+     "> Toggle bold",
+     "Bookmarks: Bookmark block under cursor...",
+     "Backlinks: Toggle backlinks in document",
+     "Bases: Copy table to clipboard"
+    ],
+    "firstRowHtml": "<div class=\"suggestion-item is-selected\">Toggle <span class=\"suggestion-highlight\">bold</span></div>"
+   },
+   "writes": [
+    {
+     "ms": 6,
+     "file": "{\n  \"pinned\": [\n    \"editor:toggle-bold\"\n  ]\n}"
+    }
+   ],
+   "file": "{\n  \"pinned\": [\n    \"editor:toggle-bold\"\n  ]\n}",
+   "pinned": [
+    "editor:toggle-bold"
+   ],
+   "rows": [
+    "Toggle bold"
+   ],
+   "after": {
+    "chooser": false,
+    "settings": {
+     "hasFocus": true,
+     "active": "clickable-icon extra-setting-button",
+     "rows": [
+      {
+       "cls": "setting-item",
+       "name": "Toggle bold",
+       "desc": "",
+       "tabindex": "-1",
+       "box": {
+        "x": 232,
+        "y": 118,
+        "w": 536,
+        "h": 40
+       },
+       "parts": [
+        {
+         "cls": "setting-item-icon",
+         "aria": null,
+         "icon": "lucide-bold",
+         "tabindex": null,
+         "draggable": null,
+         "box": {
+          "x": 248,
+          "y": 130,
+          "w": 16,
+          "h": 16
+         }
+        },
+        {
+         "cls": "clickable-icon extra-setting-button",
+         "aria": "Delete",
+         "icon": "lucide-x",
+         "tabindex": "0",
+         "draggable": null,
+         "box": {
+          "x": 696,
+          "y": 126,
+          "w": 24,
+          "h": 24
+         }
+        },
+        {
+         "cls": "clickable-icon extra-setting-button mod-drag-handle",
+         "aria": "Drag to rearrange",
+         "icon": "lucide-menu",
+         "tabindex": "-1",
+         "draggable": null,
+         "box": {
+          "x": 728,
+          "y": 126,
+          "w": 24,
+          "h": 24
+         }
+        }
+       ]
+      }
+     ],
+     "html": "<div class=\"vertical-tab-content\"><div class=\"setting-group mod-list\"><div class=\"setting-item setting-item-heading\"><div class=\"setting-item-name\">Pinned commands</div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Add a command...\"><svg svg-icon lucide-plus/></div></div></div><div class=\"setting-group-search\" tabindex=\"-1\"></div><div class=\"setting-items\"><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg svg-icon lucide-bold/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Toggle bold</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Delete\"><svg svg-icon lucide-x/></div><div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg svg-icon lucide-menu/></div></div></div></div></div></div>"
+    }
+   },
+   "ms": 7601
+  },
+  "s04": {
+   "ok": true,
+   "opened": {
+    "hit": true,
+    "opened": true
+   },
+   "stillListed": {
+    "count": 100,
+    "hasBold": [],
+    "first": [
+     "> Save current file",
+     "Download attachments for current file",
+     "Follow link under cursor"
+    ]
+   },
+   "boldAgain": {
+    "count": 0,
+    "rows": [],
+    "empty": "No commands found."
+   },
+   "nothing": {
+    "count": 0,
+    "empty": "No commands found.",
+    "enterKeptItOpen": true
+   },
+   "afterNothing": {
+    "file": "{\n  \"pinned\": [\n    \"editor:toggle-bold\"\n  ]\n}",
+    "pinned": [
+     "editor:toggle-bold"
+    ],
+    "rows": [
+     "Toggle bold"
+    ]
+   },
+   "bookmark": {
+    "by": {
+     "hit": true,
+     "opened": true
+    },
+    "query": "bookmark block",
+    "rows": [
+     "> Bookmarks: Bookmark block under cursor..."
+    ],
+    "count": 1
+   },
+   "afterBookmark": {
+    "file": "{\n  \"pinned\": [\n    \"editor:toggle-bold\",\n    \"bookmarks:bookmark-current-section\"\n  ]\n}",
+    "pinned": [
+     "editor:toggle-bold",
+     "bookmarks:bookmark-current-section"
+    ],
+    "rows": [
+     "Toggle bold",
+     "Bookmarks: Bookmark block under cursor..."
+    ]
+   },
+   "italic": {
+    "by": {
+     "hit": true,
+     "opened": true
+    },
+    "query": "toggle italic",
+    "rows": [
+     "> Toggle italic"
+    ],
+    "count": 1
+   },
+   "afterItalic": {
+    "file": "{\n  \"pinned\": [\n    \"editor:toggle-bold\",\n    \"bookmarks:bookmark-current-section\",\n    \"editor:toggle-italics\"\n  ]\n}",
+    "pinned": [
+     "editor:toggle-bold",
+     "bookmarks:bookmark-current-section",
+     "editor:toggle-italics"
+    ],
+    "rows": [
+     "Toggle bold",
+     "Bookmarks: Bookmark block under cursor...",
+     "Toggle italic"
+    ]
+   },
+   "clicked": {
+    "row": "Graph view: Open graph view",
+    "file": "{\n  \"pinned\": [\n    \"editor:toggle-bold\",\n    \"bookmarks:bookmark-current-section\",\n    \"editor:toggle-italics\",\n    \"graph:open\"\n  ]\n}",
+    "pinned": [
+     "editor:toggle-bold",
+     "bookmarks:bookmark-current-section",
+     "editor:toggle-italics",
+     "graph:open"
+    ],
+    "rows": [
+     "Toggle bold",
+     "Bookmarks: Bookmark block under cursor...",
+     "Toggle italic",
+     "Graph view: Open graph view"
+    ]
+   },
+   "switcher": {
+    "by": {
+     "hit": true,
+     "opened": true
+    },
+    "query": "quick switcher",
+    "rows": [
+     "> Quick switcher: Open quick switcher"
+    ],
+    "count": 1
+   },
+   "afterSwitcher": {
+    "file": "{\n  \"pinned\": [\n    \"editor:toggle-bold\",\n    \"bookmarks:bookmark-current-section\",\n    \"editor:toggle-italics\",\n    \"graph:open\",\n    \"switcher:open\"\n  ]\n}",
+    "pinned": [
+     "editor:toggle-bold",
+     "bookmarks:bookmark-current-section",
+     "editor:toggle-italics",
+     "graph:open",
+     "switcher:open"
+    ],
+    "rows": [
+     "Toggle bold",
+     "Bookmarks: Bookmark block under cursor...",
+     "Toggle italic",
+     "Graph view: Open graph view",
+     "Quick switcher: Open quick switcher"
+    ]
+   },
+   "ms": 13743
+  },
+  "s05": {
+   "ok": true,
+   "html": "<div class=\"vertical-tab-content\"><div class=\"setting-group mod-list\"><div class=\"setting-item setting-item-heading\"><div class=\"setting-item-name\">Pinned commands</div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Add a command...\"><svg svg-icon lucide-plus/></div></div></div><div class=\"setting-group-search\" tabindex=\"-1\"></div><div class=\"setting-items\"><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg svg-icon lucide-bold/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Toggle bold</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Delete\"><svg svg-icon lucide-x/></div><div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg svg-icon lucide-menu/></div></div></div><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg svg-icon lucide-bookmark-plus/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Bookmarks: Bookmark block under cursor...</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Delete\"><svg svg-icon lucide-x/></div><div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg svg-icon lucide-menu/></div></div></div><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg svg-icon lucide-italic/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Toggle italic</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Delete\"><svg svg-icon lucide-x/></div><div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg svg-icon lucide-menu/></div></div></div><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg svg-icon lucide-git-fork/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Graph view: Open graph view</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Delete\"><svg svg-icon lucide-x/></div><div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg svg-icon lucide-menu/></div></div></div><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg svg-icon lucide-navigation/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Quick switcher: Open quick switcher</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Delete\"><svg svg-icon lucide-x/></div><div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg svg-icon lucide-menu/></div></div></div></div></div></div>",
+   "rows": [
+    {
+     "cls": "setting-item",
+     "name": "Toggle bold",
+     "desc": "",
+     "tabindex": "-1",
+     "box": {
+      "x": 232,
+      "y": 118,
+      "w": 536,
+      "h": 40
+     },
+     "parts": [
+      {
+       "cls": "setting-item-icon",
+       "aria": null,
+       "icon": "lucide-bold",
+       "tabindex": null,
+       "draggable": null,
+       "box": {
+        "x": 248,
+        "y": 130,
+        "w": 16,
+        "h": 16
+       }
+      },
+      {
+       "cls": "clickable-icon extra-setting-button",
+       "aria": "Delete",
+       "icon": "lucide-x",
+       "tabindex": "0",
+       "draggable": null,
+       "box": {
+        "x": 696,
+        "y": 126,
+        "w": 24,
+        "h": 24
+       }
+      },
+      {
+       "cls": "clickable-icon extra-setting-button mod-drag-handle",
+       "aria": "Drag to rearrange",
+       "icon": "lucide-menu",
+       "tabindex": "-1",
+       "draggable": null,
+       "box": {
+        "x": 728,
+        "y": 126,
+        "w": 24,
+        "h": 24
+       }
+      }
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Bookmarks: Bookmark block under cursor...",
+     "desc": "",
+     "tabindex": "-1",
+     "box": {
+      "x": 232,
+      "y": 158,
+      "w": 536,
+      "h": 40
+     },
+     "parts": [
+      {
+       "cls": "setting-item-icon",
+       "aria": null,
+       "icon": "lucide-bookmark-plus",
+       "tabindex": null,
+       "draggable": null,
+       "box": {
+        "x": 248,
+        "y": 170,
+        "w": 16,
+        "h": 16
+       }
+      },
+      {
+       "cls": "clickable-icon extra-setting-button",
+       "aria": "Delete",
+       "icon": "lucide-x",
+       "tabindex": "0",
+       "draggable": null,
+       "box": {
+        "x": 696,
+        "y": 166,
+        "w": 24,
+        "h": 24
+       }
+      },
+      {
+       "cls": "clickable-icon extra-setting-button mod-drag-handle",
+       "aria": "Drag to rearrange",
+       "icon": "lucide-menu",
+       "tabindex": "-1",
+       "draggable": null,
+       "box": {
+        "x": 728,
+        "y": 166,
+        "w": 24,
+        "h": 24
+       }
+      }
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Toggle italic",
+     "desc": "",
+     "tabindex": "-1",
+     "box": {
+      "x": 232,
+      "y": 198,
+      "w": 536,
+      "h": 40
+     },
+     "parts": [
+      {
+       "cls": "setting-item-icon",
+       "aria": null,
+       "icon": "lucide-italic",
+       "tabindex": null,
+       "draggable": null,
+       "box": {
+        "x": 248,
+        "y": 210,
+        "w": 16,
+        "h": 16
+       }
+      },
+      {
+       "cls": "clickable-icon extra-setting-button",
+       "aria": "Delete",
+       "icon": "lucide-x",
+       "tabindex": "0",
+       "draggable": null,
+       "box": {
+        "x": 696,
+        "y": 206,
+        "w": 24,
+        "h": 24
+       }
+      },
+      {
+       "cls": "clickable-icon extra-setting-button mod-drag-handle",
+       "aria": "Drag to rearrange",
+       "icon": "lucide-menu",
+       "tabindex": "-1",
+       "draggable": null,
+       "box": {
+        "x": 728,
+        "y": 206,
+        "w": 24,
+        "h": 24
+       }
+      }
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Graph view: Open graph view",
+     "desc": "",
+     "tabindex": "-1",
+     "box": {
+      "x": 232,
+      "y": 238,
+      "w": 536,
+      "h": 40
+     },
+     "parts": [
+      {
+       "cls": "setting-item-icon",
+       "aria": null,
+       "icon": "lucide-git-fork",
+       "tabindex": null,
+       "draggable": null,
+       "box": {
+        "x": 248,
+        "y": 250,
+        "w": 16,
+        "h": 16
+       }
+      },
+      {
+       "cls": "clickable-icon extra-setting-button",
+       "aria": "Delete",
+       "icon": "lucide-x",
+       "tabindex": "0",
+       "draggable": null,
+       "box": {
+        "x": 696,
+        "y": 246,
+        "w": 24,
+        "h": 24
+       }
+      },
+      {
+       "cls": "clickable-icon extra-setting-button mod-drag-handle",
+       "aria": "Drag to rearrange",
+       "icon": "lucide-menu",
+       "tabindex": "-1",
+       "draggable": null,
+       "box": {
+        "x": 728,
+        "y": 246,
+        "w": 24,
+        "h": 24
+       }
+      }
+     ]
+    },
+    {
+     "cls": "setting-item",
+     "name": "Quick switcher: Open quick switcher",
+     "desc": "",
+     "tabindex": "-1",
+     "box": {
+      "x": 232,
+      "y": 278,
+      "w": 536,
+      "h": 40
+     },
+     "parts": [
+      {
+       "cls": "setting-item-icon",
+       "aria": null,
+       "icon": "lucide-navigation",
+       "tabindex": null,
+       "draggable": null,
+       "box": {
+        "x": 248,
+        "y": 290,
+        "w": 16,
+        "h": 16
+       }
+      },
+      {
+       "cls": "clickable-icon extra-setting-button",
+       "aria": "Delete",
+       "icon": "lucide-x",
+       "tabindex": "0",
+       "draggable": null,
+       "box": {
+        "x": 696,
+        "y": 286,
+        "w": 24,
+        "h": 24
+       }
+      },
+      {
+       "cls": "clickable-icon extra-setting-button mod-drag-handle",
+       "aria": "Drag to rearrange",
+       "icon": "lucide-menu",
+       "tabindex": "-1",
+       "draggable": null,
+       "box": {
+        "x": 728,
+        "y": 286,
+        "w": 24,
+        "h": 24
+       }
+      }
+     ]
+    }
+   ],
+   "search": {
+    "shown": false,
+    "html": "<div class=\"setting-group-search\" tabindex=\"-1\"></div>"
+   },
+   "hover": {
+    "delete": {
+     "tooltip": [
+      "Delete"
+     ],
+     "cursor": "default"
+    },
+    "handle": {
+     "tooltip": [
+      "Drag to rearrange"
+     ],
+     "cursor": "default"
+    },
+    "name": {
+     "tooltip": [],
+     "cursor": "auto"
+    },
+    "icon": {
+     "tooltip": [],
+     "cursor": "auto"
+    }
+   },
+   "rowStyles": {
+    "cursor": "auto",
+    "padding": "8px 16px",
+    "height": 40,
+    "hoverBackground": "rgba(0, 0, 0, 0)"
+   },
+   "ms": 6575
+  },
+  "s06": {
+   "ok": true,
+   "before": {
+    "file": "{\n  \"pinned\": [\n    \"editor:toggle-bold\",\n    \"bookmarks:bookmark-current-section\",\n    \"editor:toggle-italics\",\n    \"graph:open\",\n    \"switcher:open\"\n  ]\n}",
+    "pinned": [
+     "editor:toggle-bold",
+     "bookmarks:bookmark-current-section",
+     "editor:toggle-italics",
+     "graph:open",
+     "switcher:open"
+    ],
+    "rows": [
+     "Toggle bold",
+     "Bookmarks: Bookmark block under cursor...",
+     "Toggle italic",
+     "Graph view: Open graph view",
+     "Quick switcher: Open quick switcher"
+    ]
+   },
+   "midDrag": {
+    "rows": [
+     {
+      "name": "Bookmarks: Bookmark block under cursor...",
+      "cls": "setting-item",
+      "y": 118,
+      "transform": null
+     },
+     {
+      "name": "Toggle italic",
+      "cls": "setting-item",
+      "y": 160.6,
+      "transform": null
+     },
+     {
+      "name": "Toggle bold",
+      "cls": "setting-item drag-ghost-hidden",
+      "y": 198,
+      "transform": null
+     },
+     {
+      "name": "Graph view: Open graph view",
+      "cls": "setting-item",
+      "y": 238,
+      "transform": null
+     },
+     {
+      "name": "Quick switcher: Open quick switcher",
+      "cls": "setting-item",
+      "y": 278,
+      "transform": null
+     }
+    ],
+    "extra": [
+     "setting-item drag-ghost-hidden",
+     "drag-reorder-ghost"
+    ],
+    "bodyCls": [],
+    "cursor": "auto"
+   },
+   "handleToThirdRowMiddle": {
+    "file": "{\n  \"pinned\": [\n    \"bookmarks:bookmark-current-section\",\n    \"editor:toggle-italics\",\n    \"editor:toggle-bold\",\n    \"graph:open\",\n    \"switcher:open\"\n  ]\n}",
+    "pinned": [
+     "bookmarks:bookmark-current-section",
+     "editor:toggle-italics",
+     "editor:toggle-bold",
+     "graph:open",
+     "switcher:open"
+    ],
+    "rows": [
+     "Bookmarks: Bookmark block under cursor...",
+     "Toggle italic",
+     "Toggle bold",
+     "Graph view: Open graph view",
+     "Quick switcher: Open quick switcher"
+    ]
+   },
+   "handleDownPastTwo": {
+    "file": "{\n  \"pinned\": [\n    \"editor:toggle-italics\",\n    \"editor:toggle-bold\",\n    \"bookmarks:bookmark-current-section\",\n    \"graph:open\",\n    \"switcher:open\"\n  ]\n}",
+    "pinned": [
+     "editor:toggle-italics",
+     "editor:toggle-bold",
+     "bookmarks:bookmark-current-section",
+     "graph:open",
+     "switcher:open"
+    ],
+    "rows": [
+     "Toggle italic",
+     "Toggle bold",
+     "Bookmarks: Bookmark block under cursor...",
+     "Graph view: Open graph view",
+     "Quick switcher: Open quick switcher"
+    ]
+   },
+   "handleLastToTop": {
+    "file": "{\n  \"pinned\": [\n    \"switcher:open\",\n    \"editor:toggle-italics\",\n    \"editor:toggle-bold\",\n    \"bookmarks:bookmark-current-section\",\n    \"graph:open\"\n  ]\n}",
+    "pinned": [
+     "switcher:open",
+     "editor:toggle-italics",
+     "editor:toggle-bold",
+     "bookmarks:bookmark-current-section",
+     "graph:open"
+    ],
+    "rows": [
+     "Quick switcher: Open quick switcher",
+     "Toggle italic",
+     "Toggle bold",
+     "Bookmarks: Bookmark block under cursor...",
+     "Graph view: Open graph view"
+    ]
+   },
+   "byName": {
+    "file": "{\n  \"pinned\": [\n    \"switcher:open\",\n    \"editor:toggle-italics\",\n    \"editor:toggle-bold\",\n    \"bookmarks:bookmark-current-section\",\n    \"graph:open\"\n  ]\n}",
+    "pinned": [
+     "switcher:open",
+     "editor:toggle-italics",
+     "editor:toggle-bold",
+     "bookmarks:bookmark-current-section",
+     "graph:open"
+    ],
+    "rows": [
+     "Quick switcher: Open quick switcher",
+     "Toggle italic",
+     "Toggle bold",
+     "Bookmarks: Bookmark block under cursor...",
+     "Graph view: Open graph view"
+    ]
+   },
+   "droppedBelowList": {
+    "file": "{\n  \"pinned\": [\n    \"switcher:open\",\n    \"editor:toggle-bold\",\n    \"bookmarks:bookmark-current-section\",\n    \"graph:open\",\n    \"editor:toggle-italics\"\n  ]\n}",
+    "pinned": [
+     "switcher:open",
+     "editor:toggle-bold",
+     "bookmarks:bookmark-current-section",
+     "graph:open",
+     "editor:toggle-italics"
+    ],
+    "rows": [
+     "Quick switcher: Open quick switcher",
+     "Toggle bold",
+     "Bookmarks: Bookmark block under cursor...",
+     "Graph view: Open graph view",
+     "Toggle italic"
+    ]
+   },
+   "droppedAboveList": {
+    "file": "{\n  \"pinned\": [\n    \"graph:open\",\n    \"switcher:open\",\n    \"editor:toggle-bold\",\n    \"bookmarks:bookmark-current-section\",\n    \"editor:toggle-italics\"\n  ]\n}",
+    "pinned": [
+     "graph:open",
+     "switcher:open",
+     "editor:toggle-bold",
+     "bookmarks:bookmark-current-section",
+     "editor:toggle-italics"
+    ],
+    "rows": [
+     "Graph view: Open graph view",
+     "Quick switcher: Open quick switcher",
+     "Toggle bold",
+     "Bookmarks: Bookmark block under cursor...",
+     "Toggle italic"
+    ]
+   },
+   "tinyMove": {
+    "file": "{\n  \"pinned\": [\n    \"graph:open\",\n    \"switcher:open\",\n    \"editor:toggle-bold\",\n    \"bookmarks:bookmark-current-section\",\n    \"editor:toggle-italics\"\n  ]\n}",
+    "pinned": [
+     "graph:open",
+     "switcher:open",
+     "editor:toggle-bold",
+     "bookmarks:bookmark-current-section",
+     "editor:toggle-italics"
+    ],
+    "rows": [
+     "Graph view: Open graph view",
+     "Quick switcher: Open quick switcher",
+     "Toggle bold",
+     "Bookmarks: Bookmark block under cursor...",
+     "Toggle italic"
+    ]
+   },
+   "escapeWhileDragging": {
+    "settingsStillOpen": false,
+    "pinned": [
+     "graph:open",
+     "switcher:open",
+     "editor:toggle-bold",
+     "bookmarks:bookmark-current-section",
+     "editor:toggle-italics"
+    ],
+    "file": "{\n  \"pinned\": [\n    \"graph:open\",\n    \"switcher:open\",\n    \"editor:toggle-bold\",\n    \"bookmarks:bookmark-current-section\",\n    \"editor:toggle-italics\"\n  ]\n}"
+   },
+   "keys": {
+    "row ArrowDown": {
+     "focused": true,
+     "tabindex": "-1",
+     "changed": false,
+     "settingsStillOpen": true,
+     "focusAfter": "setting-item @ Toggle bold",
+     "prompt": false
+    },
+    "row ArrowUp": {
+     "focused": true,
+     "tabindex": "-1",
+     "changed": false,
+     "settingsStillOpen": true,
+     "focusAfter": "setting-item @ Graph view: Open graph view",
+     "prompt": false
+    },
+    "row Alt+ArrowDown": {
+     "focused": true,
+     "tabindex": "-1",
+     "changed": true,
+     "pinned": [
+      "graph:open",
+      "editor:toggle-bold",
+      "switcher:open",
+      "bookmarks:bookmark-current-section",
+      "editor:toggle-italics"
+     ],
+     "settingsStillOpen": true,
+     "focusAfter": "setting-item @ Quick switcher: Open quick switcher",
+     "prompt": false
+    },
+    "row Alt+ArrowUp": {
+     "focused": true,
+     "tabindex": "-1",
+     "changed": true,
+     "pinned": [
+      "editor:toggle-bold",
+      "graph:open",
+      "switcher:open",
+      "bookmarks:bookmark-current-section",
+      "editor:toggle-italics"
+     ],
+     "settingsStillOpen": true,
+     "focusAfter": "setting-item @ Toggle bold",
+     "prompt": false
+    },
+    "row Ctrl+ArrowDown": {
+     "focused": true,
+     "tabindex": "-1",
+     "changed": false,
+     "settingsStillOpen": true,
+     "focusAfter": "setting-item @ Quick switcher: Open quick switcher",
+     "prompt": false
+    },
+    "row Shift+ArrowDown": {
+     "focused": true,
+     "tabindex": "-1",
+     "changed": false,
+     "settingsStillOpen": true,
+     "focusAfter": "setting-item @ Quick switcher: Open quick switcher",
+     "prompt": false
+    },
+    "row Ctrl+Shift+ArrowDown": {
+     "focused": true,
+     "tabindex": "-1",
+     "changed": false,
+     "settingsStillOpen": true,
+     "focusAfter": "setting-item @ Quick switcher: Open quick switcher",
+     "prompt": false
+    },
+    "row Space": {
+     "focused": true,
+     "tabindex": "-1",
+     "changed": false,
+     "settingsStillOpen": true,
+     "focusAfter": "setting-item @ Graph view: Open graph view",
+     "prompt": false
+    },
+    "row Enter": {
+     "focused": true,
+     "tabindex": "-1",
+     "changed": false,
+     "settingsStillOpen": true,
+     "focusAfter": "Delete @ Graph view: Open graph view",
+     "prompt": false
+    },
+    "handle ArrowDown": {
+     "focused": true,
+     "tabindex": "-1",
+     "changed": false,
+     "settingsStillOpen": true,
+     "focusAfter": "Add a command... @ Pinned commands",
+     "prompt": false
+    },
+    "handle ArrowUp": {
+     "focused": true,
+     "tabindex": "-1",
+     "changed": false,
+     "settingsStillOpen": true,
+     "focusAfter": "Drag to rearrange @ Graph view: Open graph view",
+     "prompt": false
+    },
+    "handle Alt+ArrowDown": {
+     "focused": true,
+     "tabindex": "-1",
+     "changed": false,
+     "settingsStillOpen": true,
+     "focusAfter": "Add a command... @ Pinned commands",
+     "prompt": false
+    },
+    "handle Alt+ArrowUp": {
+     "focused": true,
+     "tabindex": "-1",
+     "changed": false,
+     "settingsStillOpen": true,
+     "focusAfter": "Drag to rearrange @ Graph view: Open graph view",
+     "prompt": false
+    },
+    "handle Ctrl+ArrowDown": {
+     "focused": true,
+     "tabindex": "-1",
+     "changed": false,
+     "settingsStillOpen": true,
+     "focusAfter": "Add a command... @ Pinned commands",
+     "prompt": false
+    },
+    "handle Shift+ArrowDown": {
+     "focused": true,
+     "tabindex": "-1",
+     "changed": false,
+     "settingsStillOpen": true,
+     "focusAfter": "Add a command... @ Pinned commands",
+     "prompt": false
+    },
+    "handle Ctrl+Shift+ArrowDown": {
+     "focused": true,
+     "tabindex": "-1",
+     "changed": false,
+     "settingsStillOpen": true,
+     "focusAfter": "Add a command... @ Pinned commands",
+     "prompt": false
+    },
+    "handle Space": {
+     "focused": true,
+     "tabindex": "-1",
+     "changed": false,
+     "settingsStillOpen": true,
+     "focusAfter": "Drag to rearrange @ Graph view: Open graph view",
+     "prompt": false
+    },
+    "handle Enter": {
+     "focused": true,
+     "tabindex": "-1",
+     "changed": false,
+     "settingsStillOpen": true,
+     "focusAfter": "Drag to rearrange @ Graph view: Open graph view",
+     "prompt": false
+    }
+   },
+   "tabOrder": [
+    "DIV.setting-item @ Toggle bold",
+    "Delete @ Toggle bold",
+    "DIV.setting-item @ Graph view: Open graph view",
+    "Delete @ Graph view: Open graph view",
+    "DIV.setting-item @ Quick switcher: Open quick switcher",
+    "Delete @ Quick switcher: Open quick switcher",
+    "DIV.setting-item @ Bookmarks: Bookmark block under cursor...",
+    "Delete @ Bookmarks: Bookmark block under cursor...",
+    "DIV.setting-item @ Toggle italic"
+   ],
+   "plus Enter": true,
+   "plus Space": true,
+   "after": {
+    "file": "{\n  \"pinned\": [\n    \"editor:toggle-bold\",\n    \"graph:open\",\n    \"switcher:open\",\n    \"bookmarks:bookmark-current-section\",\n    \"editor:toggle-italics\"\n  ]\n}",
+    "pinned": [
+     "editor:toggle-bold",
+     "graph:open",
+     "switcher:open",
+     "bookmarks:bookmark-current-section",
+     "editor:toggle-italics"
+    ],
+    "rows": [
+     "Toggle bold",
+     "Graph view: Open graph view",
+     "Quick switcher: Open quick switcher",
+     "Bookmarks: Bookmark block under cursor...",
+     "Toggle italic"
+    ]
+   },
+   "ms": 26912
+  },
+  "s07": {
+   "ok": true,
+   "file": "{\n  \"pinned\": [\n    \"editor:toggle-bold\",\n    \"graph:open\",\n    \"switcher:open\",\n    \"bookmarks:bookmark-current-section\",\n    \"editor:toggle-italics\"\n  ]\n}",
+   "empty": {
+    "count": 65,
+    "rows": [
+     "> (Graph view) Open graph view [lucide-pin] {Ctrl + G}",
+     "(Quick switcher) Open quick switcher [lucide-pin] {Ctrl + O}",
+     "(Backlinks) Show backlinks",
+     "(Bases) Create new base",
+     "(Bookmarks) Bookmark all tabs...",
+     "(Bookmarks) Bookmark current search...",
+     "(Bookmarks) Show bookmarks",
+     "(Canvas) Create new canvas",
+     "Change theme...",
+     "Change vault...",
+     "Close current tab {Ctrl + W}",
+     "Close this tab group"
+    ],
+    "firstRowHtml": "<div class=\"suggestion-item mod-complex is-selected\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-prefix\">Graph view</span><span>Open graph view</span></div></div><div class=\"suggestion-aux\"><kbd class=\"suggestion-hotkey\">Ctrl + G</kbd><span class=\"suggestion-flair\"><svg svg-icon lucide-pin/></span></div></div>",
+    "placeholder": "Select a command...",
+    "footer": []
+   },
+   "toggle": {
+    "count": 9,
+    "rows": [
+     "> Toggle ribbon",
+     "Toggle spellcheck",
+     "Toggle left sidebar",
+     "Toggle line numbers",
+     "Toggle stacked tabs",
+     "Toggle right sidebar",
+     "Toggle light/dark mode",
+     "Toggle readable line length",
+     "Toggle default mode for new tabs"
+    ],
+    "firstRowHtml": "<div class=\"suggestion-item mod-complex is-selected\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span><span class=\"suggestion-highlight\">Toggle</span> ribbon</span></div></div><div class=\"suggestion-aux\"></div></div>",
+    "placeholder": "Select a command...",
+    "footer": []
+   },
+   "open": {
+    "count": 11,
+    "rows": [
+     "> Open help {F1}",
+     "Open settings {Ctrl + ,}",
+     "Open vault...",
+     "Open sandbox vault",
+     "Open current tab in new window",
+     "Open file from outside the vault...",
+     "(Graph view) Open graph view [lucide-pin] {Ctrl + G}",
+     "(Daily notes) Open today's daily note",
+     "(File recovery) Open local history",
+     "(Quick switcher) Open quick switcher [lucide-pin] {Ctrl + O}",
+     "(Command palette) Open command palette {Ctrl + P}"
+    ],
+    "firstRowHtml": "<div class=\"suggestion-item mod-complex is-selected\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span><span class=\"suggestion-highlight\">Open</span> help</span></div></div><div class=\"suggestion-aux\"><kbd class=\"suggestion-hotkey\">F1</kbd></div></div>",
+    "placeholder": "Select a command...",
+    "footer": []
+   },
+   "o": {
+    "count": 54,
+    "rows": [
+     "> Open help {F1}",
+     "Open settings {Ctrl + ,}",
+     "Open vault...",
+     "Open sandbox vault",
+     "(Outline) Show outline",
+     "Open current tab in new window",
+     "Open file from outside the vault...",
+     "(Outgoing links) Show outgoing links",
+     "(Graph view) Open graph view [lucide-pin] {Ctrl + G}",
+     "(Quick switcher) Open quick switcher [lucide-pin] {Ctrl + O}",
+     "Zoom in",
+     "Zoom out"
+    ],
+    "firstRowHtml": "<div class=\"suggestion-item mod-complex is-selected\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span><span class=\"suggestion-highlight\">O</span>pen help</span></div></div><div class=\"suggestion-aux\"><kbd class=\"suggestion-hotkey\">F1</kbd></div></div>",
+    "placeholder": "Select a command...",
+    "footer": []
+   },
+   "ms": 5601
+  },
+  "s08": {
+   "ok": true,
+   "before": {
+    "file": "{\n  \"pinned\": [\n    \"editor:toggle-bold\",\n    \"graph:open\",\n    \"switcher:open\",\n    \"bookmarks:bookmark-current-section\",\n    \"editor:toggle-italics\"\n  ]\n}",
+    "pinned": [
+     "editor:toggle-bold",
+     "graph:open",
+     "switcher:open",
+     "bookmarks:bookmark-current-section",
+     "editor:toggle-italics"
+    ],
+    "rows": [
+     "Toggle bold",
+     "Graph view: Open graph view",
+     "Quick switcher: Open quick switcher",
+     "Bookmarks: Bookmark block under cursor...",
+     "Toggle italic"
+    ]
+   },
+   "graphGone": {
+    "command": false,
+    "enabled": false
+   },
+   "sameTab": {
+    "file": "{\n  \"pinned\": [\n    \"editor:toggle-bold\",\n    \"graph:open\",\n    \"switcher:open\",\n    \"bookmarks:bookmark-current-section\",\n    \"editor:toggle-italics\"\n  ]\n}",
+    "pinned": [
+     "editor:toggle-bold",
+     "graph:open",
+     "switcher:open",
+     "bookmarks:bookmark-current-section",
+     "editor:toggle-italics"
+    ],
+    "rows": [
+     "Toggle bold",
+     "Quick switcher: Open quick switcher",
+     "Bookmarks: Bookmark block under cursor...",
+     "Toggle italic"
+    ]
+   },
+   "reopened": {
+    "file": "{\n  \"pinned\": [\n    \"editor:toggle-bold\",\n    \"graph:open\",\n    \"switcher:open\",\n    \"bookmarks:bookmark-current-section\",\n    \"editor:toggle-italics\"\n  ]\n}",
+    "pinned": [
+     "editor:toggle-bold",
+     "graph:open",
+     "switcher:open",
+     "bookmarks:bookmark-current-section",
+     "editor:toggle-italics"
+    ],
+    "rows": [
+     {
+      "name": "Toggle bold",
+      "desc": "",
+      "cls": "setting-item",
+      "parts": [
+       "lucide-bold",
+       "Delete",
+       "Drag to rearrange"
+      ]
+     },
+     {
+      "name": "Quick switcher: Open quick switcher",
+      "desc": "",
+      "cls": "setting-item",
+      "parts": [
+       "lucide-navigation",
+       "Delete",
+       "Drag to rearrange"
+      ]
+     },
+     {
+      "name": "Bookmarks: Bookmark block under cursor...",
+      "desc": "",
+      "cls": "setting-item",
+      "parts": [
+       "lucide-bookmark-plus",
+       "Delete",
+       "Drag to rearrange"
+      ]
+     },
+     {
+      "name": "Toggle italic",
+      "desc": "",
+      "cls": "setting-item",
+      "parts": [
+       "lucide-italic",
+       "Delete",
+       "Drag to rearrange"
+      ]
+     }
+    ],
+    "html": "<div class=\"vertical-tab-content\"><div class=\"setting-group mod-list\"><div class=\"setting-item setting-item-heading\"><div class=\"setting-item-name\">Pinned commands</div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Add a command...\"><svg svg-icon lucide-plus/></div></div></div><div class=\"setting-group-search\" tabindex=\"-1\"></div><div class=\"setting-items\"><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg svg-icon lucide-bold/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Toggle bold</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Delete\"><svg svg-icon lucide-x/></div><div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg svg-icon lucide-menu/></div></div></div><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg svg-icon lucide-navigation/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Quick switcher: Open quick switcher</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Delete\"><svg svg-icon lucide-x/></div><div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg svg-icon lucide-menu/></div></div></div><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg svg-icon lucide-bookmark-plus/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Bookmarks: Bookmark block under cursor...</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Delete\"><svg svg-icon lucide-x/></div><div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg svg-icon lucide-menu/></div></div></div><div class=\"setting-item\" tabindex=\"-1\"><div class=\"setting-item-icon\"><svg svg-icon lucide-italic/></div><div class=\"setting-item-info\"><div class=\"setting-item-name\">Toggle italic</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Delete\"><svg svg-icon lucide-x/></div><div class=\"clickable-icon extra-setting-button mod-drag-handle\" tabindex=\"-1\" aria-label=\"Drag to rearrange\"><svg svg-icon lucide-menu/></div></div></div></div></div></div>"
+   },
+   "palette": {
+    "count": 64,
+    "rows": [
+     "> (Quick switcher) Open quick switcher [lucide-pin] {Ctrl + O}",
+     "(Backlinks) Show backlinks",
+     "(Bases) Create new base",
+     "(Bookmarks) Bookmark all tabs...",
+     "(Bookmarks) Bookmark current search...",
+     "(Bookmarks) Show bookmarks",
+     "(Canvas) Create new canvas",
+     "Change theme...",
+     "Change vault...",
+     "Close current tab {Ctrl + W}",
+     "Close this tab group",
+     "Close window {Ctrl + Shift + W}"
+    ],
+    "firstRowHtml": "<div class=\"suggestion-item mod-complex is-selected\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-prefix\">Quick switcher</span><span>Open quick switcher</span></div></div><div class=\"suggestion-aux\"><kbd class=\"suggestion-hotkey\">Ctrl + O</kbd><span class=\"suggestion-flair\"><svg svg-icon lucide-pin/></span></div></div>",
+    "placeholder": "Select a command...",
+    "footer": []
+   },
+   "added": {
+    "by": {
+     "hit": true,
+     "opened": true
+    },
+    "query": "toggle code",
+    "rows": [
+     "> Toggle code",
+     "Toggle Live Preview/Source mode"
+    ],
+    "count": 2
+   },
+   "afterAdd": {
+    "file": "{\n  \"pinned\": [\n    \"editor:toggle-bold\",\n    \"graph:open\",\n    \"switcher:open\",\n    \"bookmarks:bookmark-current-section\",\n    \"editor:toggle-italics\",\n    \"editor:toggle-code\"\n  ]\n}",
+    "pinned": [
+     "editor:toggle-bold",
+     "graph:open",
+     "switcher:open",
+     "bookmarks:bookmark-current-section",
+     "editor:toggle-italics",
+     "editor:toggle-code"
+    ],
+    "rows": [
+     "Toggle bold",
+     "Quick switcher: Open quick switcher",
+     "Bookmarks: Bookmark block under cursor...",
+     "Toggle italic",
+     "Toggle code"
+    ]
+   },
+   "afterDrag": {
+    "file": "{\n  \"pinned\": [\n    \"graph:open\",\n    \"switcher:open\",\n    \"editor:toggle-bold\",\n    \"bookmarks:bookmark-current-section\",\n    \"editor:toggle-italics\",\n    \"editor:toggle-code\"\n  ]\n}",
+    "pinned": [
+     "graph:open",
+     "switcher:open",
+     "editor:toggle-bold",
+     "bookmarks:bookmark-current-section",
+     "editor:toggle-italics",
+     "editor:toggle-code"
+    ],
+    "rows": [
+     "Quick switcher: Open quick switcher",
+     "Toggle bold",
+     "Bookmarks: Bookmark block under cursor...",
+     "Toggle italic",
+     "Toggle code"
+    ]
+   },
+   "afterRemovingFirstShown": {
+    "hit": true,
+    "file": "{\n  \"pinned\": [\n    \"graph:open\",\n    \"editor:toggle-bold\",\n    \"bookmarks:bookmark-current-section\",\n    \"editor:toggle-italics\",\n    \"editor:toggle-code\"\n  ]\n}",
+    "pinned": [
+     "graph:open",
+     "editor:toggle-bold",
+     "bookmarks:bookmark-current-section",
+     "editor:toggle-italics",
+     "editor:toggle-code"
+    ],
+    "rows": [
+     "Toggle bold",
+     "Bookmarks: Bookmark block under cursor...",
+     "Toggle italic",
+     "Toggle code"
+    ]
+   },
+   "backOn": {
+    "file": "{\n  \"pinned\": [\n    \"graph:open\",\n    \"editor:toggle-bold\",\n    \"bookmarks:bookmark-current-section\",\n    \"editor:toggle-italics\",\n    \"editor:toggle-code\"\n  ]\n}",
+    "pinned": [
+     "graph:open",
+     "editor:toggle-bold",
+     "bookmarks:bookmark-current-section",
+     "editor:toggle-italics",
+     "editor:toggle-code"
+    ],
+    "rows": [
+     "Graph view: Open graph view",
+     "Toggle bold",
+     "Bookmarks: Bookmark block under cursor...",
+     "Toggle italic",
+     "Toggle code"
+    ]
+   },
+   "ms": 19981
+  },
+  "s09": {
+   "ok": true,
+   "before": {
+    "file": "{\n  \"pinned\": [\n    \"graph:open\",\n    \"editor:toggle-bold\",\n    \"bookmarks:bookmark-current-section\",\n    \"editor:toggle-italics\",\n    \"editor:toggle-code\"\n  ]\n}",
+    "pinned": [
+     "graph:open",
+     "editor:toggle-bold",
+     "bookmarks:bookmark-current-section",
+     "editor:toggle-italics",
+     "editor:toggle-code"
+    ],
+    "rows": [
+     "Graph view: Open graph view",
+     "Toggle bold",
+     "Bookmarks: Bookmark block under cursor...",
+     "Toggle italic",
+     "Toggle code"
+    ]
+   },
+   "x": {
+    "cls": "clickable-icon extra-setting-button",
+    "aria": "Delete",
+    "icon": "lucide-x",
+    "tabindex": "0"
+   },
+   "removes": [
+    {
+     "how": "click on the second row",
+     "hit": true,
+     "ms": 773,
+     "file": "{\n  \"pinned\": [\n    \"graph:open\",\n    \"bookmarks:bookmark-current-section\",\n    \"editor:toggle-italics\",\n    \"editor:toggle-code\"\n  ]\n}",
+     "pinned": [
+      "graph:open",
+      "bookmarks:bookmark-current-section",
+      "editor:toggle-italics",
+      "editor:toggle-code"
+     ],
+     "rows": [
+      "Graph view: Open graph view",
+      "Bookmarks: Bookmark block under cursor...",
+      "Toggle italic",
+      "Toggle code"
+     ],
+     "settingsFocus": "DIV.vertical-tab-content-container",
+     "prompt": false,
+     "modal": 0
+    },
+    {
+     "how": "Enter on the first row's ×",
+     "file": "{\n  \"pinned\": [\n    \"bookmarks:bookmark-current-section\",\n    \"editor:toggle-italics\",\n    \"editor:toggle-code\"\n  ]\n}",
+     "pinned": [
+      "bookmarks:bookmark-current-section",
+      "editor:toggle-italics",
+      "editor:toggle-code"
+     ],
+     "rows": [
+      "Bookmarks: Bookmark block under cursor...",
+      "Toggle italic",
+      "Toggle code"
+     ]
+    },
+    {
+     "how": "Space on the first row's ×",
+     "file": "{\n  \"pinned\": [\n    \"editor:toggle-italics\",\n    \"editor:toggle-code\"\n  ]\n}",
+     "pinned": [
+      "editor:toggle-italics",
+      "editor:toggle-code"
+     ],
+     "rows": [
+      "Toggle italic",
+      "Toggle code"
+     ]
+    },
+    {
+     "how": "click on the first row",
+     "file": "{\n  \"pinned\": [\n    \"editor:toggle-code\"\n  ]\n}",
+     "pinned": [
+      "editor:toggle-code"
+     ],
+     "rows": [
+      "Toggle code"
+     ]
+    },
+    {
+     "how": "click on the first row",
+     "file": "{}",
+     "pinned": "(no key)",
+     "rows": [
+      "No commands found."
+     ]
+    }
+   ],
+   "end": {
+    "file": "{}",
+    "pinned": "(no key)",
+    "rows": [
+     "No commands found."
+    ],
+    "html": "<div class=\"vertical-tab-content\"><div class=\"setting-group mod-list mod-no-icon\"><div class=\"setting-item setting-item-heading\"><div class=\"setting-item-name\">Pinned commands</div><div class=\"setting-item-control\"><div class=\"clickable-icon extra-setting-button\" tabindex=\"0\" aria-label=\"Add a command...\"><svg svg-icon lucide-plus/></div></div></div><div class=\"setting-group-search\" tabindex=\"-1\"></div><div class=\"setting-items\"><div class=\"setting-item mod-empty-state\" tabindex=\"-1\"><div class=\"setting-item-info\"><div class=\"setting-item-name\">No commands found.</div><div class=\"setting-item-description\"></div></div><div class=\"setting-item-control\"></div></div></div></div></div>"
+   },
+   "palette": {
+    "count": 65,
+    "rows": [
+     "> (Backlinks) Show backlinks",
+     "(Bases) Create new base",
+     "(Bookmarks) Bookmark all tabs...",
+     "(Bookmarks) Bookmark current search...",
+     "(Bookmarks) Show bookmarks",
+     "(Canvas) Create new canvas",
+     "Change theme...",
+     "Change vault...",
+     "Close current tab {Ctrl + W}",
+     "Close this tab group",
+     "Close window {Ctrl + Shift + W}",
+     "(Command palette) Open command palette {Ctrl + P}"
+    ],
+    "firstRowHtml": "<div class=\"suggestion-item mod-complex is-selected\"><div class=\"suggestion-content\"><div class=\"suggestion-title\"><span class=\"suggestion-prefix\">Backlinks</span><span>Show backlinks</span></div></div><div class=\"suggestion-aux\"></div></div>",
+    "placeholder": "Select a command...",
+    "footer": []
+   },
+   "ms": 8684
+  },
+  "s10": {
+   "ok": true,
+   "afterOutsideWrite": {
+    "file": "{\"zzz\":1,\"pinned\":[\"editor:toggle-bold\"],\"aaa\":{\"b\":2}}",
+    "pinned": [
+     "editor:toggle-bold"
+    ],
+    "rows": [
+     "Toggle bold"
+    ]
+   },
+   "options": "{\"zzz\":1,\"pinned\":[\"editor:toggle-bold\"],\"aaa\":{\"b\":2}}",
+   "added": {
+    "by": {
+     "hit": true,
+     "opened": true
+    },
+    "query": "toggle italic",
+    "rows": [
+     "> Toggle italic"
+    ],
+    "count": 1
+   },
+   "afterAdd": {
+    "file": "{\n  \"zzz\": 1,\n  \"pinned\": [\n    \"editor:toggle-bold\",\n    \"editor:toggle-italics\"\n  ],\n  \"aaa\": {\n    \"b\": 2\n  }\n}",
+    "pinned": [
+     "editor:toggle-bold",
+     "editor:toggle-italics"
+    ],
+    "rows": [
+     "Toggle bold",
+     "Toggle italic"
+    ]
+   },
+   "removes": [
+    {
+     "file": "{\n  \"zzz\": 1,\n  \"pinned\": [\n    \"editor:toggle-italics\"\n  ],\n  \"aaa\": {\n    \"b\": 2\n  }\n}",
+     "pinned": [
+      "editor:toggle-italics"
+     ],
+     "rows": [
+      "Toggle italic"
+     ]
+    },
+    {
+     "file": "{\n  \"zzz\": 1,\n  \"aaa\": {\n    \"b\": 2\n  }\n}",
+     "pinned": "(no key)",
+     "rows": [
+      "No commands found."
+     ]
+    }
+   ],
+   "ms": 11349
+  }
+ },
+ "trust": null,
+ "windowAtStart": {
+  "title": "New tab - scoria-probe-vault.iLGBsp - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "windowAtEnd": {
+  "title": "New tab - scoria-probe-vault.iLGBsp - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T09:18:41.325Z"
+}

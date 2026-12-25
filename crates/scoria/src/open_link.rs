@@ -306,6 +306,7 @@ impl Render for LinkQuestion {
             div()
                 .id(id)
                 .a11y_button(label)
+                .a11y_keyboard(self.at == control)
                 .h(px(30.))
                 .px(px(14.))
                 .flex()
@@ -326,6 +327,7 @@ impl Render for LinkQuestion {
             div()
                 .id("link-question-always")
                 .a11y_toggle_button(label.clone(), self.ticked)
+                .a11y_keyboard(self.at == Control::Always)
                 .flex()
                 .items_center()
                 .gap(px(8.))
@@ -361,6 +363,14 @@ impl Render for LinkQuestion {
         });
         div()
             .id("link-question")
+            // The question holds the keyboard itself and rings one of its
+            // controls: the dialog is the focused node and the ringed
+            // control is told as the focus. The address is part of what is
+            // asked, so it is said with the text.
+            .a11y_dialog(
+                Some(TITLE.into()),
+                Some(format!("{TEXT}\n{}", shown(&self.link.url)).into()),
+            )
             .key_context("LinkQuestion")
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(|_, _: &Dismiss, _, cx| cx.emit(LinkQuestionEvent::Cancel)))

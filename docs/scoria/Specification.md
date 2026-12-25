@@ -37,7 +37,7 @@ with the command inventory and bundle evidence.
 | Vault-wide cache: `resolvedLinks` and `unresolvedLinks` counts per source (links, embeds, frontmatter links), backlinks per occurrence, tags merged case-insensitively from inline text and the `tags` property (list or comma string, `#` optional), aliases from `aliases` | `scoria-cache::MetadataCache` |
 | Reading view from the same tree: embeds resolve to a whole note, a `#Heading` section (to the next heading of the same or higher level) or a `#^id` block, nested four deep; footnotes numbered by first reference; a single newline is a line break unless `strictLineBreaks` | `scoria::reading::model` |
 | Reading view tables follow HTML automatic layout: a column is as wide as its widest cell, never narrower than its longest word, and the slack is shared when the note is narrower; fenced code never wraps | `scoria::reading::view` |
-| Source editor: the buffer holds `\n`; a save restores the file's BOM and its dominant `\r\n` ending; a file whose endings disagree is written back verbatim until it is edited; autosave two seconds after the last edit, on Ctrl+S, on navigation, on leaving source mode and on close; only the open note is written | `scoria-text::FileText`, `scoria::workspace::Workspace::flush_save` |
+| Source editor: the buffer holds `\n`; a save restores the file's BOM and its dominant `\r\n` ending; a file whose endings disagree is written back verbatim until it is edited; autosave two seconds after the first unsaved edit, on Ctrl+S, on navigation, on leaving source mode and on close; only the open note is written | `scoria-text::FileText`, `scoria::workspace::Workspace::flush_save` |
 | Writer round trips: opening a note and saving it changes no bytes, every editing command undoes back to the file's bytes, typing changes only the bytes at the cursor, a property write stays inside its block, and a config file read and written back is unchanged | `scoria-text/tests/writer_roundtrip.rs` (ratchet) |
 | The caret never splits a grapheme cluster: every placement (click, drag, Up/Down and Page Up/Down with the goal x, the socket, Find all, a reload) and every motion (the arrows, word and line motion, Vim's motions and goal column) lands on a cluster boundary, line ends included; Backspace and Delete take a whole cluster; see "The caret and grapheme clusters" | `scoria-text::floor_grapheme_boundary` and its siblings, `TextBuffer::clamp_col`, `snap_col`, `clamp_sel` |
 | Smart lists: Enter continues quote markers, bullets, numbering (following siblings renumber) and task checkboxes, clears an empty item and outdents an empty nested one; Tab and Shift+Tab indent and outdent list items with a tab or `tabSize` spaces per `useTab`, and the ordered items they unsettle renumber: an item follows its previous sibling at its depth, one with none restarts at 1 | `scoria::lists` |
@@ -51,7 +51,7 @@ with the command inventory and bundle evidence.
 | Search grammar: implicit AND, uppercase `OR` binds looser, `-` negation, `"phrase"` with `\"`, `/regex/flags`, field operators apply to one term or group, `[prop]` forms; explain tree uses Obsidian's labels; `tag:` matches exactly or a parent of a nested tag | `scoria-search::query`, `scoria-search::matcher` |
 | Fuzzy search: query characters in order, case-insensitive, word starts and consecutive runs score higher; simple search needs every token as a substring | `scoria-search::fuzzy` |
 | Filesystem changes: dot-folders ignored, a removed folder removes its files, a moved-in folder is walked; adding or removing a file re-resolves every link | `scoria-vault::Vault::refresh_path`, `scoria-cache::MetadataCache::reresolve` |
-| File operations: new notes are `Untitled`, `Untitled 1`, ... in the `newFileLocation` folder (`root`, `current`, or `newFileFolderPath` when it exists); a `folder/Name` link creates its folders; creating over a path fails ("File already exists."), renaming onto one fails ("Destination file already exists!") but a case-only rename succeeds; `trashOption` `system` (freedesktop trash), `local` (flat in `.trash/`, folders whole, collisions ` 2`, ` 3`) or `none`; defaults `system`, `promptDelete` on, `alwaysUpdateLinks` **off** — the key absent means a rename asks before rewriting links, as Obsidian's own row says ("Turn off to be prompted to update links after renaming a file") and as it rendered on an `app.json` of `{}` (see the Files and links table below, and [[Development#Day 2, files and links, 2026-11-05]]) | `scoria-vault::ops` |
+| File operations: new notes are `Untitled`, `Untitled 1`, ... in the `newFileLocation` folder (`root`, `current`, or `newFileFolderPath` when it exists); a `folder/Name` link creates its folders; creating over a path fails ("File already exists."), renaming onto one fails ("Destination file already exists!") but a case-only rename succeeds; `trashOption` `system` (freedesktop trash on Linux, the Trash on macOS, the Recycle Bin on Windows; `.trash/` where the system has none for the item), `local` (flat in `.trash/`, folders whole, collisions ` 2`, ` 3`) or `none`; defaults `system`, `promptDelete` on, `alwaysUpdateLinks` **off** — the key absent means a rename asks before rewriting links, as Obsidian's own row says ("Turn off to be prompted to update links after renaming a file") and as it rendered on an `app.json` of `{}` (see the Files and links table below, and [[Development#Day 2, files and links, 2026-11-05]]) | `scoria-vault::ops` |
 | Link rewriting on rename or move: every link resolving to the file is regenerated in `newLinkFormat` (shortest falls back to the full path when ambiguous), keeping its style (wikilink, embed, markdown, angle brackets), `.md` and `%20` in markdown destinations, the subpath, and the alias verbatim unless it equals the old basename and not the written path; markdown link text follows the new basename or link path when it was the old one; code, reference links and `[[#Heading]]` untouched; a moved note's own links change only when they would break; frontmatter links replaced in place | `scoria-cache::links` |
 | Properties: the block parses into ordered entries with byte spans; a type comes from `types.json`, then the reserved keys `tags` and `aliases`, then the value (string `text`, bare `YYYY-MM-DD` `date`, number `number`, boolean `checkbox`, sequence `multitext`; `cssclasses` is a plain list and an ISO date-time is `text`) | `scoria-formats::properties` |
 | Property serialization as Obsidian 1.14.4 writes it: a scalar plain where YAML allows it else double quoted (`"a: b"`, `"  padded  "`, `"42"`, `"[[A]]"`, `""`, `"#a"`), a date bare, a newline as a `\|-` block scalar, a list as a two-space block sequence (the empty list `[]`), null as a bare key, a new property after the last entry, and removing the last property removes the fences | `scoria-formats::properties::render_entry`, `plan` |
@@ -1980,7 +1980,7 @@ around the part in the editor (`reading::model::section_span`, the same
 blocks the card draws, less the heading's line), and the write for what the
 editor holds. The scene is not touched, so the canvas has nothing to save
 or undo. The write goes through `VaultState::write_card_note` two seconds
-after the last edit and at once when the editor closes (Escape, a press
+after the first unsaved edit and at once when the editor closes (Escape, a press
 elsewhere on the canvas, the canvas leaving the tab), under the vault's
 rules: the file must still be the bytes the card read or last wrote, a
 missing file is not made again, an unchanged text writes nothing, and **the
@@ -7921,15 +7921,55 @@ outside edit; it is only canonicalized.
 That base held no unsaved edit; for one that does, see
 [[#Observed a file changed on disk under unsaved edits, Obsidian 1.15.1 (installer build 1.13.7)]].
 
-**Scoria, with edits not yet saved** (one rule for a note, a canvas and a
-base): the save is refused unless the file is the bytes the view last read or
-wrote, so an earlier save put back by another program counts as that program's
-write. The edits stay on screen and a notice says the file changed. If the file
-is deleted outside they stay too, under a line saying that nothing saves them,
-the file is not made again, and one that comes back is taken up again. They are
-kept behind a file of another kind, and dropped, with a notice naming the file,
-when another file of the same kind opens in that group or the group or the vault
-closes. There is no way yet to save them beside the other program's version.
+**Scoria, with edits not yet saved.** A save is refused unless the file is the
+bytes the view last read or wrote, so an earlier save put back by another
+program counts as that program's write.
+
+*A note is merged* with the other program's version when the two changed
+different lines, counted from the text last saved. At least one line that
+neither changed has to lie between; an edited line that was removed, two
+insertions at one place, a neighbouring line and a change that could sit in
+either of two places (one of two equal lines gone) are conflicts. The same
+change made by both is taken once. A change that can be told in more than one
+way counts as touching every line that one of the tellings changes. The notice is Obsidian's, the caret stays
+with its text, and the merged text is saved by the next autosave. The merge is
+one undo step. Undoing it leaves the edits without the other program's change;
+that text is **not saved** until redo brings the change back or one of the
+buttons below is pressed, where Obsidian writes it over the change. A merge
+waits while a composition, a property field, a cell of a callout's table or the
+link popup is open, under a notice when that takes longer than a save would, and
+for a second after the last write to the file (ten at most), whose writer may not
+be done. An open table cell stays open over it. The same goes for a note edited in a canvas card or in a page preview.
+
+*Everything else* (a conflict in a note, any outside change to a canvas or a
+base, embedded ones too, a deleted file) leaves the edits on screen under a
+notice that stays for as long as they do, with two buttons. **Save a copy**
+writes them beside the file as `Name 1.ext`, or the next free number, never
+over anything and never under the file's own name, and shows the file as it is
+(the copy, when the file is gone). **Use the version on disk** gives them up; in
+a note undo has them back. It is not offered for a deleted file, which is not
+made again; one that comes back is taken up again. F6 puts the keyboard on the
+buttons (Tab and the arrows move, Enter or Space presses, Escape goes back).
+
+*What would drop such edits writes the copy by itself* and names it in a
+notice: another file of the same kind opening in the group, the tab, group,
+popout or preview closing, the embed taken out of its note, the vault left or
+reloaded, quitting. They stay kept behind a file of another kind. If the copy
+cannot be written either, quitting and leaving the vault are refused once, with
+the edits still there, and again for as long as they are asked again within a
+second of the last refusal (a second press, a key held down); the other cases go on and keep the text, under a notice
+with "Save a copy". Deleting the file in Scoria discards its edits; renaming or
+moving it there takes them along, and so does renaming or moving a folder above
+it, also when another program has deleted the file: the copy is then written
+in the folder under its new name. A copy written as the app quits or the vault
+is left is named in a notice nobody reads, so it is said again, once, when the
+vault is opened next ("When this vault was last closed, your unsaved edits to
+... could not be saved in it. They are in ..."), unless the copy is gone by
+then; more than five copies are said in one notice. The list of such copies is
+kept under Scoria's configuration folder (`kept-copies/<vault id>.json`), not in
+the vault: it holds the vault paths of the files and of their copies, nothing of
+their text, until the vault is opened next. Quit (Ctrl+Q, Cmd+Q) asks
+the same as closing the window does.
 
 **Unprobed:** `bases:change-view` and `bases:add-item`; the *Summarize...*
 submenu (the row opens something that is not a `.menu`, so its options were not
@@ -9632,6 +9672,101 @@ follows codemirror-vim.
 - **Marks belong to the note.** Another file opened in the same editor starts with none,
   the jump list included.
 
+## Vim visual block mode, from codemirror-vim's source
+
+Not probed in Obsidian: written from the source and the tests of codemirror-vim
+(`@replit/codemirror-vim` 6.4.0 and its `@replit/codemirror-vim-core` 0.1.0, `vim.js` and
+`test/vim_test.js`), the Vim mode Obsidian's editor runs. Built on 2026-12-25. Where
+codemirror-vim differs from Vim, Scoria follows codemirror-vim, except where the last list
+says otherwise.
+
+- **`Ctrl-V` (and `Ctrl-Q`) starts a block** at the cursor in normal mode, turns a `v` or `V`
+  selection into the block between its two ends, and leaves the mode when pressed in it; `v`
+  and `V` turn a block into the selection between its corners. Escape leaves with the cursor
+  on the moving corner. The mode is codemirror-vim's `visual` with the sub-mode `blockwise`,
+  which its own status bar spells `--VISUAL BLOCK--`; Obsidian shows no mode, and neither
+  does Scoria, whose control socket names it `visual-block` in `state.editor.vim`. `Ctrl-Q`
+  is the block's key on macOS only: on Windows and Linux `Ctrl+Q` is Quit, bound for the
+  whole app, and it quits from Vim's normal mode as it does everywhere else (seen in the
+  running app on Linux).
+- **The block shows one cursor**, on the moving corner: codemirror-vim's `measureCursor`
+  draws no fat cursor for a range that is not the primary one while `visualBlock` is set.
+  The other lines show their selection only.
+- **On Windows and Linux `Ctrl+V` does not paste in normal or visual mode**: codemirror-vim
+  takes the key before the browser's paste. In insert mode the key means nothing to it and
+  the paste happens. `Ctrl+Shift+V` and the menu's Paste are unchanged. On macOS paste is
+  Cmd+V and `Ctrl+V` was always Vim's. While the `/`, `?` or `:` line is open `Ctrl+V` puts
+  the clipboard's first line into it, since the line is a text field in codemirror-vim, and
+  nothing goes into the note. (Cmd+V on macOS has not been looked at with the line open.)
+- **The block is one selection a line** (the editor's multiple cursors), from the lower of
+  the two corners' columns to the higher, inclusive. A line that ends before the block's
+  left column has an empty selection at its end; one that ends inside the block is selected
+  to its end.
+- **A column is a character**, not a display cell: codemirror-vim's positions are a line and
+  a character index, so a tab or a wide character is one column, and a block over lines with
+  tabs is not a rectangle on screen. Scoria counts grapheme clusters where codemirror-vim
+  counts UTF-16 units, so an emoji sequence or a letter with a combining accent is one
+  column rather than several.
+- **Every motion moves one corner**, with counts: `h j k l`, `w b e`, `0 ^ $`, `gg`, `G`, the
+  finds, the searches and the marks. `j` and `k` keep the column through shorter lines; a
+  corner resting on a line too short for it is at that line's end, one past its last
+  character (`clipCursorToContent` lets a visual head be there). `h` from there steps onto
+  the last character and `l` stays, and the column `j` and `k` keep is then that one
+  (`moveByCharacters` counts from the head). A block started with the cursor already on a
+  shorter line's last character starts on that character; the column `k` goes back to is
+  kept.
+- **A text object moves both corners** (`iw`, `aw`, `i(` and the rest): the block is the
+  object's first to last character on its line, as `textObjectManipulation` hands visual mode
+  an anchor and a head. An object of whole lines (`ip`) turns the block into a `V` selection.
+- **`$` makes the block ragged**: every line to its end, for as long as the corner only moves
+  by `j` and `k`, and through an `l`, which has nowhere to go. Any other motion makes it a
+  column again.
+- **`o` goes to the opposite corner, `O` to the other corner of the same line.**
+- **Operators** act on every line's part and leave the cursor at the top left corner: `d` and
+  `x` delete; `y` yanks; `c` and `s` delete and start insert mode on every line; `r` replaces
+  every character (a tab first becomes as many characters as the tab size); `~`, `u`, `U`,
+  `g~`, `gu` and `gU` change case; `>` inserts one indent (a tab or the tab size in spaces, a
+  count giving more) at the block's left edge on every line, and `<` removes one there, a tab
+  or as many spaces as the indent is long (one space, with tabs) and nothing when the edge
+  has text. `D` and `X` delete, `C` changes and `Y` yanks from the block's left edge to each
+  line's end. `S` and `R` change the block's lines whole, as from `V`. `J` joins its lines.
+- **`I` and `A` put a cursor on every line**, before the block's first column and after its
+  last (at every line's end after `$`), and what is typed appears on all of them at once;
+  Escape leaves the cursor on the first line. A line that ends before the column takes the
+  text at its end: `I` does not skip it and `A` does not fill it out with spaces, both unlike
+  Vim.
+- **The register remembers the block.** `p` and `P` of a register yanked or deleted in block
+  mode insert its lines at the cursor's column (one further for `p`) on the cursor's line and
+  the lines below, filling a shorter line out with spaces to that column, adding lines at the
+  end of the note when it runs out, and writing one space for a line the block had nothing
+  of. The lines are not made equally long first, as Vim would make them. The cursor stays
+  where the first line went in. `+` and `*`, the system clipboard, carry text only.
+- **`p` over a block** deletes it and puts the register at its top left corner, whatever the
+  register's kind; what was selected becomes the unnamed register, charwise.
+- **`gv` selects the last visual selection again**, in the mode it had: codemirror-vim's two
+  bookmarks, not the `<` and `>` marks. They are placed when visual mode is left, at the
+  selection's lines and columns in the text as the operator left it (so `gv` after `d` on a
+  block selects what moved in), and from then on they move with the text. In visual mode
+  `gv` swaps the current selection with the remembered one. An edit that deletes the text
+  under either end leaves nothing to restore.
+- **Undo takes one step for each of these**, the text typed after `I`, `A` or `c` included.
+
+Where Scoria does not follow codemirror-vim:
+
+- A count before `p` of a block repeats each line; codemirror-vim repeats the joined text,
+  which staggers the lines.
+- `Y`, `D` and `C` store a plain block. codemirror-vim marks that register linewise as well,
+  and its paste then drops the block's last line.
+- A block-wise register put over a selection replaces the selection with the block.
+  codemirror-vim's code for this case takes the register's length in characters for a
+  number of lines.
+- `D`, `X`, `C` and `Y` always start at the block's left edge; in codemirror-vim a block
+  drawn from top right to bottom left starts one column past its right edge.
+- `$` then `h` is a column again (as in Vim); codemirror-vim keeps the block ragged until a
+  motion that can leave an infinite column.
+- `.` does not repeat a visual-mode change, block or not, and a count before `Ctrl-V` is
+  ignored (codemirror-vim selects that many characters).
+
 ## Observed editor context menu and view header actions, Obsidian 1.14.5 (installer build 1.13.7)
 
 Run on 2026-10-30 over CDP (`tools/obsidian-probe/editor-menus.mjs`, raw run in
@@ -11033,7 +11168,8 @@ Ctrl elsewhere) and from CodeMirror's standard keymap, which is Obsidian's edito
   Ctrl+A/E (line start and end), Ctrl+B/F/P/N, Ctrl+D, Ctrl+H and Ctrl+K (delete to the line's
   end). A text field takes the same moves; it swallows Cmd+E (Mod+E, see
   [[#Ctrl+E inside a text input does nothing]]) and Ctrl+E is its End. Vim's normal mode keeps
-  Ctrl+V and Ctrl+A on a Mac, its clipboard and undo being Cmd's.
+  Ctrl+V and Ctrl+A on a Mac, its clipboard and undo being Cmd's (on Windows and Linux it
+  keeps Ctrl+V alone, see [[#Vim visual block mode, from codemirror-vim's source]]).
 - **Mod+click** is Cmd+click on a Mac, where Ctrl+click is a right click, and Ctrl+click alone
   elsewhere (the Windows or Super key no longer counts): a link in the editor, the reading view
   or a canvas card, a row in Files or Bookmarks, a graph node and the Open random note button
@@ -13346,15 +13482,20 @@ the view showed the outside text while the file held the edit.
 
 Read in Scoria's code on this date, not run beside it:
 
-- Scoria merges nothing and reloads nothing over unsaved edits, whatever the kind of file. The
-  edits stay in the view, the status says `… changed on disk; unsaved edits kept`, and each save
-  is refused (`… not overwritten, your edits are still here`). Neither text is lost while the view
-  is open, but the edits have no way to the disk. Obsidian nearly always ends with view and disk
-  agreeing, at the price of the dropped, misplaced and overwritten texts above.
-- A note deleted from outside stays on screen, marked as saved nowhere; Obsidian leaves it.
+- Scoria merges a note by whole lines and only when the two changes are apart; Obsidian merges every
+  time, down to putting an edit on another line or dropping it. A canvas and a base are never
+  reloaded over unsaved edits. What cannot be merged stays in the view under a notice with "Save a
+  copy" and "Use the version on disk", and goes to a copy `Name 1.ext` when the view goes
+  ("Scoria, with edits not yet saved" in
+  [[#Observed Bases write behavior, Obsidian 1.14.5 (installer build 1.13.7)]]). Obsidian asks
+  nothing and makes no copy.
+- Undoing a merge leaves a text that is not saved over the other program's change; Obsidian saves it.
+- A note deleted from outside stays on screen, marked as saved nowhere; Obsidian leaves it, and the
+  edit is gone. Quitting then writes the edits to a copy; Obsidian makes nothing.
 - An outside change to a view with nothing unsaved drops the undo history in Scoria; in Obsidian
   it is a step of it, for a note and a canvas.
-- Scoria's autosave is two seconds after the *last* edit, Obsidian's after the first.
+- Scoria's autosave is two seconds after the first unsaved change too, since this probe; until then
+  every edit started the two seconds again.
 - Scoria compares the file's bytes before each save, so it does not write over an outside change
   the watcher has not told of yet, as Obsidian's closing tab did; only the moment between that
   check and the write is open.

@@ -296,7 +296,7 @@ impl BasesView {
         self.embedded = true;
     }
 
-    pub(super) fn is_embedded(&self) -> bool {
+    pub fn is_embedded(&self) -> bool {
         self.embedded
     }
 
@@ -327,6 +327,18 @@ impl BasesView {
     /// Whether the view holds a change the disk does not.
     pub fn is_dirty(&self) -> bool {
         self.dirty && self.base.is_some()
+    }
+
+    /// The edits are given up: what the view shows is not to be saved. Its
+    /// owner loads or releases it next.
+    pub fn discard_edits(&mut self) {
+        self.dirty = false;
+    }
+
+    /// The base was renamed in Scoria: the view follows it with what it
+    /// holds, as an editor follows its note.
+    pub fn renamed(&mut self, to: &str) {
+        self.path = Some(to.to_string());
     }
 
     /// The bytes a save writes: the parsed base in Obsidian's canonical form.

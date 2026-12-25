@@ -79,6 +79,7 @@ impl EmbeddedBase {
 pub type OpenPath = Rc<dyn Fn(&str, &mut Window, &mut App)>;
 
 type OnCreate = Rc<dyn Fn(&Entity<BasesView>, &mut App)>;
+type OnOrphan = Rc<dyn Fn(&mut App)>;
 
 /// The live views behind every embedded base on screen, shared by the
 /// workspace, its reading views and its editors. Cloning shares it.
@@ -96,6 +97,11 @@ struct Inner {
     /// Runs once for each view made, with the app at hand: the workspace
     /// subscribes to the view's events there.
     on_create: Option<OnCreate>,
+    /// Views no host draws any more that hold unsaved edits: their file is
+    /// gone, their embed was taken out, or their host was. The workspace
+    /// writes the edits somewhere and drops them.
+    orphans: Vec<Entity<BasesView>>,
+    on_orphan: Option<OnOrphan>,
 }
 
 impl EmbedViews {
@@ -105,8 +111,44 @@ impl EmbedViews {
         let mut inner = self.inner.borrow_mut();
         if state.is_none() {
             inner.hosts.clear();
+            inner.orphans.clear();
         }
         inner.state = state;
+    }
+
+    /// Runs whenever a view that holds unsaved edits stopped being drawn.
+    pub fn on_orphan(&self, f: impl Fn(&mut App) + 'static) {
+        self.inner.borrow_mut().on_orphan = Some(Rc::new(f));
+    }
+
+    /// The views no host draws that still hold unsaved edits, let go of:
+    /// the caller puts the edits somewhere.
+    pub fn take_orphans(&self) -> Vec<Entity<BasesView>> {
+        std::mem::take(&mut self.inner.borrow_mut().orphans)
+    }
+
+    /// Host `host` is gone, with the views it drew.
+    pub fn forget(&self, host: EntityId, cx: &mut App) {
+        let old = self.inner.borrow_mut().hosts.remove(&host);
+        self.orphan(old.unwrap_or_default(), cx);
+    }
+
+    fn orphan(&self, old: HashMap<Key, Entity<BasesView>>, cx: &mut App) {
+        let held: Vec<_> = old
+            .into_values()
+            .filter(|view| view.read(cx).is_dirty())
+            .collect();
+        if held.is_empty() {
+            return;
+        }
+        let on_orphan = {
+            let mut inner = self.inner.borrow_mut();
+            inner.orphans.extend(held);
+            inner.on_orphan.clone()
+        };
+        if let Some(on_orphan) = on_orphan {
+            on_orphan(cx);
+        }
     }
 
     pub fn on_create(&self, f: impl Fn(&Entity<BasesView>, &mut App) + 'static) {
@@ -166,7 +208,8 @@ impl EmbedViews {
             new.insert(key, view);
         }
         self.inner.borrow_mut().hosts.insert(host, new);
-        // `old` drops here with whatever the host no longer draws.
+        // What the host no longer draws goes, less one with unsaved edits.
+        self.orphan(old, cx);
     }
 
     /// The view host `host` draws for `embed`, if one was made.
@@ -179,14 +222,11 @@ impl EmbedViews {
             .cloned()
     }
 
-    /// Every view in every host.
+    /// Every view in every host, and the ones only their edits keep.
     pub fn all(&self) -> Vec<Entity<BasesView>> {
-        self.inner
-            .borrow()
-            .hosts
-            .values()
-            .flat_map(|views| views.values().cloned())
-            .collect()
+        let inner = self.inner.borrow();
+        let drawn = inner.hosts.values().flat_map(|views| views.values());
+        drawn.chain(&inner.orphans).cloned().collect()
     }
 
     /// Every view over the base at `path`, whichever host draws it.

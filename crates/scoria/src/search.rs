@@ -15,7 +15,7 @@
 //! the workspace reads and writes them through [`SearchPane::restore`] and
 //! [`SearchPane::leaf_state`].
 
-use crate::a11y::Accessible;
+use crate::a11y::{Accessible, ListFocus};
 use crate::assets::icon;
 use crate::canvas::menu::tooltip;
 use crate::explorer::SortOrder;
@@ -237,6 +237,8 @@ pub struct SearchPane {
     count_menu_open: bool,
     sort_menu_open: bool,
     menu_at: Point<Pixels>,
+    /// The keyboard's row, as the field tells it to assistive technology.
+    a11y: ListFocus,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -258,6 +260,8 @@ impl SearchPane {
             input.set_search();
             input
         });
+        let a11y = ListFocus::default();
+        input.update(cx, |input, _| input.set_a11y_list(a11y.clone()));
         let subscriptions = vec![cx.subscribe(&input, |this, _, event: &InputEvent, cx| {
             match event {
                 InputEvent::Changed => {
@@ -285,6 +289,7 @@ impl SearchPane {
         })];
         SearchPane {
             input,
+            a11y,
             state: None,
             results: Vec::new(),
             matching_case: false,
@@ -794,8 +799,9 @@ impl SearchPane {
             .id(("search-file", row_ix))
             // A file's row: a tree item one level up from its matches,
             // open or folded, the match count its description. The
-            // keyboard's row is not claimed: the keyboard stays in the
-            // field here, which is not above the rows.
+            // keyboard's row is not claimed here: the keyboard stays in
+            // the field, which is not above the rows, and the field names
+            // the row instead (`ListFocus`, in `render`).
             .a11y_tree_item(1, Some(!collapsed), false)
             .a11y_tree_row(file.name.clone(), (ix + 1, self.results.len()), false)
             .when(!count.is_empty(), |d| d.aria_description(count.clone()))
@@ -1436,6 +1442,18 @@ impl Render for SearchPane {
             .size_full()
             .capture_action(cx.listener(Self::capture_left))
             .capture_action(cx.listener(Self::capture_right))
+            // Before the field, which is told the tree and the keyboard's
+            // row by it.
+            .child(self.a11y.probe(Some((
+                vec!["search-results".into()],
+                self.focused.and_then(|ix| {
+                    let id = match self.rows.get(ix)? {
+                        Row::File { .. } => ("search-file", ix),
+                        Row::Match { .. } => ("search-match", ix),
+                    };
+                    Some(vec![id.into()])
+                }),
+            ))))
             .child(search_row)
             .children(explain)
             .children(settings)

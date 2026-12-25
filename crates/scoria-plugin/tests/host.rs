@@ -1960,6 +1960,7 @@ fn row<'a>(rows: &'a MenuRows, id: &str) -> &'a MenuItem {
 fn a_plugin_adds_rows_to_a_file_menu_and_is_told_which_was_clicked() {
     let (dir, mut runtime) = with_other(DATA_AND_VAULT, b"before\n");
     assert!(runtime.has_menus(ID));
+    assert!(runtime.wants_menus());
     let rows = asked(&mut runtime, &file("Other.md"), &vault_only(&dir));
     assert_eq!(rows.errors, Vec::<String>::new());
     assert_eq!(
@@ -2135,6 +2136,8 @@ fn rows_that_are_wrong_slow_or_trap_add_nothing_and_three_in_a_row_end_it() {
     }
     let rows = asked(&mut runtime, &file("Other.md"), &vault_only(&dir));
     assert!(rows.items.is_empty() && rows.errors.is_empty());
+    // The app opens its menus without asking the runtime from here on.
+    assert!(runtime.has_menus(ID) && !runtime.wants_menus());
     // Its commands go on.
     assert!(runtime.run(&id("read-other"), vault_only(&dir)).is_ok());
 }
@@ -2145,6 +2148,9 @@ fn a_component_without_the_menus_export_adds_no_rows() {
         let (dir, mut runtime, errors) = with_component(component, DATA_AND_VAULT);
         assert_eq!(errors, Vec::<String>::new());
         assert!(!runtime.has_menus(ID));
+        // What lets the app open a menu without taking the runtime's lock,
+        // which an event handler may hold.
+        assert!(!runtime.wants_menus());
         let rows = asked(&mut runtime, &file("Note.md"), &vault_only(&dir));
         assert!(rows.items.is_empty() && rows.errors.is_empty());
         let error = runtime

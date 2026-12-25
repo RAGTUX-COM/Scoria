@@ -4096,6 +4096,11 @@ pub struct Workspace {
     native_plugins: SharedPlugins,
     #[cfg(feature = "plugins")]
     plugin_events: PluginEvents,
+    /// Whether a plugin of the runtime loaded exports `menus`, read as it
+    /// was loaded. Without one a menu opens without taking the runtime's
+    /// lock, which an event handler on another thread may be holding.
+    #[cfg(feature = "plugins")]
+    plugin_menus: bool,
     /// What the menu that is up was opened on, as the plugins that added
     /// rows to it were told: a click on one of their rows tells it back.
     #[cfg(feature = "plugins")]
@@ -4673,15 +4678,18 @@ fn view_subscriptions(
                     );
                     // What a plugin's `editor-menu` rows are told: the
                     // note this editor holds and its selection now, after
-                    // the click placed the caret.
-                    let held = editor.read(cx);
-                    let range = held.selection();
-                    let asked = PluginEditorMenu {
-                        path: held.name.to_string(),
-                        selection: held.text().get(range.clone()).unwrap_or("").to_string(),
-                        range,
-                    };
-                    this.ask_plugin_rows(Some(asked), cx);
+                    // the click placed the caret. Not copied out when no
+                    // plugin adds rows to menus.
+                    if this.plugins_want_menus() {
+                        let held = editor.read(cx);
+                        let range = held.selection();
+                        let asked = PluginEditorMenu {
+                            path: held.name.to_string(),
+                            selection: held.text().get(range.clone()).unwrap_or("").to_string(),
+                            range,
+                        };
+                        this.ask_plugin_rows(Some(asked), cx);
+                    }
                 }
                 EditorEvent::RenameTo(value) => {
                     this.pending_title_rename = Some(value.clone());
@@ -5331,6 +5339,8 @@ impl Workspace {
             #[cfg(feature = "plugins")]
             plugin_events: PluginEvents::default(),
             #[cfg(feature = "plugins")]
+            plugin_menus: false,
+            #[cfg(feature = "plugins")]
             plugin_menu: None,
             #[cfg(feature = "plugins")]
             explorer_plugin_menu: None,
@@ -5582,6 +5592,7 @@ impl Workspace {
             self.native_plugins
                 .replace(scoria_plugin::Runtime::default());
             self.plugin_events = PluginEvents::default();
+            self.plugin_menus = false;
         }
         self.settings
             .update(cx, |s, cx| s.set_plugin_tabs(Vec::new(), cx));
@@ -5738,6 +5749,7 @@ impl Workspace {
         // listens for `resolved` hears it once now: its cue to look the
         // vault over, as Obsidian's fires when its first indexing is done.
         let wanted = runtime.wants_events();
+        self.plugin_menus = runtime.wants_menus();
         self.native_plugins.replace(runtime);
         // A menu's rows and a suggest modal belong to the runtime that
         // answered them.
@@ -6118,6 +6130,15 @@ impl Workspace {
         }
     }
 
+    /// Whether a loaded community plugin adds rows to menus, known since
+    /// the plugins were loaded: no lock is taken to answer.
+    fn plugins_want_menus(&self) -> bool {
+        #[cfg(feature = "plugins")]
+        return self.plugin_menus;
+        #[cfg(not(feature = "plugins"))]
+        false
+    }
+
     /// Asks the community plugins for their rows in the file menu just
     /// opened (`editor` says what an editor's menu is over) and puts them
     /// in it.
@@ -6153,9 +6174,14 @@ impl Workspace {
                 false => &mut self.plugin_menu,
             };
             *slot = None;
+            if !self.plugin_menus {
+                return Vec::new();
+            }
             let Some(asked) = plugin_menu_target(target, editor) else {
                 return Vec::new();
             };
+            // Waits for an event handler that holds the runtime on another
+            // thread, as the palette's checks do.
             if !self.native_plugins.lock().wants_menus() {
                 return Vec::new();
             }

@@ -997,9 +997,21 @@ dot) is refused: Enter leaves the field open with the reason in a tooltip, and e
 old name back and says nothing. `a#b` is accepted, spaces around a name are trimmed, a change of case alone
 is a rename, and an unchanged name writes nothing.
 
-**Scoria matches this** since 2026-12-24, in the editor and in reading view. **Not matched:** the reason for
-a refusal is a notice on Enter, where Obsidian's tooltip already shows while a taken or invalid name is
-typed; and closing the quick switcher returns the focus to the title in Obsidian and to the view in Scoria.
+The tooltip (`.tooltip.mod-error`, no notice with it) is up **while the name is typed**, before any Enter:
+`There's already a file with the same name` for another note's, `File name cannot contain any of these
+characters: \ / :` for `a/b` and `a:b`, `File name must not start with a dot.`, and `Links will not work with
+file names containing any of these characters: # ^ [ ] |` for `a#b`, which Enter then takes. An empty name
+says nothing until Enter refuses it with `File name cannot be empty.`. The tooltip goes with the field.
+
+The quick switcher opened over a typed title renames the file as any blur does; closed with Escape it
+gives the keyboard back to the title, which reads the new name, the caret at its start.
+
+**Scoria matches this** since 2026-12-24, in the editor and in reading view, and the tooltip and the way back
+from the quick switcher since 2026-12-25 (`title_field::title_tooltip`, drawn by the workspace under the
+title; a refused Enter raises no notice). **Not matched:** the tooltip for a character lists every one
+Scoria refuses on any system (`* " \ / < > : | ?`), where Obsidian on Linux lists three; and with
+"Automatically update internal links" off, the question Scoria asks about the links takes the quick
+switcher's place.
 **Unprobed:** the whole window losing the focus with a title open (the probe's window never lost it), where
 Scoria renames.
 

@@ -3145,8 +3145,9 @@ the rename when the title loses the focus (both next), and the re-pad on enterin
 **Landed 2026-12-24**: the reading view's inline title is the same field, and a title that loses the focus
 renames the file in every mode, as Obsidian 1.15.1 does
 ([[Specification#The 2026-12-24 pass: the reading view's selection, and the inline title's blur]]); Tab
-and Arrow Down rename too. **Still out**: the tooltip with the reason while an invalid name is being typed
-(Scoria says it on Enter), and the focus going back to the title as the quick switcher closes.
+and Arrow Down rename too. **Landed 2026-12-25**: the tooltip with the reason while an invalid name is being
+typed (and after Enter over an empty one, with no notice), and the focus going back to the title, the caret
+at its start, as the quick switcher closes.
 
 Filed from `tools/obsidian-probe/inline-title-and-table-entry.mjs`
 ([[Specification#Observed inline title and table entry, Obsidian 1.15.0]]), after a report that the

@@ -72,6 +72,10 @@ pub struct Table {
     pub alignments: Vec<Alignment>,
     /// The header first, then the body rows, every row the same width.
     pub rows: Vec<Vec<String>>,
+    /// Widths the columns are at least, beside what their cells need:
+    /// empty but for the table Delete row writes, whose columns stay as
+    /// wide as the deleted row made them.
+    pub floor: Vec<usize>,
 }
 
 /// The table the cursor is in, and where in it the cursor is.
@@ -114,6 +118,7 @@ impl Table {
                     .iter()
                     .filter_map(|r| r.get(c))
                     .map(|cell| width(cell))
+                    .chain(self.floor.get(c).copied())
                     .chain(std::iter::once(MIN_WIDTH))
                     .max()
                     .unwrap_or(MIN_WIDTH)
@@ -229,12 +234,24 @@ fn push_delimiter(out: &mut String, widths: &[usize], alignments: &[Alignment]) 
     out.push('\n');
 }
 
-/// Every table in `text`, by the bytes it covers, from one parse.
+/// Whether the table starting at byte `start` of `text` is one Live Preview
+/// edits in place: its first line has no indent. A table indented by one
+/// to three spaces is a table to the parser and to the reading view, and
+/// in Obsidian 1.15.1's Live Preview it stays lines of text, with no table
+/// command offered while the caret is in them and nothing written by one
+/// run all the same (`table-callout-leftovers.mjs` `l05`, `l06`).
+pub fn edited_in_place(text: &str, start: usize) -> bool {
+    start == 0 || text.as_bytes().get(start - 1) == Some(&b'\n')
+}
+
+/// Every table in `text` the commands act on, by the bytes it covers, from
+/// one parse.
 pub fn tables(text: &str) -> Vec<Range<usize>> {
     parse(text)
         .blocks
         .iter()
         .filter(|b| matches!(b.kind, BlockKind::Table { .. }))
+        .filter(|b| edited_in_place(text, b.span.start))
         .map(|b| b.span.start..b.span.end)
         .collect()
 }
@@ -243,12 +260,16 @@ pub fn tables(text: &str) -> Vec<Range<usize>> {
 ///
 /// The cursor counts as inside the table anywhere in its lines, the
 /// delimiter row included; a cursor on the delimiter is treated as being in
-/// the header, which is the row its alignment belongs to.
+/// the header, which is the row its alignment belongs to. An indented
+/// table is none ([`edited_in_place`]).
 pub fn table_at(text: &str, offset: usize) -> Option<TableAt> {
     let doc = parse(text);
     let block = doc.blocks.iter().find(|b| {
         matches!(b.kind, BlockKind::Table { .. }) && (b.span.start..=b.span.end).contains(&offset)
     })?;
+    if !edited_in_place(text, block.span.start) {
+        return None;
+    }
     let BlockKind::Table {
         alignments,
         header,
@@ -263,6 +284,7 @@ pub fn table_at(text: &str, offset: usize) -> Option<TableAt> {
     let mut table = Table {
         alignments: alignments.clone(),
         rows: Vec::with_capacity(rows.len() + 1),
+        floor: Vec::new(),
     };
     table.alignments.resize(columns, Alignment::None);
     let mut spans: Vec<Vec<Range<usize>>> = Vec::with_capacity(rows.len() + 1);
@@ -356,12 +378,15 @@ fn applies_inner(at: &TableAt, cmd: TableCommand) -> Option<TableEdit> {
             if rows <= 1 {
                 return Some(TableEdit::default());
             }
-            // The columns are as wide as the rows left need. Obsidian
-            // 1.15.1 leaves them as wide as the deleted row made them
-            // (`table-menu.mjs` `t03`, `t06`), which a cell opened in the
-            // table here would narrow as a second step.
+            // The columns stay as wide as the deleted row made them, and
+            // the cursor goes to the row above, the header's staying in
+            // the row that takes its place (Obsidian 1.15.1,
+            // `table-menu.mjs` `t03`, `t06`, `table-callout-leftovers.mjs`
+            // `l03`). The next key typed in a cell narrows them, and so
+            // does a step into another cell.
+            t.floor = t.widths();
             t.rows.remove(row);
-            row = row.min(t.rows.len() - 1);
+            row = row.saturating_sub(1);
         }
         // The new column is aligned as the one the cursor is in.
         TableCommand::ColBefore => {
@@ -764,6 +789,31 @@ pub enum CellWrite {
 }
 
 impl TypedCell {
+    /// Opens the cell at `offset` on the table's bytes as they are, with
+    /// nothing written: where a command has left the cursor, and where an
+    /// undo has. A table Delete row left wider than its cells stays so
+    /// until a key is typed, which renders it again as one step with the
+    /// typing, or the cell is left for another (Obsidian 1.15.1,
+    /// `table-callout-leftovers.mjs` `l03`: the widths were kept under the
+    /// caret and through Escape, and went with the first letter, with Tab,
+    /// Enter and Arrow Down). `None` outside the tables [`table_at`] finds.
+    pub fn open_as_written(buf: &TextBuffer, offset: usize) -> Option<TypedCell> {
+        let at = table_at(buf.text(), offset)?;
+        let (row, col, start) = (at.row, at.col, at.span.start);
+        let cell = at.cells.get(row)?.get(col)?.clone();
+        let bytes = buf.text()[at.span].to_string();
+        Some(TypedCell {
+            start,
+            row,
+            col,
+            table: at.table,
+            bytes,
+            cell,
+            undo_base: buf.undo_depth(),
+            wrote: false,
+        })
+    }
+
     /// Opens the cell at `offset`, and says whether the table was ragged
     /// and has been re-padded for it, as a step of its own: Obsidian 1.15.0
     /// pads a table on the first click into a cell, with nothing typed
@@ -872,6 +922,7 @@ pub fn insert_table() -> TableEdit {
     let table = Table {
         alignments: vec![Alignment::None; 2],
         rows: vec![vec![String::new(); 2]; 2],
+        floor: Vec::new(),
     };
     let text = format!("\n{}\n", table.render());
     // The cursor goes in the first header cell, just past its pipe.
@@ -1634,6 +1685,159 @@ mod tests {
         assert_eq!(buf.file_contents(), file);
         assert!(buf.redo() && buf.redo());
         assert!(buf.text().contains("| 1   | xy \\| |"));
+    }
+
+    /// Obsidian 1.15.1, `table-menu.mjs` `t03`, `t06` and
+    /// `table-callout-leftovers.mjs` `l03`, on the probes' own notes: Delete
+    /// row leaves every column as wide as the table's cells made it with
+    /// the row still there, whatever was written, and the cursor in the
+    /// row above.
+    #[test]
+    fn delete_row_keeps_the_widths_and_goes_to_the_row_above() {
+        // The note after, and the line and the column the cursor is at.
+        let run = |src: &str, cursor: &str| -> (String, usize, usize) {
+            let mut buf = TextBuffer::from_file(src);
+            assert!(buf.table_command_at(src.find(cursor).unwrap(), TableCommand::RowDelete));
+            let c = buf.cursor_at(buf.head);
+            (buf.text().to_string(), c.line, c.col)
+        };
+        const WIDE: &str = "Start.\n\n| Name | Qty |\n| --- | --- |\n| a very long cell | 1 |\n| b | 2 |\n| c | 3 |\n\nEnd.\n";
+        let wide = "Start.\n\n| Name             | Qty |\n| ---------------- | --- |\n| b                | 2   |\n| c                | 3   |\n\nEnd.\n";
+        assert_eq!(run(WIDE, "a very"), (wide.to_string(), 2, 2));
+        // A second Delete row has only the cells that are left to measure.
+        assert_eq!(
+            run(wide, "b  ").0,
+            "Start.\n\n| Name | Qty |\n| ---- | --- |\n| c    | 3   |\n\nEnd.\n"
+        );
+        const MENU: &str = "Start.\n\n| Name | Qty | Note |\n| :--- | ---: | :---: |\n| pear | 10 | x |\n| Apple | 9 | y |\n| fig | 2 | z |\n\nEnd.\n";
+        assert_eq!(
+            run(MENU, "9"),
+            ("Start.\n\n| Name  | Qty | Note |\n| :---- | --: | :--: |\n| pear  |  10 |  x   |\n| fig   |   2 |  z   |\n\nEnd.\n".to_string(), 4, 11)
+        );
+        // The header deleted: the row below takes its place and the cursor.
+        assert_eq!(
+            run(MENU, "Qty"),
+            ("Start.\n\n| pear  |  10 |  x   |\n| :---- | --: | :--: |\n| Apple |   9 |  y   |\n| fig   |   2 |  z   |\n\nEnd.\n".to_string(), 2, 11)
+        );
+        const TWO: &str = "Start.\n\n| a | b |\n| --- | --- |\n| x | the widest cell here |\n| long first | y |\n| z | w |\n\nEnd.\n";
+        assert_eq!(
+            run(TWO, "x "),
+            ("Start.\n\n| a          | b                    |\n| ---------- | -------------------- |\n| long first | y                    |\n| z          | w                    |\n\nEnd.\n".to_string(), 2, 2)
+        );
+        assert_eq!(
+            run(TWO, "long"),
+            ("Start.\n\n| a          | b                    |\n| ---------- | -------------------- |\n| x          | the widest cell here |\n| z          | w                    |\n\nEnd.\n".to_string(), 4, 2)
+        );
+        assert_eq!(
+            run(TWO, "z "),
+            ("Start.\n\n| a          | b                    |\n| ---------- | -------------------- |\n| x          | the widest cell here |\n| long first | y                    |\n\nEnd.\n".to_string(), 5, 2)
+        );
+        const ALIGNED: &str = "Start.\n\n| Name | Qty | Note |\n| :--- | ---: | :---: |\n| a very long cell | 1000000 | centred words |\n| b | 2 | y |\n\nEnd.\n";
+        assert_eq!(
+            run(ALIGNED, "a very").0,
+            "Start.\n\n| Name             |     Qty |     Note      |\n| :--------------- | ------: | :-----------: |\n| b                |       2 |       y       |\n\nEnd.\n"
+        );
+        const HEAD: &str =
+            "Start.\n\n| a very long header | Qty |\n| --- | --- |\n| b | 2 |\n| c | 3 |\n\nEnd.\n";
+        assert_eq!(
+            run(HEAD, "a very").0,
+            "Start.\n\n| b                  | 2   |\n| ------------------ | --- |\n| c                  | 3   |\n\nEnd.\n"
+        );
+        // The width is counted in characters, an escaped pipe's two.
+        const CJK: &str =
+            "Start.\n\n| k | n |\n| --- | --- |\n| 日本語日本語 | 1 |\n| b \\| c | 2 |\n\nEnd.\n";
+        assert_eq!(
+            run(CJK, "日").0,
+            "Start.\n\n| k      | n   |\n| ------ | --- |\n| b \\| c | 2   |\n\nEnd.\n"
+        );
+        assert_eq!(
+            run(CJK, "b ").0,
+            "Start.\n\n| k      | n   |\n| ------ | --- |\n| 日本語日本語 | 1   |\n\nEnd.\n"
+        );
+        // An id under the table stays under what is left of it (`l04`).
+        const ID: &str = "Start.\n\n| Only |\n| --- |\n| a |\n^tbl\n\nEnd.\n";
+        assert_eq!(
+            run(ID, "Only").0,
+            "Start.\n\n| a    |\n| ---- |\n^tbl\n\nEnd.\n"
+        );
+        assert_eq!(
+            run(ID, "a |").0,
+            "Start.\n\n| Only |\n| ---- |\n^tbl\n\nEnd.\n"
+        );
+    }
+
+    /// `l03`: the columns Delete row left wide stay wide while the cursor
+    /// rests in a cell, and the first letter typed there renders the
+    /// table to its cells again, as one step with the letter. Undo takes
+    /// that step back to the wide table, and one more the deleted row.
+    #[test]
+    fn a_cell_opened_after_delete_row_writes_nothing_until_a_key() {
+        const WIDE: &str = "Start.\n\n| Name | Qty |\n| --- | --- |\n| a very long cell | 1 |\n| b | 2 |\n| c | 3 |\n\nEnd.\n";
+        let wide = "Start.\n\n| Name             | Qty |\n| ---------------- | --- |\n| b                | 2   |\n| c                | 3   |\n\nEnd.\n";
+        let mut buf = TextBuffer::from_file(WIDE);
+        assert!(buf.table_command_at(WIDE.find("a very").unwrap(), TableCommand::RowDelete));
+        let mut cell = TypedCell::open_as_written(&buf, buf.head).unwrap();
+        assert_eq!((buf.text(), buf.undo_depth()), (wide, 1));
+        assert_eq!((cell.row, cell.col, cell.text()), (0, 0, "Name"));
+        assert_eq!(
+            &buf.text()[cell.text_start()..cell.text_start() + 4],
+            "Name"
+        );
+        // The caret moved in the cell, and the cell left, write nothing.
+        assert_eq!(cell.write(&mut buf, "Name", 2), CellWrite::Caret);
+        assert_eq!((buf.text(), buf.undo_depth()), (wide, 1));
+        assert_eq!(cell.write(&mut buf, "xName", 1), CellWrite::Table);
+        assert_eq!(cell.write(&mut buf, "xyName", 2), CellWrite::Table);
+        assert_eq!(
+            buf.text(),
+            "Start.\n\n| xyName | Qty |\n| ------ | --- |\n| b      | 2   |\n| c      | 3   |\n\nEnd.\n"
+        );
+        assert_eq!(buf.undo_depth(), 2);
+        assert!(buf.undo());
+        assert_eq!(buf.text(), wide);
+        // Open again where the undo left the cursor: still nothing written.
+        assert!(TypedCell::open_as_written(&buf, buf.head).is_some());
+        assert_eq!((buf.text(), buf.undo_depth()), (wide, 1));
+        assert!(buf.undo());
+        assert_eq!(buf.file_contents(), WIDE);
+        // A step into another cell pads the table, as a click does.
+        assert!(buf.redo());
+        let at = buf.text().find("| b").unwrap() + 2;
+        let (_, ragged) = TypedCell::open(&mut buf, at).unwrap();
+        assert!(ragged);
+        assert_eq!(
+            buf.text(),
+            "Start.\n\n| Name | Qty |\n| ---- | --- |\n| b    | 2   |\n| c    | 3   |\n\nEnd.\n"
+        );
+        // A row with too few cells has nowhere to type, and outside a
+        // table there is no cell.
+        assert!(TypedCell::open_as_written(&buf, 0).is_none());
+    }
+
+    /// Obsidian 1.15.1, `table-callout-leftovers.mjs` `l05`, `l06`: a table
+    /// indented by one to three spaces is lines of text in Live Preview.
+    /// No table command is offered with the caret in it, and one run by
+    /// its id writes nothing.
+    #[test]
+    fn an_indented_table_is_not_edited_in_place() {
+        for pad in [" ", "  ", "   "] {
+            let src = format!(
+                "Start.\n\n{pad}| Name | Qty |\n{pad}| --- | --- |\n{pad}| pear | 10 |\n{pad}| fig | 2 |\n\nEnd.\n"
+            );
+            assert!(tables(&src).is_empty(), "{pad:?}");
+            for at in 0..src.len() {
+                assert!(table_at(&src, at).is_none(), "{pad:?} at {at}");
+            }
+            let mut buf = TextBuffer::from_file(&src);
+            buf.set_cursor(src.find("pear").unwrap(), None);
+            assert!(!buf.table_command_applies(TableCommand::RowAfter));
+            assert!(!buf.table_command(TableCommand::RowAfter));
+            assert!(TypedCell::open(&mut buf, src.find("pear").unwrap()).is_none());
+            assert_eq!((buf.text(), buf.undo_depth()), (src.as_str(), 0));
+        }
+        let src = "Start.\n\n| Name | Qty |\n| --- | --- |\n| pear | 10 |\n";
+        assert_eq!(tables(src).len(), 1);
+        assert!(edited_in_place("| a |\n| - |", 0));
     }
 
     #[test]

@@ -1049,15 +1049,10 @@ pub enum TableAction {
     /// A left press on a link in a cell: the press is the link's, which is
     /// followed when it is let go, and the cell is not opened. Whatever
     /// field is open is left as on any click away from it (Obsidian 1.15.1,
-    /// `link-places.mjs` `p02`, `table-menu.mjs` `t05`, `t08`). The cell is
-    /// named as [`TableAction::Edit`] names it, for a table that is not a
-    /// block of the note itself (one in a callout or a quote): its widget
-    /// takes the press and shows its source, so the link's text is gone
-    /// before the button is let go, and the press opens the cell as it did.
-    LinkPress {
-        span: Range<usize>,
-        cell: Option<(usize, usize, usize)>,
-    },
+    /// `link-places.mjs` `p02`, `table-menu.mjs` `t05`, `t08`), in a
+    /// callout's table as in the note's own (`table-callout-leftovers.mjs`
+    /// `l01`).
+    LinkPress,
     /// A middle press on a link in a cell: it opens in a new tab.
     LinkInNewTab(LinkTarget),
     /// A right press landed in this cell, at `position`: the menu it raises
@@ -1182,6 +1177,9 @@ pub(crate) struct TableHost {
 pub type LinkHandler = Rc<dyn Fn(LinkTarget, &mut Window, &mut App)>;
 /// What a rendered link does when right-clicked, at the click's position.
 pub type MenuHandler = Rc<dyn Fn(LinkTarget, Option<String>, Point<Pixels>, &mut Window, &mut App)>;
+/// Told that a left or a middle press at a point landed on a rendered
+/// link, ahead of whatever else takes the press.
+pub type PressHandler = Rc<dyn Fn(LinkTarget, MouseButton, Point<Pixels>, &mut Window, &mut App)>;
 /// The pointer resting on a rendered link, for page preview: the link, the
 /// first glyph's line box in window coordinates (Obsidian anchors the
 /// popover to the hovered element's left edge and its bottom), and the
@@ -3309,6 +3307,9 @@ pub(crate) struct Renderer<'a> {
     /// Set while a cell of a table Live Preview edits is being built: the
     /// text in it hands a press on one of its links to the cell.
     cell_press: RefCell<Option<CellPress>>,
+    /// Set by Live Preview: told of a press on a link in one of its
+    /// rendered blocks before anything acts on the press.
+    widget_press: Option<PressHandler>,
 }
 
 /// A cell's side of a press on a link inside it. The link's text sees the
@@ -3359,7 +3360,18 @@ impl<'a> Renderer<'a> {
             chrome: crate::gutter::Chrome::default(),
             caret_shown: true,
             cell_press: RefCell::new(None),
+            widget_press: None,
         }
+    }
+
+    /// Live Preview's part in a press on a link in a rendered block: the
+    /// editor would put the caret in a callout that is pressed, which
+    /// shows its source and takes the link away before the button is let
+    /// go. In Obsidian 1.15.1 the link is followed and the callout stays
+    /// drawn (`table-callout-leftovers.mjs` `l01`).
+    pub(crate) fn with_widget_press(mut self, on_press: PressHandler) -> Renderer<'a> {
+        self.widget_press = Some(on_press);
+        self
     }
 
     /// Live Preview's menu on a link in a rendered block: Obsidian draws a
@@ -4359,11 +4371,7 @@ impl<'a> Renderer<'a> {
                                     let cell = table_id.map(|first| (first, row, ix));
                                     let span = span.clone();
                                     if link_press.as_ref().is_some_and(|p| p.replace(false)) {
-                                        on_action(
-                                            TableAction::LinkPress { span, cell },
-                                            window,
-                                            cx,
-                                        );
+                                        on_action(TableAction::LinkPress, window, cx);
                                         return;
                                     }
                                     on_action(TableAction::Edit { span, cell }, window, cx);
@@ -6101,8 +6109,10 @@ impl<'a> Renderer<'a> {
             && self.properties_host.is_some_and(|h| h.edits_rows))
         .then(|| self.on_link.clone());
         let cell = self.cell_press.borrow().clone();
+        // A property's link takes its own press, above.
+        let widget_press = self.widget_press.clone().filter(|_| press.is_none());
         let idle = on_menu.is_none() && hover.is_none() && press.is_none() && cell.is_none();
-        if idle || links.is_empty() {
+        if (idle && widget_press.is_none()) || links.is_empty() {
             return child;
         }
         // Each link's words as drawn, for its Copy row: by its place in the
@@ -6126,6 +6136,7 @@ impl<'a> Renderer<'a> {
             hover,
             press,
             cell,
+            widget_press,
         }
         .into_any_element()
     }
@@ -6448,6 +6459,9 @@ struct LinkMenu {
     /// The table cell the text stands in, where Live Preview would open
     /// the cell on a press: a press on a link is told to it instead.
     cell: Option<CellPress>,
+    /// Live Preview's editor, told of a press on a link before it acts on
+    /// the press itself ([`Renderer::with_widget_press`]).
+    widget_press: Option<PressHandler>,
 }
 
 /// Each link's words as drawn, in the order the text holds its links.
@@ -6578,6 +6592,35 @@ impl Element for LinkMenu {
                         on_link(target.clone(), window, cx);
                     }
                 }
+            });
+        }
+        if let Some(on_press) = self.widget_press.clone() {
+            let (hitbox, layout, links) = (hitbox.clone(), layout.clone(), links.clone());
+            // A cell's own middle press is told to the cell, below.
+            let in_cell = self.cell.is_some();
+            window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+                if phase != DispatchPhase::Capture || !hitbox.is_hovered(window) {
+                    return;
+                }
+                let at = layout.glyph_at(event.position);
+                let link = at.and_then(|at| links.iter().find(|(range, _)| range.contains(&at)));
+                let Some((_, target)) = link else {
+                    return;
+                };
+                // A footnote's number is plain text to a press, as in a cell.
+                let takes = cell_link_takes_press(target);
+                match event.button {
+                    MouseButton::Left if takes => {}
+                    // The text under this would follow it in this tab.
+                    MouseButton::Middle if !in_cell => {
+                        cx.stop_propagation();
+                        if !takes {
+                            return;
+                        }
+                    }
+                    _ => return,
+                }
+                on_press(target.clone(), event.button, event.position, window, cx);
             });
         }
         if let Some(cell) = self.cell.clone() {

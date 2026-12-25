@@ -1,0 +1,1618 @@
+{
+ "probe": "table-callout-leftovers",
+ "startedAt": "2026-12-25T18:16:10.105Z",
+ "steps": {
+  "l01": {
+   "ok": true,
+   "markup": [
+    "<div class=\"markdown-rendered show-indentation-guide\"><div class=\"callout\" data-callout=\"note\" data-callout-fold=\"\" data-callout-metadata=\"\"><div class=\"callout-title\" dir=\"auto\"><div class=\"callout-icon\"><svg/></div><div class=\"callout-title-inner\">Title <a class=\"internal-link\" href=\"Other\" data-href=\"Other\" target=\"_blank\" rel=\"noopener nofollow\">Other</a> and <a href=\"https://example.invalid/title\" class=\"external-link\" rel=\"noopener nofollow\" aria-label=\"https://example.invalid/title\" data-tooltip-position=\"top\" target=\"_blank\">t</a> <a class=\"tag\" href=\"#ttag\" target=\"_blank\" rel=\"noopener nofollow\">#ttag</a></div></div><div class=\"callout-content\">\n<p dir=\"auto\">Body <a class=\"internal-link\" href=\"Other\" data-href=\"Other\" target=\"_blank\" rel=\"noopener nofollow\">Other</a> words <a href=\"https://example.invalid/body\" class=\"external-link\" rel=\"noopener nofollow\" aria-label=\"https://example.invalid/body\" data-tooltip-position=\"top\" target=\"_blank\">e</a> <a class=\"tag\" href=\"#btag\" target=\"_blank\" rel=\"noopener nofollow\">#btag</a> note1 more</p>\n<p dir=\"auto\"><span class=\"internal-embed markdown-embed inline-embed is-loaded\" src=\"Other\" alt=\"Other\"><div class=\"embed-title markdown-embed-title\">Other</div>(embed)</span><span class=\"text-button-label\">Add property</span></div></div></div></div><div class=\"el-p\"><p dir=\"auto\">Other.</p></div></div></div></div>(embed)</span></p>\n</div></div></div><div class=\"embed-actions\"><div class=\"embed-action edit-block-button\" aria-label=\"Edit this block\"><svg/></div></div>",
+    "<div class=\"markdown-rendered show-indentation-guide\"><div class=\"callout\" data-callout=\"info\" data-callout-fold=\"\" data-callout-metadata=\"\"><div class=\"callout-title\" dir=\"auto\"><div class=\"callout-icon\"><svg/></div><div class=\"callout-title-inner\">Second</div></div><div class=\"callout-content\">\n<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td><a class=\"internal-link\" href=\"Other\" data-href=\"Other\" target=\"_blank\" rel=\"noopener nofollow\">Other</a></td>\n<td><a href=\"https://example.invalid/tbl\" class=\"external-link\" rel=\"noopener nofollow\" aria-label=\"https://example.invalid/tbl\" data-tooltip-position=\"top\" target=\"_blank\">x</a> and words</td>\n</tr>\n<tr>\n<td><a class=\"tag\" href=\"#ctag\" target=\"_blank\" rel=\"noopener nofollow\">#ctag</a></td>\n<td>plain1</td>\n</tr>\n<tr>\n<td><span class=\"internal-embed markdown-embed inline-embed is-loaded\" src=\"Other\" alt=\"Other\"><div class=\"embed-title markdown-embed-title\">Other</div>(embed)</span><span class=\"text-button-label\">Add property</span></div></div></div></div><div class=\"el-p\"><p dir=\"auto\">Other.</p></div></div></div></div>(embed)</span></td>\n<td>words</td>\n</tr>\n</tbody>\n</table>\n</div></div></div><div class=\"embed-actions\"><div class=\"embed-action edit-block-button\" aria-label=\"Edit this block\"><svg/></div></div>"
+   ],
+   "title wikilink, click": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Other.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 0,
+    "tables": 0,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-content cm-lineWrapping",
+    "inCell": null,
+    "note": "CHANGED"
+   },
+   "title wikilink, ctrl": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live",
+     "Other.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 0,
+    "tables": 0,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-content cm-lineWrapping",
+    "inCell": null,
+    "note": "CHANGED"
+   },
+   "title wikilink, middle": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live",
+     "Other.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 0,
+    "tables": 0,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-content cm-lineWrapping",
+    "inCell": null,
+    "note": "CHANGED"
+   },
+   "title external, click": {
+    "opened": [
+     "window.open: https://example.invalid/title"
+    ],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 2,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "A.external-link",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "title external, ctrl": {
+    "opened": [
+     "window.open: https://example.invalid/title"
+    ],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 2,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "A.external-link",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "title external, middle": {
+    "opened": [
+     "main: https://example.invalid/title"
+    ],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 2,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "A.external-link",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "title tag, click": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live"
+    ],
+    "caret": null,
+    "callouts": 0,
+    "tables": 0,
+    "search": "tag:#ttag",
+    "popovers": 0,
+    "focus": "INPUT.",
+    "inCell": null,
+    "note": "CHANGED"
+   },
+   "title tag, ctrl": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live"
+    ],
+    "caret": null,
+    "callouts": 0,
+    "tables": 0,
+    "search": "tag:#ttag",
+    "popovers": 0,
+    "focus": "INPUT.",
+    "inCell": null,
+    "note": "CHANGED"
+   },
+   "title tag, middle": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 2,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "A.tag",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "body wikilink, click": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Other.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 0,
+    "tables": 0,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-content cm-lineWrapping",
+    "inCell": null,
+    "note": "CHANGED"
+   },
+   "body wikilink, ctrl": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live",
+     "Other.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 0,
+    "tables": 0,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-content cm-lineWrapping",
+    "inCell": null,
+    "note": "CHANGED"
+   },
+   "body wikilink, middle": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live",
+     "Other.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 0,
+    "tables": 0,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-content cm-lineWrapping",
+    "inCell": null,
+    "note": "CHANGED"
+   },
+   "body external, click": {
+    "opened": [
+     "window.open: https://example.invalid/body"
+    ],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 2,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "A.external-link",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "body external, ctrl": {
+    "opened": [
+     "window.open: https://example.invalid/body"
+    ],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 2,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "A.external-link",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "body external, middle": {
+    "opened": [
+     "main: https://example.invalid/body"
+    ],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 2,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "A.external-link",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "body tag, click": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live"
+    ],
+    "caret": null,
+    "callouts": 0,
+    "tables": 0,
+    "search": "tag:#btag",
+    "popovers": 0,
+    "focus": "INPUT.",
+    "inCell": null,
+    "note": "CHANGED"
+   },
+   "body tag, ctrl": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live"
+    ],
+    "caret": null,
+    "callouts": 0,
+    "tables": 0,
+    "search": "tag:#btag",
+    "popovers": 0,
+    "focus": "INPUT.",
+    "inCell": null,
+    "note": "CHANGED"
+   },
+   "body tag, middle": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 2,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "A.tag",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "body footnote, click": "no element",
+   "body footnote, ctrl": "no element",
+   "body footnote, middle": "no element",
+   "body embed, click": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "2:0 sel > [!note] Title [[Other]] and [t](https://example.invalid/title) #ttag\n> Body [[Other]] words [e](https://example.invalid/body) #btag note[^1] more\n>\n> ![[Other]]",
+    "callouts": 1,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-content cm-lineWrapping",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "body embed, ctrl": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "2:0 sel > [!note] Title [[Other]] and [t](https://example.invalid/title) #ttag\n> Body [[Other]] words [e](https://example.invalid/body) #btag note[^1] more\n>\n> ![[Other]]",
+    "callouts": 1,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-content cm-lineWrapping",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "body embed, middle": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 2,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-embed-block cm-callout",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "table wikilink, click": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Other.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 0,
+    "tables": 0,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-content cm-lineWrapping",
+    "inCell": null,
+    "note": "CHANGED"
+   },
+   "table wikilink, ctrl": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live",
+     "Other.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 0,
+    "tables": 0,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-content cm-lineWrapping",
+    "inCell": null,
+    "note": "CHANGED"
+   },
+   "table wikilink, middle": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live",
+     "Other.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 0,
+    "tables": 0,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-content cm-lineWrapping",
+    "inCell": null,
+    "note": "CHANGED"
+   },
+   "table external, click": {
+    "opened": [
+     "window.open: https://example.invalid/tbl"
+    ],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 2,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "A.external-link",
+    "inCell": "x and words",
+    "note": "unchanged"
+   },
+   "table external, ctrl": {
+    "opened": [
+     "window.open: https://example.invalid/tbl"
+    ],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 2,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "A.external-link",
+    "inCell": "x and words",
+    "note": "unchanged"
+   },
+   "table external, middle": {
+    "opened": [
+     "main: https://example.invalid/tbl"
+    ],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 2,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "A.external-link",
+    "inCell": "x and words",
+    "note": "unchanged"
+   },
+   "table tag, click": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live"
+    ],
+    "caret": null,
+    "callouts": 0,
+    "tables": 0,
+    "search": "tag:#ctag",
+    "popovers": 0,
+    "focus": "INPUT.",
+    "inCell": null,
+    "note": "CHANGED"
+   },
+   "table tag, ctrl": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live"
+    ],
+    "caret": null,
+    "callouts": 0,
+    "tables": 0,
+    "search": "tag:#ctag",
+    "popovers": 0,
+    "focus": "INPUT.",
+    "inCell": null,
+    "note": "CHANGED"
+   },
+   "table tag, middle": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 2,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "A.tag",
+    "inCell": "#ctag",
+    "note": "unchanged"
+   },
+   "table footnote, click": "no element",
+   "table footnote, ctrl": "no element",
+   "table footnote, middle": "no element",
+   "table embed, click": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "9:0 sel > [!info] Second\n> | a | b |\n> | --- | --- |\n> | [[Other]] | [x](https://example.invalid/tbl) and words |\n> | #ctag | plain[^1] |\n> | ![[Other]] | words |",
+    "callouts": 1,
+    "tables": 0,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-content cm-lineWrapping",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "table embed, ctrl": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "9:0 sel > [!info] Second\n> | a | b |\n> | --- | --- |\n> | [[Other]] | [x](https://example.invalid/tbl) and words |\n> | #ctag | plain[^1] |\n> | ![[Other]] | words |",
+    "callouts": 1,
+    "tables": 0,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-content cm-lineWrapping",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "table embed, middle": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 2,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-embed-block cm-callout",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "body external, shift": {
+    "opened": [
+     "window.open: https://example.invalid/body"
+    ],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 2,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "A.external-link",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "body external, alt": {
+    "opened": [
+     "window.open: https://example.invalid/body"
+    ],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 2,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "A.external-link",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "body external, double": {
+    "opened": [
+     "window.open: https://example.invalid/body"
+    ],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 2,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "A.external-link",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "body external, right": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 2,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "A.external-link",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "body external, right menu": "see below",
+   "body external menu": [
+    "Edit",
+    "---",
+    "Copy",
+    "---",
+    "Callout type",
+    "---",
+    "Open link in default browser",
+    "---",
+    "Copy URL"
+   ],
+   "body external menu after": {
+    "callouts": 2,
+    "caret": "0:0"
+   },
+   "body wikilink menu": [
+    "Edit",
+    "---",
+    "Copy",
+    "---",
+    "Callout type",
+    "---",
+    "Open in new tab",
+    "Open to the right",
+    "Open in new window",
+    "---",
+    "Rename...",
+    "Move file to...",
+    "Bookmark...",
+    "---",
+    "Copy path",
+    "---",
+    "Open in default app",
+    "Show in system explorer",
+    "Reveal file in navigation"
+   ],
+   "body wikilink menu after": {
+    "callouts": 2,
+    "caret": "0:0"
+   },
+   "body words menu": [
+    "Edit",
+    "---",
+    "Callout type"
+   ],
+   "body words menu after": {
+    "callouts": 2,
+    "caret": "0:0"
+   },
+   "table external menu": [
+    "Edit",
+    "---",
+    "Copy",
+    "---",
+    "Callout type",
+    "---",
+    "Open link in default browser",
+    "---",
+    "Copy URL"
+   ],
+   "table external menu after": {
+    "callouts": 2,
+    "caret": "0:0"
+   },
+   "table cell menu": [
+    "Edit",
+    "---",
+    "Callout type"
+   ],
+   "table cell menu after": {
+    "callouts": 2,
+    "caret": "0:0"
+   },
+   "title words menu": [
+    "Edit",
+    "---",
+    "Callout type"
+   ],
+   "title words menu after": {
+    "callouts": 2,
+    "caret": "0:0"
+   },
+   "beside, body words": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "2:0 sel > [!note] Title [[Other]] and [t](https://example.invalid/title) #ttag\n> Body [[Other]] words [e](https://example.invalid/body) #btag note[^1] more\n>\n> ![[Other]]",
+    "callouts": 1,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-content cm-lineWrapping",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "beside, body after the link": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "2:0 sel > [!note] Title [[Other]] and [t](https://example.invalid/title) #ttag\n> Body [[Other]] words [e](https://example.invalid/body) #btag note[^1] more\n>\n> ![[Other]]",
+    "callouts": 1,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-content cm-lineWrapping",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "beside, title words": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "2:0 sel > [!note] Title [[Other]] and [t](https://example.invalid/title) #ttag\n> Body [[Other]] words [e](https://example.invalid/body) #btag note[^1] more\n>\n> ![[Other]]",
+    "callouts": 1,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-content cm-lineWrapping",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "beside, title icon": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "2:0 sel > [!note] Title [[Other]] and [t](https://example.invalid/title) #ttag\n> Body [[Other]] words [e](https://example.invalid/body) #btag note[^1] more\n>\n> ![[Other]]",
+    "callouts": 1,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-content cm-lineWrapping",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "beside, table words": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "9:0 sel > [!info] Second\n> | a | b |\n> | --- | --- |\n> | [[Other]] | [x](https://example.invalid/tbl) and words |\n> | #ctag | plain[^1] |\n> | ![[Other]] | words |",
+    "callouts": 1,
+    "tables": 0,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-content cm-lineWrapping",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "beside, table plain cell": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "9:0 sel > [!info] Second\n> | a | b |\n> | --- | --- |\n> | [[Other]] | [x](https://example.invalid/tbl) and words |\n> | #ctag | plain[^1] |\n> | ![[Other]] | words |",
+    "callouts": 1,
+    "tables": 0,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-content cm-lineWrapping",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "beside, table header": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "caret": "9:0 sel > [!info] Second\n> | a | b |\n> | --- | --- |\n> | [[Other]] | [x](https://example.invalid/tbl) and words |\n> | #ctag | plain[^1] |\n> | ![[Other]] | words |",
+    "callouts": 1,
+    "tables": 0,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-content cm-lineWrapping",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "drag from body link": {
+    "opened": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "callouts": 2,
+    "caret": "0:0"
+   },
+   "press on body link, release off": {
+    "opened": [],
+    "leaves": [
+     "Call.md:live*"
+    ],
+    "callouts": 2,
+    "caret": "0:0"
+   },
+   "sourceShown": {
+    "callouts": 1,
+    "tables": 1
+   },
+   "quoteMarkup": {
+    "callouts": 0,
+    "tables": 0,
+    "lines": [
+     "cm-line cm-active :: Start.",
+     "cm-line :: <br>",
+     "cm-line HyperMD-quote HyperMD-quote-1 :: <span class=\"cm-formatting cm-formatting-quote cm-formatting-quote-1 cm-quote cm-quote-1\"><span class=\"cm-transparent\">&gt;</span> </span><span class=\"cm-quote cm-quote-1\">Quote </span><span contenteditable=\"false\"></span><span class=\"cm-hmd-internal-link cm-q",
+     "cm-line HyperMD-quote HyperMD-quote-1 :: <span class=\"cm-formatting cm-formatting-quote cm-formatting-quote-1 cm-quote cm-quote-1\"><span class=\"cm-transparent\">&gt;</span></span>",
+     "cm-line HyperMD-quote HyperMD-quote-1 :: <span class=\"cm-formatting cm-formatting-quote cm-formatting-quote-1 cm-quote cm-quote-1\"><span class=\"cm-transparent\">&gt;</span> </span><span class=\"cm-quote cm-quote-1\">| a | b |</span>",
+     "cm-line HyperMD-quote HyperMD-quote-1 :: <span class=\"cm-formatting cm-formatting-quote cm-formatting-quote-1 cm-quote cm-quote-1\"><span class=\"cm-transparent\">&gt;</span> </span><span class=\"cm-quote cm-quote-1\">| --- | --- |</span>",
+     "cm-line HyperMD-quote HyperMD-quote-1 :: <span class=\"cm-formatting cm-formatting-quote cm-formatting-quote-1 cm-quote cm-quote-1\"><span class=\"cm-transparent\">&gt;</span> </span><span class=\"cm-quote cm-quote-1\">| </span><span contenteditable=\"false\"></span><span class=\"cm-hmd-internal-link cm-quote",
+     "cm-line :: <br>",
+     "cm-line :: End.",
+     "cm-line :: <br>"
+    ]
+   },
+   "quote wikilink, click": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Other.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 0,
+    "tables": 0,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-content cm-lineWrapping",
+    "inCell": null,
+    "note": "CHANGED"
+   },
+   "quote wikilink, ctrl": {
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Quote.md:live",
+     "Other.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 0,
+    "tables": 0,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-content cm-lineWrapping",
+    "inCell": null,
+    "note": "CHANGED"
+   },
+   "quote external, click": {
+    "opened": [
+     "window.open: https://example.invalid/quote"
+    ],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Quote.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 0,
+    "tables": 0,
+    "search": "",
+    "popovers": 0,
+    "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-framel",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "quote external, ctrl": {
+    "opened": [
+     "window.open: https://example.invalid/quote"
+    ],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Quote.md:live*"
+    ],
+    "caret": "0:0",
+    "callouts": 0,
+    "tables": 0,
+    "search": "",
+    "popovers": 0,
+    "focus": "BODY.theme-dark mod-linux is-frameless is-hidden-framel",
+    "inCell": null,
+    "note": "unchanged"
+   },
+   "ms": 205508
+  },
+  "l02": {
+   "ok": true,
+   "external link": {
+    "typed": "---\nkey: value\n---\nStart.\n\n| a | b | c |\n| - | - | - |\n| [c](https://example.invalid/cell) and words | [[Other]] | #tag |\n\nEnd.\n",
+    "focusBefore": "DIV.metadata-input-longtext",
+    "opened": [
+     "window.open: https://example.invalid/cell"
+    ],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Prop.md:live*"
+    ],
+    "callouts": 0,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "A.external-link",
+    "inCell": "c and words",
+    "note": "---\nkey: valueZ\n---\nStart.\n\n| a | b | c |\n| - | - | - |\n| [c](https://example.invalid/cell) and words | [[Other]] | #tag |\n\nEnd.\n",
+    "disk": "---\nkey: valueZ\n---\nStart.\n\n| a | b | c |\n| - | - | - |\n| [c](https://example.invalid/cell) and words | [[Other]] | #tag |\n\nEnd.\n",
+    "undo1": "---\nkey: value\n---\nStart.\n\n| a | b | c |\n| - | - | - |\n| [c](https://example.invalid/cell) and words | [[Other]] | #tag |\n\nEnd.\n",
+    "undo2": "---\nkey: value\n---\nStart.\n\n| a | b | c |\n| - | - | - |\n| [c](https://example.invalid/cell) and words | [[Other]] | #tag |\n\nEnd.\n"
+   },
+   "wikilink": {
+    "typed": "---\nkey: value\n---\nStart.\n\n| a | b | c |\n| - | - | - |\n| [c](https://example.invalid/cell) and words | [[Other]] | #tag |\n\nEnd.\n",
+    "focusBefore": "DIV.metadata-input-longtext",
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Other.md:live*"
+    ],
+    "callouts": 0,
+    "tables": 0,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-content cm-lineWrapping",
+    "inCell": null,
+    "note": "---\nkey: valueZ\n---\nStart.\n\n| a | b | c |\n| - | - | - |\n| [c](https://example.invalid/cell) and words | [[Other]] | #tag |\n\nEnd.\n",
+    "disk": "---\nkey: valueZ\n---\nStart.\n\n| a | b | c |\n| - | - | - |\n| [c](https://example.invalid/cell) and words | [[Other]] | #tag |\n\nEnd.\n",
+    "undo1": "---\nkey: value\n---\nStart.\n\n| a | b | c |\n| - | - | - |\n| [c](https://example.invalid/cell) and words | [[Other]] | #tag |\n\nEnd.\n",
+    "undo2": "---\nkey: value\n---\nStart.\n\n| a | b | c |\n| - | - | - |\n| [c](https://example.invalid/cell) and words | [[Other]] | #tag |\n\nEnd.\n"
+   },
+   "tag": {
+    "typed": "---\nkey: value\n---\nStart.\n\n| a | b | c |\n| - | - | - |\n| [c](https://example.invalid/cell) and words | [[Other]] | #tag |\n\nEnd.\n",
+    "focusBefore": "DIV.metadata-input-longtext",
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Prop.md:live"
+    ],
+    "callouts": 0,
+    "tables": 0,
+    "search": "tag:#tag",
+    "popovers": 0,
+    "focus": "INPUT.",
+    "inCell": null,
+    "note": "---\nkey: valueZ\n---\nStart.\n\n| a | b | c |\n| - | - | - |\n| [c](https://example.invalid/cell) and words | [[Other]] | #tag |\n\nEnd.\n",
+    "disk": "---\nkey: valueZ\n---\nStart.\n\n| a | b | c |\n| - | - | - |\n| [c](https://example.invalid/cell) and words | [[Other]] | #tag |\n\nEnd.\n",
+    "undo1": "---\nkey: value\n---\nStart.\n\n| a | b | c |\n| - | - | - |\n| [c](https://example.invalid/cell) and words | [[Other]] | #tag |\n\nEnd.\n",
+    "undo2": "---\nkey: value\n---\nStart.\n\n| a | b | c |\n| - | - | - |\n| [c](https://example.invalid/cell) and words | [[Other]] | #tag |\n\nEnd.\n"
+   },
+   "beside the words": {
+    "typed": "---\nkey: value\n---\nStart.\n\n| a | b | c |\n| - | - | - |\n| [c](https://example.invalid/cell) and words | [[Other]] | #tag |\n\nEnd.\n",
+    "focusBefore": "DIV.metadata-input-longtext",
+    "opened": [],
+    "notices": [],
+    "modals": [],
+    "leaves": [
+     "Prop.md:live*"
+    ],
+    "callouts": 0,
+    "tables": 1,
+    "search": "",
+    "popovers": 0,
+    "focus": "DIV.cm-content cm-lineWrapping",
+    "inCell": "c and wordsc and words",
+    "note": "---\nkey: valueZ\n---\nStart.\n\n| a | b | c |\n| - | - | - |\n| [c](https://example.invalid/cell) and words | [[Other]] | #tag |\n\nEnd.\n",
+    "disk": "---\nkey: valueZ\n---\nStart.\n\n| a                                           | b         | c    |\n| ------------------------------------------- | --------- | ---- |\n| [c](https://example.invalid/cell) and words | [[Other]] | #tag |\n\nEnd.\n",
+    "undo1": "---\nkey: valueZ\n---\nStart.\n\n| a | b | c |\n| - | - | - |\n| [c](https://example.invalid/cell) and words | [[Other]] | #tag |\n\nEnd.\n",
+    "undo2": "---\nkey: value\n---\nStart.\n\n| a | b | c |\n| - | - | - |\n| [c](https://example.invalid/cell) and words | [[Other]] | #tag |\n\nEnd.\n"
+   },
+   "note": "beside the words: the cell is clicked at its middle, off the link",
+   "ms": 32687
+  },
+  "l03": {
+   "ok": true,
+   "delete the widest row, then type in another cell": {
+    "before": "Start.\n\n| Name | Qty |\n| --- | --- |\n| a very long cell | 1 |\n| b | 2 |\n| c | 3 |\n\nEnd.\n",
+    "picked": true,
+    "afterDelete": "Start.\n\n| Name             | Qty |\n| ---------------- | --- |\n| b                | 2   |\n| c                | 3   |\n\nEnd.\n",
+    "caret": "2:2",
+    "afterClick": "Start.\n\n| Name | Qty |\n| ---- | --- |\n| b    | 2   |\n| c    | 3   |\n\nEnd.\n",
+    "caretAfterClick": "4:3",
+    "afterType": "Start.\n\n| Name | Qty |\n| ---- | --- |\n| bx   | 2   |\n| c    | 3   |\n\nEnd.\n",
+    "afterType2": "Start.\n\n| Name | Qty |\n| ---- | --- |\n| bxy  | 2   |\n| c    | 3   |\n\nEnd.\n",
+    "undo": [
+     "Start.\n\n| Name             | Qty |\n| ---------------- | --- |\n| b                | 2   |\n| c                | 3   |\n\nEnd.\n",
+     "the note as it was"
+    ]
+   },
+   "delete the widest row, then type where the caret is": {
+    "picked": true,
+    "afterDelete": "Start.\n\n| Name             | Qty |\n| ---------------- | --- |\n| b                | 2   |\n| c                | 3   |\n\nEnd.\n",
+    "caret": "2:2",
+    "afterType": "Start.\n\n| xName | Qty |\n| ----- | --- |\n| b     | 2   |\n| c     | 3   |\n\nEnd.\n",
+    "undo": [
+     "Start.\n\n| Name             | Qty |\n| ---------------- | --- |\n| b                | 2   |\n| c                | 3   |\n\nEnd.\n",
+     "the note as it was"
+    ]
+   },
+   "delete the widest row, then Tab": {
+    "after": "Start.\n\n| Name | Qty |\n| ---- | --- |\n| b    | 2   |\n| c    | 3   |\n\nEnd.\n",
+    "disk": "the same bytes"
+   },
+   "delete the widest row, then Enter": {
+    "after": "Start.\n\n| Name | Qty |\n| ---- | --- |\n| b    | 2   |\n| c    | 3   |\n\nEnd.\n",
+    "disk": "the same bytes"
+   },
+   "delete the widest row, then ArrowDown": {
+    "after": "Start.\n\n| Name | Qty |\n| ---- | --- |\n| b    | 2   |\n| c    | 3   |\n\nEnd.\n",
+    "disk": "the same bytes"
+   },
+   "delete the widest row, then Escape": {
+    "after": "as Delete row left it",
+    "disk": "the same bytes"
+   },
+   "clickOnly": "Start.\n\n| Name             | Qty |\n| ---------------- | --- |\n| a very long cell | 1   |\n| b                | 2   |\n| c                | 3   |\n\nEnd.\n",
+   "by the command": "Start.\n\n| Name             | Qty |\n| ---------------- | --- |\n| b                | 2   |\n| c                | 3   |\n\nEnd.\n",
+   "then Row > Add row below": {
+    "picked": true,
+    "after": "Start.\n\n| Name | Qty |\n| ---- | --- |\n| b    | 2   |\n|      |     |\n| c    | 3   |\n\nEnd.\n"
+   },
+   "then Row > Delete row": {
+    "picked": true,
+    "after": "Start.\n\n| Name | Qty |\n| ---- | --- |\n| c    | 3   |\n\nEnd.\n"
+   },
+   "then Row > Move row down": {
+    "picked": true,
+    "after": "Start.\n\n| Name | Qty |\n| ---- | --- |\n| c    | 3   |\n| b    | 2   |\n\nEnd.\n"
+   },
+   "then Column > Align center": {
+    "picked": true,
+    "after": "Start.\n\n| Name | Qty |\n| :--: | --- |\n|  b   | 2   |\n|  c   | 3   |\n\nEnd.\n"
+   },
+   "then Sort by column (A to Z)": {
+    "picked": true,
+    "after": "Start.\n\n| Name | Qty |\n| ---- | --- |\n| b    | 2   |\n| c    | 3   |\n\nEnd.\n"
+   },
+   "a table padded wider than its cells, a cell clicked and typed in": {
+    "before": "Start.\n\n| Name             | Qty |\n| ---------------- | --- |\n| b                | 2   |\n| c                | 3   |\n\nEnd.\n",
+    "caret": "0:0",
+    "afterClick": "Start.\n\n| Name | Qty |\n| ---- | --- |\n| b    | 2   |\n| c    | 3   |\n\nEnd.\n",
+    "caretAfterClick": "4:3",
+    "afterType": "Start.\n\n| Name | Qty |\n| ---- | --- |\n| bx   | 2   |\n| c    | 3   |\n\nEnd.\n",
+    "afterType2": "Start.\n\n| Name | Qty |\n| ---- | --- |\n| bxy  | 2   |\n| c    | 3   |\n\nEnd.\n",
+    "undo": [
+     "the note as it was"
+    ]
+   },
+   "padded, Column > Delete column": {
+    "picked": true,
+    "after": "Start.\n\n| Name |\n| ---- |\n| b    |\n| c    |\n\nEnd.\n"
+   },
+   "padded, Row > Duplicate row": {
+    "picked": true,
+    "after": "Start.\n\n| Name | Qty |\n| ---- | --- |\n| b    | 2   |\n| b    | 2   |\n| c    | 3   |\n\nEnd.\n"
+   },
+   "padded, Row > Move row down": {
+    "picked": true,
+    "after": "Start.\n\n| Name | Qty |\n| ---- | --- |\n| c    | 3   |\n| b    | 2   |\n\nEnd.\n"
+   },
+   "padded, Row > Delete row": {
+    "picked": true,
+    "after": "Start.\n\n| Name | Qty |\n| ---- | --- |\n| c    | 3   |\n\nEnd.\n"
+   },
+   "two columns, Delete row 1": {
+    "picked": true,
+    "after": "Start.\n\n| a          | b                    |\n| ---------- | -------------------- |\n| long first | y                    |\n| z          | w                    |\n\nEnd.\n",
+    "caret": "2:2"
+   },
+   "two columns, Delete row 2": {
+    "picked": true,
+    "after": "Start.\n\n| a          | b                    |\n| ---------- | -------------------- |\n| x          | the widest cell here |\n| z          | w                    |\n\nEnd.\n",
+    "caret": "4:2"
+   },
+   "two columns, Delete row 3": {
+    "picked": true,
+    "after": "Start.\n\n| a          | b                    |\n| ---------- | -------------------- |\n| x          | the widest cell here |\n| long first | y                    |\n\nEnd.\n",
+    "caret": "5:2"
+   },
+   "aligned, Delete row": {
+    "picked": true,
+    "after": "Start.\n\n| Name             |     Qty |     Note      |\n| :--------------- | ------: | :-----------: |\n| b                |       2 |       y       |\n\nEnd.\n"
+   },
+   "aligned, Delete row 2": {
+    "picked": true,
+    "after": "Start.\n\n| Name             |     Qty |     Note      |\n| :--------------- | ------: | :-----------: |\n| a very long cell | 1000000 | centred words |\n\nEnd.\n"
+   },
+   "wide header, Delete row on the header": {
+    "picked": true,
+    "after": "Start.\n\n| b                  | 2   |\n| ------------------ | --- |\n| c                  | 3   |\n\nEnd.\n"
+   },
+   "wide characters, Delete row": {
+    "picked": true,
+    "after": "Start.\n\n| k      | n   |\n| ------ | --- |\n| b \\| c | 2   |\n\nEnd.\n"
+   },
+   "escaped pipe, Delete row 2": {
+    "picked": true,
+    "after": "Start.\n\n| k      | n   |\n| ------ | --- |\n| 日本語日本語 | 1   |\n\nEnd.\n"
+   },
+   "ms": 160763
+  },
+  "l04": {
+   "ok": true,
+   "drawn": {
+    "tables": 1,
+    "lines": [
+     "cm-line cm-active :: Start.",
+     "cm-line :: ",
+     "cm-embed-block cm-table-widget markdown-rendered has-focus :: a",
+     "cm-line cm-active :: ",
+     "cm-line :: ^tbl",
+     "cm-line :: ",
+     "cm-line :: End.",
+     "cm-line :: "
+    ],
+    "blocks": [
+     "tbl"
+    ]
+   },
+   "one column with an id, Delete column": {
+    "picked": true,
+    "after": "Start.\n\n\n^tbl\n\nEnd.\n",
+    "caret": "2:0",
+    "undone": "the note as it was"
+   },
+   "one column with an id, Delete column on the header": {
+    "picked": true,
+    "after": "Start.\n\n\n^tbl\n\nEnd.\n",
+    "caret": "2:0",
+    "undone": "the note as it was"
+   },
+   "one column with an id, Delete row": {
+    "picked": true,
+    "after": "Start.\n\n| Only |\n| ---- |\n^tbl\n\nEnd.\n",
+    "caret": "2:2",
+    "undone": "the note as it was"
+   },
+   "one column with an id, Delete row on the header": {
+    "picked": true,
+    "after": "Start.\n\n| a    |\n| ---- |\n^tbl\n\nEnd.\n",
+    "caret": "2:2",
+    "undone": "the note as it was"
+   },
+   "header alone with an id, Delete row": {
+    "picked": true,
+    "after": "Start.\n\n\n^tbl\n\nEnd.\n",
+    "caret": "0:0",
+    "undone": "the note as it was"
+   },
+   "header alone with an id, Delete column": {
+    "picked": true,
+    "after": "Start.\n\n\n^tbl\n\nEnd.\n",
+    "caret": "2:0",
+    "undone": "the note as it was"
+   },
+   "two columns with an id, Delete column": {
+    "picked": true,
+    "after": "Start.\n\n| H2  |\n| --- |\n| b   |\n^tbl\n\nEnd.\n",
+    "caret": "4:2",
+    "undone": "the note as it was"
+   },
+   "two columns with an id, Add row below": {
+    "picked": true,
+    "after": "Start.\n\n| H1  | H2  |\n| --- | --- |\n| a   | b   |\n|     |     |\n^tbl\n\nEnd.\n",
+    "caret": "5:6",
+    "undone": "the note as it was"
+   },
+   "two columns with an id, Duplicate row": {
+    "picked": true,
+    "after": "Start.\n\n| H1  | H2  |\n| --- | --- |\n| a   | b   |\n| a   | b   |\n^tbl\n\nEnd.\n",
+    "caret": "5:2",
+    "undone": "the note as it was"
+   },
+   "two columns with an id, sort": {
+    "picked": true,
+    "after": "Start.\n\n| H1  | H2  |\n| --- | --- |\n| a   | b   |\n^tbl\n\nEnd.\n",
+    "caret": "4:2",
+    "undone": "the note as it was"
+   },
+   "one column, text under it, Delete column": {
+    "picked": true,
+    "after": "Start.\n\n\nText under.\n\nEnd.\n",
+    "caret": "2:0",
+    "undone": "the note as it was"
+   },
+   "one column, the note ends with it, Delete column": {
+    "picked": true,
+    "after": "Start.\n\n",
+    "caret": "2:0",
+    "undone": "the note as it was"
+   },
+   "one column, an id after a blank line, Delete column": {
+    "picked": true,
+    "after": "Start.\n\n\n\n^tbl\n\nEnd.\n",
+    "caret": "2:0",
+    "undone": "the note as it was"
+   },
+   "one column at the note's start, Delete column": {
+    "picked": true,
+    "after": "\n^tbl\n\nEnd.\n",
+    "caret": "0:0",
+    "undone": "| Only |\n| ---- |\n| a    |\n^tbl\n\nEnd.\n"
+   },
+   "ms": 57221
+  },
+  "l05": {
+   "ok": true,
+   "one space": {
+    "tables": 0,
+    "lines": [
+     "cm-line cm-active :: Start.",
+     "cm-line :: ",
+     "cm-line :: | Name | Qty |",
+     "cm-line :: | --- | --- |",
+     "cm-line :: | pear | 10 |",
+     "cm-line :: | fig | 2 |",
+     "cm-line :: ",
+     "cm-line :: End.",
+     "cm-line :: "
+    ],
+    "readingTables": 1
+   },
+   "two spaces": {
+    "tables": 0,
+    "lines": [
+     "cm-line cm-active :: Start.",
+     "cm-line :: ",
+     "cm-line :: | Name | Qty |",
+     "cm-line :: | --- | --- |",
+     "cm-line :: | pear | 10 |",
+     "cm-line :: | fig | 2 |",
+     "cm-line :: ",
+     "cm-line :: End.",
+     "cm-line :: "
+    ],
+    "readingTables": 1
+   },
+   "three spaces": {
+    "tables": 0,
+    "lines": [
+     "cm-line cm-active :: Start.",
+     "cm-line :: ",
+     "cm-line :: | Name | Qty |",
+     "cm-line :: | --- | --- |",
+     "cm-line :: | pear | 10 |",
+     "cm-line :: | fig | 2 |",
+     "cm-line :: ",
+     "cm-line :: End.",
+     "cm-line :: "
+    ],
+    "readingTables": 1
+   },
+   "four spaces": {
+    "tables": 0,
+    "lines": [
+     "cm-line cm-active :: Start.",
+     "cm-line :: ",
+     "cm-line :: | Name | Qty |",
+     "cm-line :: | --- | --- |",
+     "cm-line :: | pear | 10 |",
+     "cm-line :: | fig | 2 |",
+     "cm-line :: ",
+     "cm-line :: End.",
+     "cm-line :: "
+    ],
+    "readingTables": 0
+   },
+   "a tab": {
+    "tables": 0,
+    "lines": [
+     "cm-line cm-active :: Start.",
+     "cm-line :: ",
+     "cm-line :: | Name | Qty |",
+     "cm-line :: | --- | --- |",
+     "cm-line :: | pear | 10 |",
+     "cm-line :: | fig | 2 |",
+     "cm-line :: ",
+     "cm-line :: End.",
+     "cm-line :: "
+    ],
+    "readingTables": 0
+   },
+   "uneven": {
+    "tables": 0
+   },
+   "ms": 28252
+  },
+  "l06": {
+   "ok": true,
+   "none": {
+    "tables": 1,
+    "tablesWithTheCaretInside": 1,
+    "offered": [
+     "row-before",
+     "row-after",
+     "row-up",
+     "row-down",
+     "row-copy",
+     "row-delete",
+     "col-before",
+     "col-after",
+     "col-right",
+     "col-copy",
+     "col-delete",
+     "col-align-left",
+     "col-align-center",
+     "col-align-right"
+    ],
+    "ran": true,
+    "after": "Start.\n\n| Name | Qty |\n| ---- | --- |\n| pear | 10  |\n|      |     |\n| fig  | 2   |\n\nEnd.\n",
+    "readingTables": 1
+   },
+   "one space": {
+    "tables": 0,
+    "tablesWithTheCaretInside": 0,
+    "offered": [],
+    "ran": true,
+    "after": "unchanged",
+    "readingTables": 1
+   },
+   "two spaces": {
+    "tables": 0,
+    "tablesWithTheCaretInside": 0,
+    "offered": [],
+    "ran": true,
+    "after": "unchanged",
+    "readingTables": 1
+   },
+   "three spaces": {
+    "tables": 0,
+    "tablesWithTheCaretInside": 0,
+    "offered": [],
+    "ran": true,
+    "after": "unchanged",
+    "readingTables": 1
+   },
+   "ms": 22135
+  },
+  "l07": {
+   "ok": true,
+   "first number": {
+    "glyph": {
+     "x": 563.9453125,
+     "y": 263.15625,
+     "text": "note1 and 2",
+     "char": "1"
+    },
+    "menu": [
+     {
+      "title": "Row",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     {
+      "title": "Column",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Sort by column (A to Z)",
+      "icon": "lucide-arrow-down-az",
+      "section": "table-sort"
+     },
+     {
+      "title": "Sort by column (Z to A)",
+      "icon": "lucide-arrow-up-za",
+      "section": "table-sort"
+     }
+    ],
+    "caret": "0:0",
+    "focus": "TABLE.table-editor",
+    "picked": false,
+    "after": "unchanged",
+    "caretAfter": "0:0",
+    "disk": "the same bytes",
+    "undone": "x\n"
+   },
+   "second number": {
+    "glyph": {
+     "x": 610.1171875,
+     "y": 263.15625,
+     "text": "note1 and 2",
+     "char": "2"
+    },
+    "menu": [
+     {
+      "title": "Row",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     {
+      "title": "Column",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Sort by column (A to Z)",
+      "icon": "lucide-arrow-down-az",
+      "section": "table-sort"
+     },
+     {
+      "title": "Sort by column (Z to A)",
+      "icon": "lucide-arrow-up-za",
+      "section": "table-sort"
+     }
+    ],
+    "caret": "0:0",
+    "focus": "TABLE.table-editor",
+    "picked": false,
+    "after": "unchanged",
+    "caretAfter": "0:0",
+    "disk": "the same bytes",
+    "undone": "x\n"
+   },
+   "words": {
+    "glyph": {
+     "x": 539.7265625,
+     "y": 263.15625,
+     "text": "note1 and 2",
+     "char": "o"
+    },
+    "menu": [
+     {
+      "title": "Row",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     {
+      "title": "Column",
+      "icon": "lucide-table",
+      "section": "table",
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Sort by column (A to Z)",
+      "icon": "lucide-arrow-down-az",
+      "section": "table-sort"
+     },
+     {
+      "title": "Sort by column (Z to A)",
+      "icon": "lucide-arrow-up-za",
+      "section": "table-sort"
+     }
+    ],
+    "caret": "0:0",
+    "focus": "TABLE.table-editor",
+    "picked": false,
+    "after": "unchanged",
+    "caretAfter": "0:0",
+    "disk": "the same bytes",
+    "undone": "x\n"
+   },
+   "open field, the reference": {
+    "at": {
+     "x": 574.5703125,
+     "y": 258.609375,
+     "html": "<div class=\"cm-line cm-active\" dir=\"ltr\">note<span class=\"cm-footref cm-formatting cm-formatting-link cm-formatting-link-start cm-hmd-barelink\" spellcheck=\"false\">[^</span><span class=\"cm-footref cm-hmd-barelink\" spellcheck=\"false\">1</span><span class=\"cm-footref cm-formatting cm-formatting-link cm-formatting-link-end cm-hmd-barelink\" spellcheck=\"false\">]</span> and <span class=\"cm-footref cm-formatting cm-formatting-link cm-formatting-link-start cm-hmd-barelink\" spellcheck=\"false\">[^</span><span class=\"cm-footref cm-hmd-barelink\" spellcheck=\"false\">2</span><span class=\"cm-footref cm-formatting cm-formatting-link cm-formatting-link-end cm-hmd-barelink\" spellcheck=\"false\">]</span></div>"
+    },
+    "menu": [
+     "Add link [selection-link lucide-link]",
+     "Add external link [selection-link lucide-external-link]",
+     "---",
+     "Paragraph (disabled) [null lucide-pilcrow]",
+     "Insert (disabled) [null lucide-list-plus]",
+     "---",
+     "Cut (disabled) [clipboard lucide-scissors]",
+     "Copy (disabled) [clipboard lucide-copy]",
+     "Paste (disabled) [clipboard lucide-clipboard-check]",
+     "Paste as plain text (disabled) [clipboard lucide-clipboard-type]",
+     "Select all [clipboard lucide-box-select]",
+     "---",
+     "Delete footnote and reference [action lucide-file-signature]",
+     "---",
+     "---",
+     "Row [table lucide-table]",
+     "Column [table lucide-table]",
+     "---",
+     "Sort by column (A to Z) [table-sort lucide-arrow-down-az]",
+     "Sort by column (Z to A) [table-sort lucide-arrow-up-za]"
+    ],
+    "caret": "4:9",
+    "picked": true,
+    "after": "Start.\n\n| a                 | b     |\n| ----------------- | ----- |\n| note[^1] and [^2] | plain |\n\n[^1]: The footnote.\n[^2]: Second.\n\nEnd.\n",
+    "undone": "the note as it was"
+   },
+   "open field, the words": {
+    "at": {
+     "x": 539.7265625,
+     "y": 264.15625,
+     "html": "<div class=\"cm-line cm-active\" dir=\"ltr\">note<span class=\"cm-footref cm-formatting cm-formatting-link cm-formatting-link-start cm-hmd-barelink\" spellcheck=\"false\">[^</span><span class=\"cm-footref cm-hmd-barelink\" spellcheck=\"false\">1</span><span class=\"cm-footref cm-formatting cm-formatting-link cm-formatting-link-end cm-hmd-barelink\" spellcheck=\"false\">]</span> and <span class=\"cm-footref cm-formatting cm-formatting-link cm-formatting-link-start cm-hmd-barelink\" spellcheck=\"false\">[^</span><span class=\"cm-footref cm-hmd-barelink\" spellcheck=\"false\">2</span><span class=\"cm-footref cm-formatting cm-formatting-link cm-formatting-link-end cm-hmd-barelink\" spellcheck=\"false\">]</span></div>"
+    },
+    "menu": [
+     "Add link [selection-link lucide-link]",
+     "Add external link [selection-link lucide-external-link]",
+     "---",
+     "Format [selection.format lucide-paintbrush]",
+     "Paragraph (disabled) [null lucide-pilcrow]",
+     "Insert (disabled) [null lucide-list-plus]",
+     "---",
+     "Cut (disabled) [clipboard lucide-scissors]",
+     "Copy (disabled) [clipboard lucide-copy]",
+     "Paste (disabled) [clipboard lucide-clipboard-check]",
+     "Paste as plain text (disabled) [clipboard lucide-clipboard-type]",
+     "Select all [clipboard lucide-box-select]",
+     "---",
+     "---",
+     "Row [table lucide-table]",
+     "Column [table lucide-table]",
+     "---",
+     "Sort by column (A to Z) [table-sort lucide-arrow-down-az]",
+     "Sort by column (Z to A) [table-sort lucide-arrow-up-za]"
+    ],
+    "caret": "4:4",
+    "picked": false,
+    "after": "Start.\n\n| a                 | b     |\n| ----------------- | ----- |\n| note[^1] and [^2] | plain |\n\n[^1]: The footnote.\n[^2]: Second.\n\nEnd.\n",
+    "undone": "the note as it was"
+   },
+   "paragraph": {
+    "menu": [
+     "Add link",
+     "Add external link",
+     "---",
+     "Paragraph",
+     "Insert",
+     "---",
+     "Cut",
+     "Copy",
+     "Paste",
+     "Paste as plain text",
+     "Select all",
+     "---",
+     "Delete footnote and reference"
+    ],
+    "picked": true,
+    "after": "Start.\n\nWords note and more.\n\n\nEnd.\n"
+   },
+   "ms": 42366
+  }
+ },
+ "trust": null,
+ "windowAtStart": {
+  "title": "T - vault-table-callout-leftovers - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "stubs": {
+  "stub": true,
+  "here": true
+ },
+ "windowAtEnd": {
+  "title": "T - vault-table-callout-leftovers - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T18:16:53.741Z"
+}

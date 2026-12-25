@@ -815,6 +815,7 @@ pub fn build_with(
         next_id: 0,
         footnotes: FootnoteState::default(),
         line_starts: None,
+        live_cell: None,
         bases: &bases,
     };
     b.footnotes.definitions = collect_definitions(&doc.blocks);
@@ -867,6 +868,7 @@ pub(crate) fn build_section(
         next_id: 0,
         footnotes: FootnoteState::default(),
         line_starts: None,
+        live_cell: None,
         bases: &bases,
     };
     b.footnotes.definitions = collect_definitions(&doc.blocks);
@@ -973,6 +975,7 @@ pub fn build_widgets(
         next_id: 0,
         footnotes: FootnoteState::default(),
         line_starts: None,
+        live_cell: Some(false),
         bases: &bases,
     };
     b.footnotes.definitions = collect_definitions(&doc.blocks);
@@ -982,7 +985,11 @@ pub fn build_widgets(
             // The properties block is a widget so Live Preview can draw it as
             // an editable table instead of raw YAML.
             BlockKind::Yaml { .. } => true,
-            BlockKind::Table { .. } | BlockKind::Math { .. } => true,
+            // An indented table stays lines, as in Obsidian's Live Preview.
+            BlockKind::Table { .. } => {
+                scoria_text::table::edited_in_place(doc.source, block.span.start)
+            }
+            BlockKind::Math { .. } => true,
             // A rendered fence (see `fence_widget`); any other stays lines.
             BlockKind::CodeBlock { .. } => {
                 if let Some(built) = fence_widget(&mut b, block) {
@@ -1081,6 +1088,7 @@ pub fn line_pictures(
         next_id: 0,
         footnotes: FootnoteState::default(),
         line_starts: None,
+        live_cell: None,
         bases: &bases,
     };
     let mut out = std::collections::HashMap::new();
@@ -1304,6 +1312,7 @@ fn build_embedded(
         next_id: *next_id,
         footnotes: FootnoteState::default(),
         line_starts: None,
+        live_cell: None,
         bases,
     };
     b.footnotes.definitions = collect_definitions(&doc.blocks);
@@ -1354,6 +1363,12 @@ struct Builder<'v> {
     /// Where each line of `text` starts, built the first time a task
     /// marker asks for its position.
     line_starts: Option<Vec<usize>>,
+    /// Set while a cell of a table Live Preview edits in place is being
+    /// built ([`build_widgets`]). An embed of a note there is its
+    /// stand-in's words without the link: Obsidian 1.15.1 draws the note's
+    /// content in the cell, a click on it opens the cell and a right click
+    /// has the table's rows alone (`table-menu.mjs` `t05`, `t08`).
+    live_cell: Option<bool>,
 }
 
 impl<'v> Builder<'v> {
@@ -1506,19 +1521,26 @@ impl<'v> Builder<'v> {
                 alignments,
                 header,
                 rows,
-            } => RBlock::Table {
-                alignments: alignments.clone(),
-                header: header.iter().map(|c| self.rich(&c.content)).collect(),
-                rows: rows
-                    .iter()
-                    .map(|r| r.iter().map(|c| self.rich(&c.content)).collect())
-                    .collect(),
-                spans: std::iter::once(header)
-                    .chain(rows.iter())
-                    .map(|r| r.iter().map(|c| c.span.start..c.span.end).collect())
-                    .collect(),
-                html: None,
-            },
+            } => {
+                // Only Live Preview's builder has a cell to be in.
+                let outside = self.live_cell;
+                self.live_cell = outside.map(|_| true);
+                let table = RBlock::Table {
+                    alignments: alignments.clone(),
+                    header: header.iter().map(|c| self.rich(&c.content)).collect(),
+                    rows: rows
+                        .iter()
+                        .map(|r| r.iter().map(|c| self.rich(&c.content)).collect())
+                        .collect(),
+                    spans: std::iter::once(header)
+                        .chain(rows.iter())
+                        .map(|r| r.iter().map(|c| c.span.start..c.span.end).collect())
+                        .collect(),
+                    html: None,
+                };
+                self.live_cell = outside;
+                table
+            }
             BlockKind::Math { content } => RBlock::Math(content.trim_matches('\n').to_string()),
             BlockKind::Comment { .. } | BlockKind::FootnoteDefinition { .. } => return None,
         })
@@ -1928,7 +1950,11 @@ impl<'v> Builder<'v> {
                 };
                 let start = acc.len();
                 acc.styled(|s| s.link = true, |a| a.push(&shown));
-                acc.link(start, LinkTarget::Internal(target));
+                // In a cell Live Preview edits the embed's words are the
+                // cell's: a press on them opens the cell.
+                if !(*embed && self.live_cell == Some(true)) {
+                    acc.link(start, LinkTarget::Internal(target));
+                }
             }
             InlineKind::Tag(name) => {
                 let start = acc.len();
@@ -4800,6 +4826,66 @@ mod tests {
     fn widgets(src: &str, vault: &dyn EmbedSource) -> Vec<Widget> {
         let doc = parse(src);
         build_widgets("Self.md", &doc, vault, BuildOptions::default())
+    }
+
+    /// An embed of a note in a cell of a table Live Preview edits is the
+    /// note's name in the link's colour and no link, so a press on it
+    /// opens the cell and a right click has the table's rows alone, in a
+    /// callout's table too (Obsidian 1.15.1, `table-menu.mjs` `t05`,
+    /// `t08`). A link beside it stays one; the reading view, which has no
+    /// cell to open, keeps the embed's link, and so does a heading.
+    #[test]
+    fn an_embed_in_a_live_preview_cell_is_no_link() {
+        let cells = |block: &RBlock| match block {
+            RBlock::Table { rows, .. } => rows[0].clone(),
+            RBlock::Callout { children, .. } => match &children[0] {
+                RBlock::Table { rows, .. } => rows[0].clone(),
+                other => panic!("{other:?}"),
+            },
+            other => panic!("{other:?}"),
+        };
+        let src = "| a | b |\n| - | - |\n| ![[Other]] | [[Other]] |\n\n> [!note] T\n> | a | b |\n> | - | - |\n> | ![[Other]] | [[Other]] |\n\n# ![[Other]]\n";
+        let w = widgets(src, &stub());
+        for block in [&w[0].block, &w[1].block] {
+            let row = cells(block);
+            assert_eq!(row[0].text, "Other");
+            assert!(row[0].runs.iter().any(|(_, s)| s.link), "{:?}", row[0]);
+            assert!(row[0].links.is_empty(), "{:?}", row[0]);
+            assert_eq!(
+                row[1].links,
+                vec![(0..5, LinkTarget::Internal("Other".to_string()))]
+            );
+        }
+        let reading = build("Self.md", src, &stub());
+        let row = cells(&reading.blocks[0]);
+        assert_eq!(
+            row[0].links,
+            vec![(0..5, LinkTarget::Internal("Other".to_string()))]
+        );
+        let RBlock::Heading { text, .. } = &reading.blocks[2] else {
+            panic!("{:?}", reading.blocks[2])
+        };
+        assert_eq!(text.links.len(), 1, "{text:?}");
+    }
+
+    /// Obsidian 1.15.1, `table-callout-leftovers.mjs` `l05`: a table
+    /// indented by one to three spaces stays lines of text in Live
+    /// Preview, and the reading view draws it as the table it is.
+    #[test]
+    fn live_preview_leaves_an_indented_table_as_lines() {
+        for pad in [" ", "  ", "   "] {
+            let src = format!("Start.\n\n{pad}| a | b |\n{pad}| - | - |\n{pad}| 1 | 2 |\n\nEnd.\n");
+            assert!(widgets(&src, &stub()).is_empty(), "{pad:?}");
+            let reading = build("Self.md", &src, &stub());
+            assert!(
+                reading
+                    .blocks
+                    .iter()
+                    .any(|b| matches!(b, RBlock::Table { .. })),
+                "{pad:?}"
+            );
+        }
+        assert_eq!(widgets("Start.\n\n| a |\n| - |\n", &stub()).len(), 1);
     }
 
     #[test]

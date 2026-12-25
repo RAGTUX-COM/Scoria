@@ -856,6 +856,12 @@ fn handle(
             ctl.workspace(|ws, _, cx| ws.notice_action(&action, path.as_deref(), cx))
                 .map(Some)
         }
+        "panic" => {
+            ctl.workspace(|_, _, _| -> Result<(), String> {
+                panic!("a panic asked for over the control socket")
+            })?;
+            Ok(None)
+        }
         "quit" => {
             ctl.workspace(|ws, _, cx| match ws.on_quit(cx) {
                 true => Ok(()),

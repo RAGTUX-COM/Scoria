@@ -23,11 +23,12 @@
 
 use accesskit::{ActionData, Node, NodeId, TextPosition, TextSelection};
 use gpui::{
-    AccessibleAction, App, Orientation, Role, SharedString, StatefulInteractiveElement, Toggled,
-    Window,
+    canvas, AccessibleAction, App, ElementId, GlobalElementId, IntoElement, Orientation, Role,
+    SharedString, StatefulInteractiveElement, Styled, Toggled, Window,
 };
 use serde_json::{json, Value};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
 /// The role, name and state of an element, for the ones Scoria draws itself.
@@ -154,6 +155,7 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
             text,
             anchor,
             head,
+            list,
         } = field;
         let mut element = self
             .role(if search {
@@ -219,9 +221,150 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
                 builder.push_child(*id, node);
             }
             builder.parent_node().set_text_selection(selection);
+            if let Some(list) = &list {
+                list.write(builder.parent_node());
+            }
             *told.borrow_mut() = ids.into_iter().zip(runs).collect();
         })
     }
+
+    /// A list box: the element the rows of a list to pick from are in, the
+    /// command palette's, the quick switcher's, a chooser's and the editor's
+    /// suggestion popup. It has no name, as the lists have none in Obsidian
+    /// (they are no lists there at all: a `div` of `div`s, the picked row
+    /// marked by a class, probe of 2026-12-24). `size` is how many rows the
+    /// list has, drawn or not: AccessKit's adapters read a row's set size
+    /// from its container, and a flat list is one set, so here it arrives.
+    fn a11y_list_box(self, size: usize) -> Self {
+        self.role(Role::ListBox).aria_size_of_set(size)
+    }
+
+    /// A row of a list box: an option named by the row's text, its place
+    /// among all the list's rows (`set` is the position counted from 1 and
+    /// the size, since a list draws only the rows in view), and whether it
+    /// is the row Enter takes (Obsidian's `is-selected`), which is told as
+    /// selected; every other row says it is not, as an option does.
+    ///
+    /// That the keyboard is on the row is not said here. The keyboard is in
+    /// a field beside the list, not above it, so gpui's active descendant
+    /// does not apply; the field names the row instead, see [`ListFocus`].
+    fn a11y_option(
+        self,
+        name: impl Into<SharedString>,
+        set: (usize, usize),
+        selected: bool,
+    ) -> Self {
+        self.role(Role::ListBoxOption)
+            .aria_label(name)
+            .aria_position_in_set(set.0.saturating_sub(1))
+            .aria_size_of_set(set.1)
+            .aria_selected(selected)
+    }
+}
+
+/// What ties a text field to the list its Up and Down move through: the
+/// combobox pattern, in which the field keeps the keyboard, says which list
+/// it controls (AT-SPI's `controller-for`) and names the list's highlighted
+/// row as its active descendant, which AccessKit's adapters report as the
+/// focus. So a screen reader is told the row as the arrows move, though the
+/// keyboard never leaves the field.
+///
+/// gpui has a builder for neither relation, and both take the node id of
+/// another element, which gpui does not hand out. The id is the hash of the
+/// element's id path, though, and `Window::with_global_id` builds the path
+/// of any id under the element being drawn. So the surface draws
+/// [`ListFocus::probe`] before the field, as a child of an element that is
+/// around both the field and the list, and says by what ids the list and
+/// the row are reached from there; the probe works the two node ids out in
+/// prepaint, and the field, prepainted after it, writes them on its own
+/// node ([`TextField::list`]). A row that is no node of the frame leaves
+/// the focus on the field (AccessKit ignores an active descendant that is
+/// not in the tree); a controlled list that is not in the tree it does not
+/// forgive, so the surface names the list only in a frame it draws it in.
+#[derive(Clone, Default)]
+pub struct ListFocus(Rc<Cell<ListNodes>>);
+
+/// The node of the list a field controls and of the list's highlighted row.
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+struct ListNodes {
+    list: Option<NodeId>,
+    row: Option<NodeId>,
+}
+
+impl ListFocus {
+    /// An element of no size that works out the node ids of the list and of
+    /// its highlighted row. `list` is `None` in a frame that draws no list;
+    /// otherwise the ids from the probe's parent down to the element with
+    /// [`Accessible::a11y_list_box`] (or a tree), every element with an id
+    /// on the way included, and then the ids from the list down to the
+    /// highlighted row, if a row is highlighted.
+    pub fn probe(
+        &self,
+        list: Option<(Vec<ElementId>, Option<Vec<ElementId>>)>,
+    ) -> impl IntoElement {
+        let nodes = self.0.clone();
+        canvas(
+            move |_, window, _| {
+                let found = match &list {
+                    // With nobody listening no tree is built, and the ids
+                    // are not worth working out.
+                    Some((list, row)) if window.is_a11y_active() => ListNodes {
+                        list: node_id(window, list, &[]),
+                        row: row.as_ref().and_then(|row| node_id(window, list, row)),
+                    },
+                    _ => ListNodes::default(),
+                };
+                nodes.set(found);
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .size_0()
+    }
+
+    /// The two relations, on the field's node.
+    fn write(&self, node: &mut Node) {
+        let ListNodes { list, row } = self.0.get();
+        if let Some(list) = list {
+            node.set_controls(vec![list]);
+        }
+        if let Some(row) = row {
+            node.set_active_descendant(row);
+        }
+    }
+}
+
+/// The node id gpui gives the element reached by the ids of `path` and then
+/// of `rest` from the element being drawn. A node's id is the hash of its
+/// element's id path, and a [`GlobalElementId`] hashes as that number.
+fn node_id(window: &mut Window, path: &[ElementId], rest: &[ElementId]) -> Option<NodeId> {
+    let (first, path, rest) = match (path.split_first(), rest.split_first()) {
+        (Some((first, path)), _) => (first, path, rest),
+        (None, Some((first, rest))) => (first, rest, &[][..]),
+        (None, None) => return None,
+    };
+    if path.is_empty() && rest.is_empty() {
+        return Some(window.with_global_id(first.clone(), |id, _| path_hash(id)));
+    }
+    window.with_id(first.clone(), |window| node_id(window, path, rest))
+}
+
+/// The number a [`GlobalElementId`] hashes as: it writes one `u64`, the
+/// hash of its path, and nothing else.
+fn path_hash(id: &GlobalElementId) -> NodeId {
+    struct Written(u64);
+    impl Hasher for Written {
+        fn write(&mut self, _: &[u8]) {}
+        fn write_u64(&mut self, n: u64) {
+            self.0 = n;
+        }
+        fn finish(&self) -> u64 {
+            self.0
+        }
+    }
+    let mut written = Written(0);
+    id.hash(&mut written);
+    NodeId(written.finish())
 }
 
 /// Each row's position among its siblings and how many they are, from the
@@ -264,13 +407,15 @@ pub fn set_positions(depths: impl IntoIterator<Item = usize>) -> Vec<(usize, usi
 /// no name, in Obsidian and here. `search` is an `<input type="search">`,
 /// the panes' filters and the Search pane's field, which Chromium calls a
 /// search box. `anchor` and `head` are byte offsets into `text`, the head
-/// being where the caret is.
+/// being where the caret is. `list` is the list the field's Up and Down
+/// move through, if it has one: see [`ListFocus`].
 pub struct TextField {
     pub search: bool,
     pub name: SharedString,
     pub text: String,
     pub anchor: usize,
     pub head: usize,
+    pub list: Option<ListFocus>,
 }
 
 /// One AccessKit text run: a stretch of a field's text with the byte length
@@ -644,6 +789,45 @@ mod tests {
                 assert!(input["attrs"].get("aria-activedescendant").is_none());
             }
         }
+    }
+
+    #[test]
+    fn a_field_names_its_list_and_the_lists_row_on_its_own_node() {
+        let focus = ListFocus::default();
+        // Before a probe has run, and in a frame without the list: nothing.
+        let mut node = Node::new(Role::TextInput);
+        focus.write(&mut node);
+        assert!(node.controls().is_empty());
+        assert_eq!(node.active_descendant(), None);
+        // The list with no row highlighted is controlled all the same.
+        focus.0.set(ListNodes {
+            list: Some(NodeId(7)),
+            row: None,
+        });
+        focus.clone().write(&mut node);
+        assert_eq!(node.controls(), [NodeId(7)]);
+        assert_eq!(node.active_descendant(), None);
+        focus.0.set(ListNodes {
+            list: Some(NodeId(7)),
+            row: Some(NodeId(9)),
+        });
+        let mut node = Node::new(Role::TextInput);
+        focus.write(&mut node);
+        assert_eq!(node.controls(), [NodeId(7)]);
+        assert_eq!(node.active_descendant(), Some(NodeId(9)));
+    }
+
+    /// What `node_id` rests on: a global element id hashes as one `u64`,
+    /// the hash of its path, which for the empty path is zero. A gpui that
+    /// hashed the ids themselves would write more than that and fail here.
+    #[test]
+    fn a_global_element_id_hashes_as_its_path_hash() {
+        assert_eq!(path_hash(&GlobalElementId::default()), NodeId(0));
+        let mut counted = std::collections::hash_map::DefaultHasher::new();
+        GlobalElementId::default().hash(&mut counted);
+        let mut one = std::collections::hash_map::DefaultHasher::new();
+        one.write_u64(0);
+        assert_eq!(counted.finish(), one.finish());
     }
 
     #[test]

@@ -10,6 +10,7 @@ use crate::autopair;
 use crate::format;
 use crate::lists;
 use crate::marks::Marks;
+use crate::merge;
 use crate::plan::{indent_plan, newline_plan, shifted};
 use crate::table;
 use scoria_markdown::HighlightColor;
@@ -84,7 +85,7 @@ impl Cursors {
 
 /// How many bytes `a` and `b` share at the start, and at the end of what is
 /// left, both on character boundaries.
-fn common_ends(a: &str, b: &str) -> (usize, usize) {
+pub(crate) fn common_ends(a: &str, b: &str) -> (usize, usize) {
     let same = |(x, y): &(u8, u8)| x == y;
     let mut start = a.bytes().zip(b.bytes()).take_while(same).count();
     while !(a.is_char_boundary(start) && b.is_char_boundary(start)) {
@@ -124,6 +125,9 @@ struct Group {
     after: Cursors,
     kind: EditKind,
     at: Instant,
+    /// The step holds another program's change to the file, taken in by
+    /// [`TextBuffer::merge_file`] or [`TextBuffer::take_file`].
+    outside: bool,
 }
 
 #[derive(Debug, Default)]
@@ -231,6 +235,12 @@ pub struct TextBuffer {
     /// A fingerprint of the bytes last known to be on disk: what was
     /// loaded, or what was last written.
     disk: u64,
+    /// The text of those bytes: what the buffer's own edits are a change
+    /// to, which a merge has to know.
+    disk_text: String,
+    /// How many steps holding another program's change are undone
+    /// ([`TextBuffer::is_withheld`]).
+    outside_undone: usize,
     /// The file used `\r\n`; restored on save.
     crlf: bool,
     /// The file started with a byte order mark; restored on save.
@@ -247,6 +257,16 @@ pub struct TextBuffer {
 struct MixedFile {
     raw: String,
     text: String,
+}
+
+/// What [`TextBuffer::merge_file`] did with a file changed on disk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Takes {
+    /// The file's change is in the buffer, as one undo step.
+    Merged,
+    /// The change and the buffer's edits are in each other's way; nothing
+    /// was touched.
+    Conflict,
 }
 
 /// A cheap fingerprint of a file's bytes, so a buffer can notice the file
@@ -287,6 +307,8 @@ impl TextBuffer {
                 text: file.text.clone(),
             })
         });
+        self.disk_text.clone_from(&file.text);
+        self.outside_undone = 0;
         self.text = file.text;
         self.marked = None;
         self.goal = None;
@@ -368,8 +390,130 @@ impl TextBuffer {
             self.apply_edits(vec![(range, insert)], after, EditKind::Other);
         }
         self.dirty = false;
-        self.disk = fingerprint(raw);
+        self.mark_on_disk(raw);
+        self.outside_undone = 0;
         true
+    }
+
+    /// What [`TextBuffer::merge_file`] would do with `raw`, without doing
+    /// it: the edits that put its change into the text, `None` when they
+    /// are in the way of the buffer's own, or when a step that took a
+    /// change of another program in was undone: the person took that change
+    /// out, and putting it back at the next save would be a quarrel.
+    pub fn merge_plan(&self, raw: &str) -> Option<Vec<(Range<usize>, String)>> {
+        self.plan_for(&FileText::parse(raw).text)
+    }
+
+    fn plan_for(&self, theirs: &str) -> Option<Vec<(Range<usize>, String)>> {
+        if self.is_withheld() {
+            return None;
+        }
+        merge::merge_edits(&self.disk_text, &self.text, theirs)
+    }
+
+    /// Whether `raw`, which another program wrote over the bytes this
+    /// buffer last read or saved, can be merged with the buffer's unsaved
+    /// edits.
+    pub fn can_merge(&self, raw: &str) -> bool {
+        self.merge_plan(raw).is_some()
+    }
+
+    /// Takes in `raw`, which another program wrote over the bytes this
+    /// buffer last read or saved, beside the buffer's own unsaved edits
+    /// ([`merge::merge_edits`]). The change is **one undo step**, the
+    /// cursors and an open composition stay with their text, and `raw` is
+    /// the file's bytes from here on, its line endings and byte order mark
+    /// included; the buffer is dirty for as long as it holds more than
+    /// they do. A save then writes both.
+    pub fn merge_file(&mut self, raw: &str) -> Takes {
+        let file = FileText::parse(raw);
+        match self.plan_for(&file.text) {
+            Some(edits) => {
+                self.take_edits(raw, file, edits);
+                Takes::Merged
+            }
+            None => Takes::Conflict,
+        }
+    }
+
+    /// Replaces the text with a file's, giving up the buffer's unsaved
+    /// edits, as one step undo can take back: the edits are there again
+    /// then, and withheld ([`TextBuffer::is_withheld`]).
+    pub fn take_file(&mut self, raw: &str) {
+        let file = FileText::parse(raw);
+        let (head, tail) = common_ends(&self.text, &file.text);
+        let edit = (
+            head..self.text.len() - tail,
+            file.text[head..file.text.len() - tail].to_string(),
+        );
+        self.outside_undone = 0;
+        self.take_edits(raw, file, vec![edit]);
+    }
+
+    fn take_edits(&mut self, raw: &str, file: FileText, edits: Vec<(Range<usize>, String)>) {
+        self.take_outside(edits);
+        self.bom = file.bom;
+        self.crlf = file.crlf;
+        self.dirty = self.text != file.text;
+        self.mixed = file.mixed.then(|| {
+            Box::new(MixedFile {
+                raw: raw.to_string(),
+                text: file.text.clone(),
+            })
+        });
+        self.disk = fingerprint(raw);
+        self.disk_text = file.text;
+    }
+
+    /// Makes `edits` (in order, apart) as one undo step that holds another
+    /// program's change, for a view that merged a part of the file by
+    /// itself (a note's section in a canvas card).
+    pub fn take_outside(&mut self, edits: Vec<(Range<usize>, String)>) {
+        let edits: Vec<_> = edits
+            .into_iter()
+            .filter(|(range, new)| !range.is_empty() || !new.is_empty())
+            .collect();
+        if !edits.is_empty() {
+            let to = |at: usize| merge::moved_offset(&self.text, &edits, at);
+            let cursors = self.cursors();
+            let after = Cursors {
+                sels: cursors
+                    .sels
+                    .iter()
+                    .map(|s| Sel {
+                        anchor: to(s.anchor),
+                        head: to(s.head),
+                        goal: s.goal,
+                    })
+                    .collect(),
+                primary: cursors.primary,
+            };
+            let marked = self.marked.clone().map(|m| to(m.start)..to(m.end));
+            self.apply_edits(edits, after, EditKind::Other);
+            self.marked = marked;
+            if let Some(step) = self.history.undo.last_mut() {
+                step.outside = true;
+            }
+        }
+    }
+
+    /// Whether undo took a change of another program out of the text again.
+    /// What is here must not be saved by itself then: it would write over
+    /// that change without a word. Redo ends it, as does taking the file.
+    pub fn is_withheld(&self) -> bool {
+        self.outside_undone > 0
+    }
+
+    /// The text went into the file after all.
+    pub fn end_withholding(&mut self) {
+        self.outside_undone = 0;
+    }
+
+    /// The file holds exactly this text already, whoever wrote it.
+    pub fn settle_file(&mut self, raw: &str) {
+        self.dirty = false;
+        self.outside_undone = 0;
+        self.mark_on_disk(raw);
     }
 
     /// The bytes to write back: the text with the file's original line
@@ -405,6 +549,7 @@ impl TextBuffer {
     /// the bytes just written.
     pub fn mark_on_disk(&mut self, raw: &str) {
         self.disk = fingerprint(raw);
+        self.disk_text = FileText::parse(raw).text;
     }
 
     /// Whether `raw` is the bytes this buffer was loaded from or last saved
@@ -1148,6 +1293,7 @@ impl TextBuffer {
             after,
             kind,
             at: now,
+            outside: false,
         });
     }
 
@@ -1165,6 +1311,7 @@ impl TextBuffer {
         self.marks
             .map(steps.map(|e| (e.at, e.new.len(), e.old.len())));
         self.install_cursors(group.before.clone(), false);
+        self.outside_undone += usize::from(group.outside);
         self.history.redo.push(group);
         self.finish_history_step();
         true
@@ -1183,6 +1330,9 @@ impl TextBuffer {
         self.marks
             .map(steps.map(|e| (e.at, e.old.len(), e.new.len())));
         self.install_cursors(group.after.clone(), false);
+        self.outside_undone = self
+            .outside_undone
+            .saturating_sub(usize::from(group.outside));
         self.history.undo.push(group);
         self.finish_history_step();
         true
@@ -1208,6 +1358,7 @@ impl TextBuffer {
             first.edits.extend(group.edits);
             first.after = group.after;
             first.at = group.at;
+            first.outside |= group.outside;
         }
         first.kind = EditKind::Other;
         self.history.undo.push(first);
@@ -1702,17 +1853,59 @@ impl TextBuffer {
         &self.text[self.selection()]
     }
 
-    /// *Add unique internal link*: `[[inner]]` over the primary selection,
-    /// one undo step, through [`format::unique_link_insertion`]. `inner` is
-    /// the unique name with the selection already joined to it, which is
-    /// what the name was checked as. The edit is the primary selection's
-    /// alone and the other cursors go: Obsidian's command reads one
-    /// selection, and **unprobed** is what it does with several.
-    pub fn insert_unique_link(&mut self, inner: &str) -> bool {
-        let range = self.selection();
-        let (new, sel) = format::unique_link_insertion(inner, range.len());
-        let start = range.start;
-        self.edit_many(vec![(range, new)], start + sel.end, Some(start + sel.start))
+    /// Every cursor's selected text in document order, empty for a bare
+    /// caret: what *Add unique internal link* checks each name with.
+    pub fn selected_texts(&self) -> Vec<&str> {
+        let cursors = self.cursors();
+        cursors
+            .sels
+            .iter()
+            .map(|sel| &self.text[sel.range()])
+            .collect()
+    }
+
+    /// *Add unique internal link*: `[[inner]]` over every selection, each
+    /// with its own `inner`, in one undo step, through
+    /// [`format::unique_link_insertion`]. An `inner` is the unique name with
+    /// that selection's text already joined to it, which is what the name
+    /// was checked as; `inners` are in document order, one per cursor, and
+    /// with any other count nothing is written.
+    ///
+    /// Observed on 1.15.1 (`2026-12-25-text-cell-enter-unique-link-cursors.json`,
+    /// `b01`): every cursor gets a link, a caret is left before its `]]`, a
+    /// selection is left over its `inner` the way round it was made, the
+    /// main cursor stays the main one, and one undo takes all of them back.
+    pub fn insert_unique_links<S: AsRef<str>>(&mut self, inners: &[S]) -> bool {
+        let cursors = self.cursors();
+        if inners.len() != cursors.sels.len() {
+            return false;
+        }
+        let mut edits: Vec<(Range<usize>, String)> = Vec::new();
+        let mut after = Vec::with_capacity(cursors.sels.len());
+        let mut delta: isize = 0;
+        for (sel, inner) in cursors.sels.iter().zip(inners) {
+            let range = sel.range();
+            let (new, kept) = format::unique_link_insertion(inner.as_ref(), range.len());
+            let at = (range.start as isize + delta) as usize;
+            let (anchor, head) = if sel.head < sel.anchor {
+                (at + kept.end, at + kept.start)
+            } else {
+                (at + kept.start, at + kept.end)
+            };
+            after.push(Sel {
+                anchor,
+                head,
+                goal: None,
+            });
+            delta += new.len() as isize - range.len() as isize;
+            edits.push((range, new));
+        }
+        let after = Cursors {
+            sels: after,
+            primary: cursors.primary,
+        };
+        self.apply_edits(edits, after, EditKind::Other);
+        true
     }
 
     /// What each cursor copies: its selection, or its whole line when
@@ -2643,7 +2836,7 @@ mod tests {
     fn a_unique_link_goes_in_at_the_caret_or_around_the_selection_in_one_undo_step() {
         let mut buf = TextBuffer::from_file("insert here: \n");
         buf.set_cursor(13, None);
-        assert!(buf.insert_unique_link("202611092023"));
+        assert!(buf.insert_unique_links(&["202611092023"]));
         assert_eq!(buf.text(), "insert here: [[202611092023]]\n");
         assert_eq!((buf.anchor, buf.head), (27, 27));
         assert!(buf.undo());
@@ -2652,7 +2845,7 @@ mod tests {
 
         buf.set_cursor(6, Some(0));
         assert_eq!(buf.selected_text(), "insert");
-        assert!(buf.insert_unique_link("202611092021 insert"));
+        assert!(buf.insert_unique_links(&["202611092021 insert"]));
         assert_eq!(
             buf.text(),
             "[[202611092021 insert]] here: [[202611092023]]\n"
@@ -2662,12 +2855,117 @@ mod tests {
 
         let mut buf = TextBuffer::from_file("x[[202611092023]]\n");
         buf.set_cursor(17, None);
-        assert!(buf.insert_unique_link("202611092023"));
-        assert!(buf.insert_unique_link("202611092023"));
+        assert!(buf.insert_unique_links(&["202611092023"]));
+        assert!(buf.insert_unique_links(&["202611092023"]));
         assert_eq!(
             buf.text(),
             "x[[202611092023]][[202611092023[[202611092023]]]]\n"
         );
+    }
+
+    /// The probe's `b01` runs over `one\ntwo\nthree\nfour words here\n` at
+    /// 02:40 on 2026-12-25: the offsets are the ones CodeMirror read back.
+    #[test]
+    fn a_unique_link_goes_in_at_every_cursor_in_one_undo_step() {
+        const LINK: &str = "one\ntwo\nthree\nfour words here\n";
+        let sel = |anchor: usize, head: usize| Sel {
+            anchor,
+            head,
+            goal: None,
+        };
+        let ranges = |buf: &TextBuffer| -> Vec<(usize, usize)> {
+            buf.cursors()
+                .sels
+                .iter()
+                .map(|s| (s.anchor, s.head))
+                .collect()
+        };
+        let stamp = "202612250240";
+
+        // Three carets: three links of the one name, each caret before its `]]`.
+        let mut buf = TextBuffer::from_file(LINK);
+        buf.set_cursors(Cursors {
+            sels: vec![Sel::at(3), Sel::at(7), Sel::at(13)],
+            primary: 2,
+        });
+        assert_eq!(buf.selected_texts(), ["", "", ""]);
+        assert!(buf.insert_unique_links(&[stamp, stamp, stamp]));
+        assert_eq!(
+            buf.text(),
+            "one[[202612250240]]\ntwo[[202612250240]]\nthree[[202612250240]]\nfour words here\n"
+        );
+        assert_eq!(ranges(&buf), [(17, 17), (37, 37), (59, 59)]);
+        assert_eq!(buf.cursors().primary, 2, "the main cursor stays the main");
+        // One undo takes all three back and puts the carets where they were.
+        assert!(buf.undo());
+        assert_eq!(buf.text(), LINK);
+        assert_eq!(ranges(&buf), [(3, 3), (7, 7), (13, 13)]);
+
+        // Two selections: each joins the name and stays selected.
+        let mut buf = TextBuffer::from_file(LINK);
+        buf.set_cursors(Cursors {
+            sels: vec![sel(0, 3), sel(8, 13)],
+            primary: 0,
+        });
+        assert_eq!(buf.selected_texts(), ["one", "three"]);
+        assert!(buf.insert_unique_links(&["202612250240 one", "202612250240 three"]));
+        assert_eq!(
+            buf.text(),
+            "[[202612250240 one]]\ntwo\n[[202612250240 three]]\nfour words here\n"
+        );
+        assert_eq!(ranges(&buf), [(2, 18), (27, 45)]);
+
+        // Made backwards, they stay backwards.
+        let mut buf = TextBuffer::from_file(LINK);
+        buf.set_cursors(Cursors {
+            sels: vec![sel(3, 0), sel(13, 8)],
+            primary: 0,
+        });
+        assert!(buf.insert_unique_links(&["202612250240 one", "202612250240 three"]));
+        assert_eq!(ranges(&buf), [(18, 2), (45, 27)]);
+
+        // A caret and a selection, the selection the main one.
+        let mut buf = TextBuffer::from_file(LINK);
+        buf.set_cursors(Cursors {
+            sels: vec![Sel::at(3), sel(19, 24)],
+            primary: 1,
+        });
+        assert_eq!(buf.selected_texts(), ["", "words"]);
+        assert!(buf.insert_unique_links(&[stamp, "202612250240 words"]));
+        assert_eq!(
+            buf.text(),
+            "one[[202612250240]]\ntwo\nthree\nfour [[202612250240 words]] here\n"
+        );
+        assert_eq!(ranges(&buf), [(17, 17), (37, 55)]);
+        assert_eq!(buf.cursors().primary, 1);
+
+        // Two carets on one line.
+        let mut buf = TextBuffer::from_file(LINK);
+        buf.set_cursors(Cursors {
+            sels: vec![Sel::at(18), Sel::at(24)],
+            primary: 0,
+        });
+        assert!(buf.insert_unique_links(&[stamp, stamp]));
+        assert_eq!(
+            buf.text(),
+            "one\ntwo\nthree\nfour[[202612250240]] words[[202612250240]] here\n"
+        );
+        assert_eq!(ranges(&buf), [(32, 32), (54, 54)]);
+        // A second run nests at every caret.
+        assert!(buf.insert_unique_links(&[stamp, stamp]));
+        assert_eq!(
+            buf.text(),
+            "one\ntwo\nthree\nfour[[202612250240[[202612250240]]]] words[[202612250240[[202612250240]]]] here\n"
+        );
+
+        // A name for each cursor or nothing.
+        let mut buf = TextBuffer::from_file(LINK);
+        buf.set_cursors(Cursors {
+            sels: vec![Sel::at(3), Sel::at(7)],
+            primary: 0,
+        });
+        assert!(!buf.insert_unique_links(&[stamp]));
+        assert_eq!(buf.text(), LINK);
     }
 
     /// A combining accent, a regional-indicator flag pair and a
@@ -2950,5 +3248,148 @@ mod tests {
         assert_eq!(buf.word_left(end), 4);
         assert_eq!(buf.word_right(4), end);
         assert_eq!(buf.word_at(5), 4..end);
+    }
+
+    const FILE: &str = "one\ntwo\nthree\nfour\nfive\n";
+
+    /// A buffer over [`FILE`] with ` MINE` typed after `two`.
+    fn edited() -> TextBuffer {
+        let mut buf = TextBuffer::from_file(FILE);
+        buf.set_cursor(7, None);
+        buf.edit(7..7, " MINE", EditKind::Typing);
+        buf
+    }
+
+    #[test]
+    fn a_merge_keeps_both_changes_and_the_caret_in_its_text() {
+        let mut buf = edited();
+        let theirs = "zero\none\ntwo\nthree\nfour\nFIVE\n";
+        assert!(buf.can_merge(theirs));
+        assert_eq!(buf.merge_file(theirs), Takes::Merged);
+        assert_eq!(buf.text(), "zero\none\ntwo MINE\nthree\nfour\nFIVE\n");
+        assert!(buf.text()[..buf.head].ends_with("two MINE"));
+        assert!(buf.is_dirty());
+        assert!(
+            buf.disk_unchanged(theirs),
+            "the file is what the save expects"
+        );
+        // Saved, and changed again: merged from what was last saved.
+        let saved = buf.file_contents();
+        buf.mark_saved();
+        buf.mark_on_disk(&saved);
+        buf.edit(buf.head..buf.head, "!", EditKind::Typing);
+        assert_eq!(buf.merge_file(&saved.replace("zero\n", "")), Takes::Merged);
+        assert_eq!(buf.text(), "one\ntwo MINE!\nthree\nfour\nFIVE\n");
+    }
+
+    #[test]
+    fn a_conflict_touches_nothing() {
+        let mut buf = edited();
+        let theirs = FILE.replace("two", "two THEIRS");
+        assert!(!buf.can_merge(&theirs));
+        assert_eq!(buf.merge_file(&theirs), Takes::Conflict);
+        assert_eq!(buf.text(), "one\ntwo MINE\nthree\nfour\nfive\n");
+        assert!(buf.disk_unchanged(FILE));
+        assert!(!buf.disk_unchanged(&theirs));
+    }
+
+    /// Undo takes the outside change out in one step, and what is left is
+    /// withheld: neither saved over that change nor merged with it again.
+    /// Redo ends that, and the undo below it goes on to the edits.
+    #[test]
+    fn undoing_a_merge_withholds_the_text_and_redo_gives_it_back() {
+        let mut buf = edited();
+        let theirs = "zero\none\ntwo\nthree\nfour\nFIVE\n";
+        buf.merge_file(theirs);
+        let merged = buf.text().to_string();
+        assert!(!buf.is_withheld());
+        assert!(buf.undo());
+        assert_eq!(buf.text(), "one\ntwo MINE\nthree\nfour\nfive\n");
+        assert!(buf.is_withheld());
+        assert!(!buf.can_merge(theirs), "it does not come back by itself");
+        assert_eq!(buf.merge_file(theirs), Takes::Conflict);
+        assert!(buf.undo());
+        assert_eq!(buf.text(), FILE);
+        assert!(buf.is_withheld());
+        assert!(buf.redo() && buf.is_withheld());
+        assert!(buf.redo() && !buf.is_withheld());
+        assert_eq!(buf.text(), merged);
+        // Typed after the undo, there is no redo: withheld until the file
+        // is taken.
+        buf.undo();
+        buf.edit(0..0, "x", EditKind::Typing);
+        assert!(!buf.redo() && buf.is_withheld());
+        buf.take_file(theirs);
+        assert_eq!(buf.text(), theirs);
+        assert!(!buf.is_withheld() && !buf.is_dirty());
+    }
+
+    /// Taking the file gives the edits up, and undo has them, withheld.
+    #[test]
+    fn a_file_taken_over_the_edits_can_be_undone() {
+        let mut buf = edited();
+        let theirs = FILE.replace("two", "two THEIRS");
+        buf.take_file(&theirs);
+        assert_eq!(buf.text(), theirs);
+        assert!(!buf.is_dirty() && buf.disk_unchanged(&theirs));
+        assert!(buf.undo() && buf.is_withheld() && buf.is_dirty());
+        assert_eq!(buf.text(), "one\ntwo MINE\nthree\nfour\nfive\n");
+        assert!(buf.redo() && !buf.is_withheld());
+    }
+
+    /// Vim makes one step of a whole insertion; a merge inside it is taken
+    /// out with it, and that is no less withheld.
+    #[test]
+    fn a_merge_joined_into_a_larger_step_is_still_known() {
+        let mut buf = TextBuffer::from_file(FILE);
+        buf.edit(3..3, "a", EditKind::Typing);
+        buf.merge_file(&FILE.replace("five", "FIVE"));
+        buf.edit(4..4, "b", EditKind::Typing);
+        buf.merge_undo_from(0);
+        assert!(buf.undo() && buf.is_withheld());
+        assert_eq!(buf.text(), FILE);
+    }
+
+    #[test]
+    fn a_merge_goes_by_the_lines_and_takes_the_files_endings() {
+        let raw = "\u{feff}one\r\ntwo\r\nthree\r\nfour";
+        let mut buf = TextBuffer::from_file(raw);
+        buf.edit(0..0, "é", EditKind::Typing);
+        assert_eq!(
+            buf.merge_file("\u{feff}one\r\ntwo\r\nthree\r\nfour\r\nに"),
+            Takes::Merged
+        );
+        assert_eq!(
+            buf.file_contents(),
+            "\u{feff}éone\r\ntwo\r\nthree\r\nfour\r\nに"
+        );
+        // The other program changed nothing but the endings and the mark.
+        let mut buf = edited();
+        assert_eq!(buf.merge_file(&FILE.replace('\n', "\r\n")), Takes::Merged);
+        assert_eq!(
+            buf.file_contents(),
+            "one\r\ntwo MINE\r\nthree\r\nfour\r\nfive\r\n"
+        );
+        // Both made the same edit: nothing is left to save.
+        let mut buf = edited();
+        let same = buf.text().to_string();
+        assert_eq!(buf.merge_file(&same), Takes::Merged);
+        assert!(!buf.is_dirty() && buf.can_undo());
+    }
+
+    #[test]
+    fn a_composition_open_over_a_merge_stays_open_on_its_text() {
+        let mut buf = edited();
+        buf.marked = Some(8..12);
+        buf.merge_file(&format!("zero\n{FILE}"));
+        assert_eq!(&buf.text()[buf.marked.clone().unwrap()], "MINE");
+        // Saved in the middle of it, with nothing unsaved when the file
+        // changes: the same, and the buffer is the file's still.
+        let saved = buf.file_contents();
+        buf.settle_file(&saved);
+        let theirs = format!("more\n{saved}");
+        assert_eq!(buf.merge_file(&theirs), Takes::Merged);
+        assert_eq!(&buf.text()[buf.marked.clone().unwrap()], "MINE");
+        assert!(buf.text() == theirs && !buf.is_dirty());
     }
 }

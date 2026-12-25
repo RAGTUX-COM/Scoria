@@ -125,6 +125,8 @@ actions!(
     ]
 );
 
+mod property_suggest;
+
 /// Binds the editor's navigation and editing keys; call once at startup.
 pub fn bind_keys(cx: &mut App) {
     crate::keys::bind(cx, editor_keys());
@@ -136,6 +138,11 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("right", MoveRight, ctx),
         KeyBinding::new("home", LineStart, ctx),
         KeyBinding::new("end", LineEnd, ctx),
+        // The field's suggestion list.
+        KeyBinding::new("up", MoveUp, ctx),
+        KeyBinding::new("down", MoveDown, ctx),
+        KeyBinding::new("pageup", PageUp, ctx),
+        KeyBinding::new("pagedown", PageDown, ctx),
         KeyBinding::new("backspace", Backspace, ctx),
         KeyBinding::new("shift-backspace", Backspace, ctx),
         KeyBinding::new("delete", Delete, ctx),
@@ -233,12 +240,16 @@ pub(crate) fn editor_keys() -> Vec<crate::keys::Key> {
         // Vim's normal and visual modes: the context the editor carries
         // then has none of the keys above, so they reach Vim as keystrokes.
         // Escape still goes through `close_find`, which hands it to Vim,
-        // and the clipboard and undo chords stay what they are everywhere.
-        // On macOS they are Cmd's, which leaves Ctrl+V and Ctrl+A to Vim.
+        // and the clipboard and undo chords stay what they are everywhere,
+        // but for Ctrl+V on Windows and Linux: there it is Vim's visual
+        // block mode, as in Obsidian, whose Vim takes the key before the
+        // paste (insert mode, where it has no meaning to Vim, still
+        // pastes). On macOS the chords are Cmd's, which leaves Ctrl+V and
+        // Ctrl+A to Vim.
         key("escape", CloseFind, vim),
         key("mod-c", Copy, vim),
         key("mod-x", Cut, vim),
-        key("mod-v", Paste, vim),
+        key("mac:cmd-v", Paste, vim),
         key("mod-shift-v", PastePlain, vim),
         key("mod-z", Undo, vim),
         key("mod-shift-z", Redo, vim),
@@ -310,6 +321,10 @@ pub fn pane_field_keys<E: InteractiveElement>(
     let el = forward(el, editor, surface, Editor::move_right);
     let el = forward(el, editor, surface, Editor::line_start);
     let el = forward(el, editor, surface, Editor::line_end);
+    let el = forward(el, editor, surface, Editor::field_list_up);
+    let el = forward(el, editor, surface, Editor::field_list_down);
+    let el = forward(el, editor, surface, Editor::field_list_page_up);
+    let el = forward(el, editor, surface, Editor::field_list_page_down);
     let el = forward(el, editor, surface, Editor::backspace);
     let el = forward(el, editor, surface, Editor::delete);
     let el = forward(el, editor, surface, Editor::newline);
@@ -1125,6 +1140,11 @@ pub struct Editor {
     /// editor's keys go to the field instead of the document, and the
     /// document changes once on commit rather than per keystroke.
     property_field: Option<Field>,
+    /// See [`Editor::set_scratch`].
+    scratch: bool,
+    /// The suggestion list that goes with `property_field` as it stands;
+    /// see [`property_suggest`].
+    property_suggest: RefCell<Option<property_suggest::PropertySuggest>>,
     /// The pill a Backspace in the open list field selected, by item index.
     /// Obsidian's Backspace takes two presses — the first moves focus from
     /// the trailing input to the last pill, the second removes it — so the
@@ -1343,6 +1363,8 @@ impl Editor {
             property_types: PropertyTypes::default(),
             properties_in_document: PropertiesInDocument::default(),
             property_field: None,
+            scratch: false,
+            property_suggest: RefCell::new(None),
             selected_pill: None,
             properties_folded: false,
             callout_folds: HashSet::new(),
@@ -1409,6 +1431,7 @@ impl Editor {
             self.blur_title(cx);
         }
         self.name = name;
+        self.scratch = false;
         self.buf.load(&raw);
         // A note opens in normal mode.
         if let Some(vim) = self.vim.as_mut() {
@@ -1484,6 +1507,20 @@ impl Editor {
     /// Replaces the buffer after the file changed on disk, keeping the
     /// cursor and scroll position where they were (clamped to the new text).
     pub fn reload(&mut self, raw: String, cx: &mut Context<Self>) {
+        // Something being typed keeps its place, which a buffer loaded anew
+        // has none of: an input method's next keys would go in beside the
+        // half composed text instead of over it, and a table cell's to
+        // wherever its offset is now. The autosave leaves the buffer clean
+        // in the middle of both.
+        if self.buf.marked.is_some() || self.table_field.is_some() {
+            if self.table_field.as_ref().is_some_and(|c| c.typed.is_none()) {
+                // Its text is in no document yet.
+                self.commit_table_field(None, cx, None);
+            }
+            if self.merge_file(&raw, cx) || self.buf.is_dirty() {
+                return;
+            }
+        }
         let (head, anchor) = (self.buf.head, self.buf.anchor);
         self.suggest = None;
         self.table_field = None;
@@ -1509,6 +1546,136 @@ impl Editor {
         cx.notify();
     }
 
+    /// Takes in what another program wrote to the note beside the unsaved
+    /// edits, as one undo step ([`scoria_text::TextBuffer::merge_file`]).
+    /// The caret, an open composition, an open table cell and the lines on
+    /// screen stay with their text. False, with nothing changed, when the two
+    /// are in each other's way.
+    pub fn merge_file(&mut self, raw: &str, cx: &mut Context<Self>) -> bool {
+        let Some(edits) = self.buf.merge_plan(raw) else {
+            return false;
+        };
+        let (top, cell) = (self.top_after(&edits), self.cell_after(&edits));
+        self.buf.merge_file(raw);
+        self.took_outside(top, cx);
+        self.reopen_cell(cell, cx);
+        true
+    }
+
+    /// The open table cell once `edits` are made: an offset in it, its text
+    /// and the caret there. `None` for a cell whose text is not in the
+    /// document until it is left.
+    fn cell_after(&self, edits: &[(Range<usize>, String)]) -> Option<(usize, String, usize)> {
+        let cell = self.table_field.as_ref()?;
+        let at = cell.typed.as_ref()?.text_start();
+        let at = scoria_text::merge::moved_offset(self.buf.text(), edits, at);
+        Some((at, cell.field.text.clone(), cell.field.cursor))
+    }
+
+    fn reopen_cell(&mut self, cell: Option<(usize, String, usize)>, cx: &mut Context<Self>) {
+        let Some((at, text, cursor)) = cell else {
+            return;
+        };
+        self.open_cell(at..at, cx);
+        // Spaces at the ends of what is typed are padding to the table, so
+        // the text is the field's own.
+        match self.table_field.as_mut() {
+            Some(open) if open.field.text.trim() == text.trim() => {
+                (open.field.text, open.field.cursor) = (text, cursor);
+                self.sync_table_field(cx);
+            }
+            _ => {}
+        }
+    }
+
+    /// Replaces the unsaved edits with the file, as one step undo can take
+    /// back ([`scoria_text::TextBuffer::take_file`]).
+    pub fn take_file(&mut self, raw: &str, cx: &mut Context<Self>) {
+        self.buf.take_file(raw);
+        self.took_outside(self.scroll_line, cx);
+    }
+
+    /// Makes `edits`, another program's change that the canvas merged for a
+    /// card, as one undo step.
+    pub fn take_outside(&mut self, edits: Vec<(Range<usize>, String)>, cx: &mut Context<Self>) {
+        let (top, cell) = (self.top_after(&edits), self.cell_after(&edits));
+        self.buf.take_outside(edits);
+        self.took_outside(top, cx);
+        self.reopen_cell(cell, cx);
+    }
+
+    /// The line at the top of the view once `edits` are made.
+    fn top_after(&self, edits: &[(Range<usize>, String)]) -> usize {
+        let line = self.scroll_line.min(self.line_count() - 1);
+        let start = self.buf.line_starts()[line];
+        let to = scoria_text::merge::moved_offset(self.buf.text(), edits, start);
+        let after = scoria_text::merge::apply(self.buf.text(), edits);
+        after[..to].matches('\n').count()
+    }
+
+    fn took_outside(&mut self, top: usize, cx: &mut Context<Self>) {
+        // Each names a place in the text as it was.
+        self.suggest = None;
+        self.table_field = None;
+        self.property_field = None;
+        self.property_menu = None;
+        self.scroll_line = top.min(self.line_count() - 1);
+        self.request_parse(cx);
+        self.refresh_matches(cx);
+        cx.notify();
+    }
+
+    /// Whether something is open that holds places in the text or text of
+    /// its own: a composition, a property field or its menu, the
+    /// autocompletion popup, a cell of a callout's table. A merge would move
+    /// the text from under it, and waits until it is done. Any other table
+    /// cell is open for as long as the caret is in its table, which can be
+    /// hours: a merge opens it again on its text.
+    pub fn is_mid_input(&self) -> bool {
+        let cell = self.table_field.as_ref();
+        self.buf.marked.is_some()
+            || cell.is_some_and(|c| c.typed.is_none() || c.field.marked.is_some())
+            || self.property_field.is_some()
+            || self.property_menu.is_some()
+            || self.suggest.is_some()
+    }
+
+    /// See [`scoria_text::TextBuffer::is_withheld`].
+    pub fn is_withheld(&self) -> bool {
+        self.buf.is_withheld()
+    }
+
+    /// The text is in the file, whatever undo took out of it before.
+    pub fn end_withholding(&mut self) {
+        self.buf.end_withholding();
+    }
+
+    /// Marks the text just handed over as made up: it is no vault file's,
+    /// and is never saved.
+    pub fn set_scratch(&mut self) {
+        self.scratch = true;
+    }
+
+    pub fn is_scratch(&self) -> bool {
+        self.scratch
+    }
+
+    /// See [`scoria_text::TextBuffer::can_merge`].
+    pub fn can_merge(&self, raw: &str) -> bool {
+        self.buf.can_merge(raw)
+    }
+
+    /// See [`scoria_text::TextBuffer::settle_file`].
+    pub fn settle_file(&mut self, raw: &str) {
+        self.buf.settle_file(raw);
+    }
+
+    /// The edits are given up: the text is not to be saved. The owner loads
+    /// something else next.
+    pub fn discard_edits(&mut self) {
+        self.buf.mark_saved();
+    }
+
     /// The bytes to write back: the buffer with the file's original line
     /// endings and byte order mark.
     pub fn file_contents(&self) -> String {
@@ -1530,12 +1697,6 @@ impl Editor {
     /// line endings the buffer normalizes away.
     pub fn matches_file(&self, raw: &str) -> bool {
         self.buf.matches_file(raw)
-    }
-
-    /// Records that `contents` is what the file now holds.
-    pub fn mark_saved(&mut self, contents: &str) {
-        self.buf.mark_saved();
-        self.buf.mark_on_disk(contents);
     }
 
     /// Whether `raw` is the bytes this note was loaded from or last saved
@@ -1849,6 +2010,7 @@ impl Editor {
             vim::Mode::Insert => "insert",
             vim::Mode::Visual => "visual",
             vim::Mode::VisualLine => "visual-line",
+            vim::Mode::VisualBlock => "visual-block",
         })
     }
 
@@ -2100,15 +2262,26 @@ impl Editor {
         }
     }
 
-    /// The primary selection's text, which *Add unique internal link*
-    /// checks its name with.
+    /// The primary selection's text.
     pub fn selected_text(&self) -> &str {
         self.buf.selected_text()
     }
 
-    /// `insert-unique-link`: `[[inner]]` over the primary selection.
-    pub fn insert_unique_link(&mut self, inner: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if self.buf.insert_unique_link(inner) {
+    /// Every cursor's selected text, which *Add unique internal link*
+    /// checks each of its names with.
+    pub fn selected_texts(&self) -> Vec<&str> {
+        self.buf.selected_texts()
+    }
+
+    /// `insert-unique-link`: `[[inner]]` over every selection, each with
+    /// its own name.
+    pub fn insert_unique_links(
+        &mut self,
+        inners: &[String],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.buf.insert_unique_links(inners) {
             self.after_edit(Some(window), cx);
         }
     }
@@ -2385,6 +2558,10 @@ impl Editor {
             // The squiggled words, as text, in order.
             "misspelled": self.spelling.ranges.iter().filter_map(|r| self.buf.text().get(r.clone())).collect::<Vec<_>>(),
             "field": self.field_kind(),
+            // The open properties field, on whichever surface, and the
+            // suggestion list under it.
+            "property_field": self.describe_property_field(),
+            "property_suggest": self.describe_property_suggest(),
             "parsing": self.is_parsing(),
             "find": {
                 "open": self.find.open,
@@ -4084,6 +4261,9 @@ impl Editor {
     }
 
     fn page_up(&mut self, _: &PageUp, window: &mut Window, cx: &mut Context<Self>) {
+        if self.property_suggest_page(false, cx) {
+            return;
+        }
         let page = self.suggest.as_ref().map_or(0, SuggestState::page) as isize;
         if self.suggest_step(-page, cx) {
             return;
@@ -4092,6 +4272,9 @@ impl Editor {
     }
 
     fn page_down(&mut self, _: &PageDown, window: &mut Window, cx: &mut Context<Self>) {
+        if self.property_suggest_page(true, cx) {
+            return;
+        }
         let page = self.suggest.as_ref().map_or(0, SuggestState::page) as isize;
         if self.suggest_step(page, cx) {
             return;
@@ -4421,7 +4604,24 @@ impl Editor {
         // Tab commits a key field and moves to that property's value, as
         // Obsidian's key input does (`enterkeyhint="next"`). From a value
         // field it just commits, since there is nothing after it.
+        match self.tab_property_suggestion() {
+            property_suggest::TabPick::None => {}
+            property_suggest::TabPick::Entered => {
+                self.write_entered_property_field(window, cx);
+                return;
+            }
+            property_suggest::TabPick::Filled => {
+                cx.notify();
+                return;
+            }
+        }
         if let Some(field) = self.property_field.clone() {
+            // Tab on a new row's empty name does nothing: the row and its
+            // list stay (Obsidian 1.15.1, `property-suggestions.mjs`,
+            // `tabOnOpening`). Committing it would close the row.
+            if properties::unnamed_new_row(&field) {
+                return;
+            }
             self.commit_property_field(Some(window), cx);
             if field.part == Part::Key {
                 self.open_value_of_named_key(&field);
@@ -4775,6 +4975,8 @@ impl Editor {
             // 2026-11-08). So the cell is written, not thrown away.
             self.commit_table_field(Some(window), cx, None);
             self.ensure_cell_at_caret(false, cx);
+        } else if self.close_property_suggest(cx) {
+            // The list goes; the field and its text stay.
         } else if self.cancel_property_field(cx) {
         } else if self.vim.is_some() && self.vim_key(vim::Key::Esc, window, cx) {
             // Insert mode, with no popup or field left to close first.
@@ -5076,6 +5278,11 @@ impl Editor {
     /// and Home and End all belong to the popup while it is, which is what
     /// Obsidian's popup binds.
     fn suggest_step(&mut self, delta: isize, cx: &mut Context<Self>) -> bool {
+        // A properties field's list takes them first: with a field open the
+        // document has no popup of its own.
+        if self.property_suggest_step(delta, cx) {
+            return true;
+        }
         let Some(s) = self.suggest.as_mut() else {
             return false;
         };
@@ -5878,6 +6085,7 @@ impl Editor {
         let own = e.property_surface == PropertySurface::Pane;
         PropertiesHost {
             field: e.property_field.clone().filter(|_| own),
+            suggest: e.property_list(PropertySurface::Pane),
             selected_pill: e.selected_pill.filter(|_| own),
             mode: PropertiesInDocument::Visible,
             menu: e.property_menu.clone().filter(|_| own),
@@ -6003,6 +6211,9 @@ impl Editor {
             cx.notify();
             return true;
         }
+        if self.close_property_suggest(cx) {
+            return true;
+        }
         self.cancel_property_field(cx)
     }
 
@@ -6067,6 +6278,7 @@ impl Editor {
         let own = e.property_surface == PropertySurface::Reading;
         Some(PropertiesHost {
             field: e.property_field.clone().filter(|_| own),
+            suggest: e.property_list(PropertySurface::Reading),
             selected_pill: e.selected_pill.filter(|_| own),
             // The reading view draws the table under "source" too; under
             // "hidden" its own setting draws nothing.
@@ -6155,6 +6367,17 @@ impl Editor {
         // the selection.
         self.selected_pill = None;
         match action {
+            PropertyAction::PickSuggestion { index } => {
+                if self.take_property_suggestion(Some(index)) {
+                    self.write_entered_property_field(window, cx);
+                }
+            }
+            PropertyAction::PointSuggestion { index } => {
+                self.point_property_suggestion(index, cx);
+            }
+            PropertyAction::ScrollSuggestions { dy } => {
+                self.scroll_property_suggestion(dy, cx);
+            }
             PropertyAction::Edit { target, part } => {
                 self.property_menu = None;
                 self.commit_property_field(Some(window), cx);
@@ -6367,6 +6590,30 @@ impl Editor {
         };
         self.open_title(edit, window, cx);
         true
+    }
+
+    /// The inline title opened with the caret at its start and nothing
+    /// selected, which is where closing the quick switcher leaves a title
+    /// that had the keyboard when it opened (Obsidian 1.15.1, `s30`
+    /// `blur-by-switcher`). Says whether there was a title to open.
+    pub fn enter_title_at_start(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(mut edit) = selected_title_field(
+            self.fixed_title.as_deref(),
+            self.show_inline_title,
+            self.name.as_ref(),
+        ) else {
+            return false;
+        };
+        edit.field.move_to(0, false);
+        self.open_title(edit, window, cx);
+        true
+    }
+
+    /// The open inline title, for the tooltip the workspace draws under it:
+    /// the text typed and the box the title was last painted in.
+    pub fn title_typed(&self) -> Option<(&str, Option<Bounds<Pixels>>)> {
+        let edit = self.title_edit.as_ref()?;
+        Some((edit.field.text(), self.title_hit.get()))
     }
 
     /// Opens the inline title over `edit`, and listens for the keyboard
@@ -6933,6 +7180,15 @@ impl Editor {
     /// the caret still there afterwards. The bytes are the commit's alone: a
     /// freshly opened input writes nothing until it is typed into.
     fn enter_property_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // With the field's suggestion list up, Enter takes its selected row
+        // in place of what was typed, and then does what Enter does.
+        self.take_property_suggestion(None);
+        self.write_entered_property_field(window, cx);
+    }
+
+    /// Enter in a properties field once the field holds what is to be
+    /// written: what was typed, or the suggestion taken in its place.
+    fn write_entered_property_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // Enter on a row's name writes the key and goes on to its value, as
         // Tab does: Obsidian's key input moves focus into the row's value
         // field, for a row being added
@@ -6972,12 +7228,10 @@ impl Editor {
         if key.is_empty() {
             return;
         }
+        // Through `value_field`, as a click on the value opens it: a list
+        // lands in the empty input after its pills.
         if let Some(row) = self.property_rows().into_iter().find(|r| r.key == key) {
-            self.property_field = Some(Field::new(
-                Target::Existing(key),
-                Part::Value,
-                row.edit_text,
-            ));
+            self.property_field = Some(properties::value_field(&row));
         }
     }
 
@@ -7030,7 +7284,7 @@ impl Editor {
             return false;
         };
         let ty = match field.key() {
-            Some(key) => self.property_type_of(key),
+            Some(key) => self.written_type(key),
             None => props::PropertyType::Text,
         };
         if let Some(change) = properties::commit(&field, ty) {
@@ -7307,6 +7561,20 @@ impl Editor {
                 at = moved.start;
             }
         }
+        // A click into the text leaves an open properties field of the
+        // note's own block, which writes what was typed, as a click away
+        // does in the reading view and the pane, and as Obsidian's does
+        // (`aut` typed and a click on the body left `aut:`,
+        // `property-suggestions.mjs`, `clickAwayTyped`). The field and its
+        // list stayed open over a caret in the text until this was here.
+        // The block is above the click, so the offset moves by what the
+        // commit added.
+        if self.property_field.is_some() && self.property_surface == PropertySurface::Note {
+            let block = self.properties().map(|p| p.block);
+            let before = self.buf.len();
+            self.commit_property_field(Some(window), cx);
+            at = properties::offset_after_commit(at, block, before, self.buf.len());
+        }
         self.buf.goal = None;
         self.buf.marked = None;
         if event.modifiers.alt && event.click_count == 1 {
@@ -7414,6 +7682,22 @@ impl Editor {
         let line = self.buf.line_text(c.line);
         line_start + Self::utf16_to_byte(line, range_utf16.start)
             ..line_start + Self::utf16_to_byte(line, range_utf16.end)
+    }
+}
+
+/// Where the caret of a selection with this `head` is drawn, if it has
+/// one. `block` is where Vim's block cursor stands, when it shows one, and
+/// that is the primary selection's caret (`primary` is its head). Vim's
+/// visual block mode (`in_block`) has a selection on every other line of
+/// the block too, and those show no cursor: codemirror-vim draws the fat
+/// cursor on the moving corner alone (`measureCursor` gives none to a range
+/// that is not the primary one while `visualBlock` is set). Drawn at their
+/// heads they stood on the character after the block.
+fn caret_of(head: usize, primary: usize, block: Option<usize>, in_block: bool) -> Option<usize> {
+    match block {
+        Some(at) if head == primary => Some(at),
+        Some(_) if in_block => None,
+        _ => Some(head),
     }
 }
 
@@ -9049,6 +9333,10 @@ impl Element for EditorElement {
                     .as_ref()
                     .and_then(|v| v.block_cursor(&editor.buf))
             };
+            let in_block = editor
+                .vim
+                .as_ref()
+                .is_some_and(|v| v.mode() == vim::Mode::VisualBlock);
             // The caret blinks while the editor has the keyboard in the
             // active window, and any edit or move shows it again at once.
             let caret_key = editor.caret_key(block);
@@ -9136,6 +9424,7 @@ impl Element for EditorElement {
             let own = editor.property_surface == PropertySurface::Note;
             let properties_host = PropertiesHost {
                 field: editor.property_field.clone().filter(|_| own),
+                suggest: editor.property_list(PropertySurface::Note),
                 selected_pill: editor.selected_pill.filter(|_| own),
                 mode: editor.properties_in_document,
                 menu: editor.property_menu.clone().filter(|_| own),
@@ -9862,11 +10151,9 @@ impl Element for EditorElement {
                             }
                         }
                     }
-                    let caret = match block {
-                        Some(at) if sel.head == head => at,
-                        _ => sel.head,
-                    };
-                    if caret >= range.start && caret <= range.end {
+                    let caret = caret_of(sel.head, head, block, in_block)
+                        .filter(|caret| *caret >= range.start && *caret <= range.end);
+                    if let Some(caret) = caret {
                         let (row, x) = shaped.row_and_x(caret - range.start);
                         let (x, width, color) = match block {
                             Some(_) => {
@@ -10545,6 +10832,22 @@ fn table_row_box(rows: &[(Pixels, Pixels)], line: usize, line_height: Pixels) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// In Vim's visual block mode only the moving corner shows a cursor:
+    /// the block's other lines had one each, on the character after the
+    /// block.
+    #[test]
+    fn a_block_shows_one_cursor() {
+        // The primary selection's caret is Vim's.
+        assert_eq!(caret_of(4, 4, Some(3), true), Some(3));
+        assert_eq!(caret_of(4, 4, Some(3), false), Some(3));
+        // Another line of the block has none.
+        assert_eq!(caret_of(12, 4, Some(3), true), None);
+        // Out of block mode every cursor is drawn at its head, as it was.
+        assert_eq!(caret_of(12, 4, Some(3), false), Some(12));
+        assert_eq!(caret_of(12, 4, None, false), Some(12));
+        assert_eq!(caret_of(4, 4, None, false), Some(4));
+    }
 
     /// The selection `edit-link-tag.json` records for each shape (`s02`),
     /// and the ones a destination can be written in.

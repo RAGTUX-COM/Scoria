@@ -50,6 +50,10 @@ pub struct Marks {
     tail: isize,
     /// The end of the text the last change wrote: the `.` mark.
     last_edit_end: usize,
+    /// The visual selection last left, for `gv`: its fixed and moving ends
+    /// and which kind it was (0 charwise, 1 linewise, 2 a block). They are
+    /// codemirror-vim's two bookmarks, not the `<` and `>` marks.
+    last_selection: Option<(Spot, Spot, u8)>,
 }
 
 impl Default for Marks {
@@ -61,6 +65,7 @@ impl Default for Marks {
             head: 0,
             tail: 0,
             last_edit_end: 0,
+            last_selection: None,
         }
     }
 }
@@ -75,6 +80,10 @@ impl Marks {
             let shift = |s: &mut Spot| *s = s.and_then(|at| map_spot(at, from, len, ins));
             self.named.values_mut().for_each(shift);
             self.jumps.iter_mut().flatten().for_each(shift);
+            if let Some((a, h, _)) = self.last_selection.as_mut() {
+                shift(a);
+                shift(h);
+            }
             // Of one change's replacements, the `.` mark is the end of the
             // last in the text, as CodeMirror's `iterChanges` leaves it.
             let moved = end.and_then(|e| map_spot(e, from, len, ins));
@@ -111,6 +120,19 @@ impl Marks {
             .iter()
             .filter(|(c, _)| c.is_ascii_lowercase())
             .filter_map(|(_, s)| *s)
+    }
+
+    /// Remembers the visual selection being left: its anchor, its head and
+    /// its kind.
+    pub fn set_last_selection(&mut self, anchor: usize, head: usize, kind: u8) {
+        self.last_selection = Some((Some(anchor), Some(head), kind));
+    }
+
+    /// The selection `gv` restores; `None` when there was none or an edit
+    /// deleted the text under either end.
+    pub fn last_selection(&self) -> Option<(usize, usize, u8)> {
+        let (a, h, kind) = self.last_selection?;
+        Some((a?, h?, kind))
     }
 
     /// Where the last change ended.
@@ -203,6 +225,21 @@ mod tests {
         assert_eq!(map_spot(10, 5, 3, 1), Some(8));
         // An insertion at the mark goes after it.
         assert_eq!(map_spot(5, 5, 0, 4), Some(5));
+    }
+
+    #[test]
+    fn the_last_selection_moves_with_the_text() {
+        let mut m = Marks::default();
+        assert_eq!(m.last_selection(), None);
+        m.set_last_selection(4, 9, 2);
+        // Text put in between its ends carries the later one along.
+        m.map([(6, 0, 3)]);
+        assert_eq!(m.last_selection(), Some((4, 12, 2)));
+        // A deletion over either end leaves nothing to select again.
+        m.map([(10, 5, 0)]);
+        assert_eq!(m.last_selection(), None);
+        m.set_last_selection(1, 2, 0);
+        assert_eq!(m.last_selection(), Some((1, 2, 0)));
     }
 
     #[test]

@@ -23,8 +23,8 @@ pub use properties::note_properties;
 pub use resolver::LinkResolver;
 pub use scoria_markdown::{LineIndex, Loc, Pos, Span};
 pub use vault::{
-    all_properties, all_tags, frontmatter_aliases, frontmatter_tags, Backlink, CanvasBacklink,
-    MetadataCache, PropertyEntry, TagEntry,
+    all_properties, all_tags, frontmatter_aliases, frontmatter_tags, known_properties,
+    property_values, Backlink, CanvasBacklink, MetadataCache, PropertyEntry, TagEntry,
 };
 
 use scoria_markdown::{

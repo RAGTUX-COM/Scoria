@@ -232,11 +232,21 @@ mod tests {
         assert_eq!(on(&mac, "ctrl-e"), Some(e::LineEnd.name()));
         assert_eq!(on(&mac, "ctrl-k"), Some(e::DeleteToLineEnd.name()));
         assert_eq!(on(&pc, "ctrl-a"), Some(e::SelectAll.name()));
-        // Vim keeps Ctrl on a Mac: the clipboard there is Cmd's.
+        // Vim keeps Ctrl on a Mac: the clipboard there is Cmd's. Ctrl+V is
+        // its visual block mode on the others too, as in Obsidian; insert
+        // mode is the `Editor` context, where it pastes.
         let vim = Some("VimEditor");
         assert_eq!(action_for(&mac, "cmd-v", vim), Some(e::Paste.name()));
         assert_eq!(action_for(&mac, "ctrl-v", vim), None);
-        assert_eq!(action_for(&pc, "ctrl-v", vim), Some(e::Paste.name()));
+        assert_eq!(action_for(&pc, "ctrl-v", vim), None);
+        assert_eq!(
+            action_for(&pc, "ctrl-shift-v", vim),
+            Some(e::PastePlain.name())
+        );
+        assert_eq!(
+            action_for(&pc, "ctrl-v", Some("Editor")),
+            Some(e::Paste.name())
+        );
         // The popup's Ctrl+N and Ctrl+P are Ctrl everywhere.
         for t in [&mac, &pc] {
             let popup = Some("SuggestPopup");
@@ -302,9 +312,10 @@ mod tests {
                 "vim",
                 e::editor_keys,
                 "VimEditor",
+                // No Paste row: Ctrl+V is Vim's visual block mode outside
+                // insert mode, see `the_editor_takes_the_macs_own_text_keys`.
                 vec![
                     (copy, e::Copy.name()),
-                    (paste, e::Paste.name()),
                     (cut, e::Cut.name()),
                     (undo, e::Undo.name()),
                     (all, e::SelectAll.name()),

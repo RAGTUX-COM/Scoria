@@ -5,6 +5,8 @@ pub mod attachments;
 pub mod ops;
 pub mod recovery;
 pub mod registry;
+#[cfg(any(target_os = "macos", windows))]
+mod system_trash;
 pub mod unique;
 
 pub use ops::{OpError, TrashOption};
@@ -114,8 +116,27 @@ pub fn write_no_follow(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
         use std::os::unix::fs::OpenOptionsExt;
         options.custom_flags(libc::O_NOFOLLOW);
     }
+    // Opening it empties it. When the new bytes do not fit then (a full
+    // disk), what is left is half of them, which is worse than no save: the
+    // old ones, whose room was just given back, go in again.
+    let there = std::fs::symlink_metadata(path);
+    let new = there.is_err();
+    let old = there
+        .is_ok_and(|m| m.is_file())
+        .then(|| std::fs::read(path));
     let mut file = options.open(path)?;
-    file.write_all(bytes)
+    let written = file.write_all(bytes);
+    if written.is_err() {
+        use std::io::Seek;
+        if let Some(Ok(old)) = old {
+            file.set_len(0).ok();
+            file.rewind().ok();
+            file.write_all(&old).ok();
+        } else if new {
+            std::fs::remove_file(path).ok();
+        }
+    }
+    written
 }
 
 #[derive(Debug)]
@@ -746,6 +767,22 @@ impl Vault {
             .unwrap_or_default())
     }
 
+    /// Writes `command-palette.json` after a pin was added, removed or
+    /// moved in Settings. The last pin removed takes the `pinned` key out
+    /// of the file, as Obsidian does, which the merge in
+    /// [`Vault::write_config`] would keep; the file's other keys stay where
+    /// they are ([`CommandPaletteConfig::file_value`]). Pins equal to the
+    /// file's own write nothing.
+    pub fn write_command_palette(&self, config: &CommandPaletteConfig) -> Result<(), VaultError> {
+        let on_disk: Option<serde_json::Value> = self.read_config("command-palette.json")?;
+        // No file and nothing to put in one: Obsidian makes it at the
+        // first pin.
+        if on_disk.is_none() && config.pinned.is_empty() && config.extra.is_empty() {
+            return Ok(());
+        }
+        self.replace_config("command-palette.json", &config.file_value(on_disk.as_ref()))
+    }
+
     /// The quick switcher's options. A missing file is Obsidian's own
     /// starting set, not an empty one: see [`SwitcherConfig::defaults`].
     pub fn switcher_config(&self) -> Result<SwitcherConfig, VaultError> {
@@ -983,6 +1020,43 @@ mod tests {
         dir
     }
 
+    /// A save that does not fit leaves the file as it was, not cut short: a
+    /// merge would take the missing end for another program's change. The
+    /// disk is made full by a limit on the size of a file, in a process of
+    /// its own.
+    #[cfg(unix)]
+    #[test]
+    fn a_write_that_fails_halfway_leaves_the_old_bytes() {
+        const NAME: &str = "tests::a_write_that_fails_halfway_leaves_the_old_bytes";
+        let Ok(dir) = std::env::var("SCORIA_TEST_FULL_DISK") else {
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(dir.path().join("Note.md"), "old\n".repeat(1000)).unwrap();
+            let run = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", NAME])
+                .env("SCORIA_TEST_FULL_DISK", dir.path())
+                .output()
+                .unwrap();
+            assert!(run.status.success(), "{run:?}");
+            let left = std::fs::read_to_string(dir.path().join("Note.md")).unwrap();
+            assert_eq!(left, "old\n".repeat(1000));
+            assert!(!dir.path().join("New.md").exists());
+            return;
+        };
+        let limit = libc::rlimit {
+            rlim_cur: 4096,
+            rlim_max: 4096,
+        };
+        // SAFETY: both only change this process, which runs this test alone.
+        unsafe {
+            libc::signal(libc::SIGXFSZ, libc::SIG_IGN);
+            assert_eq!(libc::setrlimit(libc::RLIMIT_FSIZE, &limit), 0);
+        }
+        let new = "mine\n".repeat(1000);
+        for name in ["Note.md", "New.md"] {
+            assert!(write_no_follow(&Path::new(&dir).join(name), new.as_bytes()).is_err());
+        }
+    }
+
     #[test]
     fn scans_files_and_skips_dot_entries() {
         let dir = sample_vault();
@@ -995,6 +1069,55 @@ mod tests {
         assert_eq!(vault.markdown_files().count(), 2);
         assert_eq!(vault.files()[3].kind, FileKind::Image);
         assert_eq!(vault.folders(), ["Projects"], "dot-folders are not listed");
+    }
+
+    /// The pinned commands are written as Obsidian 1.15.1 writes them
+    /// (`2026-12-25-command-palette-pins.json`): the first pin makes the
+    /// file, a file laid out some other way is left alone until a pin
+    /// changes, its other keys keep their places and its byte order mark,
+    /// and the last pin removed takes the `pinned` key with it.
+    #[test]
+    fn command_palette_pins_are_written_as_obsidian_writes_them() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join(".obsidian")).unwrap();
+        let vault = Vault::open(dir.path()).unwrap();
+        let path = dir.path().join(".obsidian/command-palette.json");
+        let mut config = vault.command_palette_config().unwrap();
+        // Nothing pinned and no file: none is made.
+        vault.write_command_palette(&config).unwrap();
+        assert!(!path.exists());
+        config.pin("editor:toggle-bold");
+        vault.write_command_palette(&config).unwrap();
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "{\n  \"pinned\": [\n    \"editor:toggle-bold\"\n  ]\n}"
+        );
+        config.unpin("editor:toggle-bold");
+        vault.write_command_palette(&config).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{}");
+        // A file in a layout of its own, behind a byte order mark.
+        let own = "\u{feff}{\"zzz\":1,\"pinned\":[\"editor:toggle-bold\"],\"aaa\":{\"b\":2}}\n";
+        fs::write(&path, own).unwrap();
+        let mut config = vault.command_palette_config().unwrap();
+        vault.write_command_palette(&config).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), own, "nothing changed");
+        config.pin("editor:toggle-italics");
+        vault.write_command_palette(&config).unwrap();
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "\u{feff}{\n  \"zzz\": 1,\n  \"pinned\": [\n    \"editor:toggle-bold\",\n    \"editor:toggle-italics\"\n  ],\n  \"aaa\": {\n    \"b\": 2\n  }\n}"
+        );
+        config.pinned.clear();
+        vault.write_command_palette(&config).unwrap();
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "\u{feff}{\n  \"zzz\": 1,\n  \"aaa\": {\n    \"b\": 2\n  }\n}"
+        );
+        // A file nobody can parse is not overwritten.
+        fs::write(&path, "{not json").unwrap();
+        config.pin("switcher:open");
+        assert!(vault.write_command_palette(&config).is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{not json");
     }
 
     #[test]

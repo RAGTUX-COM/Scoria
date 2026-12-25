@@ -40,6 +40,16 @@
 //! runs it over a throwaway copy instead, for anyone who would rather not
 //! take that on trust.
 //!
+//! The notes also take in `tests/real-shapes`, committed byte for byte: what
+//! a person's editor leaves and Obsidian's writer never does (Notepad's mark
+//! with CRLF and no final ending, a mark before a properties block, CRLF in
+//! a block, a table, a fence and a callout, endings that change mid-file,
+//! lone carriage returns, a classic Mac file) and a hub of links to a note
+//! by several cases and to files that are not there. Over those, the writes
+//! the app makes are each held to the bytes they may change: a task toggled,
+//! a property edited, a table cell typed into, and a rename that rewrites
+//! links.
+//!
 //! Beyond the notes, with fixtures of their own: every `.obsidian` file the
 //! app writes, in layouts Obsidian never writes, through the writer the app
 //! calls; a rename beside links to missing files, through the app's rename
@@ -280,6 +290,12 @@ fn notes_under_test() -> (tempfile::TempDir, Vec<PathBuf>) {
     collect(&demo_root(), &mut demo);
     assert!(demo.len() > 10, "the demo vault looks wrong: {demo:?}");
     extra.extend(demo);
+    // The shapes real editors leave, read in place like the demo vault.
+    extra.extend(
+        REAL_SHAPES
+            .iter()
+            .map(|shape| real_shapes_root().join(shape.name)),
+    );
     extra.sort();
     notes.extend(extra);
     if let Some(root) = std::env::var_os("SCORIA_ROUNDTRIP_VAULT") {
@@ -1625,8 +1641,8 @@ fn collect_bases(dir: &Path, out: &mut Vec<PathBuf>) {
 type ConfigWriter = fn(&Vault) -> Result<(), scoria_vault::VaultError>;
 
 /// One entry per file the app writes (`VaultState::apply_setting`, the
-/// property type menu, the graph view, bookmarks, saved layouts and
-/// `workspace.json`), plus `command-palette.json`, which the app only reads.
+/// property type menu, the graph view, bookmarks, saved layouts, the pinned
+/// commands and `workspace.json`).
 /// Each body puts unknown keys first and in the middle, the known ones out of
 /// the order the types declare them, nested unknown keys, and every JSON type.
 fn config_writers() -> Vec<(&'static str, ConfigWriter, serde_json::Value)> {
@@ -1737,7 +1753,8 @@ fn config_writers() -> Vec<(&'static str, ConfigWriter, serde_json::Value)> {
         ),
         (
             "command-palette.json",
-            |v| v.write_config("command-palette.json", &v.command_palette_config()?),
+            // As the Command palette tab writes it.
+            |v| v.write_command_palette(&v.command_palette_config()?),
             json!({"futureKey": {"nested": [1, 2.5, "x"]},
                    "pinned": ["editor:toggle-bold", "command-palette:open"], "zzz": null}),
         ),
@@ -2228,6 +2245,994 @@ fn a_property_write_into_odd_yaml_changes_only_its_own_lines() {
                 );
             }
             assert_eq!(undo_all(&mut buf, Path::new(name)), *raw);
+        }
+    }
+}
+
+// ----- the shapes real editors leave ---------------------------------------
+
+/// One note of `tests/real-shapes`: the notes a person's editor leaves in a
+/// vault and Obsidian's own writer never does, committed byte for byte
+/// (`tests/real-shapes/build.sh` spells every one of them out, and
+/// `.gitattributes` keeps a checkout from converting an ending). The length
+/// and checksum are the file's; the counts are what makes it the shape it is.
+struct Shape {
+    name: &'static str,
+    len: usize,
+    /// FNV-1a, 64 bits, over the file's bytes.
+    sum: u64,
+    bom: bool,
+    /// Lines ending `\r\n`, lines ending in a bare `\n`, and carriage
+    /// returns that end no line.
+    crlf: usize,
+    lf: usize,
+    lone_cr: usize,
+    /// Whether the last line has an ending.
+    ended: bool,
+}
+
+#[allow(clippy::too_many_arguments)]
+const fn shape(
+    name: &'static str,
+    len: usize,
+    sum: u64,
+    bom: bool,
+    crlf: usize,
+    lf: usize,
+    lone_cr: usize,
+    ended: bool,
+) -> Shape {
+    Shape {
+        name,
+        len,
+        sum,
+        bom,
+        crlf,
+        lf,
+        lone_cr,
+        ended,
+    }
+}
+
+const REAL_SHAPES: &[Shape] = &[
+    // A mark before a properties block in a Unix file.
+    shape(
+        "Bom before frontmatter.md",
+        84,
+        0x86eb_d78f_997c_6931,
+        true,
+        0,
+        7,
+        0,
+        true,
+    ),
+    // Carriage returns for endings and not one `\n`.
+    shape(
+        "Classic Mac.md",
+        61,
+        0xb457_7798_6afb_f61a,
+        false,
+        0,
+        0,
+        4,
+        false,
+    ),
+    // CRLF without a mark: in a properties block, a table, a fenced block
+    // and a callout.
+    shape(
+        "Crlf blocks.md",
+        390,
+        0x4daa_82ab_d7df_3e7d,
+        false,
+        27,
+        0,
+        0,
+        true,
+    ),
+    // Mark, CRLF, no final ending, and links to a note that exists, to the
+    // same note by another case, and to files that are not there.
+    shape("Hub.md", 753, 0xa611_bfe3_c5f3_78d2, true, 27, 0, 0, false),
+    // Terminal output pasted with its carriage returns, in a CRLF file and
+    // in a Unix one.
+    shape(
+        "Lone cr crlf.md",
+        97,
+        0xf01a_47f0_75bc_1ec4,
+        false,
+        7,
+        0,
+        1,
+        true,
+    ),
+    shape(
+        "Lone cr.md",
+        150,
+        0x03aa_daf5_8ef2_3351,
+        false,
+        0,
+        14,
+        2,
+        true,
+    ),
+    // A CRLF note a script appended LF lines to.
+    shape(
+        "Mixed appended.md",
+        193,
+        0xf014_8034_b414_0b9e,
+        false,
+        11,
+        2,
+        0,
+        true,
+    ),
+    // A Unix note with a CRLF block pasted into its middle.
+    shape(
+        "Mixed pasted.md",
+        292,
+        0x7be5_dec8_12ff_4bf1,
+        false,
+        9,
+        15,
+        0,
+        true,
+    ),
+    // Windows Notepad's "UTF-8 with BOM", opening with a properties block.
+    shape(
+        "Notepad frontmatter.md",
+        211,
+        0x31b0_b598_5fb7_933e,
+        true,
+        14,
+        0,
+        0,
+        true,
+    ),
+    // The same, with nothing after the line the caret was left on.
+    shape(
+        "Notepad.md",
+        224,
+        0xe4aa_eaa9_9687_bd5f,
+        true,
+        13,
+        0,
+        0,
+        false,
+    ),
+    shape(
+        "Sub/Deep.md",
+        200,
+        0xdf99_b74c_dc1c_8c9c,
+        false,
+        1,
+        3,
+        0,
+        true,
+    ),
+    shape("Target.md", 43, 0x07da_5939_96ce_9d0a, false, 0, 5, 0, true),
+    // No ending after a fence's closing line, a table row and a task.
+    shape(
+        "Unended fence.md",
+        35,
+        0xb422_f563_f4a8_dfcb,
+        false,
+        0,
+        4,
+        0,
+        false,
+    ),
+    shape(
+        "Unended table.md",
+        62,
+        0x2f12_0284_8c48_6b48,
+        false,
+        4,
+        0,
+        0,
+        false,
+    ),
+    shape(
+        "Unended task.md",
+        56,
+        0x7fff_df83_762f_42a5,
+        false,
+        0,
+        3,
+        0,
+        false,
+    ),
+];
+
+fn real_shapes_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/real-shapes")
+}
+
+fn real_shape(name: &str) -> String {
+    let path = real_shapes_root().join(name);
+    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+/// A copy of the real shapes in a temporary folder, for what moves files.
+fn real_shapes_vault() -> tempfile::TempDir {
+    let tmp = tempfile::tempdir().unwrap();
+    for shape in REAL_SHAPES {
+        let to = tmp.path().join(shape.name);
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        std::fs::copy(real_shapes_root().join(shape.name), to).unwrap();
+    }
+    tmp
+}
+
+fn fnv1a(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+        (hash ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3)
+    })
+}
+
+/// `raw` as the buffer holds it: the mark off and every CRLF a `\n`.
+fn unix(raw: &str) -> String {
+    raw.strip_prefix('\u{feff}')
+        .unwrap_or(raw)
+        .replace("\r\n", "\n")
+}
+
+/// What an edited save writes for `text`, said from the specification rather
+/// than through the writer: the mark back when `raw` had one, and on every
+/// line the ending most of `raw`'s lines have. For a file of one ending that
+/// is the file's own bytes around the edit; for a mixed one it is the
+/// recorded decision ("Scoria writes the dominant ending on every line once a
+/// file is edited"), where Obsidian's editor makes every line `\n`.
+fn refiled(raw: &str, text: &str) -> String {
+    let crlf = raw.matches("\r\n").count();
+    let lf = raw.matches('\n').count() - crlf;
+    let body = if crlf > lf {
+        text.replace('\n', "\r\n")
+    } else {
+        text.to_string()
+    };
+    match raw.starts_with('\u{feff}') {
+        true => format!("\u{feff}{body}"),
+        false => body,
+    }
+}
+
+/// The fixtures are the bytes their editors wrote. A note changed by hand, or
+/// a checkout that converted an ending, would leave every test below passing
+/// over a shape it no longer has.
+#[test]
+fn the_real_shapes_are_the_bytes_their_editors_wrote() {
+    let mut on_disk = Vec::new();
+    collect(&real_shapes_root(), &mut on_disk);
+    assert_eq!(
+        on_disk.len(),
+        REAL_SHAPES.len(),
+        "a note in tests/real-shapes that the list does not name, or the other way round"
+    );
+    for shape in REAL_SHAPES {
+        let name = shape.name;
+        let bytes = std::fs::read(real_shapes_root().join(name)).unwrap();
+        let raw = String::from_utf8(bytes.clone()).unwrap();
+        let crlf = raw.matches("\r\n").count();
+        assert_eq!(raw.starts_with('\u{feff}'), shape.bom, "{name}: mark");
+        assert_eq!(crlf, shape.crlf, "{name}: CRLF endings");
+        assert_eq!(
+            raw.matches('\n').count() - crlf,
+            shape.lf,
+            "{name}: LF endings"
+        );
+        assert_eq!(
+            raw.matches('\r').count() - crlf,
+            shape.lone_cr,
+            "{name}: lone carriage returns"
+        );
+        assert_eq!(raw.ends_with('\n'), shape.ended, "{name}: final ending");
+        assert_eq!(bytes.len(), shape.len, "{name}: length");
+        assert_eq!(
+            fnv1a(&bytes),
+            shape.sum,
+            "{name}: checksum {:#018x}",
+            fnv1a(&bytes)
+        );
+        // The oracle the tests below edit through loses nothing of a file
+        // with one ending, and nothing but the minority's endings of a
+        // mixed one.
+        let again = refiled(&raw, &unix(&raw));
+        if shape.crlf == 0 || shape.lf == 0 {
+            assert_eq!(again, raw, "{name}");
+        } else {
+            assert_ne!(again, raw, "{name}");
+            assert_eq!(unix(&again), unix(&raw), "{name}");
+        }
+    }
+    // Each shape the list is for, by the counts that make it one.
+    let any = |what: &str, pick: &dyn Fn(&Shape) -> bool| {
+        assert!(REAL_SHAPES.iter().any(pick), "no real shape is {what}");
+    };
+    any("Notepad's: a mark, CRLF and no final ending", &|s| {
+        s.bom && s.crlf > 0 && s.lf == 0 && !s.ended
+    });
+    any("a mark over a Unix file", &|s| s.bom && s.crlf == 0);
+    any("CRLF without a mark", &|s| {
+        !s.bom && s.crlf > 0 && s.lf == 0
+    });
+    any("mixed, mostly LF", &|s| s.crlf > 0 && s.lf > s.crlf);
+    any("mixed, mostly CRLF", &|s| s.lf > 0 && s.crlf > s.lf);
+    any("a lone carriage return in a Unix file", &|s| {
+        s.lone_cr > 0 && s.lf > 0 && s.crlf == 0
+    });
+    any("a lone carriage return in a CRLF file", &|s| {
+        s.lone_cr > 0 && s.crlf > 0
+    });
+    any("nothing but carriage returns", &|s| {
+        s.lone_cr > 0 && s.crlf + s.lf == 0
+    });
+}
+
+/// The editor's checkbox path (`Editor::toggle_task_at`, which a click in
+/// Live Preview and one in the reading view both take): the three bytes of
+/// the marker whose `[` is byte `col` of `line` are replaced by three, as one
+/// undo step that leaves the selection where it was.
+fn toggle_task_at(buf: &mut TextBuffer, line: usize, col: usize) -> bool {
+    let Some(&start) = buf.line_starts().get(line) else {
+        return false;
+    };
+    let checked = match buf.line_text(line).as_bytes().get(col..col + 3) {
+        Some([b'[', status, b']']) => *status != b' ',
+        _ => return false,
+    };
+    let with = if checked { "[ ]" } else { "[x]" };
+    let (head, anchor) = (buf.head, buf.anchor);
+    buf.edit_many(
+        vec![(start + col..start + col + 3, with.to_string())],
+        head,
+        Some(anchor),
+    )
+}
+
+/// Every task of every real shape, toggled and toggled back. In a file of
+/// one ending the save differs from the file by the one byte between the
+/// brackets: the mark, each CRLF, a lone carriage return and a missing final
+/// ending are where they were. A mixed file is written in its dominant
+/// ending, as any edit of one is, and in its own bytes again once the task
+/// is toggled back. What looks like a task inside a fenced
+/// block is not one, and a classic Mac file is a single line with none.
+#[test]
+fn a_task_toggled_in_a_real_shape_changes_the_one_byte_between_its_brackets() {
+    let mut toggled = std::collections::BTreeMap::new();
+    for shape in REAL_SHAPES {
+        let name = shape.name;
+        let raw = real_shape(name);
+        let text = unix(&raw);
+        let markers: Vec<usize> = index_markdown(&text)
+            .list_items
+            .iter()
+            .filter(|item| item.task.is_some())
+            .map(|item| {
+                let item = item.position.start.offset;
+                item + text[item..].find('[').expect("a task has a marker")
+            })
+            .collect();
+        toggled.insert(name, markers.len());
+        for at in markers {
+            let line = text[..at].matches('\n').count();
+            let col = at - text[..at].rfind('\n').map_or(0, |i| i + 1);
+            let mut buf = TextBuffer::from_file(&raw);
+            assert_eq!(buf.text(), text, "{name}");
+            assert!(toggle_task_at(&mut buf, line, col), "{name} line {line}");
+            check_invariants(&buf, Path::new(name), "a task toggle");
+            let flipped = if &text[at..at + 3] == "[ ]" {
+                "[x]"
+            } else {
+                "[ ]"
+            };
+            let mut want = text.clone();
+            want.replace_range(at..at + 3, flipped);
+            let saved = buf.file_contents();
+            assert_eq!(saved, refiled(&raw, &want), "{name} line {line}");
+            if shape.crlf == 0 || shape.lf == 0 {
+                let (old, new) = one_change(&raw, &saved);
+                assert_eq!(
+                    (&raw[old.clone()], &saved[new.clone()]),
+                    if flipped == "[x]" {
+                        (" ", "x")
+                    } else {
+                        ("x", " ")
+                    },
+                    "{name} line {line}: {:?} became {:?}",
+                    &raw[old],
+                    &saved[new]
+                );
+            }
+            assert!(toggle_task_at(&mut buf, line, col), "{name} line {line}");
+            // Back at the file's text is back at its bytes, a mixed file's
+            // minority endings included.
+            assert_eq!(buf.file_contents(), raw, "{name}: toggled back");
+            assert_eq!(undo_all(&mut buf, Path::new(name)), raw, "{name}");
+        }
+    }
+    assert_eq!(toggled["Classic Mac.md"], 0);
+    assert_eq!(
+        toggled["Crlf blocks.md"], 2,
+        "the callout's and the last line's, not the fence's"
+    );
+    assert_eq!(toggled["Mixed appended.md"], 5);
+    assert_eq!(toggled["Notepad.md"], 3);
+    assert_eq!(toggled["Unended task.md"], 2);
+    assert_eq!(toggled.values().sum::<usize>(), 19);
+}
+
+/// One property write and what it does to the file's bytes, said without the
+/// writer. `line` is a line of the block as the file has it, without its
+/// ending: it becomes `with`, or goes with its ending when there is none. An
+/// empty `line` is a new property, written as a line of its own above the
+/// closing fence.
+struct PropertyCase {
+    note: &'static str,
+    what: &'static str,
+    change: Change,
+    line: &'static str,
+    with: Option<&'static str>,
+}
+
+fn property_case(
+    note: &'static str,
+    what: &'static str,
+    change: Change,
+    line: &'static str,
+    with: Option<&'static str>,
+) -> PropertyCase {
+    PropertyCase {
+        note,
+        what,
+        change,
+        line,
+        with,
+    }
+}
+
+impl PropertyCase {
+    /// The file after the write, every other byte where it was.
+    fn applied(&self, raw: &str) -> String {
+        if self.line.is_empty() {
+            let open = raw.find("---").unwrap();
+            let close = open + raw[open..].find("\n---").unwrap() + 1;
+            // The new line ends as the block's lines do: `\r\n` when any of
+            // them does (`scoria_formats::properties::parse`).
+            let ending = if raw[..close].contains("\r\n") {
+                "\r\n"
+            } else {
+                "\n"
+            };
+            return format!(
+                "{}{}{ending}{}",
+                &raw[..close],
+                self.with.unwrap(),
+                &raw[close..]
+            );
+        }
+        assert_eq!(raw.matches(self.line).count(), 1, "{}", self.line);
+        let start = raw.find(self.line).unwrap();
+        let mut end = start + self.line.len();
+        assert!(
+            raw[end..].starts_with(['\r', '\n']),
+            "{:?} is not a whole line",
+            self.line
+        );
+        let with = self.with.unwrap_or_else(|| {
+            end += raw[end..].find('\n').unwrap() + 1;
+            ""
+        });
+        format!("{}{with}{}", &raw[..start], &raw[end..])
+    }
+}
+
+/// A property edited in a real shape, through both of the app's paths: the
+/// one for a note that is not open, which plans over the file's own bytes
+/// and so leaves even a mixed file's endings as they were, and the editor's,
+/// which saves as any edit does. Either way the write is the property's own
+/// line: a mark before the opening fence stays, the block's CRLFs stay, and
+/// the body below it is not touched.
+#[test]
+fn a_property_edited_in_a_real_shape_changes_only_its_own_line() {
+    let set = |key: &str, value: Value| Change::Set {
+        key: key.into(),
+        value,
+    };
+    let text = |s: &str| Value::Text(s.into());
+    let list = |items: &[&str]| Value::List(items.iter().map(|s| s.to_string()).collect());
+    let remove = |key: &str| Change::Remove { key: key.into() };
+    let new = || set("scoria-new", text("v"));
+    let cases = [
+        property_case(
+            "Notepad frontmatter.md",
+            "a text value",
+            set("title", text("Retitled")),
+            "title: From Notepad",
+            Some("title: Retitled"),
+        ),
+        property_case(
+            "Notepad frontmatter.md",
+            "a checkbox",
+            set("done", Value::Checkbox(true)),
+            "done: false",
+            Some("done: true"),
+        ),
+        property_case(
+            "Notepad frontmatter.md",
+            "a list item added",
+            set("tags", list(&["windows", "bom", "notepad"])),
+            "  - bom",
+            Some("  - bom\r\n  - notepad"),
+        ),
+        property_case(
+            "Notepad frontmatter.md",
+            "a new property",
+            new(),
+            "",
+            Some("scoria-new: v"),
+        ),
+        property_case(
+            "Notepad frontmatter.md",
+            "a removal",
+            remove("done"),
+            "done: false",
+            None,
+        ),
+        property_case(
+            "Notepad frontmatter.md",
+            "a renamed key",
+            Change::Rename {
+                from: "missing".into(),
+                to: "absent".into(),
+            },
+            "missing: \"[[Missing note]]\"",
+            Some("absent: \"[[Missing note]]\""),
+        ),
+        property_case(
+            "Bom before frontmatter.md",
+            "a text value",
+            set("title", text("Retitled")),
+            "title: Marked on Unix",
+            Some("title: Retitled"),
+        ),
+        property_case(
+            "Bom before frontmatter.md",
+            "a new property",
+            new(),
+            "",
+            Some("scoria-new: v"),
+        ),
+        property_case(
+            "Bom before frontmatter.md",
+            "a removal",
+            remove("aliases"),
+            "aliases: [Marked]",
+            None,
+        ),
+        property_case(
+            "Crlf blocks.md",
+            "a text value",
+            set("status", text("final")),
+            "status: draft",
+            Some("status: final"),
+        ),
+        property_case(
+            "Crlf blocks.md",
+            "a flow list, which is written out as a block one",
+            set("list", list(&["a", "b", "c"])),
+            "list: [a, b]",
+            Some("list:\r\n  - a\r\n  - b\r\n  - c"),
+        ),
+        property_case(
+            "Crlf blocks.md",
+            "a new property",
+            new(),
+            "",
+            Some("scoria-new: v"),
+        ),
+        property_case(
+            "Crlf blocks.md",
+            "a removal",
+            remove("title"),
+            "title: Crlf blocks",
+            None,
+        ),
+        property_case(
+            "Mixed pasted.md",
+            "a text value on an LF line",
+            set("title", text("Retitled")),
+            "title: Pasted",
+            Some("title: Retitled"),
+        ),
+        property_case(
+            "Mixed pasted.md",
+            "a text value on the block's one CRLF line",
+            set("source", text("paste")),
+            "source: clipboard",
+            Some("source: paste"),
+        ),
+        property_case(
+            "Mixed pasted.md",
+            "a new property",
+            new(),
+            "",
+            Some("scoria-new: v"),
+        ),
+        property_case(
+            "Mixed pasted.md",
+            "a removal",
+            remove("title"),
+            "title: Pasted",
+            None,
+        ),
+        property_case(
+            "Mixed appended.md",
+            "a text value",
+            set("title", text("Retitled")),
+            "title: Appended",
+            Some("title: Retitled"),
+        ),
+        property_case(
+            "Mixed appended.md",
+            "a new property",
+            new(),
+            "",
+            Some("scoria-new: v"),
+        ),
+        property_case(
+            "Lone cr.md",
+            "a text value",
+            set("title", text("Retitled")),
+            "title: Terminal",
+            Some("title: Retitled"),
+        ),
+        property_case(
+            "Lone cr.md",
+            "a new property",
+            new(),
+            "",
+            Some("scoria-new: v"),
+        ),
+        property_case(
+            "Hub.md",
+            "a link to a missing note",
+            set("gone", text("[[Missing note|kept]]")),
+            "gone: \"[[Missing note]]\"",
+            Some("gone: \"[[Missing note|kept]]\""),
+        ),
+        property_case("Hub.md", "a new property", new(), "", Some("scoria-new: v")),
+        property_case(
+            "Hub.md",
+            "a removal",
+            remove("lower"),
+            "lower: \"[[target]]\"",
+            None,
+        ),
+    ];
+    for case in &cases {
+        let (name, what) = (case.note, case.what);
+        let raw = real_shape(name);
+        let want = case.applied(&raw);
+        // The path for a note that is not open.
+        let block = note_properties(&raw).unwrap_or_else(|| panic!("no block in {name}"));
+        let edits = props::plan(&raw, &block, std::slice::from_ref(&case.change))
+            .unwrap_or_else(|| panic!("{what} planned nothing in {name}"));
+        assert_eq!(
+            props::apply(&raw, &edits),
+            want,
+            "{what} in {name}, on disk"
+        );
+        // The editor's path.
+        let mut buf = TextBuffer::from_file(&raw);
+        assert!(
+            commit_properties(&mut buf, std::slice::from_ref(&case.change)),
+            "{what} wrote nothing in {name}"
+        );
+        check_invariants(&buf, Path::new(name), "a property write");
+        assert_eq!(
+            buf.file_contents(),
+            refiled(&raw, &unix(&want)),
+            "{what} in {name}, in the editor"
+        );
+        assert_eq!(undo_all(&mut buf, Path::new(name)), raw, "{what} in {name}");
+    }
+    // Every real shape with a block took a write.
+    for shape in REAL_SHAPES {
+        assert_eq!(
+            note_properties(&real_shape(shape.name)).is_some(),
+            cases.iter().any(|case| case.note == shape.name),
+            "{}",
+            shape.name
+        );
+    }
+}
+
+/// One table cell typed into: the table as the file has it, as a click into
+/// the cell leaves it (re-padded when it was ragged, as Obsidian pads one)
+/// and as the typed text leaves it, each with `\n` between its rows.
+struct CellCase {
+    note: &'static str,
+    /// Text of the note that starts where the cell does.
+    cell: &'static str,
+    typed: &'static str,
+    table: &'static str,
+    opened: &'static str,
+    written: &'static str,
+}
+
+/// A table cell edited in a real shape, through the path a key in a cell
+/// takes (`TypedCell`). The table is rewritten and nothing outside it moves:
+/// its rows end as the file's lines do, a table that ends the file without
+/// an ending still does, and a cell that is a link keeps its escaped pipe.
+#[test]
+fn a_table_cell_edited_in_a_real_shape_rewrites_only_its_table() {
+    use scoria_text::table::{CellWrite, TypedCell};
+    let cases = [
+        CellCase {
+            note: "Notepad.md",
+            cell: "bread |",
+            typed: "bagel",
+            table: "| Item  | Price |\n| ----- | ----- |\n| milk  | 1.20  |\n| bread | 2 |",
+            opened: "| Item  | Price |\n| ----- | ----- |\n| milk  | 1.20  |\n| bread | 2     |",
+            written: "| Item  | Price |\n| ----- | ----- |\n| milk  | 1.20  |\n| bagel | 2     |",
+        },
+        CellCase {
+            note: "Crlf blocks.md",
+            cell: "two  |",
+            typed: "six",
+            table: "| Name | Value |\n| :--- | ----: |\n| one  |     1 |\n| two  |     2 |",
+            opened: "| Name | Value |\n| :--- | ----: |\n| one  |     1 |\n| two  |     2 |",
+            written: "| Name | Value |\n| :--- | ----: |\n| one  |     1 |\n| six  |     2 |",
+        },
+        CellCase {
+            note: "Unended table.md",
+            cell: "one |",
+            typed: "six",
+            table: "| a   | b   |\n| --- | --- |\n| one | two |",
+            opened: "| a   | b   |\n| --- | --- |\n| one | two |",
+            written: "| a   | b   |\n| --- | --- |\n| six | two |",
+        },
+        CellCase {
+            note: "Lone cr.md",
+            cell: "1 |",
+            typed: "7",
+            table: "| a | b |\n| - | - |\n| 1 | 2 |",
+            opened: "| a   | b   |\n| --- | --- |\n| 1   | 2   |",
+            written: "| a   | b   |\n| --- | --- |\n| 7   | 2   |",
+        },
+        // The rows end three ways in the file; the edit is one, so they
+        // leave in the file's dominant ending with the rest of it.
+        CellCase {
+            note: "Mixed pasted.md",
+            cell: "a | b",
+            typed: "z",
+            table: "| k | v |\n| - | - |\n| a | b |",
+            opened: "| k   | v   |\n| --- | --- |\n| a   | b   |",
+            written: "| k   | v   |\n| --- | --- |\n| z   | b   |",
+        },
+        CellCase {
+            note: "Hub.md",
+            cell: "[[target\\|piped]]",
+            typed: "[[Target\\|piped]]",
+            table: "| link | where |\n| ---- | ----- |\n| [[target\\|piped]] | [[Missing note\\|gone]] |",
+            opened: "| link              | where                  |\n| ----------------- | ---------------------- |\n| [[target\\|piped]] | [[Missing note\\|gone]] |",
+            written: "| link              | where                  |\n| ----------------- | ---------------------- |\n| [[Target\\|piped]] | [[Missing note\\|gone]] |",
+        },
+    ];
+    for case in &cases {
+        let name = case.note;
+        let raw = real_shape(name);
+        let text = unix(&raw);
+        assert_eq!(text.matches(case.table).count(), 1, "{name}: the table");
+        let table = text.find(case.table).unwrap();
+        let cell = table
+            + text[table..]
+                .find(case.cell)
+                .unwrap_or_else(|| panic!("{name}: no cell {:?}", case.cell));
+        let mut buf = TextBuffer::from_file(&raw);
+        let (mut open, ragged) =
+            TypedCell::open(&mut buf, cell).unwrap_or_else(|| panic!("{name}: no cell to open"));
+        assert_eq!(ragged, case.table != case.opened, "{name}: ragged");
+        check_invariants(&buf, Path::new(name), "a click into a cell");
+        if ragged {
+            let padded = text.replacen(case.table, case.opened, 1);
+            assert_eq!(
+                buf.file_contents(),
+                refiled(&raw, &padded),
+                "{name}: opened"
+            );
+        } else {
+            // Nothing was written, so not even a mixed file is respelled.
+            assert_eq!(buf.file_contents(), raw, "{name}: opened");
+            assert!(!buf.is_dirty(), "{name}: a click into a padded table");
+        }
+        assert_eq!(
+            open.write(&mut buf, case.typed, case.typed.len()),
+            CellWrite::Table,
+            "{name}"
+        );
+        check_invariants(&buf, Path::new(name), "a key in a cell");
+        let written = text.replacen(case.table, case.written, 1);
+        let saved = buf.file_contents();
+        assert_eq!(saved, refiled(&raw, &written), "{name}: written");
+        assert_eq!(saved.ends_with('\n'), raw.ends_with('\n'), "{name}");
+        assert_eq!(undo_all(&mut buf, Path::new(name)), raw, "{name}");
+    }
+}
+
+/// The spans of `raw` that name the note `Target.md` in a link: `target` in
+/// any case, with the `../` before it and the `.md` after it where it has
+/// them. Not the ones in a fenced block, which are not links, nor
+/// `Target.png`, which is another file and is not there.
+fn spans_naming_target(raw: &str) -> Vec<Range<usize>> {
+    let lower = raw.to_ascii_lowercase();
+    let (mut out, mut fenced, mut at) = (Vec::new(), false, 0);
+    for line in lower.split_inclusive('\n') {
+        if line.starts_with("```") {
+            fenced = !fenced;
+        } else if !fenced {
+            for (i, _) in line.match_indices("target") {
+                let start = at + i;
+                let mut end = start + "target".len();
+                if lower[end..].starts_with(".png") {
+                    continue;
+                }
+                if lower[end..].starts_with(".md") {
+                    end += ".md".len();
+                }
+                let up = if raw[..start].ends_with("../") { 3 } else { 0 };
+                out.push(start - up..end);
+            }
+        }
+        at += line.len();
+    }
+    out
+}
+
+/// What `after` has in place of each of `spans` of `before`, having checked
+/// that every byte of `before` outside them is in `after`, in order, with
+/// nothing else between.
+fn replacements(before: &str, after: &str, spans: &[Range<usize>], what: &str) -> Vec<String> {
+    let (mut b, mut a) = (0, 0);
+    let mut out = Vec::new();
+    for (i, span) in spans.iter().enumerate() {
+        let kept = &before[b..span.start];
+        assert!(
+            after[a..].starts_with(kept),
+            "{what}: {:?} became {:?}",
+            kept,
+            &after[a..(a + kept.len()).min(after.len())]
+        );
+        a += kept.len();
+        b = span.end;
+        let next = spans.get(i + 1).map_or(before.len(), |s| s.start);
+        let follows = &before[b..next];
+        let len = match follows.is_empty() {
+            true => after.len() - a,
+            false => after[a..]
+                .find(follows)
+                .unwrap_or_else(|| panic!("{what}: {follows:?} is gone after {:?}", &after[..a])),
+        };
+        out.push(after[a..a + len].to_string());
+        a += len;
+    }
+    assert_eq!(&after[a..], &before[b..], "{what}");
+    out
+}
+
+/// A note renamed, moved and renamed by case alone, among real shapes that
+/// link to it. The links that resolved to it are rewritten, by whatever case
+/// they named it, and they are the only bytes that move: marks, CRLFs, mixed
+/// endings, lone carriage returns and missing final endings stay, and so
+/// does every link to a note or an attachment that is not there, and what
+/// only looks like a link inside a fenced block.
+#[test]
+fn renaming_a_note_real_shapes_link_to_moves_only_the_links_that_resolved() {
+    for (to, stem, file) in [
+        ("Renamed note.md", "Renamed note", "Renamed%20note.md"),
+        ("Sub/Target.md", "Target", "Target.md"),
+        // By case alone: the file the lower-case links already named.
+        ("target.md", "target", "target.md"),
+    ] {
+        for format in [
+            LinkFormat::Shortest,
+            LinkFormat::Relative,
+            LinkFormat::Absolute,
+        ] {
+            let tmp = real_shapes_vault();
+            let before = all_files(tmp.path());
+            let after = rename_in(tmp.path(), "Target.md", to, format);
+            assert_eq!(after.len(), before.len(), "{to}");
+            assert!(!after.contains_key("Target.md"), "{to}");
+            assert_eq!(after[to], before["Target.md"], "the renamed note changed");
+            let mut links = 0;
+            for shape in REAL_SHAPES.iter().filter(|s| s.name != "Target.md") {
+                let name = shape.name;
+                let what = format!("{name} after Target.md became {to}, {format:?}");
+                let was = text_of(&before, name);
+                let now = text_of(&after, name);
+                let spans = spans_naming_target(&was);
+                links += spans.len();
+                for (span, link) in spans.iter().zip(replacements(&was, &now, &spans, &what)) {
+                    let old = &was[span.clone()];
+                    // A Markdown link names the file, a wikilink the note;
+                    // what stands before the name is a path and nothing else.
+                    let name_is = if old.ends_with(".md") { file } else { stem };
+                    let path = link
+                        .strip_suffix(name_is)
+                        .unwrap_or_else(|| panic!("{what}: {old:?} became {link:?}"));
+                    assert!(
+                        path.chars()
+                            .all(|c| c.is_ascii_alphabetic() || "./".contains(c)),
+                        "{what}: {old:?} became {link:?}"
+                    );
+                    // A new name no link spelled yet, so each one moved.
+                    if stem == "Renamed note" {
+                        assert_ne!(link, old, "{what}: a link that resolved was left");
+                    }
+                }
+            }
+            // Sixteen in the hub, by four cases; four from the folder; one
+            // in a classic Mac file's only line.
+            assert_eq!(links, 27, "{to}");
+            assert_eq!(
+                after["Unended fence.md"], before["Unended fence.md"],
+                "a link in a fenced block is no link"
+            );
+        }
+    }
+}
+
+/// The hub itself moved two folders down. Its links to the note that exists
+/// still resolve and its links to what is not there still do not, so not one
+/// of them is rewritten: the file arrives with the bytes it left with. The
+/// one note that links to the hub is the only other file that may change,
+/// and only in that link.
+#[test]
+fn moving_a_real_shape_of_missing_links_rewrites_none_of_them() {
+    for (format, link) in [
+        (LinkFormat::Shortest, "[[Hub]]"),
+        (LinkFormat::Relative, "[[Deep/Er/Hub]]"),
+        (LinkFormat::Absolute, "[[Deep/Er/Hub]]"),
+    ] {
+        let tmp = real_shapes_vault();
+        let before = all_files(tmp.path());
+        let to = "Deep/Er/Hub.md";
+        let after = rename_in(tmp.path(), "Hub.md", to, format);
+        assert_eq!(after[to], before["Hub.md"], "{format:?}: the hub changed");
+        for (path, bytes) in &after {
+            if path == "Target.md" {
+                assert_eq!(
+                    text_of(&after, path),
+                    text_of(&before, path).replace("[[Hub]]", link),
+                    "{format:?}"
+                );
+            } else if path != to {
+                assert_eq!(bytes, &before[path], "{path} was written, {format:?}");
+            }
+        }
+    }
+}
+
+/// A note renamed onto the name the missing links use. They resolved to
+/// nothing before, so nothing is rewritten: they keep their bytes, the
+/// lower-case one among them, and simply start to resolve.
+#[test]
+fn renaming_onto_the_name_real_shapes_miss_writes_no_other_file() {
+    for format in [
+        LinkFormat::Shortest,
+        LinkFormat::Relative,
+        LinkFormat::Absolute,
+    ] {
+        let tmp = real_shapes_vault();
+        let before = all_files(tmp.path());
+        let to = "Missing note.md";
+        let after = rename_in(tmp.path(), "Unended task.md", to, format);
+        assert_eq!(after[to], before["Unended task.md"], "{format:?}");
+        assert_eq!(after.len(), before.len(), "{format:?}");
+        for (path, bytes) in &after {
+            if path != to {
+                assert_eq!(bytes, &before[path], "{path} was written, {format:?}");
+            }
         }
     }
 }

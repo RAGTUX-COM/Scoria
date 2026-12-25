@@ -993,6 +993,9 @@ pub struct Scene {
     pending: Option<Canvas>,
     /// True when the canvas differs from what was last saved.
     dirty: bool,
+    /// A save landed between `begin` and `commit`: the file holds a state in
+    /// the middle of the operation, which may not be the one it ends in.
+    saved_midway: bool,
 }
 
 impl Scene {
@@ -1004,6 +1007,7 @@ impl Scene {
             redo: Vec::new(),
             pending: None,
             dirty: false,
+            saved_midway: false,
         }
     }
 
@@ -1023,6 +1027,7 @@ impl Scene {
 
     pub fn mark_saved(&mut self) {
         self.dirty = false;
+        self.saved_midway = self.pending.as_ref().is_some_and(|b| *b != self.canvas);
     }
 
     /// Marks the canvas as needing a save without closing an undo step:
@@ -1041,9 +1046,12 @@ impl Scene {
     }
 
     /// Records the operation since `begin` as one undo step, if it changed
-    /// anything.
+    /// anything. One that came back to where it began has no step, and still
+    /// has to be saved when a save caught it on the way.
     pub fn commit(&mut self) {
+        let saved_midway = std::mem::take(&mut self.saved_midway);
         if let Some(before) = self.pending.take() {
+            self.dirty |= saved_midway;
             if before != self.canvas {
                 self.undo.push(before);
                 self.redo.clear();

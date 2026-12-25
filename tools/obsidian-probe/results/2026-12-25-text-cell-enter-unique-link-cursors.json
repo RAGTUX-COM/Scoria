@@ -1,0 +1,3008 @@
+{
+ "probe": "text-cell-enter-unique-link-cursors",
+ "startedAt": "2026-12-25T08:38:00.875Z",
+ "steps": {
+  "a01-doEnter": {
+   "ok": true,
+   "opened": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "todo",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "todo",
+      "selected": true
+     }
+    ]
+   },
+   "typed": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "do",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "done",
+      "selected": true
+     },
+     {
+      "text": "doing",
+      "selected": false
+     },
+     {
+      "text": "todo",
+      "selected": false
+     }
+    ]
+   },
+   "presses": [
+    {
+     "key": "Enter",
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "done",
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "note": "---\nstatus: done\nstage: al\n---\nAlpha body.\n"
+    }
+   ],
+   "note": "---\nstatus: done\nstage: al\n---\nAlpha body.\n",
+   "shown": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "done",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "suggestions": []
+   },
+   "ms": 7998
+  },
+  "a01-doTab": {
+   "ok": true,
+   "opened": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "todo",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "todo",
+      "selected": true
+     }
+    ]
+   },
+   "typed": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "do",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "done",
+      "selected": true
+     },
+     {
+      "text": "doing",
+      "selected": false
+     },
+     {
+      "text": "todo",
+      "selected": false
+     }
+    ]
+   },
+   "presses": [
+    {
+     "key": "Tab",
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "done",
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "note": "---\nstatus: done\nstage: al\n---\nAlpha body.\n"
+    }
+   ],
+   "note": "---\nstatus: done\nstage: al\n---\nAlpha body.\n",
+   "shown": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "done",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "suggestions": []
+   },
+   "ms": 7891
+  },
+  "a01-doShiftTab": {
+   "ok": true,
+   "opened": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "todo",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "todo",
+      "selected": true
+     }
+    ]
+   },
+   "typed": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "do",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "done",
+      "selected": true
+     },
+     {
+      "text": "doing",
+      "selected": false
+     },
+     {
+      "text": "todo",
+      "selected": false
+     }
+    ]
+   },
+   "presses": [
+    {
+     "key": "Shift+Tab",
+     "cursor": [
+      0,
+      0
+     ],
+     "text": "do",
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "note": "---\nstatus: do\nstage: al\n---\nAlpha body.\n"
+    }
+   ],
+   "note": "---\nstatus: do\nstage: al\n---\nAlpha body.\n",
+   "shown": {
+    "cursor": [
+     0,
+     0
+    ],
+    "text": "do",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "suggestions": []
+   },
+   "ms": 7879
+  },
+  "a01-doClick": {
+   "ok": true,
+   "opened": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "todo",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "todo",
+      "selected": true
+     }
+    ]
+   },
+   "typed": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "do",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "done",
+      "selected": true
+     },
+     {
+      "text": "doing",
+      "selected": false
+     },
+     {
+      "text": "todo",
+      "selected": false
+     }
+    ]
+   },
+   "presses": [
+    {
+     "key": "click",
+     "cursor": [
+      3,
+      2
+     ],
+     "text": "do",
+     "focusInCell": false,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      {
+       "text": "al",
+       "selected": false
+      },
+      {
+       "text": "alpha",
+       "selected": false
+      },
+      {
+       "text": "alps",
+       "selected": false
+      }
+     ],
+     "note": "---\nstatus: do\nstage: al\n---\nAlpha body.\n"
+    }
+   ],
+   "note": "---\nstatus: do\nstage: al\n---\nAlpha body.\n",
+   "shown": {
+    "cursor": [
+     3,
+     2
+    ],
+    "text": "do",
+    "focusInCell": false,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "al",
+      "selected": false
+     },
+     {
+      "text": "alpha",
+      "selected": false
+     },
+     {
+      "text": "alps",
+      "selected": false
+     }
+    ]
+   },
+   "ms": 7874
+  },
+  "a01-doEscapeEnter": {
+   "ok": true,
+   "opened": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "todo",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "todo",
+      "selected": true
+     }
+    ]
+   },
+   "typed": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "do",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "done",
+      "selected": true
+     },
+     {
+      "text": "doing",
+      "selected": false
+     },
+     {
+      "text": "todo",
+      "selected": false
+     }
+    ]
+   },
+   "presses": [
+    {
+     "key": "Escape",
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "do",
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [],
+     "note": "unchanged"
+    },
+    {
+     "key": "Enter",
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "do",
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "note": "---\nstatus: do\nstage: al\n---\nAlpha body.\n"
+    }
+   ],
+   "note": "---\nstatus: do\nstage: al\n---\nAlpha body.\n",
+   "shown": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "do",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "suggestions": []
+   },
+   "ms": 8223
+  },
+  "a01-doDownEnter": {
+   "ok": true,
+   "opened": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "todo",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "todo",
+      "selected": true
+     }
+    ]
+   },
+   "typed": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "do",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "done",
+      "selected": true
+     },
+     {
+      "text": "doing",
+      "selected": false
+     },
+     {
+      "text": "todo",
+      "selected": false
+     }
+    ]
+   },
+   "presses": [
+    {
+     "key": "ArrowDown",
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "do",
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      {
+       "text": "done",
+       "selected": false
+      },
+      {
+       "text": "doing",
+       "selected": true
+      },
+      {
+       "text": "todo",
+       "selected": false
+      }
+     ],
+     "note": "unchanged"
+    },
+    {
+     "key": "Enter",
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "doing",
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "note": "---\nstatus: doing\nstage: al\n---\nAlpha body.\n"
+    }
+   ],
+   "note": "---\nstatus: doing\nstage: al\n---\nAlpha body.\n",
+   "shown": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "doing",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "suggestions": []
+   },
+   "ms": 8221
+  },
+  "a01-doDownTab": {
+   "ok": true,
+   "opened": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "todo",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "todo",
+      "selected": true
+     }
+    ]
+   },
+   "typed": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "do",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "done",
+      "selected": true
+     },
+     {
+      "text": "doing",
+      "selected": false
+     },
+     {
+      "text": "todo",
+      "selected": false
+     }
+    ]
+   },
+   "presses": [
+    {
+     "key": "ArrowDown",
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "do",
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      {
+       "text": "done",
+       "selected": false
+      },
+      {
+       "text": "doing",
+       "selected": true
+      },
+      {
+       "text": "todo",
+       "selected": false
+      }
+     ],
+     "note": "unchanged"
+    },
+    {
+     "key": "Tab",
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "doing",
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "note": "---\nstatus: doing\nstage: al\n---\nAlpha body.\n"
+    }
+   ],
+   "note": "---\nstatus: doing\nstage: al\n---\nAlpha body.\n",
+   "shown": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "doing",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "suggestions": []
+   },
+   "ms": 8222
+  },
+  "a01-doUpEnter": {
+   "ok": true,
+   "opened": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "todo",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "todo",
+      "selected": true
+     }
+    ]
+   },
+   "typed": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "do",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "done",
+      "selected": true
+     },
+     {
+      "text": "doing",
+      "selected": false
+     },
+     {
+      "text": "todo",
+      "selected": false
+     }
+    ]
+   },
+   "presses": [
+    {
+     "key": "ArrowUp",
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "do",
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      {
+       "text": "done",
+       "selected": false
+      },
+      {
+       "text": "doing",
+       "selected": false
+      },
+      {
+       "text": "todo",
+       "selected": true
+      }
+     ],
+     "note": "unchanged"
+    },
+    {
+     "key": "Enter",
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "note": "unchanged"
+    }
+   ],
+   "note": "unchanged",
+   "shown": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "todo",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "suggestions": []
+   },
+   "ms": 8222
+  },
+  "a01-capitalsEnter": {
+   "ok": true,
+   "opened": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "todo",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "todo",
+      "selected": true
+     }
+    ]
+   },
+   "typed": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "DO",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "done",
+      "selected": true
+     },
+     {
+      "text": "doing",
+      "selected": false
+     },
+     {
+      "text": "todo",
+      "selected": false
+     }
+    ]
+   },
+   "presses": [
+    {
+     "key": "Enter",
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "done",
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "note": "---\nstatus: done\nstage: al\n---\nAlpha body.\n"
+    }
+   ],
+   "note": "---\nstatus: done\nstage: al\n---\nAlpha body.\n",
+   "shown": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "done",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "suggestions": []
+   },
+   "ms": 7889
+  },
+  "a01-fullEnter": {
+   "ok": true,
+   "opened": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "todo",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "todo",
+      "selected": true
+     }
+    ]
+   },
+   "typed": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "doing",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "doing",
+      "selected": true
+     }
+    ]
+   },
+   "presses": [
+    {
+     "key": "Enter",
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "doing",
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "note": "---\nstatus: doing\nstage: al\n---\nAlpha body.\n"
+    }
+   ],
+   "note": "---\nstatus: doing\nstage: al\n---\nAlpha body.\n",
+   "shown": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "doing",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "suggestions": []
+   },
+   "ms": 8156
+  },
+  "a01-noMatchEnter": {
+   "ok": true,
+   "opened": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "todo",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "todo",
+      "selected": true
+     }
+    ]
+   },
+   "typed": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "zz",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": []
+   },
+   "presses": [
+    {
+     "key": "Enter",
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "zz",
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "note": "---\nstatus: zz\nstage: al\n---\nAlpha body.\n"
+    }
+   ],
+   "note": "---\nstatus: zz\nstage: al\n---\nAlpha body.\n",
+   "shown": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "zz",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "suggestions": []
+   },
+   "ms": 7984
+  },
+  "a01-untouchedEnter": {
+   "ok": true,
+   "opened": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "todo",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "todo",
+      "selected": true
+     }
+    ]
+   },
+   "typed": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "todo",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "todo",
+      "selected": true
+     }
+    ]
+   },
+   "presses": [
+    {
+     "key": "Enter",
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "todo",
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "note": "unchanged"
+    }
+   ],
+   "note": "unchanged",
+   "shown": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "todo",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "suggestions": []
+   },
+   "ms": 7854
+  },
+  "a01-untouchedPrefixEnter": {
+   "ok": true,
+   "opened": {
+    "cursor": [
+     0,
+     2
+    ],
+    "text": "al",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "al",
+      "selected": true
+     },
+     {
+      "text": "alps",
+      "selected": false
+     },
+     {
+      "text": "alpha",
+      "selected": false
+     }
+    ]
+   },
+   "typed": {
+    "cursor": [
+     0,
+     2
+    ],
+    "text": "al",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "al",
+      "selected": true
+     },
+     {
+      "text": "alps",
+      "selected": false
+     },
+     {
+      "text": "alpha",
+      "selected": false
+     }
+    ]
+   },
+   "presses": [
+    {
+     "key": "Enter",
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "al",
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "note": "unchanged"
+    }
+   ],
+   "note": "unchanged",
+   "shown": {
+    "cursor": [
+     0,
+     2
+    ],
+    "text": "al",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "suggestions": []
+   },
+   "ms": 7762
+  },
+  "a01-untouchedPrefixTab": {
+   "ok": true,
+   "opened": {
+    "cursor": [
+     0,
+     2
+    ],
+    "text": "al",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "al",
+      "selected": true
+     },
+     {
+      "text": "alps",
+      "selected": false
+     },
+     {
+      "text": "alpha",
+      "selected": false
+     }
+    ]
+   },
+   "typed": {
+    "cursor": [
+     0,
+     2
+    ],
+    "text": "al",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "al",
+      "selected": true
+     },
+     {
+      "text": "alps",
+      "selected": false
+     },
+     {
+      "text": "alpha",
+      "selected": false
+     }
+    ]
+   },
+   "presses": [
+    {
+     "key": "Tab",
+     "cursor": [
+      0,
+      2
+     ],
+     "text": "al",
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "note": "unchanged"
+    }
+   ],
+   "note": "unchanged",
+   "shown": {
+    "cursor": [
+     0,
+     2
+    ],
+    "text": "al",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "suggestions": []
+   },
+   "ms": 7787
+  },
+  "a01-prefixTypedEnter": {
+   "ok": true,
+   "opened": {
+    "cursor": [
+     1,
+     2
+    ],
+    "text": "alpha",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "alpha",
+      "selected": true
+     }
+    ]
+   },
+   "typed": {
+    "cursor": [
+     1,
+     2
+    ],
+    "text": "al",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "al",
+      "selected": true
+     },
+     {
+      "text": "alps",
+      "selected": false
+     },
+     {
+      "text": "alpha",
+      "selected": false
+     }
+    ]
+   },
+   "presses": [
+    {
+     "key": "Enter",
+     "cursor": [
+      1,
+      2
+     ],
+     "text": "al",
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "note": "---\nstatus: doing\nstage: al\n---\nBravo body.\n"
+    }
+   ],
+   "note": "---\nstatus: doing\nstage: al\n---\nBravo body.\n",
+   "shown": {
+    "cursor": [
+     1,
+     2
+    ],
+    "text": "al",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "suggestions": []
+   },
+   "ms": 7974
+  },
+  "a01-emptyEnter": {
+   "ok": true,
+   "opened": {
+    "cursor": [
+     3,
+     1
+    ],
+    "text": "",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "doing",
+      "selected": false
+     },
+     {
+      "text": "done",
+      "selected": false
+     },
+     {
+      "text": "todo",
+      "selected": false
+     }
+    ]
+   },
+   "typed": {
+    "cursor": [
+     3,
+     1
+    ],
+    "text": "",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "doing",
+      "selected": false
+     },
+     {
+      "text": "done",
+      "selected": false
+     },
+     {
+      "text": "todo",
+      "selected": false
+     }
+    ]
+   },
+   "presses": [
+    {
+     "key": "Enter",
+     "cursor": [
+      3,
+      1
+     ],
+     "text": "",
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      {
+       "text": "doing",
+       "selected": false
+      },
+      {
+       "text": "done",
+       "selected": false
+      },
+      {
+       "text": "todo",
+       "selected": false
+      }
+     ],
+     "note": "unchanged"
+    }
+   ],
+   "note": "unchanged",
+   "shown": {
+    "cursor": [
+     3,
+     1
+    ],
+    "text": "",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "doing",
+      "selected": false
+     },
+     {
+      "text": "done",
+      "selected": false
+     },
+     {
+      "text": "todo",
+      "selected": false
+     }
+    ]
+   },
+   "ms": 7730
+  },
+  "a01-emptyTab": {
+   "ok": true,
+   "opened": {
+    "cursor": [
+     3,
+     1
+    ],
+    "text": "",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "doing",
+      "selected": false
+     },
+     {
+      "text": "done",
+      "selected": false
+     },
+     {
+      "text": "todo",
+      "selected": false
+     }
+    ]
+   },
+   "typed": {
+    "cursor": [
+     3,
+     1
+    ],
+    "text": "",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "doing",
+      "selected": false
+     },
+     {
+      "text": "done",
+      "selected": false
+     },
+     {
+      "text": "todo",
+      "selected": false
+     }
+    ]
+   },
+   "presses": [
+    {
+     "key": "Tab",
+     "cursor": [
+      3,
+      2
+     ],
+     "text": "",
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "note": "unchanged"
+    }
+   ],
+   "note": "unchanged",
+   "shown": {
+    "cursor": [
+     3,
+     2
+    ],
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "suggestions": []
+   },
+   "ms": 7787
+  },
+  "a01-emptyDownEnter": {
+   "ok": true,
+   "opened": {
+    "cursor": [
+     3,
+     1
+    ],
+    "text": "",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "doing",
+      "selected": false
+     },
+     {
+      "text": "done",
+      "selected": false
+     },
+     {
+      "text": "todo",
+      "selected": false
+     }
+    ]
+   },
+   "typed": {
+    "cursor": [
+     3,
+     1
+    ],
+    "text": "",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "doing",
+      "selected": false
+     },
+     {
+      "text": "done",
+      "selected": false
+     },
+     {
+      "text": "todo",
+      "selected": false
+     }
+    ]
+   },
+   "presses": [
+    {
+     "key": "ArrowDown",
+     "cursor": [
+      3,
+      1
+     ],
+     "text": "",
+     "focusInCell": true,
+     "focus": "DIV.metadata-input-longtext",
+     "suggestions": [
+      {
+       "text": "doing",
+       "selected": true
+      },
+      {
+       "text": "done",
+       "selected": false
+      },
+      {
+       "text": "todo",
+       "selected": false
+      }
+     ],
+     "note": "unchanged"
+    },
+    {
+     "key": "Enter",
+     "cursor": [
+      3,
+      1
+     ],
+     "text": "doing",
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "note": "---\nstatus: doing\n---\nDelta has no frontmatter.\n"
+    }
+   ],
+   "note": "---\nstatus: doing\n---\nDelta has no frontmatter.\n",
+   "shown": {
+    "cursor": [
+     3,
+     1
+    ],
+    "text": "doing",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "suggestions": []
+   },
+   "ms": 8100
+  },
+  "a01-clearedEnter": {
+   "ok": true,
+   "opened": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "todo",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": [
+     {
+      "text": "todo",
+      "selected": true
+     }
+    ]
+   },
+   "typed": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "",
+    "focusInCell": true,
+    "focus": "DIV.metadata-input-longtext",
+    "suggestions": []
+   },
+   "presses": [
+    {
+     "key": "Enter",
+     "cursor": [
+      0,
+      1
+     ],
+     "text": "",
+     "focusInCell": false,
+     "focus": "DIV.bases-table-container node-insert-event",
+     "suggestions": [],
+     "note": "---\nstatus:\nstage: al\n---\nAlpha body.\n"
+    }
+   ],
+   "note": "---\nstatus:\nstage: al\n---\nAlpha body.\n",
+   "shown": {
+    "cursor": [
+     0,
+     1
+    ],
+    "text": "",
+    "focusInCell": false,
+    "focus": "DIV.bases-table-container node-insert-event",
+    "suggestions": []
+   },
+   "ms": 7812
+  },
+  "b01-oneCaret": {
+   "ok": true,
+   "before": {
+    "value": "one\ntwo\nthree\nfour words here\n",
+    "selections": [
+     {
+      "anchor": {
+       "line": 0,
+       "ch": 3
+      },
+      "head": {
+       "line": 0,
+       "ch": 3
+      }
+     }
+    ],
+    "main": {
+     "line": 0,
+     "ch": 3
+    },
+    "mainHead": {
+     "line": 0,
+     "ch": 3
+    },
+    "ranges": [
+     [
+      3,
+      3
+     ]
+    ],
+    "mainIndex": 0,
+    "file": "Link.md",
+    "notices": []
+   },
+   "at": "Fri Dec 25 2026 02:40:35 GMT-0600 (Central Standard Time)",
+   "ran": true,
+   "after": {
+    "value": "one[[202612250240]]\ntwo\nthree\nfour words here\n",
+    "selections": [
+     {
+      "anchor": {
+       "line": 0,
+       "ch": 17
+      },
+      "head": {
+       "line": 0,
+       "ch": 17
+      }
+     }
+    ],
+    "main": {
+     "line": 0,
+     "ch": 17
+    },
+    "mainHead": {
+     "line": 0,
+     "ch": 17
+    },
+    "ranges": [
+     [
+      17,
+      17
+     ]
+    ],
+    "mainIndex": 0,
+    "file": "Link.md",
+    "notices": []
+   },
+   "filesAdded": [],
+   "disk": "one\ntwo\nthree\nfour words here\n",
+   "undo": [
+    {
+     "value": "one\ntwo\nthree\nfour words here\n",
+     "ranges": [
+      [
+       3,
+       3
+      ]
+     ]
+    }
+   ],
+   "redo": [
+    {
+     "value": "one[[202612250240]]\ntwo\nthree\nfour words here\n",
+     "ranges": [
+      [
+       19,
+       19
+      ]
+     ]
+    }
+   ],
+   "ms": 3804
+  },
+  "b01-threeCarets": {
+   "ok": true,
+   "before": {
+    "value": "one\ntwo\nthree\nfour words here\n",
+    "selections": [
+     {
+      "anchor": {
+       "line": 0,
+       "ch": 3
+      },
+      "head": {
+       "line": 0,
+       "ch": 3
+      }
+     },
+     {
+      "anchor": {
+       "line": 1,
+       "ch": 3
+      },
+      "head": {
+       "line": 1,
+       "ch": 3
+      }
+     },
+     {
+      "anchor": {
+       "line": 2,
+       "ch": 5
+      },
+      "head": {
+       "line": 2,
+       "ch": 5
+      }
+     }
+    ],
+    "main": {
+     "line": 0,
+     "ch": 3
+    },
+    "mainHead": {
+     "line": 0,
+     "ch": 3
+    },
+    "ranges": [
+     [
+      3,
+      3
+     ],
+     [
+      7,
+      7
+     ],
+     [
+      13,
+      13
+     ]
+    ],
+    "mainIndex": 0,
+    "file": "Link.md",
+    "notices": []
+   },
+   "at": "Fri Dec 25 2026 02:40:38 GMT-0600 (Central Standard Time)",
+   "ran": true,
+   "after": {
+    "value": "one[[202612250240]]\ntwo[[202612250240]]\nthree[[202612250240]]\nfour words here\n",
+    "selections": [
+     {
+      "anchor": {
+       "line": 0,
+       "ch": 17
+      },
+      "head": {
+       "line": 0,
+       "ch": 17
+      }
+     },
+     {
+      "anchor": {
+       "line": 1,
+       "ch": 17
+      },
+      "head": {
+       "line": 1,
+       "ch": 17
+      }
+     },
+     {
+      "anchor": {
+       "line": 2,
+       "ch": 19
+      },
+      "head": {
+       "line": 2,
+       "ch": 19
+      }
+     }
+    ],
+    "main": {
+     "line": 0,
+     "ch": 17
+    },
+    "mainHead": {
+     "line": 0,
+     "ch": 17
+    },
+    "ranges": [
+     [
+      17,
+      17
+     ],
+     [
+      37,
+      37
+     ],
+     [
+      59,
+      59
+     ]
+    ],
+    "mainIndex": 0,
+    "file": "Link.md",
+    "notices": []
+   },
+   "filesAdded": [],
+   "disk": "one\ntwo\nthree\nfour words here\n",
+   "undo": [
+    {
+     "value": "one\ntwo\nthree\nfour words here\n",
+     "ranges": [
+      [
+       3,
+       3
+      ],
+      [
+       7,
+       7
+      ],
+      [
+       13,
+       13
+      ]
+     ]
+    }
+   ],
+   "redo": [
+    {
+     "value": "one[[202612250240]]\ntwo\nthree\nfour words here\n",
+     "ranges": [
+      [
+       19,
+       19
+      ]
+     ]
+    }
+   ],
+   "ms": 3735
+  },
+  "b01-threeCaretsMainLast": {
+   "ok": true,
+   "before": {
+    "value": "one\ntwo\nthree\nfour words here\n",
+    "selections": [
+     {
+      "anchor": {
+       "line": 0,
+       "ch": 3
+      },
+      "head": {
+       "line": 0,
+       "ch": 3
+      }
+     },
+     {
+      "anchor": {
+       "line": 1,
+       "ch": 3
+      },
+      "head": {
+       "line": 1,
+       "ch": 3
+      }
+     },
+     {
+      "anchor": {
+       "line": 2,
+       "ch": 5
+      },
+      "head": {
+       "line": 2,
+       "ch": 5
+      }
+     }
+    ],
+    "main": {
+     "line": 0,
+     "ch": 3
+    },
+    "mainHead": {
+     "line": 0,
+     "ch": 3
+    },
+    "ranges": [
+     [
+      3,
+      3
+     ],
+     [
+      7,
+      7
+     ],
+     [
+      13,
+      13
+     ]
+    ],
+    "mainIndex": 0,
+    "file": "Link.md",
+    "notices": []
+   },
+   "at": "Fri Dec 25 2026 02:40:42 GMT-0600 (Central Standard Time)",
+   "ran": true,
+   "after": {
+    "value": "one[[202612250240]]\ntwo[[202612250240]]\nthree[[202612250240]]\nfour words here\n",
+    "selections": [
+     {
+      "anchor": {
+       "line": 0,
+       "ch": 17
+      },
+      "head": {
+       "line": 0,
+       "ch": 17
+      }
+     },
+     {
+      "anchor": {
+       "line": 1,
+       "ch": 17
+      },
+      "head": {
+       "line": 1,
+       "ch": 17
+      }
+     },
+     {
+      "anchor": {
+       "line": 2,
+       "ch": 19
+      },
+      "head": {
+       "line": 2,
+       "ch": 19
+      }
+     }
+    ],
+    "main": {
+     "line": 0,
+     "ch": 17
+    },
+    "mainHead": {
+     "line": 0,
+     "ch": 17
+    },
+    "ranges": [
+     [
+      17,
+      17
+     ],
+     [
+      37,
+      37
+     ],
+     [
+      59,
+      59
+     ]
+    ],
+    "mainIndex": 0,
+    "file": "Link.md",
+    "notices": []
+   },
+   "filesAdded": [],
+   "disk": "one\ntwo\nthree\nfour words here\n",
+   "undo": [
+    {
+     "value": "one\ntwo\nthree\nfour words here\n",
+     "ranges": [
+      [
+       3,
+       3
+      ],
+      [
+       7,
+       7
+      ],
+      [
+       13,
+       13
+      ]
+     ]
+    }
+   ],
+   "redo": [
+    {
+     "value": "one[[202612250240]]\ntwo\nthree\nfour words here\n",
+     "ranges": [
+      [
+       19,
+       19
+      ]
+     ]
+    }
+   ],
+   "ms": 3728
+  },
+  "b01-twoSelections": {
+   "ok": true,
+   "before": {
+    "value": "one\ntwo\nthree\nfour words here\n",
+    "selections": [
+     {
+      "anchor": {
+       "line": 0,
+       "ch": 0
+      },
+      "head": {
+       "line": 0,
+       "ch": 3
+      }
+     },
+     {
+      "anchor": {
+       "line": 2,
+       "ch": 0
+      },
+      "head": {
+       "line": 2,
+       "ch": 5
+      }
+     }
+    ],
+    "main": {
+     "line": 0,
+     "ch": 0
+    },
+    "mainHead": {
+     "line": 0,
+     "ch": 3
+    },
+    "ranges": [
+     [
+      0,
+      3
+     ],
+     [
+      8,
+      13
+     ]
+    ],
+    "mainIndex": 0,
+    "file": "Link.md",
+    "notices": []
+   },
+   "at": "Fri Dec 25 2026 02:40:46 GMT-0600 (Central Standard Time)",
+   "ran": true,
+   "after": {
+    "value": "[[202612250240 one]]\ntwo\n[[202612250240 three]]\nfour words here\n",
+    "selections": [
+     {
+      "anchor": {
+       "line": 0,
+       "ch": 2
+      },
+      "head": {
+       "line": 0,
+       "ch": 18
+      }
+     },
+     {
+      "anchor": {
+       "line": 2,
+       "ch": 2
+      },
+      "head": {
+       "line": 2,
+       "ch": 20
+      }
+     }
+    ],
+    "main": {
+     "line": 0,
+     "ch": 2
+    },
+    "mainHead": {
+     "line": 0,
+     "ch": 18
+    },
+    "ranges": [
+     [
+      2,
+      18
+     ],
+     [
+      27,
+      45
+     ]
+    ],
+    "mainIndex": 0,
+    "file": "Link.md",
+    "notices": []
+   },
+   "filesAdded": [],
+   "disk": "one\ntwo\nthree\nfour words here\n",
+   "undo": [
+    {
+     "value": "one\ntwo\nthree\nfour words here\n",
+     "ranges": [
+      [
+       0,
+       3
+      ],
+      [
+       8,
+       13
+      ]
+     ]
+    }
+   ],
+   "redo": [
+    {
+     "value": "one[[202612250240]]\ntwo\nthree\nfour words here\n",
+     "ranges": [
+      [
+       19,
+       19
+      ]
+     ]
+    }
+   ],
+   "ms": 3734
+  },
+  "b01-twoSelectionsMainLast": {
+   "ok": true,
+   "before": {
+    "value": "one\ntwo\nthree\nfour words here\n",
+    "selections": [
+     {
+      "anchor": {
+       "line": 0,
+       "ch": 0
+      },
+      "head": {
+       "line": 0,
+       "ch": 3
+      }
+     },
+     {
+      "anchor": {
+       "line": 2,
+       "ch": 0
+      },
+      "head": {
+       "line": 2,
+       "ch": 5
+      }
+     }
+    ],
+    "main": {
+     "line": 0,
+     "ch": 0
+    },
+    "mainHead": {
+     "line": 0,
+     "ch": 3
+    },
+    "ranges": [
+     [
+      0,
+      3
+     ],
+     [
+      8,
+      13
+     ]
+    ],
+    "mainIndex": 0,
+    "file": "Link.md",
+    "notices": []
+   },
+   "at": "Fri Dec 25 2026 02:40:49 GMT-0600 (Central Standard Time)",
+   "ran": true,
+   "after": {
+    "value": "[[202612250240 one]]\ntwo\n[[202612250240 three]]\nfour words here\n",
+    "selections": [
+     {
+      "anchor": {
+       "line": 0,
+       "ch": 2
+      },
+      "head": {
+       "line": 0,
+       "ch": 18
+      }
+     },
+     {
+      "anchor": {
+       "line": 2,
+       "ch": 2
+      },
+      "head": {
+       "line": 2,
+       "ch": 20
+      }
+     }
+    ],
+    "main": {
+     "line": 0,
+     "ch": 2
+    },
+    "mainHead": {
+     "line": 0,
+     "ch": 18
+    },
+    "ranges": [
+     [
+      2,
+      18
+     ],
+     [
+      27,
+      45
+     ]
+    ],
+    "mainIndex": 0,
+    "file": "Link.md",
+    "notices": []
+   },
+   "filesAdded": [],
+   "disk": "one\ntwo\nthree\nfour words here\n",
+   "undo": [
+    {
+     "value": "one\ntwo\nthree\nfour words here\n",
+     "ranges": [
+      [
+       0,
+       3
+      ],
+      [
+       8,
+       13
+      ]
+     ]
+    }
+   ],
+   "redo": [
+    {
+     "value": "one[[202612250240]]\ntwo\nthree\nfour words here\n",
+     "ranges": [
+      [
+       19,
+       19
+      ]
+     ]
+    }
+   ],
+   "ms": 3735
+  },
+  "b01-backwardSelections": {
+   "ok": true,
+   "before": {
+    "value": "one\ntwo\nthree\nfour words here\n",
+    "selections": [
+     {
+      "anchor": {
+       "line": 0,
+       "ch": 3
+      },
+      "head": {
+       "line": 0,
+       "ch": 0
+      }
+     },
+     {
+      "anchor": {
+       "line": 2,
+       "ch": 5
+      },
+      "head": {
+       "line": 2,
+       "ch": 0
+      }
+     }
+    ],
+    "main": {
+     "line": 0,
+     "ch": 3
+    },
+    "mainHead": {
+     "line": 0,
+     "ch": 0
+    },
+    "ranges": [
+     [
+      3,
+      0
+     ],
+     [
+      13,
+      8
+     ]
+    ],
+    "mainIndex": 0,
+    "file": "Link.md",
+    "notices": []
+   },
+   "at": "Fri Dec 25 2026 02:40:53 GMT-0600 (Central Standard Time)",
+   "ran": true,
+   "after": {
+    "value": "[[202612250240 one]]\ntwo\n[[202612250240 three]]\nfour words here\n",
+    "selections": [
+     {
+      "anchor": {
+       "line": 0,
+       "ch": 18
+      },
+      "head": {
+       "line": 0,
+       "ch": 2
+      }
+     },
+     {
+      "anchor": {
+       "line": 2,
+       "ch": 20
+      },
+      "head": {
+       "line": 2,
+       "ch": 2
+      }
+     }
+    ],
+    "main": {
+     "line": 0,
+     "ch": 18
+    },
+    "mainHead": {
+     "line": 0,
+     "ch": 2
+    },
+    "ranges": [
+     [
+      18,
+      2
+     ],
+     [
+      45,
+      27
+     ]
+    ],
+    "mainIndex": 0,
+    "file": "Link.md",
+    "notices": []
+   },
+   "filesAdded": [],
+   "disk": "one\ntwo\nthree\nfour words here\n",
+   "undo": [
+    {
+     "value": "one\ntwo\nthree\nfour words here\n",
+     "ranges": [
+      [
+       3,
+       0
+      ],
+      [
+       13,
+       8
+      ]
+     ]
+    }
+   ],
+   "redo": [
+    {
+     "value": "one[[202612250240]]\ntwo\nthree\nfour words here\n",
+     "ranges": [
+      [
+       19,
+       19
+      ]
+     ]
+    }
+   ],
+   "ms": 3735
+  },
+  "b01-caretAndSelection": {
+   "ok": true,
+   "before": {
+    "value": "one\ntwo\nthree\nfour words here\n",
+    "selections": [
+     {
+      "anchor": {
+       "line": 0,
+       "ch": 3
+      },
+      "head": {
+       "line": 0,
+       "ch": 3
+      }
+     },
+     {
+      "anchor": {
+       "line": 3,
+       "ch": 5
+      },
+      "head": {
+       "line": 3,
+       "ch": 10
+      }
+     }
+    ],
+    "main": {
+     "line": 0,
+     "ch": 3
+    },
+    "mainHead": {
+     "line": 0,
+     "ch": 3
+    },
+    "ranges": [
+     [
+      3,
+      3
+     ],
+     [
+      19,
+      24
+     ]
+    ],
+    "mainIndex": 0,
+    "file": "Link.md",
+    "notices": []
+   },
+   "at": "Fri Dec 25 2026 02:40:57 GMT-0600 (Central Standard Time)",
+   "ran": true,
+   "after": {
+    "value": "one[[202612250240]]\ntwo\nthree\nfour [[202612250240 words]] here\n",
+    "selections": [
+     {
+      "anchor": {
+       "line": 0,
+       "ch": 17
+      },
+      "head": {
+       "line": 0,
+       "ch": 17
+      }
+     },
+     {
+      "anchor": {
+       "line": 3,
+       "ch": 7
+      },
+      "head": {
+       "line": 3,
+       "ch": 25
+      }
+     }
+    ],
+    "main": {
+     "line": 0,
+     "ch": 17
+    },
+    "mainHead": {
+     "line": 0,
+     "ch": 17
+    },
+    "ranges": [
+     [
+      17,
+      17
+     ],
+     [
+      37,
+      55
+     ]
+    ],
+    "mainIndex": 0,
+    "file": "Link.md",
+    "notices": []
+   },
+   "filesAdded": [],
+   "disk": "one\ntwo\nthree\nfour words here\n",
+   "undo": [
+    {
+     "value": "one\ntwo\nthree\nfour words here\n",
+     "ranges": [
+      [
+       3,
+       3
+      ],
+      [
+       19,
+       24
+      ]
+     ]
+    }
+   ],
+   "redo": [
+    {
+     "value": "one[[202612250240]]\ntwo\nthree\nfour words here\n",
+     "ranges": [
+      [
+       19,
+       19
+      ]
+     ]
+    }
+   ],
+   "ms": 3735
+  },
+  "b01-selectionAndCaret": {
+   "ok": true,
+   "before": {
+    "value": "one\ntwo\nthree\nfour words here\n",
+    "selections": [
+     {
+      "anchor": {
+       "line": 0,
+       "ch": 3
+      },
+      "head": {
+       "line": 0,
+       "ch": 3
+      }
+     },
+     {
+      "anchor": {
+       "line": 3,
+       "ch": 5
+      },
+      "head": {
+       "line": 3,
+       "ch": 10
+      }
+     }
+    ],
+    "main": {
+     "line": 3,
+     "ch": 5
+    },
+    "mainHead": {
+     "line": 3,
+     "ch": 10
+    },
+    "ranges": [
+     [
+      3,
+      3
+     ],
+     [
+      19,
+      24
+     ]
+    ],
+    "mainIndex": 1,
+    "file": "Link.md",
+    "notices": []
+   },
+   "at": "Fri Dec 25 2026 02:41:01 GMT-0600 (Central Standard Time)",
+   "ran": true,
+   "after": {
+    "value": "one[[202612250241]]\ntwo\nthree\nfour [[202612250241 words]] here\n",
+    "selections": [
+     {
+      "anchor": {
+       "line": 0,
+       "ch": 17
+      },
+      "head": {
+       "line": 0,
+       "ch": 17
+      }
+     },
+     {
+      "anchor": {
+       "line": 3,
+       "ch": 7
+      },
+      "head": {
+       "line": 3,
+       "ch": 25
+      }
+     }
+    ],
+    "main": {
+     "line": 3,
+     "ch": 7
+    },
+    "mainHead": {
+     "line": 3,
+     "ch": 25
+    },
+    "ranges": [
+     [
+      17,
+      17
+     ],
+     [
+      37,
+      55
+     ]
+    ],
+    "mainIndex": 1,
+    "file": "Link.md",
+    "notices": []
+   },
+   "filesAdded": [],
+   "disk": "one\ntwo\nthree\nfour words here\n",
+   "undo": [
+    {
+     "value": "one\ntwo\nthree\nfour words here\n",
+     "ranges": [
+      [
+       3,
+       3
+      ],
+      [
+       19,
+       24
+      ]
+     ]
+    }
+   ],
+   "redo": [
+    {
+     "value": "one[[202612250240]]\ntwo\nthree\nfour words here\n",
+     "ranges": [
+      [
+       19,
+       19
+      ]
+     ]
+    }
+   ],
+   "ms": 3731
+  },
+  "b01-twoCaretsOneLine": {
+   "ok": true,
+   "before": {
+    "value": "one\ntwo\nthree\nfour words here\n",
+    "selections": [
+     {
+      "anchor": {
+       "line": 3,
+       "ch": 4
+      },
+      "head": {
+       "line": 3,
+       "ch": 4
+      }
+     },
+     {
+      "anchor": {
+       "line": 3,
+       "ch": 10
+      },
+      "head": {
+       "line": 3,
+       "ch": 10
+      }
+     }
+    ],
+    "main": {
+     "line": 3,
+     "ch": 4
+    },
+    "mainHead": {
+     "line": 3,
+     "ch": 4
+    },
+    "ranges": [
+     [
+      18,
+      18
+     ],
+     [
+      24,
+      24
+     ]
+    ],
+    "mainIndex": 0,
+    "file": "Link.md",
+    "notices": []
+   },
+   "at": "Fri Dec 25 2026 02:41:04 GMT-0600 (Central Standard Time)",
+   "ran": true,
+   "after": {
+    "value": "one\ntwo\nthree\nfour[[202612250241]] words[[202612250241]] here\n",
+    "selections": [
+     {
+      "anchor": {
+       "line": 3,
+       "ch": 18
+      },
+      "head": {
+       "line": 3,
+       "ch": 18
+      }
+     },
+     {
+      "anchor": {
+       "line": 3,
+       "ch": 40
+      },
+      "head": {
+       "line": 3,
+       "ch": 40
+      }
+     }
+    ],
+    "main": {
+     "line": 3,
+     "ch": 18
+    },
+    "mainHead": {
+     "line": 3,
+     "ch": 18
+    },
+    "ranges": [
+     [
+      32,
+      32
+     ],
+     [
+      54,
+      54
+     ]
+    ],
+    "mainIndex": 0,
+    "file": "Link.md",
+    "notices": []
+   },
+   "filesAdded": [],
+   "disk": "one\ntwo\nthree\nfour words here\n",
+   "undo": [
+    {
+     "value": "one\ntwo\nthree\nfour words here\n",
+     "ranges": [
+      [
+       18,
+       18
+      ],
+      [
+       24,
+       24
+      ]
+     ]
+    }
+   ],
+   "redo": [
+    {
+     "value": "one[[202612250240]]\ntwo\nthree\nfour words here\n",
+     "ranges": [
+      [
+       19,
+       19
+      ]
+     ]
+    }
+   ],
+   "ms": 3731
+  },
+  "b01-sameTextTwice": {
+   "ok": true,
+   "before": {
+    "value": "one\ntwo\nthree\nfour words here\n",
+    "selections": [
+     {
+      "anchor": {
+       "line": 0,
+       "ch": 0
+      },
+      "head": {
+       "line": 0,
+       "ch": 1
+      }
+     },
+     {
+      "anchor": {
+       "line": 3,
+       "ch": 1
+      },
+      "head": {
+       "line": 3,
+       "ch": 2
+      }
+     }
+    ],
+    "main": {
+     "line": 0,
+     "ch": 0
+    },
+    "mainHead": {
+     "line": 0,
+     "ch": 1
+    },
+    "ranges": [
+     [
+      0,
+      1
+     ],
+     [
+      15,
+      16
+     ]
+    ],
+    "mainIndex": 0,
+    "file": "Link.md",
+    "notices": []
+   },
+   "at": "Fri Dec 25 2026 02:41:08 GMT-0600 (Central Standard Time)",
+   "ran": true,
+   "after": {
+    "value": "[[202612250241 o]]ne\ntwo\nthree\nf[[202612250241 o]]ur words here\n",
+    "selections": [
+     {
+      "anchor": {
+       "line": 0,
+       "ch": 2
+      },
+      "head": {
+       "line": 0,
+       "ch": 16
+      }
+     },
+     {
+      "anchor": {
+       "line": 3,
+       "ch": 3
+      },
+      "head": {
+       "line": 3,
+       "ch": 17
+      }
+     }
+    ],
+    "main": {
+     "line": 0,
+     "ch": 2
+    },
+    "mainHead": {
+     "line": 0,
+     "ch": 16
+    },
+    "ranges": [
+     [
+      2,
+      16
+     ],
+     [
+      34,
+      48
+     ]
+    ],
+    "mainIndex": 0,
+    "file": "Link.md",
+    "notices": []
+   },
+   "filesAdded": [],
+   "disk": "one\ntwo\nthree\nfour words here\n",
+   "undo": [
+    {
+     "value": "one\ntwo\nthree\nfour words here\n",
+     "ranges": [
+      [
+       0,
+       1
+      ],
+      [
+       15,
+       16
+      ]
+     ]
+    }
+   ],
+   "redo": [
+    {
+     "value": "one[[202612250240]]\ntwo\nthree\nfour words here\n",
+     "ranges": [
+      [
+       19,
+       19
+      ]
+     ]
+    }
+   ],
+   "ms": 3731
+  },
+  "b02-twice": {
+   "ok": true,
+   "at": "Fri Dec 25 2026 02:41:12 GMT-0600 (Central Standard Time)",
+   "first": {
+    "value": "one[[202612250241]]\ntwo[[202612250241]]\nthree[[202612250241]]\nfour words here\n",
+    "selections": [
+     {
+      "anchor": {
+       "line": 0,
+       "ch": 17
+      },
+      "head": {
+       "line": 0,
+       "ch": 17
+      }
+     },
+     {
+      "anchor": {
+       "line": 1,
+       "ch": 17
+      },
+      "head": {
+       "line": 1,
+       "ch": 17
+      }
+     },
+     {
+      "anchor": {
+       "line": 2,
+       "ch": 19
+      },
+      "head": {
+       "line": 2,
+       "ch": 19
+      }
+     }
+    ],
+    "main": {
+     "line": 0,
+     "ch": 17
+    },
+    "mainHead": {
+     "line": 0,
+     "ch": 17
+    },
+    "ranges": [
+     [
+      17,
+      17
+     ],
+     [
+      37,
+      37
+     ],
+     [
+      59,
+      59
+     ]
+    ],
+    "mainIndex": 0,
+    "file": "Link.md",
+    "notices": []
+   },
+   "second": {
+    "value": "one[[202612250241[[202612250241]]]]\ntwo[[202612250241[[202612250241]]]]\nthree[[202612250241[[202612250241]]]]\nfour words here\n",
+    "selections": [
+     {
+      "anchor": {
+       "line": 0,
+       "ch": 31
+      },
+      "head": {
+       "line": 0,
+       "ch": 31
+      }
+     },
+     {
+      "anchor": {
+       "line": 1,
+       "ch": 31
+      },
+      "head": {
+       "line": 1,
+       "ch": 31
+      }
+     },
+     {
+      "anchor": {
+       "line": 2,
+       "ch": 33
+      },
+      "head": {
+       "line": 2,
+       "ch": 33
+      }
+     }
+    ],
+    "main": {
+     "line": 0,
+     "ch": 31
+    },
+    "mainHead": {
+     "line": 0,
+     "ch": 31
+    },
+    "ranges": [
+     [
+      31,
+      31
+     ],
+     [
+      67,
+      67
+     ],
+     [
+      105,
+      105
+     ]
+    ],
+    "mainIndex": 0,
+    "file": "Link.md",
+    "notices": []
+   },
+   "files": [
+    "Cells.base",
+    "Link.md",
+    "cells/",
+    "cells/Alpha.md",
+    "cells/Bravo.md",
+    "cells/Charlie.md",
+    "cells/Delta.md"
+   ],
+   "ms": 3224
+  },
+  "b03-taken": {
+   "ok": true,
+   "taken": [
+    "202612250241",
+    "202612250242",
+    "202612250241 one"
+   ],
+   "threeCarets": {
+    "at": "Fri Dec 25 2026 02:41:17 GMT-0600 (Central Standard Time)",
+    "value": "one[[202612250243]]\ntwo[[202612250243]]\nthree[[202612250243]]\nfour words here\n",
+    "selections": [
+     {
+      "anchor": {
+       "line": 0,
+       "ch": 17
+      },
+      "head": {
+       "line": 0,
+       "ch": 17
+      }
+     },
+     {
+      "anchor": {
+       "line": 1,
+       "ch": 17
+      },
+      "head": {
+       "line": 1,
+       "ch": 17
+      }
+     },
+     {
+      "anchor": {
+       "line": 2,
+       "ch": 19
+      },
+      "head": {
+       "line": 2,
+       "ch": 19
+      }
+     }
+    ],
+    "main": {
+     "line": 0,
+     "ch": 17
+    },
+    "mainHead": {
+     "line": 0,
+     "ch": 17
+    },
+    "ranges": [
+     [
+      17,
+      17
+     ],
+     [
+      37,
+      37
+     ],
+     [
+      59,
+      59
+     ]
+    ],
+    "mainIndex": 0,
+    "file": "Link.md",
+    "notices": []
+   },
+   "twoSelections": {
+    "at": "Fri Dec 25 2026 02:41:20 GMT-0600 (Central Standard Time)",
+    "value": "[[202612250243]][[202612250243]]\ntwo[[202612250243]]\n[[202612250241 three]][[202612250243]]\nfour words here\n",
+    "selections": [
+     {
+      "anchor": {
+       "line": 0,
+       "ch": 2
+      },
+      "head": {
+       "line": 0,
+       "ch": 14
+      }
+     },
+     {
+      "anchor": {
+       "line": 2,
+       "ch": 2
+      },
+      "head": {
+       "line": 2,
+       "ch": 20
+      }
+     }
+    ],
+    "main": {
+     "line": 0,
+     "ch": 2
+    },
+    "mainHead": {
+     "line": 0,
+     "ch": 14
+    },
+    "ranges": [
+     [
+      2,
+      14
+     ],
+     [
+      55,
+      73
+     ]
+    ],
+    "mainIndex": 0,
+    "file": "Link.md",
+    "notices": []
+   },
+   "files": [
+    "202612250241 one.md",
+    "202612250241.md",
+    "202612250242.md",
+    "Cells.base",
+    "Link.md",
+    "cells/",
+    "cells/Alpha.md",
+    "cells/Bravo.md",
+    "cells/Charlie.md",
+    "cells/Delta.md"
+   ],
+   "ms": 6140
+  }
+ },
+ "trust": null,
+ "windowAtStart": {
+  "title": "New tab - scoria-probe-vault.vpBweL - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "windowAtEnd": {
+  "title": "Link - scoria-probe-vault.vpBweL - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T08:41:20.304Z"
+}

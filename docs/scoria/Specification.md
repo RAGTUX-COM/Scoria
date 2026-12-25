@@ -8081,6 +8081,21 @@ waits while a composition, a property field, a cell of a callout's table or the
 link popup is open, under a notice when that takes longer than a save would, and
 for a second after the last write to the file (ten at most), whose writer may not
 be done. An open table cell stays open over it. The same goes for a note edited in a canvas card or in a page preview.
+Edits that are about to be dropped (below) wait for neither, but are not merged
+with a file written less than a second ago: they go to the copy, and the file
+is left to its writer. Scoria's own save is not such a write: the same note
+edited in two panes is saved from both at quit, in the one file.
+
+*A save the system refuses* (a full disk, a file that takes no writes, a share
+that is gone) leaves the file as it was and the edits under such a notice too,
+with both buttons: "“Note.md” could not be saved: Permission denied (os error
+13). Your edits to it are not saved; saving them is tried again until it
+works." It is tried again after 2, 4, 8, 16 and 32 seconds and every minute
+from then on, and at once when the file or its folder changes (made writable
+again, room made beside it); the notice goes with the save that works. A save
+of a note, a canvas or a base is synced (`fdatasync`) before it counts, so a
+failure that only shows as the bytes reach the disk or the share is one of
+these.
 
 *Everything else* (a conflict in a note, any outside change to a canvas or a
 base, embedded ones too, a deleted file) leaves the edits on screen under a

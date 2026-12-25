@@ -107,7 +107,49 @@ impl FileChange {
 /// Unix the file is opened with `O_NOFOLLOW`, so a link swapped in between
 /// the path check and the write still cannot redirect it. Elsewhere a link
 /// needs privileges to make and the path check alone stands.
+///
+/// The bytes are handed to the system and not waited for: this is behind
+/// writes of many files at once (a rename's links), which a wait each would
+/// make slow. What must not be lost goes through [`write_no_follow_synced`].
 pub fn write_no_follow(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    write_whole(path, bytes, None)
+}
+
+/// [`write_no_follow`], and the bytes are in the file when it answers
+/// (`fdatasync`): a disk that is full only once the blocks are allotted, or
+/// a network share that says so only as the file is closed, fails here and
+/// not unseen afterwards. For a person's own edits, one file at a save. It
+/// costs 3 to 9 ms on a local disk where the plain write takes 0.2
+/// ([[Development#Unsaved canvas and base edits, 2026-12-24]], "Saves that fail").
+pub fn write_no_follow_synced(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    write_whole(path, bytes, Some(&|file| file.sync_data()))
+}
+
+/// Whether a failed sync says only that this kind of file has none (a pipe,
+/// some network and FUSE mounts): the write itself went through. Taken for
+/// a failure, such a mount would refuse every save and put the old bytes
+/// back each time, so the answers known to mean "no such call here" are
+/// asked by number too where the standard library gives them no kind:
+/// `ENOTTY` (macOS's `F_FULLFSYNC` on a file system without it), and on
+/// Windows `ERROR_INVALID_FUNCTION` and `ERROR_NOT_SUPPORTED`, which
+/// `FlushFileBuffers` answers on some redirectors.
+fn no_sync_here(err: &std::io::Error) -> bool {
+    use std::io::ErrorKind::{InvalidInput, Unsupported};
+    #[cfg(unix)]
+    let by_number: &[i32] = &[libc::ENOTTY];
+    #[cfg(windows)]
+    let by_number: &[i32] = &[1, 50];
+    #[cfg(not(any(unix, windows)))]
+    let by_number: &[i32] = &[];
+    matches!(err.kind(), InvalidInput | Unsupported)
+        || err.raw_os_error().is_some_and(|n| by_number.contains(&n))
+}
+
+/// How [`write_whole`] waits for the bytes, when it does: the file's own
+/// `sync_data`, or a test's stand-in that fails.
+type Sync<'a> = &'a dyn Fn(&std::fs::File) -> std::io::Result<()>;
+
+fn write_whole(path: &Path, bytes: &[u8], sync: Option<Sync>) -> std::io::Result<()> {
     use std::io::Write;
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create(true).truncate(true);
@@ -125,13 +167,22 @@ pub fn write_no_follow(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
         .is_ok_and(|m| m.is_file())
         .then(|| std::fs::read(path));
     let mut file = options.open(path)?;
+    let synced = |file: &std::fs::File| match sync.map_or(Ok(()), |sync| sync(file)) {
+        Err(err) if !no_sync_here(&err) => Err(err),
+        _ => Ok(()),
+    };
     let written = file.write_all(bytes);
+    // A sync that fails is a write that failed: the old bytes go back too.
+    let written = written.and_then(|()| synced(&file));
     if written.is_err() {
         use std::io::Seek;
         if let Some(Ok(old)) = old {
             file.set_len(0).ok();
             file.rewind().ok();
             file.write_all(&old).ok();
+            if sync.is_some() {
+                file.sync_data().ok();
+            }
         } else if new {
             std::fs::remove_file(path).ok();
         }
@@ -1054,7 +1105,84 @@ mod tests {
         let new = "mine\n".repeat(1000);
         for name in ["Note.md", "New.md"] {
             assert!(write_no_follow(&Path::new(&dir).join(name), new.as_bytes()).is_err());
+            // The synced write is the same write: it fails and restores too.
+            let synced = write_no_follow_synced(&Path::new(&dir).join(name), new.as_bytes());
+            assert!(synced.is_err());
         }
+    }
+
+    /// The synced write leaves the same bytes as the plain one, over a file
+    /// and where there was none, and follows no link either. A file that
+    /// cannot be synced at all is not a failed write.
+    #[test]
+    fn a_synced_write_writes_the_same_bytes() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Note.md");
+        write_no_follow_synced(&path, b"first, and longer\n").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"first, and longer\n");
+        write_no_follow_synced(&path, b"second\n").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"second\n");
+        #[cfg(unix)]
+        {
+            let link = dir.path().join("Link.md");
+            std::os::unix::fs::symlink(&path, &link).unwrap();
+            assert!(write_no_follow_synced(&link, b"through\n").is_err());
+            assert_eq!(std::fs::read(&path).unwrap(), b"second\n");
+        }
+        let kind = |k| std::io::Error::from(k);
+        assert!(no_sync_here(&kind(std::io::ErrorKind::InvalidInput)));
+        assert!(no_sync_here(&kind(std::io::ErrorKind::Unsupported)));
+        assert!(!no_sync_here(&kind(std::io::ErrorKind::StorageFull)));
+        assert!(!no_sync_here(&kind(std::io::ErrorKind::Other)));
+        #[cfg(unix)]
+        {
+            let number = std::io::Error::from_raw_os_error;
+            assert!(no_sync_here(&number(libc::ENOTTY)));
+            assert!(no_sync_here(&number(libc::EINVAL)));
+            assert!(!no_sync_here(&number(libc::EIO)));
+            assert!(!no_sync_here(&number(libc::ENOSPC)));
+            assert!(!no_sync_here(&number(libc::EDQUOT)));
+        }
+    }
+
+    /// A sync that fails after every byte was written (a share that says no
+    /// only then, a disk whose blocks could not be allotted) is a save that
+    /// failed: the error is answered, the old bytes are whole in the file
+    /// again, and a file that was not there before is not left behind. A
+    /// sync the file system does not have fails nothing.
+    #[test]
+    fn a_sync_that_fails_puts_the_old_bytes_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Note.md");
+        let old = "theirs, and longer than what comes\r\n".repeat(300);
+        std::fs::write(&path, &old).unwrap();
+        let fails: Sync = &|_| Err(std::io::Error::from_raw_os_error(5));
+        let err = write_whole(&path, b"mine\n", Some(fails)).unwrap_err();
+        assert_eq!(err.raw_os_error(), Some(5));
+        assert_eq!(std::fs::read(&path).unwrap(), old.as_bytes());
+        // Longer than the old bytes too: nothing of the new ones is left
+        // after the old ones' end.
+        let long = "mine\n".repeat(5000);
+        assert!(write_whole(&path, long.as_bytes(), Some(fails)).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), old.as_bytes());
+        let new = dir.path().join("New.md");
+        assert!(write_whole(&new, b"mine\n", Some(fails)).is_err());
+        assert!(!new.exists());
+        // The sync is asked once per write, and only after the bytes.
+        let asked = std::cell::Cell::new(0);
+        let counts: Sync = &|file| {
+            asked.set(asked.get() + 1);
+            assert_eq!(file.metadata().unwrap().len(), 5);
+            Ok(())
+        };
+        write_whole(&path, b"mine\n", Some(counts)).unwrap();
+        assert_eq!(
+            (asked.get(), std::fs::read(&path).unwrap()),
+            (1, b"mine\n".to_vec())
+        );
+        let none: Sync = &|_| Err(std::io::ErrorKind::Unsupported.into());
+        write_whole(&path, b"unsynced\n", Some(none)).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"unsynced\n");
     }
 
     #[test]

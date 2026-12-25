@@ -820,6 +820,77 @@ kept, and so does every one of these when the base was changed outside and not d
 still resolves. "Reload app without saving" keeps the window, so a copy it writes is said twice, by its
 own notice and by the list's.
 
+**Saves that fail, 2026-12-25.** Three faults of a save the file allows (`Fate::Save`, `Fate::Merge`),
+each reproduced first in the build as it was, in a private headless sway over the control socket, the
+bytes on disk compared: a read-only note, a 512 KiB tmpfs filled to the last block, and a script that
+writes a note in eight parts half a second apart.
+
+- **A failed save was said in a passing notice and then forgotten.** The note stayed dirty with
+  nothing on screen (the notice gone between 8 and 14 s after the edit), and was written again only at
+  the next edit or two seconds after the next change to any file of the vault (`retry_held`), a failed
+  write on a full disk being such a change itself. Now `settle` records the failure (`FailedSaves`, the one list here, because the
+  disk cannot be asked whether a write would work), `review_kept` puts the edits under the kept-edits
+  notice with both buttons for as long as it lasts, and the save is tried again after 2, 4, 8, 16, 32
+  and then every 60 seconds (`retry_after`). A change to the file or its folder since the failure
+  (`seen`: time, length and permissions of both) tries at once; other changes to the vault no longer
+  do, the failed write's own among them. Driven: the notice up from the first failure, 4 tries in 23 s
+  where there was one; `chmod 644` had the bytes on disk and the notice gone within 0.7 s (between
+  1.7 and 4.2 s before); a change in another folder started no try, a new file beside the note did; on the full disk the old 106,000 bytes stayed whole through
+  each failure and the edit was written once the filler was deleted; both buttons; quitting meanwhile
+  wrote `N 1.md`, as it did.
+- **Quitting merged with a file still being written.** `merge_waits_on` waited for nothing once the
+  edits were about to go, so a quit 1.3 s into the writer's four seconds merged the first 1002 of 2670
+  bytes and saved them; the writer's later parts landed in that save, and the file ended up neither
+  program's (`THEIRS ritten by`, five bytes of a line gone). Now such edits wait for nothing open in
+  the note, as before, but are not merged with a file changed less than a second ago (`waits_on`):
+  they go to the copy, which the next launch names. Driven: `N.md` byte for byte the writer's,
+  `N 1.md` the edits. Quitting is not held back for the second: `on_quit` answers at once, in six
+  places, and a wait there would freeze the window or need a quit that can be put off. The cost is a
+  copy where a merge was possible, when the other program had in fact finished within that second;
+  the same goes for a tab closed in that second. Scoria's own save is no such writer: with a note in
+  two panes and an edit in each, the first pane's save at quit is the file's last change when the
+  second merges with it, and as first written the rule sent the second pane's edits to `N 1.md`
+  where the build before merged them. A save notes the file as it left it (`OwnWrite`: time and
+  length), and edits about to go do not wait for a file that is still so. Driven: both edits in
+  `N.md` and no copy.
+- **`write_no_follow` never synced**, so a failure that shows only as the bytes reach the disk or the
+  share went unseen, and a save that was not one counted. 200 saves of a 50 KB file, truncate, write
+  and close, timed with and without `fdatasync` on the reference machine:
+
+  | Filesystem | Plain, mean | Synced, mean | Synced, median / p95 / max |
+  | --- | --- | --- | --- |
+  | tmpfs (`/dev/shm`) | 0.7 ms | 0.6 ms | 0.06 / 0.11 / 37 ms |
+  | ext4 on NVMe (`/tmp`) | 0.2 ms | 6.8 to 8.7 ms | 6.4 to 7.1 / 10 to 14 / 18 to 104 ms |
+  | ZFS (the repository's own mount here, `findmnt -T .`) | 0.1 to 0.2 ms | 3.7 ms | 3.0 / 7.0 / 27 ms |
+
+  That is a few milliseconds for one file and seconds for many, so the choice is by caller, not for
+  all: `write_no_follow_synced` is what `settle` writes with (every save of a note, a canvas, a base
+  and a card's note: one file, a person's edits, at most every two seconds), and the copy was synced
+  already (`Vault::write_copy`). The plain `write_no_follow` stays behind the writes of many files at
+  once (the links a rename rewrites, the frontmatter migration, the Note composer, plugins), where 300
+  files would take two seconds for 50 ms and every file can be made again from the others. A sync that
+  fails is a write that failed: the old bytes go back as for a full disk
+  (`a_write_that_fails_halfway_leaves_the_old_bytes` asks both), and a file that cannot be synced at
+  all (`EINVAL`, unsupported, and by number `ENOTTY` and Windows' `ERROR_INVALID_FUNCTION` and
+  `ERROR_NOT_SUPPORTED`, which have no kind of their own) is not a failure: counted as one, such a
+  mount would refuse every save and put the old bytes back each time. **Not measured:** an SMB or NFS share, and macOS, where
+  `sync_data` is `F_FULLFSYNC` and may cost tens of milliseconds on the thread that draws; if it shows
+  in typing there, sync only the saves that follow a failure and the ones made as edits are dropped.
+
+Six tests hold the rules (`a_file_still_being_written_is_not_merged_with_even_at_quit`,
+`a_file_is_ones_own_write_until_it_is_written_again`, `a_failed_save_is_tried_again_later_each_time`,
+`a_failed_save_sees_its_file_or_folder_change`, `a_synced_write_writes_the_same_bytes`,
+`a_sync_that_fails_puts_the_old_bytes_back`); that the workspace asks them was driven only. The last
+hands the write a sync that fails (`write_whole` takes the sync as an argument): the error comes
+back, the old bytes are whole again, shorter or longer than the new ones, and a file that was not
+there is not left. In the app a sync was made to fail with a preloaded `fdatasync` that answers
+`EIO` while a flag file exists: a note with a byte order mark, CRLF and non-ASCII text kept its old
+bytes at every look through three failed tries (at 2, 4 and 8 s), under the notice with the system's
+words, and was saved within a second of the next try once the sync worked, BOM and line endings as
+they were. Timed the same way on a 1 MB note typed into for 40 s (758 keys, 20 saves, debug build,
+ext4 on NVMe): each `fdatasync` took 4.8 to 11.3 ms, less than a frame. Leaving the vault forgets its
+failed saves and their timer (`forget_failed_saves`); that was read, not driven.
+
 ### A folder copy that says what it left out, 2026-12-25
 
 *Make a copy* on a folder left out folders whose names start with a dot, and symbolic links, and said nothing.

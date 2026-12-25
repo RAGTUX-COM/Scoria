@@ -10,6 +10,7 @@
 //! row of cells, one per step, so a click lands on a value without the
 //! track being measured.
 
+use crate::a11y::Accessible;
 use crate::search::{menu, menu_item, toggle};
 use crate::theme::{Theme, FONT_UI_SMALL, FONT_UI_SMALLER};
 use gpui::{
@@ -80,6 +81,7 @@ fn button(
 ) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
+        .a11y_button(label)
         .h(px(30.))
         .px(px(14.))
         .flex()
@@ -98,16 +100,20 @@ fn button(
         .child(label)
 }
 
-/// The modal's frame: the title and the close button over the body.
+/// The modal's frame: the title and the close button over the body. For
+/// assistive technology it is a dialog named by the title, with
+/// `description`, the sentence under the title, as what it says.
 fn frame(
     id: &'static str,
     title: &'static str,
+    description: SharedString,
     width: f32,
     theme: &Theme,
     on_close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
+        .a11y_dialog(Some(title.into()), Some(description))
         .key_context("ExportModal")
         .w(px(width))
         .flex()
@@ -426,9 +432,15 @@ impl Render for PdfExport {
                 ))
             },
         );
+        let sentence: SharedString = format!(
+            "Export \u{201c}{}\u{201d} to PDF with the settings below.",
+            self.name
+        )
+        .into();
         frame(
             "pdf-export",
             "Export to PDF",
+            sentence.clone(),
             560.,
             &theme,
             cx.listener(|_, _, _, cx| cx.emit(PdfExportEvent::Close)),
@@ -440,10 +452,7 @@ impl Render for PdfExport {
                 .pb(px(12.))
                 .text_size(px(14.))
                 .text_color(theme.tokens.text_normal)
-                .child(format!(
-                    "Export \u{201c}{}\u{201d} to PDF with the settings below.",
-                    self.name
-                )),
+                .child(sentence),
         )
         .child(row(
             "Include file name as title",
@@ -709,9 +718,15 @@ impl Render for ImageExport {
                 ))
             },
         );
+        let sentence: SharedString = format!(
+            "Export \u{201c}{}\u{201d} as a PNG file with the settings below.",
+            self.name
+        )
+        .into();
         frame(
             "image-export",
             "Export as image",
+            sentence.clone(),
             // `.modal.mod-narrow`.
             560.,
             &theme,
@@ -724,10 +739,7 @@ impl Render for ImageExport {
                 .pb(px(12.))
                 .text_size(px(14.))
                 .text_color(theme.tokens.text_muted)
-                .child(format!(
-                    "Export \u{201c}{}\u{201d} as a PNG file with the settings below.",
-                    self.name
-                )),
+                .child(sentence),
         )
         .child(row(
             "Viewport",

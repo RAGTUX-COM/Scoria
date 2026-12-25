@@ -3790,6 +3790,20 @@ fn header_shows_mode_switch(current: &Option<String>, mode: ViewMode) -> bool {
     current.is_some() && mode != ViewMode::Graph
 }
 
+/// The icon on the view header's mode switch. Obsidian's shows the mode a
+/// click goes to, not the one the leaf is in: an open book while editing
+/// (Live Preview or source mode), a pen on a line while reading
+/// (`lucide-book-open` and `lucide-edit-3`, which is Lucide's `pen-line`;
+/// 1.15.1, `tools/obsidian-probe/results/2026-12-25-accessibility-shell-buttons.json`,
+/// `s01-view-header`).
+fn mode_switch_icon(reading: bool) -> &'static str {
+    if reading {
+        "pen-line"
+    } else {
+        "book-open"
+    }
+}
+
 /// What a leaf's **More options** button opens its menu over: the leaf's
 /// file, or `""` for a leaf with none -- the graph and the empty tab, whose
 /// menus are their splits ([`file_menu::Target::Leaf`]). Obsidian 1.15.1
@@ -14398,12 +14412,7 @@ impl Workspace {
             .and_then(|p| p.rsplit_once('/').map(|(dir, _)| dir.replace('/', " / ")))
             .unwrap_or_default()
             .into();
-        // Obsidian's view action shows the current mode: a book while
-        // reading, a pencil while editing.
-        let mode_icon = match view.mode {
-            ViewMode::Reading => "book-open",
-            _ => "pencil",
-        };
+        let mode_icon = mode_switch_icon(view.mode == ViewMode::Reading);
         let can_back = view.history_ix > 1;
         let can_forward = view.history_ix < view.history_len;
         let release_notes_leaf = view
@@ -14441,6 +14450,8 @@ impl Workspace {
                     .flex_row()
                     .child(
                         icon_button("back", "arrow-left", theme)
+                            .a11y_button("Navigate back")
+                            .a11y_disabled(!can_back)
                             .when(!can_back, |d| d.opacity(0.4))
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.activate_group(id, cx);
@@ -14449,6 +14460,8 @@ impl Workspace {
                     )
                     .child(
                         icon_button("forward", "arrow-right", theme)
+                            .a11y_button("Navigate forward")
+                            .a11y_disabled(!can_forward)
                             .when(!can_forward, |d| d.opacity(0.4))
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.activate_group(id, cx);
@@ -14510,12 +14523,16 @@ impl Workspace {
                                     })),
                             )
                             .when(header_shows_mode_switch(&view.current, view.mode), |d| {
-                                d.child(icon_button("mode", mode_icon, theme).on_click(
-                                    cx.listener(move |this, _, window, cx| {
-                                        this.activate_group(id, cx);
-                                        this.toggle_mode(&ToggleMode, window, cx)
-                                    }),
-                                ))
+                                let reading = view.mode == ViewMode::Reading;
+                                let name = crate::a11y::mode_switch_name(reading);
+                                d.child(
+                                    icon_button("mode", mode_icon, theme)
+                                        .a11y_button(name)
+                                        .on_click(cx.listener(move |this, _, window, cx| {
+                                            this.activate_group(id, cx);
+                                            this.toggle_mode(&ToggleMode, window, cx)
+                                        })),
+                                )
                             })
                             // More options, the last action, on every leaf
                             // kind Obsidian opens.
@@ -14543,6 +14560,7 @@ impl Workspace {
         Some(
             div()
                 .id(("bookmarked", id as usize))
+                .a11y_button("Bookmarked")
                 .flex_shrink_0()
                 .w(px(28.))
                 .h(px(24.))
@@ -14616,6 +14634,7 @@ impl Workspace {
             .relative()
             .child(
                 icon_button("more-options", "ellipsis-vertical", theme)
+                    .a11y_button("More options")
                     .tooltip(tooltip("More options"))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.activate_group(id, cx);
@@ -17279,12 +17298,12 @@ impl Workspace {
         } else {
             "app:toggle-right-sidebar"
         };
-        let _ = visible;
         icon_button(
             if left { "toggle-left" } else { "toggle-right" },
             if left { "panel-left" } else { "panel-right" },
             theme,
         )
+        .a11y_toggle_button(crate::a11y::sidebar_toggle_name(left), visible)
         .on_click(cx.listener(move |this, _, window, cx| this.run_command(command, window, cx)))
     }
 
@@ -26588,6 +26607,38 @@ mod tests {
             &Some("Note.md".to_string()),
             ViewMode::Graph
         ));
+    }
+
+    /// The mode switch draws the icon Obsidian 1.15.1 draws in each mode:
+    /// the mode a click goes to. `lucide-edit-3` is the older name of
+    /// Lucide's `pen-line`, the bundled drawing.
+    #[test]
+    fn the_mode_switch_icon_is_obsidians_in_each_mode() {
+        let probe: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../tools/obsidian-probe/results/2026-12-25-accessibility-shell-buttons.json"
+        ))
+        .unwrap();
+        let icon = |state: &str| {
+            probe["s01-view-header"][state]["controls"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|c| {
+                    c["attrs"]["aria-label"]
+                        .as_str()
+                        .is_some_and(|l| l.starts_with("Current view:"))
+                })
+                .and_then(|c| c["icon"].as_str())
+                .unwrap()
+                .to_string()
+        };
+        let lucide = |name: &str| format!("svg-icon lucide-{name}");
+        assert_eq!(icon("editing"), lucide(mode_switch_icon(false)));
+        assert_eq!(icon("sourceMode"), lucide(mode_switch_icon(false)));
+        assert_eq!(icon("reading"), lucide("edit-3"));
+        assert_eq!(mode_switch_icon(true), "pen-line");
+        let bundled = gpui::AssetSource::load(&crate::assets::Assets, "icons/pen-line.svg");
+        assert!(bundled.unwrap().is_some());
     }
 
     /// Every leaf kind's header ends in More options (issue #47; Obsidian

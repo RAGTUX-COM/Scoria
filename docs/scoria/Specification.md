@@ -17045,13 +17045,73 @@ The Search pane's sort is the one honest control: a `<select>`, so a `combobox` 
 `aria-activedescendant`, no `aria-controls`, no `role="combobox"`. Down changes only the class.
 The focus stays in the input (in the editor, for the `[[` popup).
 
+### The view header, the sidebar toggles, the Files header and the titled modals
+
+`tools/obsidian-probe/accessibility-shell-buttons.mjs`, 2026-12-25, the same way: 1.15.1 (the
+title says so at the start and at the end of the run; `"updateDisabled": true`), a private
+headless sway, CDP on 9561. Vault: `Alpha`, `Beta` (which has a bookmark), `Rocks/Basalt`,
+`Rocks/Igneous/Scoria`. Results in `results/2026-12-25-accessibility-shell-buttons.json`.
+
+**The view header** of a note holds the shell's only real `<button>`s, each named by its
+`aria-label` and in the tab order:
+
+| Button | Name | What else the tree says |
+| --- | --- | --- |
+| `lucide-arrow-left` | Navigate back | `disabled` (from `aria-disabled="true"`) while there is nowhere to go, and nothing once there is |
+| `lucide-arrow-right` | Navigate forward | the same |
+| `view-action mod-bookmark` | Bookmark, at zero size on a note without a bookmark (so not in the tree); **Bookmarked** (`mod-bookmarked mod-filled`) on a note that has one | nothing |
+| the mode toggle | `Current view: editing⏎Click to read⏎Ctrl+Click to open to the right` while editing (Live Preview and source mode alike, `lucide-book-open`); `Current view: reading⏎Click to edit⏎Ctrl+Click to open to the right` in the reading view (`lucide-edit-3`). The label's line breaks reach the tree as spaces | nothing: no `aria-pressed` |
+| `lucide-more-vertical` | More options | nothing: no `aria-haspopup`, no `aria-expanded` |
+
+**The sidebar toggles** on 1.15.1 are `div.sidebar-toggle-button` with `aria-label=""`, no `role`
+and no `tabindex`: an unnamed `generic` around an unnamed `image`, the same with the sidebar open
+and collapsed. A hover raises a tooltip all the same, **Collapse** over either toggle while its
+sidebar is open and **Expand** while it is collapsed; the tooltip is not in the toggle's node.
+(1.16.2's names, "Toggle left sidebar" and "Toggle right sidebar", are above.)
+
+**The Files header**: New note, New folder, Change sort order, Auto-reveal current file, Expand
+all, each a `generic` named by `aria-label`. Expand all reads **Collapse all** once a folder is
+open and Expand all again after a click on it. Auto-reveal turned on gains the `is-active` class
+and nothing in the tree; Change sort order gains `has-active-menu` while its menu is up and
+nothing in the tree. A sixth button, Show search filter, is in the DOM at zero size.
+
+**Clear search** (`div.search-input-clear-button`, `aria-label`) is at zero size in an empty
+field and a named `generic` in one that holds text; a click on it empties the field and leaves
+the focus in it. Beside it in the Search pane's field is **Match case**, a named `generic` too.
+
+**No modal is a dialog.** Debug info, Manage workspace layouts, File recovery, Export to PDF,
+Frontmatter migration, the Note composer's picker and its confirmation, and Delete file were each
+opened by their command: `div.modal-container > div.modal` (the picker `div.prompt`) is a pile of
+`generic`s with no `dialog` role, no `aria-modal` and no `aria-labelledby`, and the title
+(`div.modal-title`: "Debug info", "Manage workspace layouts", "Export to PDF", "Frontmatter
+migration", "Merge file", "Delete file") is text tied to nothing. File recovery's title is the
+file's name and is in the DOM at zero size. The close cross has no label and comes out as an
+unnamed `image`. What does have a role:
+
+- every `<button>`, named by its text: Copy to clipboard, Sandbox vault, Done; Save; Copy,
+  Restore; Export to PDF, Cancel; Cancel, Start conversion; Merge, Cancel; Cancel, Delete;
+- the fields, by their placeholders: "Save current workspace layout as..." (`textbox`), "Choose a
+  file..." (`searchbox`), "Select file to merge into..." (`textbox`);
+- a confirmation's **Don't ask again**: a `checkbox` of that name with `checked`;
+- a setting row's toggle: a `checkbox` with `checked` and **no name** (the row's name is text
+  beside it), so too File recovery's "Show changes"; a dropdown: a `combobox` with its value and
+  no name; Export to PDF's "Downscale percent": a `slider` with its numbers and no name.
+
+Where the focus starts: the text area in Debug info, the field in the layouts modal and the
+picker, the newest version's row in File recovery, and a button elsewhere (Export to PDF, Cancel
+in the migration, Merge, Delete). Not opened: Download attachments (the command raised nothing on
+a note without a remote image), Copy search results and Export as image.
+
 ### What Scoria does with it
 
 Scoria takes the names and not the roles, see [[Accessibility#What Scoria exposes]]: a named
 `generic` cannot be said in gpui's tree at all, and it is not what the element is. A text field
 is the one place the two agree: Scoria's is a text input or a search box named by its
 placeholder, as Chromium's is. A pane's rows are a tree of tree items, which Obsidian's are not,
-named by the row's text, which is all Obsidian's have.
+named by the row's text, which is all Obsidian's have. The view header's buttons are the other
+place the two agree, role and name. The sidebar toggles take 1.16.2's names, 1.15.1 having
+none; a titled modal is a dialog named by its title, with its buttons named by their text and
+"Don't ask again" a check box, as Obsidian's are.
 
 ## Observed workspace events, Obsidian 1.15.1
 

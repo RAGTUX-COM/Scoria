@@ -12,6 +12,7 @@
 //! with Obsidian's words; the first line names Scoria and its version, so
 //! a report pasted from it can never be mistaken for one from Obsidian.
 
+use crate::a11y::Accessible;
 use crate::theme::{Theme, FONT_UI_SMALL};
 use gpui::{
     actions, div, prelude::*, px, relative, App, Context, EventEmitter, FocusHandle, Focusable,
@@ -169,6 +170,7 @@ impl Render for DebugInfo {
         let button = |id: &'static str, label: &'static str, theme: &Theme| {
             div()
                 .id(id)
+                .a11y_button(label)
                 .h(px(30.))
                 .px(px(14.))
                 .flex()
@@ -182,6 +184,7 @@ impl Render for DebugInfo {
         };
         div()
             .id("debug-info")
+            .a11y_dialog(Some("Debug info".into()), None)
             .key_context("DebugInfo")
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::dismiss))

@@ -309,6 +309,7 @@ pub fn filter_field<V: 'static>(
                 .children(has_text.then(|| {
                     div()
                         .id(clear_id)
+                        .a11y_button("Clear search")
                         .absolute()
                         .right(px(2.))
                         .top(px(0.))

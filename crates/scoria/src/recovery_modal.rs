@@ -14,6 +14,7 @@
 //! The snapshots come from Scoria's own store
 //! ([`scoria_vault::recovery`]); the workspace writes a restore.
 
+use crate::a11y::Accessible;
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme::{Theme, FONT_UI_SMALL};
 use gpui::{
@@ -348,9 +349,11 @@ impl Render for RecoveryModal {
             .unwrap_or("File recovery")
             .to_string()
             .into();
+        let dialog_name = title.clone();
         let button = |id: &'static str, label: &'static str| {
             div()
                 .id(id)
+                .a11y_button(label)
                 .h(px(28.))
                 .px(px(10.))
                 .flex()
@@ -490,6 +493,9 @@ impl Render for RecoveryModal {
         };
         div()
             .id("file-recovery")
+            // The field holds the keyboard and this box tracks no handle,
+            // so the box can be the dialog around it.
+            .a11y_dialog(Some(dialog_name), None)
             .key_context("FileRecovery")
             .w(px(1100.))
             .max_w(relative(0.92))

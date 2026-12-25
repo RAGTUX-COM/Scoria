@@ -7884,9 +7884,9 @@ rule the published schema does not state.
 reloaded the view within four seconds (the renamed view was in the live query),
 and the close that followed wrote the canonical form **of the external
 content** — the external name and limit both survived. Nothing clobbers an
-outside edit; it is only canonicalized. The base held no unsaved edit when it
-was rewritten: what Obsidian does with one, in a base, a canvas or a note, has
-not been probed.
+outside edit; it is only canonicalized.
+That base held no unsaved edit; for one that does, see
+[[#Observed a file changed on disk under unsaved edits, Obsidian 1.15.1 (installer build 1.13.7)]].
 
 **Scoria, with edits not yet saved** (one rule for a note, a canvas and a
 base): the save is refused unless the file is the bytes the view last read or
@@ -13147,6 +13147,135 @@ afterwards changed nothing. The edit is lost, and so is the undo history.
 - Whether a plugin's own state (a community plugin) is re-read; Scoria has no plugins.
 - Whether Ctrl+=, Ctrl+- and Ctrl+0 reach the View menu's items with the menu bar hidden.
 
+
+## Observed a file changed on disk under unsaved edits, Obsidian 1.15.1 (installer build 1.13.7)
+
+Probed 2026-12-25 by `tools/obsidian-probe/outside-change-unsaved.mjs`, results in
+`tools/obsidian-probe/results/2026-12-25-outside-change-unsaved.json`: 698 trials in 62 launches,
+each launch on a scratch vault of its own, in a private headless sway with data folders of the
+probe's own whose `obsidian.json` said `"updateDisabled": true`; the window title read 1.15.1 at
+the start and before the quit of every launch. Before this, only a base *without* unsaved edits
+had been rewritten from outside
+([[#Observed Bases write behavior, Obsidian 1.14.5 (installer build 1.13.7)]]), and a note's
+edit seen lost to *Reload app* ([[#App reload]]).
+
+Every trial opens a new file, makes one edit with real input (` LOCAL` typed at the end of the
+middle line of a short note, a card dragged, a column dragged wider), and then another process
+writes, deletes or recreates the file. The file's bytes were read just before the outside write
+and every 4 ms after it; the view's text, the notices and the vault's events every 10 ms. Unless
+the text says otherwise the edit was still not on disk when the outside write landed, the write
+came 500 ms after the last input, and each case ran three times for each of Live Preview, Source
+mode, canvas and base with one outcome. **Live Preview and Source mode did the same in every
+such case.**
+
+**In short.** A note is **merged**, at once, with a notice and no question. A canvas or a base is
+**reloaded** from the file, at once and without a word; the canvas's edit can be had back with
+Ctrl+Z, the base's cannot. A deleted file closes its view, and the edit is gone without a word.
+No case showed a modal, a button or a conflict copy.
+
+**When the edit is saved.** 2.0 s after the *first* change that is not saved, not after the last:
+a note typed into for another 0.9 s (an outside write in between) was still written 2.0 s after
+its first key. The save goes into the file in place, and the file could be read *empty* for a few
+milliseconds while it did.
+
+### The outside write lands on unsaved edits
+
+| The outside write | Note | Canvas | Base |
+| --- | --- | --- | --- |
+| another line, card or view | both kept, in the view within some 10 ms and on disk when the autosave was due; the caret stays with its text | the outside file; the edit is gone from the view and never written | as the canvas |
+| the same spot | both kept, the view's insertion first: `bravo. LOCAL OUTSIDE` | the outside position | the outside width |
+| the edited line rewritten | the edit goes on the end of the new line: `Wholly other words OUTSIDE. LOCAL` | — | — |
+| the edited line, card or view removed | the edit is put on **another line**: `First line alpha. LOCAL` | the card stays removed | the view stays removed |
+| a text with nothing in common | the outside text alone: **the edit is dropped, though the notice says merging** | the outside file | the outside file |
+| the file emptied | the empty text alone, with the same notice | ignored: the view keeps its cards and the autosave writes them back | the view becomes a default table, and the autosave writes `views:` with one table named `View` |
+| text that does not parse | — | ignored, and written over by the autosave | the view holds the broken text; the file is left as it is |
+| the bytes the view last read or saved, again | no notice; the autosave goes on | the same | the same |
+| a new file renamed over the old one | as a write in place | the same | the same |
+
+- **The notice**, for a note only, comes within some 10 ms of the write: `“Name.md” has been
+  modified externally, merging changes automatically.` It has no button. Two outside writes
+  before one autosave gave two notices and two merges.
+- **What a note is merged from** is the text last *saved*, not the text it was opened with. With a
+  first edit saved, a second not, and the file **put back** to what it was before the first, the
+  first edit went and the second stayed: `bravo. LOCAL SECOND` became `bravo. SECOND`. A canvas
+  and a base simply went back to the older file.
+- **Typing goes on** through the merge: no key was lost with the write landing among them.
+- **Undo.** The outside change is a step of the note's and the canvas's history. In a note the
+  first Ctrl+Z takes the outside change out again and leaves the edit, the second takes the edit;
+  Ctrl+Y brings each back. In a canvas the first Ctrl+Z brings the edit back *in place of* the
+  outside file, the second what the canvas was opened with. What undo leaves is then saved, so
+  **undo writes over the other program's change**. A canvas written to only 50 ms after the drop
+  had nothing to undo. Ctrl+Z did nothing in a base, with an outside write or without.
+- **The delay does not matter.** Writes 50, 500 and 1500 ms (three runs each), 1850 and 1900 ms
+  (nine each) after the last input came out the same.
+
+### About the moment the autosave runs
+
+Once the edit is on disk nothing is unsaved, and an outside write replaces it in every kind of
+view, without a notice: at 2600 ms, and in all 54 notes written to at 1950 to 2010 ms. That is
+the ordinary reload; in a note and a canvas Ctrl+Z brings the edit back then too.
+
+96 more trials, 24 for each kind of view, wrote within some 20 ms of the save, where an edit
+counted as unsaved may already have been on its way to the disk. In 89 the outside change
+survived, by one of the two rules above. In **seven the autosave wrote over it** (two in Live
+Preview, two in Source mode, one canvas, two bases), with no notice. In two of the seven, both
+notes, the two writes ran into each other: the file was left with the end of the longer text
+behind the shorter one (`…Last line charlie.\nE.\n`), which the view did not show. In two others
+the view showed the outside text while the file held the edit.
+
+### The file deleted
+
+| The file | All four kinds |
+| --- | --- |
+| deleted, and left so | about 0.1 s later the tab shows the file it showed before, or is empty when there was none; no notice, no modal; the file is **not** made again and the edit is gone |
+| recreated 20 ms later, the same bytes | no notice; the edit stays and is saved |
+| recreated 20 ms later, other bytes | as an outside write: a note merges, a canvas and a base reload |
+| recreated 1 s or 4 s later, either bytes | the tab has left it by then and does not come back; the file keeps the bytes it was recreated with |
+
+### Two panes, closing and quitting
+
+- **A note in two panes.** The other pane follows the typing within some 15 ms. On an outside
+  write the pane typed in merges, with one notice, and the other takes the outside text *without
+  the edit* until the autosave brings it to the merged text, 1.4 s later here. The disk and both
+  panes agree at the end.
+- **A canvas or a base in two panes.** The other pane shows an edit only once it is saved. Both
+  take the outside file.
+- **Deleted with two panes open.** Both leave the file, as one does.
+- **The tab closed** (`workspace:close`) 0.4 s after an edit saves it at once. Closed 0.4 s after
+  an outside write, it saves the merged note, and writes nothing for a canvas or a base. Closed in
+  the same moment as the outside write, **the canvas and the base wrote over the outside change**
+  (six of six); so did three notes of six, and the other three merged.
+- **Quitting** (the window closed) with an unsaved edit writes it before the window goes, with no
+  question (19 of 19). 0.3 s after an outside write to another part or the same spot, a note's
+  merged text is written (16 of 16) and the canvas's or base's outside file is left alone (15 of
+  15); after a deletion nothing is made again (12 of 12).
+
+### Where Scoria differs
+
+Read in Scoria's code on this date, not run beside it:
+
+- Scoria merges nothing and reloads nothing over unsaved edits, whatever the kind of file. The
+  edits stay in the view, the status says `… changed on disk; unsaved edits kept`, and each save
+  is refused (`… not overwritten, your edits are still here`). Neither text is lost while the view
+  is open, but the edits have no way to the disk. Obsidian nearly always ends with view and disk
+  agreeing, at the price of the dropped, misplaced and overwritten texts above.
+- A note deleted from outside stays on screen, marked as saved nowhere; Obsidian leaves it.
+- An outside change to a view with nothing unsaved drops the undo history in Scoria; in Obsidian
+  it is a step of it, for a note and a canvas.
+- Scoria's autosave is two seconds after the *last* edit, Obsidian's after the first.
+- Scoria compares the file's bytes before each save, so it does not write over an outside change
+  the watcher has not told of yet, as Obsidian's closing tab did; only the moment between that
+  check and the write is open.
+
+### Not settled: a file changed under unsaved edits
+
+- How far a note's text may drift before an edit finds no place and is dropped. Only the outside
+  texts above were tried, with one six-character insertion as the edit; deletions, several edits
+  at once, long notes and properties were not.
+- Edits unsaved in *both* panes, a note edited in a canvas card, and popout windows.
+- Quitting in the same moment as the outside write, and a quit by signal or a crash.
+- Whether File recovery holds an edit that a deletion or a merge dropped.
+- Obsidian Sync, Windows and macOS, whose file events may come later or in another order.
 
 ## Observed line numbers, indentation guides and right-to-left, Obsidian 1.15.0
 

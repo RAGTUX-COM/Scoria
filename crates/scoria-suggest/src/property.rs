@@ -109,8 +109,12 @@ fn filter(rows: Vec<PropertyRow>, query: &str) -> Vec<PropertyRow> {
             Some(row)
         })
         .collect();
-    // Stable: ties stay in the order they were listed.
-    kept.sort_by_key(|row| rank(&row.ranges, &row.label));
+    // Stable: ties stay in the order they were listed, but for the row that
+    // is what was typed to the letter, which goes before the rows that are
+    // it in another case. Enter takes the first row, so `draft` left as it
+    // is must not come back as a `Draft` some other note has.
+    let typed = query.trim();
+    kept.sort_by_key(|row| (rank(&row.ranges, &row.label), row.label != typed));
     kept
 }
 
@@ -155,10 +159,37 @@ pub fn suggests_values(ty: PropertyType) -> bool {
     )
 }
 
+/// The type a value typed into a row's field is written as, given the
+/// type the row has by this note alone (`own`) and the one the vault gives
+/// it (`vault`: the same, but for a row with no value and no assigned type,
+/// which goes by the key's values on other notes). The vault's type wins,
+/// so a key that is a number everywhere else takes `5` as a number and not
+/// as the text `"5"`. A list type does not: the field of such a row holds
+/// one scalar, and reading it as a list would split it at its commas.
+pub fn written_type(own: PropertyType, vault: PropertyType) -> PropertyType {
+    if vault.is_list() {
+        own
+    } else {
+        vault
+    }
+}
+
 /// The body of a value that is one wikilink, alias and subpath kept.
 fn wikilink(value: &str) -> Option<&str> {
     let body = value.strip_prefix("[[")?.strip_suffix("]]")?;
     (!body.is_empty() && !body.contains("[[") && !body.contains("]]")).then_some(body)
+}
+
+/// An item of the note's list as the list's rows are compared with it: a
+/// tag without its `#`, since the vault's tags are listed without one, and
+/// any other list's item as it is. Driven on 2026-12-25: a list holding
+/// `#hash` was offered `#hash` again after every pick, and took it again.
+pub fn taken_item(item: &str, tags: bool) -> &str {
+    if tags {
+        item.trim_start_matches('#')
+    } else {
+        item
+    }
 }
 
 /// The rows under a value field holding `query`: `values` (already sorted)
@@ -173,7 +204,10 @@ pub fn value_rows(values: &[String], taken: &[String], query: &str) -> Vec<Prope
             let label = match link {
                 // The alias is what a link shows, else its target.
                 Some(body) => body.rsplit('|').next().unwrap_or(body).to_string(),
-                None => v.clone(),
+                // A row is one line: a value of several reads with a space
+                // where each break is (a byte for a byte, so what is lit
+                // stays where it was found).
+                None => v.replace(['\n', '\r'], " "),
             };
             PropertyRow {
                 label,
@@ -198,11 +232,25 @@ pub fn value_rows(values: &[String], taken: &[String], query: &str) -> Vec<Prope
 /// (`s07`, `s12`): the text field looks what was typed up as typed in the
 /// values lowered. A list's or a tag's input lowers both (`A` listed `ash`
 /// and `Basalt`), and so does a name's.
-pub fn text_value_rows(values: &[String], query: &str) -> Vec<PropertyRow> {
+///
+/// `own` is the value the field opened with, and it is listed whether or
+/// not `values` has it: Obsidian's list always holds the note's own value
+/// (`lonely: x`, on one note, listed `x`), and the vault's index does not
+/// until the note is read again. Without it Enter in a field nobody typed
+/// into would take another note's value in place of the note's own.
+pub fn text_value_rows(values: &[String], own: &str, query: &str) -> Vec<PropertyRow> {
     if query.chars().any(char::is_uppercase) {
         return Vec::new();
     }
-    value_rows(values, &[], query)
+    let own = own.trim();
+    if own.is_empty() || values.iter().any(|v| v == own) {
+        return value_rows(values, &[], query);
+    }
+    let mut values = values.to_vec();
+    let lower = own.to_lowercase();
+    let at = values.partition_point(|v| v.to_lowercase() <= lower);
+    values.insert(at, own.to_string());
+    value_rows(&values, &[], query)
 }
 
 #[cfg(test)]
@@ -412,21 +460,83 @@ mod tests {
     #[test]
     fn a_text_value_lists_the_vaults_values_its_own_among_them() {
         let status = values(&["done", "draft", "Draft", "in review"]);
-        assert_eq!(labels(&text_value_rows(&status, "")), status);
+        assert_eq!(labels(&text_value_rows(&status, "", "")), status);
         assert_eq!(
-            labels(&text_value_rows(&status, "d")),
+            labels(&text_value_rows(&status, "", "d")),
             ["done", "draft", "Draft"]
         );
         // The field opens holding its value, which is the query.
         assert_eq!(
-            labels(&text_value_rows(&status, "draft")),
+            labels(&text_value_rows(&status, "", "draft")),
             ["draft", "Draft"]
         );
-        assert_eq!(labels(&text_value_rows(&status, "raf")), ["draft", "Draft"]);
-        assert!(text_value_rows(&status, "rv").is_empty());
-        let rows = text_value_rows(&status, "in r");
+        assert_eq!(
+            labels(&text_value_rows(&status, "", "raf")),
+            ["draft", "Draft"]
+        );
+        assert!(text_value_rows(&status, "", "rv").is_empty());
+        let rows = text_value_rows(&status, "", "in r");
         assert_eq!(labels(&rows), ["in review"]);
         assert_eq!(lit(&rows[0]), ["in", "r"]);
+    }
+
+    /// Enter takes the first row, and a text field opens with its value as
+    /// the query: the first row has to be that value, or Enter in a field
+    /// nobody typed into rewrites the note. Driven on 2026-12-25: `cased:
+    /// draft` on a note met after one with `cased: Draft` came back as
+    /// `Draft`, and `status: dra`, typed a moment before and not yet in the
+    /// index, as `draft`.
+    #[test]
+    fn a_text_value_left_as_it_is_has_itself_as_the_first_row() {
+        // The other case was met first, so it is listed first.
+        let cased = values(&["Draft", "draft"]);
+        assert_eq!(labels(&text_value_rows(&cased, "draft", "")), cased);
+        assert_eq!(
+            labels(&text_value_rows(&cased, "draft", "draft")),
+            ["draft", "Draft"]
+        );
+        // The order the probe saw is kept where the typed row is first.
+        let status = values(&["done", "draft", "Draft", "in review"]);
+        assert_eq!(
+            labels(&text_value_rows(&status, "draft", "draft")),
+            ["draft", "Draft"]
+        );
+        assert_eq!(
+            labels(&value_rows(&values(&["Ada", "ada", "Bo"]), &[], "ada")),
+            ["ada", "Ada"]
+        );
+        assert_eq!(
+            labels(&value_rows(&values(&["Ada", "ada", "Bo"]), &[], "a")),
+            ["Ada", "ada"]
+        );
+        // A value the index has not read yet is listed all the same, in
+        // its place, once.
+        assert_eq!(
+            labels(&text_value_rows(&status, "dra", "dra")),
+            ["dra", "draft", "Draft"]
+        );
+        assert_eq!(
+            labels(&text_value_rows(&status, "dra", "")),
+            ["done", "dra", "draft", "Draft", "in review"]
+        );
+        assert_eq!(labels(&text_value_rows(&status, " done ", "")), status);
+        assert_eq!(labels(&text_value_rows(&[], "only", "only")), ["only"]);
+        // Typed over, it is one more row and no longer the first.
+        assert_eq!(
+            labels(&text_value_rows(&status, "x", "dr")),
+            ["draft", "Draft"]
+        );
+    }
+
+    /// A row is one line whatever the value holds, and is picked whole.
+    #[test]
+    fn a_value_of_several_lines_reads_as_one() {
+        let rows = value_rows(&values(&["line one\nline two", "a\r\nb"]), &[], "two");
+        assert_eq!(labels(&rows), ["line one line two"]);
+        assert_eq!(rows[0].value, "line one\nline two");
+        assert_eq!(lit(&rows[0]), ["two"]);
+        let rows = value_rows(&values(&["a\r\nb"]), &[], "");
+        assert_eq!(rows[0].label, "a  b");
     }
 
     /// `s07` and `s12`: a capital typed into a text value finds nothing.
@@ -434,7 +544,7 @@ mod tests {
     fn a_capital_typed_into_a_text_value_lists_nothing() {
         let status = values(&["done", "draft", "Draft", "in review"]);
         for query in ["D", "Dr", "DRAFT", "dRAFT", "Do", "IN"] {
-            assert!(text_value_rows(&status, query).is_empty(), "{query}");
+            assert!(text_value_rows(&status, "", query).is_empty(), "{query}");
         }
         // A list's input does not mind.
         assert_eq!(labels(&value_rows(&status, &[], "DR")), ["draft", "Draft"]);
@@ -451,6 +561,39 @@ mod tests {
         assert_eq!(lit(&rows[1]), ["a", "a"]);
         assert_eq!(labels(&value_rows(&topics, &taken, "sh")), ["ash"]);
         assert!(value_rows(&topics, &values(&["ROCK", "ash", "basalt"]), "").is_empty());
+    }
+
+    /// `s12`: `k07`, typed by nothing but the number its one note holds,
+    /// opened a number field on the note that chose it. What is typed there
+    /// is written as that type (driven on 2026-12-25: `5` came out as
+    /// `k07: "5"` while the row went by its own empty value).
+    #[test]
+    fn a_blank_rows_value_is_written_as_the_vaults_type() {
+        use scoria_formats::properties::{render_entry, Value};
+        let write = |own, vault, text: &str| {
+            let value = Value::parse_as(text, written_type(own, vault));
+            render_entry("k07", &value, "\n")
+        };
+        use PropertyType::*;
+        assert_eq!(write(Text, Number, "5"), "k07: 5");
+        assert_eq!(write(Text, Text, "5"), "k07: \"5\"");
+        assert_eq!(write(Text, Checkbox, "true"), "k07: true");
+        assert_eq!(write(Text, Number, "five"), "k07: five");
+        // A list by the vault alone stays the one scalar that was typed.
+        assert_eq!(write(Text, MultiText, "a, b"), "k07: a, b");
+        assert_eq!(write(Text, Tags, "a, b"), "k07: a, b");
+    }
+
+    /// A tag is taken with or without its `#`; a list's `#item` only as it
+    /// is written.
+    #[test]
+    fn a_hash_leads_a_taken_tag_but_is_part_of_a_list_item() {
+        let listed = values(&["#hash", "hash", "plain"]);
+        let taken = [taken_item("#hash", false).to_string()];
+        assert_eq!(labels(&value_rows(&listed, &taken, "")), ["hash", "plain"]);
+        let tags = values(&["geo", "hash"]);
+        let taken = [taken_item("#hash", true).to_string()];
+        assert_eq!(labels(&value_rows(&tags, &taken, "")), ["geo"]);
     }
 
     /// `s10`: 130 values list 100, and a query is applied before the cap.

@@ -375,6 +375,15 @@ pub struct PropertyList {
     pub selected: Option<usize>,
     /// A list of names: each row leads with its type's icon.
     pub names: bool,
+    /// The first row drawn: how far the list is scrolled. The keys move it
+    /// only as far as brings the selection into the box, and the wheel
+    /// moves it and leaves the selection alone; the pointer never does.
+    /// (It followed the selection once, which a hovered row is: the rows
+    /// then slid under a moving pointer, and a click took the row that had
+    /// just arrived there.)
+    top: usize,
+    /// Wheel travel not yet a whole row, in pixels.
+    wheel: f32,
 }
 
 /// A property row is 28.9 px in Obsidian 1.15.1 and the box at most 300 px
@@ -383,11 +392,29 @@ pub struct PropertyList {
 const PROPERTY_ROW: f32 = 29.0;
 pub(crate) const PROPERTY_PAGE: usize = 9;
 const PROPERTY_VISIBLE: usize = 10;
+/// The box hangs 5 px from its field and keeps 8 px from the window's edge.
+const PROPERTY_GAP: f32 = 5.0;
+const PROPERTY_MARGIN: f32 = 8.0;
 
 impl PropertyList {
+    pub fn new(
+        rows: Vec<scoria_suggest::property::PropertyRow>,
+        selected: Option<usize>,
+        names: bool,
+    ) -> PropertyList {
+        PropertyList {
+            rows,
+            selected,
+            names,
+            top: 0,
+            wheel: 0.0,
+        }
+    }
+
     /// Moves the selection: one step wraps at either end, as Obsidian's
     /// does (Up on the first of 72 rows selected the last); a page stops at
-    /// the end, and `isize::MIN` and `isize::MAX` are Home and End.
+    /// the end, and `isize::MIN` and `isize::MAX` are Home and End. The
+    /// list scrolls as far as shows the row.
     pub fn step(&mut self, delta: isize) {
         let n = self.rows.len() as isize;
         if n == 0 {
@@ -400,22 +427,147 @@ impl PropertyList {
             (_, None) => n - 1,
             (d, Some(at)) if d.abs() == 1 => (at as isize + d).rem_euclid(n),
             (d, Some(at)) => (at as isize + d).clamp(0, n - 1),
-        };
-        self.selected = Some(next as usize);
+        } as usize;
+        self.selected = Some(next);
+        if next < self.top {
+            self.top = next;
+        } else if next >= self.top + PROPERTY_VISIBLE {
+            self.top = next + 1 - PROPERTY_VISIBLE;
+        }
+        self.wheel = 0.0;
     }
 
-    /// The rows drawn, a window that follows the selection.
+    /// The pointer is on row `index`: it is selected, and nothing scrolls.
+    /// Whether that changed the selection.
+    pub fn point(&mut self, index: usize) -> bool {
+        if index >= self.rows.len() || self.selected == Some(index) {
+            return false;
+        }
+        self.selected = Some(index);
+        true
+    }
+
+    /// The wheel turned by `dy` pixels over the list, down being negative
+    /// as gpui reports it: the rows scroll, a row for each row's height,
+    /// and the selection stays on its row. Whether the list moved.
+    pub fn wheel(&mut self, dy: f32) -> bool {
+        let last = self.rows.len().saturating_sub(PROPERTY_VISIBLE);
+        self.wheel -= dy;
+        let rows = (self.wheel / PROPERTY_ROW).trunc();
+        self.wheel -= rows * PROPERTY_ROW;
+        let top = (self.top as isize + rows as isize).clamp(0, last as isize) as usize;
+        if (top == 0 && self.wheel < 0.0) || (top == last && self.wheel > 0.0) {
+            // Nothing is owed past either end.
+            self.wheel = 0.0;
+        }
+        let moved = top != self.top;
+        self.top = top;
+        moved
+    }
+
+    /// The rows drawn.
     fn window(&self) -> Range<usize> {
         let n = self.rows.len();
-        if n <= PROPERTY_VISIBLE {
-            return 0..n;
-        }
-        let start = self
-            .selected
-            .unwrap_or(0)
-            .saturating_sub(PROPERTY_VISIBLE / 2)
-            .min(n - PROPERTY_VISIBLE);
-        start..start + PROPERTY_VISIBLE
+        let top = self.top.min(n.saturating_sub(PROPERTY_VISIBLE));
+        top..(top + PROPERTY_VISIBLE).min(n)
+    }
+}
+
+/// Where the list's box goes for a field drawn at `field`, in a window of
+/// `window`: 5 px under the field, left edges together; above the field,
+/// as far from it, where it does not fit under it and does fit above; and
+/// inside the window either way. (Slid up from the bottom edge instead, it
+/// covered the field it belonged to and what was being typed there.)
+pub(crate) fn hang(
+    field: gpui::Bounds<Pixels>,
+    list: gpui::Size<Pixels>,
+    window: gpui::Size<Pixels>,
+) -> gpui::Point<Pixels> {
+    let gap = px(PROPERTY_GAP);
+    let margin = px(PROPERTY_MARGIN);
+    let below = field.bottom() + gap;
+    let above = field.top() - gap - list.height;
+    let y = if below + list.height + margin <= window.height || above < margin {
+        below.min(window.height - margin - list.height).max(margin)
+    } else {
+        above
+    };
+    let x = field
+        .left()
+        .min(window.width - margin - list.width)
+        .max(margin);
+    gpui::point(x, y)
+}
+
+/// The list hung from its field: an element that takes the field's height
+/// at its left edge and draws `list` over everything, where [`hang`] puts
+/// it once the field's place in the window is known.
+pub(crate) struct Hung {
+    list: Option<gpui::AnyElement>,
+}
+
+pub(crate) fn hung(list: gpui::AnyElement) -> Hung {
+    Hung { list: Some(list) }
+}
+
+impl gpui::Element for Hung {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<gpui::ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&gpui::GlobalElementId>,
+        _: Option<&gpui::InspectorElementId>,
+        window: &mut gpui::Window,
+        cx: &mut gpui::App,
+    ) -> (gpui::LayoutId, ()) {
+        let mut style = gpui::Style {
+            position: gpui::Position::Absolute,
+            ..gpui::Style::default()
+        };
+        style.inset.top = px(0.).into();
+        style.inset.left = px(0.).into();
+        style.size.width = px(0.).into();
+        style.size.height = gpui::relative(1.).into();
+        (window.request_layout(style, [], cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&gpui::GlobalElementId>,
+        _: Option<&gpui::InspectorElementId>,
+        bounds: gpui::Bounds<Pixels>,
+        _: &mut (),
+        window: &mut gpui::Window,
+        cx: &mut gpui::App,
+    ) {
+        let Some(mut list) = self.list.take() else {
+            return;
+        };
+        let space = gpui::AvailableSpace::MinContent;
+        let size = list.layout_as_root(gpui::size(space, space), window, cx);
+        let origin = hang(bounds, size, window.viewport_size());
+        window.defer_draw(list, origin, 2, None);
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&gpui::GlobalElementId>,
+        _: Option<&gpui::InspectorElementId>,
+        _: gpui::Bounds<Pixels>,
+        _: &mut (),
+        _: &mut (),
+        _: &mut gpui::Window,
+        _: &mut gpui::App,
+    ) {
     }
 }
 
@@ -423,16 +575,23 @@ impl PropertyList {
 /// to: the row's index.
 pub type PropertyListHandler = std::rc::Rc<dyn Fn(usize, &mut gpui::Window, &mut gpui::App)>;
 
+/// What the wheel over the list goes to: the pixels it turned, down being
+/// negative.
+pub type PropertyWheelHandler = std::rc::Rc<dyn Fn(f32, &mut gpui::Window, &mut gpui::App)>;
+
 /// Draws the list for the field it hangs under: Obsidian's
 /// `suggestion-container mod-property-key` or `mod-property-value`, as
 /// wide as its widest row, each row its text with what was typed lit, a
-/// name behind its type's icon and a link before a chain. `on_pick` takes a click on
-/// a row and `on_point` the pointer moving onto one, which selects it.
+/// name behind its type's icon and a link before a chain, on one line and
+/// cut short where the box's 500 px end. `on_pick` takes a click on a row,
+/// `on_point` the pointer moving onto one, which selects it, and
+/// `on_wheel` the wheel's pixels over the box, which scroll it.
 pub fn render_property_list(
     list: &PropertyList,
     theme: &Theme,
     on_pick: PropertyListHandler,
     on_point: PropertyListHandler,
+    on_wheel: PropertyWheelHandler,
 ) -> gpui::AnyElement {
     let rows = list.window().map(|ix| {
         let row = &list.rows[ix];
@@ -484,7 +643,7 @@ pub fn render_property_list(
                 pick(ix, window, cx);
             })
             .children(lead)
-            .child(div().flex_1().child(label))
+            .child(div().flex_1().min_w_0().truncate().child(label))
             .children(trail)
     });
     div()
@@ -503,6 +662,12 @@ pub fn render_property_list(
         .text_color(theme.tokens.text_normal)
         .occlude()
         .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        // The wheel is the list's own: what is under it stays put.
+        .on_scroll(move |event, window, cx| {
+            cx.stop_propagation();
+            let dy = f32::from(event.delta.pixel_delta(px(PROPERTY_ROW)).y);
+            on_wheel(dy, window, cx);
+        })
         .children(rows)
         .into_any_element()
 }
@@ -576,11 +741,7 @@ mod tests {
             link: false,
             ranges: Vec::new(),
         };
-        let mut l = PropertyList {
-            rows: (0..72).map(row).collect(),
-            selected: Some(0),
-            names: true,
-        };
+        let mut l = PropertyList::new((0..72).map(row).collect(), Some(0), true);
         let mut seen = Vec::new();
         for d in [1, 1, -1, -1, -1, 1] {
             l.step(d);
@@ -605,5 +766,108 @@ mod tests {
         // A page from the last rows stops there.
         l.step(PROPERTY_PAGE as isize);
         assert_eq!(l.selected, Some(71));
+    }
+
+    fn names(n: usize) -> PropertyList {
+        let row = |i: usize| scoria_suggest::property::PropertyRow {
+            label: format!("k{i}"),
+            value: format!("k{i}"),
+            ty: None,
+            link: false,
+            ranges: Vec::new(),
+        };
+        PropertyList::new((0..n).map(row).collect(), Some(0), true)
+    }
+
+    /// Driven on 2026-12-25 over 81 names: the pointer moved a pixel at a
+    /// time over the eighth drawn row and the selection went 6, 7, 8, 9,
+    /// 10, 11, the rows sliding up under it, so a click took a row that
+    /// had not been there when it was aimed. The pointer selects and the
+    /// rows stay; the keys scroll only as far as shows the selection.
+    #[test]
+    fn the_pointer_selects_a_row_without_moving_the_rows() {
+        let mut l = names(81);
+        assert_eq!(l.window(), 0..10);
+        for index in [7, 8, 9] {
+            assert!(l.point(index));
+            assert_eq!(l.selected, Some(index));
+            assert_eq!(l.window(), 0..10);
+        }
+        assert!(!l.point(9));
+        assert!(!l.point(81));
+        // Down from the last drawn row brings the next one in, and no more.
+        l.step(1);
+        assert_eq!((l.selected, l.window()), (Some(10), 1..11));
+        l.step(-1);
+        assert_eq!((l.selected, l.window()), (Some(9), 1..11));
+        l.step(-(PROPERTY_PAGE as isize));
+        assert_eq!((l.selected, l.window()), (Some(0), 0..10));
+        // Up from the first wraps to the last, which is then in the box.
+        l.step(-1);
+        assert_eq!((l.selected, l.window()), (Some(80), 71..81));
+        // A list that fits never scrolls.
+        let mut short = names(4);
+        short.step(isize::MAX);
+        assert_eq!(short.window(), 0..4);
+    }
+
+    /// The box holds ten of 76 names and more (`s10`: 300 px of 2284), and
+    /// the wheel is how the pointer reaches the rest: a row for each 29 px,
+    /// the selection left on its row, the ends holding.
+    #[test]
+    fn the_wheel_scrolls_the_rows_and_leaves_the_selection() {
+        let mut l = names(76);
+        // Three rows down.
+        assert!(l.wheel(-87.0));
+        assert_eq!((l.selected, l.window()), (Some(0), 3..13));
+        // A trackpad's small steps add up to a row.
+        assert!(!l.wheel(-10.0));
+        assert!(!l.wheel(-10.0));
+        assert!(l.wheel(-10.0));
+        assert_eq!(l.window(), 4..14);
+        // Back up, and no further than the first row.
+        assert!(l.wheel(500.0));
+        assert_eq!(l.window(), 0..10);
+        assert!(!l.wheel(500.0));
+        // Down to the last row and no further.
+        assert!(l.wheel(-5000.0));
+        assert_eq!(l.window(), 66..76);
+        assert!(!l.wheel(-29.0));
+        // A key brings the selection back into the box.
+        l.step(1);
+        assert_eq!((l.selected, l.window()), (Some(1), 1..11));
+        // A list that fits has nowhere to go.
+        assert!(!names(10).wheel(-300.0));
+    }
+
+    /// Driven on 2026-12-25 on a note of sixty keys scrolled to its end:
+    /// the list of the row being added, with no room under it, was slid up
+    /// over the field and the rows above. It goes above the field instead.
+    #[test]
+    fn the_list_hangs_under_its_field_or_above_where_there_is_no_room() {
+        use gpui::{bounds, point, size};
+        let window = size(px(1600.), px(1000.));
+        let list = size(px(120.), px(302.));
+        let field = |y: f32| bounds(point(px(497.), px(y)), size(px(120.), px(22.)));
+        // Room under it: 5 px below, left edges together.
+        assert_eq!(hang(field(480.), list, window), point(px(497.), px(507.)));
+        // None under it: above, as far from it.
+        assert_eq!(
+            hang(field(895.), list, window),
+            point(px(497.), px(895. - 5. - 302.))
+        );
+        // The last place it still fits under.
+        assert_eq!(hang(field(663.), list, window).y, px(690.));
+        assert_eq!(hang(field(664.), list, window).y, px(664. - 307.));
+        // Room neither way (a short window): under it, pulled into the
+        // window.
+        let short = size(px(1600.), px(400.));
+        assert_eq!(hang(field(200.), list, short).y, px(400. - 8. - 302.));
+        // A narrow pane at the window's right edge: pulled left into it.
+        let at_edge = bounds(point(px(1560.), px(60.)), size(px(30.), px(22.)));
+        assert_eq!(
+            hang(at_edge, list, window),
+            point(px(1600. - 8. - 120.), px(87.))
+        );
     }
 }

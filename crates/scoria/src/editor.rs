@@ -4412,6 +4412,12 @@ impl Editor {
             }
         }
         if let Some(field) = self.property_field.clone() {
+            // Tab on a new row's empty name does nothing: the row and its
+            // list stay (Obsidian 1.15.1, `property-suggestions.mjs`,
+            // `tabOnOpening`). Committing it would close the row.
+            if properties::unnamed_new_row(&field) {
+                return;
+            }
             self.commit_property_field(Some(window), cx);
             if field.part == Part::Key {
                 self.open_value_of_named_key(&field);
@@ -6108,6 +6114,9 @@ impl Editor {
             PropertyAction::PointSuggestion { index } => {
                 self.point_property_suggestion(index, cx);
             }
+            PropertyAction::ScrollSuggestions { dy } => {
+                self.scroll_property_suggestion(dy, cx);
+            }
             PropertyAction::Edit { target, part } => {
                 self.property_menu = None;
                 self.commit_property_field(Some(window), cx);
@@ -6990,7 +6999,7 @@ impl Editor {
             return false;
         };
         let ty = match field.key() {
-            Some(key) => self.property_type_of(key),
+            Some(key) => self.written_type(key),
             None => props::PropertyType::Text,
         };
         if let Some(change) = properties::commit(&field, ty) {
@@ -7262,6 +7271,20 @@ impl Editor {
             if let Some(moved) = self.commit_table_field(None, cx, Some(at..at)) {
                 at = moved.start;
             }
+        }
+        // A click into the text leaves an open properties field of the
+        // note's own block, which writes what was typed, as a click away
+        // does in the reading view and the pane, and as Obsidian's does
+        // (`aut` typed and a click on the body left `aut:`,
+        // `property-suggestions.mjs`, `clickAwayTyped`). The field and its
+        // list stayed open over a caret in the text until this was here.
+        // The block is above the click, so the offset moves by what the
+        // commit added.
+        if self.property_field.is_some() && self.property_surface == PropertySurface::Note {
+            let block = self.properties().map(|p| p.block);
+            let before = self.buf.len();
+            self.commit_property_field(Some(window), cx);
+            at = properties::offset_after_commit(at, block, before, self.buf.len());
         }
         self.buf.goal = None;
         self.buf.marked = None;

@@ -920,6 +920,11 @@ pub enum PropertyAction {
     PointSuggestion {
         index: usize,
     },
+    /// The wheel turned over that list, by so many pixels (down is
+    /// negative): the list scrolls, and nothing under it does.
+    ScrollSuggestions {
+        dy: f32,
+    },
     /// Start typing in a row's key or value.
     Edit {
         target: Target,
@@ -4911,7 +4916,9 @@ impl<'a> Renderer<'a> {
     /// A properties field with its suggestion list hung under it, 5 px
     /// below as Obsidian hangs its own (a name field ending at y 511.5 had
     /// the list at 516.5). The list is drawn over whatever follows, and is
-    /// kept inside the window.
+    /// kept inside the window: where there is no room under the field it
+    /// goes above it ([`crate::suggest::hang`]), so that the field stays in
+    /// sight.
     fn suggesting_field(&self, field: &Field, wide: bool) -> AnyElement {
         let input = self.property_field(field, wide);
         let Some((host, list)) = self
@@ -4922,6 +4929,7 @@ impl<'a> Renderer<'a> {
         };
         let pick = host.on_action.clone();
         let point = host.on_action.clone();
+        let wheel = host.on_action.clone();
         let popup = crate::suggest::render_property_list(
             list,
             self.theme,
@@ -4931,6 +4939,9 @@ impl<'a> Renderer<'a> {
             Rc::new(move |index, window, cx| {
                 point(PropertyAction::PointSuggestion { index }, window, cx)
             }),
+            Rc::new(move |dy, window, cx| {
+                wheel(PropertyAction::ScrollSuggestions { dy }, window, cx)
+            }),
         );
         div()
             .relative()
@@ -4939,16 +4950,7 @@ impl<'a> Renderer<'a> {
             .when(wide, |d| d.flex_1())
             .min_w_0()
             .child(input)
-            .child(
-                div().absolute().left_0().top_full().mt(px(5.)).child(
-                    gpui::deferred(
-                        gpui::anchored()
-                            .snap_to_window_with_margin(px(8.))
-                            .child(popup),
-                    )
-                    .with_priority(2),
-                ),
-            )
+            .child(crate::suggest::hung(popup))
             .into_any_element()
     }
 

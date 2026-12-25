@@ -4903,11 +4903,54 @@ reading view's and the File properties pane -- from `scoria_cache::known_propert
 `property_values`, matched and ordered by `scoria_suggest::property` and drawn by
 `suggest::render_property_list` under the open field. Differences left: the notes are met in
 path order, which is not the order Obsidian's cache has them in, so untyped keys and values
-that differ only in case can come in another order; a row whose key is in no `types.json`
+that differ only in case can come in another order; and a row whose key is in no `types.json`
 takes its type from the note's own value, so `k07` chosen opens a text field (with no list,
-since the list goes by the vault's type) where Obsidian opens a number field; the list draws
-ten rows and follows the selection instead of scrolling under the wheel; and Tab on an empty
-name closes the row.
+since the list goes by the vault's type) where Obsidian opens a number field. What is typed
+there is written as the vault's type all the same, `k07: 5` and not `k07: "5"`
+(`scoria_suggest::property::written_type`); a key that is a list only by other notes' values
+is the exception and is written as the one scalar typed, where Obsidian's pills write a list.
+
+Seven things the first build got wrong were found by driving it on a copy of the probe's
+vault on 2026-12-25, and are as follows now:
+
+- **The pointer selects a row and the rows stay.** The box drew a window of ten rows centred
+  on the selection, and a hovered row is the selection: over 81 names, the pointer moved a
+  pixel at a time on the eighth row took the selection 6, 7, 8, 9, 10, 11 as the rows slid up
+  under it, and a click took whichever had arrived. The list keeps its own scroll position
+  (`PropertyList::top`): the keys move it only as far as shows the selected row, and the
+  **wheel** scrolls it a row for each 29 px and leaves the selection on its row, as Obsidian's
+  300 px box scrolls (`s10`: 76 rows, 2284 px of them). The wheel over the box scrolls nothing
+  under it.
+- **Enter in a text value nobody typed into writes nothing.** The field opens with its value
+  as the query and the first row selected, and Enter and Tab take the selected row; so the
+  first row has to be the value itself. Two ways it was not: `cased: draft` on a note met
+  after one holding `cased: Draft` listed `Draft` first and was rewritten to it, and
+  `status: dra`, typed a moment earlier and not yet in the index, listed only `draft`, `Draft`
+  and became `draft`. A row that is what was typed to the letter now goes before the rows that
+  are it in another case (the probe's own lists have it first already: `draft`, `Draft` on
+  `draft`), and a text field's list always holds the value the field opened with, as
+  Obsidian's does (`lonely: x`, on one note, listed `x`).
+- **A click into the note's text leaves the field**, writing what was typed: `aut` and a click
+  on the body left `aut:` (`s04`, `clickAwayTyped`). Live Preview's block kept the field and
+  its list open over a caret in the text; the reading view and the pane already wrote it.
+- **No room under the field: the list goes above it**, 5 px over the field as it is 5 px
+  under it otherwise (`suggest::hang`). It was slid up from the window's bottom edge, over
+  the field and what was being typed in it. Obsidian's box at the bottom edge was not probed.
+- **A row is one line**, cut short with an ellipsis at the box's 500 px: a value of a
+  thousand characters ran out of the box and across the window, and one of two lines was
+  drawn over the rows around it. A break reads as a space, and the value is picked whole.
+- **A list's `#item` is left out once the note has it.** The `#` was taken off every list's
+  items before they were compared, which is right for tags only, so `#hash` was offered again
+  after each pick and added again.
+- **Tab on a new row's empty name does nothing** (`s04`, `tabOnOpening`: the focus and the
+  72 rows stayed); it closed the row.
+
+A property edit still writes the whole value it touches: a pick appended to `topics: [rock,
+"a, b"]` leaves a block list, and an item written `- "a, b"` comes back as `- a, b`, which is
+what typing an item did before there were suggestions. `types.json` is never written by a
+pick. A name typed in another case than a key the note has (`status` beside `Status`) and
+written with Tab makes a second key, as it did before; Enter takes the first row instead
+(`Status2` in the probe's vault).
 
 ## Observed auto-pair behavior, Obsidian 1.14.4
 

@@ -90,11 +90,7 @@ impl Editor {
             (!rows.is_empty() && (names || typed || !field.text.is_empty())).then_some(0);
         *slot = Some(PropertySuggest {
             signature,
-            list: PropertyList {
-                rows,
-                selected,
-                names,
-            },
+            list: PropertyList::new(rows, selected, names),
             closed: false,
         });
     }
@@ -146,14 +142,16 @@ impl Editor {
                     scoria_cache::property_values(cache, key)
                 };
                 // A list leaves out the items the note has, but for the one
-                // the field is holding.
+                // the field is holding. Only a tag is the same with and
+                // without its `#`: a list's `#item` is an item of that name.
+                let tags = ty == props::PropertyType::Tags;
                 let taken: Vec<String> = match field.list.as_ref() {
                     Some(list) => list
                         .items
                         .iter()
                         .enumerate()
                         .filter(|(ix, _)| *ix != list.index)
-                        .map(|(_, item)| item.trim_start_matches('#').to_string())
+                        .map(|(_, item)| property::taken_item(item, tags).to_string())
                         .collect(),
                     None => Vec::new(),
                 };
@@ -162,7 +160,11 @@ impl Editor {
                     _ => field.text.as_str(),
                 };
                 match (ty, field.list.is_some()) {
-                    (props::PropertyType::Text, false) => property::text_value_rows(&values, query),
+                    // The note's own value is listed whether or not the
+                    // index has read it yet.
+                    (props::PropertyType::Text, false) => {
+                        property::text_value_rows(&values, field.opened_with(), query)
+                    }
                     _ => property::value_rows(&values, &taken, query),
                 }
             }
@@ -196,6 +198,21 @@ impl Editor {
             .find(|e| e.name.eq_ignore_ascii_case(key))
             .and_then(|e| e.ty)
             .unwrap_or(ty)
+    }
+
+    /// The type a value typed into `key`'s field is written as: the row's
+    /// own, but for the row [`Editor::suggested_type`] reads by the vault,
+    /// whose value is written as the vault's type too. `k07`, a number on
+    /// its one other note, chosen and given `5`, is `k07: 5` in Obsidian
+    /// 1.15.1, whose field for it is a number field (`s12`); as the text
+    /// this note's empty value reads as it was `k07: "5"`.
+    pub(super) fn written_type(&self, key: &str) -> props::PropertyType {
+        let own = self.property_type_of(key);
+        let Some(state) = self.suggest_vault.as_ref() else {
+            return own;
+        };
+        let cache = state.cache();
+        property::written_type(own, self.suggested_type(key, &cache))
     }
 
     /// The list to draw under the field `surface` has open: none when the
@@ -268,8 +285,20 @@ impl Editor {
             return;
         }
         if let Some(s) = self.property_suggest.borrow_mut().as_mut() {
-            if index < s.list.rows.len() && s.list.selected != Some(index) {
-                s.list.selected = Some(index);
+            if s.list.point(index) {
+                cx.notify();
+            }
+        }
+    }
+
+    /// The wheel turned over the list by `dy` pixels, down being negative:
+    /// the rows move under the pointer and the selection stays where it is.
+    pub(super) fn scroll_property_suggestion(&mut self, dy: f32, cx: &mut Context<Self>) {
+        if !self.property_list_open() {
+            return;
+        }
+        if let Some(s) = self.property_suggest.borrow_mut().as_mut() {
+            if s.list.wheel(dy) {
                 cx.notify();
             }
         }

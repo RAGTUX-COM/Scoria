@@ -1096,8 +1096,10 @@ whose editor does not hold the note it shows (drawn otherwise read-only). Fixed 
 property added to a CRLF note with no block wrote `\r\r\n` endings (the block was made with the
 file's `\r\n` inside the `\n`-ended buffer). Round-trip tests in `properties.rs` (`reading_*`, over
 a comment, quoting, key order, a BOM and CRLF). **Still open**: the × at each row's end is Live
-Preview's, where Obsidian keeps Remove in the type menu only; the key-suggestion popup a new row
-opens in Obsidian is not built (in either view); and where `markdown:add-metadata-property` opens
+Preview's, where Obsidian keeps Remove in the type menu only; ~~the key-suggestion popup a new row
+opens in Obsidian is not built (in either view)~~ (**landed 2026-12-25**, with the value
+suggestions of text, list and tags properties, in both views and the File properties pane:
+[[Specification#Observed property suggestions, Obsidian 1.15.1]]); and where `markdown:add-metadata-property` opens
 its row in reading view is inferred from Add alias, not probed.
 
 **Obsidian.** Obsidian edits properties in reading view as well as in Live Preview, and the reading

@@ -857,8 +857,12 @@ pub type PropertyHandler = Rc<dyn Fn(PropertyAction, &mut Window, &mut App)>;
 /// of these; Live Preview turns each into a document edit.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TableAction {
-    /// Start typing in the cell standing for these bytes.
-    Edit { span: Range<usize> },
+    /// Start typing in the cell standing for these bytes. `cell` says which
+    /// it is: where its table's first cell starts, its row and its column.
+    Edit {
+        span: Range<usize>,
+        cell: Option<(usize, usize, usize)>,
+    },
     /// A press on a row or column handle: that line is selected. `table`
     /// names the table by where its first cell starts.
     Select {
@@ -927,13 +931,58 @@ pub struct TableDragView {
 /// What a table cell does when clicked.
 pub type TableHandler = Rc<dyn Fn(TableAction, &mut Window, &mut App)>;
 
+/// The table cell being typed into: the bytes it stands for and the text in
+/// hand.
+#[derive(Clone)]
+pub(crate) struct OpenCell {
+    pub span: Range<usize>,
+    /// Which cell of the note it is; `None` in a callout's table.
+    pub place: Option<NoteCell>,
+    pub field: Field,
+}
+
+/// A cell of a table of the note, told by what typing in it does not move.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct NoteCell {
+    /// The bytes of the table's header line, in which its first cell starts.
+    pub header: Range<usize>,
+    /// The row, the header being 0, and the column.
+    pub row: usize,
+    pub col: usize,
+}
+
+impl NoteCell {
+    /// Whether a widget whose first cell starts at `first` draws this
+    /// cell's table. The widget can be a key older than the text: the
+    /// header's padding may have changed, not the line it is on.
+    pub fn is_table_of(&self, first: usize) -> bool {
+        self.header.start <= first && first <= self.header.end
+    }
+}
+
+impl OpenCell {
+    /// The row and column of the cell in the table drawn with `spans`, when
+    /// it is in that table. By its place, not its bytes: a key moves the
+    /// cells of the whole table, and until the note is parsed again the
+    /// widget has them where they were.
+    fn position(&self, spans: &[Vec<Range<usize>>]) -> Option<(usize, usize)> {
+        let Some(place) = self.place.as_ref() else {
+            return spans.iter().enumerate().find_map(|(row, cells)| {
+                let ix = cells.iter().position(|s| *s == self.span)?;
+                Some((row, ix))
+            });
+        };
+        let first = spans.first()?.first()?.start;
+        place.is_table_of(first).then_some((place.row, place.col))
+    }
+}
+
 /// Lets a table's cells be edited. The reading view passes `None` and draws
 /// the cells read-only; Live Preview passes the open cell and a sink for
 /// what the reader does.
 pub(crate) struct TableHost {
-    /// The cell being typed into: the bytes it stands for and the text in
-    /// hand, which has not reached the document yet.
-    pub cell: Option<(Range<usize>, Field)>,
+    /// The cell being typed into.
+    pub cell: Option<OpenCell>,
     /// The row or column a handle press selected, and the drag in progress.
     pub select: Option<TableSelect>,
     pub drag: Option<TableDragView>,
@@ -2677,7 +2726,7 @@ impl<'a> Renderer<'a> {
     }
 
     /// A raw table whose cells span columns or rows: a grid with every cell
-    /// placed where the table model puts it ([`super::model::CellPlace`]), columns sized
+    /// placed where the table model puts it ([`super::model::NoteCell`]), columns sized
     /// the way `column_widths` sizes them from the cells that span one
     /// column, with a spanning cell's extra need shared over its columns,
     /// and rows as tall as their content (a cell spanning rows as tall as
@@ -3146,12 +3195,10 @@ impl<'a> Renderer<'a> {
                 let host = self.table_host;
                 // The column holding the open cell measures the text in
                 // hand, so it grows as the cell is typed into.
-                let editing = host.and_then(|h| h.cell.as_ref()).and_then(|(at, f)| {
-                    spans
-                        .iter()
-                        .find_map(|row| row.iter().position(|s| s == at))
-                        .map(|ix| (ix, f.text.as_str()))
-                });
+                let open = host
+                    .and_then(|h| h.cell.as_ref())
+                    .and_then(|c| Some((c.position(spans)?, &c.field)));
+                let editing = open.map(|((_, ix), f)| (ix, f.text.as_str()));
                 let columns = self.column_widths(header, rows, font_size, editing);
                 let table_width: f32 = columns.iter().sum();
                 // A table is named by where its first cell starts, which is
@@ -3175,10 +3222,7 @@ impl<'a> Renderer<'a> {
                     let span = spans.get(row).and_then(|r| r.get(ix)).cloned();
                     // The cell being typed into shows the text in hand with
                     // a caret, the way a property row's field does.
-                    let editing = host
-                        .and_then(|h| h.cell.as_ref())
-                        .filter(|(at, _)| Some(at) == span.as_ref())
-                        .map(|(_, f)| f);
+                    let editing = open.filter(|(at, _)| *at == (row, ix)).map(|(_, f)| f);
                     // `th` and `td`: `--table-border-width` lines in
                     // `--table-border-color`, the header in
                     // `--table-header-color` at `--table-header-weight`
@@ -3422,7 +3466,9 @@ impl<'a> Renderer<'a> {
                             drawn
                                 .cursor_text()
                                 .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                                    on_action(TableAction::Edit { span: span.clone() }, window, cx);
+                                    let cell = table_id.map(|first| (first, row, ix));
+                                    let span = span.clone();
+                                    on_action(TableAction::Edit { span, cell }, window, cx);
                                 })
                                 .into_any_element()
                         }
@@ -5512,9 +5558,41 @@ mod tests {
     use super::{
         block_at_top, block_of_item, header_height, inline_title, item_count, item_of_block,
         line_distance, ordered, page_distance, runs, same_note, scroll_item, selected_ranges,
-        selected_text, shown_title, whole_note, with_selection, word_at, ReadingPos, Remap,
-        HEADER_TOP, LINE_HEIGHT,
+        selected_text, shown_title, whole_note, with_selection, word_at, Field, NoteCell, OpenCell,
+        ReadingPos, Remap, HEADER_TOP, LINE_HEIGHT,
     };
+
+    /// The open cell is found in a widget one key older than the text: the
+    /// table's cells have moved, the header line has not.
+    #[test]
+    fn an_open_cell_is_drawn_by_its_place_not_its_bytes() {
+        let field = Field::new(
+            crate::properties::Target::New,
+            crate::properties::Part::Value,
+            "wide",
+        );
+        let open = |place| OpenCell {
+            span: 45..49,
+            place,
+            field: field.clone(),
+        };
+        // `|   A |   B |`, the first column right-aligned, before a key made
+        // it wider.
+        let stale = [vec![14..15, 20..21], vec![42..43, 46..46]];
+        let place = NoteCell {
+            header: 10..25,
+            row: 1,
+            col: 1,
+        };
+        assert_eq!(open(Some(place.clone())).position(&stale), Some((1, 1)));
+        // Another table's cells are not it, even one inside the bytes this
+        // one has grown to.
+        let other = [vec![40..41, 43..44], vec![45..49, 52..53]];
+        assert_eq!(open(Some(place)).position(&other), None);
+        // A callout's table is told by the cell's bytes.
+        assert_eq!(open(None).position(&other), Some((1, 0)));
+        assert_eq!(open(None).position(&stale), None);
+    }
 
     /// A paragraph with a scripted run or a formula is laid out with a
     /// placeholder in its place: offsets either side map across both ways,

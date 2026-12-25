@@ -317,6 +317,9 @@ pub enum Pick {
     /// "Add external link": the Markdown link shape (`editor:insert-link`),
     /// the row Obsidian wears `lucide-external-link` on.
     AddExternalLink,
+    /// "Edit link" and "Edit tag": selects what one would retype in the
+    /// link or tag clicked, and writes nothing.
+    EditLink,
     /// Search for “<selection>”: the Search pane, the selected text as its
     /// query, the way a folder row's "Search in folder" opens it.
     SearchForSelection,
@@ -588,13 +591,14 @@ pub struct MenuChecks {
 /// What a right click in the editor landed on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Spot {
-    /// Plain text — and an external Markdown link, and a task checkbox in
-    /// Live Preview, both of which raised the plain menu too.
+    /// Plain text — and a task checkbox in Live Preview, which raised the
+    /// plain menu too.
     Text,
-    /// A tag. Obsidian puts "Edit tag" where the plain menu's Format row
-    /// sits; both are left out here (Format is a submenu, Edit tag has no
-    /// command behind it), so a tag's rows are the plain menu's. The name
-    /// rides along for the probe-shaped row to come.
+    /// A link that names no file of the vault: an external one, a bare
+    /// address, or a note that is not there yet. The text rows, with "Edit
+    /// link" where Format does.
+    OtherLink,
+    /// A tag: "Edit tag" stands where the plain menu's Format row does.
     Tag(String),
     /// A wikilink that resolves to this vault file: the file menu's rows
     /// wrap the text rows.
@@ -622,7 +626,7 @@ impl Target {
             | Target::Leaf { .. } => "",
             Target::Editor(click) => match &click.spot {
                 Spot::Link(path) => path,
-                Spot::Text | Spot::Tag(_) => "",
+                Spot::Text | Spot::OtherLink | Spot::Tag(_) => "",
             },
         }
     }
@@ -1460,13 +1464,17 @@ fn editor_items(click: &EditorClick) -> Vec<Item> {
         ));
     }
     // Format, Paragraph and Insert. A link's and a tag's menus put Edit
-    // link or Edit tag where Format sits, which Scoria leaves out.
-    if matches!(click.spot, Spot::Text) {
-        out.push(Item {
+    // link or Edit tag where Format sits (`edit-link-tag.mjs`, `s01`).
+    out.push(match click.spot {
+        Spot::Text => Item {
             submenu: format_rows(&click.checks),
             ..item("Format", "paintbrush", S::Selection, P::Command(""))
-        });
-    }
+        },
+        Spot::Link(_) | Spot::OtherLink => {
+            item("Edit link", "text-cursor-input", S::Selection, P::EditLink)
+        }
+        Spot::Tag(_) => item("Edit tag", "text-cursor-input", S::Selection, P::EditLink),
+    });
     out.push(Item {
         submenu: paragraph_rows(&click.checks),
         ..item("Paragraph", "pilcrow", S::Selection, P::Command(""))
@@ -1731,6 +1739,7 @@ pub fn describe(menu: &Menu) -> Value {
         } => "search-match",
         Target::Editor(click) => match click.spot {
             Spot::Text => "editor",
+            Spot::OtherLink => "editor-other-link",
             Spot::Tag(_) => "editor-tag",
             Spot::Link(_) => "editor-link",
         },
@@ -3290,27 +3299,36 @@ mod tests {
     }
 
     /// "On a tag the Format row is replaced by Edit tag; the rest is the
-    /// plain menu." Edit tag has no command behind it, so a tag's rows are
-    /// the plain menu's without Format -- the one place the tag's name
-    /// still reaches is [`describe`].
+    /// plain menu", and a link that names no file has Edit link there
+    /// (`edit-link-tag.mjs`, `s01`, both modes).
     #[test]
-    fn a_tag_draws_the_plain_menu_without_format() {
-        let tag = Target::Editor(EditorClick {
-            checks: MenuChecks::default(),
-            spot: Spot::Tag("project".into()),
-            selection: String::new(),
-            selected: false,
-            spelling: None,
-        });
-        let plain: Vec<String> = drawn(&plain_click())
-            .into_iter()
-            .filter(|row| row != "Format")
-            .collect();
-        assert_eq!(drawn(&tag), plain);
-        assert_eq!(tag.path(), "", "a tag names no file");
+    fn edit_tag_and_edit_link_stand_where_format_does() {
+        for (spot, label) in [
+            (Spot::Tag("project".into()), "Edit tag"),
+            (Spot::OtherLink, "Edit link"),
+        ] {
+            let target = Target::Editor(EditorClick {
+                checks: MenuChecks::default(),
+                spot,
+                selection: String::new(),
+                selected: false,
+                spelling: None,
+            });
+            let want: Vec<String> = drawn(&plain_click())
+                .into_iter()
+                .map(|row| match row.as_str() {
+                    "Format" => label.to_string(),
+                    _ => row,
+                })
+                .collect();
+            assert_eq!(drawn(&target), want);
+            assert_eq!(target.path(), "", "it names no file");
+            let row = items(&target).into_iter().find(|i| i.label == label);
+            assert_eq!(row.unwrap().icon, "text-cursor-input");
+        }
     }
 
-    /// `s01-editor-menu-live`'s `onWikilink`, minus Edit link and Start
+    /// `s01-editor-menu-live`'s `onWikilink`, minus Start
     /// presentation: the three Open rows above the text
     /// rows, then Copy path, the action three and the
     /// system three. Dropping Start presentation empties the `view`
@@ -3334,6 +3352,7 @@ mod tests {
                 "Add link",
                 "Add external link",
                 "---",
+                "Edit link",
                 "Paragraph",
                 "Insert",
                 "---",

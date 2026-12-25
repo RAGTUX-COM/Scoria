@@ -212,33 +212,21 @@ impl Workspace {
                 });
                 RightTab::LocalGraph
             }
-            _ => return,
+            // One of the panes a fresh vault's docks hold.
+            _ => return self.close_side_pane(kind, window, cx),
         };
         if self.right_tab == tab {
             if let Some(next) = tab_after_close(tab, |t| self.pane_enabled(t)) {
                 self.select_right_tab(next, cx);
             }
         }
+        // The dock's last tab: the dock collapses, as Obsidian's did.
+        if self.dock_is_empty(false) {
+            self.right_visible = false;
+        }
         if self.file_properties_focus.is_focused(window) {
             self.focus_main(window, cx);
         }
-        cx.notify();
-    }
-
-    /// A right click on a closable sidebar tab: its menu at the click.
-    pub(super) fn open_side_tab_menu(
-        &mut self,
-        kind: &'static str,
-        position: gpui::Point<Pixels>,
-        cx: &mut Context<Self>,
-    ) {
-        self.file_menu = Some(file_menu::Menu {
-            position,
-            submenu: Default::default(),
-            plugin_rows: Vec::new(),
-            anchor: Anchor::TopLeft,
-            target: file_menu::Target::SideTab { kind },
-        });
         cx.notify();
     }
 
@@ -405,13 +393,21 @@ impl Workspace {
         // link resolved from the note the pane shows (`s11` of 2026-11-11).
         let this = cx.entity().downgrade();
         let from = path.clone();
+        // A right click on a value that is a link: its menu, as in the
+        // note's own block (`link-places.mjs` `p04`).
+        let menu = this.clone();
+        let on_menu: reading::view::MenuHandler = Rc::new(move |target, text, at, _, cx| {
+            let _ = menu.update(cx, |this, cx| {
+                this.open_reading_menu(target, text.as_deref(), at, cx)
+            });
+        });
         let reading_host = ReadingHost {
             properties: PropertiesInDocument::Visible,
             copied: None,
             on_copy: Rc::new(|_, _| {}),
             on_task: Rc::new(|_, _| {}),
             on_remove_item: None,
-            on_menu: None,
+            on_menu: Some(on_menu),
             hover: Some(HoverHost {
                 on_hover: Rc::new(move |hover, _, cx| {
                     let from = from.clone();

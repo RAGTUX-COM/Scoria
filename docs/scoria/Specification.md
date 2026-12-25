@@ -614,7 +614,8 @@ Show in system explorer, Reveal file in navigation (`system`), the danger pair, 
 tab's menu stops after Split down; a popout's tab has the same menu as the vault window's,
 Move to new window included (it moves the tab into a fresh window). A sidebar tab has Close,
 Pin, Link with tab..., Move to new window, Split right (disabled) and Split down; the Files
-view's has Close alone.
+view's has Close alone. Every pane's menu and what its rows do:
+[[Specification#A sidebar tab's menu, 2026-12-25]].
 
 **A right click does not make the tab active**, and an inactive tab's menu is short: the close
 rows, Pin, Link with tab..., Move to new window — no splits and no file rows.
@@ -14895,9 +14896,73 @@ rendered (`http://www.x`, not made `https`), and the created note opens in Live 
 
 **Scoria** has the three rows since 2026-12-25 in both editing modes and the reading view, with those addresses,
 files, modes and places. *Open link in default browser* takes the way a click on the link takes, question
-included. *Create this file* says "Created …", as a click on the link does. **Not built:** the rows on a reference
-link and in a table's cell in Live Preview; the reading view's *Copy*. **Not probed:** *Copy* there, and the menu
-on a link in a callout or an embed.
+included. *Create this file* says "Created …", as a click on the link does. The rows on a reference link and in a
+table's cell and the reading view's *Copy* followed the same day, below. **Not probed:** the menu on a link in a
+callout or an embed.
+
+### Links in a cell, by reference, in a property and in a base, 2026-12-25
+
+Obsidian 1.15.1 at the start and the end of the run (`tools/obsidian-probe/link-places.mjs`, results in
+`tools/obsidian-probe/results/2026-12-25-link-places.json`), the opener replaced as above.
+
+**Copy** in the reading view's link menu (`lucide-copy`, `clipboard`) copies the link's words as drawn (`site` of
+`[site](https://…)`, `Nowhere` of `[[Nowhere]]`), whatever else is selected, with no notice. On a link to a file
+that is there the menu is the file's: *Open in new tab*, *Open to the right*, *Open in new window*, ---,
+*Rename...*, *Move file to...*, *Bookmark...*, ---, *Copy*, ---, *Copy path*, ---, *Open in default app*, *Show in
+system explorer*, *Reveal file in navigation*.
+
+**A table's cell** in Live Preview is drawn as the reading view draws it, and its links have the reading view's
+menus, *Copy* included, above the table's own rows (*Row*, *Column*, ---, the two sorts); on a resolved link
+*Copy path* and the system rows come after the table's. A click on a cell's link opens it, with Ctrl or without,
+and the cell is not opened for editing.
+
+**Reference links**, the same in Live Preview and Source mode:
+
+| Written | Menu | Click |
+| --- | --- | --- |
+| `[full][r]`, `[r][]`, with `[r]: https://…` | *Open link in default browser*, ---, *Add link*, *Add external link*, ---, *Paragraph*, *Insert*, ---, the clipboard rows, ---, *Copy URL*: no *Edit link*, no *Format* | opens the definition's address |
+| `[r]` | the text menu, *Format* included | nothing |
+| `[none][nope]`, no definition | the text menu without *Format* | nothing |
+| `[note][n]`, with `[n]: Other.md` | the first row's; *Copy URL* copies `Other.md`, *Open link in default browser* does nothing | the notice "Cannot open location “Other.md”" |
+| the address in `[r]: https://…` | the first row's with *Edit link* | opens it |
+
+A plain click follows in Live Preview, Ctrl+click in both modes.
+
+**A property's value** is a link when the whole of it is an address: `https://…`, `http://…`, `HTTPS://…`,
+`mailto:…`, `tel:…`, `file:///…`, `obsidian://…`, `about:blank`, `foo:bar`, `key:value`, `a:b`, `C:\x.exe`; a mail
+address (`a@example.invalid`, which goes to `mailto:`); and `[t](https://…)` or `[t](Other.md)`, which show `t`.
+Not a link: `www.example.invalid`, a bare domain, `a@b`, `http:`, `1foo:bar`, a value with an address among other
+words, with a space in it or before it, and `javascript:`, `vbscript:` and `data:`. An item of a list is a link
+by the same rule. It is drawn as a wikilink value is (`metadata-link-inner external-link`: the accent colour,
+underlined, a pointer), with a pencil (`metadata-link-flair`, `lucide-pencil`) that shows on hover. A click on the
+link opens it, as do Ctrl+click, a middle click and a double click; a click on the pencil or beside the link
+opens the field on the text as written. Its menu is *Open link in default browser*, ---, *Copy URL*, with no
+*Copy*; a list's item has *Edit*, *Copy* and *Remove from list* after them. Live Preview, the reading view and the
+File properties pane agree, except that in the pane a click beside the link opens it too. Nothing is written.
+
+**A base's cell** on such a property is drawn the same, opens the same on a click on the words and edits on a
+click beside them, and has the same two rows; a `link("https://…", "shown")` is an `a.external-link`.
+
+**Scoria** since 2026-12-25: the reading view's menus carry *Copy*, on the three kinds of link; a link in a table's
+cell in Live Preview raises them; `[text][label]` and `[label][]` have the reference row's menu and are followed,
+the definition's address is a link where it stands; a property's value and a base's text cell are links by the
+rule above, in the link colour and underlined, followed on a click on the words and edited on a click beside
+them, with the two rows on a right click. Every one of them opens through `Workspace::open_address`, so the
+question of the next section is asked and what it refuses is refused. A double click on a property's or a cell's
+link follows it once, on its first press, and the second press is the link's and does nothing, so the question
+the first raised stays up. *Copy* copies the words of the link that was clicked, also where two links of a
+paragraph go to one address. A line is a definition where the whole note parses it as one: `[x]: y` in a code
+block or after a paragraph's text is no link. In a block Live Preview renders, a right click on a tag, on a
+footnote's number or on an address with no scheme of two letters or more (`a:b`, `C:\x.exe`) raises no link menu
+and is the editor's, with its text menu, as before. Differences: a table has no *Row*, *Column*
+and sort rows of its own in Scoria, so a cell's link menu ends where the link's rows end; a click on a link in a
+table's cell in Live Preview, with Ctrl or without, opens the cell's field and does not follow the link; a
+reference with no definition keeps *Format* in its menu; a second definition of a label the note already defines
+is not a link where it stands; a property's link has no pencil, and is followed on the press rather than
+the release; a list's item has the link's two rows without *Edit*, *Copy* and *Remove from list*; a property's
+link whose scheme is one letter has no link menu; a middle click on a property's link opens it only when the button is
+held across a frame, as a hand holds it; in a base only the table layout's cells are links, and a list cell's
+pills are not.
 
 ### The question before a link opens another application, 2026-12-25
 
@@ -14948,7 +15013,85 @@ from the vault, with these differences:
   refused scheme so disguised is refused.
 - The choice is `openSchemes` in `scoria.json`, Scoria's counterpart of `obsidian.json`.
 
-**Not built:** an address in a property or a base's cell is not a link in Scoria, so nothing there opens or asks.
+An address in a property or in a base's cell is a link since 2026-12-25 (the section above) and asks as a link in
+the note does.
+
+### A sidebar tab's menu, 2026-12-25
+
+Obsidian 1.15.1 at the start and the end of the run (`tools/obsidian-probe/side-tab-menu.mjs`, results in
+`tools/obsidian-probe/results/2026-12-25-side-tab-menu.json`), a fresh vault with File properties opened by its
+command and a `footnotes` leaf put in the dock; the Footnotes plugin was off, so that leaf was an unknown view.
+
+**The rows**
+
+| Pane | The tab its group shows | Another tab of the group |
+| --- | --- | --- |
+| Files, Search, Tags | *Close* | *Close* |
+| Bookmarks, Backlinks, Outgoing links, All properties, Outline, File properties, the unknown view | *Close*, ---, *Pin*, *Link with tab...*, ---, *Move to new window*, *Split right* (disabled), *Split down* | *Close*, ---, *Pin*, *Link with tab...*, ---, *Move to new window* |
+
+*Close* is `lucide-x` in `close`; *Pin* (`lucide-pin`) and *Link with tab...* (`lucide-link`) are in `pane`; *Move
+to new window* (`lucide-picture-in-picture`), *Split right* (`lucide-separator-vertical`) and *Split down*
+(`lucide-separator-horizontal`) in `open`. Whether the pane is the active leaf changes nothing. A pinned tab reads
+*Unpin*, a linked one *Unlink tab*.
+
+**Close** takes the leaf out of its group. The group then shows the tab that was after it (each close in the run
+was of a group's first or last tab; one in the middle was not tried), the note stays the active leaf and the focus
+is the body's. The pane's command (`file-explorer:open`, `global-search:open`, `bookmarks:open`, `backlink:open`,
+`outgoing-links:open`, `tag-pane:open`, `properties:open`, `outline:open`, `properties:open-local`) makes the leaf
+again, **last** in the dock's tab group, shows it, expands the dock and makes it active; with the leaf there it
+only reveals it. The last tab closed, the dock collapses with `"children": []`; expanded, it says "The sidebar is
+empty, try dragging a tab here." (`div.workspace-sidedock-empty-state`), and a pane's command then makes a new tab
+group in it. Mod+W with an unpinned side pane the active leaf closes it.
+
+**Pin** writes `"pinned": true` twice in the leaf, after `type` and after the view's inner `state`; the header gains
+a `workspace-tab-header-status-icon mod-pinned` (`lucide-pin`, "Unpin") and loses its close button. A pinned
+Backlinks or Outline takes the note's name into its title ("Backlinks for Alpha", "Outline of Alpha") and **keeps
+that note** when another is opened; a pinned Bookmarks only carries the flag. *Close* closes a pinned side tab all
+the same, *Unpin* takes both keys out, and a click on the pin of the tab shown unpins. All properties' *Pin* was
+not clicked.
+
+**Split right** is disabled and a click on it does nothing. **Split down** makes a second tab group below the
+first in the dock, each half its height, holding a new leaf of the same view, which becomes active; that one tab's
+menu was read as *Close* alone, and *Close* takes the group away again.
+
+**Move to new window** takes the leaf out of the dock into `floating` (a `window` holding a `tabs` group), where
+it is drawn with a view header; the pane's command then adds no leaf to the dock, and closing the window
+discards the leaf.
+
+**Link with tab...** asks for a tab; a press on a note's tab gives the side leaf a `"group"` after its `state`, a
+`mod-linked` icon ("Unlink tab") and the note's name in its title. A linked Outline stayed on its note while an
+unlinked Backlinks followed the note opened in another tab; *Unlink tab* took `group` out and it followed again.
+
+**A quit** writes the docks as they stand: a closed pane has no leaf, a pinned one its two keys, and `currentTab` is
+left out when it is 0.
+
+**Scoria** since 2026-12-25 has the menu on every sidebar tab, the local graph's included, with these rows and
+icons by pane and by whether the tab is shown.
+
+- *Close* is run for every pane: the tab goes, the dock shows a neighbour (the one before it in the right dock, as
+  File properties' close did on 2026-11-15; the one after it in the left), the keyboard is the note's, and the
+  pane's command brings it back and shows it. A dock left with no tab collapses and says the same words when
+  expanded. On a quit `workspace.json` loses the closed panes' leaves, an emptied dock has `"children": []`, and a
+  pane made again is written last in the dock's first tab group; a file whose docks lack a pane's leaf is read as
+  that pane closed, while its plugin is on. A file with one dock only says so of the panes made in that dock: the
+  other dock is written with its default leaves, and its panes are open. A start and a quit with nothing closed,
+  reopened or pinned in between add no leaf to the docks the file had, take none out and move none, whatever
+  groups, unknown views and keys they hold. Whatever
+  shows a pane from elsewhere makes its leaf again as its command does: a folder's bookmark and the quick
+  switcher's folder row for Files, a tag's click for Search. Turning a pane's core plugin on in Settings brings a
+  closed pane back too (**unprobed** in Obsidian, whose plugins make their leaf when the user enables them).
+- *Pin* and *Unpin* are run on Bookmarks and All properties, where a pin is the flag alone: the two keys in the
+  places above, read back at the next start, and a pin over the tab's corner that unpins on a click (its place in
+  an icon-only header was not measured). A leaf whose pin the session did not change keeps the keys it was read
+  with.
+- **Not built**, drawn greyed with "not in Scoria yet" in the tooltip and inert, as the canvas menus draw theirs:
+  *Pin* on Backlinks, Outgoing links, Outline, File properties, Footnotes and the local graph, because a pinned
+  pane keeps its own note and Scoria's panes show the active one; *Link with tab...*, for the same reason; *Move
+  to new window*, because a popout holds tab groups and not a dock's pane; *Split down*, because a dock is one tab
+  group. *Split right* is disabled as in Obsidian.
+- Differences: Scoria draws a dock's tabs in one fixed order, so a pane made again returns to its place on screen
+  while its leaf is written last; the leaf is written at the quit and not at the command; the local graph's *Copy
+  screenshot* is left out; Mod+W closes File properties alone among the side panes.
 
 ### Where a plugin's menu rows land, 2026-12-24
 

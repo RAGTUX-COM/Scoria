@@ -102,6 +102,7 @@ mod linked_tabs;
 mod linked_view;
 mod local_graph_pane;
 mod local_graph_tab;
+mod side_tabs;
 mod stacked;
 mod vault_git;
 
@@ -849,7 +850,7 @@ fn plugin_menu_target(
             folder,
         })
     };
-    Some(match target {
+    Some(match target.unwrapped() {
         T::File(path) | T::Linked(path) | T::View(path) | T::Row(path) => file(path, false),
         T::Note { path, .. } | T::Search { path, .. } => file(path, false),
         T::Tab { path, .. } if !path.is_empty() => file(path, false),
@@ -4727,6 +4728,8 @@ pub struct Workspace {
     file_properties_open: bool,
     /// The Footnotes pane: whether its leaf exists, and its rows.
     footnotes: footnotes_pane::FootnotesPane,
+    /// Which sidebar panes are closed and which are pinned.
+    side_tabs: side_tabs::SideTabs,
     /// Stacked groups' scroll and the reading views of their other panes.
     stacks: stacked::Stacks,
     /// Each note's unlinked mentions as last found, for the backlinks
@@ -4829,6 +4832,12 @@ fn bases_subscription(bases: &Entity<BasesView>, cx: &mut Context<Workspace>) ->
         }
         BasesEvent::Edited => this.schedule_save(cx),
         BasesEvent::Report(message) => this.report(message.clone(), cx),
+        BasesEvent::OpenAddress(address) => this.open_address(address, cx),
+        BasesEvent::AddressMenu { address, position } => {
+            let target = file_menu::Target::External(address.clone());
+            this.file_menu = Some(file_menu::Menu::new(*position, Anchor::TopLeft, target));
+            cx.notify();
+        }
         BasesEvent::SetProperty { path, key, value } => {
             this.set_note_property(&bases, path.clone(), key.clone(), value.clone(), cx)
         }
@@ -4939,9 +4948,11 @@ fn view_subscriptions(
                     this.link_in_new_tab = true;
                     this.follow_link(target.clone(), cx);
                 }
-                ReadingEvent::ContextMenu { target, position } => {
-                    this.open_reading_menu(target.clone(), *position, cx)
-                }
+                ReadingEvent::ContextMenu {
+                    target,
+                    text,
+                    position,
+                } => this.open_reading_menu(target.clone(), text.as_deref(), *position, cx),
             },
         ),
         cx.subscribe(reading, |this, _, event: &TaskToggled, cx| {
@@ -4982,11 +4993,17 @@ fn view_subscriptions(
                     this.assign_property_type(key.clone(), *ty, cx)
                 }
                 EditorEvent::PropertyTypeCleared { key } => this.clear_property_type(key, cx),
+                EditorEvent::LinkMenu {
+                    target,
+                    text,
+                    position,
+                } => this.open_reading_menu(target.clone(), text.as_deref(), *position, cx),
                 EditorEvent::ContextMenu {
                     position,
                     selection,
                     selected,
                     link,
+                    reference,
                     spelling,
                     checks,
                     before,
@@ -4996,6 +5013,7 @@ fn view_subscriptions(
                         selection.clone(),
                         *selected,
                         link.clone(),
+                        *reference,
                         spelling.clone(),
                         *checks,
                         cx,
@@ -5307,7 +5325,7 @@ impl Workspace {
                     BookmarkEvent::Search(query) => this.show_search(query, Some(window), cx),
                     BookmarkEvent::Graph => this.show_graph(false, window, cx),
                     BookmarkEvent::Folder(path) => {
-                        this.left_tab = LeftTab::Files;
+                        this.show_left(LeftTab::Files);
                         let path = path.clone();
                         this.explorer.update(cx, |e, cx| e.reveal_folder(&path, cx));
                         cx.notify();
@@ -5515,7 +5533,7 @@ impl Workspace {
                     }
                     SwitcherEvent::Folder(path) => {
                         this.close_modal(window, cx);
-                        this.left_tab = LeftTab::Files;
+                        this.show_left(LeftTab::Files);
                         let path = path.clone();
                         this.explorer.update(cx, |e, cx| e.reveal_folder(&path, cx));
                         cx.notify();
@@ -5856,6 +5874,7 @@ impl Workspace {
             property_filter,
             file_properties_open: false,
             footnotes: footnotes_pane::FootnotesPane::default(),
+            side_tabs: Default::default(),
             stacks: stacked::Stacks::default(),
             doc_mentions: HashMap::new(),
             file_properties_focus,
@@ -6805,9 +6824,14 @@ impl Workspace {
         let Some(state) = self.state.clone() else {
             return;
         };
+        let pane_plugins = self.pane_plugins();
         if let Err(err) = state.apply_setting(&change) {
             self.report(format!("{} could not be written: {err}", change.file()), cx);
             return;
+        }
+        // A sidebar pane closed from its tab comes back with its plugin.
+        if matches!(change, SettingChange::CorePlugins(_)) {
+            self.follow_pane_plugins(pane_plugins);
         }
         // The registry is what the palette, the Hotkeys tab and the key
         // bindings read. Both a hotkey change and a core-plugin toggle
@@ -8012,6 +8036,7 @@ impl Workspace {
     /// Shows a right-dock tab, bringing what it shows up to date first: the
     /// Outline is kept current only while it is the pane on screen.
     fn select_right_tab(&mut self, which: RightTab, cx: &mut Context<Self>) {
+        self.reopen_side_pane(which.kind());
         self.right_tab = which;
         self.refresh_outline_from_buffer(cx);
         cx.notify();
@@ -8040,7 +8065,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.left_visible = true;
-        self.left_tab = LeftTab::Search;
+        self.show_left(LeftTab::Search);
         self.search.update(cx, |s, cx| s.set_query(query, cx));
         if let Some(window) = window {
             window.focus(&self.search.focus_handle(cx), cx);
@@ -8713,7 +8738,7 @@ impl Workspace {
             "file-explorer:open" => {
                 self.leave_search_field(window, cx);
                 self.left_visible = true;
-                self.left_tab = LeftTab::Files;
+                self.show_left(LeftTab::Files);
                 self.explorer.update(cx, |e, cx| e.focus_tree(window, cx));
                 cx.notify();
             }
@@ -8722,7 +8747,7 @@ impl Workspace {
                 None => {
                     self.leave_search_field(window, cx);
                     self.left_visible = true;
-                    self.left_tab = LeftTab::Files;
+                    self.show_left(LeftTab::Files);
                     self.explorer.update(cx, |e, cx| e.focus_tree(window, cx));
                     cx.notify();
                 }
@@ -8917,7 +8942,7 @@ impl Workspace {
             }
             "bookmarks:open" => {
                 self.left_visible = true;
-                self.left_tab = LeftTab::Bookmarks;
+                self.show_left(LeftTab::Bookmarks);
                 cx.notify();
             }
             "bookmarks:bookmark-current-view" => self.start_bookmark_current_view(window, cx),
@@ -11972,7 +11997,7 @@ impl Workspace {
     fn reveal_in_navigation(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.leave_search_field(window, cx);
         self.left_visible = true;
-        self.left_tab = LeftTab::Files;
+        self.show_left(LeftTab::Files);
         self.explorer
             .update(cx, |e, cx| e.reveal_and_focus(path, window, cx));
         cx.notify();
@@ -12975,7 +13000,7 @@ impl Workspace {
     fn name_new_folder(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.leave_search_field(window, cx);
         self.left_visible = true;
-        self.left_tab = LeftTab::Files;
+        self.show_left(LeftTab::Files);
         self.explorer.update(cx, |e, cx| e.start_rename(path, cx));
         cx.notify();
     }
@@ -13341,7 +13366,7 @@ impl Workspace {
             b.insert_at(&target, group);
         });
         self.left_visible = true;
-        self.left_tab = LeftTab::Bookmarks;
+        self.show_left(LeftTab::Bookmarks);
         self.bookmarks.update(cx, |p, cx| p.start_rename(&at, cx));
     }
 
@@ -18450,6 +18475,7 @@ impl Workspace {
             .get("right")
             .is_some_and(|right| leaf_of_kind(right, "footnotes").is_some());
         self.restore_local_graph(&layout, cx);
+        self.restore_side_tabs(&layout);
         self.layout = Some(layout);
     }
 
@@ -18623,6 +18649,7 @@ impl Workspace {
             }
             self.write_local_graph_leaf(right, cx);
         }
+        self.write_side_tabs(object);
         // The Files leaf's own state, where the file has that leaf.
         {
             let explorer = self.explorer.read(cx);
@@ -19143,6 +19170,7 @@ impl Workspace {
                 LeftTab::Bookmarks => "bookmarks",
             }),
         );
+        left.insert("side_tabs".into(), self.describe_side_tabs(true));
         left.insert("explorer".into(), self.explorer.read(cx).describe(rows));
         left.insert("search".into(), self.search.read(cx).describe(rows, cx));
         left.insert(
@@ -19152,6 +19180,7 @@ impl Workspace {
 
         let mut right = Map::new();
         right.insert("visible".into(), json!(self.right_visible));
+        right.insert("side_tabs".into(), self.describe_side_tabs(false));
         right.insert("tree_keyboard".into(), json!(self.dock_tree_keyboard));
         right.insert("width".into(), json!(self.right_width));
         right.insert(
@@ -19783,7 +19812,7 @@ impl Workspace {
         if name == "explorer" {
             self.leave_search_field(window, cx);
             self.left_visible = true;
-            self.left_tab = LeftTab::Files;
+            self.show_left(LeftTab::Files);
             self.explorer.update(cx, |e, cx| e.focus_tree(window, cx));
             cx.notify();
             return Ok(());
@@ -20307,11 +20336,17 @@ impl Workspace {
         selection: String,
         selected: bool,
         link: Option<LinkTarget>,
+        reference: bool,
         spelling: Option<crate::spellcheck::SpellHit>,
         checks: file_menu::MenuChecks,
         cx: &mut Context<Self>,
     ) {
-        let spot = file_menu::Spot::of_link(link, |link| self.link_path(link));
+        let spot = match &link {
+            Some(LinkTarget::External(destination)) if reference => {
+                file_menu::Spot::of_reference(destination)
+            }
+            _ => file_menu::Spot::of_link(link, |link| self.link_path(link)),
+        };
         self.file_menu = Some(file_menu::Menu {
             position,
             submenu: Default::default(),
@@ -20329,24 +20364,30 @@ impl Workspace {
     }
 
     /// A right click on a link in the reading view, the one menu that view
-    /// raises: the file menu on a link to a file, and on an external or a
-    /// dangling link the rows the editor's menu has for it. No plugin is
-    /// asked for rows on those two, as in Obsidian (`plugin-menu-rows.mjs`
-    /// `s05`): there is no file to name.
+    /// raises, and on a link in a block Live Preview renders (a table's
+    /// cell): the file menu on a link to a file, and on an external or a
+    /// dangling link the rows the editor's menu has for it, each with the
+    /// Copy row that copies `text`, the link as drawn (a property's link
+    /// has none). No plugin is asked
+    /// for rows on those two, as in Obsidian (`plugin-menu-rows.mjs` `s05`):
+    /// there is no file to name.
     fn open_reading_menu(
         &mut self,
         target: LinkTarget,
+        text: Option<&str>,
         position: gpui::Point<Pixels>,
         cx: &mut Context<Self>,
     ) {
-        match file_menu::Target::of_reading(target, |link| self.link_path(link)) {
-            Some(file_menu::Target::Linked(path)) => self.open_file_menu(path, position, cx),
-            Some(target) => {
-                self.file_menu = Some(file_menu::Menu::new(position, Anchor::TopLeft, target));
-                cx.notify();
-            }
-            None => {}
+        let Some(target) = file_menu::Target::of_reading(target, text, |l| self.link_path(l))
+        else {
+            return;
+        };
+        let on_file = matches!(target.unwrapped(), file_menu::Target::Linked(_));
+        self.file_menu = Some(file_menu::Menu::new(position, Anchor::TopLeft, target));
+        if on_file {
+            self.ask_plugin_rows(None, cx);
         }
+        cx.notify();
     }
 
     /// "Create this file" on a dangling link: the file a click on the link
@@ -20374,13 +20415,28 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // A rendered link's menu is the wrapped one's with Copy.
+        if let file_menu::Target::Rendered { on, text } = target {
+            if pick == Pick::CopyLinkText {
+                cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+                return;
+            }
+            return self.file_menu_pick(pick, on, window, cx);
+        }
         let path = target.path().to_string();
         match pick {
-            Pick::CloseTab if matches!(target, file_menu::Target::SideTab { .. }) => {
-                if let file_menu::Target::SideTab { kind } = target {
-                    self.close_side_leaf(kind, window, cx);
+            Pick::CloseTab | Pick::TogglePin
+                if matches!(target, file_menu::Target::SideTab { .. }) =>
+            {
+                if let file_menu::Target::SideTab { kind, .. } = target {
+                    match pick {
+                        Pick::CloseTab => self.close_side_leaf(kind, window, cx),
+                        _ => self.toggle_side_pin(kind, cx),
+                    }
                 }
             }
+            // Drawn greyed and never clickable.
+            Pick::NotBuilt => {}
             Pick::CloseTab
             | Pick::CloseOthers
             | Pick::CloseAfter
@@ -20466,6 +20522,8 @@ impl Workspace {
                     self.follow_link(LinkTarget::External(url.to_string()), cx);
                 }
             }
+            // Copied above: only a rendered link's menu has the row.
+            Pick::CopyLinkText => {}
             Pick::CopyUrl => {
                 if let Some(url) = target.link() {
                     cx.write_to_clipboard(ClipboardItem::new_string(url.to_string()));
@@ -22659,6 +22717,10 @@ impl Workspace {
 
     /// Whether a left-dock pane's core plugin is on, by its id.
     fn left_pane_enabled(&self, id: &str) -> bool {
+        let kind = if id == "global-search" { "search" } else { id };
+        if self.side_pane_closed(kind) {
+            return false;
+        }
         self.state
             .as_ref()
             .is_none_or(|state| state.core_plugin_enabled(id))
@@ -22685,6 +22747,9 @@ impl Workspace {
             return false;
         }
         if tab == RightTab::LocalGraph && !self.local_graph_open {
+            return false;
+        }
+        if self.side_pane_closed(tab.kind()) {
             return false;
         }
         self.state
@@ -22720,6 +22785,7 @@ impl Workspace {
         }
         let tab = self.right_tab;
         let body: gpui::AnyElement = match tab {
+            _ if self.dock_is_empty(false) => Self::render_empty_dock(theme),
             RightTab::Backlinks => self.render_backlinks_pane(theme, cx),
             RightTab::Outgoing => self.render_outgoing_pane(theme, cx),
             RightTab::Outline => self.render_outline_pane(theme, cx),
@@ -22752,26 +22818,8 @@ impl Workspace {
                     },
                     cx,
                 );
-                // The two leaves a command makes can be closed from their
-                // tab's menu, and the command makes them again.
-                let kind = match which {
-                    RightTab::FileProperties => Some("file-properties"),
-                    RightTab::Footnotes => Some("footnotes"),
-                    RightTab::LocalGraph => Some("localgraph"),
-                    _ => None,
-                };
-                div()
-                    .child(button)
-                    .when_some(kind, |d, kind| {
-                        d.on_mouse_down(
-                            MouseButton::Right,
-                            cx.listener(move |this, e: &MouseDownEvent, _, cx| {
-                                cx.stop_propagation();
-                                this.open_side_tab_menu(kind, e.position, cx);
-                            }),
-                        )
-                    })
-                    .into_any_element()
+                // Every tab has its menu, and a pin while it is pinned.
+                this.side_tab(which.kind(), button, theme, cx)
             })
         };
         let frameless = self.frameless;
@@ -24446,6 +24494,7 @@ impl Render for Workspace {
         }
         let left_tab = self.left_tab;
         let left_body: gpui::AnyElement = match left_tab {
+            _ if self.dock_is_empty(true) => Self::render_empty_dock(&theme),
             LeftTab::Files => self.explorer.clone().into_any_element(),
             LeftTab::Search => self.search.clone().into_any_element(),
             LeftTab::Bookmarks => self.bookmarks.clone().into_any_element(),
@@ -24477,7 +24526,7 @@ impl Render for Workspace {
                     .border_b_1()
                     .border_color(theme.tokens.tab_outline_color)
                     .children(self.left_pane_enabled("file-explorer").then(|| {
-                        self.dock_tab(
+                        let tab = self.dock_tab(
                             "Files",
                             "folder-closed",
                             left_tab == LeftTab::Files,
@@ -24488,10 +24537,11 @@ impl Render for Workspace {
                                 cx.notify();
                             },
                             cx,
-                        )
+                        );
+                        self.side_tab("file-explorer", tab, &theme, cx)
                     }))
                     .children(self.left_pane_enabled("global-search").then(|| {
-                        self.dock_tab(
+                        let tab = self.dock_tab(
                             "Search",
                             "search",
                             left_tab == LeftTab::Search,
@@ -24501,26 +24551,28 @@ impl Render for Workspace {
                                 this.show_search(&q, Some(window), cx);
                             },
                             cx,
-                        )
+                        );
+                        self.side_tab("search", tab, &theme, cx)
                     }))
-                    .when(bookmarks_on, |d| {
+                    .when(bookmarks_on && self.left_pane_enabled("bookmarks"), |d| {
                         // A Files row held over the tab opens the pane, as
                         // a drag held over a tab header does in Obsidian, so
                         // the row can be dropped among the bookmarks.
+                        let tab = self.dock_tab(
+                            "Bookmarks",
+                            "bookmark",
+                            left_tab == LeftTab::Bookmarks,
+                            &theme,
+                            |this, window, cx| {
+                                this.leave_search_field(window, cx);
+                                this.left_tab = LeftTab::Bookmarks;
+                                cx.notify();
+                            },
+                            cx,
+                        );
                         d.child(
                             div()
-                                .child(self.dock_tab(
-                                    "Bookmarks",
-                                    "bookmark",
-                                    left_tab == LeftTab::Bookmarks,
-                                    &theme,
-                                    |this, window, cx| {
-                                        this.leave_search_field(window, cx);
-                                        this.left_tab = LeftTab::Bookmarks;
-                                        cx.notify();
-                                    },
-                                    cx,
-                                ))
+                                .child(self.side_tab("bookmarks", tab, &theme, cx))
                                 .on_drag_move(cx.listener(
                                     |this, event: &DragMoveEvent<explorer::FileDrag>, _, cx| {
                                         if event.bounds.contains(&event.event.position)
@@ -27693,7 +27745,14 @@ mod tests {
             (tab(""), None),
             (T::Blank, None),
             (T::Leaf { graph: true }, None),
-            (T::SideTab { kind: "footnotes" }, None),
+            (
+                T::SideTab {
+                    kind: "footnotes",
+                    shown: true,
+                    pinned: false,
+                },
+                None,
+            ),
         ] {
             assert_eq!(plugin_menu_target(&target, None), want, "{target:?}");
         }

@@ -164,6 +164,26 @@ pub fn value_text(text: &str, ty: PropertyType, next_id: &mut usize) -> RichText
             images: Vec::new(),
         };
     }
+    if matches!(ty, PropertyType::Text | PropertyType::MultiText) {
+        if let Some((shown, target)) = address_link(text) {
+            let whole = 0..shown.len();
+            runs.push((
+                whole.clone(),
+                InlineStyle {
+                    link: true,
+                    ..Default::default()
+                },
+            ));
+            links.push((whole, target));
+            return RichText {
+                id,
+                text: shown,
+                runs,
+                links,
+                images: Vec::new(),
+            };
+        }
+    }
     if ty == PropertyType::Tags {
         // Every item of `tags` is a tag whether or not it is written with `#`.
         let whole = 0..text.len();
@@ -196,6 +216,87 @@ pub fn value_text(text: &str, ty: PropertyType, next_id: &mut usize) -> RichText
         links,
         images: Vec::new(),
     }
+}
+
+/// The link a text value or a list's item is when the whole of it is an
+/// address, with the words it shows, as Obsidian 1.15.1 draws it
+/// (`link-places.mjs` `p04`, 2026-12-25): anything with a scheme and
+/// something after it (`https://…`, `mailto:…`, `tel:…`, `foo:bar`,
+/// `C:\x`), a mail address (which goes to `mailto:`), and a Markdown link,
+/// which shows its text. Not a value with a space in it, one that only
+/// holds an address among other words, `www.…`, a bare domain, nor
+/// `javascript:`, `vbscript:` and `data:`.
+pub fn address_link(text: &str) -> Option<(String, LinkTarget)> {
+    if let Some((shown, dest)) = markdown_link(text) {
+        let target = if is_address(dest) {
+            LinkTarget::External(dest.to_string())
+        } else if scoria_markdown::html::is_vault_destination(dest) {
+            LinkTarget::Internal(scoria_markdown::html::percent_decode(dest).into_owned())
+        } else {
+            return None;
+        };
+        return Some((shown.to_string(), target));
+    }
+    if is_address(text) {
+        return Some((text.to_string(), LinkTarget::External(text.to_string())));
+    }
+    is_mail_address(text).then(|| {
+        (
+            text.to_string(),
+            LinkTarget::External(format!("mailto:{text}")),
+        )
+    })
+}
+
+/// What a left press on a value's link does, by Shift and the press's place
+/// in a multiple click: `Some(true)` follows the link, `Some(false)` is the
+/// link's and does nothing, `None` leaves the press to the cell around it.
+///
+/// A double click on the link opened it once in Obsidian and opened no
+/// field (`link-places.mjs` `p04`, `p05`), so only a click's first press
+/// follows: the second would open the address again, and where the first
+/// raised the question it would land beside the question and dismiss it.
+/// With Shift the press is the cell's, as before.
+pub fn link_press(shift: bool, click_count: usize) -> Option<bool> {
+    (!shift).then_some(click_count <= 1)
+}
+
+/// `[text](destination)` and nothing else.
+fn markdown_link(text: &str) -> Option<(&str, &str)> {
+    let (shown, dest) = text
+        .strip_prefix('[')?
+        .strip_suffix(')')?
+        .split_once("](")?;
+    let plain = |s: &str| !s.is_empty() && !s.contains(['[', ']', '(', ')']);
+    (plain(shown) && plain(dest) && !dest.contains(char::is_whitespace)).then_some((shown, dest))
+}
+
+/// A scheme, a colon and something after it, with no space anywhere; the
+/// three schemes Obsidian leaves as text are not addresses here.
+fn is_address(text: &str) -> bool {
+    let Some((scheme, rest)) = text.split_once(':') else {
+        return false;
+    };
+    let named = scheme.starts_with(|c: char| c.is_ascii_alphabetic())
+        && scheme
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '.' | '-'));
+    let refused = ["javascript", "vbscript", "data"]
+        .iter()
+        .any(|s| scheme.eq_ignore_ascii_case(s));
+    named && !refused && !rest.is_empty() && !text.contains(char::is_whitespace)
+}
+
+/// `name@host.tld`: one `@`, and a dot inside what follows it.
+fn is_mail_address(text: &str) -> bool {
+    let Some((name, host)) = text.split_once('@') else {
+        return false;
+    };
+    let dotted = host.contains('.') && !host.starts_with('.') && !host.ends_with('.');
+    !name.is_empty()
+        && dotted
+        && !host.contains('@')
+        && !text.contains(|c: char| c.is_whitespace() || c == ':' || c == '/')
 }
 
 /// What a wikilink value shows: its alias, or the target without a subpath.
@@ -971,6 +1072,90 @@ mod tests {
         assert_eq!(t.links[0].1, LinkTarget::Internal("Target".into()));
         assert_eq!(t.links[0].0, 0..t.text.len());
         assert!(t.runs[0].1.link);
+    }
+
+    /// Which values Obsidian 1.15.1 draws as a link (`link-places.mjs`
+    /// `p04`), and where each goes.
+    #[test]
+    fn a_value_that_is_an_address_is_a_link() {
+        let external = |s: &str| Some((s.to_string(), LinkTarget::External(s.to_string())));
+        for address in [
+            "https://example.invalid/p",
+            "http://example.invalid/",
+            "HTTPS://example.invalid/UP",
+            "mailto:a@example.invalid",
+            "foo:bar",
+            "file:///tmp/nothing",
+            "obsidian://open?file=Other",
+            "tel:+123",
+            "about:blank",
+            "C:\\x.exe",
+            "key:value",
+            "a:b",
+        ] {
+            assert_eq!(address_link(address), external(address), "{address}");
+        }
+        for text in [
+            "www.example.invalid",
+            "example.invalid",
+            "see https://example.invalid/in here",
+            "https://example.invalid/a b",
+            " https://example.invalid/lead",
+            "javascript:alert(1)",
+            "JavaScript:alert(1)",
+            "vbscript:x",
+            "data:text/plain,hi",
+            "1foo:bar",
+            "http:",
+            "a@b",
+            "plain words",
+            "",
+        ] {
+            assert_eq!(address_link(text), None, "{text}");
+        }
+        assert_eq!(
+            address_link("a@example.invalid"),
+            Some((
+                "a@example.invalid".into(),
+                LinkTarget::External("mailto:a@example.invalid".into())
+            ))
+        );
+        // A Markdown link shows its text.
+        assert_eq!(
+            address_link("[t](https://example.invalid/md)"),
+            Some((
+                "t".into(),
+                LinkTarget::External("https://example.invalid/md".into())
+            ))
+        );
+        assert_eq!(
+            address_link("[t](My%20note.md)"),
+            Some(("t".into(), LinkTarget::Internal("My note.md".into())))
+        );
+
+        let mut id = PROPERTY_ID_BASE;
+        let t = value_text("https://example.invalid/p", PropertyType::Text, &mut id);
+        assert_eq!(t.links.len(), 1);
+        assert!(t.runs[0].1.link);
+        let pill = value_text("mailto:a@example.invalid", PropertyType::MultiText, &mut id);
+        assert_eq!(pill.links.len(), 1);
+        // A number or a date is a field, and a tag stays a tag.
+        assert!(value_text("a:b", PropertyType::Number, &mut id)
+            .links
+            .is_empty());
+        let tag = value_text("a:b", PropertyType::Tags, &mut id);
+        assert_eq!(tag.links[0].1, LinkTarget::Tag("a:b".into()));
+    }
+
+    /// A double click on a value's link follows it once: its second press
+    /// is taken and does nothing, and a Shift press is the cell's.
+    #[test]
+    fn only_the_first_press_of_a_click_follows_a_values_link() {
+        assert_eq!(link_press(false, 1), Some(true));
+        assert_eq!(link_press(false, 2), Some(false));
+        assert_eq!(link_press(false, 3), Some(false));
+        assert_eq!(link_press(true, 1), None);
+        assert_eq!(link_press(true, 2), None);
     }
 
     #[test]

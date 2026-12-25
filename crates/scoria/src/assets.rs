@@ -149,6 +149,7 @@ icons!(
     "rotate-ccw",
     "scissors",
     "search",
+    "separator-horizontal",
     "separator-vertical",
     "settings",
     "sheets-in-box",

@@ -1919,9 +1919,15 @@ file*, in the editor and the reading view
 before a link opens anything but `http`, `https` and `obsidian`, for every address that comes from
 the vault, and a notice for `javascript:`, `data:` and what is no address
 ([[Specification#The question before a link opens another application, 2026-12-25]]).
-**Still open** there: the rows on a reference link and on a link in a table's cell in Live Preview;
-the reading view's *Copy*; an address in a property or a base's cell, a link in Obsidian and plain
-text in Scoria; *Always open file:// links*, which needs Obsidian's list of what can run.
+**Landed 2026-12-25**, on a probe of the same day (`link-places.mjs`): the rows on a reference link
+and on a link in a table's cell in Live Preview; the reading view's *Copy*; an address in a property
+or a base's cell as a link that opens through the same question
+([[Specification#Links in a cell, by reference, in a property and in a base, 2026-12-25]]).
+**Still open** there: *Always open file:// links*, which needs Obsidian's list of what can run; a
+table's own *Row*, *Column* and sort rows, which Scoria's menu on a cell does not have at all; a
+click on a link in a table's cell in Live Preview, which opens the cell's field in Scoria and the
+link in Obsidian; the pencil beside a property's link, the menu on one whose scheme is a single
+letter, and the *Edit*, *Copy* and *Remove from list* rows of a list item.
 
 The three submenus landed on 2026-11-16, once a probe had opened them: every row is the editor
 command of its name, checked byte for byte
@@ -2034,6 +2040,16 @@ header still held only the local-graph and mode buttons.
 **Fix.** A per-user config file (XDG config dir on Linux) holding the frame style, read before the
 window opens; then the two remaining controls, each after a probe of what its menu holds.
 
+
+### A sidebar tab's menu runs Close and, on two panes, Pin
+
+**Landed 2026-12-25**, on a probe of the same day (`side-tab-menu.mjs`): every sidebar tab has
+Obsidian's menu for its pane; *Close* is run for all of them, with the pane's command bringing it
+back, an emptied dock and `workspace.json` following; *Pin* on Bookmarks and All properties
+([[Specification#A sidebar tab's menu, 2026-12-25]]). **Still open:** *Pin* on the panes that
+follow a note (it must keep the note it had), *Link with tab...*, *Move to new window* and *Split
+down* on a sidebar tab, all drawn greyed; Mod+W in a side pane other than File properties; a
+dock's tabs in the order the file gives them, and dragging a tab between docks.
 
 ### History back and forward restore the file but not the mode or the scroll
 

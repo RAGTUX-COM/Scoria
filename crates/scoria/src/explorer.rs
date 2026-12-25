@@ -695,6 +695,8 @@ fn event_for(pick: Pick, target: &Target) -> Option<ExplorerEvent> {
         | Pick::EditLink
         | Pick::OpenLinkInBrowser
         | Pick::CopyUrl
+        | Pick::CopyLinkText
+        | Pick::NotBuilt
         | Pick::CreateFile
         | Pick::AddExternalLink
         | Pick::SearchForSelection

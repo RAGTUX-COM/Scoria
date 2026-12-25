@@ -250,6 +250,24 @@ pub fn body_of(row: &Row) -> Vec<String> {
         .collect()
 }
 
+/// The address a cell's text opens when clicked, for a cell whose value is
+/// one: Obsidian draws a property's value in a table as the properties block
+/// does, an address as a link that a click opens while a click beside it
+/// edits the cell, and a `link()` to an address likewise
+/// (`link-places.mjs` `p05`, 2026-12-25).
+pub fn cell_address(cell: &Cell) -> Option<String> {
+    use crate::reading::model::LinkTarget;
+    let written = match &cell.value {
+        Value::Str(text) => text,
+        Value::Link(link) => &link.path,
+        _ => return None,
+    };
+    match crate::properties::address_link(written)? {
+        (_, LinkTarget::External(address)) => Some(address),
+        _ => None,
+    }
+}
+
 /// Whether a row's title draws in the link colour.
 ///
 /// The one link the run rendered is `file.name`'s, and [`renders_as_link`] is
@@ -447,6 +465,36 @@ mod tests {
             got,
             Some(ImageRef::File(PathBuf::from("/vault/img/rock.png")))
         );
+    }
+
+    /// A cell whose value is an address opens it; a wikilink and plain
+    /// words do not (`link-places.mjs` `p05`).
+    #[test]
+    fn a_cell_holding_an_address_names_it() {
+        let text = |s: &str| cell_address(&cell(Value::Str(s.into())));
+        assert_eq!(
+            text("https://example.invalid/p").as_deref(),
+            Some("https://example.invalid/p")
+        );
+        assert_eq!(
+            text("a@example.invalid").as_deref(),
+            Some("mailto:a@example.invalid")
+        );
+        assert_eq!(text("www.example.invalid"), None);
+        assert_eq!(text("javascript:alert(1)"), None);
+        assert_eq!(text("plain words"), None);
+        let link = |path: &str| {
+            cell_address(&cell(Value::Link(LinkValue {
+                path: path.into(),
+                display: Some("shown".into()),
+            })))
+        };
+        assert_eq!(
+            link("https://example.invalid/f").as_deref(),
+            Some("https://example.invalid/f")
+        );
+        assert_eq!(link("Other"), None);
+        assert_eq!(cell_address(&cell(Value::Number(3.))), None);
     }
 
     #[test]

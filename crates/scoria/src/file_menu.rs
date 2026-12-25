@@ -336,6 +336,14 @@ pub enum Pick {
     OpenLinkInBrowser,
     /// "Copy URL": the menu's address on the clipboard.
     CopyUrl,
+    /// "Copy" on a rendered link: the link's words as drawn, on the
+    /// clipboard ([`Target::Rendered`]).
+    CopyLinkText,
+    /// A row Obsidian's menu has and Scoria does not carry out: drawn
+    /// greyed with [`crate::canvas::menu::NOT_YET`] in its tooltip, and a
+    /// click on it neither closes the menu nor does anything, as the canvas
+    /// menus draw theirs.
+    NotBuilt,
     /// "Create this file": the note the menu's dangling link names, where a
     /// click on the link makes it.
     CreateFile,
@@ -399,6 +407,7 @@ pub struct PluginRow {
 /// (a link's, a search result's, a Bases row's) take the Files view's.
 fn section_order(target: &Target) -> &'static [&'static str] {
     match target {
+        Target::Rendered { on, .. } => section_order(on),
         Target::Editor(_) => &[
             "title",
             "correction",
@@ -568,6 +577,16 @@ pub enum Target {
     /// The same on a link to a note that is not there, its text without the
     /// alias: "Create this file".
     Dangling(String),
+    /// A right click on a link drawn as the reading view draws it: in the
+    /// reading view, and in a block Live Preview renders (a table's cell).
+    /// The menu is `on`'s ([`Target::Linked`], [`Target::External`] or
+    /// [`Target::Dangling`]) with **Copy** (`lucide-copy`, `clipboard`)
+    /// after the `open` and `action` rows, which copies `text`, the link's
+    /// words as drawn, whatever else is selected (Obsidian 1.15.1,
+    /// `link-places.mjs` `p01`, `p02`, 2026-12-25). In a table's cell
+    /// Obsidian puts the table's own rows (Row, Column, the two sorts)
+    /// after Copy; Scoria's tables have no such menu yet.
+    Rendered { on: Box<Target>, text: String },
     /// A right click in the editor's text, in either editing mode: the
     /// probe raised the same rows in Live Preview and in Source mode.
     Editor(EditorClick),
@@ -642,14 +661,17 @@ pub enum Target {
         backlinks: Option<bool>,
         linked: bool,
     },
-    /// A right click on a sidebar tab whose leaf can be closed and opened
-    /// again by its command (`file-properties`, `footnotes`; `kind` is the
-    /// view type). Obsidian 1.15.1's menu there is Close, Pin, Link with
-    /// tab..., Move to new window and the two splits
-    /// (`tools/obsidian-probe/results/2026-11-15-file-properties.json`,
-    /// `s04`); Scoria runs Close alone, since a sidebar leaf is neither
-    /// pinned, linked, moved nor split here, and a menu draws no dead row.
-    SideTab { kind: &'static str },
+    /// A right click on a sidebar tab (`kind` is its view type), with
+    /// Obsidian 1.15.1's rows for that pane
+    /// (`tools/obsidian-probe/results/2026-12-25-side-tab-menu.json`, `t01`;
+    /// [`side_tab_items`]). `shown` is whether the tab is the one its dock
+    /// shows, which is when the two splits are listed; `pinned` names the
+    /// Pin row.
+    SideTab {
+        kind: &'static str,
+        shown: bool,
+        pinned: bool,
+    },
 }
 
 /// What a Bookmarks pane row stands for, as far as its menu is concerned:
@@ -719,6 +741,13 @@ pub enum Spot {
     /// A link to a file that is not there yet, its text without the alias:
     /// the same text rows under "Create this file".
     Dangling(String),
+    /// A reference link written in full (`[text][label]`) or collapsed
+    /// (`[label][]`), by its definition's address ([`address`] of it, or the
+    /// destination as written when it has no scheme): an external link's
+    /// rows with neither "Edit link" nor Format (Obsidian 1.15.1,
+    /// `link-menu-rows.mjs` `s05`, `link-places.mjs` `p03`). A shortcut
+    /// (`[label]`) is text there, and so here.
+    Reference(String),
     /// Any other link, one to a missing heading of its own note say: the
     /// text rows alone, with "Edit link".
     OtherLink,
@@ -730,6 +759,14 @@ pub enum Spot {
 }
 
 impl Target {
+    /// The target a rendered link's menu wraps, and any other as it is.
+    pub fn unwrapped(&self) -> &Target {
+        match self {
+            Target::Rendered { on, .. } => on,
+            other => other,
+        }
+    }
+
     /// The path every item of the menu acts on; the vault root for
     /// [`Target::Blank`], and nothing for an editor click that is not on a
     /// link to a file.
@@ -744,6 +781,7 @@ impl Target {
             | Target::Tab { path, .. }
             | Target::Note { path, .. }
             | Target::Search { path, .. } => path,
+            Target::Rendered { on, .. } => on.path(),
             Target::Blank
             | Target::External(_)
             | Target::Dangling(_)
@@ -762,21 +800,39 @@ impl Target {
     pub fn link(&self) -> Option<&str> {
         match self {
             Target::External(link) | Target::Dangling(link) => Some(link),
+            Target::Rendered { on, .. } => on.link(),
             Target::Editor(click) => match &click.spot {
-                Spot::External(link) | Spot::Dangling(link) => Some(link),
+                Spot::External(link) | Spot::Dangling(link) | Spot::Reference(link) => Some(link),
                 _ => None,
             },
             _ => None,
         }
     }
 
+    /// Whether a right click on `link` can raise the reading view's link
+    /// menu at all: an address or a link to a file, there or not. A tag, a
+    /// footnote's number and an address with no scheme raise none
+    /// ([`Target::of_reading`]), so in a block Live Preview renders that
+    /// right click is left to the editor, whose menu it was before the
+    /// rendered links had one.
+    pub fn has_reading_menu(link: &LinkTarget) -> bool {
+        match link {
+            LinkTarget::External(url) => has_scheme(url),
+            LinkTarget::Internal(_) => true,
+            LinkTarget::Tag(_) | LinkTarget::Footnote(_) => false,
+        }
+    }
+
     /// What a right click on `link` in the reading view opens a menu on, or
-    /// `None` for a link that raises none. `resolve` finds a link's file.
+    /// `None` for a link that raises none. `resolve` finds a link's file and
+    /// `text` is the link as drawn, for its Copy row; a property's link has
+    /// no such row and passes `None`.
     pub fn of_reading(
         link: LinkTarget,
+        text: Option<&str>,
         resolve: impl Fn(&str) -> Option<String>,
     ) -> Option<Target> {
-        match link {
+        let on = match link {
             LinkTarget::External(url) => has_scheme(&url).then_some(Target::External(url)),
             LinkTarget::Internal(_) => match Spot::of_link(Some(link), resolve) {
                 Spot::Link(path) => Some(Target::Linked(path)),
@@ -784,11 +840,29 @@ impl Target {
                 _ => None,
             },
             _ => None,
-        }
+        }?;
+        Some(match text {
+            Some(text) => Target::Rendered {
+                on: Box::new(on),
+                text: text.to_string(),
+            },
+            None => on,
+        })
     }
 }
 
 impl Spot {
+    /// The spot a click on a reference link hit, by its definition's
+    /// destination: an address is the one [`address`] makes of it, and
+    /// anything else stays as written (`[n]: Other.md` offers "Other.md").
+    pub fn of_reference(destination: &str) -> Spot {
+        if has_scheme(destination) {
+            Spot::Reference(address(destination))
+        } else {
+            Spot::Reference(destination.to_string())
+        }
+    }
+
     /// The spot a right click in the editor hit, by the link under it.
     /// `resolve` finds the vault file a link's text names.
     pub fn of_link(link: Option<LinkTarget>, resolve: impl Fn(&str) -> Option<String>) -> Spot {
@@ -987,6 +1061,15 @@ pub fn items(target: &Target) -> Vec<Item> {
         ],
         Target::External(_) => vec![open_link_row(), copy_url_row()],
         Target::Dangling(_) => vec![create_file_row()],
+        Target::Rendered { on, .. } => {
+            let mut rows = items(on);
+            let at = rows
+                .iter()
+                .position(|row| !matches!(row.section, S::Open | S::Action))
+                .unwrap_or(rows.len());
+            rows.insert(at, item("Copy", "copy", S::Clipboard, P::CopyLinkText));
+            rows
+        }
         Target::Editor(click) => editor_items(click),
         // Observed on Obsidian 1.15.1 by real right clicks (`s07`), in the
         // order drawn: the three open rows, Rename / Move / Bookmark in
@@ -1199,7 +1282,11 @@ pub fn items(target: &Target) -> Vec<Item> {
             linked,
             ..
         } => tab_items(path, *ix, *tabs, *pinned, *active, *backlinks, *linked),
-        Target::SideTab { .. } => vec![item("Close", "x", S::Close, P::CloseTab)],
+        Target::SideTab {
+            kind,
+            shown,
+            pinned,
+        } => side_tab_items(kind, *shown, *pinned),
         Target::Note { path, backlinks } => note_items(path, *backlinks),
         Target::Leaf { graph } => {
             let mut rows = vec![
@@ -1338,6 +1425,71 @@ fn export_image_row(path: &str) -> Option<Item> {
 /// as image** after Bookmark... is the view header's row, which that probe
 /// recorded here too. Copy path opens its submenu of three and Open linked view its
 /// own, the view header's rows ([`copy_path_row`], [`linked_view_row`]).
+/// A sidebar tab's menu (Obsidian 1.15.1, `side-tab-menu.mjs` `t01`).
+///
+/// Files, Search and Tags have Close alone, in every state. Bookmarks,
+/// Backlinks, Outgoing links, All properties, Outline, File properties and
+/// Footnotes have Close, ---, Pin, Link with tab..., ---, Move to new
+/// window, and on the tab their dock shows Split right, which Obsidian
+/// draws disabled, and Split down.
+///
+/// Close is run for every pane. Pin is run where a pin is only the flag and
+/// the icon, on Bookmarks and All properties; a pinned Backlinks or Outline
+/// keeps the note it had while the others move on, and a linked one follows
+/// its tab, and Scoria's panes show the active note only. A dock pane cannot
+/// leave for a window of its own or share its dock with a second group
+/// either. Those rows are listed and marked [`Pick::NotBuilt`]. The local
+/// graph's tab has the same rows and Copy screenshot after them (probe of
+/// the local graph, [[Specification#Menus and controls]]), which is left
+/// out here as it is from the graph's More options: Scoria cannot capture a
+/// view's pixels.
+fn side_tab_items(kind: &str, shown: bool, pinned: bool) -> Vec<Item> {
+    use Pick as P;
+    use Section as S;
+    let mut out = vec![item("Close", "x", S::Close, P::CloseTab)];
+    if matches!(kind, "file-explorer" | "search" | "tag") {
+        return out;
+    }
+    let not_built = |mut row: Item| {
+        row.pick = P::NotBuilt;
+        row.disabled = true;
+        row
+    };
+    let pin = item(
+        if pinned { "Unpin" } else { "Pin" },
+        "pin",
+        S::Pane,
+        P::TogglePin,
+    );
+    let keeps_a_note = !matches!(kind, "bookmarks" | "all-properties");
+    out.push(if keeps_a_note { not_built(pin) } else { pin });
+    out.push(not_built(item(
+        "Link with tab...",
+        "link",
+        S::Pane,
+        P::LinkWithTab,
+    )));
+    out.push(not_built(item(
+        "Move to new window",
+        "picture-in-picture",
+        S::Open,
+        P::MoveToNewWindow,
+    )));
+    if shown {
+        // Disabled in Obsidian too: a click on it did nothing (`t05`).
+        let mut right = item("Split right", "separator-vertical", S::Open, P::SplitRight);
+        right.disabled = true;
+        out.push(right);
+        out.push(not_built(item(
+            "Split down",
+            "separator-horizontal",
+            S::Open,
+            P::SplitDown,
+        )));
+    }
+    out
+}
+
 fn tab_items(
     path: &str,
     ix: usize,
@@ -1652,7 +1804,7 @@ fn editor_items(click: &EditorClick) -> Vec<Item> {
         ));
     }
     match click.spot {
-        Spot::External(_) => out.push(open_link_row()),
+        Spot::External(_) | Spot::Reference(_) => out.push(open_link_row()),
         Spot::Dangling(_) => out.push(create_file_row()),
         _ => {}
     }
@@ -1685,15 +1837,25 @@ fn editor_items(click: &EditorClick) -> Vec<Item> {
     }
     // Format, Paragraph and Insert. A link's and a tag's menus put Edit
     // link or Edit tag where Format sits (`edit-link-tag.mjs`, `s01`).
-    out.push(match click.spot {
-        Spot::Text => Item {
+    // A reference link's has neither.
+    out.extend(match click.spot {
+        Spot::Text => Some(Item {
             submenu: format_rows(&click.checks),
             ..item("Format", "paintbrush", S::Selection, P::Command(""))
-        },
-        Spot::Link(_) | Spot::External(_) | Spot::Dangling(_) | Spot::OtherLink => {
-            item("Edit link", "text-cursor-input", S::Selection, P::EditLink)
-        }
-        Spot::Tag(_) => item("Edit tag", "text-cursor-input", S::Selection, P::EditLink),
+        }),
+        Spot::Link(_) | Spot::External(_) | Spot::Dangling(_) | Spot::OtherLink => Some(item(
+            "Edit link",
+            "text-cursor-input",
+            S::Selection,
+            P::EditLink,
+        )),
+        Spot::Tag(_) => Some(item(
+            "Edit tag",
+            "text-cursor-input",
+            S::Selection,
+            P::EditLink,
+        )),
+        Spot::Reference(_) => None,
     });
     out.push(Item {
         submenu: paragraph_rows(&click.checks),
@@ -1722,7 +1884,7 @@ fn editor_items(click: &EditorClick) -> Vec<Item> {
             ..item(label, icon, S::Clipboard, pick)
         });
     }
-    if matches!(click.spot, Spot::External(_)) {
+    if matches!(click.spot, Spot::External(_) | Spot::Reference(_)) {
         out.push(copy_url_row());
     }
     if on_link {
@@ -1953,7 +2115,7 @@ impl Menu {
 /// harness can right-click but cannot read back what came up, which is what
 /// kept the menus untestable from outside the process.
 pub fn describe(menu: &Menu) -> Value {
-    let target = match &menu.target {
+    let target = match menu.target.unwrapped() {
         Target::File(_) => "file",
         Target::Folder(_) => "folder",
         Target::Blank => "blank",
@@ -1967,6 +2129,7 @@ pub fn describe(menu: &Menu) -> Value {
         Target::Editor(click) => match click.spot {
             Spot::Text => "editor",
             Spot::External(_) => "editor-external-link",
+            Spot::Reference(_) => "editor-reference-link",
             Spot::Dangling(_) => "editor-dangling-link",
             Spot::OtherLink => "editor-other-link",
             Spot::Tag(_) => "editor-tag",
@@ -1976,6 +2139,7 @@ pub fn describe(menu: &Menu) -> Value {
         Target::Leaf { .. } => "leaf",
         Target::Row(_) => "row",
         Target::Property { .. } => "property",
+        Target::Rendered { .. } => "rendered-link",
         Target::SideTab { .. } => "side-tab",
         Target::Bookmark { .. } => "bookmark",
         Target::Tab { .. } => "tab",
@@ -1986,6 +2150,11 @@ pub fn describe(menu: &Menu) -> Value {
         .filter(|i| i.disabled)
         .map(|i| i.label.to_string())
         .collect();
+    let not_built: Vec<String> = items
+        .iter()
+        .filter(|i| i.pick == Pick::NotBuilt)
+        .map(|i| i.label.to_string())
+        .collect();
     let mut value = json!({
         "target": target,
         "path": menu.target.path(),
@@ -1994,6 +2163,13 @@ pub fn describe(menu: &Menu) -> Value {
         "disabled": disabled,
         "submenu": menu.submenu.row.is_some(),
     });
+    // The rows Scoria lists and does not carry out, where a menu has any.
+    if !not_built.is_empty() {
+        value["not_built"] = json!(not_built);
+    }
+    if let Target::SideTab { kind, .. } = &menu.target {
+        value["kind"] = json!(kind);
+    }
     // The open submenu's rows, so a harness that hovered one can read it.
     if let Some(row) = menu.submenu.row.and_then(|ix| items.get(ix)) {
         value["submenu_items"] = json!(row
@@ -2110,6 +2286,9 @@ pub fn render<V: 'static>(
             .py_1()
             .text_color(color)
             .when(item.disabled, |d| d.text_color(faded))
+            .when(pick == Pick::NotBuilt, |d| {
+                d.tooltip(crate::canvas::menu::tooltip(crate::canvas::menu::NOT_YET))
+            })
             .when(!item.disabled, |d| {
                 d.cursor_pointer()
                     .hover(|s| s.bg(theme.tokens.background_modifier_hover))
@@ -2466,17 +2645,95 @@ mod tests {
     use super::*;
     use gpui::AssetSource;
 
-    /// A sidebar tab a command makes (File properties, Footnotes): Close,
-    /// the first row of Obsidian's menu there, alone -- Pin, Link with tab,
-    /// Move to new window and the splits are not run in a sidebar here.
+    /// Every sidebar tab's menu, row for row as Obsidian 1.15.1 drew it
+    /// (`side-tab-menu.mjs` `t01`), and which rows Scoria runs.
     #[test]
-    fn a_closable_side_tabs_menu_is_close_alone() {
-        for kind in ["file-properties", "footnotes"] {
-            let target = Target::SideTab { kind };
-            assert_eq!(drawn(&target), ["Close"]);
-            assert_eq!(items(&target)[0].pick, Pick::CloseTab);
-            assert_eq!(target.path(), "");
+    fn a_side_tabs_menu_has_obsidians_rows_for_its_pane() {
+        let side = |kind, shown, pinned| Target::SideTab {
+            kind,
+            shown,
+            pinned,
+        };
+        for kind in ["file-explorer", "search", "tag"] {
+            for shown in [false, true] {
+                let target = side(kind, shown, false);
+                assert_eq!(drawn(&target), ["Close"], "{kind}");
+                assert_eq!(items(&target)[0].pick, Pick::CloseTab);
+                assert_eq!(target.path(), "");
+            }
         }
+        let panes = [
+            "bookmarks",
+            "backlink",
+            "outgoing-link",
+            "all-properties",
+            "outline",
+            "file-properties",
+            "footnotes",
+            "localgraph",
+        ];
+        for kind in panes {
+            assert_eq!(
+                drawn(&side(kind, false, false)),
+                [
+                    "Close",
+                    "---",
+                    "Pin",
+                    "Link with tab...",
+                    "---",
+                    "Move to new window"
+                ],
+                "{kind}, not the tab shown"
+            );
+            let rows = items(&side(kind, true, false));
+            assert_eq!(
+                drawn_items(&rows),
+                [
+                    "Close",
+                    "---",
+                    "Pin",
+                    "Link with tab...",
+                    "---",
+                    "Move to new window",
+                    "Split right",
+                    "Split down",
+                ],
+                "{kind}, the tab shown"
+            );
+            let icons: Vec<_> = rows.iter().map(|r| (r.icon, r.section.name())).collect();
+            assert_eq!(
+                icons,
+                [
+                    ("x", "close"),
+                    ("pin", "pane"),
+                    ("link", "pane"),
+                    ("picture-in-picture", "open"),
+                    ("separator-vertical", "open"),
+                    ("separator-horizontal", "open"),
+                ]
+            );
+            // Close runs everywhere; Pin where a pin is only the flag.
+            let pin_runs = matches!(kind, "bookmarks" | "all-properties");
+            let picks: Vec<_> = rows.iter().map(|r| (r.pick, r.disabled)).collect();
+            assert_eq!(
+                picks,
+                [
+                    (Pick::CloseTab, false),
+                    if pin_runs {
+                        (Pick::TogglePin, false)
+                    } else {
+                        (Pick::NotBuilt, true)
+                    },
+                    (Pick::NotBuilt, true),
+                    (Pick::NotBuilt, true),
+                    // Obsidian's own disabled row.
+                    (Pick::SplitRight, true),
+                    (Pick::NotBuilt, true),
+                ],
+                "{kind}"
+            );
+        }
+        assert_eq!(drawn(&side("bookmarks", true, true))[2], "Unpin");
     }
 
     /// [[Specification#The file explorer's context menus]], the file-row
@@ -3617,6 +3874,88 @@ mod tests {
         );
     }
 
+    /// A reference link's menu and a rendered link's, row for row as
+    /// Obsidian 1.15.1 drew them (`link-menu-rows.mjs` `s05`,
+    /// `link-places.mjs` `p01` to `p03`): no Edit link and no Format on the
+    /// first, and Copy after the `open` and `action` rows of the second.
+    #[test]
+    fn a_reference_link_and_a_rendered_link_have_obsidians_rows() {
+        let reference = on_spot(Spot::of_reference("https://example.invalid"));
+        assert_eq!(reference.link(), Some("https://example.invalid/"));
+        assert_eq!(
+            drawn(&reference),
+            [
+                "Open link in default browser",
+                "---",
+                "Add link",
+                "Add external link",
+                "---",
+                "Paragraph",
+                "Insert",
+                "---",
+                "Cut",
+                "Copy",
+                "Paste",
+                "Paste as plain text",
+                "Select all",
+                "---",
+                "Copy URL",
+            ]
+        );
+        // A definition that names a note is offered as written.
+        let note = Spot::of_reference("Other.md");
+        assert_eq!(note, Spot::Reference("Other.md".into()));
+
+        let rendered = |on: Target| Target::Rendered {
+            on: Box::new(on),
+            text: "shown".into(),
+        };
+        let external = rendered(Target::External("https://e.com".into()));
+        assert_eq!(
+            drawn(&external),
+            [
+                "Open link in default browser",
+                "---",
+                "Copy",
+                "---",
+                "Copy URL"
+            ]
+        );
+        assert_eq!(external.link(), Some("https://e.com"));
+        assert_eq!(
+            drawn(&rendered(Target::Dangling("Nowhere".into()))),
+            ["Create this file", "---", "Copy"]
+        );
+        let linked = rendered(Target::Linked("Plan.md".into()));
+        assert_eq!(linked.path(), "Plan.md");
+        assert_eq!(
+            drawn(&linked),
+            [
+                "Open in new tab",
+                "Open to the right",
+                "Open in new window",
+                "---",
+                "Rename...",
+                "Move file to...",
+                "Bookmark...",
+                "---",
+                "Copy",
+                "---",
+                "Copy path",
+                "---",
+                "Open in default app",
+                "Show in system explorer",
+                "Reveal file in navigation",
+            ]
+        );
+        let copy = items(&linked).into_iter().find(|i| i.label == "Copy");
+        let copy = copy.unwrap();
+        assert_eq!(
+            (copy.icon, copy.section.name(), copy.pick),
+            ("copy", "clipboard", Pick::CopyLinkText)
+        );
+    }
+
     fn on_spot(spot: Spot) -> Target {
         Target::Editor(EditorClick {
             checks: MenuChecks::default(),
@@ -3674,7 +4013,12 @@ mod tests {
         assert_eq!(internal(""), Spot::OtherLink);
 
         // The reading view hands over the address as the link has it.
-        let reading = |link| Target::of_reading(link, resolve);
+        let reading = |link| {
+            Target::of_reading(link, Some("shown"), resolve).map(|target| match target {
+                Target::Rendered { on, text } if text == "shown" => *on,
+                other => panic!("not a rendered link's menu: {other:?}"),
+            })
+        };
         assert_eq!(
             reading(LinkTarget::External("http://www.e.com".into())),
             Some(Target::External("http://www.e.com".into()))
@@ -3689,6 +4033,21 @@ mod tests {
             Some(Target::Dangling("Nowhere".into()))
         );
         assert_eq!(reading(LinkTarget::Tag("x".into())), None);
+        // A link in a block Live Preview renders takes the right click
+        // from the editor only where it has a menu to raise: a tag, a
+        // footnote's number and an address with no scheme leave it be.
+        for (link, takes) in [
+            (LinkTarget::External("http://www.e.com".into()), true),
+            (LinkTarget::Internal("Other".into()), true),
+            (LinkTarget::Internal("Nowhere".into()), true),
+            (LinkTarget::Tag("x".into()), false),
+            (LinkTarget::Footnote(1), false),
+            (LinkTarget::External("pic.png".into()), false),
+            (LinkTarget::External("a:b".into()), false),
+        ] {
+            assert_eq!(Target::has_reading_menu(&link), takes, "{link:?}");
+            assert_eq!(reading(link.clone()).is_some(), takes, "{link:?}");
+        }
         let target = on_spot(Spot::Dangling("Nowhere".into()));
         assert_eq!((target.link(), target.path()), (Some("Nowhere"), ""));
     }

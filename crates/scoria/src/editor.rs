@@ -358,6 +358,14 @@ pub enum EditorEvent {
     /// A link was Ctrl+clicked, in either editing mode: it opens in a new
     /// tab, as Obsidian's Mod+click does.
     OpenLinkInNewTab(LinkTarget),
+    /// A right click on a link in a block Live Preview renders (a table's
+    /// cell, a property's value): the reading view's link menu, with `text`
+    /// the link as drawn, or `None` for a property's, which has no Copy.
+    LinkMenu {
+        target: LinkTarget,
+        text: Option<String>,
+        position: Point<Pixels>,
+    },
     /// A right click in the text: the caret has been placed already (a
     /// click inside the selection keeps it), and the workspace turns this
     /// into the editor's context menu. `selection` is the text selected
@@ -370,6 +378,9 @@ pub enum EditorEvent {
         selection: String,
         selected: bool,
         link: Option<LinkTarget>,
+        /// Whether `link` is a reference link's, found through its
+        /// definition: its menu has neither Edit link nor Format.
+        reference: bool,
         /// The misspelled word clicked, with its corrections.
         spelling: Option<crate::spellcheck::SpellHit>,
         /// What the Format and Paragraph submenus check at the caret.
@@ -452,6 +463,41 @@ fn edited_part(kind: HighlightKind, t: &str) -> Option<Range<usize>> {
         HighlightKind::Tag => Some(t.len() - t.trim_start_matches('#').len()..t.len()),
         _ => None,
     }
+}
+
+/// The label a reference link written `t` looks up: `label` of
+/// `[text][label]`, and the text itself of the collapsed `[label][]`. `None`
+/// for an inline link and for the shortcut `[label]`.
+fn reference_label(t: &str) -> Option<&str> {
+    let inner = t.strip_prefix('!').unwrap_or(t);
+    let (text, label) = inner.strip_suffix(']')?.rsplit_once("][")?;
+    let text = text.strip_prefix('[')?;
+    Some(if label.is_empty() { text } else { label })
+}
+
+/// Where the address stands in `line` when the line is a link reference
+/// definition, `[label]: address "title"`, as the parser reads it.
+fn definition_address(line: &str) -> Option<Range<usize>> {
+    let after = line.find("]:")? + 2;
+    if !line.trim_start().starts_with('[') {
+        return None;
+    }
+    let doc = scoria_markdown::parse(line);
+    let definition = doc.link_definitions.values().next()?;
+    let dest: &str = &definition.destination;
+    let start = after + line.get(after..)?.find(dest)?;
+    Some(start..start + dest.len())
+}
+
+/// Whether the bytes `line` of `doc` hold one of the note's link reference
+/// definitions, as the parser reads the whole note. A line that only looks
+/// like one is not: `[x]: y` in a code block is code, and after a
+/// paragraph's text it is more of the paragraph.
+fn defines_a_reference(doc: &str, line: Range<usize>) -> bool {
+    scoria_markdown::parse(doc)
+        .link_definitions
+        .values()
+        .any(|d| d.span.start <= line.end && line.start <= d.span.end)
 }
 
 /// The address a bare URL or an autolink written `t` goes to: its scheme put
@@ -5711,8 +5757,19 @@ impl Editor {
                     let body = inner.split('|').next().unwrap_or(inner);
                     LinkTarget::Internal(body.to_string())
                 }
+                HighlightKind::Link if reference_label(t).is_some() => {
+                    // `[text][label]` and `[label][]` go where the label's
+                    // definition says, a note's name included: Obsidian
+                    // hands it over as an address and says it cannot open
+                    // it (`link-places.mjs` `p03`).
+                    let Some(dest) = self.definition_of(reference_label(t)?) else {
+                        continue;
+                    };
+                    LinkTarget::External(dest)
+                }
                 HighlightKind::Link => {
-                    // `[text](dest "title")`; reference links are not followed.
+                    // `[text](dest "title")`; a shortcut reference (`[label]`)
+                    // is not followed, in Obsidian's editor it is text.
                     let Some(dest) = edited_part(s.kind, t).and_then(|part| t.get(part)) else {
                         continue;
                     };
@@ -5730,7 +5787,52 @@ impl Editor {
             };
             return Some((s.range.clone(), target));
         }
-        None
+        // The address of a link reference definition is a link where it
+        // stands (`[label]: address`), with "Edit link" in its menu.
+        let part = self.definition_address_at(line, col)?;
+        if rendered_only && preview::touches(&touch, &part) {
+            return None;
+        }
+        let dest = text.get(part.clone())?.to_string();
+        Some((part, LinkTarget::External(dest)))
+    }
+
+    /// Where the address under `col` stands in `line` when the line is one
+    /// of the note's link reference definitions. The line is looked at
+    /// first and the note parsed only for a pointer on what reads as an
+    /// address, since the pointer asks on every move.
+    fn definition_address_at(&self, line: usize, col: usize) -> Option<Range<usize>> {
+        let text = self.buf.line_text(line);
+        let part = definition_address(text).filter(|part| part.contains(&col))?;
+        let start = *self.buf.line_starts().get(line)?;
+        defines_a_reference(self.buf.text(), start..start + text.len()).then_some(part)
+    }
+
+    /// Whether the link at `line`:`col` is a reference link, written in
+    /// full or collapsed, whose label has a definition.
+    fn reference_at(&self, line: usize, col: usize) -> bool {
+        let text = self.buf.line_text(line);
+        self.highlights.get(line).is_some_and(|spans| {
+            spans.iter().any(|s| {
+                s.kind == HighlightKind::Link
+                    && s.range.contains(&col)
+                    && text
+                        .get(s.range.clone())
+                        .and_then(reference_label)
+                        .is_some_and(|label| self.definition_of(label).is_some())
+            })
+        })
+    }
+
+    /// The destination `label`'s link reference definition gives, from the
+    /// note as it stands. Parsed when asked: only a click or the pointer on
+    /// a reference link asks.
+    fn definition_of(&self, label: &str) -> Option<String> {
+        let text = self.buf.text();
+        let doc = scoria_markdown::parse(text);
+        doc.link_definitions
+            .get(&scoria_markdown::normalize_label(label))
+            .map(|d| d.destination.to_string())
     }
 
     /// "Edit link" and "Edit tag" of the context menu: selects what one
@@ -5749,7 +5851,8 @@ impl Editor {
             })
             .next()
         });
-        let Some(part) = part else {
+        let own = || self.definition_address_at(at.line, at.col);
+        let Some(part) = part.or_else(own) else {
             return;
         };
         let start = self.buf.line_starts()[at.line];
@@ -7312,12 +7415,14 @@ impl Editor {
         let cursor = self.buf.cursor_at(at);
         self.menu_at = at;
         let link = self.link_at(cursor.line, cursor.col, false);
+        let reference = self.reference_at(cursor.line, cursor.col);
         let checks = self.menu_checks();
         cx.emit(EditorEvent::ContextMenu {
             position: event.position,
             selection,
             selected: keep,
             link,
+            reference,
             spelling,
             checks,
             before,
@@ -7349,6 +7454,7 @@ impl Editor {
         let selection = self.buf.clipboard_text(&[self.buf.selection()]);
         self.menu_at = self.buf.head;
         let link = self.link_at(cursor.line, cursor.col, false);
+        let reference = self.reference_at(cursor.line, cursor.col);
         let selected = !selection.is_empty();
         let checks = self.menu_checks();
         cx.emit(EditorEvent::ContextMenu {
@@ -7356,6 +7462,7 @@ impl Editor {
             selection,
             selected,
             link,
+            reference,
             spelling: None,
             checks,
             before: self.buf.selection(),
@@ -9370,7 +9477,19 @@ impl Element for EditorElement {
             }
             .with_chrome(chrome)
             .with_media_host(entity.entity_id())
-            .with_caret_shown(caret_on);
+            .with_caret_shown(caret_on)
+            .with_widget_menu(Rc::new({
+                let entity = entity.clone();
+                move |target, text, position, _window, cx| {
+                    entity.update(cx, |_, cx| {
+                        cx.emit(EditorEvent::LinkMenu {
+                            target,
+                            text,
+                            position,
+                        })
+                    });
+                }
+            }));
             let mut lines: Vec<(VisibleLine, Shaped)> = Vec::new();
             let mut widgets: Vec<WidgetPaint> = Vec::new();
             let mut measured_rows: Vec<(usize, Vec<(Pixels, Pixels)>)> = Vec::new();
@@ -10781,6 +10900,58 @@ mod tests {
         }
         assert_eq!(edited_part(K::Link, "[text][reference]"), None);
         assert_eq!(edited_part(K::Strong, "**bold**"), None);
+    }
+
+    /// Which label a reference link looks up, and where a definition's
+    /// address stands in its line (`link-places.mjs` `p03`).
+    #[test]
+    fn a_reference_link_names_its_label_and_a_definition_its_address() {
+        assert_eq!(reference_label("[full][r]"), Some("r"));
+        assert_eq!(reference_label("[r][]"), Some("r"));
+        assert_eq!(reference_label("![alt][pic]"), Some("pic"));
+        assert_eq!(reference_label("[r]"), None, "a shortcut is text");
+        assert_eq!(reference_label("[a](b)"), None);
+        for (line, dest) in [
+            (
+                "[r]: https://example.invalid/reference \"T\"",
+                "https://example.invalid/reference",
+            ),
+            ("[n]: Other.md", "Other.md"),
+            (
+                "  [m]: <mailto:a@example.invalid>",
+                "mailto:a@example.invalid",
+            ),
+        ] {
+            assert_eq!(&line[definition_address(line).unwrap()], dest);
+        }
+        assert_eq!(definition_address("[x]: "), None);
+        assert_eq!(definition_address("see [x]: y"), None);
+        assert_eq!(definition_address("plain"), None);
+    }
+
+    /// A line is a definition where the note's own parse says so: one that
+    /// only looks like it, in a code block or after a paragraph's text, is
+    /// no link, so a click on it opens nothing.
+    #[test]
+    fn a_line_that_only_looks_like_a_definition_is_no_link() {
+        let doc = "Refs [a][r].\n\n```\n[code]: Other.md\n```\n\npara text\n[lazy]: Other.md\n\n[r]: https://example.invalid/r \"T\"\n[n]: Other.md\n";
+        let line = |written: &str| {
+            let start = doc.find(written).unwrap();
+            start..start + written.len()
+        };
+        for written in ["[r]: https://example.invalid/r \"T\"", "[n]: Other.md"] {
+            assert!(defines_a_reference(doc, line(written)), "{written}");
+        }
+        for written in [
+            "[code]: Other.md",
+            "[lazy]: Other.md",
+            "Refs [a][r].",
+            "```",
+        ] {
+            // Each reads as a definition, or as nothing, on its own.
+            assert!(!defines_a_reference(doc, line(written)), "{written}");
+        }
+        assert!(definition_address("[code]: Other.md").is_some());
     }
 
     /// A new note opens with its inline title focused and selected for

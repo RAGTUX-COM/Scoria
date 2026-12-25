@@ -1,14 +1,15 @@
 {
   "id": "example-plugin",
   "name": "Example Plugin",
-  "version": "0.4.0",
-  "description": "Count words (from the palette, a note's file menu, the editor's menu over a selection, or a list of the vault's notes), append a line to the active note, draw chart fences as bars, keep a count of the vault's notes, and keep the options in a settings tab.",
+  "version": "0.6.0",
+  "description": "Count words (from the palette, a note's file menu, the editor's menu over a selection, or a list of the vault's notes), append a line to the active note, draw chart fences as bars, keep a count of the vault's notes, count a note as it opens, count the note a link names, and keep the options in a settings tab.",
   "author": "Scoria community",
   "scoria": {
     "apiVersion": 1,
     "readVault": true,
     "writeActiveNote": true,
     "pluginData": true,
-    "events": ["create", "delete", "rename", "resolved"]
+    "events": ["create", "delete", "rename", "resolved", "file-open"],
+    "protocolHandlers": ["example-count"]
   }
 }

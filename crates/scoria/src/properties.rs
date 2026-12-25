@@ -349,6 +349,19 @@ impl Field {
         }
     }
 
+    /// Puts `text` in the field in place of what it holds, the caret after
+    /// it: a suggestion taken.
+    pub fn set_text(&mut self, text: &str) {
+        self.text = text.to_string();
+        self.cursor = self.text.len();
+        self.marked = None;
+    }
+
+    /// The text the field opened with: the value as the note holds it.
+    pub fn opened_with(&self) -> &str {
+        &self.was
+    }
+
     pub fn key(&self) -> Option<&str> {
         match &self.target {
             Target::Existing(k) => Some(k),
@@ -681,6 +694,34 @@ pub fn names_a_row(field: &Field) -> bool {
     field.part == Part::Key && !field.text.trim().is_empty()
 }
 
+/// Where a click at byte `at` of the note lands once a field's commit has
+/// changed the properties block: the block was `block` (none on a note
+/// without one, where the commit put a new block at the start) and the note
+/// went from `before` bytes to `after`. A click past the block moves by
+/// what the block grew or shrank; one inside it stays, within the note.
+pub fn offset_after_commit(
+    at: usize,
+    block: Option<Range<usize>>,
+    before: usize,
+    after: usize,
+) -> usize {
+    let past = block.is_none_or(|b| at >= b.end);
+    let moved = if !past {
+        at
+    } else if after >= before {
+        at + (after - before)
+    } else {
+        at.saturating_sub(before - after)
+    };
+    moved.min(after)
+}
+
+/// Whether the field is the name of a row being added with nothing in it
+/// yet: the field Tab leaves as it is, where Obsidian's Tab does nothing.
+pub fn unnamed_new_row(field: &Field) -> bool {
+    field.target == Target::New && field.part == Part::Key && field.text.trim().is_empty()
+}
+
 /// The change a committed field makes, or `None` when it makes none.
 ///
 /// An existing key typed empty removes the property, which is how Obsidian's
@@ -824,6 +865,59 @@ mod tests {
             span: 0..0,
             key_span: 0..0,
         }
+    }
+
+    /// A click into the note's text commits the open field first, and the
+    /// click then lands on the character it was aimed at: `aut` typed into
+    /// a new row and a click on the body wrote `aut:` and left the caret in
+    /// the body (Obsidian 1.15.1, `clickAwayTyped`).
+    #[test]
+    fn a_click_past_the_block_moves_with_what_a_commit_wrote() {
+        let before = "---\nstatus: draft\n---\nBody line\n";
+        let block = scoria_cache::note_properties(before).unwrap().block;
+        let at = before.find("line").unwrap();
+        let change = commit(
+            &Field::new(Target::New, Part::Key, "aut"),
+            PropertyType::Text,
+        );
+        let mut after = before.to_string();
+        for (range, text) in buffer_edits(before, &[change.unwrap()]).unwrap() {
+            after.replace_range(range, &text);
+        }
+        assert_eq!(after, "---\nstatus: draft\naut:\n---\nBody line\n");
+        let moved = offset_after_commit(at, Some(block.clone()), before.len(), after.len());
+        assert_eq!(&after[moved..moved + 4], "line");
+        // A commit that wrote nothing moves nothing.
+        assert_eq!(
+            offset_after_commit(at, Some(block.clone()), before.len(), before.len()),
+            at
+        );
+        // A key removed shrinks the block.
+        assert_eq!(
+            offset_after_commit(at, Some(block.clone()), before.len(), before.len() - 14),
+            at - 14
+        );
+        // A note with no block gets one above the click.
+        assert_eq!(offset_after_commit(2, None, 10, 24), 16);
+        // Inside the block (the source drawn under "source") it stays, in
+        // the note.
+        assert_eq!(
+            offset_after_commit(5, Some(block), before.len(), after.len()),
+            5
+        );
+        assert_eq!(offset_after_commit(9, Some(0..20), 30, 4), 4);
+    }
+
+    /// Tab on the empty name of a row being added leaves it be
+    /// (`tabOnOpening`); a name, a rename emptied and a value are Tab's.
+    #[test]
+    fn only_a_new_rows_empty_name_is_unnamed() {
+        assert!(unnamed_new_row(&Field::new(Target::New, Part::Key, "")));
+        assert!(unnamed_new_row(&Field::new(Target::New, Part::Key, "  ")));
+        assert!(!unnamed_new_row(&Field::new(Target::New, Part::Key, "a")));
+        let key = Target::Existing("status".into());
+        assert!(!unnamed_new_row(&Field::new(key.clone(), Part::Key, "")));
+        assert!(!unnamed_new_row(&Field::new(key, Part::Value, "")));
     }
 
     #[test]

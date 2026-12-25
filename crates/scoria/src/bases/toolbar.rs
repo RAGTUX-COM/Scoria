@@ -1043,9 +1043,11 @@ impl BasesView {
                 self.step_cursor(1, cx);
             }
         } else if self.editing.cell.is_some() {
-            self.commit_cell_edit(cx);
-            self.focus_view(window, cx);
-            self.step_cursor(1, cx);
+            // A text cell with a suggestion highlighted takes it and the
+            // cursor stays on the cell ([`super::edit::text_key`]).
+            if self.text_cell_key(PillKey::Tab, window, cx) {
+                self.step_cursor(1, cx);
+            }
         } else if self.cursor_takes_keys() {
             self.step_cursor(1, cx);
         } else {

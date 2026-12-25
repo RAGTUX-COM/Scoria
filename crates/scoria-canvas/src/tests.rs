@@ -2930,3 +2930,34 @@ fn convert_to_file_replaces_the_card_in_place_and_rewires_its_edges() {
     assert_eq!(scene.replace_with_file_card("nope", "X.md"), None);
     assert_eq!(scene.canvas, before);
 }
+
+/// The autosave can land while a card is being dragged. A drag that ends
+/// where it began records no step, but the file holds the place it was
+/// caught at, so it still has to be saved; one that was not caught does not.
+#[test]
+fn a_drag_caught_by_a_save_is_saved_again_when_it_comes_back() {
+    let canvas: Canvas = serde_json::from_str(ORDER_IN).unwrap();
+    let mut scene = Scene::new(canvas);
+    let drag = |scene: &mut Scene, to: f64| scene.node_mut("t1").unwrap().x = to;
+
+    scene.begin();
+    drag(&mut scene, 70.0);
+    drag(&mut scene, 0.0);
+    scene.commit();
+    assert!(!scene.is_dirty(), "nothing moved and nothing was saved");
+
+    scene.begin();
+    drag(&mut scene, 70.0);
+    scene.mark_saved();
+    drag(&mut scene, 0.0);
+    scene.commit();
+    assert!(scene.is_dirty(), "the file holds x = 70");
+    assert!(!scene.can_undo());
+
+    // A press that moved nothing owes nothing, save or no save.
+    scene.mark_saved();
+    scene.begin();
+    scene.mark_saved();
+    scene.commit();
+    assert!(!scene.is_dirty());
+}

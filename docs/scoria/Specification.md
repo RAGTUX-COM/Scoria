@@ -37,7 +37,7 @@ with the command inventory and bundle evidence.
 | Vault-wide cache: `resolvedLinks` and `unresolvedLinks` counts per source (links, embeds, frontmatter links), backlinks per occurrence, tags merged case-insensitively from inline text and the `tags` property (list or comma string, `#` optional), aliases from `aliases` | `scoria-cache::MetadataCache` |
 | Reading view from the same tree: embeds resolve to a whole note, a `#Heading` section (to the next heading of the same or higher level) or a `#^id` block, nested four deep; footnotes numbered by first reference; a single newline is a line break unless `strictLineBreaks` | `scoria::reading::model` |
 | Reading view tables follow HTML automatic layout: a column is as wide as its widest cell, never narrower than its longest word, and the slack is shared when the note is narrower; fenced code never wraps | `scoria::reading::view` |
-| Source editor: the buffer holds `\n`; a save restores the file's BOM and its dominant `\r\n` ending; a file whose endings disagree is written back verbatim until it is edited; autosave two seconds after the last edit, on Ctrl+S, on navigation, on leaving source mode and on close; only the open note is written | `scoria-text::FileText`, `scoria::workspace::Workspace::flush_save` |
+| Source editor: the buffer holds `\n`; a save restores the file's BOM and its dominant `\r\n` ending; a file whose endings disagree is written back verbatim until it is edited; autosave two seconds after the first unsaved edit, on Ctrl+S, on navigation, on leaving source mode and on close; only the open note is written | `scoria-text::FileText`, `scoria::workspace::Workspace::flush_save` |
 | Writer round trips: opening a note and saving it changes no bytes, every editing command undoes back to the file's bytes, typing changes only the bytes at the cursor, a property write stays inside its block, and a config file read and written back is unchanged | `scoria-text/tests/writer_roundtrip.rs` (ratchet) |
 | The caret never splits a grapheme cluster: every placement (click, drag, Up/Down and Page Up/Down with the goal x, the socket, Find all, a reload) and every motion (the arrows, word and line motion, Vim's motions and goal column) lands on a cluster boundary, line ends included; Backspace and Delete take a whole cluster; see "The caret and grapheme clusters" | `scoria-text::floor_grapheme_boundary` and its siblings, `TextBuffer::clamp_col`, `snap_col`, `clamp_sel` |
 | Smart lists: Enter continues quote markers, bullets, numbering (following siblings renumber) and task checkboxes, clears an empty item and outdents an empty nested one; Tab and Shift+Tab indent and outdent list items with a tab or `tabSize` spaces per `useTab`, and the ordered items they unsettle renumber: an item follows its previous sibling at its depth, one with none restarts at 1 | `scoria::lists` |
@@ -51,7 +51,7 @@ with the command inventory and bundle evidence.
 | Search grammar: implicit AND, uppercase `OR` binds looser, `-` negation, `"phrase"` with `\"`, `/regex/flags`, field operators apply to one term or group, `[prop]` forms; explain tree uses Obsidian's labels; `tag:` matches exactly or a parent of a nested tag | `scoria-search::query`, `scoria-search::matcher` |
 | Fuzzy search: query characters in order, case-insensitive, word starts and consecutive runs score higher; simple search needs every token as a substring | `scoria-search::fuzzy` |
 | Filesystem changes: dot-folders ignored, a removed folder removes its files, a moved-in folder is walked; adding or removing a file re-resolves every link | `scoria-vault::Vault::refresh_path`, `scoria-cache::MetadataCache::reresolve` |
-| File operations: new notes are `Untitled`, `Untitled 1`, ... in the `newFileLocation` folder (`root`, `current`, or `newFileFolderPath` when it exists); a `folder/Name` link creates its folders; creating over a path fails ("File already exists."), renaming onto one fails ("Destination file already exists!") but a case-only rename succeeds; `trashOption` `system` (freedesktop trash), `local` (flat in `.trash/`, folders whole, collisions ` 2`, ` 3`) or `none`; defaults `system`, `promptDelete` on, `alwaysUpdateLinks` **off** — the key absent means a rename asks before rewriting links, as Obsidian's own row says ("Turn off to be prompted to update links after renaming a file") and as it rendered on an `app.json` of `{}` (see the Files and links table below, and [[Development#Day 2, files and links, 2026-11-05]]) | `scoria-vault::ops` |
+| File operations: new notes are `Untitled`, `Untitled 1`, ... in the `newFileLocation` folder (`root`, `current`, or `newFileFolderPath` when it exists); a `folder/Name` link creates its folders; creating over a path fails ("File already exists."), renaming onto one fails ("Destination file already exists!") but a case-only rename succeeds; `trashOption` `system` (freedesktop trash on Linux, the Trash on macOS, the Recycle Bin on Windows; `.trash/` where the system has none for the item), `local` (flat in `.trash/`, folders whole, collisions ` 2`, ` 3`) or `none`; defaults `system`, `promptDelete` on, `alwaysUpdateLinks` **off** — the key absent means a rename asks before rewriting links, as Obsidian's own row says ("Turn off to be prompted to update links after renaming a file") and as it rendered on an `app.json` of `{}` (see the Files and links table below, and [[Development#Day 2, files and links, 2026-11-05]]) | `scoria-vault::ops` |
 | Link rewriting on rename or move: every link resolving to the file is regenerated in `newLinkFormat` (shortest falls back to the full path when ambiguous), keeping its style (wikilink, embed, markdown, angle brackets), `.md` and `%20` in markdown destinations, the subpath, and the alias verbatim unless it equals the old basename and not the written path; markdown link text follows the new basename or link path when it was the old one; code, reference links and `[[#Heading]]` untouched; a moved note's own links change only when they would break; frontmatter links replaced in place | `scoria-cache::links` |
 | Properties: the block parses into ordered entries with byte spans; a type comes from `types.json`, then the reserved keys `tags` and `aliases`, then the value (string `text`, bare `YYYY-MM-DD` `date`, number `number`, boolean `checkbox`, sequence `multitext`; `cssclasses` is a plain list and an ISO date-time is `text`) | `scoria-formats::properties` |
 | Property serialization as Obsidian 1.14.4 writes it: a scalar plain where YAML allows it else double quoted (`"a: b"`, `"  padded  "`, `"42"`, `"[[A]]"`, `""`, `"#a"`), a date bare, a newline as a `\|-` block scalar, a list as a two-space block sequence (the empty list `[]`), null as a bare key, a new property after the last entry, and removing the last property removes the fences | `scoria-formats::properties::render_entry`, `plan` |
@@ -997,9 +997,22 @@ dot) is refused: Enter leaves the field open with the reason in a tooltip, and e
 old name back and says nothing. `a#b` is accepted, spaces around a name are trimmed, a change of case alone
 is a rename, and an unchanged name writes nothing.
 
-**Scoria matches this** since 2026-12-24, in the editor and in reading view. **Not matched:** the reason for
-a refusal is a notice on Enter, where Obsidian's tooltip already shows while a taken or invalid name is
-typed; and closing the quick switcher returns the focus to the title in Obsidian and to the view in Scoria.
+The tooltip (`.tooltip.mod-error`, no notice with it) is up **while the name is typed**, before any Enter:
+`There's already a file with the same name` for another note's, `File name cannot contain any of these
+characters: \ / :` for `a/b` and `a:b`, `File name must not start with a dot.`, and `Links will not work with
+file names containing any of these characters: # ^ [ ] |` for `a#b`, which Enter then takes. An empty name
+says nothing until Enter refuses it with `File name cannot be empty.`. The tooltip goes with the field.
+
+The quick switcher opened over a typed title renames the file as any blur does; closed with Escape it
+gives the keyboard back to the title, which reads the new name, the caret at its start.
+
+**Scoria matches this** since 2026-12-24, in the editor and in reading view, and the tooltip and the way back
+from the quick switcher since 2026-12-25 (`title_field::title_tooltip`, drawn by the workspace under the
+title, in the window the title is typed in, a popout included; a refused Enter raises no notice, so the
+tooltip is the one place the reason is given). **Not matched:** the tooltip for a character lists every one
+Scoria refuses on any system (`* " \ / < > : | ?`), where Obsidian on Linux lists three; and with
+"Automatically update internal links" off, the question Scoria asks about the links takes the quick
+switcher's place.
 **Unprobed:** the whole window losing the focus with a title open (the probe's window never lost it), where
 Scoria renames.
 
@@ -1967,7 +1980,7 @@ around the part in the editor (`reading::model::section_span`, the same
 blocks the card draws, less the heading's line), and the write for what the
 editor holds. The scene is not touched, so the canvas has nothing to save
 or undo. The write goes through `VaultState::write_card_note` two seconds
-after the last edit and at once when the editor closes (Escape, a press
+after the first unsaved edit and at once when the editor closes (Escape, a press
 elsewhere on the canvas, the canvas leaving the tab), under the vault's
 rules: the file must still be the bytes the card read or last wrote, a
 missing file is not made again, an unchanged text writes nothing, and **the
@@ -4808,9 +4821,149 @@ the routing is inferred, not probed. `editor:toggle-fold-properties` folds
 the reading view's own block (as does the heading's chevron), the fold
 handed to the editor on a mode switch and kept per note in the fold store,
 as Obsidian keeps it per file across views and relaunches. Differences left: Scoria draws a × at the end of each row (Live
-Preview's), where Obsidian keeps Remove in the menu only; the key-suggestion
-popup is not shown on a new row; and Ctrl+Z from reading view undoes nothing,
-which matches the CDP run.
+Preview's), where Obsidian keeps Remove in the menu only; and Ctrl+Z from reading view undoes nothing,
+which matches the CDP run. (The key-suggestion popup a new row opens, listed here until
+2026-12-25, is built: [[#Observed property suggestions, Obsidian 1.15.1]].)
+
+## Observed property suggestions, Obsidian 1.15.1
+
+`tools/obsidian-probe/property-suggestions.mjs`, thirteen steps over CDP on 2026-12-25 in a
+private headless sway with a data folder of its own (`updateDisabled`; the window title read
+`Obsidian 1.15.1` at the start and at the end), raw results in
+`results/2026-12-25-property-suggestions.json`. The vault: 137 notes whose keys differ in use
+count, case and type, a `types.json` typing ten keys (one of them, `unused`, on no note), a
+note with sixty keys and a key with 130 values. Everything below is the same in Live Preview's
+block and in the reading view's (`s01`, `s11`); Source mode has no block.
+
+**The name list** (`div.suggestion-container.mod-property-key`).
+
+- **When.** It is up 60 ms after "Add property" puts the caret in the empty name, with nothing
+  typed, and `markdown:add-metadata-property` on a note without properties opens it the same
+  way. A click into an existing row's name opens it too, the name as the query.
+- **What.** Every property the vault knows -- `metadataTypeManager.getAllProperties()`, so the
+  keys `types.json` names even where no note has them, and `aliases`, `cssclasses` and `tags`
+  with them since Obsidian writes those three into the file -- **without the names the note
+  already has**. A row being renamed keeps its own name in the list.
+- **Order, nothing typed.** The order the keys became known: `types.json`'s own order, then
+  each other key where a note first has it. Not use count, not the alphabet (`bulklist`,
+  `unused`, `author`, `Zeta`, `stat`, `last-status`, `alpha`, ...). No cap: 76 rows were listed,
+  in a box at most 300 px tall that scrolls.
+- **A row** is `div.suggestion-item.mod-complex`, 28.9 px tall: `div.suggestion-icon` with the
+  type's icon (`lucide-text`, `list`, `binary`, `check-square`, `calendar`, `clock`, `tags`,
+  `forward` for text, list, number, checkbox, date, date and time, tags, aliases) and the name
+  in `div.suggestion-title`. The type is `types.json`'s, else the one the key's values give
+  (`k01`, a number on its one note, has the number icon). The box hangs 5 px under the field,
+  left edges together, as wide as its widest row.
+- **Matching.** Every word of what is typed must be in the name, any case; characters spread
+  through it are not enough (`sts` and `mystatus` list nothing, `my s` lists `my status`).
+  Every place a word is found is wrapped in `span.suggestion-highlight`: `s` lights three runs
+  of `last-status`, `u s` lights `u` and `us` of `unused`. With no row the box is gone.
+- **Order, typed.** The best match first, and what makes one better, read off seventeen
+  queries: fewer lit runs, then a shorter stretch from the first run to the last, then a match
+  nearer the start, then a shorter name. `s` listed `stat`, `unused`, `bulklist`, `tsatus`,
+  `Status2`, `my status`, `last-status`; `a` listed `author`, `stat`, `tsatus`, `Status2`,
+  `Zeta`, `my status`, `alpha`, `last-status`.
+- **Keys.** The first row is selected from the start. Down and Up move one row and wrap (Up on
+  the first of 72 selected the last); End and Home go to the last and the first; PageDown went
+  from the first row to the tenth and PageUp back. The pointer over a row selects it. Escape
+  closes the list and leaves the row and its text; typing brings the list back; a second
+  Escape removes the unnamed row.
+- **Choosing.** Enter, or a click on a row, takes the selected row **in place of what was
+  typed**: `aut` wrote `author:`, `AUTHOR` wrote `author:`, and `status` on a note that has a
+  `status` wrote `Status2:`, the first row left. The key is written at once with no value, the
+  row takes the property's type (a number field for `rating` and for `k07`, whose type only its
+  values give; pills for `topics`), `types.json` is not touched, and the caret goes to the
+  value. Enter with a name no row holds writes that name. **Tab does not take a row**: `aut`
+  and Tab wrote `aut:` and went to the value. Tab on an empty name does nothing.
+
+**The value list** (`div.suggestion-container.mod-property-value`).
+
+- **Which types.** Text, list (`cssclasses` among them) and tags. **None** for aliases, number,
+  date, date and time or checkbox, whatever is typed (`s08`, `s09`).
+- **What.** The values the vault's notes hold under the key, a list's items each a value,
+  sorted without regard to case, values that differ only in case both kept (`done`, `draft`,
+  `Draft`, `in review`; `Ada`, `ada`, `Bo`). A tags field lists the vault's tags, those in a
+  note's text as well as in its properties, nested ones whole (`geo/lava`). A list or tags
+  field leaves out the items the note has; a text field lists its own value. A value that is a
+  wikilink reads as the link (`A`) with `lucide-link` in `div.suggestion-aux` at the row's end.
+- **Cap.** 100 rows, counted after matching: a key with 130 values listed `val001` to `val100`,
+  and `val1` typed listed the 31 that hold it, `val100` to `val130`.
+- **When.** On focus, with the field's text as the query: a text value `draft` opens on `draft`,
+  `Draft`; an empty field or a list's empty input opens on everything. It opens right after a
+  name is chosen, since the caret lands in the value.
+- **Matching and order** are the name list's. One exception: in a **text** field a query with a
+  capital in it lists nothing (`D`, `Dr`, `DRAFT`, `dRAFT`, `Do`, `IN` all empty, `d` three
+  rows), where a list's and a tag's input take any case (`A` lists `ash`, `Basalt`).
+- **Selection.** None while the field is empty and untouched -- Enter then takes nothing, and
+  the list stays -- and the first row once there is text, typed or already there. Down from
+  none selects the first row, Up the last; both wrap.
+- **Choosing in a text field.** Enter, Tab or a click writes the selected row over the text
+  (`do` wrote `status: done`) and the keyboard leaves the field for the row.
+- **Choosing in a list.** Enter or a click appends the row as an item (`ash` after `rock`), the
+  input stays focused and empty, and the list stays up without that item and with no row
+  selected. Tab does the same in a list; **in a tags field Tab only puts the row in the input**
+  (`fie` became `field`, the note unchanged) and Enter then writes it.
+- **Escape** closes the list and leaves the caret in the field; a second Escape leaves the
+  field.
+
+Not looked at: the File properties pane's fields, a pill opened for editing, and what the
+lists do while the note is changed from outside. Keys the session itself had written stayed
+listed after their notes dropped them (`aut`, `brandnew`), which is Obsidian's cache and not
+something the fixture can show the end of.
+
+**Scoria** lists both in all three places a property row is edited -- Live Preview's block, the
+reading view's and the File properties pane -- from `scoria_cache::known_properties` and
+`property_values`, matched and ordered by `scoria_suggest::property` and drawn by
+`suggest::render_property_list` under the open field. Differences left: the notes are met in
+path order, which is not the order Obsidian's cache has them in, so untyped keys and values
+that differ only in case can come in another order; and a row whose key is in no `types.json`
+takes its type from the note's own value, so `k07` chosen opens a text field (with no list,
+since the list goes by the vault's type) where Obsidian opens a number field. What is typed
+there is written as the vault's type all the same, `k07: 5` and not `k07: "5"`
+(`scoria_suggest::property::written_type`); a key that is a list only by other notes' values
+is the exception and is written as the one scalar typed, where Obsidian's pills write a list.
+
+Seven things the first build got wrong were found by driving it on a copy of the probe's
+vault on 2026-12-25, and are as follows now:
+
+- **The pointer selects a row and the rows stay.** The box drew a window of ten rows centred
+  on the selection, and a hovered row is the selection: over 81 names, the pointer moved a
+  pixel at a time on the eighth row took the selection 6, 7, 8, 9, 10, 11 as the rows slid up
+  under it, and a click took whichever had arrived. The list keeps its own scroll position
+  (`PropertyList::top`): the keys move it only as far as shows the selected row, and the
+  **wheel** scrolls it a row for each 29 px and leaves the selection on its row, as Obsidian's
+  300 px box scrolls (`s10`: 76 rows, 2284 px of them). The wheel over the box scrolls nothing
+  under it.
+- **Enter in a text value nobody typed into writes nothing.** The field opens with its value
+  as the query and the first row selected, and Enter and Tab take the selected row; so the
+  first row has to be the value itself. Two ways it was not: `cased: draft` on a note met
+  after one holding `cased: Draft` listed `Draft` first and was rewritten to it, and
+  `status: dra`, typed a moment earlier and not yet in the index, listed only `draft`, `Draft`
+  and became `draft`. A row that is what was typed to the letter now goes before the rows that
+  are it in another case (the probe's own lists have it first already: `draft`, `Draft` on
+  `draft`), and a text field's list always holds the value the field opened with, as
+  Obsidian's does (`lonely: x`, on one note, listed `x`).
+- **A click into the note's text leaves the field**, writing what was typed: `aut` and a click
+  on the body left `aut:` (`s04`, `clickAwayTyped`). Live Preview's block kept the field and
+  its list open over a caret in the text; the reading view and the pane already wrote it.
+- **No room under the field: the list goes above it**, 5 px over the field as it is 5 px
+  under it otherwise (`suggest::hang`). It was slid up from the window's bottom edge, over
+  the field and what was being typed in it. Obsidian's box at the bottom edge was not probed.
+- **A row is one line**, cut short with an ellipsis at the box's 500 px: a value of a
+  thousand characters ran out of the box and across the window, and one of two lines was
+  drawn over the rows around it. A break reads as a space, and the value is picked whole.
+- **A list's `#item` is left out once the note has it.** The `#` was taken off every list's
+  items before they were compared, which is right for tags only, so `#hash` was offered again
+  after each pick and added again.
+- **Tab on a new row's empty name does nothing** (`s04`, `tabOnOpening`: the focus and the
+  72 rows stayed); it closed the row.
+
+A property edit still writes the whole value it touches: a pick appended to `topics: [rock,
+"a, b"]` leaves a block list, and an item written `- "a, b"` comes back as `- a, b`, which is
+what typing an item did before there were suggestions. `types.json` is never written by a
+pick. A name typed in another case than a key the note has (`status` beside `Status`) and
+written with Tab makes a second key, as it did before; Enter takes the first row instead
+(`Status2` in the probe's vault).
 
 ## Observed auto-pair behavior, Obsidian 1.14.4
 
@@ -7908,15 +8061,55 @@ outside edit; it is only canonicalized.
 That base held no unsaved edit; for one that does, see
 [[#Observed a file changed on disk under unsaved edits, Obsidian 1.15.1 (installer build 1.13.7)]].
 
-**Scoria, with edits not yet saved** (one rule for a note, a canvas and a
-base): the save is refused unless the file is the bytes the view last read or
-wrote, so an earlier save put back by another program counts as that program's
-write. The edits stay on screen and a notice says the file changed. If the file
-is deleted outside they stay too, under a line saying that nothing saves them,
-the file is not made again, and one that comes back is taken up again. They are
-kept behind a file of another kind, and dropped, with a notice naming the file,
-when another file of the same kind opens in that group or the group or the vault
-closes. There is no way yet to save them beside the other program's version.
+**Scoria, with edits not yet saved.** A save is refused unless the file is the
+bytes the view last read or wrote, so an earlier save put back by another
+program counts as that program's write.
+
+*A note is merged* with the other program's version when the two changed
+different lines, counted from the text last saved. At least one line that
+neither changed has to lie between; an edited line that was removed, two
+insertions at one place, a neighbouring line and a change that could sit in
+either of two places (one of two equal lines gone) are conflicts. The same
+change made by both is taken once. A change that can be told in more than one
+way counts as touching every line that one of the tellings changes. The notice is Obsidian's, the caret stays
+with its text, and the merged text is saved by the next autosave. The merge is
+one undo step. Undoing it leaves the edits without the other program's change;
+that text is **not saved** until redo brings the change back or one of the
+buttons below is pressed, where Obsidian writes it over the change. A merge
+waits while a composition, a property field, a cell of a callout's table or the
+link popup is open, under a notice when that takes longer than a save would, and
+for a second after the last write to the file (ten at most), whose writer may not
+be done. An open table cell stays open over it. The same goes for a note edited in a canvas card or in a page preview.
+
+*Everything else* (a conflict in a note, any outside change to a canvas or a
+base, embedded ones too, a deleted file) leaves the edits on screen under a
+notice that stays for as long as they do, with two buttons. **Save a copy**
+writes them beside the file as `Name 1.ext`, or the next free number, never
+over anything and never under the file's own name, and shows the file as it is
+(the copy, when the file is gone). **Use the version on disk** gives them up; in
+a note undo has them back. It is not offered for a deleted file, which is not
+made again; one that comes back is taken up again. F6 puts the keyboard on the
+buttons (Tab and the arrows move, Enter or Space presses, Escape goes back).
+
+*What would drop such edits writes the copy by itself* and names it in a
+notice: another file of the same kind opening in the group, the tab, group,
+popout or preview closing, the embed taken out of its note, the vault left or
+reloaded, quitting. They stay kept behind a file of another kind. If the copy
+cannot be written either, quitting and leaving the vault are refused once, with
+the edits still there, and again for as long as they are asked again within a
+second of the last refusal (a second press, a key held down); the other cases go on and keep the text, under a notice
+with "Save a copy". Deleting the file in Scoria discards its edits; renaming or
+moving it there takes them along, and so does renaming or moving a folder above
+it, also when another program has deleted the file: the copy is then written
+in the folder under its new name. A copy written as the app quits or the vault
+is left is named in a notice nobody reads, so it is said again, once, when the
+vault is opened next ("When this vault was last closed, your unsaved edits to
+... could not be saved in it. They are in ..."), unless the copy is gone by
+then; more than five copies are said in one notice. The list of such copies is
+kept under Scoria's configuration folder (`kept-copies/<vault id>.json`), not in
+the vault: it holds the vault paths of the files and of their copies, nothing of
+their text, until the vault is opened next. Quit (Ctrl+Q, Cmd+Q) asks
+the same as closing the window does.
 
 **Unprobed:** `bases:change-view` and `bases:add-item`; the *Summarize...*
 submenu (the row opens something that is not a `.menu`, so its options were not
@@ -8723,11 +8916,55 @@ Neither touches `groupBy`. A base reopened with `groupOrder: []` still reads *Ma
 anything has been typed. Clicked on a summary in use it goes back to the Summarize list and leaves an empty
 map where the entry was, at both levels: `summaries: {}` in the base and `summaries: {}` in the view.
 
-**Scoria** matches these since 2026-12-24 (`edit::pill_key` for the list cell's keys), but for one: in a text
-cell no suggestion is highlighted until an arrow key picks one, so `do` and Enter writes `do`, not `done`. A
-key typed on the table's cursor opens the cell, as on 1.14.5. **Not observed:** the icon of *Show all*
+**Scoria** matches these since 2026-12-24 (`edit::pill_key` for the list cell's keys), and a text cell's
+highlighted suggestion since 2026-12-25 (the next section). A key typed on the table's cursor opens the cell,
+as on 1.14.5. **Not observed:** the icon of *Show all*
 (Scoria keeps `eye-off`), the group list's order under `DESC` or for numbers, and *Delete summary* with nothing
 written yet or with another column set to the same summary, which Scoria leaves as it is.
+
+### Enter and Tab in a Bases text cell, 2026-12-25
+
+Obsidian 1.15.1 (`tools/obsidian-probe/text-cell-enter-unique-link-cursors.mjs`, steps `a01`, results in
+`tools/obsidian-probe/results/2026-12-25-text-cell-enter-unique-link-cursors.json`), real clicks and keys on
+four notes with two text properties, `status` (`todo`, `doing`, `done`, none) and `stage` (`al`, `alpha`,
+`alps`, none).
+
+**The first row of the list is highlighted** (`is-selected`) whenever the cell holds text that lists
+anything: as the cell opens (`todo` over the one row `todo`; `al` over `al`, `alps`, `alpha`) and after each
+key typed (`do` over `done`, `doing`, `todo`; `DO` the same). The value typed in full is listed and comes
+first. An empty cell opens with every value listed and **none highlighted**; a cell emptied with Backspace
+lists nothing.
+
+| In the cell | Enter | Tab | Shift+Tab, a click elsewhere |
+| --- | --- | --- | --- |
+| `do` typed, `done` highlighted | writes `done`, leaves | writes `done`, leaves, **the cursor stays on the cell** | write `do` |
+| Arrow Down first (`doing` highlighted) | writes `doing` | writes `doing`, the cursor stays | |
+| Arrow Up first (wraps to the last row, `todo`) | writes `todo` | | |
+| Escape first (the list closed) | writes `do` | | |
+| `zz` typed, nothing listed | writes `zz` | (writes the text and steps right, 2026-12-24) | |
+| untouched, `al` over `al`, `alps`, `alpha` | nothing changes | nothing changes, the cursor stays | |
+| `al` typed over `alpha` | writes `al` | | |
+| empty, every value listed, none highlighted | **nothing, and the cell stays open** | leaves and steps right, nothing written | |
+| empty, Arrow Down first | writes `doing` | | |
+| emptied with Backspace | writes the empty value (`status:`) | | |
+
+So Enter and Tab both take the highlighted row, and a text that is only the start of a value cannot be
+written with Enter unless Escape closes the list first; Shift+Tab and a click never take a row.
+
+**Scoria matches this** since 2026-12-25 (`edit::text_key`, `edit::text_suggestions`): the same cases driven
+in the app wrote the same notes and left the cursor in the same cells. **Not observed:** the list's order past
+these two properties (Scoria ranks by its fuzzy score and puts the exact value first), and a pointer hovering
+a row.
+
+**A cell that was only opened writes nothing**, in Scoria, whatever leaves it (Enter, Tab, Shift+Tab, a
+click elsewhere): the text the cell opened with is kept and compared (`edit::typed_change`), which is the
+probe's `untouched` and `emptyTab` rows made a rule. Two things follow that the probe's notes could not show.
+Where two notes spell one value two ways (`Todo` and `todo`), each cell lists its own spelling first, so Enter
+in the `Todo` cell leaves `status: Todo`; only a text no value spells exactly takes the one that differs by
+case (`TODO` typed writes `todo`). And an empty cell of a note whose properties do not hold the key adds no
+`stage:` line to it: the probe's empty note had no frontmatter at all, where Scoria never wrote, and a note
+with other properties got the empty key on Tab, on Enter in a number cell and on a click elsewhere until
+2026-12-25. **Not observed** in Obsidian: either of the two.
 
 ## Observed PDF view behavior, Obsidian 1.14.5 (installer build 1.13.7)
 
@@ -9574,6 +9811,101 @@ follows codemirror-vim.
   it prints to a dialog Scoria's Vim has no place for.
 - **Marks belong to the note.** Another file opened in the same editor starts with none,
   the jump list included.
+
+## Vim visual block mode, from codemirror-vim's source
+
+Not probed in Obsidian: written from the source and the tests of codemirror-vim
+(`@replit/codemirror-vim` 6.4.0 and its `@replit/codemirror-vim-core` 0.1.0, `vim.js` and
+`test/vim_test.js`), the Vim mode Obsidian's editor runs. Built on 2026-12-25. Where
+codemirror-vim differs from Vim, Scoria follows codemirror-vim, except where the last list
+says otherwise.
+
+- **`Ctrl-V` (and `Ctrl-Q`) starts a block** at the cursor in normal mode, turns a `v` or `V`
+  selection into the block between its two ends, and leaves the mode when pressed in it; `v`
+  and `V` turn a block into the selection between its corners. Escape leaves with the cursor
+  on the moving corner. The mode is codemirror-vim's `visual` with the sub-mode `blockwise`,
+  which its own status bar spells `--VISUAL BLOCK--`; Obsidian shows no mode, and neither
+  does Scoria, whose control socket names it `visual-block` in `state.editor.vim`. `Ctrl-Q`
+  is the block's key on macOS only: on Windows and Linux `Ctrl+Q` is Quit, bound for the
+  whole app, and it quits from Vim's normal mode as it does everywhere else (seen in the
+  running app on Linux).
+- **The block shows one cursor**, on the moving corner: codemirror-vim's `measureCursor`
+  draws no fat cursor for a range that is not the primary one while `visualBlock` is set.
+  The other lines show their selection only.
+- **On Windows and Linux `Ctrl+V` does not paste in normal or visual mode**: codemirror-vim
+  takes the key before the browser's paste. In insert mode the key means nothing to it and
+  the paste happens. `Ctrl+Shift+V` and the menu's Paste are unchanged. On macOS paste is
+  Cmd+V and `Ctrl+V` was always Vim's. While the `/`, `?` or `:` line is open `Ctrl+V` puts
+  the clipboard's first line into it, since the line is a text field in codemirror-vim, and
+  nothing goes into the note. (Cmd+V on macOS has not been looked at with the line open.)
+- **The block is one selection a line** (the editor's multiple cursors), from the lower of
+  the two corners' columns to the higher, inclusive. A line that ends before the block's
+  left column has an empty selection at its end; one that ends inside the block is selected
+  to its end.
+- **A column is a character**, not a display cell: codemirror-vim's positions are a line and
+  a character index, so a tab or a wide character is one column, and a block over lines with
+  tabs is not a rectangle on screen. Scoria counts grapheme clusters where codemirror-vim
+  counts UTF-16 units, so an emoji sequence or a letter with a combining accent is one
+  column rather than several.
+- **Every motion moves one corner**, with counts: `h j k l`, `w b e`, `0 ^ $`, `gg`, `G`, the
+  finds, the searches and the marks. `j` and `k` keep the column through shorter lines; a
+  corner resting on a line too short for it is at that line's end, one past its last
+  character (`clipCursorToContent` lets a visual head be there). `h` from there steps onto
+  the last character and `l` stays, and the column `j` and `k` keep is then that one
+  (`moveByCharacters` counts from the head). A block started with the cursor already on a
+  shorter line's last character starts on that character; the column `k` goes back to is
+  kept.
+- **A text object moves both corners** (`iw`, `aw`, `i(` and the rest): the block is the
+  object's first to last character on its line, as `textObjectManipulation` hands visual mode
+  an anchor and a head. An object of whole lines (`ip`) turns the block into a `V` selection.
+- **`$` makes the block ragged**: every line to its end, for as long as the corner only moves
+  by `j` and `k`, and through an `l`, which has nowhere to go. Any other motion makes it a
+  column again.
+- **`o` goes to the opposite corner, `O` to the other corner of the same line.**
+- **Operators** act on every line's part and leave the cursor at the top left corner: `d` and
+  `x` delete; `y` yanks; `c` and `s` delete and start insert mode on every line; `r` replaces
+  every character (a tab first becomes as many characters as the tab size); `~`, `u`, `U`,
+  `g~`, `gu` and `gU` change case; `>` inserts one indent (a tab or the tab size in spaces, a
+  count giving more) at the block's left edge on every line, and `<` removes one there, a tab
+  or as many spaces as the indent is long (one space, with tabs) and nothing when the edge
+  has text. `D` and `X` delete, `C` changes and `Y` yanks from the block's left edge to each
+  line's end. `S` and `R` change the block's lines whole, as from `V`. `J` joins its lines.
+- **`I` and `A` put a cursor on every line**, before the block's first column and after its
+  last (at every line's end after `$`), and what is typed appears on all of them at once;
+  Escape leaves the cursor on the first line. A line that ends before the column takes the
+  text at its end: `I` does not skip it and `A` does not fill it out with spaces, both unlike
+  Vim.
+- **The register remembers the block.** `p` and `P` of a register yanked or deleted in block
+  mode insert its lines at the cursor's column (one further for `p`) on the cursor's line and
+  the lines below, filling a shorter line out with spaces to that column, adding lines at the
+  end of the note when it runs out, and writing one space for a line the block had nothing
+  of. The lines are not made equally long first, as Vim would make them. The cursor stays
+  where the first line went in. `+` and `*`, the system clipboard, carry text only.
+- **`p` over a block** deletes it and puts the register at its top left corner, whatever the
+  register's kind; what was selected becomes the unnamed register, charwise.
+- **`gv` selects the last visual selection again**, in the mode it had: codemirror-vim's two
+  bookmarks, not the `<` and `>` marks. They are placed when visual mode is left, at the
+  selection's lines and columns in the text as the operator left it (so `gv` after `d` on a
+  block selects what moved in), and from then on they move with the text. In visual mode
+  `gv` swaps the current selection with the remembered one. An edit that deletes the text
+  under either end leaves nothing to restore.
+- **Undo takes one step for each of these**, the text typed after `I`, `A` or `c` included.
+
+Where Scoria does not follow codemirror-vim:
+
+- A count before `p` of a block repeats each line; codemirror-vim repeats the joined text,
+  which staggers the lines.
+- `Y`, `D` and `C` store a plain block. codemirror-vim marks that register linewise as well,
+  and its paste then drops the block's last line.
+- A block-wise register put over a selection replaces the selection with the block.
+  codemirror-vim's code for this case takes the register's length in characters for a
+  number of lines.
+- `D`, `X`, `C` and `Y` always start at the block's left edge; in codemirror-vim a block
+  drawn from top right to bottom left starts one column past its right edge.
+- `$` then `h` is a column again (as in Vim); codemirror-vim keeps the block ragged until a
+  motion that can leave an infinite column.
+- `.` does not repeat a visual-mode change, block or not, and a count before `Ctrl-V` is
+  ignored (codemirror-vim selects that many characters).
 
 ## Observed editor context menu and view header actions, Obsidian 1.14.5 (installer build 1.13.7)
 
@@ -10976,7 +11308,8 @@ Ctrl elsewhere) and from CodeMirror's standard keymap, which is Obsidian's edito
   Ctrl+A/E (line start and end), Ctrl+B/F/P/N, Ctrl+D, Ctrl+H and Ctrl+K (delete to the line's
   end). A text field takes the same moves; it swallows Cmd+E (Mod+E, see
   [[#Ctrl+E inside a text input does nothing]]) and Ctrl+E is its End. Vim's normal mode keeps
-  Ctrl+V and Ctrl+A on a Mac, its clipboard and undo being Cmd's.
+  Ctrl+V and Ctrl+A on a Mac, its clipboard and undo being Cmd's (on Windows and Linux it
+  keeps Ctrl+V alone, see [[#Vim visual block mode, from codemirror-vim's source]]).
 - **Mod+click** is Cmd+click on a Mac, where Ctrl+click is a right click, and Ctrl+click alone
   elsewhere (the Windows or Super key no longer counts): a link in the editor, the reading view
   or a canvas card, a row in Files or Bookmarks, a graph node and the Open random note button
@@ -11262,6 +11595,22 @@ same minute insert the same name. It is always a wikilink: `useMarkdownLinks: tr
 inserted `[[202611092023]]`. With text selected the selection joins the name after a space and
 stays selected: `insert` → `[[202611092021 insert]]`, selection `202611092021 insert`.
 `folder` and `template` play no part (nothing is created).
+
+**With several cursors every one gets a link** (1.15.1, 2026-12-25,
+`tools/obsidian-probe/text-cell-enter-unique-link-cursors.mjs`, steps `b01` to `b03`, over
+`one\ntwo\nthree\nfour words here\n`). Three carets at 02:40 gave
+`one[[202612250240]]`, `two[[202612250240]]`, `three[[202612250240]]`: **one name for all**, each caret
+left before its `]]`, the main cursor still the main one, no file made and no note opened. Each
+selection joins the name on its own and stays selected the way round it was made:
+`one` and `three` became `[[202612250240 one]]` and `[[202612250240 three]]`, a caret beside a selection
+`one[[202612250240]]` and `four [[202612250240 words]] here`. A name is checked per cursor: with notes
+named this minute and the next, three carets all read the minute after, while a selection whose
+`<name> <selection>` was free kept this minute's. One undo takes every link back and restores the
+selections; a second run nests at every caret. Scoria does the same since 2026-12-25
+(`TextBuffer::insert_unique_links`). **One thing not copied:** with `<name> one` taken, Obsidian wrote
+`[[202612250243]]` over the selected `one`, the selection's text gone and the time moved past the bare
+names taken; Scoria keeps the text and moves the time (`[[202612250242 one]]`). Seen once, in a
+document the probe had not reset. **Not read:** redo.
 
 ## Observed Random note, Obsidian 1.15.0 (installer build 1.13.7)
 
@@ -13398,15 +13747,20 @@ the view showed the outside text while the file held the edit.
 
 Read in Scoria's code on this date, not run beside it:
 
-- Scoria merges nothing and reloads nothing over unsaved edits, whatever the kind of file. The
-  edits stay in the view, the status says `… changed on disk; unsaved edits kept`, and each save
-  is refused (`… not overwritten, your edits are still here`). Neither text is lost while the view
-  is open, but the edits have no way to the disk. Obsidian nearly always ends with view and disk
-  agreeing, at the price of the dropped, misplaced and overwritten texts above.
-- A note deleted from outside stays on screen, marked as saved nowhere; Obsidian leaves it.
+- Scoria merges a note by whole lines and only when the two changes are apart; Obsidian merges every
+  time, down to putting an edit on another line or dropping it. A canvas and a base are never
+  reloaded over unsaved edits. What cannot be merged stays in the view under a notice with "Save a
+  copy" and "Use the version on disk", and goes to a copy `Name 1.ext` when the view goes
+  ("Scoria, with edits not yet saved" in
+  [[#Observed Bases write behavior, Obsidian 1.14.5 (installer build 1.13.7)]]). Obsidian asks
+  nothing and makes no copy.
+- Undoing a merge leaves a text that is not saved over the other program's change; Obsidian saves it.
+- A note deleted from outside stays on screen, marked as saved nowhere; Obsidian leaves it, and the
+  edit is gone. Quitting then writes the edits to a copy; Obsidian makes nothing.
 - An outside change to a view with nothing unsaved drops the undo history in Scoria; in Obsidian
   it is a step of it, for a note and a canvas.
-- Scoria's autosave is two seconds after the *last* edit, Obsidian's after the first.
+- Scoria's autosave is two seconds after the first unsaved change too, since this probe; until then
+  every edit started the two seconds again.
 - Scoria compares the file's bytes before each save, so it does not write over an outside change
   the watcher has not told of yet, as Obsidian's closing tab did; only the moment between that
   check and the write is open.
@@ -16080,6 +16434,58 @@ is the one place the two agree: Scoria's is a text input or a search box named b
 placeholder, as Chromium's is. A pane's rows are a tree of tree items, which Obsidian's are not,
 named by the row's text, which is all Obsidian's have.
 
+## Observed workspace events, Obsidian 1.15.1
+
+`workspace.on('file-open')` and `workspace.on('active-leaf-change')`, recorded by a throwaway plugin
+with what `workspace.getActiveFile()` and `workspace.activeLeaf` said as each fired, beside
+`layout-change`, the vault's `rename` and `delete` and `onLayoutReady`
+(`tools/obsidian-probe/workspace-events.mjs`, results in
+`tools/obsidian-probe/results/2026-12-25-workspace-events.json`; Obsidian 1.15.1, installer 1.13.7, in the
+window title at the start and at the end, Linux, a data folder of its own with updates disabled). Tabs
+and Files rows were clicked with injected pointer events; opening in a new tab, closing, renaming and
+deleting went through commands and the API. A leaf is written as its view type and file.
+
+**The order.** `active-leaf-change` comes first and `file-open` after it, in every case that fired
+both. As each fires, `getActiveFile()` and `activeLeaf` already say the new state.
+
+**When each fires.** `active-leaf-change(leaf)` whenever the active leaf is set, to another leaf or
+to the same one with another file or view. `file-open(file)` when `getActiveFile()` becomes another
+value, `null` included, and so not when the leaf changes and the file does not.
+
+| What was done | Fired, in order |
+| --- | --- |
+| A file clicked in Files, or a link followed, opening in the active tab | `active-leaf-change(markdown B.md)`, `file-open(B.md)` |
+| A canvas opened in a note's tab, and a note in the canvas's | `active-leaf-change(canvas Board.canvas)`, `file-open(Board.canvas)`, the same `active-leaf-change` again |
+| The open file's own row clicked in Files | `active-leaf-change(file-explorer)` alone: the Files pane is the active leaf, and the active file stays |
+| A file opened in a new tab (`getLeaf('tab').openFile`, Ctrl+click on a row), a new note (`file-explorer:new-file`) | `active-leaf-change(markdown B.md)`, `file-open(B.md)`, the same `active-leaf-change` again |
+| The other of two tabs clicked, two files | `active-leaf-change(markdown A.md)`, `file-open(A.md)` |
+| The file already open, opened in a second tab | `active-leaf-change(markdown A.md)` twice, no `file-open` |
+| The other of two tabs on one file clicked | `active-leaf-change(markdown A.md)`, no `file-open` |
+| The graph opened in the note's tab (`graph:open`) or in one of its own; an empty tab opened (`workspace:new-tab`) or clicked | `active-leaf-change(graph)` or `(empty)`, `file-open(null)` |
+| A note's tab clicked from the graph's or the empty one | `active-leaf-change(markdown A.md)`, `file-open(A.md)` |
+| A file clicked in Files with an empty tab active | `active-leaf-change(markdown C.md)`, `file-open(C.md)`, the same `active-leaf-change` again; in one run of two an `active-leaf-change(file-explorer)` before them |
+| The active tab of two closed | `active-leaf-change(markdown A.md)`, `file-open(A.md)`: the tab left |
+| The active tab of two on one file closed | `active-leaf-change(markdown A.md)`, no `file-open` |
+| An inactive tab closed | neither |
+| The last tab closed (`workspace:close`) | an empty tab takes its place: `active-leaf-change(empty)`, `file-open(null)` |
+| That empty tab closed | another takes its place: `active-leaf-change(empty)`, no `file-open` |
+| The open file renamed (`fileManager.renameFile`) | the vault's `rename` and neither workspace event; `getActiveFile()` has the new path |
+| Another file renamed | neither |
+| The open file deleted (`vault.delete`) | the vault's `delete`, then `active-leaf-change` and `file-open` for the leaf that is active afterwards (with one tab, the tab went back to the note it showed before) |
+| A file deleted that an inactive tab shows | the vault's `delete` alone; the tab closes |
+| The note split (`workspace:split-vertical`) | `active-leaf-change(markdown)` for the new leaf before it has a file, then `active-leaf-change(markdown A.md)`; no `file-open` |
+| The two panes clicked in turn | on one file `active-leaf-change` alone; on two, `file-open` after it |
+| The Files pane made the active leaf (`setActiveLeaf`, or a click on its empty space) | `active-leaf-change(file-explorer)`, no `file-open`; `getActiveFile()` is still the note |
+| The note clicked after that | `active-leaf-change(markdown A.md)`, no `file-open` |
+| A click in the note that is already active; reading view switched on or off | neither (`layout-change` for the view) |
+| Start-up (`app:reload`, the plugin enabled) with a note active | `active-leaf-change(markdown A.md)`, `file-open(A.md)`, then the plugin's `onLayoutReady` callback; nothing for a tab that is not active; `workspace.layoutReady` is already true as they fire |
+| Start-up with an empty tab or the graph active | `active-leaf-change(empty)` or `(graph)` alone: no `file-open(null)` |
+| Start-up with the Files pane active | `active-leaf-change(file-explorer)`, `file-open(A.md)` |
+
+Not run: a popout window, a file moved or deleted by another program, a file opened in the sidebar,
+macOS and Windows. What Scoria tells its plugins of this is in [[#Scoria plugins (experimental)]],
+*Workspace events*.
+
 ## Scoria plugins (experimental)
 
 Not an Obsidian format: these are names of Scoria's own. Decided 2026-12-11: a Scoria plugin
@@ -16093,14 +16499,31 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   ASCII letters, digits, `-` and `_`, at most 64 bytes, and equals the folder's name.
 - **The `scoria` object.** `apiVersion` (1), and the capabilities, each false when absent:
   `readActiveNote` and `writeActiveNote` (the active note only), `readVault` and `writeVault`
-  (any file the vault lists), and `pluginData` (the plugin's `data.json`); and `events`, a list of
-  the event names the plugin's handler is called for (below), none when absent. A key the host does
+  (any file the vault lists), and `pluginData` (the plugin's `data.json`); `events`, a list of
+  the event names the plugin's handler is called for (below), none when absent; and
+  `protocolHandlers`, a list of the `obsidian://` actions it answers (below, **Links**). A key the host does
   not know makes the plugin fail to load, so a capability is never granted by being ignored.
 - **The enabled list.** `scoria-community-plugins.json` in the configuration folder: an array of
-  ids, written only when a toggle in Settings > Community plugins changes it. It is separate from
+  ids, written only when a toggle in Settings > Community plugins changes it (a toggle
+  turned off removes every copy of its id, one turned on appends it). It is separate from
   Obsidian's `community-plugins.json` on purpose: an id listed there tells Obsidian to load a
   `main.js` the folder may not have, and Obsidian's own list is not taken as leave to run a
   component.
+- **An enabled plugin that is gone** (2026-12-25). An id in the enabled list that is shaped
+  like an id and has no `plugins/<id>/manifest.json` (no folder, or a folder without one) is
+  missing, not a failure to load: Obsidian's Uninstall deletes the folder and leaves Scoria's
+  list naming it (below). The other plugins load as they do. The app says it in one notice,
+  "The community plugin <id> is enabled but is no longer in this vault. Settings > Community
+  plugins can take it off the list." (several ids in one sentence, five named and the rest
+  counted), the first time the id is found missing and not at later opens or loads; an id
+  that comes back and goes again is said again. The ids said are kept under
+  `missing-plugins-said` in `window/<vault id>.json` in Scoria's configuration folder, the key
+  removed when none is missing; nothing in the vault is written. Settings > Community plugins
+  lists each such id under a "Missing plugins" heading after the installed ones, as a row
+  named by the id with its toggle on; turning it off writes `scoria-community-plugins.json`
+  without the id, as turning any plugin off does, and Obsidian's `community-plugins.json` is
+  not read or written for it. A plugin whose manifest is there and does not load is reported
+  as an error at every load, as before.
 - **Commands.** A plugin's command `<command>` is registered as `<id>:<command>`, as Obsidian
   namespaces a community plugin's. Every built-in id and every built-in namespace is reserved, the
   ones of a core plugin that is off included; a plugin claiming one is not loaded.
@@ -16208,7 +16631,8 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
 - **Events** (2026-12-24). The names are Obsidian's: `create`, `modify`, `delete` and `rename`
   (`vault.on`), `changed`, `deleted`, `resolve` and `resolved` (`metadataCache.on`), and one of
   Scoria's own, `rescan`, which no manifest lists (below, *When events are lost*). A manifest
-  lists the ones it wants in `scoria.events`; a name that is not one of the eight, a name listed
+  lists the ones it wants in `scoria.events`; a name that is not one of the eight or of the two
+  workspace events (below, **Workspace events**), a name listed
   twice, a list with neither `readVault` nor `readActiveNote`, or a list in the manifest of a
   component that does not export `scoria:plugin/events@0.1.0` stops the plugin loading. The export
   is looked for only when the list is not empty, so a component of `plugin` alone loads as before,
@@ -16308,6 +16732,56 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   - *Loaded again.* A tab is asked, and a change made, of the plugins as loaded now. A change
     made on rows drawn before the plugins were loaded again is checked against the rows the
     plugin displays now.
+- **Workspace events** (2026-12-25). `file-open` and `active-leaf-change`, Obsidian's names for
+  `workspace.on`, listed in the same `scoria.events` and handed to a handler of their own: the
+  export `scoria:plugin/workspace-events@0.1.0`, whose `handle(batch)` takes a list of
+  `workspace-event`, a variant of `file-open(option<string>)`,
+  `active-leaf-change(option<leaf>)` and `rescan`. A `leaf` is `view-type`, the type
+  `workspace.json` gives the tab (`markdown`, `canvas`, `bases`, `pdf`, `image`, `audio`, `video`,
+  `graph`, `localgraph`, `release-notes`, `empty`, and for a tab that is a pane opened "for the
+  current note" `backlink`, `outgoing-link`, `outline` or `file-properties`), and `file`, the
+  tab's file or none. The export
+  is looked for only in a plugin whose manifest lists one of the two names, and the `events`
+  export only in one that lists one of the eight, so a component built before workspace events
+  loads and hears what it heard; a manifest that lists one without the component exporting its
+  handler stops the plugin loading. The world `plugin-workspace-events` is `plugin` and the export.
+  - *What is told* follows [[#Observed workspace events, Obsidian 1.15.1]]. `active-leaf-change`
+    when the active tab is another one (another tab of the group, the active tab of another
+    group or window), or shows another file or another type of view; `file-open` after it, when
+    the active file is another one, with none for a tab that has no file. So a file opened in
+    the active tab is both; the other of two tabs on one note is `active-leaf-change` alone; the
+    graph or an empty tab after a note is `active-leaf-change` and `file-open` of none; an empty
+    tab after an empty tab is `active-leaf-change` alone. A click in the active note, a mode
+    switched, an inactive tab closed and a rename of the open file are nothing: the leaf told
+    follows its file to the new name.
+  - *When.* The active leaf is compared with the one last told at every paint (four values, and
+    nothing built unless one differs), so the events of
+    a gesture are queued after the vault's events it caused (`create` before the `file-open` of
+    a new note, `delete` before the events for the tab that takes a deleted note's place), and
+    one gesture is one `active-leaf-change`.
+  - *When a plugin loads* it is told the leaf that is active, and the file if it has one, as
+    Obsidian's plugins are when the layout is ready: a component cannot ask what is active.
+    This is at every load, an enabling toggle included, where Obsidian tells only at start-up.
+  - *Who hears.* With `readVault`, everything listed. With `readActiveNote` alone, the events
+    naming the note that is active when they are delivered and those naming no file; one naming
+    another file, a canvas or an image included, is discarded, its name with it. A list with
+    neither grant stops the plugin loading, as for the eight.
+  - *How.* They wait in the plugin's one queue among the vault's events, in the order things
+    happened, and none is left out as a repeat. A call is a run of the queue of one kind, up to
+    1,024, for that kind's handler; the next call is the other's, so the handlers are called in
+    order across both. The time limit, the limit of 65,536 waiting, the three strikes and the
+    silence after three errors are the vault events', counted for the plugin and not for each
+    handler. A batch that is lost owes a `rescan` to the handler it was for, first in its next
+    batch; the other handler is told nothing. A workspace event that finds 65,536 waiting is
+    lost, and the workspace events still waiting are discarded with it: they are from before
+    the loss, and told behind the `rescan` the last of them would stand as the active leaf when
+    it no longer is. So what follows a `rescan` is only what happened after it. The vault's
+    events that wait are kept, and the vault's handler is told no `rescan` for this.
+  - *What differs from Obsidian.* A sidebar pane taking the keyboard is no
+    `active-leaf-change` (Obsidian tells one for the Files pane, and none for the file); the
+    second, identical `active-leaf-change` Obsidian fires for a file opened in a new tab or a
+    canvas is not repeated, nor the one for a split's new leaf before it has its file; and what
+    a deleted note's tab shows next is Scoria's own, the events following from that.
 - **Menu rows** (2026-12-24). A component that exports `scoria:plugin/menus@0.1.0` adds rows to
   menus; nothing in the manifest says so, and a component without the export is never asked.
   - *Which menus.* `file-menu`: a right click on a file or folder row of the Files view, on a
@@ -16355,9 +16829,55 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   matches. Choosing a row calls `suggest-handler.choose(modal, item-id)`, run as a command is,
   which may open the next modal; Escape closes it and calls nothing. A choice for a modal that
   is not the one open, or of an item it did not list, is refused.
+- **Links** (2026-12-25; Obsidian's `registerObsidianProtocolHandler`). A manifest lists the
+  actions the plugin answers in `scoria.protocolHandlers`: at most 16, each of lower-case ASCII
+  letters, digits, `-` and `_`, starting with a letter or digit, at most 64 bytes, none twice.
+  `open`, `new`, `search`, `daily`, `unique`, `choose-vault`, `hook-get-address`, `show-plugin`,
+  `show-theme` and `plugin-browser` are Obsidian's own and stop the plugin loading, as does a
+  list on a component that does not export `scoria:plugin/protocol-handler@0.1.0` (the world
+  `plugin-protocol-handler`); the export is looked for only when the list is not empty. An
+  action another loaded plugin already lists stops the later plugin, in the enabled list's
+  order, loading at all. Obsidian 1.15.1 gives the action to the first as well: the second
+  plugin's `registerObsidianProtocolHandler` throws `Error: Action "<action>" is already
+  registered as a handler.`, as it does for `open`, and the link goes on reaching the first
+  (probed 2026-12-25, `tools/obsidian-probe/protocol-handlers.mjs`, `results/2026-12-25-protocol-handlers.json`;
+  the same run: the handler's object keeps the last of a repeated key, has `"true"` for a key
+  without `=`, leaves `+` alone and drops a `vault` naming the open vault; an action is matched
+  as written, `obsidian://Probe-A-Only` and an action nobody has both giving the notice
+  "Unrecognized URI action: <action>"; no question is asked before the handler runs; and a
+  `vault` no vault answers to raises the dialog "Vault not found. Unable to find a vault for
+  the URL <uri>", seen once in a screenshot, after which the window answered no CDP call).
+  - *Which links.* `obsidian://<action>?…` or `scoria://…`, from the command line, a second
+    `scoria`, or the control socket's `uri`. The action is lower-cased; the four Scoria answers
+    itself are decided first; any other goes to the enabled plugin that lists it, and one nobody
+    lists is refused with "unknown obsidian:// action: <its first 64 characters>". A `vault`
+    parameter naming another vault refuses the link.
+  - *What the plugin is given.* `protocol-handler.handle(action, params)`: the parameters as
+    pairs in the link's order, each key and value percent-decoded, a key as written, a
+    parameter without `=` with an empty value, a repeated key repeated. More than 64 parameters,
+    an empty key or one over 256 bytes, more than 64 KiB of keys and values, or a NUL: the link
+    is refused whole and the plugin not called.
+  - *The question.* Before the call the person is asked, at every link: "Run a plugin from this
+    link?", with the plugin's name and id, what its manifest grants, `obsidian://<action>` and
+    a line per parameter (`key = value`; a control or direction character as `‹U+000A›`; past
+    what is laid out, how many more and their bytes), **Run plugin** and **Cancel**, the
+    keyboard on Cancel. For one second after it comes up only Cancel is taken (Escape, Enter
+    or Space on Cancel, a click on it or outside): any other key or click is dropped and
+    starts the second again, and the control socket's `state` has `modal.held` true
+    meanwhile. A box, "Do not ask again for <name> while this vault is open", lets
+    later links for that plugin run unasked until the vault is closed or the plugins are loaded
+    again; it is stored nowhere, and it covers five links in any ten seconds: one more within
+    them withdraws it, with the notice "Community plugin: <id>: more than 5 links in 10
+    seconds, so links ask before they run it again", and that link is asked about. While the question is up another plugin link is refused, not
+    queued. A link whose plugin was loaded again before the answer is not run.
+  - *The call.* A command's: twenty ticks, `vault.read`, `vault.modify`, `data.load` and
+    `data.save` as granted, applied when it returns `ok`, its notices and its error reported
+    where a command's are. `suggest.open` is refused. Three calls in a row that trap or run out
+    of time and the plugin is given no more links until it is loaded again; the third error in
+    a row is the last one shown until then.
 - **Budgets.** A ticker advances the engine's epoch every 5 ms. A check callback and a menu's
   rows have two ticks, a
-  command, a code block, a batch of events, a settings tab's `display`, a setting's `change`, a menu row's click, a modal's choice and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
+  command, a code block, a batch of events, a settings tab's `display`, a setting's `change`, a menu row's click, a modal's choice, a link and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
   the plugin is started again so its other commands stay available; if it cannot be started
   within its ticks it is started at its next call instead, and that call says why when it
   still cannot. The ticks are of the wall clock, so a machine too busy to run a plugin can

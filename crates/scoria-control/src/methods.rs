@@ -581,12 +581,33 @@ pub const METHODS: &[MethodSpec] = &[
     ),
     m(
         "notice_clear",
-        "Clear the status bar text, so the next command's notice is unambiguous.",
+        "Clear the status bar text and the passing notices, so the next command's notice is unambiguous.",
         NONE,
     ),
     m(
+        "notice_action",
+        "Press a notice's button: the newest notice that has it, about `path` when given. \
+         `state.kept` lists unsaved edits their file cannot take and the actions each has. \
+         Answers `copy`, the vault path of the copy written, or null.",
+        &[
+            p(
+                "action",
+                ParamType::Str,
+                true,
+                "`copy` (Save a copy), `disk` (Use the version on disk) or `undo` (Undo).",
+            ),
+            p(
+                "path",
+                ParamType::Str,
+                false,
+                "The vault path of the file the edits were made in.",
+            ),
+        ],
+    ),
+    m(
         "quit",
-        "Quit the app. The reply is written before it exits.",
+        "Quit the app. The reply is written before it exits. An error, and no quit, when unsaved \
+         edits could be written neither to their file nor to a copy; a second call gives them up.",
         NONE,
     ),
 ];

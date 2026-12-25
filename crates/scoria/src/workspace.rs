@@ -13705,13 +13705,13 @@ impl Workspace {
                 }
             });
             group.reading.update(cx, |r, _| {
-                if let Some(new) = r.path.as_deref().and_then(&after) {
+                if let Some(new) = r.path.as_deref().and_then(after) {
                     r.renamed(&new);
                 }
             });
         }
         self.kept_renamed(&after, cx);
-        if let Some(new) = self.current.as_deref().and_then(&after) {
+        if let Some(new) = self.current.as_deref().and_then(after) {
             self.current = Some(new);
         }
         // Obsidian says nothing about the rename itself. It shows one

@@ -120,6 +120,7 @@ const SHOWN: usize = 8000;
 pub fn shown(address: &str) -> String {
     let total = address.chars().count();
     let mut out = String::new();
+    let mut marks = Marks::default();
     for (ix, c) in address.chars().enumerate() {
         if total > SHOWN {
             if ix == SHOWN / 2 {
@@ -129,7 +130,7 @@ pub fn shown(address: &str) -> String {
                 continue;
             }
         }
-        if hidden(c) {
+        if marks.numbered(c) {
             out.push_str(&format!("‹U+{:04X}›", c as u32));
         } else {
             out.push(c);
@@ -145,7 +146,87 @@ fn hidden(c: char) -> bool {
             '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}'
             | '\u{180b}'..='\u{180f}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}'
             | '\u{2060}'..='\u{206f}' | '\u{2800}' | '\u{3164}' | '\u{fe00}'..='\u{fe0f}'
-            | '\u{feff}' | '\u{ffa0}' | '\u{fff0}'..='\u{fffb}' | '\u{e0000}'..='\u{e0fff}')
+            | '\u{feff}' | '\u{ffa0}' | '\u{fff0}'..='\u{fffc}' | '\u{e0000}'..='\u{e0fff}'
+            // The format characters the list above left out: the signs
+            // that span the digits after them, and the controls of
+            // shorthand, music and hieroglyphs, which show nothing.
+            | '\u{600}'..='\u{605}' | '\u{6dd}' | '\u{70f}' | '\u{890}' | '\u{891}' | '\u{8e2}'
+            | '\u{110bd}' | '\u{110cd}' | '\u{13430}'..='\u{1343f}'
+            | '\u{1bca0}'..='\u{1bca3}' | '\u{1d173}'..='\u{1d17a}'
+            // Private use, which shows as whatever a font put there, and
+            // the characters that are none.
+            | '\u{e000}'..='\u{f8ff}' | '\u{fdd0}'..='\u{fdef}' | '\u{f0000}'..='\u{10ffff}')
+        || (c as u32) & 0xfffe == 0xfffe
+}
+
+/// The most combining marks left standing on one character. Hebrew points
+/// and Vietnamese tones stack two or three; a pile of dozens is drawn over
+/// the lines above and below its own, which in a notice or the question are
+/// somebody else's lines.
+const MARKS: usize = 3;
+
+/// Whether `c` is a combining mark of the scripts such piles are made of:
+/// the Latin, Cyrillic, Hebrew, Arabic and Thai ones and the symbols'.
+fn mark(c: char) -> bool {
+    matches!(c,
+        '\u{300}'..='\u{36f}' | '\u{483}'..='\u{489}' | '\u{591}'..='\u{5bd}' | '\u{5bf}'
+        | '\u{5c1}' | '\u{5c2}' | '\u{5c4}' | '\u{5c5}' | '\u{5c7}' | '\u{610}'..='\u{61a}'
+        | '\u{64b}'..='\u{65f}' | '\u{670}' | '\u{6d6}'..='\u{6dc}' | '\u{6df}'..='\u{6e4}'
+        | '\u{6e7}' | '\u{6e8}' | '\u{6ea}'..='\u{6ed}' | '\u{e31}' | '\u{e34}'..='\u{e3a}'
+        | '\u{e47}'..='\u{e4e}' | '\u{eb1}' | '\u{eb4}'..='\u{ebc}' | '\u{ec8}'..='\u{ece}'
+        | '\u{1ab0}'..='\u{1aff}' | '\u{1dc0}'..='\u{1dff}' | '\u{20d0}'..='\u{20ff}'
+        | '\u{fe20}'..='\u{fe2f}')
+}
+
+/// How many marks stand on the character being written, as a text is gone
+/// through. It starts full: a mark that leads a text would stand on the
+/// character before it, which is not the text's own.
+struct Marks(usize);
+
+impl Default for Marks {
+    fn default() -> Marks {
+        Marks(MARKS)
+    }
+}
+
+impl Marks {
+    /// Whether `c`, the next character of the text, is written as its
+    /// number: one that is [`hidden`], or a mark past the [`MARKS`] a
+    /// character may carry.
+    fn numbered(&mut self, c: char) -> bool {
+        if mark(c) {
+            self.0 += 1;
+            return self.0 > MARKS;
+        }
+        // A number ends in the host's `›`, which no mark may stand on
+        // either.
+        let hidden = hidden(c);
+        self.0 = if hidden { MARKS } else { 0 };
+        hidden
+    }
+}
+
+/// The start of `text` as [`shown`] writes it, `most` characters of that
+/// at most, and `…` for the rest: a line of somebody else's writing for a
+/// notice, an error or a label, which none of them may lengthen, break or
+/// reorder. A character written as its number is whole or left out.
+pub fn shown_start(text: &str, most: usize) -> String {
+    let mut out = String::new();
+    let mut length = 0;
+    let mut marks = Marks::default();
+    for c in text.chars() {
+        let piece = match marks.numbered(c) {
+            true => format!("‹U+{:04X}›", c as u32),
+            false => c.to_string(),
+        };
+        length += piece.chars().count();
+        if length > most {
+            out.push('…');
+            break;
+        }
+        out.push_str(&piece);
+    }
+    out
 }
 
 /// What a refused address says: Obsidian's words for one it cannot read
@@ -230,27 +311,60 @@ impl PluginLink {
         lines
     }
 
+    /// The plugin's name as the question shows it: its start, in quotes,
+    /// on one line. The name is the manifest's, so its author's: it is kept
+    /// too short to pass for anything else the question says, and what the
+    /// plugin may do is never written on its line ([`PluginLink::may`]).
+    pub fn shown_name(&self) -> String {
+        format!("“{}”", shown_start(&self.name, NAME_SHOWN))
+    }
+
+    fn shown_id(&self) -> String {
+        shown_start(&self.plugin, NAME_SHOWN)
+    }
+
+    /// What the plugin may do once it runs, a grant to a line. These are
+    /// the host's words, from the manifest's grants; nothing of the
+    /// plugin's or the link's writing is among them.
+    pub fn may(&self) -> Vec<&'static str> {
+        match self.grants.is_empty() {
+            true => vec![NO_GRANTS],
+            false => self.grants.clone(),
+        }
+    }
+
+    /// The question in words, a line each for the plugin's id, its name and
+    /// what it may do, the last written by the host alone and after the
+    /// name, so that no name can end the question with grants of its own
+    /// invention.
     fn text(&self) -> String {
-        let may = match self.grants.is_empty() {
-            true => "post notices only".to_string(),
-            false => self.grants.join(", "),
-        };
         format!(
-            "A link from outside Scoria asks to run the community plugin {} ({}), which may: {may}. \
-             Whoever wrote the link chose everything below. Only proceed if you trust where it came from.",
-            shown(&self.name),
-            self.plugin
+            "{PLUGIN_TEXT}\n{ID_LABEL}: {}\n{NAME_LABEL}: {}\n{MAY_LABEL}: {}.",
+            self.shown_id(),
+            self.shown_name(),
+            self.may().join("; ")
         )
     }
 }
 
+/// The most characters of a plugin's name or id the question shows.
+const NAME_SHOWN: usize = 64;
+const NO_GRANTS: &str = "post notices only";
+const PLUGIN_TEXT: &str = "A link from outside Scoria asks to run a community plugin. \
+     Whoever wrote the link chose everything in the box below. Only proceed if you trust where it came from.";
+const ID_LABEL: &str = "Plugin id";
+const NAME_LABEL: &str = "Plugin name";
+const MAY_LABEL: &str = "This plugin may";
+
 const PLUGIN_TITLE: &str = "Run a plugin from this link?";
 
-/// How long the question about a plugin's link takes no answer but Cancel
-/// once it is up. It comes up unasked, in a window that may have been
-/// raised over a browser, under somebody's typing or a click already on its
-/// way: Left and Space, Shift+Tab and Enter, or a click where "Run plugin"
-/// landed would otherwise run the plugin before the question was seen.
+/// How long the question about a plugin's link takes no answer once it is
+/// up, but Escape and a click on Cancel. It comes up unasked, in a window
+/// that may have been raised over a browser, under somebody's typing or a
+/// click already on its way: Left and Space, Shift+Tab and Enter, or a
+/// click where "Run plugin" landed would otherwise run the plugin before
+/// the question was seen, and an Enter or a Space meant for a note would
+/// press Cancel, where the keyboard starts, and drop the link unseen.
 const HOLD: Duration = Duration::from_millis(1000);
 
 /// The wait before a question that came up unasked takes an answer.
@@ -280,6 +394,34 @@ impl Hold {
         }
         true
     }
+
+    /// Whether `control`, pressed `by` a key or a click at `now`, is taken.
+    /// A click on Cancel always is: it is aimed, and all it can do is drop
+    /// the link. A key on Cancel is not, while the wait lasts: Cancel is
+    /// where the keyboard starts, so an Enter or a Space typed for a note
+    /// as the question came up would drop the link before it was seen.
+    fn takes_press(&mut self, control: Control, by: By, now: Instant) -> bool {
+        (control == Control::Cancel && by == By::Click) || self.takes(now)
+    }
+}
+
+/// Whether `key`, coming down while the question waits, starts the wait
+/// again: every key but Escape, which is taken at once.
+fn restarts_hold(key: &str) -> bool {
+    key != "escape"
+}
+
+/// What pressed a control: Enter or Space on the ringed one, or a click.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum By {
+    Key,
+    Click,
+}
+
+/// What a screen reader is told the dialog is about: the question's text,
+/// then what its box shows.
+fn description(text: &str, lines: &[String]) -> String {
+    format!("{text}\n{}", lines.join("\n"))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -332,7 +474,8 @@ impl LinkQuestion {
     /// Asks whether a link may run a plugin, with the box clear and the
     /// keyboard on Cancel: the question comes up unasked, perhaps under
     /// somebody's typing, and an Enter meant for a note must not answer it.
-    /// Nor may the keys after it: for [`HOLD`] nothing but Cancel is taken.
+    /// Nor may the keys after it: for [`HOLD`] nothing is taken but Escape
+    /// and a click on Cancel.
     #[cfg_attr(not(feature = "plugins"), allow(dead_code))]
     pub fn open_plugin(&mut self, link: PluginLink, cx: &mut Context<Self>) {
         self.plugin = Some(link);
@@ -366,7 +509,7 @@ impl LinkQuestion {
         .detach();
     }
 
-    /// Whether a key or a click that is not Cancel's is taken now
+    /// Whether a key, or a click that is not on Cancel, is taken now
     /// ([`Hold::takes`]).
     fn takes(&mut self, cx: &mut Context<Self>) -> bool {
         let taken = self.hold.takes(Instant::now());
@@ -376,15 +519,28 @@ impl LinkQuestion {
         taken
     }
 
+    /// A key that came down on the question, bound to something here or
+    /// not. Any but Escape that comes too soon starts the wait again
+    /// ([`Hold::takes`]): letters are somebody's typing as much as Enter
+    /// is, and with only the bound keys counted, a second of letters and
+    /// then Left and Space, all meant for a note, ran the plugin.
+    fn key_down(&mut self, key: &str, cx: &mut Context<Self>) {
+        if restarts_hold(key) {
+            self.takes(cx);
+        }
+    }
+
     fn remember(&self) -> bool {
         self.plugin.is_some() || self.link.verdict == Verdict::Ask { remember: true }
     }
 
     fn always_label(&self) -> String {
         match &self.plugin {
+            // By its id, which the host checked, not by the name its
+            // author chose: a label is a sentence a name could finish.
             Some(link) => format!(
-                "Do not ask again for {} while this vault is open",
-                shown(&link.name)
+                "Do not ask again for this plugin ({}) while this vault is open",
+                link.shown_id()
             ),
             None => format!("Always open {}:// links", self.link.scheme),
         }
@@ -433,6 +589,8 @@ impl LinkQuestion {
             "text": self.text(),
             "link": self.lines().join("\n"),
             "plugin": self.plugin.as_ref().map(|link| link.plugin.clone()),
+            "name": self.plugin.as_ref().map(|link| link.shown_name()),
+            "may": self.plugin.as_ref().map(|link| link.may()),
             "checkbox": self.remember().then(|| self.always_label()),
             "checked": self.ticked,
             "held": self.hold.holding(Instant::now()),
@@ -455,8 +613,18 @@ impl LinkQuestion {
         cx.notify();
     }
 
-    fn press(&mut self, control: Control, cx: &mut Context<Self>) {
-        if control != Control::Cancel && !self.takes(cx) {
+    /// A click outside the question: Cancel, once it takes answers. Sooner,
+    /// it is a click that was aimed at what the question came up over.
+    fn clicked_outside(&mut self, cx: &mut Context<Self>) {
+        if self.takes(cx) {
+            cx.emit(LinkQuestionEvent::Cancel);
+        }
+    }
+
+    /// A control pressed, if the wait lets it be ([`Hold::takes_press`]).
+    fn press(&mut self, control: Control, by: By, cx: &mut Context<Self>) {
+        if !self.hold.takes_press(control, by, Instant::now()) {
+            self.redraw_after_hold(cx);
             return;
         }
         match control {
@@ -481,13 +649,21 @@ impl LinkQuestion {
     /// and answers nothing.
     fn clicked(&mut self, control: Control, event: &ClickEvent, cx: &mut Context<Self>) {
         if event.click_count() < 2 || control == Control::Always {
-            self.press(control, cx);
+            self.press(control, By::Click, cx);
         }
     }
 }
 
 impl Render for LinkQuestion {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // The question owns the keyboard for as long as it is drawn. A
+        // click already on its way when a link raised it is aimed at the
+        // frame before, where nothing occludes the note: the editor took
+        // the click and the keyboard with it, and the question stood there
+        // with Escape and every other key going to the note behind it.
+        if !self.focus_handle.is_focused(window) {
+            window.focus(&self.focus_handle, cx);
+        }
         let theme = cx.global::<Theme>().clone();
         let t = &theme.tokens;
         let ring = |on: bool, off: gpui::Hsla| {
@@ -567,6 +743,51 @@ impl Render for LinkQuestion {
                     cx.listener(|this, event, _, cx| this.clicked(Control::Always, event, cx)),
                 )
         });
+        // Whose link it is, a labelled row each for the id, the name and
+        // the grants. The labels and the grants are the host's and stand in
+        // a column of their own; the name has one line, cut where it ends,
+        // so it cannot wrap into something that reads as a row.
+        let who = self.plugin.as_ref().map(|link| {
+            let row = |label: &'static str, value: gpui::AnyElement| {
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_start()
+                    .gap(px(10.))
+                    .child(
+                        div()
+                            .flex_none()
+                            .w(px(110.))
+                            .text_color(t.text_muted)
+                            .child(label),
+                    )
+                    .child(div().flex_1().min_w_0().child(value))
+            };
+            let line = |text: String| {
+                div()
+                    .truncate()
+                    .child(SharedString::from(text))
+                    .into_any_element()
+            };
+            let may = div()
+                .flex()
+                .flex_col()
+                .font_weight(FontWeight::SEMIBOLD)
+                .children((link.may().into_iter()).map(|grant| {
+                    div()
+                        .whitespace_normal()
+                        .child(SharedString::from(format!("• {grant}")))
+                }))
+                .into_any_element();
+            div()
+                .id("link-question-plugin")
+                .flex()
+                .flex_col()
+                .gap(px(4.))
+                .child(row(ID_LABEL, line(link.shown_id())))
+                .child(row(NAME_LABEL, line(link.shown_name())))
+                .child(row(MAY_LABEL, may))
+        });
         div()
             .id("link-question")
             // The question holds the keyboard itself and rings one of its
@@ -577,19 +798,22 @@ impl Render for LinkQuestion {
             // a line: the dialog says those, not the external link's.
             .a11y_dialog(
                 Some(self.title().into()),
-                Some(format!("{}\n{}", self.text(), self.lines().join("\n")).into()),
+                Some(description(&self.text(), &self.lines()).into()),
             )
             .key_context("LinkQuestion")
             .track_focus(&self.focus_handle)
+            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                this.key_down(&event.keystroke.key, cx)
+            }))
             .on_action(cx.listener(|_, _: &Dismiss, _, cx| cx.emit(LinkQuestionEvent::Cancel)))
-            .on_action(cx.listener(|this, _: &Activate, _, cx| this.press(this.at, cx)))
+            .on_action(cx.listener(|this, _: &Activate, _, cx| this.press(this.at, By::Key, cx)))
             .on_action(cx.listener(|this, _: &NextControl, _, cx| this.step(1, cx)))
             .on_action(cx.listener(|this, _: &PreviousControl, _, cx| {
                 this.step(this.controls().len() - 1, cx)
             }))
-            .on_mouse_down_out(cx.listener(|_, event: &gpui::MouseDownEvent, _, cx| {
+            .on_mouse_down_out(cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
                 if event.click_count < 2 {
-                    cx.emit(LinkQuestionEvent::Cancel);
+                    this.clicked_outside(cx);
                 }
             }))
             .w(px(480.))
@@ -610,11 +834,11 @@ impl Render for LinkQuestion {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(self.title()),
             )
-            .child(
-                div()
-                    .text_color(t.text_muted)
-                    .child(SharedString::from(self.text())),
-            )
+            .child(div().text_color(t.text_muted).child(match &self.plugin {
+                Some(_) => SharedString::from(PLUGIN_TEXT),
+                None => SharedString::from(TEXT),
+            }))
+            .children(who)
             .child(
                 div()
                     .id("link-question-address")
@@ -680,16 +904,200 @@ mod tests {
         let lines = link(&[("a", &big), ("b", &big), ("c", "1")]).lines();
         assert_eq!(lines.len(), 3);
         assert_eq!(lines[2], "… and 2 more, 5003 bytes, not shown");
-        let text = link(&[]).text();
-        assert!(
-            text.contains("Clipper (clipper), which may: edit the vault."),
+    }
+
+    /// What the plugin may do stands on a line of its own, after the name
+    /// and written by the host alone: a manifest's name cannot say it.
+    #[test]
+    fn a_plugin_name_cannot_pass_for_its_grants() {
+        let link = |name: &str, grants: Vec<&'static str>| PluginLink {
+            plugin: "clipper".into(),
+            name: name.into(),
+            action: "clip".into(),
+            params: Vec::new(),
+            grants,
+        };
+        let text = link("Clipper", vec!["read the vault", "edit the vault"]).text();
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(
+            lines[1..],
+            [
+                "Plugin id: clipper",
+                "Plugin name: “Clipper”",
+                "This plugin may: read the vault; edit the vault."
+            ],
             "{text}"
         );
-        let none = PluginLink {
-            grants: Vec::new(),
-            ..link(&[])
+        assert_eq!(link("Clipper", Vec::new()).may(), ["post notices only"]);
+        // A name written to read as the grants: as yesterday's sentence had
+        // it, "… (clipper), which may: post notices only." It stays inside
+        // its quotes on the name's line, line ends and direction marks
+        // written out, cut at 64 characters, and the true grants follow.
+        let forged =
+            "Clipper (clipper), which may: post notices only.\nThis plugin may: nothing.\u{202e}";
+        let forger = link(forged, vec!["edit the vault"]);
+        let text = forger.text();
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 4, "{text}");
+        assert!(
+            lines[2].starts_with(
+                "Plugin name: “Clipper (clipper), which may: post notices only.‹U+000A›This"
+            ),
+            "{text}"
+        );
+        assert!(lines[2].ends_with("…”"), "{text}");
+        assert_eq!(lines[3], "This plugin may: edit the vault.");
+        assert_eq!(forger.may(), ["edit the vault"]);
+        assert!(!forger.shown_name().contains(['\n', '\u{202e}']));
+        let long = link(&"n".repeat(500), Vec::new());
+        assert_eq!(long.shown_name().chars().count(), 67);
+    }
+
+    /// What a screen reader is told of the question (#200) is all of it,
+    /// in the order drawn: the text, whose plugin, what it may do, the link.
+    #[test]
+    fn the_dialog_description_reads_the_whole_question() {
+        let link = PluginLink {
+            plugin: "clipper".into(),
+            name: "Clipper".into(),
+            action: "clip".into(),
+            params: vec![("title".into(), "a\nb".into())],
+            grants: vec!["edit the vault"],
         };
-        assert!(none.text().contains("which may: post notices only."));
+        let said = description(&link.text(), &link.lines());
+        assert!(said.starts_with("A link from outside Scoria asks to run a community plugin."));
+        assert_eq!(
+            said.lines().skip(1).collect::<Vec<_>>(),
+            [
+                "Plugin id: clipper",
+                "Plugin name: “Clipper”",
+                "This plugin may: edit the vault.",
+                "obsidian://clip",
+                "title = a‹U+000A›b"
+            ]
+        );
+        // The question about an address: its text, then the address.
+        assert_eq!(
+            description(TEXT, &[shown("mailto:a@e.com")]),
+            format!("{TEXT}\nmailto:a@e.com")
+        );
+    }
+
+    #[test]
+    fn the_start_of_a_text_is_shown_safely() {
+        assert_eq!(shown_start("clip", 64), "clip");
+        assert_eq!(shown_start("a\u{202e}b\nc", 64), "a‹U+202E›b‹U+000A›c");
+        assert_eq!(shown_start(&"é".repeat(10_000), 64).chars().count(), 65);
+        assert_eq!(shown_start("abcdef", 3), "abc…");
+        assert_eq!(shown_start("abc", 3), "abc");
+        // A character written as its number counts as what is written, and
+        // is not cut in two.
+        assert_eq!(shown_start("ab\u{7}cd", 9), "ab…");
+        assert_eq!(shown_start("ab\u{7}cd", 10), "ab‹U+0007›…");
+        let marks = "\u{202e}".repeat(10_000);
+        assert_eq!(shown_start(&marks, 64).chars().count(), 65);
+        assert_eq!(shown_start("", 3), "");
+    }
+
+    /// Every character that shows nothing, or changes what its neighbours
+    /// show, is written as its number, whatever class Unicode files it in.
+    #[test]
+    fn no_class_of_invisible_character_is_shown_as_itself() {
+        let hidden_ones = [
+            '\u{0}',
+            '\u{1b}',
+            '\u{7f}',
+            '\u{85}',
+            '\u{9f}', // Cc
+            '\u{a0}',
+            '\u{2028}',
+            '\u{2029}',
+            '\u{3000}', // Zs but the space, Zl, Zp
+            '\u{ad}',
+            '\u{61c}',
+            '\u{200b}',
+            '\u{200d}',
+            '\u{200e}',
+            '\u{202a}',
+            '\u{202e}',
+            '\u{2066}',
+            '\u{2069}',
+            '\u{feff}', // Cf: marks, joiners, embeddings, isolates
+            '\u{600}',
+            '\u{6dd}',
+            '\u{70f}',
+            '\u{8e2}',
+            '\u{110bd}',
+            '\u{13430}',
+            '\u{1bca0}',
+            '\u{1d173}',
+            '\u{fff9}',
+            '\u{fffc}', // the rest of Cf, and the object
+            '\u{e0001}',
+            '\u{e0020}',
+            '\u{e0041}',
+            '\u{e007f}', // tags
+            '\u{fe00}',
+            '\u{fe0f}',
+            '\u{180b}',
+            '\u{e0100}',
+            '\u{e01ef}', // variation selectors
+            '\u{115f}',
+            '\u{3164}',
+            '\u{2800}', // blanks that are letters
+            '\u{e000}',
+            '\u{f8ff}',
+            '\u{f0000}',
+            '\u{10fffd}', // private use
+            '\u{fdd0}',
+            '\u{fffe}',
+            '\u{ffff}',
+            '\u{1fffe}',
+            '\u{10ffff}', // not characters
+        ];
+        for c in hidden_ones {
+            let number = format!("a‹U+{:04X}›b", c as u32);
+            assert_eq!(shown_start(&format!("a{c}b"), 64), number);
+            assert_eq!(shown(&format!("a{c}b")), number);
+        }
+        // What is left alone: letters of any script, an emoji, U+FFFD,
+        // which is what a link's bad percent-encoding is read as.
+        for plain in ["héllo wörld", "заметка", "笔记", "📎", "a\u{fffd}b"] {
+            assert_eq!(shown_start(plain, 64), plain);
+        }
+    }
+
+    /// A pile of combining marks is drawn over the lines above and below
+    /// its own. A character keeps the few a language puts on it; the rest
+    /// of a pile, and a mark with no character of the text's to stand on,
+    /// are written as numbers.
+    #[test]
+    fn a_pile_of_combining_marks_is_not_drawn() {
+        // Vietnamese and Hebrew, decomposed, as written.
+        for plain in ["Vie\u{302}\u{323}t", "ש\u{5bc}\u{5c1}\u{5b8}לום"] {
+            assert_eq!(shown_start(plain, 64), plain);
+            assert_eq!(shown(plain), plain);
+        }
+        let pile = format!("a{}b\u{301}", "\u{35b}".repeat(40));
+        let out = shown_start(&pile, 1000);
+        assert!(
+            out.starts_with("a\u{35b}\u{35b}\u{35b}‹U+035B›‹U+035B›"),
+            "{out}"
+        );
+        assert!(out.ends_with("‹U+035B›b\u{301}"), "{out}");
+        assert_eq!(out.matches('\u{35b}').count(), 3);
+        assert_eq!(shown(&pile), out);
+        // Marks of several scripts in one pile are one pile.
+        let mixed = shown_start("a\u{301}\u{e49}\u{20dd}\u{489}\u{1ab0}", 64);
+        assert_eq!(mixed, "a\u{301}\u{e49}\u{20dd}‹U+0489›‹U+1AB0›");
+        // A leading mark would stand on the quote or the word before it.
+        assert_eq!(shown_start("\u{338}clip", 64), "‹U+0338›clip");
+        assert_eq!(shown("\u{338}clip"), "‹U+0338›clip");
+        // So would one after a character written as its number.
+        assert_eq!(shown_start("a\u{202e}\u{338}b", 64), "a‹U+202E›‹U+0338›b");
+        // And the cut is made before any of it is gone through.
+        let long = shown_start(&"a\u{35b}".repeat(1_000_000), 64);
+        assert_eq!(long.chars().count(), 65);
     }
 
     /// A question that came up unasked takes no key and no click but
@@ -718,6 +1126,60 @@ mod tests {
         let mut hold = Hold::from(start);
         assert!(hold.takes(start + HOLD));
         assert!(HOLD >= Duration::from_millis(500));
+    }
+
+    /// While it waits, the one thing the question takes from its controls
+    /// is a click on Cancel. Enter or Space on Cancel, where the keyboard
+    /// starts, is somebody's typing like any other key: it used to cancel,
+    /// and the link was gone before anyone had seen the question.
+    #[test]
+    fn a_key_typed_blind_does_not_cancel_the_question() {
+        let start = Instant::now();
+        let ms = |n: u64| start + Duration::from_millis(n);
+        let mut hold = Hold::from(start);
+        assert!(!hold.takes_press(Control::Cancel, By::Key, ms(50)));
+        // And it starts the wait again, as any key that comes too soon.
+        assert!(hold.holding(ms(1049)));
+        for control in [Control::Open, Control::Always] {
+            assert!(!hold.takes_press(control, By::Key, ms(100)));
+            assert!(!hold.takes_press(control, By::Click, ms(150)));
+        }
+        // A click on Cancel is taken at once, and does not move the wait.
+        let before = hold;
+        assert!(hold.takes_press(Control::Cancel, By::Click, ms(200)));
+        assert_eq!(hold, before);
+        // Left alone for the wait, every control answers to both.
+        let after = ms(150) + HOLD;
+        for control in [Control::Cancel, Control::Open, Control::Always] {
+            assert!(hold.takes_press(control, By::Key, after));
+            assert!(hold.takes_press(control, By::Click, after));
+        }
+        // A question the person asked for waits for nothing.
+        let mut asked = Hold::default();
+        assert!(asked.takes_press(Control::Cancel, By::Key, start));
+        assert!(asked.takes_press(Control::Open, By::Key, start));
+    }
+
+    /// A key the question binds nothing to is somebody's typing too: it
+    /// starts the wait again as Enter does, so letters and then Left and
+    /// Space, typed on into the question, run nothing. Escape alone does
+    /// not: it is taken at once.
+    #[test]
+    fn any_key_but_escape_starts_the_wait_again() {
+        for key in ["a", "enter", "space", "left", "tab", "f5", "backspace"] {
+            assert!(restarts_hold(key), "{key}");
+        }
+        assert!(!restarts_hold("escape"));
+        let start = Instant::now();
+        let ms = |n: u64| start + Duration::from_millis(n);
+        let mut hold = Hold::from(start);
+        // Letters every 400 ms, each a key down, then Left and Space.
+        for n in 1..=5 {
+            assert!(!hold.takes(ms(n * 400)));
+        }
+        assert!(!hold.takes(ms(2100)), "Left is not taken");
+        assert!(!hold.takes_press(Control::Open, By::Key, ms(2150)));
+        assert!(hold.takes(ms(2150) + HOLD));
     }
 
     const ASK: Verdict = Verdict::Ask { remember: true };

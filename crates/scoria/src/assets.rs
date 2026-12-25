@@ -233,6 +233,18 @@ icons!(
     "vault",
     // The editor menu's Edit link and Edit tag rows (2026-12-24).
     "text-cursor-input",
+    // A table's menu (2026-12-25). Obsidian's `arrow-down-az` and
+    // `arrow-up-za` are Lucide's `arrow-down-a-z` and `arrow-up-z-a`, and
+    // its `align-center` and `align-right` Lucide's `text-align-center`
+    // and `text-align-end`, as `align-left` is `text-align-start`.
+    "panel-top-close",
+    "panel-bottom-close",
+    "panel-left-close",
+    "panel-right-close",
+    "align-center",
+    "align-right",
+    "arrow-down-az",
+    "arrow-up-za",
 );
 
 /// The logo, the one bundled asset that is not a monochrome icon. It is
@@ -353,6 +365,36 @@ pub fn bundled_icon(name: &str) -> Option<&'static str> {
     })
 }
 
+/// The bundled icon to draw for a command, given the icon Obsidian draws
+/// for it (`Command::icon`, a svg class such as `lucide-bold`): the Lucide
+/// icon of that name, under the name the bundle has it by when Lucide has
+/// renamed it since. A command with no icon of its own gets Obsidian's
+/// question mark glyph there, for which Lucide's `circle-help` stands in
+/// as it does on the Help button; Obsidian's own `vault`, `dice-glyph` and
+/// `heading-glyph` are the bundle's `vault`, `dice` and `heading`. `None`
+/// for an icon the app does not bundle, whose place is left empty.
+pub fn command_icon(icon: Option<&str>) -> Option<&'static str> {
+    let Some(icon) = icon else {
+        return Some("circle-help");
+    };
+    let name = match icon.strip_prefix("lucide-").unwrap_or(icon) {
+        "question-mark-glyph" => "circle-help",
+        "dice-glyph" => "dice",
+        "heading-glyph" => "heading",
+        // Lucide's names of Obsidian's day and the bundle's.
+        "check-square" => "square-check",
+        "code-2" => "code-xml",
+        "edit-3" => "pen-line",
+        "file-signature" => "file-pen-line",
+        "layout" => "panels-top-left",
+        "play-circle" => "circle-play",
+        "plus-circle" => "circle-plus",
+        "sigma-square" => "square-sigma",
+        other => other,
+    };
+    bundled_icon(name)
+}
+
 /// The Lucide icon Obsidian draws in a callout's title row, by canonical
 /// callout type (see [`scoria_markdown::canonical_callout_type`]). The
 /// pairing was read from the rendered `.callout-icon svg`'s own class in
@@ -393,6 +435,114 @@ pub fn logo(width: f32) -> Img {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The icons of the rows the pins probe read, a renamed one, a command
+    /// with none and one the bundle lacks.
+    #[test]
+    fn a_command_draws_the_bundled_icon_obsidian_names_for_it() {
+        assert_eq!(command_icon(Some("lucide-bold")), Some("bold"));
+        assert_eq!(command_icon(Some("lucide-git-fork")), Some("git-fork"));
+        assert_eq!(
+            command_icon(Some("lucide-check-square")),
+            Some("square-check")
+        );
+        assert_eq!(command_icon(Some("vault")), Some("vault"));
+        assert_eq!(command_icon(Some("dice-glyph")), Some("dice"));
+        assert_eq!(command_icon(None), Some("circle-help"));
+        assert_eq!(command_icon(Some("lucide-navigation")), None);
+        assert_eq!(command_icon(Some("bracket-glyph")), None);
+    }
+
+    /// Every command of the registry, walked: its row draws a bundled file
+    /// that loads, the question mark when it registers no icon, and an
+    /// empty place only for the icons listed here, which the app does not
+    /// bundle yet ([[Specification#Not settled: pinned commands in
+    /// Settings]]). An icon added to `icons.txt` that is not in the bundle
+    /// fails here rather than leaving a hole nobody chose, and so does a
+    /// name in this list once its file is there.
+    #[test]
+    fn every_commands_icon_is_bundled_or_a_known_gap() {
+        const NOT_BUNDLED: &[&str] = &[
+            "box-glyph",
+            "bracket-glyph",
+            "lucide-calendar-days",
+            "lucide-calendar-minus",
+            "lucide-calendar-plus",
+            "lucide-corner-right-down",
+            "lucide-corner-right-up",
+            "lucide-diff",
+            "lucide-file-input",
+            "lucide-fold-vertical",
+            "lucide-glasses",
+            "lucide-globe",
+            "lucide-history",
+            "lucide-indent",
+            "lucide-minimize-2",
+            "lucide-monitor",
+            "lucide-move",
+            "lucide-navigation",
+            "lucide-outdent",
+            "lucide-package-x",
+            "lucide-paperclip",
+            "lucide-rotate-cw",
+            "lucide-ruler",
+            "lucide-save",
+            "lucide-send",
+            "lucide-shapes",
+            "lucide-stop-circle",
+            "lucide-tag",
+            "lucide-terminal-square",
+            "lucide-unfold-vertical",
+            "lucide-wand",
+        ];
+        let registry = scoria_commands::CommandRegistry::with_known_ids();
+        let mut gaps = std::collections::BTreeSet::new();
+        let mut walked = 0;
+        for command in registry.iter() {
+            walked += 1;
+            match command_icon(command.icon) {
+                Some(name) => {
+                    let path = format!("icons/{name}.svg");
+                    let bytes = Assets.load(&path).expect("loads").expect("is bundled");
+                    assert!(
+                        std::str::from_utf8(&bytes).is_ok_and(|s| s.contains("<svg")),
+                        "{}: {path} is not an svg",
+                        command.id
+                    );
+                    if command.icon.is_none() {
+                        assert_eq!(name, "circle-help", "{}", command.id);
+                    }
+                }
+                None => {
+                    let icon = command.icon.expect("no icon is the question mark");
+                    assert!(
+                        NOT_BUNDLED.contains(&icon),
+                        "{} names {icon}, which is not bundled",
+                        command.id
+                    );
+                    gaps.insert(icon);
+                }
+            }
+        }
+        assert!(walked > 200, "the registry's commands: {walked}");
+        let listed: std::collections::BTreeSet<&str> = NOT_BUNDLED.iter().copied().collect();
+        assert_eq!(
+            gaps, listed,
+            "a listed icon is bundled now, or no command names it"
+        );
+        // A line of `icons.txt` for an id nothing registers is never asked
+        // for, and one icon per id is what the table holds.
+        let ids: Vec<&str> = scoria_commands::COMMAND_ICONS
+            .lines()
+            .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+            .map(|l| l.split_once('\t').expect("id<TAB>icon").0)
+            .collect();
+        let unique: std::collections::BTreeSet<&str> = ids.iter().copied().collect();
+        assert_eq!(ids.len(), unique.len(), "an id is listed twice");
+        for id in ids {
+            assert!(registry.get(id).is_some(), "{id} is not a command");
+        }
+    }
 
     #[test]
     fn every_bundled_icon_loads_and_is_an_svg() {

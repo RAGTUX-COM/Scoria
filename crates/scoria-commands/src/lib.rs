@@ -16,6 +16,11 @@ pub const COMMAND_IDS: &str = include_str!("../data/commands.txt");
 /// `id<TAB>name` per line in Obsidian's registration order.
 pub const COMMAND_NAMES: &str = include_str!("../data/names.txt");
 
+/// `id<TAB>icon` per line: the icon Obsidian 1.15.1 draws for each command
+/// that registers one, by the class of the svg drawn (`lucide-bold`,
+/// `vault`, `heading-glyph`).
+pub const COMMAND_ICONS: &str = include_str!("../data/icons.txt");
+
 /// Default bindings observed in Obsidian 1.14.4. `Mod` is Ctrl on Windows and
 /// Linux and Cmd on macOS; macOS-only alternates are omitted here.
 pub fn default_hotkeys() -> BTreeMap<&'static str, Vec<Hotkey>> {
@@ -108,6 +113,10 @@ pub struct Command {
     pub default_hotkeys: Vec<Hotkey>,
     /// `hotkeys.json` has an entry for this command.
     pub custom: bool,
+    /// The icon Obsidian draws for the command where it shows one, as
+    /// `data/icons.txt` names it; `None` for a command that registers none,
+    /// which Obsidian draws its question mark glyph for.
+    pub icon: Option<&'static str>,
 }
 
 impl Command {
@@ -135,6 +144,7 @@ impl CommandRegistry {
     pub fn with_known_ids() -> CommandRegistry {
         let defaults = default_hotkeys();
         let names = known_names();
+        let icons = known_icons();
         let mut reg = CommandRegistry::new();
         let mut register = |id: &str, name: &str| {
             let hotkeys = defaults.get(id).cloned().unwrap_or_default();
@@ -144,6 +154,7 @@ impl CommandRegistry {
                 hotkeys: hotkeys.clone(),
                 default_hotkeys: hotkeys,
                 custom: false,
+                icon: icons.get(id).copied(),
             });
         };
         for (id, name) in &names {
@@ -174,6 +185,7 @@ impl CommandRegistry {
                     hotkeys: keys.clone(),
                     default_hotkeys: Vec::new(),
                     custom: true,
+                    icon: None,
                 }),
             }
         }
@@ -272,6 +284,16 @@ pub fn known_names() -> Vec<(&'static str, &'static str)> {
         .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
         .filter_map(|l| l.split_once('\t'))
         .map(|(id, name)| (id.trim(), name.trim()))
+        .collect()
+}
+
+/// `(id, icon)` for every command Obsidian draws an icon of its own for.
+pub fn known_icons() -> HashMap<&'static str, &'static str> {
+    COMMAND_ICONS
+        .lines()
+        .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+        .filter_map(|l| l.split_once('\t'))
+        .map(|(id, icon)| (id.trim(), icon.trim()))
         .collect()
 }
 
@@ -787,6 +809,28 @@ pub fn plugin_of(id: &str) -> Option<&'static str> {
 mod plugin_tests {
     use super::*;
 
+    /// `2026-12-25-suggester-wrap-command-icons.json`, `s02`: the icons of
+    /// the rows the 2026-12-25 pins probe read, a command with none, and
+    /// every listed id a named command.
+    #[test]
+    fn commands_carry_the_icons_obsidian_draws_for_them() {
+        let registry = CommandRegistry::with_known_ids();
+        let icon = |id: &str| registry.get(id).and_then(|c| c.icon);
+        assert_eq!(icon("editor:toggle-bold"), Some("lucide-bold"));
+        assert_eq!(icon("editor:toggle-italics"), Some("lucide-italic"));
+        assert_eq!(icon("graph:open"), Some("lucide-git-fork"));
+        assert_eq!(icon("switcher:open"), Some("lucide-navigation"));
+        assert_eq!(icon("workspace:toggle-pin"), Some("lucide-pin"));
+        assert_eq!(icon("app:open-vault"), Some("vault"));
+        assert_eq!(icon("editor:set-heading-3"), Some("lucide-heading-3"));
+        assert_eq!(icon("editor:save-file"), None);
+        assert_eq!(icon("theme:switch"), None);
+        let names = known_names();
+        for id in known_icons().keys() {
+            assert!(names.iter().any(|(n, _)| n == id), "{id} has no name");
+        }
+    }
+
     #[test]
     fn community_ids_cannot_override_registered_commands() {
         let mut registry = CommandRegistry::with_known_ids();
@@ -799,6 +843,7 @@ mod plugin_tests {
             hotkeys: Vec::new(),
             default_hotkeys: Vec::new(),
             custom: false,
+            icon: None,
         };
         assert!(registry.register_community(command.clone()));
         assert!(registry.is_community(&command.id));

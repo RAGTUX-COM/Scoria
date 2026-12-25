@@ -79,6 +79,19 @@ gate-baseline:
 gate-status:
     bash tools/writer-gate/gate.sh status
 
+# CI's launch step: build the app, start it, and drive it over the control socket
+#
+# `tools/ci/launch-check.sh` on the debug build, as the "App build and launch"
+# job runs it: the window comes up and paints, and the edits of
+# `smoke_check` (Ctrl+Q after typing, another program's write, a refused
+# quit) are on disk. On Linux it wants Xvfb, openbox, xwd and imagemagick on
+# the path; SCORIA_LAUNCH_DISPLAY=native uses the display you have, where the
+# windows come up on your screen.
+[group("tests")]
+launch-check:
+    cargo build --locked -p scoria
+    tools/ci/launch-check.sh "$CARGO_TARGET_DIR/debug/scoria"
+
 # ---- Build ---------------------------------------------------------------
 
 # Type-check the app crate (pulls gpui; slow the first time)
@@ -292,9 +305,20 @@ clippy-ci:
 clippy-no-plugins:
     cargo clippy -p scoria --no-default-features --all-targets --locked -- -D warnings
 
-# The CI lint job, step for step: formatting, the library tests, clippy without the app
+# CI's cargo steps, in its order: the library job, then the app job's tests and lint
+#
+# The library job is formatting, the library tests and clippy without the app;
+# the app job builds the app, then runs its tests and lints it with plugins on.
+# Left out: the app job's launch (`tools/ci/launch-check.sh`, which wants a
+# display) and the third job (`jig clippy-no-plugins`). Warnings are errors
+# through clippy's own flag, as in `clippy-no-plugins`; CI's toolchain can be
+# newer than this machine's, which `jig clippy-ci` answers. Run it inside
+# `nix-shell`: the app needs the libraries shell.nix supplies.
 [group("lint")]
 ci:
     cargo fmt --all -- --check
     cargo test --workspace --exclude scoria
-    cargo clippy --workspace --exclude scoria --all-targets
+    cargo clippy --workspace --exclude scoria --all-targets -- -D warnings
+    cargo build --locked -p scoria
+    cargo test -p scoria --locked
+    cargo clippy -p scoria --all-targets --locked -- -D warnings

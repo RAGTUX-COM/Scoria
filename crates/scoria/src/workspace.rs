@@ -4410,6 +4410,13 @@ pub struct Workspace {
     /// are loaded again.
     #[cfg(feature = "plugins")]
     plugin_links_allowed: HashMap<String, plugin_link::Leave>,
+    /// When the last few refused links were said in the window.
+    link_refusals: plugin_link::Refusals,
+    /// Which plugin each link action reached as the plugins were last
+    /// loaded, and in which vault: a load that hands one to another plugin
+    /// says so.
+    #[cfg(feature = "plugins")]
+    link_owners: (PathBuf, Vec<scoria_plugin::LinkOwner>),
     focus_handle: FocusHandle,
     /// The keyboard of the right dock's Tags, All properties and Outline
     /// trees (whichever is on screen): Obsidian's active side leaf.
@@ -4784,6 +4791,10 @@ pub struct Workspace {
     copied: Vec<(String, String)>,
     /// Edits that could be saved with another program's change, and wait.
     merge_waits: Vec<kept::MergeWait>,
+    /// Saves the system refused, tried again until they go through.
+    failed_saves: kept::FailedSaves,
+    /// The files a save just wrote, as it left them.
+    own_writes: Vec<kept::OwnWrite>,
     /// The keyboard's place while it is on a notice's buttons, and the
     /// button: its notice's id and which one.
     notice_focus: FocusHandle,
@@ -4852,9 +4863,19 @@ fn bases_subscription(bases: &Entity<BasesView>, cx: &mut Context<Workspace>) ->
             this.file_menu = Some(file_menu::Menu::new(*position, Anchor::TopLeft, target));
             cx.notify();
         }
-        BasesEvent::SetProperty { path, key, value } => {
-            this.set_note_property(&bases, path.clone(), key.clone(), value.clone(), cx)
-        }
+        BasesEvent::SetProperty {
+            path,
+            key,
+            value,
+            absent,
+        } => this.set_note_property(
+            &bases,
+            path.clone(),
+            key.clone(),
+            value.clone(),
+            *absent,
+            cx,
+        ),
         BasesEvent::SetProperties { rows } => this.set_note_properties(&bases, rows.clone(), cx),
         BasesEvent::RevertCells { changes, undo } => this.revert_cells(changes.clone(), *undo, cx),
         BasesEvent::ExportCsv { name, csv } => this.export_base_csv(name.clone(), csv.clone(), cx),
@@ -5011,7 +5032,16 @@ fn view_subscriptions(
                     target,
                     text,
                     position,
-                } => this.open_reading_menu(target.clone(), text.as_deref(), *position, cx),
+                    table,
+                } => {
+                    this.open_reading_menu(target.clone(), text.as_deref(), *position, cx);
+                    if let Some(spot) = table {
+                        this.add_table_rows(*spot, *position, cx);
+                    }
+                }
+                EditorEvent::TableMenu { position, spot } => {
+                    this.add_table_rows(*spot, *position, cx)
+                }
                 EditorEvent::ContextMenu {
                     position,
                     selection,
@@ -5596,12 +5626,7 @@ impl Workspace {
                         this.change_setting(change.as_ref().clone(), cx)
                     }
                     SettingsEvent::Report(message) => this.report(message.clone(), cx),
-                    SettingsEvent::Quit => {
-                        if this.on_quit(cx) {
-                            crate::control::cleanup();
-                            cx.quit();
-                        }
-                    }
+                    SettingsEvent::Relaunch => this.relaunch(cx),
                     SettingsEvent::ViewSnapshots => this.view_snapshots(window, cx),
                     SettingsEvent::ClearSnapshots => this.clear_snapshots(cx),
                     SettingsEvent::Ribbon { plugin, hidden } => {
@@ -5744,6 +5769,9 @@ impl Workspace {
             plugin_link: None,
             #[cfg(feature = "plugins")]
             plugin_links_allowed: HashMap::new(),
+            link_refusals: plugin_link::Refusals::default(),
+            #[cfg(feature = "plugins")]
+            link_owners: Default::default(),
             focus_handle: cx.focus_handle(),
             dock_tree_focus: cx.focus_handle(),
             dock_tree_keyboard: false,
@@ -5908,6 +5936,8 @@ impl Workspace {
             rescuing: false,
             copied: Vec::new(),
             merge_waits: Vec::new(),
+            failed_saves: Default::default(),
+            own_writes: Vec::new(),
             notice_focus: cx.focus_handle(),
             notice_pick: None,
             save_task: None,
@@ -6005,6 +6035,7 @@ impl Workspace {
         self.loose.clear();
         self.given_up.clear();
         self.refused_at = None;
+        self.forget_failed_saves();
         self.notices.keep_only(Vec::new());
         self.clear_buffer(cx);
         self.canvas.update(cx, |c, cx| c.release(cx));
@@ -6187,6 +6218,15 @@ impl Workspace {
         let workspace = runtime.wants_workspace_events();
         self.plugin_menus = runtime.wants_menus();
         let missing = runtime.missing().to_vec();
+        // An action that reaches another plugin than at the last load: the
+        // one that had it was turned off, or the order changed.
+        let owners = runtime.link_owners();
+        let (root, before) = std::mem::take(&mut self.link_owners);
+        let takeovers = match root == state.root {
+            true => scoria_plugin::link_takeovers(&before, &owners),
+            false => Vec::new(),
+        };
+        self.link_owners = (state.root.clone(), owners);
         self.native_plugins.replace(runtime);
         // A menu's rows and a suggest modal belong to the runtime that
         // answered them.
@@ -6204,6 +6244,9 @@ impl Workspace {
         };
         for error in errors {
             self.report(format!("Community plugin: {error}"), cx);
+        }
+        for takeover in &takeovers {
+            self.report(plugin_link::takeover_notice(takeover), cx);
         }
         // An enabled plugin whose folder is gone is no error: said once.
         self.say_missing_plugins(&state.root, &missing, cx);
@@ -6796,6 +6839,7 @@ impl Workspace {
                 hotkeys: Vec::new(),
                 default_hotkeys: Vec::new(),
                 custom: false,
+                icon: None,
             });
         }
         match overrides {
@@ -7227,10 +7271,13 @@ impl Workspace {
             .unwrap_or_default()
             .trim_matches('/')
             .to_string();
+        // "No templates found" is Obsidian 1.15.1's, read with a query no
+        // template matched (`2026-12-25-suggester-wrap-command-icons.json`,
+        // `s01-template`).
         let empty = if folder.is_empty() {
-            "No template folder is set in Settings".to_string()
+            "No template folder is set in Settings"
         } else {
-            format!("No templates in {folder}")
+            "No templates found"
         };
         let rows: Vec<ChooserRow> = {
             let vault = state.vault();
@@ -7291,8 +7338,9 @@ impl Workspace {
         self.close_editor_suggest(cx);
         self.chooser_purpose = ChooserPurpose::Theme;
         self.modal = Modal::Chooser;
-        self.chooser
-            .update(cx, |c, cx| c.open(rows, "", "No themes", window, cx));
+        self.chooser.update(cx, |c, cx| {
+            c.open(rows, "", "No results found.", window, cx)
+        });
         cx.notify();
     }
 
@@ -7948,6 +7996,26 @@ impl Workspace {
                     for tab in self.stashed_tabs_mut() {
                         if tab.path.as_deref() == Some(path.as_str()) {
                             tab.path = None;
+                        }
+                    }
+                    // Another group's editor on it holds nothing unsaved
+                    // (or it would be kept): emptied, or the pane went on
+                    // painting the note under a tab that says "New tab",
+                    // and a click into it panicked on the stale lines.
+                    for (ix, group) in self.groups.iter().enumerate() {
+                        let editor = group.editor.read(cx);
+                        let shown = group.tabs.get(group.active_tab);
+                        if ix != self.active_group
+                            && shown.is_some_and(|t| t.path.is_none())
+                            && editor.name.as_ref() == path.as_str()
+                            && !editor.is_dirty()
+                        {
+                            group
+                                .editor
+                                .update(cx, |e, cx| e.set_text("", String::new(), cx));
+                            let none =
+                                reading::build_with("", "", state.as_ref(), state.build_options());
+                            group.reading.update(cx, |r, cx| r.set_note(None, none, cx));
                         }
                     }
                     // A canvas or a base another group shows stays there
@@ -9382,8 +9450,8 @@ impl Workspace {
         }
         // Obsidian's table commands are check callbacks: hidden outside Live
         // Preview, and hidden when the one asked for has nothing to do --
-        // "Move row up" is not offered in the first body row (1.15.0, the
-        // palette on the gate vault, 2026-11-08).
+        // "Move row up" is not offered in the header, nor "Move row down" in
+        // the last row (1.15.1, `table-menu.mjs` `t09`).
         if let Some(cmd) = TableCommand::from_id(id) {
             return self.mode.is_editing() && self.editor.read(cx).table_command_applies(cmd);
         }
@@ -9637,6 +9705,14 @@ impl Workspace {
 
     pub fn set_mode(&mut self, mode: ViewMode, window: &mut Window, cx: &mut Context<Self>) {
         self.reset_preview(cx);
+        // A field open in the mode being left is written first, as Obsidian
+        // writes it (`open-field-leave.mjs`, `s02`): the view shown next is
+        // built from the note with it, and no field stays open unseen.
+        if mode != self.mode {
+            self.editor.update(cx, |e, cx| {
+                e.commit_open_fields(cx);
+            });
+        }
         if mode == ViewMode::Graph && self.mode != ViewMode::Graph {
             self.mode_before_graph = self.mode;
         }
@@ -12459,6 +12535,7 @@ impl Workspace {
         path: String,
         key: String,
         value: String,
+        absent: scoria_formats::properties::PropertyType,
         cx: &mut Context<Self>,
     ) {
         let Some(state) = self.state.clone() else {
@@ -12486,7 +12563,7 @@ impl Workspace {
         }
         let written = {
             let types = state.property_types();
-            crate::bases::edit::write_property(&on_disk, &key, &value, &types)
+            crate::bases::edit::write_property(&on_disk, &key, &value, &types, absent)
         };
         // An unchanged value writes nothing at all, which is what keeps a
         // committed field from touching a file it did not change.
@@ -13056,15 +13133,21 @@ impl Workspace {
                 .current
                 .as_deref()
                 .is_some_and(|c| c.starts_with(&format!("{path}/")));
-        // Edits made in it go with it, once it has gone.
+        // Edits made in it go with it: into the trashed copy, saved first,
+        // and once it has gone, whatever a permanent delete left unsaved.
+        let left = self.save_before_delete(path, cx);
         let changes = match state.trash(path) {
             Ok(changes) => changes,
             Err(err) => {
+                // Nothing was let go of: what could not be saved is still
+                // in its view.
                 self.report(err, cx);
+                self.review_kept(cx);
                 return;
             }
         };
         self.discard_deleted(path, cx);
+        self.keep_undeleted(left, cx);
         if was_current {
             // Nothing may write the buffer back into a file that is gone,
             // and no pane may go on describing it.
@@ -13719,13 +13802,13 @@ impl Workspace {
                 }
             });
             group.reading.update(cx, |r, _| {
-                if let Some(new) = r.path.as_deref().and_then(&after) {
+                if let Some(new) = r.path.as_deref().and_then(after) {
                     r.renamed(&new);
                 }
             });
         }
         self.kept_renamed(&after, cx);
-        if let Some(new) = self.current.as_deref().and_then(&after) {
+        if let Some(new) = self.current.as_deref().and_then(after) {
             self.current = Some(new);
         }
         // Obsidian says nothing about the rename itself. It shows one
@@ -18955,12 +19038,66 @@ impl Workspace {
             .update(cx, |s, cx| s.set_ribbon_hidden(items, cx));
     }
 
+    /// Text typed into a field of a note and not entered is written into
+    /// the note, in every editor there is, as the keyboard leaving the field
+    /// writes it ([`Editor::commit_open_fields`]): a property's name or
+    /// value, on whichever surface, and a table cell. The save that follows
+    /// then has it. Obsidian 1.15.1 loses what a property's field holds when
+    /// its window closes; here nothing typed is dropped by a quit
+    /// ([[Specification#Observed leaving an open field, Obsidian 1.15.1]]).
+    fn commit_open_fields(&mut self, cx: &mut Context<Self>) {
+        let mut editors: Vec<Entity<Editor>> =
+            self.groups.iter().map(|g| g.editor.clone()).collect();
+        editors.extend(
+            self.hover_preview
+                .shown
+                .iter()
+                .filter_map(|s| s.editing.clone()),
+        );
+        for editor in editors {
+            editor.update(cx, |e, cx| {
+                e.commit_open_fields(cx);
+            });
+        }
+        let canvases: Vec<Entity<CanvasView>> =
+            self.groups.iter().map(|g| g.canvas.clone()).collect();
+        for canvas in canvases {
+            canvas.update(cx, |c, cx| c.commit_open_fields(cx));
+        }
+    }
+
+    /// The cell open in each base is written to its note, as a press outside
+    /// the cell writes it. After the notes are saved: a note with unsaved
+    /// edits takes no cell, and the write is to the file. Made here and not
+    /// by the view's event, which would be heard once the vault had gone.
+    fn commit_open_cells(&mut self, cx: &mut Context<Self>) {
+        let mut views: Vec<Entity<BasesView>> =
+            self.groups.iter().map(|g| g.bases.clone()).collect();
+        views.extend(self.embed_views.all());
+        for view in views {
+            match view.update(cx, |b, cx| b.take_cell_edit(cx)) {
+                Some(crate::bases::edit::CellWrite::Typed { path, key, typed }) => {
+                    // Read as the cell's own Enter reads it
+                    // (`BasesView::write_cell`).
+                    let absent = view.read(cx).property_type_of(&key);
+                    self.set_note_property(&view, path, key, typed, absent, cx)
+                }
+                Some(crate::bases::edit::CellWrite::Value { path, key, value }) => {
+                    self.set_note_properties(&view, vec![(path, vec![(key, value)])], cx)
+                }
+                None => {}
+            }
+        }
+    }
+
     /// Everything that has to reach the disk before the app goes away: the
     /// note's unsaved edits and the layout. Edits their file cannot take go
     /// to a copy; false when one could not be written either, and the app
     /// has to stay ([`Self::rescue_all`]).
     pub fn on_quit(&mut self, cx: &mut Context<Self>) -> bool {
+        self.commit_open_fields(cx);
         self.flush_save(cx);
+        self.commit_open_cells(cx);
         self.flush_preview_save(cx);
         if !self.rescue_all(cx) {
             return false;
@@ -18971,6 +19108,25 @@ impl Workspace {
         }
         self.save_layout(cx);
         true
+    }
+
+    /// Settings' "Relaunch": everything is saved as on quit, and only when
+    /// this Scoria may go is the new one started
+    /// ([`crate::settings::relaunch_once_quit`]). A refused quit leaves its
+    /// notice and no second process on the vault.
+    fn relaunch(&mut self, cx: &mut Context<Self>) {
+        let Some(root) = self.state.as_ref().map(|s| s.root.clone()) else {
+            return;
+        };
+        let start = || crate::settings::start_scoria_on(&root);
+        match crate::settings::relaunch_once_quit(|| self.on_quit(cx), start) {
+            Ok(true) => {
+                crate::control::cleanup();
+                cx.quit();
+            }
+            Ok(false) => {}
+            Err(err) => self.report(format!("Scoria could not be relaunched: {err}"), cx),
+        }
     }
 
     // ----- the control socket ----------------------------------------------------
@@ -19006,10 +19162,15 @@ impl Workspace {
             | Uri::Other { vault, .. } => vault.clone(),
         };
         if !names_vault(vault.as_deref(), &vault_name) {
-            return Err(format!(
+            // The name is the link's writing: its start, made plain.
+            let refusal = format!(
                 "the URI names the vault {}; this window shows {vault_name}",
-                vault.unwrap_or_default()
-            ));
+                crate::open_link::shown_start(&vault.unwrap_or_default(), 64)
+            );
+            return Err(match parsed {
+                Uri::Other { .. } => self.refuse_plugin_link(refusal, cx),
+                _ => refusal,
+            });
         }
         match parsed {
             Uri::Open { file, path, .. } => {
@@ -19023,7 +19184,7 @@ impl Workspace {
                     self.open_file(path, None, cx);
                 } else if let Some(name) = file {
                     if !self.open_by_name(&name, cx) {
-                        return Err(format!("no note named {name}"));
+                        return Err(crate::uri::no_note(&name));
                     }
                 }
                 Ok(())
@@ -19058,14 +19219,15 @@ impl Workspace {
                     };
                     if let Some(text) = text {
                         if self.buffer_differs(&path, &on_disk, cx) {
-                            return Err(format!("{path} has unsaved edits"));
+                            return Err(crate::uri::unsaved(&path));
                         }
                         scoria_vault::write_no_follow(&absolute, text.as_bytes())
                             .map_err(|e| e.to_string())?;
                         self.files_changed(vec![absolute], cx);
                     }
                 } else {
-                    let changes = state.create_note(&path, &content)?;
+                    let changes = (state.create_note(&path, &content))
+                        .map_err(|error| crate::uri::not_made(&error))?;
                     self.after_changes(changes, cx);
                 }
                 if !silent {
@@ -19081,7 +19243,9 @@ impl Workspace {
                 self.open_daily(None, window, cx);
                 Ok(())
             }
-            Uri::Other { action, params, .. } => self.handle_plugin_uri(action, params, window, cx),
+            Uri::Other { action, params, .. } => self
+                .handle_plugin_uri(action, params, window, cx)
+                .map_err(|refusal| self.refuse_plugin_link(refusal, cx)),
         }
     }
 
@@ -20409,6 +20573,38 @@ impl Workspace {
         cx.notify();
     }
 
+    /// A right click in a table's cell: the table's rows under the menu
+    /// the click has just raised on the cell's link, or under the editor's
+    /// rows where the cell's field is open, or alone
+    /// ([`file_menu::Target::Table`]).
+    fn add_table_rows(
+        &mut self,
+        spot: file_menu::TableSpot,
+        position: gpui::Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        let raised = self.file_menu.take().filter(|m| m.position == position);
+        let (under, plugin_rows) = match raised {
+            Some(menu) => (Some(Box::new(menu.target)), menu.plugin_rows),
+            None if spot.open => {
+                let click = file_menu::EditorClick {
+                    spot: file_menu::Spot::Text,
+                    selection: String::new(),
+                    selected: false,
+                    spelling: None,
+                    checks: file_menu::MenuChecks::default(),
+                };
+                (Some(Box::new(file_menu::Target::Editor(click))), Vec::new())
+            }
+            None => (None, Vec::new()),
+        };
+        let target = file_menu::Target::Table { spot, under };
+        let mut menu = file_menu::Menu::new(position, Anchor::TopLeft, target);
+        menu.plugin_rows = plugin_rows;
+        self.file_menu = Some(menu);
+        cx.notify();
+    }
+
     /// "Create this file" on a dangling link: the file a click on the link
     /// makes, open in this tab. From the reading view it opens to be
     /// written in, from the editor in the mode it was in (Obsidian 1.15.1,
@@ -20442,6 +20638,18 @@ impl Workspace {
             }
             return self.file_menu_pick(pick, on, window, cx);
         }
+        // A table cell's menu: its own rows run on the cell, and the rest
+        // are those of what the cell's click was on.
+        if let file_menu::Target::Table { spot, under } = target {
+            if let Pick::Table(cmd) = pick {
+                self.focus_main(window, cx);
+                self.editor
+                    .update(cx, |e, cx| e.table_menu_command(spot, cmd, window, cx));
+            } else if let Some(under) = under {
+                self.file_menu_pick(pick, under, window, cx);
+            }
+            return;
+        }
         let path = target.path().to_string();
         match pick {
             Pick::CloseTab | Pick::TogglePin
@@ -20456,6 +20664,8 @@ impl Workspace {
             }
             // Drawn greyed and never clickable.
             Pick::NotBuilt => {}
+            // Run above: only a table cell's menu has the rows.
+            Pick::Table(_) => {}
             Pick::CloseTab
             | Pick::CloseOthers
             | Pick::CloseAfter

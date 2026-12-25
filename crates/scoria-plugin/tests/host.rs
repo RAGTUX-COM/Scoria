@@ -18,7 +18,9 @@
 //! will go, around a call that should not. What the clock itself does is
 //! `the_ticker_counts_a_budget_by_the_clock`.
 
-use scoria_plugin::{Access, OpenNote, Outcome, RunContext, Runtime};
+use scoria_plugin::{
+    link_takeovers, Access, LinkOwner, LinkTakeover, OpenNote, Outcome, RunContext, Runtime,
+};
 use scoria_vault::Vault;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -3388,6 +3390,74 @@ fn the_second_plugin_to_list_an_action_is_not_loaded() {
     assert_eq!(owner(&runtime, "second-only").as_deref(), Some("second"));
     assert_eq!(owner(&runtime, "test-link"), None);
     assert_eq!(runtime.commands().count(), 16);
+}
+
+/// With the first of the two turned off, the second, still enabled, loads
+/// and has the action from then on. That is said: the load reports which
+/// actions reach another plugin than they did, with both plugins.
+#[test]
+fn an_action_that_changes_hands_at_a_load_is_reported() {
+    let (dir, vault) = vault_with(ID, &manifest(ID, LINKS));
+    let install = |id: &str, name: &str, scoria: &str| {
+        let plugin = dir.path().join(".obsidian/plugins").join(id);
+        std::fs::create_dir_all(&plugin).expect("the plugin folder");
+        let manifest =
+            format!(r#"{{"id":"{id}","name":"{name}","version":"0.0.0","scoria":{scoria}}}"#);
+        std::fs::write(plugin.join("manifest.json"), manifest).expect("the manifest");
+        std::fs::write(plugin.join("scoria.wasm"), PROTOCOL).expect("the component");
+    };
+    install(ID, "Test Guest", LINKS);
+    install(
+        "second",
+        "Second One",
+        r#"{"apiVersion":1,"protocolHandlers":["second-only","test-link","test-other"]}"#,
+    );
+    let load = |enabled: &[&str]| {
+        let enabled: Vec<String> = enabled.iter().map(|id| id.to_string()).collect();
+        load(&vault, &enabled, |_| false).0.link_owners()
+    };
+    let owners = |owners: &[LinkOwner]| -> Vec<(String, String)> {
+        (owners.iter())
+            .map(|o| (o.action.clone(), o.plugin.clone()))
+            .collect()
+    };
+    let pair = |action: &str, plugin: &str| (action.to_string(), plugin.to_string());
+    let both = load(&[ID, "second"]);
+    assert_eq!(
+        owners(&both),
+        [pair("test-link", ID), pair("test-other", ID)]
+    );
+    assert_eq!(both[0].name, "Test Guest");
+    // Loaded again as they were: nothing has changed hands.
+    assert_eq!(link_takeovers(&both, &load(&[ID, "second"])), []);
+    // The first turned off: the second has both actions, and one of its own
+    // that nobody had, which is no takeover.
+    let second = load(&["second"]);
+    assert_eq!(
+        owners(&second),
+        [
+            pair("second-only", "second"),
+            pair("test-link", "second"),
+            pair("test-other", "second")
+        ]
+    );
+    assert_eq!(
+        link_takeovers(&both, &second),
+        [LinkTakeover {
+            actions: vec!["test-link".to_string(), "test-other".to_string()],
+            was: ID.to_string(),
+            was_name: "Test Guest".to_string(),
+            now: "second".to_string(),
+            now_name: "Second One".to_string(),
+        }]
+    );
+    // The first turned on again goes to the end of the list and is the one
+    // refused: the second keeps the actions, and nothing changes hands.
+    assert_eq!(link_takeovers(&second, &load(&["second", ID])), []);
+    // An action nobody answers any more, or that nobody answered before,
+    // has not gone to anyone.
+    assert_eq!(link_takeovers(&both, &[]), []);
+    assert_eq!(link_takeovers(&[], &both), []);
 }
 
 /// The interface and its world are as the guests were built against.

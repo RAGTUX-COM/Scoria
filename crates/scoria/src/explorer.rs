@@ -697,6 +697,7 @@ fn event_for(pick: Pick, target: &Target) -> Option<ExplorerEvent> {
         | Pick::CopyUrl
         | Pick::CopyLinkText
         | Pick::NotBuilt
+        | Pick::Table(_)
         | Pick::CreateFile
         | Pick::AddExternalLink
         | Pick::SearchForSelection

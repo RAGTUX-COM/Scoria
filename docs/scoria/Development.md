@@ -744,7 +744,20 @@ does is in the paragraph "Scoria, with edits not yet saved" of
   again (`F/In 1.canvas` beside a folder that was `G` by then). `path_after` answers for those from the
   rename itself, and the tabs, the history and the line over a view whose file is gone go by it too.
 - **Deleting** in Scoria lets go of the edits only once the file is in the trash; it did before, so a
-  failed delete lost them.
+  failed delete lost them. Since 2026-12-25 it also saves them into the file first, so the trashed
+  copy holds what was typed in the two seconds before the autosave (`save_before_delete`; Obsidian's
+  copy does not, `delete-unsaved.mjs`); what the file cannot take goes to the copy a closing tab
+  writes. A permanent delete saves nothing first. Nothing is let go of before the trash has taken
+  the file: a delete that then fails (a `.trash` that cannot be written to) leaves the edits in
+  their view under their notice, where the first cut had already emptied the view. No "saved"
+  notice is shown for it, as Obsidian shows none. Text kept without a view because no copy of it
+  could be written (`Loose`) no longer goes with a delete of its file or folder
+  (`goes_with_deleted`): it went silently, under a notice saying it was kept. And a note open in
+  a second pane with nothing unsaved is emptied there when it is deleted; that pane went on
+  painting it under a "New tab" tab, and a click into it panicked (`TextBuffer::line_range`): the
+  press makes the pane active, which empties the buffer, and the editor then resolved the press
+  against the lines of the frame before. `Editor::display_hit` now hits nothing on a line the
+  buffer no longer has, which the same click needed when another program had deleted the file.
 
 Driven in the debug build over the control socket, in a private headless sway on scratch vaults, the
 bytes on disk compared each time: a note, a canvas, a base, a card's note, an embedded base and a
@@ -753,8 +766,10 @@ another file opened, tab, group and popout closed, rename, deletion in Scoria, r
 quitting, and a folder that cannot be written to.
 
 **Not covered:** a quit by signal or a crash; the desktop's own close button, which asks the same
-`on_quit` as "Close window" but was not pressed; the relaunch from Settings; a folder with kept edits
-deleted in Scoria; a merge waiting for a composition; a click on a notice's button. ~~The copy written at quit is named in a notice nobody sees~~ (said at the next launch now, below), and
+`on_quit` as "Close window" but was not pressed; ~~the relaunch from Settings; a folder with kept edits
+deleted in Scoria~~ (both driven 2026-12-25: Relaunch with nothing unsaved left one Scoria on the vault,
+and with a quit refused started none and left the notice; a folder trashed with its open note typed in
+a moment before held the typing in `.trash/`); a merge waiting for a composition; a click on a notice's button. ~~The copy written at quit is named in a notice nobody sees~~ (said at the next launch now, below), and
 only the moment between the last comparison and the write is open, as before.
 
 **Quitting, renaming, embeds and cards, driven again the same day** for a canvas and a base, each case
@@ -6579,8 +6594,10 @@ the last size asked for.
 Custom app icon: `VaultRegistry::install_icon` copies a PNG, ICO or ICNS beside `scoria.json` as
 `icon.<ext>`, deleting an earlier copy of another kind, and records it; `clear_icon` deletes and
 drops the key. The row shows the copy at 64 px in place of its description, Restore default only
-while one is chosen, and Relaunch once it has changed this session — which spawns
-`scoria <vault> --new-window` and quits. **What Scoria cannot do is wear the icon.** gpui takes a
+while one is chosen, and Relaunch once it has changed this session — which saves as a quit does
+and, only when the quit is not refused, spawns `scoria <vault> --new-window` and quits (the spawn
+came first until 2026-12-25, and a quit refused for edits that could be written nowhere left two
+Scorias on the vault). **What Scoria cannot do is wear the icon.** gpui takes a
 window icon only on X11 (`WindowOptions::icon`, which `custom_window_icon` now fills for every
 window); on Windows the icon is the executable's resource and on macOS the bundle's, so there the
 row keeps the choice and is tagged "not in Scoria yet", and on Linux "on restart".

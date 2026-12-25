@@ -4304,6 +4304,36 @@ The delete confirmation is titled **"Delete file"**, reads
 `.modal-close-button` on it. The Settings modal has **no `.modal-bg` at all**,
 although `app.setting.containerEl.ownerDocument` is the main window's.
 
+**What the trashed copy holds of an edit not saved yet** (1.15.1, 2026-12-25,
+`tools/obsidian-probe/delete-unsaved.mjs`, results in
+`tools/obsidian-probe/results/2026-12-25-delete-unsaved.json`, on Linux, `trashOption`
+`local`). Each file was changed and deleted 10 to 90 ms later, well inside the two seconds
+Obsidian waits before it saves; the file on disk still held the old bytes at the delete in every
+case.
+
+| Deleted | By | `.trash/` copy |
+| --- | --- | --- |
+| a note, `TYPED` typed at its end | `app:delete-file` | the old bytes: the typing is lost |
+| the same | the tab's More options → Delete file | the old bytes |
+| the same | the Files row's menu → Delete | the typed text |
+| the same, `promptDelete` on | the command, then a click on the question's Delete | the typed text |
+| a folder holding the open, typed-in note | `fileManager.promptForDeletion` | `Folder/Inner.md` with the old bytes |
+| a canvas given a card (`canvas.createTextNode`, `requestSave`) | the same | the old bytes, no card |
+| a base given a view (`setViewData`, `requestSave`) | the same | the old bytes |
+
+So Obsidian does not save before it trashes. The two cases that kept the text are the two in
+which a press landed outside the editor first (the row's menu, the question's button), which
+saves the note on its own. With `trashOption` `none` the file went and nothing was left to
+read. No notice in any case.
+
+**Scoria differs on purpose:** it saves what is unsaved in a file, and in every file of a
+folder, before either trash takes it, so the trashed copy always holds the last thing typed
+(`Workspace::save_before_delete`). Edits their file cannot take (another program changed or
+deleted it, or it cannot be written) go to the copy beside it that a closing tab would write,
+under its notice. A permanent delete saves nothing first. Like Obsidian it shows no notice for
+the save. When the delete itself then fails, the edits stay in their view; and edits no copy
+could be written of are kept, under their notice, whatever is deleted.
+
 ### The attachment-location dropdown
 
 Settings → Files and links → "Default location for new attachments" is a

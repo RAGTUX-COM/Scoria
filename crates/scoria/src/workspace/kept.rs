@@ -391,7 +391,7 @@ fn gives_way(same: bool, since_refused: Option<Duration>) -> bool {
 /// the fold records and never in the vault. The notice that names such a
 /// copy goes with the window, so the list is what says it again when the
 /// vault is opened next ([`Workspace::report_left_copies`]).
-fn left_copies_file(root: &Path) -> Option<PathBuf> {
+pub(super) fn left_copies_file(root: &Path) -> Option<PathBuf> {
     let dir = scoria_vault::registry::config_dir()?;
     let name = format!("{}.json", crate::fold::vault_id(root));
     Some(dir.join("kept-copies").join(name))
@@ -407,7 +407,7 @@ fn left_copies(file: &Path) -> Vec<(String, String)> {
 
 /// Adds `copies` to the list in `file`, after those of an earlier leaving
 /// that have not been said yet.
-fn note_left_copies(file: &Path, copies: &[(String, String)]) -> std::io::Result<()> {
+pub(super) fn note_left_copies(file: &Path, copies: &[(String, String)]) -> std::io::Result<()> {
     if copies.is_empty() {
         return Ok(());
     }
@@ -420,7 +420,7 @@ fn note_left_copies(file: &Path, copies: &[(String, String)]) -> std::io::Result
 }
 
 /// The list in `file`, which is then forgotten: each copy is said once.
-fn take_left_copies(file: &Path) -> Vec<(String, String)> {
+pub(super) fn take_left_copies(file: &Path) -> Vec<(String, String)> {
     let all = left_copies(file);
     std::fs::remove_file(file).ok();
     all
@@ -543,6 +543,13 @@ impl Workspace {
                 .find(|l| l.id == *id)
                 .map(|l| l.contents.clone()),
         }
+    }
+
+    /// Every file with unsaved edits and the bytes a save would write.
+    pub(super) fn unsaved_texts(&self, cx: &App) -> Vec<(String, String)> {
+        let held = self.held(cx);
+        let text = |held: &Held| Some((held.path.clone(), self.contents_of(held, cx)?));
+        held.iter().filter_map(text).collect()
     }
 
     /// What the file allows now, with the bytes it was judged by.
@@ -1385,8 +1392,13 @@ impl Workspace {
             return;
         };
         // The list is outside the vault and anything may be in it: only a
-        // file in the vault is named, and no link.
-        let there = |copy: &str| state.vault().write_path(copy).is_ok_and(|at| at.is_file());
+        // file in the vault is named, and no link; or a copy a termination
+        // or a panic put in the vault's folder beside the list, when the
+        // vault took none ([`sudden_exit::write_rescue`]).
+        let there = |copy: &str| {
+            state.vault().write_path(copy).is_ok_and(|at| at.is_file())
+                || sudden_exit::is_outside_copy(&file, copy)
+        };
         let mut copies = take_left_copies(&file);
         copies.retain(|(_, copy)| there(copy));
         for message in left_copy_messages(&copies) {

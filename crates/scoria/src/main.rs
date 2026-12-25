@@ -413,6 +413,62 @@ fn attach_parent_console() {
     let _ = unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
 }
 
+/// The app is going and nothing can stop it: the main window saves what a
+/// quit saves, and copies what a quit would have stayed for
+/// ([`Workspace::on_termination`]). A window that is closed, or is being
+/// updated right now, has no answer; there is nothing more to try then.
+fn save_before_going(cx: &mut App) {
+    if let Some(main) = main_window::handle(cx) {
+        main.update(cx, |ws, _, cx| ws.on_termination(cx)).ok();
+    }
+}
+
+/// Whether `signal` was set to be ignored by whoever started the app
+/// (`nohup` does that to SIGHUP, a shell to a background job's SIGINT): it
+/// stays ignored then.
+#[cfg(unix)]
+fn is_ignored(signal: libc::c_int) -> bool {
+    // SAFETY: with no new action given, `sigaction` only reads the present
+    // one into `old`, which is a plain struct of integers and pointers.
+    unsafe {
+        let mut old: libc::sigaction = std::mem::zeroed();
+        libc::sigaction(signal, std::ptr::null(), &mut old) == 0
+            && old.sa_sigaction == libc::SIG_IGN
+    }
+}
+
+/// SIGTERM, SIGINT and SIGHUP (a `kill`, a logout or shutdown, Ctrl+C in
+/// the terminal the app was started from, that terminal closing) save
+/// everything and quit, instead of ending the process where it stands.
+///
+/// The handler itself only writes a byte to a pipe (`async-signal` on
+/// `signal-hook-registry`); the saving is done here, on the main thread,
+/// between two events like any other task. The handlers stay installed, so
+/// a second signal during the save waits its turn and cannot cut a file
+/// short. A process that no longer runs its event loop does not get here:
+/// only SIGKILL ends that one.
+#[cfg(unix)]
+fn quit_on_signals(cx: &mut App) {
+    use async_signal::{Signal, Signals};
+    use futures::StreamExt;
+    let heard = [Signal::Term, Signal::Int, Signal::Hup]
+        .into_iter()
+        .filter(|signal| !is_ignored(*signal as libc::c_int));
+    let Ok(mut signals) = Signals::new(heard) else {
+        return;
+    };
+    cx.spawn(async move |cx| {
+        while signals.next().await.is_some() {
+            cx.update(|cx| {
+                save_before_going(cx);
+                control::cleanup();
+                cx.quit();
+            });
+        }
+    })
+    .detach();
+}
+
 fn main() {
     #[cfg(windows)]
     attach_parent_console();
@@ -421,6 +477,8 @@ fn main() {
         Startup::Done => return,
         Startup::Failed(code) => std::process::exit(code),
     };
+    // From here on a panic on this thread first copies what is unsaved.
+    workspace::install_panic_hook();
     // A run that opens a vault binds the socket named after it, so the next
     // `scoria` on the same vault finds this window. Taken before gpui
     // starts, since binding happens inside the app.
@@ -618,13 +676,23 @@ fn main() {
         // as macOS apps do, until it is quit from the Dock), and a socket
         // file left behind makes the next run look like one that is
         // already listening.
-        cx.on_app_quit(|_| {
+        //
+        // Nor is a quit the only end. gpui comes here for all of them but a
+        // kill: after `cx.quit()`, when the session ends (WM_ENDSESSION on
+        // Windows, applicationWillTerminate on macOS), and on Linux when
+        // the event loop stops because the compositor's connection closed.
+        // None of them can be refused any more, so everything is saved now
+        // (after a quit that already did, this finds nothing to write).
+        cx.on_app_quit(|cx| {
+            save_before_going(cx);
             control::cleanup();
             // A recording still being encoded is finished first.
             scoria_audio::session::wait_pending();
             async {}
         })
         .detach();
+        #[cfg(unix)]
+        quit_on_signals(cx);
 
         // Everything that needs the window follows it into a task: gpui
         // opens it from a task of its own (see `main_window`).

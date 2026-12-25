@@ -77,6 +77,13 @@ smallvec.workspace = true
 [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
 x11rb.workspace = true
 
+# Both already in the tree (async-process, scoria-vault): the signals that
+# end the app, heard as a stream on the main thread, and `sigaction` to see
+# which of them the app was started ignoring.
+[target.'cfg(unix)'.dependencies]
+async-signal = "0.2"
+libc = "0.2"
+
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2.workspace = true
 

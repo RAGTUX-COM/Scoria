@@ -382,10 +382,18 @@ impl Vault {
     /// the name, so one that takes it in the same moment is left alone and
     /// the next number is tried. Returns the copy's vault path.
     pub fn write_copy(&self, path: &str, text: &str) -> Result<String, OpError> {
+        Self::write_copy_under(self.root(), path, text)
+    }
+
+    /// [`Vault::write_copy`] in the vault at `root`, which is all it needs
+    /// of the vault: nothing here is read from a `Vault`, so a panic hook
+    /// can write a copy while the app's own is out of reach.
+    pub fn write_copy_under(root: &Path, path: &str, text: &str) -> Result<String, OpError> {
         let path = path.trim_matches('/');
+        let absolute = |rel: &str| root.join(rel.replace('/', std::path::MAIN_SEPARATOR_STR));
         // A vault that is gone (a drive taken out) must not be made again.
-        if !self.root().is_dir() {
-            return Err(OpError::NotFound(self.root().display().to_string()));
+        if !root.is_dir() {
+            return Err(OpError::NotFound(root.display().to_string()));
         }
         let folder = folder_of(path);
         let name = path.rsplit('/').next().unwrap_or(path);
@@ -396,12 +404,12 @@ impl Vault {
         for n in 1.. {
             let target = join(folder, &format!("{stem} {n}{ext}"));
             // A link whose target is gone has the name too.
-            let taken = std::fs::symlink_metadata(self.absolute(&target)).is_ok();
-            if taken || self.exists(&target) {
+            let taken = std::fs::symlink_metadata(absolute(&target)).is_ok();
+            if taken || absolute(&target).exists() {
                 continue;
             }
             validate_path(&target)?;
-            let abs = self.write_path(&target)?;
+            let abs = Vault::checked_path_under(root, &target, false)?;
             if let Some(parent) = abs.parent() {
                 std::fs::create_dir_all(parent).map_err(io("create folder", parent))?;
             }

@@ -434,7 +434,17 @@ impl Vault {
     }
 
     fn checked_path(&self, rel: &str, leaf_may_link: bool) -> Result<PathBuf, VaultError> {
-        let mut absolute = self.root.clone();
+        Self::checked_path_under(&self.root, rel, leaf_may_link)
+    }
+
+    /// [`Vault::write_path`] of the vault at `root`, for a write made with
+    /// no `Vault` at hand ([`Vault::write_copy_under`]).
+    pub(crate) fn checked_path_under(
+        root: &Path,
+        rel: &str,
+        leaf_may_link: bool,
+    ) -> Result<PathBuf, VaultError> {
+        let mut absolute = root.to_path_buf();
         let mut parts = Vec::new();
         for component in Path::new(rel).components() {
             match component {

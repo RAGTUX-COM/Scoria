@@ -127,6 +127,8 @@ mod open_address;
 mod plugin_link;
 mod plugin_text;
 mod release_notes;
+mod sudden_exit;
+pub use sudden_exit::install_panic_hook;
 
 // Start presentation: the note as slides over the whole window.
 mod presentation;
@@ -2793,7 +2795,7 @@ struct Tab {
 /// moved. Every one equals every other: two tabs are the same tab to a
 /// comparison when the rest of them is, as before tabs had it.
 #[derive(Debug, Clone, Copy)]
-struct TabSerial(#[cfg_attr(not(feature = "plugins"), allow(dead_code))] u64);
+struct TabSerial(u64);
 
 impl TabSerial {
     fn next() -> Self {
@@ -4817,6 +4819,15 @@ pub struct Workspace {
     save_task: Option<Task<()>>,
     /// The save under way is the autosave's, which goes without a notice.
     autosaving: bool,
+    /// The wait before `workspace.json` is written when the layout changed,
+    /// and before the panic hook is told what is unsaved
+    /// ([`Self::arm_unasked_writes`]).
+    layout_write: Option<Task<()>>,
+    unsaved_note: Option<Task<()>>,
+    /// Why the last unasked write of `workspace.json` was refused.
+    layout_refusal: Option<String>,
+    /// The app is going whatever is answered ([`Self::on_termination`]).
+    terminated: bool,
     git_busy: bool,
     git_timer: Option<Task<()>>,
     /// Whether the startup flags have been applied. A client driving the
@@ -5960,6 +5971,10 @@ impl Workspace {
             notice_pick: None,
             save_task: None,
             autosaving: false,
+            layout_write: None,
+            unsaved_note: None,
+            layout_refusal: None,
+            terminated: false,
             git_busy: false,
             git_timer: None,
             started: false,
@@ -6053,6 +6068,7 @@ impl Workspace {
         self.loose.clear();
         self.given_up.clear();
         self.refused_at = None;
+        self.drop_unasked_writes();
         self.forget_failed_saves();
         self.notices.keep_only(Vec::new());
         self.clear_buffer(cx);
@@ -16306,6 +16322,7 @@ impl Workspace {
     ) -> Option<gpui::AnyElement> {
         let wix = self.windows.iter().position(|w| w.id == id)?;
         self.sync_stacks(cx);
+        self.arm_unasked_writes(cx);
         // The first frame is drawn while the window is still being opened,
         // before the opener could record its handle: the window itself is
         // the handle, and the keyboard below needs it to find this window.
@@ -19228,26 +19245,35 @@ impl Workspace {
     }
 
     /// Writes `workspace.json` back if the session changed the layout.
-    /// Called on the way out, where Obsidian writes it.
+    /// Called on the way out, and a second after a change
+    /// ([`Self::arm_unasked_writes`]), as Obsidian writes it.
     pub fn save_layout(&mut self, cx: &mut Context<Self>) {
+        if let Err(err) = self.write_layout(cx) {
+            self.report(format!("workspace.json could not be written: {err}"), cx);
+        }
+    }
+
+    /// [`Self::save_layout`] less the notice: the reason the file was not
+    /// written. Nothing is written, and nothing read, when the layout is
+    /// what the file was last known to hold.
+    fn write_layout(&mut self, cx: &mut Context<Self>) -> Result<(), String> {
         let Some(state) = self.state.clone() else {
-            return;
+            return Ok(());
         };
         self.sync_linked_tabs(cx);
         self.sync_local_graph_tabs(cx);
         self.sync_linked_views(cx);
         let fresh = self.layout_json(cx);
         if self.layout.as_ref() == Some(&fresh) {
-            return;
+            return Ok(());
         }
         // The whole file, not a merge into it: `fresh` already carries
         // every key the file had, and a merge would keep a `floating` the
         // last popout's closing took out.
-        if let Err(err) = state.vault().replace_config("workspace.json", &fresh) {
-            self.report(format!("workspace.json could not be written: {err}"), cx);
-            return;
-        }
+        let written = state.vault().replace_config("workspace.json", &fresh);
+        written.map_err(|err| err.to_string())?;
         self.layout = Some(fresh);
+        Ok(())
     }
 
     /// Settings' Ribbon menu configuration page: `plugin`'s button taken off
@@ -19446,12 +19472,18 @@ impl Workspace {
         if !self.rescue_all(cx) {
             return false;
         }
+        self.finish_quit(cx);
+        true
+    }
+
+    /// What a quit writes once the edits are safe: the recordings, the
+    /// folds and the layout.
+    fn finish_quit(&mut self, cx: &mut Context<Self>) {
         self.finish_recordings_for_quit();
         if let Some(path) = self.current.clone() {
             self.save_folds(&path, cx);
         }
         self.save_layout(cx);
-        true
     }
 
     /// Settings' "Relaunch": everything is saved as on quit, and only when
@@ -24342,6 +24374,21 @@ fn leaf_id() -> String {
     format!("{x:016x}")
 }
 
+/// The id of the leaf made for `tab` while it shows what it shows now, in
+/// the same shape: the same each time the layout is described, so a layout
+/// nothing changed is the bytes that were written a second ago and is not
+/// written again ([`Workspace::arm_unasked_writes`]). A tab that goes on to
+/// another file is another leaf, as it was when every description drew a
+/// new id.
+fn leaf_id_of(tab: &Tab) -> String {
+    use std::hash::{Hash, Hasher};
+    static RUN: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    (RUN.get_or_init(leaf_id), tab.serial.0, &tab.path).hash(&mut hasher);
+    (tab.mode == ViewMode::Graph).hash(&mut hasher);
+    format!("{:016x}", hasher.finish())
+}
+
 /// A `tabs` node over its leaves: the keys it was read with (or a fresh
 /// `id`), `children` and `currentTab` rewritten at the end, the latter only
 /// when it is not the first (as Obsidian leaves it out then). A stacked
@@ -24457,7 +24504,7 @@ fn leaf_json(tab: &Tab) -> Value {
         })
         .unwrap_or_else(|| match (&tab.path, tab.mode) {
             (Some(p), _) => json!({
-                "id": leaf_id(),
+                "id": leaf_id_of(tab),
                 "type": "leaf",
                 "state": {
                     "type": leaf_view_type(p),
@@ -24467,12 +24514,12 @@ fn leaf_json(tab: &Tab) -> Value {
                 },
             }),
             (None, ViewMode::Graph) => json!({
-                "id": leaf_id(),
+                "id": leaf_id_of(tab),
                 "type": "leaf",
                 "state": {"type": "graph", "state": {}, "icon": "lucide-git-fork", "title": title},
             }),
             (None, _) => json!({
-                "id": leaf_id(),
+                "id": leaf_id_of(tab),
                 "type": "leaf",
                 "state": {"type": "empty", "state": {}, "icon": "lucide-file", "title": title},
             }),
@@ -24972,6 +25019,7 @@ impl Render for Workspace {
         self.sync_local_graph_tabs(cx);
         self.sync_linked_views(cx);
         self.stamp_live_note();
+        self.arm_unasked_writes(cx);
         #[cfg(feature = "plugins")]
         self.watch_active_leaf(cx);
         for (rename, host) in std::mem::take(&mut self.pending_title_renames) {

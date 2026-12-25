@@ -489,7 +489,10 @@ prints the picture among the words. A picture alone on its line stays the block 
 the lazy continuation `- item` / `  ![[pic.png]]` lost the empty line the reading view drew
 between the two. **Still open**: a note, PDF, base or audio embed sharing a line is still a block
 of its own; in Live Preview every wrapped row of a line with a picture shares the picture's
-height, where Obsidian grows only the row it is on.
+height, where Obsidian grows only the row it is on. (2026-12-24: headings, cells and callout
+titles measured in Obsidian 1.15.1, and Live Preview's picture now stands on the line's foot,
+not the baseline, the line exactly its height, see
+[[#An embed inside a heading, a table cell or a callout title renders as literal `![[Name]]`]].)
 
 **Half landed 2026-11-04, the nested half.** Probed first
 ([[Specification#Image embeds nested in lists and quotes, Obsidian 1.15.0]]): Obsidian draws
@@ -912,6 +915,24 @@ part that parses as `W` or `WxH` claim the size and keep the rest as the alt —
 
 *low, bug, small*
 
+**Landed 2026-12-24**, probed and checked (#57). The picture itself had been drawn in a heading,
+a cell and a callout's title since 2026-12-11 (the inline run of
+[[#Image embeds render only as a whole top-level paragraph]]), but on the strength of the
+corpus's `<p>`, not a measurement. Obsidian 1.15.1 is now measured
+([[Specification#Image embeds in headings, table cells and callout titles, Obsidian 1.15.1]]):
+`![[pic.png]]`, `![[pic.png|100]]`, `![alt](pic.png)` and a remote `![](…)` are each the
+picture among the words in an `#`..`####` heading, a table cell and a callout's title, in both
+views, the foot on the text's baseline in the reading view and in Live Preview's table and
+callout widgets; a heading that is only the picture is the picture; in a cell `|100` must be
+written `\|100`, an unescaped pipe cutting the cell (and the picture) as any pipe does. Scoria
+did all of that already, now held by tests over the reading model, the widgets and a heading's
+Live Preview line. What it did not do: in a Live Preview **line** Obsidian's picture is
+`vertical-align: bottom`, its foot on the line's foot and the line exactly as tall as the
+picture, where Scoria stood it on the baseline and grew the line by the room under the baseline
+too (66 px for a 60 px picture in a 24 px line, where Obsidian has 60). Fixed for every Live
+Preview line (`picture_lift`). **Still open**: a note embed in a heading or a cell is still the
+link to it (not probed here); nothing of this was looked at in the running app.
+
 **Landed 2026-10-30**, the cheapest correct step this entry names: the embed arm of `rich()` falls
 through to the non-embed one, so an embed in a heading or a table cell is readable and clickable
 rather than showing its own brackets. Drawing the embedded picture *in* the cell still wants the
@@ -1016,7 +1037,11 @@ not re-requested on the next render the way Obsidian re-requests one. **The inli
 landed 2026-12-11** with the vault image's ([[#Image embeds render only as a whole top-level paragraph]]):
 a remote image in a heading, a cell or mid-sentence is drawn there, at its hint or, in Live
 Preview, at the size gpui loaded it at. The 404 is still open, and Live Preview shows a failed
-one's source where the reading view shows its alt.
+one's source where the reading view shows its alt. **2026-12-24**: Obsidian 1.15.1 measured
+drawing `![](http://…)` in a heading, a cell and a callout title as a bare
+`<img referrerpolicy="no-referrer">` among the words, as Scoria does; in a Live Preview line it
+stands on the line's foot, as Scoria's now does
+([[Specification#Image embeds in headings, table cells and callout titles, Obsidian 1.15.1]]).
 
 **Scoria.** `line one<br>line two`, `<u>underlined</u>` and `<sup>2</sup>` all appear as their tags;
 `![remote](https://…)` becomes a link-styled run with an External target, so clicking it would open

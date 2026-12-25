@@ -484,6 +484,44 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
 | Accessibility | started 2026-12-24: gpui 0.3.0's AccessKit tree read and checked through AT-SPI, Obsidian 1.15.1's tree probed twice; the ribbon and the pane headers' buttons have roles, names and a click, every text field is a text field with its text, caret and the focus, and the panes' trees are trees with the keyboard's row as the focus; the note, the tabs, the modals and the suggestion lists are still silent, and on Linux AccessKit's adapter drops a row's level, expanded state and set size, see [[#Accessibility, the focus and the trees, 2026-12-24]], [[#Accessibility, the ribbon first, 2026-12-24]], [[Accessibility]] and [[Specification#Observed accessibility tree, Obsidian 1.15.1]] |
 
+### Image embeds in headings, cells and callout titles, 2026-12-24
+
+GitHub issue #57's last unmeasured cases: an image embed in a heading, a table cell and a
+callout's title. Scoria had drawn the picture there since 2026-12-11, on the strength of the
+corpus's `<p>` rather than a measurement. The truth on `main` first, as tests over the reading
+model, Live Preview's widgets and a heading's Live Preview line: `![[pic.png]]`,
+`![[pic.png|100]]`, `![alt](pic.png)` and `![](https://…)` were already each the picture, at
+its own or hinted size, in every one of the three places and in both views, and a heading that
+is only a picture was the picture.
+
+**The probe.** `tools/obsidian-probe/embeds-headings-cells.mjs` on Obsidian 1.15.1 (the window
+title at the start and the end of the run) in a private headless sway with its own data folder
+(`updateDisabled`), raw results in `results/2026-12-24-embeds-headings-cells.json`, see
+[[Specification#Image embeds in headings, table cells and callout titles, Obsidian 1.15.1]].
+Obsidian agrees with Scoria everywhere but one place: the reading view, the table widget and the
+callout widget stand the picture's foot on the text's baseline, and a cell's `\|100` is the
+sized picture while an unescaped `|` cuts the cell, as Scoria's parser does. But in a Live
+Preview **line** -- a heading's and a paragraph's alike -- the picture is `vertical-align:
+bottom`: its foot is on the line's foot, the text's baseline the room under a baseline above it,
+and the line exactly as tall as the picture (60 for a 60 px picture in a 24 px line, a 10 px one
+leaving the line 24). Scoria stood it on the baseline and grew the line by that room too (66).
+
+**The change.** `shape_display` grows a line with pictures to the tallest picture's height
+(`picture_lift`), and the paint stands every picture on the row's foot, as the missing-image
+box already stood. Held by `a_live_preview_line_is_as_tall_as_its_tallest_picture`, with
+`every_image_spelling_is_a_picture_in_headings_cells_and_callout_titles`,
+`live_preview_pictures_in_headings_cells_and_callout_titles` and
+`a_heading_line_draws_every_image_spelling` pinning what was already right.
+
+**Checked in the app**, a debug build on the probe's fixture vault in a private headless sway,
+screenshots by grim: in Live Preview the paragraph's, the headings' and the 20 x 10 picture's
+feet on the line's foot with the words standing a little above it, the table's pictures on the
+baseline; in the reading view every picture's foot on the baseline. The remote image was not
+served during that run, and the callouts were below the fold of both screenshots. **Not
+checked**: Windows and macOS; a note embed in a heading or a cell (still the link to it, not
+probed); Live Preview still grows every wrapped row of a line with a picture, where Obsidian
+grows only the row it is on.
+
 ### The round-trip harness over every vault here, 2026-12-24
 
 GitHub issue #4 asks for the Writer harness over more real vaults. It ran, release build, over

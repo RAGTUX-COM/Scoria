@@ -251,6 +251,20 @@ fn just_written(path: &Path) -> bool {
     changed.is_ok_and(|at| at.elapsed().is_ok_and(|past| past < STILL_WRITTEN))
 }
 
+/// How long after a refusal to quit or to leave the vault the same question
+/// is refused again. Longer than a keyboard waits before it repeats a key
+/// that is held down, and long enough for the notice to be on screen.
+const REFUSED_FOR: Duration = Duration::from_secs(1);
+
+/// Whether asking again to quit or to leave the vault goes through, with
+/// edits that can be written nowhere: only when the same edits were refused
+/// before (`same`), and that was not just now. Ctrl+Q pressed twice, or held
+/// down until the key repeats, asked a second time before the refusal was
+/// even drawn, and the edits went with the app unread.
+fn gives_way(same: bool, since_refused: Option<Duration>) -> bool {
+    same && since_refused.is_some_and(|since| since >= REFUSED_FOR)
+}
+
 /// Where the copies written as the vault at `root` was left are listed:
 /// `kept-copies/<vault id>.json` under Scoria's configuration folder, beside
 /// the fold records and never in the vault. The notice that names such a
@@ -297,6 +311,31 @@ fn left_copy_message(path: &str, copy: &str) -> String {
         "When this vault was last closed, your unsaved edits to “{path}” could not \
          be saved in it. They are in “{copy}”."
     )
+}
+
+/// How many copies get a notice each. More would push the first ones off
+/// the top of the window before anybody has read them.
+const LEFT_COPIES_SAID: usize = 5;
+
+/// The notices for `copies`, file and copy: one each, or one for all of
+/// them when they are many, which names the first few copies.
+fn left_copy_messages(copies: &[(String, String)]) -> Vec<String> {
+    if copies.len() <= LEFT_COPIES_SAID {
+        let one = |(path, copy): &(String, String)| left_copy_message(path, copy);
+        return copies.iter().map(one).collect();
+    }
+    let named = LEFT_COPIES_SAID - 1;
+    let names: Vec<String> = copies[..named]
+        .iter()
+        .map(|(_, copy)| format!("“{copy}”"))
+        .collect();
+    vec![format!(
+        "When this vault was last closed, your unsaved edits to {} files could not be \
+         saved in them. They are in copies beside them: {} and {} more.",
+        copies.len(),
+        names.join(", "),
+        copies.len() - named
+    )]
 }
 
 impl Workspace {
@@ -1018,7 +1057,8 @@ impl Workspace {
     /// notice, when some of it could be written nowhere: whoever asked must
     /// not go on, and the edits are where they were. Asked again with the
     /// same edits still held, it gives up and answers true, or a full disk
-    /// would keep the app open for good.
+    /// would keep the app open for good; but not when it is asked again at
+    /// once ([`gives_way`]).
     pub(super) fn rescue_all(&mut self, cx: &mut Context<Self>) -> bool {
         let mut left = Vec::new();
         let nested = std::mem::replace(&mut self.rescuing, true);
@@ -1031,7 +1071,8 @@ impl Workspace {
         self.rescuing = nested;
         self.note_copies_for_next_time();
         self.review_kept(cx);
-        let asked_before = left == self.given_up;
+        let since = self.refused_at.map(|at| at.elapsed());
+        let asked_before = gives_way(left == self.given_up, since);
         if !left.is_empty() && !asked_before {
             let names: Vec<&str> = left.iter().map(|(path, _)| path.as_str()).collect();
             let names = names.join(", ");
@@ -1041,6 +1082,9 @@ impl Workspace {
             );
         }
         let safe = left.is_empty() || asked_before;
+        // Every refusal starts the wait again, so a key that is held down
+        // never gets through.
+        self.refused_at = (!safe).then(Instant::now);
         self.given_up = left;
         safe
     }
@@ -1086,7 +1130,8 @@ impl Workspace {
 
     /// The vault has opened: says which copies were written as it was last
     /// left, by quitting among other ways, when nobody could read the
-    /// notice. One that is gone since is not named.
+    /// notice. One that is gone since is not named, and many are named in
+    /// one notice.
     pub(super) fn report_left_copies(&mut self, cx: &mut Context<Self>) {
         let Some(state) = self.state.clone() else {
             return;
@@ -1094,10 +1139,13 @@ impl Workspace {
         let Some(file) = left_copies_file(&state.root) else {
             return;
         };
-        for (path, copy) in take_left_copies(&file) {
-            if state.vault().absolute(&copy).is_file() {
-                self.report(left_copy_message(&path, &copy), cx);
-            }
+        // The list is outside the vault and anything may be in it: only a
+        // file in the vault is named, and no link.
+        let there = |copy: &str| state.vault().write_path(copy).is_ok_and(|at| at.is_file());
+        let mut copies = take_left_copies(&file);
+        copies.retain(|(_, copy)| there(copy));
+        for message in left_copy_messages(&copies) {
+            self.report(message, cx);
         }
     }
 
@@ -1497,6 +1545,43 @@ mod tests {
 
         let said = left_copy_message("F/B.base", "F/B 1.base");
         assert!(said.contains("“F/B.base”") && said.contains("“F/B 1.base”"));
+    }
+
+    /// A few copies get a notice each; dozens would push the first off the
+    /// window, so they share one that counts them all.
+    #[test]
+    fn many_copies_written_at_quit_are_said_in_one_notice() {
+        let copies = |n: usize| -> Vec<(String, String)> {
+            (0..n)
+                .map(|i| (format!("N{i}.md"), format!("N{i} 1.md")))
+                .collect()
+        };
+        assert!(left_copy_messages(&[]).is_empty());
+        let few = left_copy_messages(&copies(LEFT_COPIES_SAID));
+        assert_eq!(few.len(), LEFT_COPIES_SAID);
+        assert_eq!(few[0], left_copy_message("N0.md", "N0 1.md"));
+
+        let many = left_copy_messages(&copies(40));
+        assert_eq!(many.len(), 1);
+        assert!(many[0].contains("to 40 files"));
+        assert!(many[0].contains("“N0 1.md”, “N1 1.md”, “N2 1.md”, “N3 1.md” and 36 more."));
+        assert!(!many[0].contains("N4 1.md"));
+    }
+
+    /// Quitting is refused once for edits that can be written nowhere, and
+    /// the second ask goes through. Not one that comes at once: Ctrl+Q
+    /// pressed twice or held down asked again before the notice was drawn.
+    #[test]
+    fn a_refused_quit_asked_again_at_once_is_refused_again() {
+        let ms = |n| Some(Duration::from_millis(n));
+        // Never refused, or other edits than were refused.
+        assert!(!gives_way(false, None) && !gives_way(true, None));
+        assert!(!gives_way(false, ms(60_000)));
+        // A second press in the same moment, and a held key's repeats.
+        assert!(!gives_way(true, ms(0)) && !gives_way(true, ms(40)));
+        assert!(!gives_way(true, ms(660)));
+        // Asked again by somebody who could read the notice.
+        assert!(gives_way(true, Some(REFUSED_FOR)) && gives_way(true, ms(5000)));
     }
 
     fn key(path: &str) -> KeptKey {

@@ -757,7 +757,22 @@ first in the build as it was, the bytes on disk compared:
   copy that is still there ("When this vault was last closed, your unsaved edits to ... They are in
   ..."). It is the same for a note, whose copy was as unseen. A copy written while the window stays
   (another file opened, a tab closed) is not listed: its notice was on screen. The notice is an ordinary
-  one and goes after five seconds.
+  one and goes after five seconds. The list holds file names of the vault, the edited file's and the
+  copy's, outside the vault, and nothing of their text. It is written in place, not through a temporary
+  file: one cut short reads as no list, and the copies are beside their files either way. A review found
+  that it was believed as it stood: an entry naming `/etc/passwd` was said like a copy, and forty entries
+  made forty notices, the first of them off the top of the window. Now only a file in the vault that is
+  no link is named (`Vault::write_path`), and more than five copies share one notice that counts them
+  and names four (`left_copy_messages`).
+- **A refused quit asked again at once went through.** With a copy that cannot be written (the vault's
+  folder read-only), `rescue_all` refuses once and gives way to the second ask. Ctrl+Q runs it since
+  the fix above, and two presses in one `keys` call, or the real key held for 1.5 s (`wtype -P q`, the
+  key repeating), asked twice before the refusal was drawn: the app went, `TYPED ` was in no file and
+  no copy, and nobody had read "Do that again to lose them". A second ask now gives way only a second
+  or more after the last refusal (`gives_way`, `REFUSED_FOR`), and each refusal starts the second again,
+  so a held key never gets through. Both runs again: the app stayed with the edits under their notice,
+  and "Save a copy" wrote them once the folder took a file. The same holds for the window's close
+  button, the socket's `quit` and leaving the vault, which ask the same.
 - **Renaming and moving** a kept canvas or base, and renaming the folder above it, already took the
   edits along when the file was there (changed outside). Deleted outside, they did not follow the
   folder: fixed as above.
@@ -773,12 +788,20 @@ first in the build as it was, the bytes on disk compared:
   outside change, the tab then typed into, the note then deleted, left `N 1.md` with the tab's text and
   `N 2.md` with the card's at quit. Both are copied.
 
-Two tests hold the new decisions (`kept_edits_follow_a_rename_also_of_a_file_that_is_gone`,
-`copies_written_at_quit_are_listed_until_they_are_said`); the Ctrl+Q path needs a window and was driven
+Four tests hold the new decisions (`kept_edits_follow_a_rename_also_of_a_file_that_is_gone`,
+`copies_written_at_quit_are_listed_until_they_are_said`,
+`many_copies_written_at_quit_are_said_in_one_notice`,
+`a_refused_quit_asked_again_at_once_is_refused_again`); the Ctrl+Q path needs a window and was driven
 only. **Seen and left:** a kept canvas or base moved to a new window stays kept in the group it came
 from, behind what that group shows, while the new window shows the file as it is; its copy is written
-at quit. Renaming an unrelated file while an embedded base holds kept edits rebuilt the note and sent
-them to their copy early.
+at quit. An embedded base whose file was deleted outside is kept only for as long as its note's model
+is not built again: the embed then resolves to no file, the new model has no base in it, and the view
+nothing draws any more hands its edits to their copy (`EmbedViews::sync`, `on_orphan`), with the notice.
+Renaming the note that holds the embed does that (driven: `B 1.base` byte for byte the edit, at once);
+renaming a file the note does not link to, a new file and a change to another file leave the edits
+kept, and so does every one of these when the base was changed outside and not deleted, since the embed
+still resolves. "Reload app without saving" keeps the window, so a copy it writes is said twice, by its
+own notice and by the list's.
 
 ### A folder copy that says what it left out, 2026-12-25
 

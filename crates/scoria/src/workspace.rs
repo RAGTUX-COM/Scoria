@@ -4592,6 +4592,9 @@ pub struct Workspace {
     last_loose: u64,
     /// The edits the last quit was refused for: their paths and text.
     given_up: Vec<(String, String)>,
+    /// When quitting or leaving the vault was last refused for those: asked
+    /// again at once (a second press, a key held down) it is refused again.
+    refused_at: Option<Instant>,
     /// Edits are being saved or copied because what holds them goes.
     rescuing: bool,
     /// The copies [`Self::copy_away`] wrote, file and copy, until whoever
@@ -5691,6 +5694,7 @@ impl Workspace {
             loose: Vec::new(),
             last_loose: 0,
             given_up: Vec::new(),
+            refused_at: None,
             rescuing: false,
             copied: Vec::new(),
             merge_waits: Vec::new(),
@@ -5790,6 +5794,7 @@ impl Workspace {
         // vault: the next one may have a file of the same name.
         self.loose.clear();
         self.given_up.clear();
+        self.refused_at = None;
         self.notices.keep_only(Vec::new());
         self.clear_buffer(cx);
         self.canvas.update(cx, |c, cx| c.release(cx));

@@ -861,7 +861,7 @@ fn handle(
                 true => Ok(()),
                 false => Err(
                     "not quitting: unsaved edits could be written nowhere (see `kept` in \
-                     `state`); quit again to lose them"
+                     `state`); quit again a second from now to lose them"
                         .to_string(),
                 ),
             })?;

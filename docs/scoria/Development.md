@@ -4935,7 +4935,8 @@ the whole note with the caret at the section's start: not probed, the probe clic
 The open note's edits are flushed first, so the popover starts from the disk. Its edits save two
 seconds after the first unsaved one through the same checked write as the open note's (`write_buffer`,
 split out of `flush_save`), and are flushed when it goes; the open note, if it is the same file,
-picks the write up from the watcher as it does any other. It stays when the pointer leaves;
+picks the write up from the watcher as it does any other (since 2026-12-25 at once, when it
+holds nothing unsaved: `Editor::takes_a_save`). It stays when the pointer leaves;
 Escape closes it and puts the keyboard back on the main view, a press outside closes it and
 leaves the keyboard where the press put it, and the popovers under it then go unless the pointer
 is over them. A link under an editing popover raises nothing that would replace it (inferred from

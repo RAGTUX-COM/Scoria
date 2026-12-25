@@ -2338,6 +2338,10 @@ impl Default for OutgoingState {
 /// the exact duration there has not been probed.
 const NOTICE_LIFETIME: Duration = Duration::from_secs(5);
 
+/// How long after the first unsaved change the autosave writes: 2.0 s in
+/// Obsidian 1.15.1, for a note, a canvas and a base alike.
+const AUTOSAVE_DELAY: Duration = Duration::from_secs(2);
+
 /// A message on screen, with the id its expiry timer names it by.
 struct Notice {
     id: u64,
@@ -4529,6 +4533,8 @@ pub struct Workspace {
     _watcher: Option<watch::Watcher>,
     /// Pending autosave, two seconds after the last edit.
     save_task: Option<Task<()>>,
+    /// The save under way is the autosave's, which goes without a notice.
+    autosaving: bool,
     git_busy: bool,
     git_timer: Option<Task<()>>,
     /// Whether the startup flags have been applied. A client driving the
@@ -5597,6 +5603,7 @@ impl Workspace {
             properties: 0,
             _watcher: None,
             save_task: None,
+            autosaving: false,
             git_busy: false,
             git_timer: None,
             started: false,
@@ -11089,12 +11096,20 @@ impl Workspace {
         }
     }
 
-    /// An editing popover's edits are written as the open note's are: two
-    /// seconds after the last one.
+    /// An editing popover's edits are written as the open note's are
+    /// ([`Workspace::schedule_save`]).
     fn schedule_preview_save(&mut self, cx: &mut Context<Self>) {
+        if self.preview_save_task.is_some() {
+            return;
+        }
         self.preview_save_task = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(Duration::from_secs(2)).await;
-            this.update(cx, |ws, cx| ws.flush_preview_save(cx)).ok();
+            cx.background_executor().timer(AUTOSAVE_DELAY).await;
+            this.update(cx, |ws, cx| {
+                ws.autosaving = true;
+                ws.flush_preview_save(cx);
+                ws.autosaving = false;
+            })
+            .ok();
         }));
     }
 
@@ -11412,13 +11427,41 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Writes the editor's buffer back after an edit settles (two seconds,
-    /// restarted by every edit, the way Obsidian's autosave works).
+    /// Starts the autosave: what is unsaved is written two seconds after
+    /// the *first* change that is, as Obsidian 1.15.1 does
+    /// ([[Specification#Observed a file changed on disk under unsaved
+    /// edits, Obsidian 1.15.1 (installer build 1.13.7)]]), so an edit while
+    /// one is waiting starts nothing. Every save empties `save_task`, and
+    /// the next edit starts the two seconds again.
+    ///
+    /// The save can land in the middle of typing, and takes nothing from
+    /// it: it reads the views and records the bytes as saved. An input
+    /// method's open composition is in the note's text already and is
+    /// written with it, as it was after two idle seconds; what it commits to
+    /// is the next change.
     fn schedule_save(&mut self, cx: &mut Context<Self>) {
+        if self.save_task.is_some() {
+            return;
+        }
         self.save_task = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(Duration::from_secs(2)).await;
-            this.update(cx, |ws, cx| ws.flush_save(cx)).ok();
+            cx.background_executor().timer(AUTOSAVE_DELAY).await;
+            this.update(cx, |ws, cx| {
+                ws.autosaving = true;
+                ws.flush_save(cx);
+                ws.autosaving = false;
+            })
+            .ok();
         }));
+    }
+
+    /// Says a file was written, when somebody asked for it. The autosave
+    /// lands every two seconds while a note is typed into, and its notice
+    /// would stand over the text for as long as that goes on; Obsidian's
+    /// says nothing either.
+    fn report_saved(&mut self, path: &str, cx: &mut Context<Self>) {
+        if !self.autosaving {
+            self.report(format!("{path} saved"), cx);
+        }
     }
 
     /// Writes the editor's buffer to its file now, if it has unsaved edits.
@@ -11499,7 +11542,7 @@ impl Workspace {
                 editor.update(cx, |e, _| e.mark_saved(&contents));
                 state.take_snapshot(&name, &contents);
                 self.note_written(&name, cx);
-                self.report(format!("{name} saved"), cx);
+                self.report_saved(&name, cx);
             }
             Err(err) => {
                 self.report(format!("Could not save {name}: {err}"), cx);
@@ -12398,7 +12441,7 @@ impl Workspace {
         match scoria_vault::write_no_follow(&absolute, contents.as_bytes()) {
             Ok(()) => {
                 view.update(cx, |b, _| b.mark_saved(contents));
-                self.report(format!("{path} saved"), cx);
+                self.report_saved(&path, cx);
             }
             Err(err) => self.report(format!("Could not save {path}: {err}"), cx),
         }
@@ -12448,7 +12491,7 @@ impl Workspace {
         match scoria_vault::write_no_follow(&absolute, contents.as_bytes()) {
             Ok(()) => {
                 self.canvas.update(cx, |c, _| c.mark_saved(contents));
-                self.report(format!("{path} saved"), cx);
+                self.report_saved(&path, cx);
             }
             Err(err) => self.report(format!("Could not save {path}: {err}"), cx),
         }
@@ -12573,7 +12616,7 @@ impl Workspace {
         }
         state.take_snapshot(path, &write.contents);
         self.note_written(path, cx);
-        self.report(format!("{path} saved"), cx);
+        self.report_saved(path, cx);
         self.files_changed(vec![absolute], cx);
         true
     }

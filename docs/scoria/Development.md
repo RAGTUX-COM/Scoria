@@ -71,7 +71,7 @@ Preview and Source mode, Ctrl+F and Ctrl+H find and replace in the note,
 Ctrl+Alt+Left and Right walk the tab's history,
 Ctrl+O opens the quick switcher, Ctrl+Shift+F the Search tab, Ctrl+G the
 graph (again to return), Ctrl+, opens Settings, Ctrl+S saves (edits also save
-on their own two seconds after the last keystroke), Ctrl+N creates a note,
+on their own two seconds after the first unsaved one), Ctrl+N creates a note,
 F2 renames the open one, Ctrl+Q quits. A note opens in the vault's
 `defaultViewMode` (editing unless it says `preview`). Every shortcut except
 Ctrl+Q is an Obsidian command bound from its default hotkey, so the vault's
@@ -647,6 +647,33 @@ A card's note was not lost when only its canvas was deleted: letting go of the c
   name in the next one cannot meet the last one's edits.
 
 Three tests hold the decisions; that the workspace asks them was driven only.
+
+**The autosave's timer, 2026-12-25.** `schedule_save` started its two seconds again at every edit and
+its comment called that Obsidian's way. It is not
+([[Specification#Observed a file changed on disk under unsaved edits, Obsidian 1.15.1 (installer build 1.13.7)]]):
+the save comes 2.0 s after the *first* unsaved change. Now an edit while a save is waiting starts
+nothing, for the note, the canvas and the base alike, and so for a note in a canvas card and one edited
+in a page preview, which share the rule and were not probed apart. A note typed into for five seconds
+was on disk at 2.06 and 4.11 s, a canvas and a base edited every 0.3 s at 2.3 s; before, nothing was
+written until the typing stopped.
+
+A save now lands in the middle of typing, so each thing it could disturb was driven in the debug build,
+over the control socket and a real input method in a private headless sway:
+
+- 5 s of typing without a pause, two saves in it: no key lost, the caret after the last one, and one
+  Ctrl+Z took the whole run back, as without a save.
+- The link popup open over the save kept its rows and selection; a table cell stayed open and took the
+  next key; a property field stayed open, and what was typed in it was not written until Enter.
+- **An open composition is written half-typed**: `ni` was in the file while it was being composed, and
+  `你好` two seconds after it was committed. It was so before after two idle seconds: a composition is
+  in the note's text (a table cell's too), only a property field's is held back. It is kept so, because
+  the next save puts it right and holding the save back would leave the typing before it unsaved for as
+  long as the composition is open. The composition itself goes on through the save.
+- **A card dragged while the save lands** is written where it is at that moment. One dragged back to
+  where it began records no step, and until now nothing then wrote the file again; `Scene` remembers a
+  save that caught an operation midway (`saved_midway`, tested).
+- **The autosave says nothing.** Its `… saved` notice would have stood over the text for as long as one
+  types; Obsidian shows none. Ctrl+S and the other asked-for saves still say it.
 
 **Open: a way out for kept edits.** Only undoing the other program's change lets them be saved. A copy
 beside the file, a merge or a question is a product decision and is not built, and what Obsidian does
@@ -1314,7 +1341,7 @@ it corrected or added:
 - **A card with a `subpath` edits its part of the note alone**: the lines under the heading up to
   the next heading of its level or higher, the heading's own line kept out and shown as the
   title; or the one block.
-- **The note is written two seconds after the last keystroke and at once on the way out**; the
+- **The note is written two seconds after the first unsaved keystroke and at once on the way out**; the
   `.canvas` and the canvas's history are not touched, so the canvas's Ctrl+Z does not undo it.
 - **A tab on the same note is the same document**: it showed the keystroke before the disk had
   it, and its Ctrl+Z took the card's edit back.
@@ -4637,7 +4664,7 @@ frozen then). The caret goes where the click was, read through the editor's own 
 CodeMirror's `posAtCoords` on the new editor does in Obsidian. A popover showing a section opens
 the whole note with the caret at the section's start: not probed, the probe clicked a whole note.
 The open note's edits are flushed first, so the popover starts from the disk. Its edits save two
-seconds after the last one through the same checked write as the open note's (`write_buffer`,
+seconds after the first unsaved one through the same checked write as the open note's (`write_buffer`,
 split out of `flush_save`), and are flushed when it goes; the open note, if it is the same file,
 picks the write up from the watcher as it does any other. It stays when the pointer leaves;
 Escape closes it and puts the keyboard back on the main view, a press outside closes it and
@@ -8943,7 +8970,7 @@ are those.
   selection and rows, which is also how a driver tells a modal apart from a
   slow frame.
 - **Autosave's two-second delay makes `read_file` stale.** Edits save on their
-  own two seconds after the last keystroke, so a `read_file` straight after a
+  own two seconds after the first unsaved keystroke, so a `read_file` straight after a
   `type` reads the bytes from before the edit. Either wait the delay out or run
   the save command — `list_commands` has its id — before reading.
 - **`wait_idle` can time out with nothing wrong.** KWin stops delivering frame
@@ -11376,7 +11403,7 @@ revealing the cursor and clamping at the end all walk rows from that anchor.
 Saving: the buffer holds `\n`; the file's BOM and `\r\n` endings are
 remembered at load and put back on write, so a save changes nothing but the
 edited bytes (verified with `--stress` on a BOM-and-CRLF note in a scratch
-vault). Edits save two seconds after the last keystroke, on Ctrl+S
+vault). Edits save two seconds after the first unsaved keystroke, on Ctrl+S
 (`editor:save-file`), when another note opens, when the view switches to
 reading mode (which then rebuilds from the saved text), and when the window
 closes. The watcher's reload of the open note is skipped when the file is

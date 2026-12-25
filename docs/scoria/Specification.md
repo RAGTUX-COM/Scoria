@@ -37,7 +37,7 @@ with the command inventory and bundle evidence.
 | Vault-wide cache: `resolvedLinks` and `unresolvedLinks` counts per source (links, embeds, frontmatter links), backlinks per occurrence, tags merged case-insensitively from inline text and the `tags` property (list or comma string, `#` optional), aliases from `aliases` | `scoria-cache::MetadataCache` |
 | Reading view from the same tree: embeds resolve to a whole note, a `#Heading` section (to the next heading of the same or higher level) or a `#^id` block, nested four deep; footnotes numbered by first reference; a single newline is a line break unless `strictLineBreaks` | `scoria::reading::model` |
 | Reading view tables follow HTML automatic layout: a column is as wide as its widest cell, never narrower than its longest word, and the slack is shared when the note is narrower; fenced code never wraps | `scoria::reading::view` |
-| Source editor: the buffer holds `\n`; a save restores the file's BOM and its dominant `\r\n` ending; a file whose endings disagree is written back verbatim until it is edited; autosave two seconds after the last edit, on Ctrl+S, on navigation, on leaving source mode and on close; only the open note is written | `scoria-text::FileText`, `scoria::workspace::Workspace::flush_save` |
+| Source editor: the buffer holds `\n`; a save restores the file's BOM and its dominant `\r\n` ending; a file whose endings disagree is written back verbatim until it is edited; autosave two seconds after the first unsaved edit, on Ctrl+S, on navigation, on leaving source mode and on close; only the open note is written | `scoria-text::FileText`, `scoria::workspace::Workspace::flush_save` |
 | Writer round trips: opening a note and saving it changes no bytes, every editing command undoes back to the file's bytes, typing changes only the bytes at the cursor, a property write stays inside its block, and a config file read and written back is unchanged | `scoria-text/tests/writer_roundtrip.rs` (ratchet) |
 | The caret never splits a grapheme cluster: every placement (click, drag, Up/Down and Page Up/Down with the goal x, the socket, Find all, a reload) and every motion (the arrows, word and line motion, Vim's motions and goal column) lands on a cluster boundary, line ends included; Backspace and Delete take a whole cluster; see "The caret and grapheme clusters" | `scoria-text::floor_grapheme_boundary` and its siblings, `TextBuffer::clamp_col`, `snap_col`, `clamp_sel` |
 | Smart lists: Enter continues quote markers, bullets, numbering (following siblings renumber) and task checkboxes, clears an empty item and outdents an empty nested one; Tab and Shift+Tab indent and outdent list items with a tab or `tabSize` spaces per `useTab`, and the ordered items they unsettle renumber: an item follows its previous sibling at its depth, one with none restarts at 1 | `scoria::lists` |
@@ -1967,7 +1967,7 @@ around the part in the editor (`reading::model::section_span`, the same
 blocks the card draws, less the heading's line), and the write for what the
 editor holds. The scene is not touched, so the canvas has nothing to save
 or undo. The write goes through `VaultState::write_card_note` two seconds
-after the last edit and at once when the editor closes (Escape, a press
+after the first unsaved edit and at once when the editor closes (Escape, a press
 elsewhere on the canvas, the canvas leaving the tab), under the vault's
 rules: the file must still be the bytes the card read or last wrote, a
 missing file is not made again, an unchanged text writes nothing, and **the
@@ -13281,7 +13281,8 @@ Read in Scoria's code on this date, not run beside it:
 - A note deleted from outside stays on screen, marked as saved nowhere; Obsidian leaves it.
 - An outside change to a view with nothing unsaved drops the undo history in Scoria; in Obsidian
   it is a step of it, for a note and a canvas.
-- Scoria's autosave is two seconds after the *last* edit, Obsidian's after the first.
+- Scoria's autosave is two seconds after the first unsaved change too, since this probe; until then
+  every edit started the two seconds again.
 - Scoria compares the file's bytes before each save, so it does not write over an outside change
   the watcher has not told of yet, as Obsidian's closing tab did; only the moment between that
   check and the write is open.

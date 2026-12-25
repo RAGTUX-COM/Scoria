@@ -17,6 +17,9 @@ use std::ops::Range;
 
 use regex::RegexBuilder;
 
+use unicode_segmentation::UnicodeSegmentation;
+
+use crate::buffer::{next_grapheme_boundary, prev_grapheme_boundary};
 use crate::{EditKind, TextBuffer};
 
 /// A keystroke, as far as Vim tells keys apart.
@@ -288,15 +291,15 @@ fn ch(text: &str, i: usize) -> Option<char> {
     text.get(i..)?.chars().next()
 }
 
+/// One character on, a character being a grapheme cluster: `w`, `e`, `b`
+/// and `f` must not stop between a letter and its accent (which `cls`
+/// would call punctuation) or inside an emoji.
 fn next(text: &str, i: usize) -> usize {
-    i + ch(text, i).map_or(0, char::len_utf8)
+    next_grapheme_boundary(text, i)
 }
 
 fn prev(text: &str, i: usize) -> usize {
-    text[..i]
-        .chars()
-        .next_back()
-        .map_or(i, |c| i - c.len_utf8())
+    prev_grapheme_boundary(text, i)
 }
 
 /// 0 blank, 1 word, 2 punctuation; a WORD (`big`) is anything not blank.
@@ -438,14 +441,16 @@ fn clamp(buf: &TextBuffer, pos: usize) -> usize {
     pos.min(last_char(buf, line_of(buf, pos)))
 }
 
+/// The goal column `j` and `k` keep, counted in grapheme clusters, so a
+/// line of accents or emoji above does not land the caret inside one below.
 fn col_of(buf: &TextBuffer, pos: usize) -> usize {
     let start = buf.line_range(line_of(buf, pos)).start;
-    buf.text()[start..pos].chars().count()
+    buf.text()[start..pos].graphemes(true).count()
 }
 
 fn at_col(buf: &TextBuffer, line: usize, col: usize) -> usize {
     let r = buf.line_range(line);
-    match buf.line_text(line).char_indices().nth(col) {
+    match buf.line_text(line).grapheme_indices(true).nth(col) {
         Some((i, _)) if col != usize::MAX => r.start + i,
         _ => r.end,
     }
@@ -2441,6 +2446,67 @@ mod tests {
         let mut buf = load(text);
         run_with(&mut vim, &mut buf, keys);
         show(&vim, &buf)
+    }
+
+    /// `j` and `k` keep their column in grapheme clusters, so a family
+    /// emoji, a flag or an accent below counts as one column and the caret
+    /// lands after it, not inside it (counting code points did).
+    #[test]
+    fn j_and_k_count_columns_in_grapheme_clusters() {
+        let family = "\u{1f468}\u{200d}\u{1f469}";
+        let flag = "\u{1f1eb}\u{1f1f7}";
+        let accent = "e\u{301}";
+        for c in [
+            family,
+            flag,
+            accent,
+            "\u{1100}\u{1161}\u{11a8}",
+            "1\u{fe0f}\u{20e3}",
+        ] {
+            assert_eq!(
+                run("ab|c\nx{C}yz".replace("{C}", c).as_str(), "j"),
+                "abc\nx{C}|yz".replace("{C}", c),
+                "{c:?}"
+            );
+            assert_eq!(
+                run("abc\nx{C}|yz".replace("{C}", c).as_str(), "k"),
+                "ab|c\nx{C}yz".replace("{C}", c),
+                "{c:?}"
+            );
+            // A goal past the shorter line's end lands on its last
+            // cluster's start, a cluster at the line's end included.
+            assert_eq!(
+                run("abc|d\nx{C}".replace("{C}", c).as_str(), "j"),
+                "abcd\nx|{C}".replace("{C}", c),
+                "{c:?}"
+            );
+            // And from a line starting with the cluster.
+            assert_eq!(
+                run("{C}|a\nxyz".replace("{C}", c).as_str(), "j"),
+                "{C}a\nx|yz".replace("{C}", c),
+                "{c:?}"
+            );
+        }
+    }
+
+    /// `w`, `e` and `b` treat an accented letter as one letter of its word
+    /// and an emoji as one character: stepping by code point stopped on
+    /// the combining mark, which `cls` calls punctuation.
+    #[test]
+    fn word_motions_step_over_grapheme_clusters() {
+        assert_eq!(run("|cafe\u{301}! x", "w"), "cafe\u{301}|! x");
+        assert_eq!(run("|cafe\u{301} x", "e"), "caf|e\u{301} x");
+        assert_eq!(run("cafe\u{301} |x", "b"), "|cafe\u{301} x");
+        assert_eq!(run("cafe\u{301}|! x", "b"), "|cafe\u{301}! x");
+        let flag = "\u{1f1eb}\u{1f1f7}";
+        assert_eq!(
+            run(&format!("|{flag}{flag} x"), "w"),
+            format!("{flag}{flag} |x")
+        );
+        assert_eq!(
+            run(&format!("|{flag}{flag} x"), "e"),
+            format!("{flag}|{flag} x")
+        );
     }
 
     #[test]

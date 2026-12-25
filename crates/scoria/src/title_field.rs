@@ -108,11 +108,10 @@ impl TitleField {
         self.cursor = self.text.len();
     }
 
+    /// Every caret placement ends here, so the caret never splits a
+    /// grapheme cluster (an accent from its letter, a flag in half).
     pub fn move_to(&mut self, to: usize, extend: bool) {
-        self.cursor = to.min(self.text.len());
-        while !self.text.is_char_boundary(self.cursor) {
-            self.cursor -= 1;
-        }
+        self.cursor = scoria_text::floor_grapheme_boundary(&self.text, to);
         if !extend {
             self.anchor = self.cursor;
         }
@@ -179,9 +178,11 @@ impl TitleField {
                 sel.start
             }
         } else if forward {
-            self.next_boundary(self.cursor)
+            // The arrows step by grapheme cluster; Backspace and Delete
+            // keep stepping by character.
+            scoria_text::next_grapheme_boundary(&self.text, self.cursor)
         } else {
-            self.prev_boundary(self.cursor)
+            scoria_text::prev_grapheme_boundary(&self.text, self.cursor)
         };
         self.move_to(to, extend);
     }
@@ -276,6 +277,22 @@ mod tests {
         field.insert("X");
         assert_eq!(field.text(), "ProXps");
         assert_eq!(field.cursor(), 4);
+    }
+
+    /// A click or an arrow never leaves the caret inside a flag, a family
+    /// emoji or an accented letter.
+    #[test]
+    fn the_caret_never_lands_inside_a_grapheme_cluster() {
+        let family = "\u{1f468}\u{200d}\u{1f469}";
+        let mut field = TitleField::new(format!("a{family}e\u{301}"));
+        field.click(5, 1, false);
+        assert_eq!(field.cursor(), 1);
+        field.step(true, false);
+        assert_eq!(field.cursor(), 1 + family.len());
+        field.step(true, false);
+        assert_eq!(field.cursor(), field.text().len());
+        field.step(false, false);
+        assert_eq!(field.cursor(), 1 + family.len());
     }
 
     /// A double click stays in the word it landed in: no modal, no menu,

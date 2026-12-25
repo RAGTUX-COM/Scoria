@@ -183,9 +183,9 @@ impl Content {
     }
 
     fn move_to(&mut self, to: usize, extend: bool) {
-        self.cursor = to;
+        self.cursor = self.boundary_at(to);
         if !extend {
-            self.anchor = to;
+            self.anchor = self.cursor;
         }
     }
 
@@ -200,9 +200,11 @@ impl Content {
                 sel.start
             }
         } else if forward {
-            self.next_boundary(self.cursor)
+            // The arrows step by grapheme cluster; Backspace and Delete
+            // keep stepping by character.
+            scoria_text::next_grapheme_boundary(&self.text, self.cursor)
         } else {
-            self.prev_boundary(self.cursor)
+            scoria_text::prev_grapheme_boundary(&self.text, self.cursor)
         };
         self.move_to(to, extend);
     }
@@ -247,13 +249,10 @@ impl Content {
         }
     }
 
-    /// `at`, or the nearest character boundary before it, inside the text.
+    /// `at`, inside the text and moved back to the start of the grapheme
+    /// cluster it falls inside, so the caret never splits one.
     fn boundary_at(&self, at: usize) -> usize {
-        let mut i = at.min(self.text.len());
-        while !self.text.is_char_boundary(i) {
-            i -= 1;
-        }
-        i
+        scoria_text::floor_grapheme_boundary(&self.text, at)
     }
 
     fn prev_boundary(&self, at: usize) -> usize {
@@ -591,11 +590,8 @@ impl TextInput {
     fn offset_for_x(&self, x: Pixels) -> Option<usize> {
         let line = self.layout.line.as_ref()?;
         let rel = x - self.layout.bounds.origin.x + self.layout.scroll_x;
-        let mut ix = line.closest_index_for_x(rel).min(self.content.text.len());
-        while !self.content.text.is_char_boundary(ix) {
-            ix -= 1;
-        }
-        Some(ix)
+        let ix = line.closest_index_for_x(rel);
+        Some(self.content.boundary_at(ix))
     }
 
     fn click(
@@ -1103,6 +1099,26 @@ mod tests {
         // Inside the two bytes of the e-acute: back to its start.
         assert_eq!(c.boundary_at(4), 3);
         assert_eq!(c.boundary_at(99), c.text.len());
+    }
+
+    /// The arrows and every placement step over a grapheme cluster whole;
+    /// Backspace still takes one character, as it did.
+    #[test]
+    fn the_caret_never_lands_inside_a_grapheme_cluster() {
+        let flag = "\u{1f1eb}\u{1f1f7}";
+        let mut c = content(&format!("a{flag}e\u{301}"));
+        assert_eq!(c.boundary_at(5), 1);
+        c.move_to(5, false);
+        assert_eq!(c.cursor, 1);
+        c.step(true, false);
+        assert_eq!(c.cursor, 1 + flag.len());
+        c.step(true, false);
+        assert_eq!(c.cursor, c.text.len());
+        c.step(false, false);
+        assert_eq!(c.cursor, 1 + flag.len());
+        c.move_to_edge(true, false);
+        let range = c.backspace_range();
+        assert_eq!(&c.text[range], "\u{301}");
     }
 
     #[test]

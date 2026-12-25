@@ -471,17 +471,50 @@ impl TextBuffer {
         }
     }
 
+    /// `col` on `line`, moved back onto the line and to the start of the
+    /// grapheme cluster it falls inside: every caret placement by column
+    /// (a click, a vertical move's goal, a row edge) goes through here or
+    /// [`TextBuffer::snap_col`].
     pub fn clamp_col(&self, line: usize, col: usize) -> usize {
-        let text = self.line_text(line);
-        let mut col = col.min(text.len());
-        while !text.is_char_boundary(col) {
-            col -= 1;
-        }
-        col
+        floor_grapheme_boundary(self.line_text(line), col)
     }
 
+    /// [`TextBuffer::clamp_col`], but a column inside a cluster goes to
+    /// whichever edge of the cluster `dist` says is nearer (the start on a
+    /// tie): a click on the right half of `é` puts the caret after it.
+    pub fn snap_col(&self, line: usize, col: usize, dist: impl Fn(usize) -> f32) -> usize {
+        nearest_grapheme_boundary(self.line_text(line), col, dist)
+    }
+
+    /// `offset`, inside the text and moved back to the start of the
+    /// grapheme cluster it falls inside.
     pub fn clamp_offset(&self, offset: usize) -> usize {
-        floor_char_boundary(&self.text, offset)
+        floor_grapheme_boundary(&self.text, offset)
+    }
+
+    /// Where a caret an edit left at `offset` comes to rest: the end of
+    /// the cluster it fell inside, if any.
+    pub fn settle(&self, offset: usize) -> usize {
+        ceil_grapheme_boundary(&self.text, offset)
+    }
+
+    /// A selection's ends made cluster-safe: a caret (both ends equal)
+    /// goes to its cluster's start, and a selection grows outwards to take
+    /// every cluster it touches whole, so typing over it never leaves half
+    /// a flag or a bare combining mark behind.
+    pub fn clamp_sel(&self, anchor: usize, head: usize) -> (usize, usize) {
+        let (anchor, head) = (anchor.min(self.text.len()), head.min(self.text.len()));
+        if anchor == head {
+            let at = self.clamp_offset(head);
+            return (at, at);
+        }
+        let start = floor_grapheme_boundary(&self.text, anchor.min(head));
+        let end = ceil_grapheme_boundary(&self.text, anchor.max(head));
+        if head < anchor {
+            (end, start)
+        } else {
+            (start, end)
+        }
     }
 
     /// One caret step back: the start of the grapheme cluster before
@@ -604,17 +637,40 @@ impl TextBuffer {
         Cursors { sels, primary: ix }
     }
 
-    /// Installs `cursors`, clamped to the text, with selections that
-    /// overlap (or cursors at the same place) merged into one.
+    /// Installs `cursors`, clamped to the text and made cluster-safe by
+    /// [`TextBuffer::clamp_sel`], with selections that overlap (or cursors
+    /// at the same place) merged into one. This is the placement path: a
+    /// click, an arrow, Find all, a new cursor above or below.
     pub fn set_cursors(&mut self, cursors: Cursors) {
+        self.install_cursors(cursors, true);
+    }
+
+    /// [`TextBuffer::set_cursors`] for the cursors an edit or an undo step
+    /// leaves (`snap` false). A selection there is exactly what the edit
+    /// made, and a caret that the edit left inside a cluster settles
+    /// forward to the cluster's end ([`TextBuffer::settle`]) rather than
+    /// back to its start: a letter typed in front of a stray combining
+    /// mark must leave the caret after the letter, not before it.
+    fn install_cursors(&mut self, cursors: Cursors, snap: bool) {
         let mut sels: Vec<(Sel, bool)> = cursors
             .sels
             .iter()
             .enumerate()
             .map(|(i, s)| {
+                let (anchor, head) = if snap {
+                    self.clamp_sel(s.anchor, s.head)
+                } else if s.anchor == s.head {
+                    let at = self.settle(s.head);
+                    (at, at)
+                } else {
+                    (
+                        floor_char_boundary(&self.text, s.anchor),
+                        floor_char_boundary(&self.text, s.head),
+                    )
+                };
                 let sel = Sel {
-                    anchor: self.clamp_offset(s.anchor),
-                    head: self.clamp_offset(s.head),
+                    anchor,
+                    head,
                     goal: s.goal,
                 };
                 (sel, i == cursors.primary)
@@ -663,11 +719,7 @@ impl TextBuffer {
     /// clamped to the text, dropping the rest.
     pub fn set_cursor(&mut self, offset: usize, anchor: Option<usize>) {
         self.collapse_cursors();
-        self.head = self.clamp_offset(offset);
-        self.anchor = match anchor {
-            Some(a) => self.clamp_offset(a),
-            None => self.head,
-        };
+        (self.anchor, self.head) = self.clamp_sel(anchor.unwrap_or(offset), offset);
         self.goal = None;
         self.marked = None;
     }
@@ -712,7 +764,7 @@ impl TextBuffer {
             s.anchor = map(s.anchor);
         }
         let cursors = self.cursors();
-        self.set_cursors(cursors);
+        self.install_cursors(cursors, false);
     }
 
     // ----- editing -------------------------------------------------------------
@@ -726,7 +778,7 @@ impl TextBuffer {
         self.text.replace_range(range.clone(), insert);
         self.rebuild_lines();
         self.marks.map([(range.start, range.len(), insert.len())]);
-        self.head = range.start + insert.len();
+        self.head = self.settle(range.start + insert.len());
         self.anchor = self.head;
         self.marked = None;
         self.goal = None;
@@ -986,7 +1038,7 @@ impl TextBuffer {
         self.rebuild_lines();
         self.marks
             .map(recorded.iter().map(|e| (e.at, e.old.len(), e.new.len())));
-        self.set_cursors(after);
+        self.install_cursors(after, false);
         self.marked = None;
         self.dirty = true;
         self.record(recorded, kind, before);
@@ -1034,7 +1086,7 @@ impl TextBuffer {
         let steps = group.edits.iter().rev();
         self.marks
             .map(steps.map(|e| (e.at, e.new.len(), e.old.len())));
-        self.set_cursors(group.before.clone());
+        self.install_cursors(group.before.clone(), false);
         self.history.redo.push(group);
         self.finish_history_step();
         true
@@ -1052,7 +1104,7 @@ impl TextBuffer {
         let steps = group.edits.iter();
         self.marks
             .map(steps.map(|e| (e.at, e.old.len(), e.new.len())));
-        self.set_cursors(group.after.clone());
+        self.install_cursors(group.after.clone(), false);
         self.history.undo.push(group);
         self.finish_history_step();
         true
@@ -1643,8 +1695,15 @@ impl TextBuffer {
 /// combining accent, a regional-indicator flag pair and a zero-width-joiner
 /// emoji are each one character to whoever typed them: stepping by code
 /// point leaves a bare letter or half a flag in the note.
+///
+/// A line break is a step of its own, even after a lone `\r` the line
+/// kept (Unicode makes `\r\n` one cluster, but the buffer's lines end at
+/// the `\n`, and a line's end is always somewhere the caret can be).
 pub fn prev_grapheme_boundary(text: &str, at: usize) -> usize {
     let at = floor_char_boundary(text, at);
+    if text[..at].ends_with('\n') {
+        return at - 1;
+    }
     let mut cursor = GraphemeCursor::new(at, text.len(), true);
     // The whole text is in hand, so the chunked-scan errors cannot happen
     // and `None` only means there is nothing before `at`.
@@ -1652,11 +1711,84 @@ pub fn prev_grapheme_boundary(text: &str, at: usize) -> usize {
 }
 
 /// The end of the grapheme cluster at `at`, or `at` itself at the end of
-/// the text.
+/// the text. A line break, and a lone `\r` before one, are each a step.
 pub fn next_grapheme_boundary(text: &str, at: usize) -> usize {
     let at = floor_char_boundary(text, at);
+    let rest = &text[at..];
+    if rest.starts_with('\n') || rest.starts_with("\r\n") {
+        return at + 1;
+    }
     let mut cursor = GraphemeCursor::new(at, text.len(), true);
     cursor.next_boundary(text, 0).ok().flatten().unwrap_or(at)
+}
+
+/// Whether the caret may sit at byte `at` of `text`: a character boundary
+/// that does not split a grapheme cluster. The ends of the text and both
+/// sides of every `\n` always qualify, so a line's start and end are
+/// caret positions whatever the line holds.
+pub fn is_grapheme_boundary(text: &str, at: usize) -> bool {
+    if at == 0 || at >= text.len() {
+        return at <= text.len();
+    }
+    if !text.is_char_boundary(at) {
+        return false;
+    }
+    let b = text.as_bytes();
+    if b[at - 1] == b'\n' || b[at] == b'\n' {
+        return true;
+    }
+    GraphemeCursor::new(at, text.len(), true)
+        .is_boundary(text, 0)
+        .unwrap_or(true)
+}
+
+/// `at`, inside the text and moved back to the start of the grapheme
+/// cluster it falls inside: the rule every caret placement ends with.
+/// Clamping to a character boundary alone let a click or a vertical move
+/// put the caret between a letter and its accent, between the two halves
+/// of a flag, or after a joiner inside a family emoji.
+pub fn floor_grapheme_boundary(text: &str, at: usize) -> usize {
+    let at = floor_char_boundary(text, at);
+    if is_grapheme_boundary(text, at) {
+        return at;
+    }
+    // Inside a line, so the scan stops at the line's start at the latest:
+    // the position after a `\n` is always a boundary.
+    let mut cursor = GraphemeCursor::new(at, text.len(), true);
+    cursor.prev_boundary(text, 0).ok().flatten().unwrap_or(at)
+}
+
+/// `at`, inside the text and moved forward to the end of the grapheme
+/// cluster it falls inside.
+pub fn ceil_grapheme_boundary(text: &str, at: usize) -> usize {
+    let at = floor_char_boundary(text, at);
+    if is_grapheme_boundary(text, at) {
+        return at;
+    }
+    let mut cursor = GraphemeCursor::new(at, text.len(), true);
+    cursor
+        .next_boundary(text, 0)
+        .ok()
+        .flatten()
+        .unwrap_or(at)
+        .min(text.len())
+}
+
+/// `at`, moved to whichever edge of the grapheme cluster it falls inside
+/// is nearer by `dist` (each edge's distance from the pointer or the goal
+/// column, in whatever unit the caller measures), the start on a tie. A
+/// position already on a boundary is kept.
+pub fn nearest_grapheme_boundary(text: &str, at: usize, dist: impl Fn(usize) -> f32) -> usize {
+    let floor = floor_grapheme_boundary(text, at);
+    if floor == at.min(text.len()) {
+        return floor;
+    }
+    let ceil = ceil_grapheme_boundary(text, at);
+    if dist(ceil) < dist(floor) {
+        ceil
+    } else {
+        floor
+    }
 }
 
 /// `at`, moved back to the character boundary at or before it.
@@ -2396,6 +2528,234 @@ mod tests {
             assert_eq!(buf.prev_grapheme_boundary(0), 0);
             assert_eq!(buf.next_grapheme_boundary(buf.len()), buf.len());
         }
+    }
+
+    /// One of each kind of multi-code-point grapheme cluster the caret
+    /// must never split, with a name for the failure message.
+    const CLUSTERS: &[(&str, &str)] = &[
+        ("combining accent", "e\u{301}"),
+        ("two combining marks", "a\u{323}\u{302}"),
+        ("Hangul jamo", "\u{1100}\u{1161}\u{11a8}"),
+        ("Devanagari conjunct", "\u{915}\u{94d}\u{937}\u{93f}"),
+        ("Devanagari vowel sign", "\u{928}\u{940}"),
+        (
+            "ZWJ family",
+            "\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}\u{200d}\u{1f466}",
+        ),
+        ("flag", "\u{1f1eb}\u{1f1f7}"),
+        ("skin tone", "\u{1f44d}\u{1f3fd}"),
+        ("keycap", "1\u{fe0f}\u{20e3}"),
+    ];
+
+    /// The character boundaries strictly inside `cluster`: every place a
+    /// char-only clamp would have let the caret sit.
+    fn inside(cluster: &str) -> Vec<usize> {
+        cluster
+            .char_indices()
+            .map(|(i, _)| i)
+            .filter(|&i| i > 0)
+            .collect()
+    }
+
+    #[test]
+    fn every_test_cluster_is_one_cluster_with_room_inside() {
+        use unicode_segmentation::UnicodeSegmentation;
+        for (name, c) in CLUSTERS {
+            assert_eq!(c.graphemes(true).count(), 1, "{name}");
+            assert!(!inside(c).is_empty(), "{name}");
+        }
+    }
+
+    /// A position inside a cluster snaps to its start (floor) or its end
+    /// (ceil), wherever on the line the cluster sits: at the line's start,
+    /// in its middle, at its end, and on a last line with no newline.
+    #[test]
+    fn placement_snaps_out_of_every_kind_of_cluster() {
+        for (name, c) in CLUSTERS {
+            let text = format!("{c}ab\nx{c}y\nab{c}\n{c}");
+            let buf = TextBuffer::from_file(&text);
+            let starts = [
+                0,
+                buf.line_range(1).start + 1,
+                buf.line_range(2).start + 2,
+                buf.line_range(3).start,
+            ];
+            for start in starts {
+                assert_eq!(&text[start..start + c.len()], *c, "{name} at {start}");
+                let end = start + c.len();
+                assert!(is_grapheme_boundary(&text, start), "{name}");
+                assert!(is_grapheme_boundary(&text, end), "{name}");
+                let at_line = buf.cursor_at(start);
+                for i in inside(c) {
+                    let at = start + i;
+                    assert!(!is_grapheme_boundary(&text, at), "{name} +{i}");
+                    assert_eq!(floor_grapheme_boundary(&text, at), start, "{name} +{i}");
+                    assert_eq!(ceil_grapheme_boundary(&text, at), end, "{name} +{i}");
+                    assert_eq!(buf.clamp_offset(at), start, "{name} +{i}");
+                    // A byte inside a character inside the cluster too.
+                    if !text.is_char_boundary(at + 1) {
+                        assert_eq!(buf.clamp_offset(at + 1), start, "{name} +{i}+1");
+                    }
+                    assert_eq!(
+                        buf.clamp_col(at_line.line, at_line.col + i),
+                        at_line.col,
+                        "{name} col +{i}"
+                    );
+                    // The arrows from inside go to the cluster's edges.
+                    assert_eq!(buf.prev_grapheme_boundary(at), start, "{name} +{i}");
+                    assert_eq!(buf.next_grapheme_boundary(at), end, "{name} +{i}");
+                }
+                // And from its edges step over it whole.
+                assert_eq!(buf.next_grapheme_boundary(start), end, "{name}");
+                assert_eq!(buf.prev_grapheme_boundary(end), start, "{name}");
+            }
+            // Past the end of a line clamps to the line's end, which is a
+            // boundary even straight after a cluster.
+            assert_eq!(buf.clamp_col(2, 999), buf.line_text(2).len(), "{name}");
+            assert_eq!(buf.clamp_offset(999), text.len(), "{name}");
+        }
+    }
+
+    /// The buffer's text is `\n`-only, but a line that kept a lone `\r`
+    /// before a CRLF ending holds `\r\n`, which Unicode calls one cluster.
+    /// The line's end, between the two, must still be a caret position,
+    /// and a cluster right before a CRLF ending snaps as anywhere else.
+    #[test]
+    fn crlf_line_ends_are_caret_positions_and_clusters_beside_them_snap() {
+        for (name, c) in CLUSTERS {
+            let raw = format!("ab{c}\r\n{c}cd\r\nx\r\r\ny{c}\r\n");
+            let mut buf = TextBuffer::from_file(&raw);
+            assert!(buf.crlf(), "{name}");
+            let text = buf.text().to_string();
+            for line in [0, 1, 3] {
+                let r = buf.line_range(line);
+                let at = text[r.clone()].find(c).unwrap();
+                for i in inside(c) {
+                    assert_eq!(buf.clamp_col(line, at + i), at, "{name} line {line}");
+                    assert_eq!(
+                        buf.clamp_offset(r.start + at + i),
+                        r.start + at,
+                        "{name} line {line}"
+                    );
+                }
+                assert!(is_grapheme_boundary(&text, r.start), "{name} line {line}");
+                assert!(is_grapheme_boundary(&text, r.end), "{name} line {line}");
+            }
+            // Line 2 is "x\r": its end sits between the `\r` and the `\n`.
+            let r = buf.line_range(2);
+            assert_eq!(buf.line_text(2), "x\r");
+            assert!(is_grapheme_boundary(&text, r.end), "{name}");
+            assert_eq!(buf.clamp_offset(r.end), r.end, "{name}");
+            assert_eq!(buf.clamp_col(2, 2), 2, "{name}");
+            assert_eq!(buf.next_grapheme_boundary(r.start + 1), r.end, "{name}");
+            assert_eq!(buf.next_grapheme_boundary(r.end), r.end + 1, "{name}");
+            assert_eq!(buf.prev_grapheme_boundary(r.end + 1), r.end, "{name}");
+            assert_eq!(buf.prev_grapheme_boundary(r.end), r.start + 1, "{name}");
+            // Placing the caret writes nothing.
+            buf.set_cursor(r.end, None);
+            assert_eq!(buf.head, r.end, "{name}");
+            assert_eq!(buf.file_contents(), raw, "{name}");
+        }
+    }
+
+    /// A vertical move's goal x, or a click's x, that falls inside a
+    /// cluster lands on whichever edge is nearer, never inside it. Here
+    /// each byte is 10 px wide.
+    #[test]
+    fn a_goal_column_inside_a_cluster_lands_on_its_nearer_edge() {
+        for (name, c) in CLUSTERS {
+            let buf = TextBuffer::from_file(&format!("ab\nx{c}y\n"));
+            let (start, end) = (1, 1 + c.len());
+            for i in inside(c) {
+                let col = start + i;
+                let goal = col as f32 * 10.0;
+                let dist = |k: usize| (k as f32 * 10.0 - goal).abs();
+                let want = if dist(end) < dist(start) { end } else { start };
+                assert_eq!(buf.snap_col(1, col, dist), want, "{name} +{i}");
+                assert_ne!(buf.snap_col(1, col, dist), col, "{name} +{i}");
+                // A pointer on an edge goes to that edge.
+                let to = |e: usize| move |k: usize| (k as f32 - e as f32).abs();
+                assert_eq!(buf.snap_col(1, col, to(end)), end, "{name} +{i}");
+                assert_eq!(buf.snap_col(1, col, to(start)), start, "{name} +{i}");
+                // An edge on another wrapped row (infinitely far) loses.
+                let far_start = |k: usize| if k == start { f32::INFINITY } else { 0.0 };
+                assert_eq!(buf.snap_col(1, col, far_start), end, "{name} +{i}");
+            }
+            // On a boundary already: kept, whatever the distances say.
+            assert_eq!(buf.snap_col(1, start, |_| 0.0), start, "{name}");
+            assert_eq!(buf.snap_col(1, end, |_| 0.0), end, "{name}");
+            assert_eq!(buf.snap_col(0, 99, |_| 0.0), 2, "{name}");
+        }
+    }
+
+    /// Placing cursors (a click, Alt+click, Find all, the socket) never
+    /// leaves an end inside a cluster: a caret snaps to the cluster's
+    /// start, a selection grows to take its clusters whole and keeps its
+    /// direction.
+    #[test]
+    fn placed_cursors_and_selections_are_cluster_safe() {
+        for (name, c) in CLUSTERS {
+            let text = format!("a{c}b{c}\n");
+            let second = 2 + c.len();
+            for i in inside(c) {
+                let mut buf = TextBuffer::from_file(&text);
+                buf.set_cursor(1 + i, None);
+                assert_eq!((buf.anchor, buf.head), (1, 1), "{name} caret +{i}");
+
+                buf.set_cursor(second + i, Some(1 + i));
+                assert_eq!((buf.anchor, buf.head), (1, second + c.len()), "{name}");
+                buf.set_cursor(1 + i, Some(second + i));
+                assert_eq!((buf.anchor, buf.head), (second + c.len(), 1), "{name}");
+
+                buf.set_cursors(Cursors {
+                    sels: vec![
+                        Sel::at(1 + i),
+                        Sel {
+                            anchor: second + i,
+                            head: second + c.len(),
+                            goal: None,
+                        },
+                    ],
+                    primary: 0,
+                });
+                let sels = buf.cursors().sels;
+                assert_eq!(sels.len(), 2, "{name}");
+                assert_eq!((sels[0].anchor, sels[0].head), (1, 1), "{name}");
+                assert_eq!(
+                    (sels[1].anchor, sels[1].head),
+                    (second, second + c.len()),
+                    "{name}"
+                );
+            }
+        }
+    }
+
+    /// A caret an edit leaves inside a cluster settles at the cluster's
+    /// end, so typing a letter in front of a stray combining mark keeps
+    /// the letters in typing order.
+    #[test]
+    fn a_caret_an_edit_leaves_inside_a_cluster_settles_after_it() {
+        let mut buf = TextBuffer::from_file("\u{301}x\n");
+        buf.set_cursor(0, None);
+        buf.edit(0..0, "e", EditKind::Typing);
+        assert_eq!(buf.head, "e\u{301}".len());
+        assert!(buf.insert_all("z", EditKind::Typing));
+        assert_eq!(buf.text(), "e\u{301}zx\n");
+
+        // The same through the multi-cursor path.
+        let mut buf = TextBuffer::from_file("\u{301}\n\u{301}\n");
+        buf.set_cursors(Cursors {
+            sels: vec![Sel::at(0), Sel::at(3)],
+            primary: 0,
+        });
+        assert!(buf.insert_all("e", EditKind::Typing));
+        assert_eq!(buf.text(), "e\u{301}\ne\u{301}\n");
+        let heads: Vec<usize> = buf.cursors().sels.iter().map(|s| s.head).collect();
+        assert_eq!(heads, vec![3, 7]);
+        // Undo puts back the carets the edit started from.
+        assert!(buf.undo());
+        let heads: Vec<usize> = buf.cursors().sels.iter().map(|s| s.head).collect();
+        assert_eq!(heads, vec![0, 3]);
     }
 
     /// Ctrl+arrow and double-click keep an accented letter in its word:

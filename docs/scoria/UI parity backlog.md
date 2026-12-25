@@ -2489,6 +2489,15 @@ two only by the pass the campaign never read.
   shifted variants and word motion, and the auto-pair Backspace rule only treats a single-character
   cluster as half of a pair. Vertical motion and mouse clicks still land by pixel, so a click can
   still put the caret mid-cluster; that is in `editor.rs` and is the handoff.
+  **Landed 2026-12-24**: every placement now snaps too. Clicks, drags, Up/Down, Page Up/Down and
+  add cursor above/below take the cluster edge nearer the pointer or the goal x; the socket, a
+  reload, an IME caret, Alt+click and Find all snap through `clamp_offset`/`clamp_sel`; Vim's
+  `w`/`b`/`e`/`f`/`t` step by cluster and `j`/`k` count their goal column in clusters; the inline
+  title, boxed inputs, rename rows and the reading view's selection snap as well. See
+  [[Development#The caret never splits a grapheme cluster, 2026-12-24]]. What remains: a single
+  Find match still selects exactly the matched bytes (so a search for `e` can select the base of
+  a decomposed `é`), the fields' Backspace and Delete still take one character, and none of it
+  was driven in the running app over a real font.
 - **The empty state on launch**, above.
 
 The final gate: 501 tests pass, clippy is clean across the workspace, and the real-vault Writer gate

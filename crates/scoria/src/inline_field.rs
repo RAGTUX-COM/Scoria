@@ -99,11 +99,10 @@ impl Layout {
         if x > self.line.width + px(4.) {
             return None;
         }
-        let mut at = self.line.closest_index_for_x(x).min(text.len());
-        while !text.is_char_boundary(at) {
-            at -= 1;
-        }
-        Some(at)
+        Some(scoria_text::floor_grapheme_boundary(
+            text,
+            self.line.closest_index_for_x(x),
+        ))
     }
 }
 

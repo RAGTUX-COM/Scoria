@@ -1255,6 +1255,36 @@ whole-note cards, a `#Goals` card and a card whose `file` is `plan.md`, all over
   `dirty`/`can_undo` stayed false, and closing the popout with an unwritten edit in its card wrote
   it.
 
+### The caret never splits a grapheme cluster, 2026-12-24
+
+Wave 8 of the [[UI parity backlog]] made Backspace, Delete and the arrows step by grapheme cluster
+and left the rest: `TextBuffer::clamp_col` and `clamp_offset` snapped only to a character
+boundary, so a click, a drag, Up/Down and Page Up/Down with their goal x, add cursor above/below,
+Alt+click, Find all, the socket's `set_selection`, a reload and an input method's caret could all
+put the caret between a letter and its accent, inside a flag, a skin-tone emoji, a keycap, a
+family emoji, Hangul jamo or a Devanagari conjunct. Vim was worse: its `next`/`prev` stepped by
+code point, so `w` stopped on a combining mark (which `cls` calls punctuation), and `j`/`k`
+counted their goal column in code points.
+
+The rule now lives in `scoria-text` (`floor_grapheme_boundary`, `ceil_grapheme_boundary`,
+`nearest_grapheme_boundary`, `is_grapheme_boundary`, on the `unicode-segmentation` the crate
+already had): `clamp_col` and `clamp_offset` floor to a cluster's start, the new `snap_col`
+takes the nearer edge by the caller's distance (the editor measures x on the hit row, so a click
+on the right half of `é` lands after it), `clamp_sel` grows a placed selection outwards, and
+`set_cursors` and `set_cursor` use it. Carets an edit or undo leaves are not snapped back but
+settle forward to the cluster's end, so a letter typed in front of a stray combining mark keeps
+typing order. Line breaks are always boundaries, including the end of a line that kept a lone
+`\r` before its CRLF ending, where Unicode's `\r\n` cluster would have hidden it. The inline
+title, the boxed inputs, the rename rows and the reading view's selection snap the same way;
+their Backspace and Delete still take one character. Rules in
+[[Specification#The caret and grapheme clusters, 2026-12-24]].
+
+Held by six `scoria-text` tests over nine cluster kinds at a line's start, middle and end, on a
+last line without a newline, beside CRLF endings, and with a goal column inside the cluster; each
+fails against the old char-only clamps and code-point Vim steps. Not checked: the clicks and
+vertical moves in the running app over a real font's shaping (the x-distance choice is tested
+with a synthetic metric only), and an input method composing inside a cluster.
+
 ### Search counts by occurrence, 2026-12-24
 
 The Parity gate's D9: Scoria's count added one per matching line, where Obsidian's read 2 for

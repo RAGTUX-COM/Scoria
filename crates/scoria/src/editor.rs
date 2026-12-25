@@ -680,6 +680,19 @@ impl Shaped {
         self.display_row_and_x(self.display.to_display(col))
     }
 
+    /// How far source column `col` stands from the point `x` on `row`:
+    /// what picks the nearer edge of a grapheme cluster a click or a
+    /// vertical move fell inside. A column on another row (a wrap inside
+    /// the cluster) is never nearer than one on the row asked for.
+    fn distance(&self, col: usize, row: usize, x: Pixels) -> f32 {
+        let (r, cx) = self.row_and_x(col);
+        if r == row {
+            f32::from(cx - x).abs()
+        } else {
+            f32::INFINITY
+        }
+    }
+
     /// Where display byte `d` stands from the line's top-left corner.
     fn display_point(&self, d: usize) -> Point<Pixels> {
         let (row, x) = self.display_row_and_x(d);
@@ -793,6 +806,9 @@ struct Hit {
     /// on one at all. `None` for the margins and for the blank space past
     /// the end of a row, which no construct is drawn in.
     glyph: Option<usize>,
+    /// The wrapped row and the x on the line the point names.
+    row: usize,
+    x: Pixels,
 }
 
 /// A Live Preview widget as painted: the lines it stands for and where.
@@ -1317,8 +1333,7 @@ impl Editor {
         self.table_field = None;
         self.title_edit = None;
         self.buf.load(&raw);
-        self.buf.head = self.buf.clamp_offset(head);
-        self.buf.anchor = self.buf.clamp_offset(anchor);
+        (self.buf.anchor, self.buf.head) = self.buf.clamp_sel(anchor, head);
         self.scroll_line = self.scroll_line.min(self.line_count() - 1);
         self.request_parse(cx);
         cx.notify();
@@ -2324,8 +2339,7 @@ impl Editor {
         cx: &mut Context<Self>,
     ) {
         self.buf.collapse_cursors();
-        self.buf.anchor = self.buf.clamp_offset(start);
-        self.buf.head = self.buf.clamp_offset(end);
+        (self.buf.anchor, self.buf.head) = self.buf.clamp_sel(start, end);
         self.buf.goal = None;
         self.buf.marked = None;
         // Like any other cursor move: refresh a popup that is open, and
@@ -3573,7 +3587,11 @@ impl Editor {
                     None => return (head, goal_x),
                 }
             };
-            let col = self.buf.clamp_col(line, shaped.index_at(goal, row));
+            // A goal x over the middle of a cluster on this line lands on
+            // the cluster's nearer edge, never inside it.
+            let col = self.buf.snap_col(line, shaped.index_at(goal, row), |c| {
+                shaped.distance(c, row, goal)
+            });
             self.buf.line_starts()[line] + col
         };
         (target, Some(f32::from(goal)))
@@ -5180,15 +5198,21 @@ impl Editor {
             shaped,
             display,
             glyph,
+            row,
+            x,
         })
     }
 
     /// The buffer offset under a window point, using the last frame's layout.
     fn offset_at_point(&self, window: &mut Window, position: Point<Pixels>) -> Option<usize> {
         let hit = self.display_hit(window, position)?;
+        // Never inside a grapheme cluster: a click on an accented letter,
+        // a flag or an emoji goes to the edge of it nearer the pointer.
         let col = self
             .buf
-            .clamp_col(hit.line, hit.shaped.to_source(hit.display));
+            .snap_col(hit.line, hit.shaped.to_source(hit.display), |c| {
+                hit.shaped.distance(c, hit.row, hit.x)
+            });
         Some(self.buf.line_starts()[hit.line] + col)
     }
 
@@ -6034,11 +6058,7 @@ impl Editor {
             &[run],
             None,
         );
-        let mut at = line.closest_index_for_x(x).min(text.len());
-        while !text.is_char_boundary(at) {
-            at -= 1;
-        }
-        at
+        scoria_text::floor_grapheme_boundary(text, line.closest_index_for_x(x))
     }
 
     /// Opens the cell the caret is in when it has been left in a table's

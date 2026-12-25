@@ -233,12 +233,16 @@ pub(crate) fn editor_keys() -> Vec<crate::keys::Key> {
         // Vim's normal and visual modes: the context the editor carries
         // then has none of the keys above, so they reach Vim as keystrokes.
         // Escape still goes through `close_find`, which hands it to Vim,
-        // and the clipboard and undo chords stay what they are everywhere.
-        // On macOS they are Cmd's, which leaves Ctrl+V and Ctrl+A to Vim.
+        // and the clipboard and undo chords stay what they are everywhere,
+        // but for Ctrl+V on Windows and Linux: there it is Vim's visual
+        // block mode, as in Obsidian, whose Vim takes the key before the
+        // paste (insert mode, where it has no meaning to Vim, still
+        // pastes). On macOS the chords are Cmd's, which leaves Ctrl+V and
+        // Ctrl+A to Vim.
         key("escape", CloseFind, vim),
         key("mod-c", Copy, vim),
         key("mod-x", Cut, vim),
-        key("mod-v", Paste, vim),
+        key("mac:cmd-v", Paste, vim),
         key("mod-shift-v", PastePlain, vim),
         key("mod-z", Undo, vim),
         key("mod-shift-z", Redo, vim),
@@ -1803,6 +1807,7 @@ impl Editor {
             vim::Mode::Insert => "insert",
             vim::Mode::Visual => "visual",
             vim::Mode::VisualLine => "visual-line",
+            vim::Mode::VisualBlock => "visual-block",
         })
     }
 

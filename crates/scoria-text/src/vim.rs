@@ -298,6 +298,11 @@ pub struct Vim {
     /// `vanchor`'s; the moving corner is `vhead`, with `goal` for the
     /// column a shorter line cannot hold and for `$`.
     banchor_col: usize,
+    /// The goal is this block's own: `j` or `k` made it here, or the
+    /// selection the block was made from brought it. Only then does a
+    /// corner on a line too short for the goal rest past the line's end; a
+    /// goal normal mode left only says where `j` and `k` go next.
+    bgoal: bool,
     /// Every selection of the block last written to the buffer.
     written_block: Vec<(usize, usize)>,
     /// The visual selection as the last key left it: its mode and the line
@@ -580,6 +585,7 @@ impl Vim {
             vhead: 0,
             written: (0, 0),
             banchor_col: 0,
+            bgoal: false,
             written_block: Vec::new(),
             snapshot: None,
             last_find: None,
@@ -843,7 +849,7 @@ impl Vim {
         let len = line_cols(buf, line_of(buf, self.vhead));
         match self.goal {
             Some(usize::MAX) => usize::MAX,
-            Some(goal) if goal >= len => len,
+            Some(goal) if goal >= len && self.bgoal => len,
             _ => col_of(buf, self.vhead),
         }
     }
@@ -882,6 +888,8 @@ impl Vim {
             Mode::Visual | Mode::VisualLine => {
                 self.mode = Mode::VisualBlock;
                 self.banchor_col = col_of(buf, self.vanchor);
+                self.bgoal = true;
+                self.settle_goal(buf);
             }
             _ => {
                 let pos = buf.head;
@@ -889,7 +897,32 @@ impl Vim {
                 self.vhead = pos;
                 self.banchor_col = col_of(buf, pos);
                 self.mode = Mode::VisualBlock;
+                self.bgoal = false;
+                self.settle_goal(buf);
             }
+        }
+    }
+
+    /// Drops a goal that is not the new block's moving corner's: one an
+    /// edit, a click or another note left behind (`$`, `dd`, `Ctrl-V` made
+    /// the whole next line the block). A goal that is still good has either
+    /// put the corner on its own column, where dropping it changes nothing,
+    /// or left it on the last character of its line, and only there is it
+    /// kept.
+    fn settle_goal(&mut self, buf: &TextBuffer) {
+        if self.vhead != last_char(buf, line_of(buf, self.vhead)) {
+            self.goal = None;
+        }
+    }
+
+    /// The length of the moving corner's line when the corner rests one
+    /// past its last character, held there by a `j`/`k` column the line is
+    /// too short for (not by `$`).
+    fn block_head_past_end(&self, buf: &TextBuffer) -> Option<usize> {
+        let len = line_cols(buf, line_of(buf, self.vhead));
+        match self.goal {
+            Some(goal) if self.bgoal && goal != usize::MAX && goal >= len && len > 0 => Some(len),
+            _ => None,
         }
     }
 
@@ -1161,7 +1194,8 @@ impl Vim {
                 }
                 return true;
             }
-            // `Ctrl-Q` is the same key where `Ctrl-V` pastes.
+            // `Ctrl-Q` is codemirror-vim's other key for it. It only gets
+            // here on macOS: elsewhere it is the app's Quit.
             Key::Ctrl('v' | 'q') => {
                 if self.op.is_some() {
                     self.clear();
@@ -1524,6 +1558,15 @@ impl Vim {
                 }
             }
             Key::Esc | Key::Ctrl('[') => self.clear(),
+            // The prompt is a text field in codemirror-vim, where the paste
+            // chord pastes: the clipboard's first line.
+            Key::Ctrl('v') => {
+                if let Some(text) = host.clipboard() {
+                    prompt
+                        .text
+                        .push_str(text.lines().next().unwrap_or_default());
+                }
+            }
             _ => {}
         }
     }
@@ -1603,9 +1646,28 @@ impl Vim {
     // ----- motions -------------------------------------------------------------
 
     fn run_motion(&mut self, buf: &mut TextBuffer, m: Mot, host: &mut dyn Host) {
-        let (count, had) = self.take_count();
+        let (mut count, had) = self.take_count();
         let from = self.pos(buf);
         let op = self.op.take();
+        if self.mode == Mode::VisualBlock && op.is_none() {
+            // codemirror-vim's head can be one past a line's last character
+            // in visual mode (`clipCursorToContent`), and `h` and `l` count
+            // from there (`moveByCharacters`). Here that place is the last
+            // character with a goal past it.
+            match (m, self.block_head_past_end(buf), self.goal) {
+                // The first step back is onto the last character.
+                (Mot::Left, Some(_), _) => count = count.saturating_sub(1),
+                // Nowhere to go, and the column `j` and `k` keep is now
+                // this one.
+                (Mot::Right, Some(len), _) => {
+                    self.goal = Some(len);
+                    return;
+                }
+                // After `$` the block stays ragged.
+                (Mot::Right, None, Some(usize::MAX)) => return,
+                _ => {}
+            }
+        }
         if !matches!(m, Mot::Down | Mot::Up | Mot::Scroll { .. }) {
             self.goal = None;
         }
@@ -1632,6 +1694,8 @@ impl Vim {
         }
         let Some(op) = op else {
             self.move_to(buf, to);
+            // The goal a block's `j` or `k` used is the block's from here.
+            self.bgoal |= matches!(m, Mot::Down | Mot::Up | Mot::Scroll { .. });
             return;
         };
         let (s, mut e) = (from.min(to), from.max(to));
@@ -1950,6 +2014,8 @@ impl Vim {
             } else if t.end > t.start {
                 self.vanchor = t.start;
                 self.vhead = buf.prev_grapheme_boundary(t.end).max(t.start);
+                // A block's fixed corner is a column of its own.
+                self.banchor_col = col_of(buf, self.vanchor);
             }
         }
     }
@@ -3941,5 +4007,83 @@ mod tests {
         buf.set_cursor(3, Some(0));
         run_with(&mut vim, &mut buf, "d");
         assert_eq!(show(&vim, &buf), "|d\nefg");
+    }
+
+    #[test]
+    fn a_text_object_moves_both_corners_of_a_block() {
+        // codemirror-vim's `textObjectManipulation` gives visual mode a new
+        // anchor and head; the fixed corner's column has to follow.
+        assert_eq!(run("foo b|ar baz", "<C-v>iw"), "foo [bar] baz");
+        assert_eq!(run("foo b|ar baz", "<C-v>aw"), "foo [bar ]baz");
+        assert_eq!(
+            run("foo b|ar baz\nfoo bar baz", "<C-v>iwj"),
+            "foo [bar] baz\nfoo [bar] baz"
+        );
+        assert_eq!(
+            run("foo b|ar baz\nxxxxxxxxxxx", "<C-v>iwjd"),
+            "foo | baz\nxxxxxxxx"
+        );
+        assert_eq!(run("a (b|c) d", "<C-v>i("), "a ([bc]) d");
+    }
+
+    #[test]
+    fn a_block_does_not_start_from_a_stale_goal() {
+        // `j` and `$` leave a goal that `dd`, which moves the cursor to
+        // another line, does not clear: the block is still one character.
+        assert_eq!(run("abcde|f\nab\nxyz", "jdd<C-v>"), "abcdef\n[x]yz");
+        assert_eq!(run("abcde|f\nab\nxyz", "jdd<C-v>d"), "abcdef\n|yz");
+        assert_eq!(run("abcde|f\nab\nxyz", "$jdd<C-v>"), "abcdef\n[x]yz");
+        assert_eq!(run("abcde|f\nab\nxyz", "jddv<C-v>"), "abcdef\n[x]yz");
+        // A good one is kept: `k` goes back to the column, and `$` then
+        // `Ctrl-V` then `j` is ragged, as in codemirror-vim, whose `j`
+        // reads `lastHPos`.
+        assert_eq!(run("abcde|f\nab", "j<C-v>"), "abcdef\na[b]");
+        assert_eq!(run("abcde|f\nab", "j<C-v>h"), "abcdef\n[ab]");
+        assert_eq!(run("abcde|f\nab", "j<C-v>k"), "a[bcdef]\na[b]");
+        assert_eq!(run("a|bc\ndefgh", "$<C-v>j"), "ab[c]\nde[fgh]");
+        assert_eq!(run("a|bc\ndefgh", "v$<C-v>j"), "a[bc]\nd[efgh]");
+    }
+
+    #[test]
+    fn h_and_l_from_a_corner_past_a_short_lines_end() {
+        // codemirror-vim's corner is one past the last character there
+        // (`clipCursorToContent` in visual mode), and `moveByCharacters`
+        // counts from it: `h` steps onto the last character.
+        let text = "abcd|ef\nab\nabcdef";
+        assert_eq!(run(text, "<C-v>j"), "ab[cde]f\nab[]\nabcdef");
+        assert_eq!(run(text, "<C-v>jh"), "a[bcde]f\na[b]\nabcdef");
+        assert_eq!(run(text, "<C-v>j2h"), "[abcde]f\n[ab]\nabcdef");
+        assert_eq!(run(text, "<C-v>j9h"), "[abcde]f\n[ab]\nabcdef");
+        assert_eq!(run(text, "<C-v>jhj"), "a[bcde]f\na[b]\na[bcde]f");
+        // `l` has nowhere to go, and the column `j` keeps is that one.
+        assert_eq!(run(text, "<C-v>jl"), "ab[cde]f\nab[]\nabcdef");
+        assert_eq!(run(text, "<C-v>jlj"), "ab[cde]f\nab[]\nab[cde]f");
+        let text = "|abcdef\nab\nabcdef";
+        assert_eq!(run(text, "<C-v>3lj"), "[abc]def\n[ab]\nabcdef");
+        assert_eq!(run(text, "<C-v>3ljl"), "[abc]def\n[ab]\nabcdef");
+        assert_eq!(run(text, "<C-v>3ljlj"), "[abc]def\n[ab]\n[abc]def");
+        assert_eq!(run(text, "<C-v>3ljh"), "[ab]cdef\n[ab]\nabcdef");
+        // After `$` it stays ragged.
+        assert_eq!(run("a|bc\ndefgh\nij", "<C-v>$jjl"), "a[bc]\nd[efgh]\ni[j]");
+    }
+
+    #[test]
+    fn the_paste_chord_pastes_into_the_prompt() {
+        struct Clip;
+        impl Host for Clip {
+            fn clipboard(&mut self) -> Option<String> {
+                Some("two\nthree".to_string())
+            }
+            fn set_clipboard(&mut self, _: &str) {}
+        }
+        let mut vim = Vim::new();
+        let mut buf = load("|one two three");
+        for key in [Key::Char('/'), Key::Ctrl('v')] {
+            assert!(vim.key(&mut buf, key, &mut Clip).handled);
+        }
+        assert_eq!(vim.prompt().as_deref(), Some("/two"));
+        assert_eq!(buf.text(), "one two three");
+        vim.key(&mut buf, Key::Enter, &mut Clip);
+        assert_eq!(show(&vim, &buf), "one |two three");
     }
 }

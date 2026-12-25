@@ -9588,11 +9588,19 @@ says otherwise.
   and `V` turn a block into the selection between its corners. Escape leaves with the cursor
   on the moving corner. The mode is codemirror-vim's `visual` with the sub-mode `blockwise`,
   which its own status bar spells `--VISUAL BLOCK--`; Obsidian shows no mode, and neither
-  does Scoria, whose control socket names it `visual-block` in `state.editor.vim`.
+  does Scoria, whose control socket names it `visual-block` in `state.editor.vim`. `Ctrl-Q`
+  is the block's key on macOS only: on Windows and Linux `Ctrl+Q` is Quit, bound for the
+  whole app, and it quits from Vim's normal mode as it does everywhere else (seen in the
+  running app on Linux).
+- **The block shows one cursor**, on the moving corner: codemirror-vim's `measureCursor`
+  draws no fat cursor for a range that is not the primary one while `visualBlock` is set.
+  The other lines show their selection only.
 - **On Windows and Linux `Ctrl+V` does not paste in normal or visual mode**: codemirror-vim
   takes the key before the browser's paste. In insert mode the key means nothing to it and
   the paste happens. `Ctrl+Shift+V` and the menu's Paste are unchanged. On macOS paste is
-  Cmd+V and `Ctrl+V` was always Vim's.
+  Cmd+V and `Ctrl+V` was always Vim's. While the `/`, `?` or `:` line is open `Ctrl+V` puts
+  the clipboard's first line into it, since the line is a text field in codemirror-vim, and
+  nothing goes into the note. (Cmd+V on macOS has not been looked at with the line open.)
 - **The block is one selection a line** (the editor's multiple cursors), from the lower of
   the two corners' columns to the higher, inclusive. A line that ends before the block's
   left column has an empty selection at its end; one that ends inside the block is selected
@@ -9604,9 +9612,18 @@ says otherwise.
   column rather than several.
 - **Every motion moves one corner**, with counts: `h j k l`, `w b e`, `0 ^ $`, `gg`, `G`, the
   finds, the searches and the marks. `j` and `k` keep the column through shorter lines; a
-  corner resting on a line too short for it is at that line's end.
+  corner resting on a line too short for it is at that line's end, one past its last
+  character (`clipCursorToContent` lets a visual head be there). `h` from there steps onto
+  the last character and `l` stays, and the column `j` and `k` keep is then that one
+  (`moveByCharacters` counts from the head). A block started with the cursor already on a
+  shorter line's last character starts on that character; the column `k` goes back to is
+  kept.
+- **A text object moves both corners** (`iw`, `aw`, `i(` and the rest): the block is the
+  object's first to last character on its line, as `textObjectManipulation` hands visual mode
+  an anchor and a head. An object of whole lines (`ip`) turns the block into a `V` selection.
 - **`$` makes the block ragged**: every line to its end, for as long as the corner only moves
-  by `j` and `k`. Any other motion makes it a column again.
+  by `j` and `k`, and through an `l`, which has nowhere to go. Any other motion makes it a
+  column again.
 - **`o` goes to the opposite corner, `O` to the other corner of the same line.**
 - **Operators** act on every line's part and leave the cursor at the top left corner: `d` and
   `x` delete; `y` yanks; `c` and `s` delete and start insert mode on every line; `r` replaces

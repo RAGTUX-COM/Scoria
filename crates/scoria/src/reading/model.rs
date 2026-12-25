@@ -2098,9 +2098,26 @@ impl<'v> Builder<'v> {
 /// Markdown between the tags stays literal, which is what both a raw block
 /// and Live Preview's inline widget show.
 fn rich_from_html(html: &str, id: usize) -> RichText {
-    let mut acc = RichBuilder::default();
+    rich_from_html_with(RichBuilder::default(), html, id)
+}
+
+fn rich_from_html_with(mut acc: RichBuilder, html: &str, id: usize) -> RichText {
     let mut rest = html.trim();
     while !rest.is_empty() {
+        // A `<script>` or `<style>` holds raw text, which only its own
+        // closer ends: `a<b` inside one is not a tag.
+        if let Some(name) = acc.dropping {
+            match find_ignore_ascii_case(rest, &format!("</{name}")) {
+                Some(at) => {
+                    rest = &rest[at..];
+                    let end = rest.find('>').map(|i| i + 1).unwrap_or(rest.len());
+                    acc.html(&rest[..end]);
+                    rest = &rest[end..];
+                    continue;
+                }
+                None => break,
+            }
+        }
         match rest.find('<') {
             Some(0) => {
                 let end = rest.find('>').map(|i| i + 1).unwrap_or(rest.len());
@@ -2134,8 +2151,17 @@ fn rich_from_html(html: &str, id: usize) -> RichText {
 /// line's size with no box, as `<samp>` does (16 px where the reading
 /// view's is 14 px on the code background, probe of 2026-11-15). `<kbd>`
 /// is themed in both.
+///
+/// The widget keeps the pre-sanitizer handling of a tag outside the
+/// subset -- muted, so `<foo>x</foo>` and `<script>` stay source here --
+/// while the reading view drops or unwraps it: Live Preview's own
+/// handling is left to its own change.
 pub fn html_inline_widget(element: &str) -> Option<RichText> {
-    let mut rich = rich_from_html(element, 0);
+    let acc = RichBuilder {
+        keep_unknown: true,
+        ..RichBuilder::default()
+    };
+    let mut rich = rich_from_html_with(acc, element, 0);
     let drawable = !rich.text.trim().is_empty()
         && !rich.text.contains('\n')
         && !rich.runs.iter().any(|(_, s)| s.html);
@@ -2161,9 +2187,167 @@ struct RichBuilder {
     /// c</b>` closes the emphasis before the bold, and the overlay keeps
     /// each from restoring over the other.
     html: Vec<HtmlOpen>,
+    /// Inside an element the sanitizer takes out with its content
+    /// (`<script>`, `<style>`): its lowercase name, whose closer ends it.
+    /// Nothing is set until then -- text, links, images -- and an element
+    /// never closed runs to the end of the text.
+    dropping: Option<&'static str>,
+    /// Live Preview's widget: a tag outside the subset keeps its muted
+    /// source instead of going through the sanitizer's drop or unwrap.
+    keep_unknown: bool,
     runs: Vec<(Range<usize>, InlineStyle)>,
     links: Vec<(Range<usize>, LinkTarget)>,
     images: Vec<(Range<usize>, Embed)>,
+}
+
+/// What Obsidian's sanitizer does with an inline tag the overlay does not
+/// draw ([[Specification#Sanitizer, 26 single-construct cases]], the
+/// 2026-10-25 pass's table of which tags survive, and the 2026-11-04
+/// reading view of `Unknown <foo>foo tag</foo> and <script>x</script> end`,
+/// which rendered `Unknown foo tag and  end`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Sanitized {
+    /// `<script>`, `<style>`: the element and everything in it removed.
+    Drop(&'static str),
+    /// An unknown element (`<foo>`, `<not an autolink>`), `<object>`, and
+    /// the void `<embed>`, `<link>` and `<meta>`: the tags removed, the
+    /// content kept.
+    Unwrap,
+    /// A real HTML element the sanitizer keeps but the overlay cannot
+    /// draw (`<iframe>`, `<input>`, `<q>`, ...), or a construct no probe
+    /// has covered (a custom element's hyphenated name): muted source.
+    Source,
+}
+
+/// Every element name the HTML standard defines, current and obsolete,
+/// that [`HtmlTag`] does not map. Anything outside it and outside
+/// `HtmlTag` is an unknown element, which the sanitizer unwraps.
+const KNOWN_HTML_ELEMENTS: &[&str] = &[
+    "abbr",
+    "acronym",
+    "address",
+    "applet",
+    "area",
+    "aside",
+    "audio",
+    "base",
+    "basefont",
+    "bdi",
+    "bdo",
+    "bgsound",
+    "blink",
+    "blockquote",
+    "body",
+    "button",
+    "canvas",
+    "caption",
+    "cite",
+    "col",
+    "colgroup",
+    "data",
+    "datalist",
+    "dd",
+    "details",
+    "dfn",
+    "dialog",
+    "dir",
+    "dl",
+    "dt",
+    "fieldset",
+    "figcaption",
+    "figure",
+    "footer",
+    "form",
+    "frame",
+    "frameset",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "head",
+    "header",
+    "hgroup",
+    "hr",
+    "html",
+    "iframe",
+    "image",
+    "img",
+    "input",
+    "isindex",
+    "keygen",
+    "label",
+    "legend",
+    "li",
+    "listing",
+    "main",
+    "map",
+    "marquee",
+    "math",
+    "menu",
+    "menuitem",
+    "meter",
+    "multicol",
+    "nav",
+    "nextid",
+    "nobr",
+    "noembed",
+    "noframes",
+    "noscript",
+    "ol",
+    "optgroup",
+    "option",
+    "output",
+    "param",
+    "picture",
+    "plaintext",
+    "pre",
+    "progress",
+    "q",
+    "rb",
+    "rp",
+    "rt",
+    "rtc",
+    "ruby",
+    "search",
+    "select",
+    "slot",
+    "source",
+    "spacer",
+    "summary",
+    "svg",
+    "table",
+    "tbody",
+    "td",
+    "template",
+    "textarea",
+    "tfoot",
+    "th",
+    "thead",
+    "time",
+    "title",
+    "tr",
+    "track",
+    "ul",
+    "video",
+    "wbr",
+    "xmp",
+];
+
+impl Sanitized {
+    /// The fate of a tag `HtmlTag::from_name` does not map.
+    fn of(name: &str) -> Sanitized {
+        let name = name.to_ascii_lowercase();
+        match name.as_str() {
+            "script" => Sanitized::Drop("script"),
+            "style" => Sanitized::Drop("style"),
+            "object" | "embed" | "link" | "meta" => Sanitized::Unwrap,
+            n if n.contains('-') => Sanitized::Source,
+            n if KNOWN_HTML_ELEMENTS.contains(&n) => Sanitized::Source,
+            _ => Sanitized::Unwrap,
+        }
+    }
 }
 
 /// One open raw HTML tag.
@@ -2178,7 +2362,7 @@ struct HtmlOpen {
 
 /// The inline HTML tags the reading model maps onto its own styles: the
 /// part of the raw-HTML subset the spec records Obsidian keeping that a
-/// flat `RichText` can carry. Anything else stays muted source.
+/// flat `RichText` can carry. Anything else goes by [`Sanitized`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum HtmlTag {
     Bold,
@@ -2441,11 +2625,12 @@ fn html_token(raw: &str) -> Option<HtmlToken<'_>> {
         Some(rest) => (true, rest),
         None => (false, inner),
     };
+    // CommonMark's tag name: a letter, then letters, digits and `-`.
     let name_len = rest
         .bytes()
-        .take_while(|b| b.is_ascii_alphanumeric())
+        .take_while(|b| b.is_ascii_alphanumeric() || *b == b'-')
         .count();
-    if name_len == 0 {
+    if name_len == 0 || !rest.as_bytes()[0].is_ascii_alphabetic() {
         return None;
     }
     let (name, attrs) = rest.split_at(name_len);
@@ -2479,7 +2664,7 @@ impl RichBuilder {
     }
 
     fn push(&mut self, s: &str) {
-        if s.is_empty() {
+        if s.is_empty() || self.dropping.is_some() {
             return;
         }
         let start = self.text.len();
@@ -2500,9 +2685,21 @@ impl RichBuilder {
 
     /// One inline HTML token. The tags the model understands become style,
     /// a break or a link; a comment vanishes; a closer with nothing open to
-    /// close is ignored; and a tag outside the subset keeps its source,
-    /// muted, which is what every raw tag was before.
+    /// close is ignored; and a tag outside the subset goes the way the
+    /// sanitizer sends it ([`Sanitized`]): a `<script>` or `<style>` taken
+    /// out with its content, an unknown element unwrapped, and a real
+    /// element the overlay cannot draw left as muted source.
     fn html(&mut self, raw: &str) {
+        if let Some(dropping) = self.dropping {
+            // Raw text: only the element's own closer ends it.
+            if let Some(HtmlToken::Close(name)) = html_token(raw) {
+                if name.eq_ignore_ascii_case(dropping) {
+                    self.dropping = None;
+                }
+            }
+            return;
+        }
+        let muted = |a: &mut RichBuilder| a.styled(|s| s.html = true, |a| a.push(raw));
         match html_token(raw) {
             Some(HtmlToken::Comment) => {}
             Some(HtmlToken::Open { name, .. }) if name.eq_ignore_ascii_case("br") => {
@@ -2510,13 +2707,31 @@ impl RichBuilder {
             }
             Some(HtmlToken::Open { name, attrs }) => match HtmlTag::from_name(name) {
                 Some(tag) => self.open_tag(tag, attrs, name.eq_ignore_ascii_case("font")),
-                None => self.styled(|s| s.html = true, |a| a.push(raw)),
+                None => match self.fate(name) {
+                    Sanitized::Drop(element) => self.dropping = Some(element),
+                    Sanitized::Unwrap => {}
+                    Sanitized::Source => muted(self),
+                },
             },
             Some(HtmlToken::Close(name)) => match HtmlTag::from_name(name) {
                 Some(tag) => self.close_tag(tag),
-                None => self.styled(|s| s.html = true, |a| a.push(raw)),
+                // A stray `</script>` or `</foo>` has nothing to end.
+                None => match self.fate(name) {
+                    Sanitized::Drop(_) | Sanitized::Unwrap => {}
+                    Sanitized::Source => muted(self),
+                },
             },
-            None => self.styled(|s| s.html = true, |a| a.push(raw)),
+            None => muted(self),
+        }
+    }
+
+    /// What becomes of a tag outside the subset: the sanitizer's verdict,
+    /// or muted source for Live Preview's widget.
+    fn fate(&self, name: &str) -> Sanitized {
+        if self.keep_unknown {
+            Sanitized::Source
+        } else {
+            Sanitized::of(name)
         }
     }
 
@@ -2561,6 +2776,7 @@ impl RichBuilder {
     /// The end of the text closes every tag still open, the way Obsidian
     /// closes `start <b>bold never closed` at the end of its paragraph.
     fn close_all(&mut self) {
+        self.dropping = None;
         let open: Vec<HtmlOpen> = std::mem::take(&mut self.html);
         for open in open {
             if let Some((start, target)) = open.link {
@@ -2586,6 +2802,9 @@ impl RichBuilder {
     /// An image flowing with the text: its placeholder, which takes the
     /// style and the link open around it like any text would.
     fn image(&mut self, embed: Embed) {
+        if self.dropping.is_some() {
+            return;
+        }
         let start = self.text.len();
         let mut buf = [0u8; 4];
         self.push(IMAGE_PLACEHOLDER.encode_utf8(&mut buf));
@@ -5436,19 +5655,233 @@ mod tests {
         assert!(para_text(&m.blocks[2]).runs.is_empty());
     }
 
-    #[test]
-    fn inline_html_outside_the_subset_stays_muted_source() {
-        let m = build("Self.md", "a <script>x</script> b <q>c</q> <b", &stub());
-        let t = para_text(&m.blocks[0]);
-        assert_eq!(t.text, "a <script>x</script> b <q>c</q> <b");
-        let source: Vec<&str> = t
-            .runs
+    /// The text of `t`'s muted-source runs, in order.
+    fn muted_source(t: &RichText) -> Vec<&str> {
+        t.runs
             .iter()
             .filter(|(_, s)| s.html)
             .map(|(r, _)| &t.text[r.clone()])
-            .collect();
-        assert_eq!(source, vec!["<script>", "</script>", "<q>", "</q>"]);
+            .collect()
+    }
+
+    /// The sanitizer drops a `<script>` with its content and keeps a real
+    /// element it does not unwrap (`<q>` is kept by the browser; the overlay
+    /// cannot draw it, so it stays muted source); `<b` with no `>` is text.
+    #[test]
+    fn inline_html_outside_the_subset_is_sanitized() {
+        let m = build("Self.md", "a <script>x</script> b <q>c</q> <b", &stub());
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "a  b <q>c</q> <b");
+        assert_eq!(muted_source(t), vec!["<q>", "</q>"]);
         assert!(t.runs.iter().all(|(_, s)| *s == only(|s| s.html = true)));
+    }
+
+    /// The reading view of the 2026-11-04 probe, word for word: Obsidian
+    /// rendered `<p dir="auto">Unknown foo tag and  end,  after.</p>`.
+    #[test]
+    fn an_unknown_tag_unwraps_and_a_script_vanishes_as_observed() {
+        let m = build(
+            "Self.md",
+            "Unknown <foo>foo tag</foo> and <script>x</script> end, <!-- a comment --> after.",
+            &stub(),
+        );
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "Unknown foo tag and  end,  after.");
+        assert!(t.runs.is_empty(), "{:?}", t.runs);
+    }
+
+    /// `<script>window.__probeScript=1</script>after` renders `after`:
+    /// element and script text gone. Whatever Markdown is inside goes too --
+    /// no bold, no link, no code -- and so does a `<style>`'s rule.
+    #[test]
+    fn a_script_or_style_is_dropped_with_everything_inside_it() {
+        let m = build(
+            "Self.md",
+            "a <script>window.__probeScript=1</script>after",
+            &stub(),
+        );
+        assert_eq!(para_text(&m.blocks[0]).text, "a after");
+
+        let m = build(
+            "Self.md",
+            "a <SCRIPT type=\"x\">**b** [[Other]] [c](https://e.com) `d` <b>e</b></script >f",
+            &stub(),
+        );
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "a f");
+        assert!(t.runs.is_empty(), "{:?}", t.runs);
+        assert!(t.links.is_empty(), "{:?}", t.links);
+
+        let m = build(
+            "Self.md",
+            "a <style>.scoria-probe { color: red }</style>b",
+            &stub(),
+        );
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "a b");
+        assert!(t.runs.is_empty(), "{:?}", t.runs);
+    }
+
+    /// The unknown elements the captures record unwrapped: `<foo>` (the
+    /// 2026-11-04 reading view), `<not an autolink>` (the corpus's
+    /// `Probe Inlines`, where it vanished and the text after it stayed) and
+    /// `<object>` (2026-10-25: `object body` rendered, the element gone);
+    /// the void `<embed>`, `<link>` and `<meta>` leave nothing.
+    #[test]
+    fn unknown_elements_and_object_unwrap_keeping_their_content() {
+        let m = build("Self.md", "x <foo bar=\"1\">y</FOO> z", &stub());
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "x y z");
+        assert!(t.runs.is_empty(), "{:?}", t.runs);
+
+        // Never closed: only the tag goes, the paragraph's text stays.
+        let m = build("Self.md", "a <not an autolink> b", &stub());
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "a  b");
+        assert!(t.runs.is_empty(), "{:?}", t.runs);
+
+        let m = build(
+            "Self.md",
+            "x <object data=\"pic.png\">object body</object> <embed src=\"pic.png\"> \
+             <link rel=\"stylesheet\" href=\"x.css\"> <meta name=\"scoria\" content=\"probe\"> y",
+            &stub(),
+        );
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "x object body    y");
+        assert!(t.runs.is_empty(), "{:?}", t.runs);
+    }
+
+    /// Drops and unwraps compose with the tags the overlay draws: an
+    /// unwrapped element's content keeps the bold around it and inside it,
+    /// a script inside a bold takes nothing of the bold's text, and a tag
+    /// inside a script is script text.
+    #[test]
+    fn sanitized_tags_nest_with_drawn_ones() {
+        let bold = only(|s| s.bold = true);
+
+        let m = build("Self.md", "x <b>a<script>s</script>b</b> y", &stub());
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "x ab y");
+        assert_eq!(t.runs, vec![(2..4, bold)]);
+
+        let m = build(
+            "Self.md",
+            "x <foo><b>y</b></foo> <b><foo>z</foo></b>",
+            &stub(),
+        );
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "x y z");
+        assert_eq!(style_at(t, "y"), bold);
+        assert_eq!(style_at(t, "z"), bold);
+
+        let m = build(
+            "Self.md",
+            "x <script><b>y</b><foo>q</foo></script> z",
+            &stub(),
+        );
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "x  z");
+        assert!(t.runs.is_empty(), "{:?}", t.runs);
+
+        let m = build("Self.md", "x <foo>a<script>s</script>b</foo> c", &stub());
+        assert_eq!(para_text(&m.blocks[0]).text, "x ab c");
+    }
+
+    /// A script never closed takes the rest of its paragraph and no more,
+    /// the way an unclosed `<b>` is closed at the paragraph's end.
+    #[test]
+    fn an_unclosed_script_ends_with_its_paragraph() {
+        let m = build("Self.md", "x <script>never closed\n\nafter", &stub());
+        assert_eq!(para_text(&m.blocks[0]).text, "x ");
+        let t = para_text(&m.blocks[1]);
+        assert_eq!(t.text, "after");
+        assert!(t.runs.is_empty(), "{:?}", t.runs);
+    }
+
+    /// Attributes: an `on*` handler is dropped and its element kept, so
+    /// `<span onclick>` is just its text and `<b onclick>` still bold;
+    /// `<span class id data-foo title>` keeps attributes that draw nothing;
+    /// a `javascript:` href leaves an anchor with nowhere to go, in any
+    /// case; an `https:` or `obsidian:` href is kept verbatim.
+    #[test]
+    fn handlers_and_javascript_urls_are_dropped_and_safe_hrefs_kept() {
+        let m = build(
+            "Self.md",
+            "x <span onclick=\"window.__probe=1\">y</span> \
+             <span class=\"c\" id=\"i\" data-foo=\"d\" title=\"t\">s</span> \
+             <b onmouseover=\"alert(1)\">z</b>",
+            &stub(),
+        );
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "x y s z");
+        assert_eq!(t.runs, vec![(6..7, only(|s| s.bold = true))]);
+        assert!(t.links.is_empty());
+
+        let m = build(
+            "Self.md",
+            "<a href=\"javascript:window.__probe=1\">j</a> \
+             <a href=\" JavaScript:alert(1)\">k</a> \
+             <a href=\"https://example.invalid/page\">h</a> \
+             <a href=\"obsidian://open?vault=x&file=y\">o</a>",
+            &stub(),
+        );
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "j k h o");
+        assert_eq!(
+            t.links,
+            vec![
+                (
+                    4..5,
+                    LinkTarget::External("https://example.invalid/page".into())
+                ),
+                (
+                    6..7,
+                    LinkTarget::External("obsidian://open?vault=x&file=y".into())
+                ),
+            ]
+        );
+        assert_eq!(style_at(t, "j"), InlineStyle::default());
+        assert_eq!(style_at(t, "k"), InlineStyle::default());
+    }
+
+    /// A real HTML element the sanitizer keeps but the overlay cannot draw
+    /// stays muted source, and so does a custom element's hyphenated name,
+    /// which no probe has covered.
+    #[test]
+    fn kept_elements_the_overlay_cannot_draw_stay_muted_source() {
+        let m = build(
+            "Self.md",
+            "a <iframe src=\"x\"></iframe> <input type=\"checkbox\"> <my-el>m</my-el>",
+            &stub(),
+        );
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(
+            t.text,
+            "a <iframe src=\"x\"></iframe> <input type=\"checkbox\"> <my-el>m</my-el>"
+        );
+        assert_eq!(
+            muted_source(t),
+            vec![
+                "<iframe src=\"x\"></iframe>",
+                "<input type=\"checkbox\">",
+                "<my-el>",
+                "</my-el>"
+            ]
+        );
+    }
+
+    /// A raw container block takes the same sanitizer through the overlay,
+    /// a `<` inside its script included.
+    #[test]
+    fn a_container_block_is_sanitized_too() {
+        let m = build(
+            "Self.md",
+            "<div>a <script>if (a<b) x()</script>b <foo>c</foo></div>\n",
+            &stub(),
+        );
+        let t = para_text(&m.blocks[0]);
+        assert_eq!(t.text, "a b c");
+        assert!(t.runs.is_empty(), "{:?}", t.runs);
     }
 
     #[test]

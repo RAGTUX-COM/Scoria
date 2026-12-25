@@ -607,27 +607,57 @@ or a first row of `<th>` as the header, a body `<th>` bold, `align` on the first
 column alignment, ragged rows padded -- and stays source in Live Preview, which is what Obsidian
 does: a raw table is never a widget there.
 
-**Still out**, each a deliberate gap:
+**Still out**, each a deliberate gap (amended 2026-12-24: four of the six items below have
+landed since, struck through and dated in place):
 
-- `<sup>`/`<sub>` at body size. Obsidian draws them at 5/6 of the body on a raised or lowered
-  baseline. gpui's `TextRun` has no size and no baseline offset (the pinned Zed commit: `len`,
-  `font`, `color`, `background_color`, `underline`, `strikethrough`), so a run cannot be shrunk or
-  shifted. The one per-run lever is the font's OpenType `sups`/`subs` features, which bundled
-  Inter has; but `HighlightStyle`, which the reading view styles through, carries no font features
-  (only a family override), so the reading view would need its own run builder replicating the
-  container's text style, and the features only cover the glyphs Inter draws superior (digits and
-  a few signs). Not clean enough to take; revisit if gpui gains per-run size or features in
-  `HighlightStyle`.
+- ~~`<sup>`/`<sub>` at body size.~~ **Landed 2026-11-15**
+  ([[Development#Some HTML in notes: scripts, inline styles and spanned tables, 2026-11-15]]):
+  `InlineStyle::script()` gives sup, sub, `<small>` and `<big>` their 5/6 or 6/5 size and
+  Chromium's rise, painted over a placeholder of no-break spaces in both views, since a gpui
+  `TextRun` still has no size or baseline offset. What remains: the line box does not grow around
+  a shifted run (a gpui paragraph has one line height), nesting draws one level, a right-to-left
+  paragraph keeps its scripted runs at body size, and Live Preview's `cm-footref` is body size.
 - Live Preview keeps the source of an element the overlay cannot draw where Obsidian still makes
   a widget: an unknown tag (`<foo>x</foo>` is a widget of `x` there), a lone `<br>` (a widget that
-  breaks the line, which one display line cannot hold), an element spanning lines.
-- An inline `style` attribute is not drawn in either view (`<span style="color: red">` is red in
-  Obsidian), and Live Preview's `<mark>` widget wears the theme's highlight where Obsidian's shows
-  the browser's own yellow behind black text.
-- The reading view still shows an unknown inline tag and an inline `<script>` as muted source;
-  Obsidian unwraps the first and drops the second with its content.
-- A raw table's `colspan`/`rowspan`, a cell's `style`, `border="1"`'s outset frame and a
-  `<caption>` are not drawn; a table nested in a cell leaves the block as source.
+  breaks the line, which one display line cannot hold), an element spanning lines. Still open:
+  the reading view's sanitizer (below) is kept out of Live Preview's widget on purpose, so
+  `html_inline_widget` still answers `None` for `<foo>x</foo>`.
+- ~~An inline `style` attribute is not drawn in either view, and Live Preview's `<mark>` widget
+  wears the theme's highlight.~~ **Landed 2026-11-15**: a `style`'s colour, background, weight,
+  slant and line apply in both views (`InlineCss`), `<font color>` too, and `var(--…)` colours
+  are read from the theme since 2026-12-24 (#152); Live Preview's `<mark>` widget is the
+  browser's yellow behind black. What remains: every other property (`font-size`, `display`,
+  a box) is dropped.
+- ~~The reading view still shows an unknown inline tag and an inline `<script>` as muted
+  source.~~ **Landed 2026-12-24**, see the paragraph after this list.
+- ~~A raw table's `colspan`/`rowspan` and a `<caption>` are not drawn.~~ **Landed 2026-11-15**:
+  spans laid out as a grid (`place_cells`, `spanned_table`) and the caption above or below
+  (`caption-side`). Still open: a cell's `style`, `border="1"`'s outset frame, and a table nested
+  in a cell, which leaves the block as source.
+- `<samp>`, `<tt>`, `<var>` and the code size of `<kbd>` and HTML `<code>` (left by the
+  2026-11-15 change) **landed 2026-12-24** (#152): `<samp>` and `<tt>` in `monospace`, `<var>`
+  italic, `<kbd>` and HTML `<code>` at `--code-size`
+  ([[Development#Some HTML in notes: samp, tt, var, the code size and var() colours, 2026-12-24]]).
+
+**Landed 2026-12-24, the reading view's sanitizer for inline HTML**, against
+[[Specification#Sanitizer, 26 single-construct cases]], the 2026-10-25 pass's table of which tags
+survive, the 2026-11-04 reading view of `Unknown <foo>foo tag</foo> and <script>x</script> end`
+(rendered `Unknown foo tag and  end`) and the corpus's `Probe Inlines` (where `<not an autolink>`
+vanished). `RichBuilder` now sends a tag outside the drawn subset where the sanitizer does
+(`Sanitized`): `<script>` and `<style>` go with everything inside them, Markdown included, up to
+their own closer or the end of the paragraph; an unknown element (`<foo>`, `<not …>`) and
+`<object>` are unwrapped, the void `<embed>`, `<link>` and `<meta>` leave nothing; a real HTML
+element the sanitizer keeps but the overlay cannot draw (`<iframe>`, `<input>`, `<q>`,
+`<details>` inline, ...) stays muted source. The same goes for a raw container block's content,
+which passes through the same builder. `on*` handlers were already ignored (`<span onclick>` is
+its text, `<b onclick>` still bold) and a `javascript:` href already left no link; both are now
+tested beside the drops. **Still open, unprobed**: a custom element's hyphenated name
+(`<my-el>`, kept as muted source), an unclosed `<script>` or `<style>` inline (taken to its
+paragraph's end, the block case's reading, not observed inline), a stray `</script>` or `</foo>`
+(dropped), `<template>`, `<noscript>`, `<textarea>`, `<title>` and SVG or MathML (muted source),
+an entity-obfuscated `javascript:` href, and a script that spans an embed on its own line (the
+paragraph's text is cut there, so the script ends with it). Whitespace either side of a dropped
+element is kept as written, two spaces in `and  end`, where the browser collapses it on screen.
 
 **Scoria.** An HTML block that holds nothing but `<img>` tags now resolves and renders as an image
 widget in both views. Everything else — comments, `<div>`, `<pre>`, `<a>`, inline `<u>`, `<sup>`,

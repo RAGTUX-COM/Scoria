@@ -32,8 +32,10 @@ use crate::reading::model::{
     LinkTarget, RBlock, Script, Widget,
 };
 use crate::reading::view::{LinkHandler, Renderer, ToggleHandler};
+use crate::reading::view::{
+    NoteCell, OpenCell, TableAction, TableAxis, TableDragView, TableHost, TableSelect,
+};
 use crate::reading::view::{PropertiesHost, PropertyAction};
-use crate::reading::view::{TableAction, TableAxis, TableDragView, TableHost, TableSelect};
 use crate::rtl::{rtl_row_origin, rtl_rows, RtlRows};
 use crate::suggest::{Anchor, SuggestState};
 use crate::text_input::{InputEvent, TextInput};
@@ -55,7 +57,7 @@ use scoria_markdown::highlight::{flatten, highlight_lines, HighlightKind, Highli
 use scoria_markdown::{Block, BlockKind, Document};
 use scoria_suggest::blocks::{self, IdInsertion, Placement};
 use scoria_suggest::{self as suggest, Accept, BlockId, Suggestion};
-use scoria_text::table::{self, TableCommand};
+use scoria_text::table::{self, CellWrite, TableCommand, TypedCell};
 use scoria_text::vim::{self, Vim};
 use scoria_text::{
     autopair, find, shifted, wrap, BlockInsert, Cursor, Cursors, EditKind, LinePrefix, LinkSyntax,
@@ -399,6 +401,39 @@ pub struct IncomingAttachments {
     pub dropped_at: Option<usize>,
 }
 
+/// The bytes "Edit link" or "Edit tag" selects in a link's or a tag's
+/// source `t`: all between a wikilink's brackets, its alias included; a
+/// Markdown link's destination, without the title or the `<>` it can stand
+/// in; a bare address; a tag's name without its `#`.
+fn edited_part(kind: HighlightKind, t: &str) -> Option<Range<usize>> {
+    match kind {
+        HighlightKind::Wikilink | HighlightKind::Embed => {
+            let start = t.find("[[")? + 2;
+            Some(start..t.strip_suffix("]]")?.len().max(start))
+        }
+        HighlightKind::Link => {
+            let open = t.rfind("](")? + 2;
+            let inner = t.strip_suffix(')')?.get(open..)?;
+            let start = open + inner.len() - inner.trim_start().len();
+            let inner = inner.trim();
+            let part = match inner.strip_prefix('<').and_then(|i| i.split_once('>')) {
+                Some((dest, _)) => start + 1..start + 1 + dest.len(),
+                None => {
+                    let dest = inner.split_whitespace().next().unwrap_or("");
+                    start..start + dest.len()
+                }
+            };
+            Some(part)
+        }
+        HighlightKind::Url => {
+            let start = usize::from(t.starts_with('<'));
+            Some(start..t.strip_suffix('>').unwrap_or(t).len())
+        }
+        HighlightKind::Tag => Some(t.len() - t.trim_start_matches('#').len()..t.len()),
+        _ => None,
+    }
+}
+
 /// The commands a slash popup offers: the palette's list as it stands when
 /// the `/` was typed, with `command-palette.json`'s pins and the session's
 /// recent commands that order it.
@@ -411,12 +446,26 @@ pub struct SlashCommands {
 
 /// A table cell being typed into.
 struct CellEdit {
-    /// The bytes the cell stands for in the document.
+    /// The bytes the cell stood for in the document when it opened.
     span: Range<usize>,
-    /// Those bytes when the field opened; a commit writes nothing if they
-    /// are no longer there.
+    /// Those bytes. A cell in a callout's table is written when it is left,
+    /// and nothing is written if they are no longer there.
     was: String,
     field: Field,
+    /// The cell in its table, which every key renders again; `None` in a
+    /// callout's table.
+    typed: Option<TypedCell>,
+}
+
+impl CellEdit {
+    fn place(&self) -> Option<NoteCell> {
+        let typed = self.typed.as_ref()?;
+        Some(NoteCell {
+            header: typed.header(),
+            row: typed.row,
+            col: typed.col,
+        })
+    }
 }
 
 /// Results of the last decoration pass, shown in the status bar.
@@ -1051,6 +1100,8 @@ pub struct Editor {
     /// The table cell being typed into. Like a properties field, the keys
     /// go to it while it is open and the document changes once, on commit.
     table_field: Option<CellEdit>,
+    /// Where the context menu was raised, for its Edit link and Edit tag.
+    menu_at: usize,
     /// The row or column a handle press selected, and the handle drag in
     /// progress, drawn by the table widget.
     table_select: Option<TableSelect>,
@@ -1230,6 +1281,7 @@ impl Editor {
             copied_property: None,
             property_surface: PropertySurface::Note,
             table_field: None,
+            menu_at: 0,
             table_select: None,
             table_drag: None,
             title_edit: None,
@@ -2019,7 +2071,7 @@ impl Editor {
         }
         if let Some(field) = self.active_field() {
             field.insert(text);
-            cx.notify();
+            self.sync_table_field(cx);
             return;
         }
         let mut utf8 = [0u8; 4];
@@ -2127,6 +2179,8 @@ impl Editor {
     /// Opens cell `ix` of the first table in the note for editing, for
     /// `--cell`; clicking one is what does it in the app.
     pub fn edit_cell(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        // The open cell is written first: its last space can move the rest.
+        self.commit_table_field(Some(window), cx, None);
         let Some(span) = table::tables(self.buf.text())
             .first()
             .and_then(|t| table::table_at(self.buf.text(), t.start))
@@ -2134,7 +2188,7 @@ impl Editor {
         else {
             return;
         };
-        self.table_action(TableAction::Edit { span }, window, cx);
+        self.table_action(TableAction::Edit { span, cell: None }, window, cx);
     }
 
     /// One step of the self-driving stress run: types, breaks lines, pages
@@ -3751,7 +3805,7 @@ impl Editor {
         }
         if let Some(f) = self.active_field() {
             f.left();
-            cx.notify();
+            self.sync_table_field(cx);
             return;
         }
         self.horizontal(true, false, window, cx);
@@ -3766,16 +3820,15 @@ impl Editor {
         if let Some(cell) = self.table_field.as_ref() {
             if self.property_field.is_none()
                 && cell.field.cursor >= cell.field.text.len()
-                && self.cell_is_last_of_table(&cell.span.clone())
+                && self.cell_is_last_of_table()
             {
-                let span = cell.span.clone();
-                self.leave_table(span, window, cx);
+                self.leave_table(self.open_cell_place(), window, cx);
                 return;
             }
         }
         if let Some(f) = self.active_field() {
             f.right();
-            cx.notify();
+            self.sync_table_field(cx);
             return;
         }
         self.horizontal(false, false, window, cx);
@@ -3808,13 +3861,12 @@ impl Editor {
         }
         // In a table cell the arrows walk the cells, as they walk the source
         // in Obsidian, where there is no separate field to leave open.
-        if self.property_field.is_none() {
-            if let Some(span) = self.table_field.as_ref().map(|c| c.span.clone()) {
-                if !self.step_table_cell(0, -1, window, cx) {
-                    self.leave_table_above(span, window, cx);
-                }
-                return;
+        if self.property_field.is_none() && self.table_field.is_some() {
+            let place = self.open_cell_place();
+            if !self.step_table_cell(0, -1, window, cx) {
+                self.leave_table_above(place, window, cx);
             }
+            return;
         }
         // Arrow Up from the first line enters the inline title with its text
         // selected, from any column (probe of 2026-11-08).
@@ -3844,13 +3896,12 @@ impl Editor {
             self.leave_title(window, cx);
             return;
         }
-        if self.property_field.is_none() {
-            if let Some(span) = self.table_field.as_ref().map(|c| c.span.clone()) {
-                if !self.step_table_cell(0, 1, window, cx) {
-                    self.leave_table(span, window, cx);
-                }
-                return;
+        if self.property_field.is_none() && self.table_field.is_some() {
+            let place = self.open_cell_place();
+            if !self.step_table_cell(0, 1, window, cx) {
+                self.leave_table(place, window, cx);
             }
+            return;
         }
         self.buf.forget_planted();
         self.vertical(1, false, window, cx);
@@ -3948,7 +3999,7 @@ impl Editor {
         }
         if let Some(f) = self.active_field() {
             f.home();
-            cx.notify();
+            self.sync_table_field(cx);
             return;
         }
         self.row_boundary(false, false, window, cx);
@@ -3963,7 +4014,7 @@ impl Editor {
         }
         if let Some(f) = self.active_field() {
             f.end();
-            cx.notify();
+            self.sync_table_field(cx);
             return;
         }
         self.row_boundary(true, false, window, cx);
@@ -4047,7 +4098,7 @@ impl Editor {
         }
         if let Some(f) = self.active_field() {
             let _ = f.backspace(None);
-            cx.notify();
+            self.sync_table_field(cx);
             return;
         }
         let kind = if self.selection().is_empty() {
@@ -4071,7 +4122,7 @@ impl Editor {
         }
         if let Some(f) = self.active_field() {
             f.delete();
-            cx.notify();
+            self.sync_table_field(cx);
             return;
         }
         let kind = if self.selection().is_empty() {
@@ -4080,6 +4131,28 @@ impl Editor {
             EditKind::Other
         };
         self.delete_all(|buf, at| at..buf.next_char_boundary(at), kind, window, cx);
+    }
+
+    /// Deletes from the caret of an open table cell to where `to` puts it,
+    /// and says whether one is open. The document's caret is in the cell's
+    /// source, where the document's own command would take the pipe too.
+    fn delete_cell_word(
+        &mut self,
+        to: impl Fn(&TextBuffer, usize) -> usize,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.property_field.is_some() {
+            return false;
+        }
+        let Some(cell) = self.table_field.as_mut() else {
+            return false;
+        };
+        let at = cell.field.cursor;
+        let end = to(&TextBuffer::from_file(&cell.field.text), at);
+        cell.field.text.replace_range(at.min(end)..at.max(end), "");
+        cell.field.cursor = at.min(end);
+        self.sync_table_field(cx);
+        true
     }
 
     fn delete_word_left(
@@ -4091,6 +4164,9 @@ impl Editor {
         if self.title_apply(cx, |f| f.delete_word_back()) {
             return;
         }
+        if self.delete_cell_word(TextBuffer::word_left, cx) {
+            return;
+        }
         self.delete_all(|buf, at| buf.word_left(at)..at, EditKind::Other, window, cx);
     }
 
@@ -4100,6 +4176,9 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.delete_cell_word(TextBuffer::word_right, cx) {
+            return;
+        }
         self.delete_all(
             |buf, at| at..buf.word_right(at),
             EditKind::Other,
@@ -4174,9 +4253,10 @@ impl Editor {
         // In a table cell it commits and drops into the cell below; on the
         // last row it appends a row and drops into the same column of it, as
         // Obsidian's does. Enter never leaves the table: Arrow Down does.
-        if let Some(span) = self.table_field.as_ref().map(|c| c.span.clone()) {
+        if self.table_field.is_some() {
+            let place = self.open_cell_place();
             if !self.step_table_cell(0, 1, window, cx) {
-                self.append_table_row(span, false, window, cx);
+                self.append_table_row(place, false, window, cx);
             }
             return;
         }
@@ -4206,9 +4286,10 @@ impl Editor {
         }
         // Tab walks the cells of a table, committing each as it leaves it,
         // and past the last cell appends a row and lands in its first cell.
-        if let Some(span) = self.table_field.as_ref().map(|c| c.span.clone()) {
+        if self.table_field.is_some() {
+            let place = self.open_cell_place();
             if !self.step_table_cell(1, 0, window, cx) {
-                self.append_table_row(span, true, window, cx);
+                self.append_table_row(place, true, window, cx);
             }
             return;
         }
@@ -4247,7 +4328,12 @@ impl Editor {
     }
 
     fn undo(&mut self, _: &Undo, window: &mut Window, cx: &mut Context<Self>) {
-        // The cell was opened on bytes the undo is about to change.
+        // The cell was opened on bytes the undo is about to change. What was
+        // typed in it is a step of the history, and is closed first, so the
+        // space it can end in is not re-padded away as a step after a redo.
+        if self.open_cell_place().is_some() {
+            self.commit_table_field(Some(window), cx, None);
+        }
         self.table_field = None;
         if self.buf.undo() {
             self.after_edit(Some(window), cx);
@@ -4390,7 +4476,7 @@ impl Editor {
         }
         if let Some(field) = self.active_field() {
             field.insert(text);
-            cx.notify();
+            self.sync_table_field(cx);
             return;
         }
         if self.buf.paste(text) {
@@ -4758,7 +4844,8 @@ impl Editor {
         }
         // One query, one cursor: a suggestion inserted at several at once
         // would be several different links.
-        if self.cursor_count() > 1 || self.property_field.is_some() {
+        // A field has none: what a popup accepts goes into the document.
+        if self.cursor_count() > 1 || self.property_field.is_some() || self.table_field.is_some() {
             self.close_suggest(cx);
             return;
         }
@@ -5363,6 +5450,36 @@ impl Editor {
             return Some((s.range.clone(), target));
         }
         None
+    }
+
+    /// "Edit link" and "Edit tag" of the context menu: selects what one
+    /// would retype in the link or tag the menu was raised on. Nothing is
+    /// written, in this note or another (`edit-link-tag.mjs`, 2026-12-24).
+    pub fn select_clicked_link(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.commit_table_field(Some(window), cx, None);
+        window.focus(&self.focus_handle, cx);
+        let at = self.buf.cursor_at(self.buf.clamp_offset(self.menu_at));
+        let line = self.buf.line_text(at.line);
+        let part = self.highlights.get(at.line).and_then(|spans| {
+            let hit = spans.iter().filter(|s| s.range.contains(&at.col));
+            hit.filter_map(|s| {
+                let part = edited_part(s.kind, line.get(s.range.clone())?)?;
+                Some(s.range.start + part.start..s.range.start + part.end)
+            })
+            .next()
+        });
+        let Some(part) = part else {
+            return;
+        };
+        let start = self.buf.line_starts()[at.line];
+        self.buf.collapse_cursors();
+        self.buf.goal = None;
+        self.buf.marked = None;
+        self.buf.anchor = start + part.start;
+        self.buf.head = start + part.end;
+        self.buf.forget_planted();
+        self.reveal_cursor(window);
+        cx.notify();
     }
 
     /// Flips the task marker whose `[` is the byte at `col` on `line`:
@@ -6157,8 +6274,8 @@ impl Editor {
     /// A click on a table cell: commit whatever field was open, then take
     /// this cell's text into a new one.
     fn table_action(&mut self, action: TableAction, window: &mut Window, cx: &mut Context<Self>) {
-        let span = match action {
-            TableAction::Edit { span } => span,
+        let (span, cell) = match action {
+            TableAction::Edit { span, cell } => (span, cell),
             // A press on a handle selects its line. The open cell is written
             // first so the bytes the move works on are current.
             TableAction::Select { table, axis, index } => {
@@ -6196,11 +6313,22 @@ impl Editor {
         // A click on a cell ends a handle's selection.
         self.table_select = None;
         self.commit_property_field(Some(window), cx);
+        // Another cell of the open cell's table is found by its row and
+        // column: the last key can have moved every cell of it since the
+        // widget was drawn.
+        let same = self
+            .open_cell_place()
+            .filter(|p| cell.is_some_and(|(first, ..)| p.is_table_of(first)));
         // The click arrives in the coordinates the widget was built from,
         // which the commit may shift.
-        let span = self
+        let mut span = self
             .commit_table_field(Some(window), cx, Some(span.clone()))
             .unwrap_or(span);
+        if let (Some(place), Some((_, row, col))) = (same, cell) {
+            let now = table::table_at(self.buf.text(), place.header.start)
+                .and_then(|at| at.cells.get(row)?.get(col).cloned());
+            span = now.unwrap_or(span);
+        }
         self.open_cell(span, cx);
     }
 
@@ -6301,118 +6429,166 @@ impl Editor {
     /// (the `inline-title-and-table-entry` probe of 2026-11-08). The cell
     /// then opens on its padded bytes.
     fn open_cell(&mut self, span: Range<usize>, cx: &mut Context<Self>) {
-        let span = self.repad_table_at(span, cx);
+        // The widget a click came from can be older than the text: the cell
+        // the offset is in now is the one that opens.
+        let mut typed = None;
+        if let Some((cell, ragged)) = TypedCell::open(&mut self.buf, span.start) {
+            if ragged {
+                self.after_edit(None, cx);
+            }
+            typed = Some(cell);
+        }
+        let span = match &typed {
+            Some(cell) => cell.text_start()..cell.text_start() + cell.text().len(),
+            None => span,
+        };
         let Some(was) = self.buf.text().get(span.clone()).map(str::to_string) else {
             return;
         };
         // The document's caret goes with the cell, as Obsidian's does: it is
         // in the cell's source, so leaving the cell by any other means finds
-        // it where the cell was.
+        // it where the cell was. The field opens with its caret at the end.
         self.buf.collapse_cursors();
-        self.buf.head = span.start;
-        self.buf.anchor = span.start;
+        self.buf.head = span.end;
+        self.buf.anchor = span.end;
         self.table_field = Some(CellEdit {
             span,
             field: Field::new(Target::New, Part::Value, was.clone()),
             was,
+            typed,
         });
         cx.notify();
     }
 
-    /// Re-pads the table holding the cell `span` when its bytes are not
-    /// already what the writer pads them to, and returns the cell's span
-    /// afterwards; a padded table and a span outside any table come back
-    /// as they were.
-    fn repad_table_at(&mut self, span: Range<usize>, cx: &mut Context<Self>) -> Range<usize> {
-        let Some(at) = table::table_at(self.buf.text(), span.start) else {
-            return span;
+    /// Writes what the open cell holds after a key: the table is rendered
+    /// again around it, header and delimiter row included, as Obsidian
+    /// 1.15.1 does on every key
+    /// ([[Specification#Typing into an empty table cell, 2026-12-24]]). The
+    /// document's caret goes with the field's. Every change to the field
+    /// and every move of its caret ends here.
+    ///
+    /// A cell in a callout's table is written when it is left.
+    fn sync_table_field(&mut self, cx: &mut Context<Self>) {
+        cx.notify();
+        let Some(CellEdit {
+            field,
+            typed: Some(typed),
+            ..
+        }) = self.table_field.as_mut()
+        else {
+            return;
         };
-        if at.cells.get(at.row).and_then(|r| r.get(at.col)) != Some(&span) {
-            return span;
+        match typed.write(&mut self.buf, &field.text, field.cursor) {
+            CellWrite::Caret => {}
+            CellWrite::Table => {
+                // What `after_edit` does, but for revealing the caret: its
+                // line is folded into the table, whose height the view has
+                // no rows of.
+                self.request_parse(cx);
+                self.refresh_matches(cx);
+                self.close_suggest(cx);
+                cx.emit(EditorEvent::Edited);
+            }
+            CellWrite::Lost => {
+                self.table_field = None;
+                self.ensure_cell_at_caret(false, cx);
+            }
         }
-        let edit = table::repad(&at);
-        if self.buf.text().get(at.span.clone()) == Some(edit.text.as_str()) {
-            return span;
-        }
-        let (row, col) = (at.row, at.col);
-        let start = at.span.start;
-        self.edit(at.span, &edit.text, EditKind::Other, None, cx);
-        table::table_at(self.buf.text(), start + edit.cursor)
-            .and_then(|after| after.cells.get(row)?.get(col).cloned())
-            .unwrap_or(span)
     }
 
-    /// Writes the open cell back into the document, if it changed.
-    ///
-    /// Obsidian re-pads a table only when a table command runs, so a cell
-    /// edit replaces that cell's bytes and leaves the rest of the table
-    /// exactly as it was. Returns `keep` shifted past the edit, so the cell
-    /// a click asked for is still the right bytes afterwards.
+    /// Closes the open cell. What was typed is in the document already, but
+    /// for spaces at its ends, which are padding once the cell is left, and
+    /// for a cell in a callout's table, which is written here: its own bytes
+    /// only. Returns `keep` shifted past the edit, so the cell a click asked
+    /// for is still the right bytes afterwards.
     fn commit_table_field(
         &mut self,
         window: Option<&mut Window>,
         cx: &mut Context<Self>,
         keep: Option<Range<usize>>,
     ) -> Option<Range<usize>> {
-        let CellEdit { span, was, field } = self.table_field.take()?;
+        let cell = self.table_field.as_mut()?;
+        cx.notify();
+        let shifted = |keep: Option<Range<usize>>, end: usize, grew: isize| {
+            keep.map(|k| {
+                if k.start >= end {
+                    (k.start as isize + grew) as usize..(k.end as isize + grew) as usize
+                } else {
+                    k
+                }
+            })
+        };
+        if let Some(typed) = cell.typed.as_ref() {
+            let (end, len) = (typed.end(), self.buf.text().len());
+            let blank = |c: char| c == ' ' || c == '\t';
+            let text = cell.field.text.trim_matches(blank);
+            if text.len() != cell.field.text.len() {
+                let lead = cell.field.text.len() - cell.field.text.trim_start_matches(blank).len();
+                let cursor = cell.field.cursor.saturating_sub(lead).min(text.len());
+                cell.field.text = text.to_string();
+                cell.field.cursor = cursor;
+                self.sync_table_field(cx);
+            }
+            let typed = self.table_field.take().and_then(|c| c.typed);
+            if typed.is_some_and(|t| t.wrote()) {
+                match window {
+                    Some(window) => self.reveal_cursor(window),
+                    None => self.pending_reveal = true,
+                }
+            }
+            return shifted(keep, end, self.buf.text().len() as isize - len as isize);
+        }
+        let CellEdit {
+            span, was, field, ..
+        } = self.table_field.take()?;
         let text = table::cell_text(&field.text);
-        // The bytes have to be the ones the field was opened on: anything
-        // else means the document moved underneath, and the vault is the
-        // source of truth.
         if self.buf.text().get(span.clone()) != Some(was.as_str()) || text == was {
-            cx.notify();
             return keep;
         }
-        let grew = text.len() as isize - was.len() as isize;
-        self.edit(span.clone(), &text, EditKind::Other, window, cx);
-        cx.notify();
-        keep.map(|k| {
-            if k.start >= span.end {
-                (k.start as isize + grew) as usize..(k.end as isize + grew) as usize
-            } else {
-                k
-            }
-        })
-    }
-
-    /// Whether `span` is the last cell of the last row of its table, which
-    /// is where Arrow Right leaves the table.
-    fn cell_is_last_of_table(&self, span: &Range<usize>) -> bool {
-        let Some(at) = table::table_at(self.buf.text(), span.start) else {
-            return false;
+        let (range, text) = match span.is_empty() {
+            true => table::fill_empty_cell(self.buf.text(), span.start, &text),
+            false => (span, text),
         };
-        at.cells
-            .last()
-            .and_then(|row| row.last())
-            .is_some_and(|last| last.start == span.start)
+        let grew = text.len() as isize - range.len() as isize;
+        let end = range.end;
+        self.edit(range, &text, EditKind::Other, window, cx);
+        shifted(keep, end, grew)
     }
 
-    /// Enter on the last row, or Tab past the last cell: commits the open
-    /// cell, appends an empty row, and opens the cell of it in the same
-    /// column (`first` false) or the first (`first` true), as Obsidian 1.15.0
-    /// does. `span` is the cell it was in, taken before stepping out of it:
-    /// the step has already committed and closed the field by the time this
-    /// runs. Nothing happens when the table cannot be found again.
+    /// Which cell of which table is open; `None` with none open, and in a
+    /// callout's table.
+    fn open_cell_place(&self) -> Option<NoteCell> {
+        self.table_field.as_ref()?.place()
+    }
+
+    /// Whether the open cell is the last cell of the last row of its table,
+    /// which is where Arrow Right leaves the table.
+    fn cell_is_last_of_table(&self) -> bool {
+        let typed = self.table_field.as_ref().and_then(|c| c.typed.as_ref());
+        typed.is_some_and(TypedCell::is_last)
+    }
+
+    /// Enter on the last row, or Tab past the last cell: appends an empty
+    /// row, and opens the cell of it in the same column (`first` false) or
+    /// the first (`first` true), as Obsidian 1.15.0 does. `place` is the
+    /// cell it was in, taken before stepping out of it: the step has
+    /// already committed and closed the field by the time this runs.
+    /// Nothing happens when the table cannot be found again.
     fn append_table_row(
         &mut self,
-        span: Range<usize>,
+        place: Option<NoteCell>,
         first: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(mut at) = table::table_at(self.buf.text(), span.start) else {
+        let Some(place) = place else {
             return;
         };
-        // The column the cell sits in, in the last row it was stepped out of.
-        let Some(col) = at
-            .cells
-            .last()
-            .and_then(|row| row.iter().position(|s| s.start == span.start))
-        else {
+        let Some(mut at) = table::table_at(self.buf.text(), place.header.start) else {
             return;
         };
         at.row = at.table.rows.len() - 1;
-        at.col = col;
+        at.col = place.col.min(at.table.columns() - 1);
         let Some(edit) = table::apply(&at, TableCommand::RowAfter) else {
             return;
         };
@@ -6427,7 +6603,7 @@ impl Editor {
         let Some(after) = table::table_at(self.buf.text(), start + edit.cursor) else {
             return;
         };
-        let want = if first { 0 } else { col };
+        let want = if first { 0 } else { place.col };
         if let Some(cell) = after.cells.last().and_then(|row| row.get(want)).cloned() {
             self.open_cell(cell, cx);
         }
@@ -6438,9 +6614,14 @@ impl Editor {
     /// line after the table — the way out Obsidian 1.15.0 has, since Enter
     /// only appends rows. A table that ends the note without a newline gets
     /// one, so there is a line to go to.
-    fn leave_table(&mut self, span: Range<usize>, window: &mut Window, cx: &mut Context<Self>) {
+    fn leave_table(
+        &mut self,
+        place: Option<NoteCell>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.commit_table_field(Some(window), cx, None);
-        let Some(at) = table::table_at(self.buf.text(), span.start) else {
+        let Some(at) = place.and_then(|p| table::table_at(self.buf.text(), p.header.start)) else {
             return;
         };
         let end = at.span.end;
@@ -6458,16 +6639,13 @@ impl Editor {
     /// before the table, when there is one.
     fn leave_table_above(
         &mut self,
-        span: Range<usize>,
+        place: Option<NoteCell>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         self.commit_table_field(Some(window), cx, None);
-        let Some(at) = table::table_at(self.buf.text(), span.start) else {
-            return;
-        };
-        if at.span.start > 0 {
-            self.move_to(at.span.start - 1, false, window, cx);
+        if let Some(start) = place.map(|p| p.header.start).filter(|start| *start > 0) {
+            self.move_to(start - 1, false, window, cx);
         }
     }
 
@@ -6481,23 +6659,17 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let Some(span) = self.table_field.as_ref().map(|c| c.span.clone()) else {
-            return false;
-        };
+        let place = self.open_cell_place();
         self.commit_table_field(Some(window), cx, None);
-        // The table is re-read after the commit: the cell's own bytes may
-        // have changed length.
-        let Some(at) = table::table_at(self.buf.text(), span.start) else {
+        let Some(NoteCell { header, row, col }) = place else {
             return false;
         };
-        let Some((row, col)) = at.cells.iter().enumerate().find_map(|(r, cells)| {
-            cells
-                .iter()
-                .position(|s| s.start <= span.start && span.start <= s.end)
-                .map(|c| (r, c))
-        }) else {
+        let Some(at) = table::table_at(self.buf.text(), header.start) else {
             return false;
         };
+        if at.cells.get(row).is_none_or(|cells| cells.len() <= col) {
+            return false;
+        }
         let next = if dy != 0 {
             row.checked_add_signed(dy)
                 .and_then(|row| at.cells.get(row))
@@ -6757,6 +6929,7 @@ impl Editor {
         // clicked, which is exactly what reveals a link's source in Live
         // Preview, and the click was on the link either way.
         let cursor = self.buf.cursor_at(at);
+        self.menu_at = at;
         let link = self.link_at(cursor.line, cursor.col, false);
         let checks = self.menu_checks();
         cx.emit(EditorEvent::ContextMenu {
@@ -6792,6 +6965,7 @@ impl Editor {
         );
         let position = point(px(left), px(top));
         let selection = self.buf.clipboard_text(&[self.buf.selection()]);
+        self.menu_at = self.buf.head;
         let link = self.link_at(cursor.line, cursor.col, false);
         let selected = !selection.is_empty();
         let checks = self.menu_checks();
@@ -7561,10 +7735,11 @@ impl EntityInputHandler for Editor {
             return;
         }
         // A properties field takes the keystrokes while it is open; the
-        // document changes once, when the field commits.
+        // document changes once, when the field commits. A table cell's is
+        // written on every key.
         if let Some(field) = self.active_field() {
             field.insert(new_text);
-            cx.notify();
+            self.sync_table_field(cx);
             return;
         }
         // Text that got here in Vim's normal mode (an input method, a
@@ -8691,10 +8866,11 @@ impl Element for EditorElement {
                 }),
             };
             let table_host = TableHost {
-                cell: editor
-                    .table_field
-                    .as_ref()
-                    .map(|c| (c.span.clone(), c.field.clone())),
+                cell: editor.table_field.as_ref().map(|c| OpenCell {
+                    span: c.span.clone(),
+                    place: c.place(),
+                    field: c.field.clone(),
+                }),
                 select: editor.table_select,
                 drag: editor.table_drag,
                 on_action: Rc::new({
@@ -10039,6 +10215,38 @@ mod tests {
     /// first key typed replaces `Untitled`. With the inline title off, or
     /// over a canvas card's fixed title, there is nothing to open, and the
     /// workspace falls back to the rename prompt.
+    /// The selection `edit-link-tag.json` records for each shape (`s02`),
+    /// and the ones a destination can be written in.
+    #[test]
+    fn edit_link_and_edit_tag_select_what_one_would_retype() {
+        use HighlightKind as K;
+        for (kind, source, selected) in [
+            (K::Wikilink, "[[Target]]", "Target"),
+            (K::Wikilink, "[[Target|shown text]]", "Target|shown text"),
+            (K::Wikilink, "[[Target#Part]]", "Target#Part"),
+            (K::Embed, "![[Target]]", "Target"),
+            (K::Link, "[label](Target.md)", "Target.md"),
+            (
+                K::Link,
+                "[site](https://example.com/)",
+                "https://example.com/",
+            ),
+            (K::Link, "[a](b_(c).md \"title\")", "b_(c).md"),
+            (K::Link, "[a](b_(c))", "b_(c)"),
+            (K::Link, "[a]( <my é note.md> )", "my é note.md"),
+            (K::Link, "[a]()", ""),
+            (K::Url, "https://example.com/", "https://example.com/"),
+            (K::Url, "<https://example.com/>", "https://example.com/"),
+            (K::Tag, "#probe", "probe"),
+            (K::Tag, "#area/sub", "area/sub"),
+        ] {
+            let part = edited_part(kind, source).expect(source);
+            assert_eq!(&source[part], selected, "{source}");
+        }
+        assert_eq!(edited_part(K::Link, "[text][reference]"), None);
+        assert_eq!(edited_part(K::Strong, "**bold**"), None);
+    }
+
     #[test]
     fn a_new_notes_title_opens_with_all_of_its_name_selected() {
         let edit = selected_title_field(None, true, "Notes/Untitled 2.md")

@@ -839,6 +839,61 @@ unchanged. With `showInlineTitle: false` the same run opened the Rename prompt (
 selected, focus `prompt-input`), as before. Not driven: a folder's menu and the header button's
 click (the button runs the same command).
 
+### AND in search, keys in a table cell, Edit link and Edit tag, 2026-12-24
+
+Three places where the record of the same day (Obsidian 1.15.1,
+[[Specification#AND is a word, 2026-12-24]],
+[[Specification#Typing into an empty table cell, 2026-12-24]],
+[[Specification#What Edit link and Edit tag do, 2026-12-24]]) showed Scoria doing something else.
+
+- **`AND` is the word "and".** `scoria-search` had read a trailing `AND` as an operator with
+  nothing after it, which matched nothing. `at_dangling_and` is gone, so `foo AND` finds the notes
+  with both words and `AND` alone is a search.
+- **Every key in a table cell writes the table.** The cell's field used to be written once, when
+  the cell was left, and only over the cell's own bytes: `xy` in an empty cell gave `|xy     |`.
+  Now `TypedCell` (`scoria_text::table`) keeps the table from the click that opened the cell, and
+  each key renders it again with the text in hand (`Table::type_cell`), so the header and the
+  delimiter row grow and shrink with it and an autosave holds what has been typed.
+  - *Undo.* All the typing between opening a cell and leaving it is one step, as it was. How
+    Obsidian groups it was not recorded. `TextBuffer::rewrite` lets the step grow: it keeps the
+    first table and the last, not a copy for each key, and goes away when the two are the same.
+  - *The caret.* The document's caret follows the field's, at the columns the probe read after each
+    key. So Ctrl+Backspace and Ctrl+Delete had to become the cell's: they ran on the document,
+    where they can take the pipe.
+  - *A space at the end* counts in the width while the cell is open (the probe's right-aligned
+    `| xy  |`) and is dropped as padding when it is left. What Obsidian leaves then was not
+    recorded; the next click's re-pad drops it too.
+  - *The widget is a parse behind the keys*, and a key can move every cell of its table. The open
+    cell is therefore drawn, and another cell of that table clicked, by row and column (`NoteCell`)
+    and not by byte range.
+  - *A table inside a callout* is not one `table_at` finds. Its cell is still written when it is
+    left, and only the cell, but the text takes the padding's place there too.
+- **Edit link and Edit tag** stand where Format does, on a link and on a tag, a dangling link, an
+  external one and a bare address included. They select what one would retype (`edited_part`) and
+  write nothing.
+
+**The cost of a key**, release build, a table of six columns, the last cell typed in: 0.08 ms with
+100 rows, 0.8 ms with 1,000 (127 kB) and 10 ms with 10,000 (1.3 MB), next to 0.2, 1.9 and 23 ms for
+the parse that follows an edit in the background.
+
+**Checked.** The rows and carets of the probe's table, key by key, for its padded, unpadded,
+one-space, no-outer-pipe, wide, right-aligned and centred tables; a CRLF file through typing, a
+pipe, undo and redo; wide characters, emoji and escaped pipes read back; the selection for every
+link and tag shape in the record.
+
+**Driven** in the debug build over the control socket in a private headless sway, on a throwaway
+vault, the files read from disk. A CRLF table with `| 1 | |` took `x`, `y`, a space and `z` and held
+the probe's bytes after each; one Ctrl+Z took the word back, and undoing everything gave the original
+file. Tab past the last cell, arrows, a click into another cell with no pause after a key, and a
+callout's table wrote what they should. On a 300-row table the view stayed where it was scrolled while
+typing. Edit link and Edit tag, right-clicked and picked in Live Preview and Source mode on seven
+shapes, selected what Obsidian selects and left the note unchanged on disk.
+
+**Still open.** *Open link in default browser*, *Copy URL* and *Create this file*, which the same
+menus hold in Obsidian, are not drawn. Link suggestions still do not open in a cell. Clicking into the
+ragged 300-row table scrolled to its end: the re-pad reveals the caret's line, which is folded
+into the table. Leaving a cell that was typed in reveals the same line. Both did so before.
+
 ### Dashes and callout icons in Export to PDF, 2026-12-24
 
 Two of the differences the manual lists for Export to PDF are gone.

@@ -9615,6 +9615,101 @@ follows codemirror-vim.
 - **Marks belong to the note.** Another file opened in the same editor starts with none,
   the jump list included.
 
+## Vim visual block mode, from codemirror-vim's source
+
+Not probed in Obsidian: written from the source and the tests of codemirror-vim
+(`@replit/codemirror-vim` 6.4.0 and its `@replit/codemirror-vim-core` 0.1.0, `vim.js` and
+`test/vim_test.js`), the Vim mode Obsidian's editor runs. Built on 2026-12-25. Where
+codemirror-vim differs from Vim, Scoria follows codemirror-vim, except where the last list
+says otherwise.
+
+- **`Ctrl-V` (and `Ctrl-Q`) starts a block** at the cursor in normal mode, turns a `v` or `V`
+  selection into the block between its two ends, and leaves the mode when pressed in it; `v`
+  and `V` turn a block into the selection between its corners. Escape leaves with the cursor
+  on the moving corner. The mode is codemirror-vim's `visual` with the sub-mode `blockwise`,
+  which its own status bar spells `--VISUAL BLOCK--`; Obsidian shows no mode, and neither
+  does Scoria, whose control socket names it `visual-block` in `state.editor.vim`. `Ctrl-Q`
+  is the block's key on macOS only: on Windows and Linux `Ctrl+Q` is Quit, bound for the
+  whole app, and it quits from Vim's normal mode as it does everywhere else (seen in the
+  running app on Linux).
+- **The block shows one cursor**, on the moving corner: codemirror-vim's `measureCursor`
+  draws no fat cursor for a range that is not the primary one while `visualBlock` is set.
+  The other lines show their selection only.
+- **On Windows and Linux `Ctrl+V` does not paste in normal or visual mode**: codemirror-vim
+  takes the key before the browser's paste. In insert mode the key means nothing to it and
+  the paste happens. `Ctrl+Shift+V` and the menu's Paste are unchanged. On macOS paste is
+  Cmd+V and `Ctrl+V` was always Vim's. While the `/`, `?` or `:` line is open `Ctrl+V` puts
+  the clipboard's first line into it, since the line is a text field in codemirror-vim, and
+  nothing goes into the note. (Cmd+V on macOS has not been looked at with the line open.)
+- **The block is one selection a line** (the editor's multiple cursors), from the lower of
+  the two corners' columns to the higher, inclusive. A line that ends before the block's
+  left column has an empty selection at its end; one that ends inside the block is selected
+  to its end.
+- **A column is a character**, not a display cell: codemirror-vim's positions are a line and
+  a character index, so a tab or a wide character is one column, and a block over lines with
+  tabs is not a rectangle on screen. Scoria counts grapheme clusters where codemirror-vim
+  counts UTF-16 units, so an emoji sequence or a letter with a combining accent is one
+  column rather than several.
+- **Every motion moves one corner**, with counts: `h j k l`, `w b e`, `0 ^ $`, `gg`, `G`, the
+  finds, the searches and the marks. `j` and `k` keep the column through shorter lines; a
+  corner resting on a line too short for it is at that line's end, one past its last
+  character (`clipCursorToContent` lets a visual head be there). `h` from there steps onto
+  the last character and `l` stays, and the column `j` and `k` keep is then that one
+  (`moveByCharacters` counts from the head). A block started with the cursor already on a
+  shorter line's last character starts on that character; the column `k` goes back to is
+  kept.
+- **A text object moves both corners** (`iw`, `aw`, `i(` and the rest): the block is the
+  object's first to last character on its line, as `textObjectManipulation` hands visual mode
+  an anchor and a head. An object of whole lines (`ip`) turns the block into a `V` selection.
+- **`$` makes the block ragged**: every line to its end, for as long as the corner only moves
+  by `j` and `k`, and through an `l`, which has nowhere to go. Any other motion makes it a
+  column again.
+- **`o` goes to the opposite corner, `O` to the other corner of the same line.**
+- **Operators** act on every line's part and leave the cursor at the top left corner: `d` and
+  `x` delete; `y` yanks; `c` and `s` delete and start insert mode on every line; `r` replaces
+  every character (a tab first becomes as many characters as the tab size); `~`, `u`, `U`,
+  `g~`, `gu` and `gU` change case; `>` inserts one indent (a tab or the tab size in spaces, a
+  count giving more) at the block's left edge on every line, and `<` removes one there, a tab
+  or as many spaces as the indent is long (one space, with tabs) and nothing when the edge
+  has text. `D` and `X` delete, `C` changes and `Y` yanks from the block's left edge to each
+  line's end. `S` and `R` change the block's lines whole, as from `V`. `J` joins its lines.
+- **`I` and `A` put a cursor on every line**, before the block's first column and after its
+  last (at every line's end after `$`), and what is typed appears on all of them at once;
+  Escape leaves the cursor on the first line. A line that ends before the column takes the
+  text at its end: `I` does not skip it and `A` does not fill it out with spaces, both unlike
+  Vim.
+- **The register remembers the block.** `p` and `P` of a register yanked or deleted in block
+  mode insert its lines at the cursor's column (one further for `p`) on the cursor's line and
+  the lines below, filling a shorter line out with spaces to that column, adding lines at the
+  end of the note when it runs out, and writing one space for a line the block had nothing
+  of. The lines are not made equally long first, as Vim would make them. The cursor stays
+  where the first line went in. `+` and `*`, the system clipboard, carry text only.
+- **`p` over a block** deletes it and puts the register at its top left corner, whatever the
+  register's kind; what was selected becomes the unnamed register, charwise.
+- **`gv` selects the last visual selection again**, in the mode it had: codemirror-vim's two
+  bookmarks, not the `<` and `>` marks. They are placed when visual mode is left, at the
+  selection's lines and columns in the text as the operator left it (so `gv` after `d` on a
+  block selects what moved in), and from then on they move with the text. In visual mode
+  `gv` swaps the current selection with the remembered one. An edit that deletes the text
+  under either end leaves nothing to restore.
+- **Undo takes one step for each of these**, the text typed after `I`, `A` or `c` included.
+
+Where Scoria does not follow codemirror-vim:
+
+- A count before `p` of a block repeats each line; codemirror-vim repeats the joined text,
+  which staggers the lines.
+- `Y`, `D` and `C` store a plain block. codemirror-vim marks that register linewise as well,
+  and its paste then drops the block's last line.
+- A block-wise register put over a selection replaces the selection with the block.
+  codemirror-vim's code for this case takes the register's length in characters for a
+  number of lines.
+- `D`, `X`, `C` and `Y` always start at the block's left edge; in codemirror-vim a block
+  drawn from top right to bottom left starts one column past its right edge.
+- `$` then `h` is a column again (as in Vim); codemirror-vim keeps the block ragged until a
+  motion that can leave an infinite column.
+- `.` does not repeat a visual-mode change, block or not, and a count before `Ctrl-V` is
+  ignored (codemirror-vim selects that many characters).
+
 ## Observed editor context menu and view header actions, Obsidian 1.14.5 (installer build 1.13.7)
 
 Run on 2026-10-30 over CDP (`tools/obsidian-probe/editor-menus.mjs`, raw run in
@@ -11016,7 +11111,8 @@ Ctrl elsewhere) and from CodeMirror's standard keymap, which is Obsidian's edito
   Ctrl+A/E (line start and end), Ctrl+B/F/P/N, Ctrl+D, Ctrl+H and Ctrl+K (delete to the line's
   end). A text field takes the same moves; it swallows Cmd+E (Mod+E, see
   [[#Ctrl+E inside a text input does nothing]]) and Ctrl+E is its End. Vim's normal mode keeps
-  Ctrl+V and Ctrl+A on a Mac, its clipboard and undo being Cmd's.
+  Ctrl+V and Ctrl+A on a Mac, its clipboard and undo being Cmd's (on Windows and Linux it
+  keeps Ctrl+V alone, see [[#Vim visual block mode, from codemirror-vim's source]]).
 - **Mod+click** is Cmd+click on a Mac, where Ctrl+click is a right click, and Ctrl+click alone
   elsewhere (the Windows or Super key no longer counts): a link in the editor, the reading view
   or a canvas card, a row in Files or Bookmarks, a graph node and the Open random note button

@@ -233,12 +233,16 @@ pub(crate) fn editor_keys() -> Vec<crate::keys::Key> {
         // Vim's normal and visual modes: the context the editor carries
         // then has none of the keys above, so they reach Vim as keystrokes.
         // Escape still goes through `close_find`, which hands it to Vim,
-        // and the clipboard and undo chords stay what they are everywhere.
-        // On macOS they are Cmd's, which leaves Ctrl+V and Ctrl+A to Vim.
+        // and the clipboard and undo chords stay what they are everywhere,
+        // but for Ctrl+V on Windows and Linux: there it is Vim's visual
+        // block mode, as in Obsidian, whose Vim takes the key before the
+        // paste (insert mode, where it has no meaning to Vim, still
+        // pastes). On macOS the chords are Cmd's, which leaves Ctrl+V and
+        // Ctrl+A to Vim.
         key("escape", CloseFind, vim),
         key("mod-c", Copy, vim),
         key("mod-x", Cut, vim),
-        key("mod-v", Paste, vim),
+        key("mac:cmd-v", Paste, vim),
         key("mod-shift-v", PastePlain, vim),
         key("mod-z", Undo, vim),
         key("mod-shift-z", Redo, vim),
@@ -1945,6 +1949,7 @@ impl Editor {
             vim::Mode::Insert => "insert",
             vim::Mode::Visual => "visual",
             vim::Mode::VisualLine => "visual-line",
+            vim::Mode::VisualBlock => "visual-block",
         })
     }
 
@@ -7452,6 +7457,22 @@ impl Editor {
     }
 }
 
+/// Where the caret of a selection with this `head` is drawn, if it has
+/// one. `block` is where Vim's block cursor stands, when it shows one, and
+/// that is the primary selection's caret (`primary` is its head). Vim's
+/// visual block mode (`in_block`) has a selection on every other line of
+/// the block too, and those show no cursor: codemirror-vim draws the fat
+/// cursor on the moving corner alone (`measureCursor` gives none to a range
+/// that is not the primary one while `visualBlock` is set). Drawn at their
+/// heads they stood on the character after the block.
+fn caret_of(head: usize, primary: usize, block: Option<usize>, in_block: bool) -> Option<usize> {
+    match block {
+        Some(at) if head == primary => Some(at),
+        Some(_) if in_block => None,
+        _ => Some(head),
+    }
+}
+
 /// Whether a widget is a ```mermaid fence drawn as its diagram.
 fn is_mermaid_block(block: &RBlock) -> bool {
     matches!(block, RBlock::Code { language, .. } if scoria_mermaid::is_mermaid(language.as_deref()))
@@ -9084,6 +9105,10 @@ impl Element for EditorElement {
                     .as_ref()
                     .and_then(|v| v.block_cursor(&editor.buf))
             };
+            let in_block = editor
+                .vim
+                .as_ref()
+                .is_some_and(|v| v.mode() == vim::Mode::VisualBlock);
             // The caret blinks while the editor has the keyboard in the
             // active window, and any edit or move shows it again at once.
             let caret_key = editor.caret_key(block);
@@ -9885,11 +9910,9 @@ impl Element for EditorElement {
                             }
                         }
                     }
-                    let caret = match block {
-                        Some(at) if sel.head == head => at,
-                        _ => sel.head,
-                    };
-                    if caret >= range.start && caret <= range.end {
+                    let caret = caret_of(sel.head, head, block, in_block)
+                        .filter(|caret| *caret >= range.start && *caret <= range.end);
+                    if let Some(caret) = caret {
                         let (row, x) = shaped.row_and_x(caret - range.start);
                         let (x, width, color) = match block {
                             Some(_) => {
@@ -10568,6 +10591,22 @@ fn table_row_box(rows: &[(Pixels, Pixels)], line: usize, line_height: Pixels) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// In Vim's visual block mode only the moving corner shows a cursor:
+    /// the block's other lines had one each, on the character after the
+    /// block.
+    #[test]
+    fn a_block_shows_one_cursor() {
+        // The primary selection's caret is Vim's.
+        assert_eq!(caret_of(4, 4, Some(3), true), Some(3));
+        assert_eq!(caret_of(4, 4, Some(3), false), Some(3));
+        // Another line of the block has none.
+        assert_eq!(caret_of(12, 4, Some(3), true), None);
+        // Out of block mode every cursor is drawn at its head, as it was.
+        assert_eq!(caret_of(12, 4, Some(3), false), Some(12));
+        assert_eq!(caret_of(12, 4, None, false), Some(12));
+        assert_eq!(caret_of(4, 4, None, false), Some(4));
+    }
 
     /// The selection `edit-link-tag.json` records for each shape (`s02`),
     /// and the ones a destination can be written in.

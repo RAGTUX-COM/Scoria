@@ -2968,7 +2968,8 @@ the size a pixel a notch between 10 and 30 and writes nothing, as Obsidian does,
 own `baseFontSize` changes. "Custom app icon" is Obsidian's `"icon": "icon.png"` in `obsidian.json`
 with the file copied beside it, so Scoria's is the same key in `scoria.json` with the copy in its
 config folder; Restore default deletes both, and Relaunch starts a new Scoria on the vault and
-quits. **Scoria cannot swap its own icon**: gpui takes a window icon only on X11, where the choice
+quits (in that order only until 2026-12-25: it now saves first and starts the new one only when
+the quit is not refused). **Scoria cannot swap its own icon**: gpui takes a window icon only on X11, where the choice
 is applied from the next start; on Windows the icon is the executable's resource and on macOS the
 bundle's, so there the row only keeps the choice and is tagged "not in Scoria yet". See
 [[Development#The font pages, quick font size and the app icon, 2026-11-04]]. Left: the trackpad

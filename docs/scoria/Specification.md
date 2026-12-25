@@ -4306,6 +4306,38 @@ The delete confirmation is titled **"Delete file"**, reads
 `.modal-close-button` on it. The Settings modal has **no `.modal-bg` at all**,
 although `app.setting.containerEl.ownerDocument` is the main window's.
 
+**What the trashed copy holds of an edit not saved yet** (1.15.1, 2026-12-25,
+`tools/obsidian-probe/delete-unsaved.mjs`, results in
+`tools/obsidian-probe/results/2026-12-25-delete-unsaved.json`, on Linux, `trashOption`
+`local`). Each file was changed and deleted 10 to 90 ms later, well inside the two seconds
+Obsidian waits before it saves; the file on disk still held the old bytes at the delete in every
+case.
+
+| Deleted | By | `.trash/` copy |
+| --- | --- | --- |
+| a note, `TYPED` typed at its end | `app:delete-file` | the old bytes: the typing is lost |
+| the same | the tab's More options → Delete file | the old bytes |
+| the same | the Files row's menu → Delete | the typed text |
+| the same, `promptDelete` on | the command, then a click on the question's Delete | the typed text |
+| a folder holding the open, typed-in note | `fileManager.promptForDeletion` | `Folder/Inner.md` with the old bytes |
+| a canvas given a card (`canvas.createTextNode`, `requestSave`) | the same | the old bytes, no card |
+| a base given a view (`setViewData`, `requestSave`) | the same | the old bytes |
+
+So Obsidian does not save before it trashes. The two cases that kept the text are the two in
+which a press landed outside the editor first (the row's menu, the question's button), which
+saves the note on its own. With `trashOption` `none` the file went and nothing was left to
+read. No notice in any case.
+
+**Scoria differs on purpose:** it saves what is unsaved in a file, and in every file of a
+folder, before either trash takes it, so the trashed copy always holds the last thing typed
+(`Workspace::save_before_delete`), text in a property's field or a table cell that is still
+open included: the field is written first, as a quit writes it
+([[#Observed leaving an open field, Obsidian 1.15.1]]). Edits their file cannot take (another program changed or
+deleted it, or it cannot be written) go to the copy beside it that a closing tab would write,
+under its notice. A permanent delete saves nothing first. Like Obsidian it shows no notice for
+the save. When the delete itself then fails, the edits stay in their view; and edits no copy
+could be written of are kept, under their notice, whatever is deleted.
+
 ### The attachment-location dropdown
 
 Settings → Files and links → "Default location for new attachments" is a
@@ -4919,12 +4951,25 @@ reading view's and the File properties pane -- from `scoria_cache::known_propert
 `property_values`, matched and ordered by `scoria_suggest::property` and drawn by
 `suggest::render_property_list` under the open field. Differences left: the notes are met in
 path order, which is not the order Obsidian's cache has them in, so untyped keys and values
-that differ only in case can come in another order; and a row whose key is in no `types.json`
-takes its type from the note's own value, so `k07` chosen opens a text field (with no list,
-since the list goes by the vault's type) where Obsidian opens a number field. What is typed
-there is written as the vault's type all the same, `k07: 5` and not `k07: "5"`
-(`scoria_suggest::property::written_type`); a key that is a list only by other notes' values
-is the exception and is written as the one scalar typed, where Obsidian's pills write a list.
+that differ only in case can come in another order; and a key that is a list only by other
+notes' values opens a text field and is written as the one scalar typed, where Obsidian's
+pills write a list. A row with no value whose key is in no `types.json` is drawn as the
+vault's other notes have the key (2026-12-25; it was a text field until then): `k07` chosen
+opens a number field, a date a date field, a checkbox a checkbox, in all three places
+(`properties::drawn_type`), and what is typed is written as that type, `k07: 5` and not
+`k07: "5"` (`scoria_suggest::property::written_type`). A note that holds a key with no value
+does not decide the key's type (`scoria_cache::known_properties`): met first, it made `k07` a
+text key for the whole vault, the blank field offered a value list and wrote `k07: "5"`.
+
+The vault is read once for an open field, not on every key. The names with their types, a
+key's values and the tags are kept (`editor::property_suggest::VaultScan`) until the index
+changes a note (`MetadataCache::notes_revision`) or `types.json` changes; the values and the
+tags also go when the field closes. Before, each list walked every note up to three times.
+On a generated vault of 5,000 notes (5,052 keys, 100 values under one key; a debug build,
+2026-12-25) working out a list took a median 34.8 ms with a walk for every list and 11.2 ms
+with the scan kept, 105 lists and 105 walks against 3; a key typed into a name took 56 ms and
+then 32 ms from the key to the next idle frame, into a list's input 53 ms and 33 ms, with an
+idle frame at 16 ms. What is left is matching and ordering 5,052 names.
 
 Seven things the first build got wrong were found by driving it on a copy of the probe's
 vault on 2026-12-25, and are as follows now:
@@ -4967,6 +5012,66 @@ what typing an item did before there were suggestions. `types.json` is never wri
 pick. A name typed in another case than a key the note has (`status` beside `Status`) and
 written with Tab makes a second key, as it did before; Enter takes the first row instead
 (`Status2` in the probe's vault).
+
+## Observed leaving an open field, Obsidian 1.15.1
+
+Probed on 2026-12-25 with `tools/obsidian-probe/open-field-leave.mjs` (installer 1.13.7, a
+private headless sway; the window title read "Obsidian 1.15.1" before and after; results in
+`tools/obsidian-probe/results/2026-12-25-open-field-leave.json`). The note had four
+properties (text, number, list, checkbox), a table and a nested list.
+
+- **Shift+Tab in a property field goes to the row's other field**, and back: from `status`'s
+  value to its name, to its value, to its name, for as many presses as were made; from a
+  name to that row's value, a checkbox's too. It never leaves the row and never changes the
+  note's text. What was typed is written on the way: `draftX` typed and Shift+Tab left
+  `status: draftX`, `ratinXg` typed in a name renamed the key.
+- **Tab** from a name goes to its value, then over the rows themselves (each row's container
+  takes focus, not its fields), "Add property", and the document.
+- **A switch of mode writes the field**: `markdown:toggle-preview`, `editor:toggle-source` and
+  Ctrl+E each left `status: draftX` on disk at once.
+- **Save does not**: with `draftX` typed, `editor:save-file` and Ctrl+S left the file as it was
+  and the field open and focused.
+- **The window closed with a field open**: a property's value and a property's name typed and
+  not left are **lost** (the bytes unchanged at the next launch); a table cell's text is
+  saved (`| Q1  | 2   |`); a name typed in the inline title renames nothing.
+
+Not looked at: the File properties pane and the reading view's block, a Bases cell, a canvas
+card, and a field with an input method's composition open.
+
+**Scoria** (2026-12-25):
+
+- Shift+Tab in a property field writes it and opens the row's other field
+  (`properties::other_part`), in Live Preview's block, the reading view's and the File
+  properties pane. Before, it outdented the line the hidden caret was on -- a list value's
+  `  - rock` in the frontmatter became `- rock` -- and in the reading view and the pane it
+  typed a tab into the field. A new row's empty name stays where it is, as Tab leaves it.
+- A switch of mode writes the open property field and the open table cell first
+  (`Editor::commit_open_fields`, from `Workspace::set_mode` and `Editor::set_live_preview`).
+  The field used to stay open and unseen in Source mode, where typing went to it and not to
+  the note.
+- Save leaves the field open and unwritten, as Obsidian does.
+- **Quit writes every open field, which Obsidian does not**: a property's value or name, a
+  table cell in a callout (a cell elsewhere is in the buffer on every key already), a Bases
+  cell, the fields of a note in a canvas card and of a hover preview being edited
+  (`Workspace::on_quit`). A departure on purpose: nothing typed is dropped. A Bases cell
+  opened and not typed into writes nothing. The inline title is the exception and renames
+  nothing, as in Obsidian: a rename rewrites links in other files and is not started on the
+  way out. "Reload app without saving" writes none of it, as its name says.
+- A composition an input method still has open when a field is written is written as it
+  stands, once: what the input method sends afterwards for that composition -- its last
+  steps, and its commit -- is dropped (`inline_field::LeftComposition`). The commit is known
+  by its text being the last step's, or by a step having come since the field closed: `ni
+  hao` composed on and committed as `你好` is dropped whole. A commit of other text with no
+  step before it cannot be told from a key and is typed at the caret. Driven with a client of
+  sway's `input-method-v2` over a switch to Source mode and over a quit (`ni` composed in
+  `status`'s value left `status: draftni` each time); fcitx and ibus were not installed.
+- **A name another row has is not written**, by any way of leaving the field (Tab, Enter,
+  Shift+Tab, a click away, a switch of mode, a quit): a new row named `status` beside
+  `status: draft`, or `rating` renamed to `status` (`properties::takes_a_rows_name`). Tab and
+  Enter go on to the value of the row that has the name. Written, the new row emptied the
+  other's value and the rename left the key twice, which Obsidian reads as no properties at
+  all. A name in another case is another key and is written, as before. **Unprobed**: what
+  Obsidian's own field does with such a name.
 
 ## Observed auto-pair behavior, Obsidian 1.14.4
 
@@ -8083,6 +8188,21 @@ waits while a composition, a property field, a cell of a callout's table or the
 link popup is open, under a notice when that takes longer than a save would, and
 for a second after the last write to the file (ten at most), whose writer may not
 be done. An open table cell stays open over it. The same goes for a note edited in a canvas card or in a page preview.
+Edits that are about to be dropped (below) wait for neither, but are not merged
+with a file written less than a second ago: they go to the copy, and the file
+is left to its writer. Scoria's own save is not such a write: the same note
+edited in two panes is saved from both at quit, in the one file.
+
+*A save the system refuses* (a full disk, a file that takes no writes, a share
+that is gone) leaves the file as it was and the edits under such a notice too,
+with both buttons: "“Note.md” could not be saved: Permission denied (os error
+13). Your edits to it are not saved; saving them is tried again until it
+works." It is tried again after 2, 4, 8, 16 and 32 seconds and every minute
+from then on, and at once when the file or its folder changes (made writable
+again, room made beside it); the notice goes with the save that works. A save
+of a note, a canvas or a base is synced (`fdatasync`) before it counts, so a
+failure that only shows as the bytes reach the disk or the share is one of
+these.
 
 *Everything else* (a conflict in a note, any outside change to a canvas or a
 base, embedded ones too, a deleted file) leaves the edits on screen under a
@@ -9907,8 +10027,133 @@ Where Scoria does not follow codemirror-vim:
   drawn from top right to bottom left starts one column past its right edge.
 - `$` then `h` is a column again (as in Vim); codemirror-vim keeps the block ragged until a
   motion that can leave an infinite column.
-- `.` does not repeat a visual-mode change, block or not, and a count before `Ctrl-V` is
-  ignored (codemirror-vim selects that many characters).
+- A count before `Ctrl-V` is ignored (codemirror-vim selects that many characters).
+- `Ctrl-V` keeps the column `j` and `k` were aiming for, so `j`, `Ctrl-V`, `k` goes back to
+  it and `$`, `Ctrl-V`, `j` is ragged. In codemirror-vim `Ctrl-V` is an action like `v`, and
+  clears it (see the next section).
+
+`.` after a change made in a block is in
+[[#Vim repeat, the goal column and macros, from codemirror-vim's source]].
+
+## Vim repeat, the goal column and macros, from codemirror-vim's source
+
+Not probed in Obsidian: written from the source and the tests of codemirror-vim
+(`@replit/codemirror-vim` 6.4.0 and its `@replit/codemirror-vim-core` 0.1.0, `vim.js` and
+`test/vim_test.js`), the Vim mode Obsidian's editor runs. Built on 2026-12-25. Where
+codemirror-vim differs from Vim, Scoria follows codemirror-vim, except where the last list
+says otherwise.
+
+**`.`, the last change again** (`repeatLastEdit`):
+
+- **A count replaces the change's own**, it does not multiply it: `2dw` then `3.` deletes
+  three words. The count stays: the next plain `.` deletes three again
+  (`repeatOverride`). For `i`, `a`, `I`, `A`, `o` and `O` it is how many times the typed
+  text goes in (`3ix<Esc>` then `.` types three, `2.` two); for an operator that ends in
+  insert mode it is the motion's, and the text is typed once (`cw` then `2.` changes two
+  words to one copy of it). `3o` opens three lines, and so does `3.` after `o`.
+- **`p`, `P`, `J` and `r` keep the count they were typed with**: they are actions, and a
+  count before `.` does not reach an action. `3.` after `rx` replaces one character.
+- **An operator from visual mode is repeated over a selection of the same extent that
+  starts at the cursor** (`lastSel`): `d`, `x`, `X`, `D`, `c`, `s`, `S`, `C`, `R`, `>`,
+  `<`, `~`, `u`, `U`, `g~`, `gu` and `gU`. Only the distances
+  between the selection's two ends are kept, not which end the cursor was on, so a
+  selection made backwards is repeated forwards.
+  - Within one line: as many characters, from the cursor.
+  - Over several lines: as many lines, ending in the cursor's column of the last one
+    (not the column it ended in the first time).
+  - `V`: as many lines.
+  - `Ctrl-V`: a block as many lines high and as many columns wide, its top left corner at
+    the cursor; ragged again if `$` made it so. The width is kept where the block's last
+    line is shorter, and a block reaching past the last line stops there.
+  - `c` and its kin type the text again after it, on every line of a block.
+  - The reselection is the one `gv` then selects.
+- **A block's `I` or `A` is repeated as its text only**, at the cursor's column on the
+  cursor's line and as many lines below it as the block was high
+  (`repeatInsertModeChanges`): not at the block's old place, and for `A` not after a
+  block's width, which codemirror-vim's own test leaves as a TODO. The cursor ends one
+  column right of where it was. Outside a block, a visual `I` or `A` is repeated as its
+  text at the cursor, a count's times.
+- **`r`, `J` and `p` from visual mode are repeated as normal mode's**: codemirror-vim keeps
+  no selection for an action, so `.` is `r` and the same character on one character, `J`
+  on two lines, `p` of the unnamed register at the cursor.
+- **One undo step** for one `.`.
+
+**The column `j` and `k` aim for** (`lastHPos`, read only while `lastMotion` is a vertical
+motion, `$` or `|`):
+
+- `j`, `k` and the scroll keys keep it through shorter lines; `$` makes it every line's
+  end, and `5|` makes it column 5 even on a line too short to stand there.
+- **Any other finished command drops it**, and the next `j` or `k` starts from the column
+  the cursor is in: every other motion (a search, a mark, a find, `w`), every operator
+  (`dd`, `x`, `>>`, `~`, a yank too), `p`, `u` and `Ctrl-R`, `J`, `r`, `.`, `m`, `v` and `V`,
+  `gv`, `Ctrl-O` and `Ctrl-I`, `q` and `@`, the `z` keys, entering insert mode and leaving
+  it. So `j`, `dd`, `j` goes down in the column `dd` left the cursor in, not the one the
+  first `j` remembered. A count being typed, a register being named and Escape are not
+  commands and keep it.
+- **A cursor moved from outside drops it**: a click, a command of the editor's, another
+  file opened in the tab.
+
+**Macros** (`enterMacroRecordMode`, `replayMacro`, `executeMacroRegister`):
+
+- **`q{register}` starts recording, `q` ends it**, in normal and visual mode. A register is
+  a letter or a digit; `q` followed by anything else records nothing. While it records,
+  `recording @a` shows along the bottom of the editor, where the `/` line shows (the
+  control socket's `state.editor.vim_recording` is the register, or null). A letter in
+  either case names the same register, and recording empties it first: `qA` does not
+  append.
+- **In insert mode `q` is a letter.** What insert mode typed is recorded when Escape leaves
+  it, as text, beside the keys: the register's text is the keys pressed outside insert
+  mode (`qaifoo<Esc>q` leaves `i` in `a`), which is what `"ap` puts.
+- **The register is an ordinary one.** Its text is the keys, the named ones as
+  `<Esc>`, `<CR>`, `<BS>`, `<Del>`, `<Space>`, `<Left>`, `<Right>`, `<Up>`, `<Down>`,
+  `<Home>`, `<End>` and `<C-v>`; `"ap` puts it, and text yanked or deleted into a register
+  plays as keys (`"ayy` on a line reading `dw`, then `@a`). A line break in the text is no
+  key. An upper-case name on a yank or delete appends to the register (`"Ayw`), which
+  becomes line-wise once anything line-wise is added, and the unnamed register takes the
+  whole.
+- **`@{register}` plays it, `@@` the one last played or recorded**, a count that many
+  times. `@"` is the unnamed register and `@+` the clipboard. An empty register plays
+  nothing. `@:` runs the last `:` line again, a count's times (the `:` register, which
+  only `@` reads), and `@@` after it does too.
+- **Undo takes back one replayed change at a time**, not the macro: codemirror-vim hands
+  each replayed key to the editor as it would a typed one, and nothing groups them.
+- **A recording belongs to the editor it was started in** and goes on over another file
+  opened in that tab; it ends with `q` there and nothing else.
+
+Where Scoria does not follow codemirror-vim:
+
+- **A command that fails ends the replay**, the rest of the macro, its count and any macro
+  that called it, as in Vim: a motion with nowhere to go (`j` on the last line, `l` at a
+  line's end, `w` at the note's end), a search or find with no match, an unset mark, a text
+  object that is not there, `x` on an empty line, `r` with too few characters, `p` of an
+  empty register, an unknown key. codemirror-vim has no such rule: `executeMacroRegister`
+  feeds every key whatever the last one did, so `10@a` of a macro ending in `j` runs ten
+  times on the last line.
+- **A macro may play itself**, which is how Vim macros loop until a command fails: while
+  `qa` records, `@a` plays nothing, and on replay it goes round until a command fails. One
+  that never fails is cut off after 100,000 keys or three seconds, whichever comes first
+  (the keys are fed in one go with the window waiting, and a macro that grows the text as
+  it runs, `qaP@aq`, slows with every round), and so are macros nested 200 deep. What it
+  did by then stays, a change to an undo step. In codemirror-vim `@a` while recording `a`
+  recurses until the JavaScript stack overflows.
+- **The `/`, `?` and `:` lines are recorded as typed**, in the register's text
+  (`/two<CR>`). codemirror-vim records a search's text beside the keys, as it does insert
+  mode's, and does not record a `:` line at all: replaying one opens the empty prompt.
+- **`q` that `f`, `t`, `r`, `m`, `"` or a mark is waiting for is that character**, and is
+  recorded. In codemirror-vim any `q` pressed outside insert mode ends the recording.
+- **`.` after `@a` repeats the macro's last change**, as Vim does. codemirror-vim records
+  no change while it replays, though the text the macro last typed replaces the one `.`
+  remembers (its `macro_insert_repeat` passes either way).
+- **A register yanked into and then played types its own insert-mode text**: the keys up
+  to `<Esc>` after an `i` or an `A` are the text. codemirror-vim has no recorded text for
+  them and throws.
+- **Only a change is `.`'s to repeat.** In codemirror-vim a yank is recorded too, so `x`,
+  `yw`, `.` yanks again.
+- **Registers and a recording are the editor's**, one set a pane. codemirror-vim keeps both
+  for the whole app, so there a recording started in one pane takes the keys pressed in
+  the next, and a macro recorded in one plays in the other.
+- **`.` with no change yet to repeat does nothing**, and a `.` is never part of the change
+  it repeats.
 
 ## Observed editor context menu and view header actions, Obsidian 1.14.5 (installer build 1.13.7)
 

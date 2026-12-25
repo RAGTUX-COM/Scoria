@@ -1302,6 +1302,22 @@ impl CanvasView {
         self.edited(cx);
     }
 
+    /// [`Editor::commit_open_fields`] for the editor open in a card. A text
+    /// card takes the text here: its editor's own word of the change is
+    /// heard after whoever asked has saved the canvas.
+    pub fn commit_open_fields(&mut self, cx: &mut Context<Self>) {
+        let Some(card) = self.card_editor.as_ref() else {
+            return;
+        };
+        let (id, editor, text_card) = (card.id.clone(), card.editor.clone(), card.note.is_none());
+        if editor.update(cx, |e, cx| e.commit_open_fields(cx)) && text_card {
+            let text = editor.read(cx).text().to_string();
+            self.scene
+                .card_session_edited(CardSession::Text, &id, &text);
+            self.edited(cx);
+        }
+    }
+
     /// The editor open in a card, for the socket's typing.
     pub fn card_editor(&self) -> Option<&Entity<Editor>> {
         self.card_editor.as_ref().map(|c| &c.editor)

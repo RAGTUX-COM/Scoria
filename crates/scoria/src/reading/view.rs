@@ -993,6 +993,9 @@ pub(crate) struct PropertiesHost {
     pub selected_pill: Option<usize>,
     /// `propertiesInDocument`: `Hidden` draws nothing at all.
     pub mode: PropertiesInDocument,
+    /// What the vault's notes make of a key, for the type a row with no
+    /// value is drawn as ([`crate::properties::drawn_type`]).
+    pub vault_types: Option<crate::properties::VaultTypes>,
     /// The key whose menu is open, if any.
     pub menu: Option<String>,
     /// Whether that menu's "Property type" submenu is open.
@@ -4933,9 +4936,10 @@ impl<'a> Renderer<'a> {
         let heading = host.is_none_or(|h| h.heading);
         let folded = heading && self.toggled.contains(&PROPERTIES_FOLD_ID);
         let mut next_id = PROPERTY_ID_BASE;
+        let vault_types = host.and_then(|h| h.vault_types.as_ref());
         let rows = crate::properties::rows(
             entries,
-            |key| scoria_formats::properties::type_of(key, entries, self.property_types),
+            |key| crate::properties::drawn_type(key, entries, self.property_types, vault_types),
             &mut next_id,
         );
         let on_toggle = self.on_toggle.clone();

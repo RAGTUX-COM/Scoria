@@ -4770,6 +4770,10 @@ pub struct Workspace {
     copied: Vec<(String, String)>,
     /// Edits that could be saved with another program's change, and wait.
     merge_waits: Vec<kept::MergeWait>,
+    /// Saves the system refused, tried again until they go through.
+    failed_saves: kept::FailedSaves,
+    /// The files a save just wrote, as it left them.
+    own_writes: Vec<kept::OwnWrite>,
     /// The keyboard's place while it is on a notice's buttons, and the
     /// button: its notice's id and which one.
     notice_focus: FocusHandle,
@@ -5591,12 +5595,7 @@ impl Workspace {
                         this.change_setting(change.as_ref().clone(), cx)
                     }
                     SettingsEvent::Report(message) => this.report(message.clone(), cx),
-                    SettingsEvent::Quit => {
-                        if this.on_quit(cx) {
-                            crate::control::cleanup();
-                            cx.quit();
-                        }
-                    }
+                    SettingsEvent::Relaunch => this.relaunch(cx),
                     SettingsEvent::ViewSnapshots => this.view_snapshots(window, cx),
                     SettingsEvent::ClearSnapshots => this.clear_snapshots(cx),
                     SettingsEvent::Ribbon { plugin, hidden } => {
@@ -5903,6 +5902,8 @@ impl Workspace {
             rescuing: false,
             copied: Vec::new(),
             merge_waits: Vec::new(),
+            failed_saves: Default::default(),
+            own_writes: Vec::new(),
             notice_focus: cx.focus_handle(),
             notice_pick: None,
             save_task: None,
@@ -6000,6 +6001,7 @@ impl Workspace {
         self.loose.clear();
         self.given_up.clear();
         self.refused_at = None;
+        self.forget_failed_saves();
         self.notices.keep_only(Vec::new());
         self.clear_buffer(cx);
         self.canvas.update(cx, |c, cx| c.release(cx));
@@ -7945,6 +7947,26 @@ impl Workspace {
                             tab.path = None;
                         }
                     }
+                    // Another group's editor on it holds nothing unsaved
+                    // (or it would be kept): emptied, or the pane went on
+                    // painting the note under a tab that says "New tab",
+                    // and a click into it panicked on the stale lines.
+                    for (ix, group) in self.groups.iter().enumerate() {
+                        let editor = group.editor.read(cx);
+                        let shown = group.tabs.get(group.active_tab);
+                        if ix != self.active_group
+                            && shown.is_some_and(|t| t.path.is_none())
+                            && editor.name.as_ref() == path.as_str()
+                            && !editor.is_dirty()
+                        {
+                            group
+                                .editor
+                                .update(cx, |e, cx| e.set_text("", String::new(), cx));
+                            let none =
+                                reading::build_with("", "", state.as_ref(), state.build_options());
+                            group.reading.update(cx, |r, cx| r.set_note(None, none, cx));
+                        }
+                    }
                     // A canvas or a base another group shows stays there
                     // with what it could not save, as the active one's does.
                     for (ix, group) in self.groups.iter_mut().enumerate() {
@@ -9632,6 +9654,14 @@ impl Workspace {
 
     pub fn set_mode(&mut self, mode: ViewMode, window: &mut Window, cx: &mut Context<Self>) {
         self.reset_preview(cx);
+        // A field open in the mode being left is written first, as Obsidian
+        // writes it (`open-field-leave.mjs`, `s02`): the view shown next is
+        // built from the note with it, and no field stays open unseen.
+        if mode != self.mode {
+            self.editor.update(cx, |e, cx| {
+                e.commit_open_fields(cx);
+            });
+        }
         if mode == ViewMode::Graph && self.mode != ViewMode::Graph {
             self.mode_before_graph = self.mode;
         }
@@ -13051,15 +13081,21 @@ impl Workspace {
                 .current
                 .as_deref()
                 .is_some_and(|c| c.starts_with(&format!("{path}/")));
-        // Edits made in it go with it, once it has gone.
+        // Edits made in it go with it: into the trashed copy, saved first,
+        // and once it has gone, whatever a permanent delete left unsaved.
+        let left = self.save_before_delete(path, cx);
         let changes = match state.trash(path) {
             Ok(changes) => changes,
             Err(err) => {
+                // Nothing was let go of: what could not be saved is still
+                // in its view.
                 self.report(err, cx);
+                self.review_kept(cx);
                 return;
             }
         };
         self.discard_deleted(path, cx);
+        self.keep_undeleted(left, cx);
         if was_current {
             // Nothing may write the buffer back into a file that is gone,
             // and no pane may go on describing it.
@@ -13714,13 +13750,13 @@ impl Workspace {
                 }
             });
             group.reading.update(cx, |r, _| {
-                if let Some(new) = r.path.as_deref().and_then(&after) {
+                if let Some(new) = r.path.as_deref().and_then(after) {
                     r.renamed(&new);
                 }
             });
         }
         self.kept_renamed(&after, cx);
-        if let Some(new) = self.current.as_deref().and_then(&after) {
+        if let Some(new) = self.current.as_deref().and_then(after) {
             self.current = Some(new);
         }
         // Obsidian says nothing about the rename itself. It shows one
@@ -18945,12 +18981,63 @@ impl Workspace {
             .update(cx, |s, cx| s.set_ribbon_hidden(items, cx));
     }
 
+    /// Text typed into a field of a note and not entered is written into
+    /// the note, in every editor there is, as the keyboard leaving the field
+    /// writes it ([`Editor::commit_open_fields`]): a property's name or
+    /// value, on whichever surface, and a table cell. The save that follows
+    /// then has it. Obsidian 1.15.1 loses what a property's field holds when
+    /// its window closes; here nothing typed is dropped by a quit
+    /// ([[Specification#Observed leaving an open field, Obsidian 1.15.1]]).
+    fn commit_open_fields(&mut self, cx: &mut Context<Self>) {
+        let mut editors: Vec<Entity<Editor>> =
+            self.groups.iter().map(|g| g.editor.clone()).collect();
+        editors.extend(
+            self.hover_preview
+                .shown
+                .iter()
+                .filter_map(|s| s.editing.clone()),
+        );
+        for editor in editors {
+            editor.update(cx, |e, cx| {
+                e.commit_open_fields(cx);
+            });
+        }
+        let canvases: Vec<Entity<CanvasView>> =
+            self.groups.iter().map(|g| g.canvas.clone()).collect();
+        for canvas in canvases {
+            canvas.update(cx, |c, cx| c.commit_open_fields(cx));
+        }
+    }
+
+    /// The cell open in each base is written to its note, as a press outside
+    /// the cell writes it. After the notes are saved: a note with unsaved
+    /// edits takes no cell, and the write is to the file. Made here and not
+    /// by the view's event, which would be heard once the vault had gone.
+    fn commit_open_cells(&mut self, cx: &mut Context<Self>) {
+        let mut views: Vec<Entity<BasesView>> =
+            self.groups.iter().map(|g| g.bases.clone()).collect();
+        views.extend(self.embed_views.all());
+        for view in views {
+            match view.update(cx, |b, cx| b.take_cell_edit(cx)) {
+                Some(crate::bases::edit::CellWrite::Typed { path, key, typed }) => {
+                    self.set_note_property(&view, path, key, typed, cx)
+                }
+                Some(crate::bases::edit::CellWrite::Value { path, key, value }) => {
+                    self.set_note_properties(&view, vec![(path, vec![(key, value)])], cx)
+                }
+                None => {}
+            }
+        }
+    }
+
     /// Everything that has to reach the disk before the app goes away: the
     /// note's unsaved edits and the layout. Edits their file cannot take go
     /// to a copy; false when one could not be written either, and the app
     /// has to stay ([`Self::rescue_all`]).
     pub fn on_quit(&mut self, cx: &mut Context<Self>) -> bool {
+        self.commit_open_fields(cx);
         self.flush_save(cx);
+        self.commit_open_cells(cx);
         self.flush_preview_save(cx);
         if !self.rescue_all(cx) {
             return false;
@@ -18961,6 +19048,25 @@ impl Workspace {
         }
         self.save_layout(cx);
         true
+    }
+
+    /// Settings' "Relaunch": everything is saved as on quit, and only when
+    /// this Scoria may go is the new one started
+    /// ([`crate::settings::relaunch_once_quit`]). A refused quit leaves its
+    /// notice and no second process on the vault.
+    fn relaunch(&mut self, cx: &mut Context<Self>) {
+        let Some(root) = self.state.as_ref().map(|s| s.root.clone()) else {
+            return;
+        };
+        let start = || crate::settings::start_scoria_on(&root);
+        match crate::settings::relaunch_once_quit(|| self.on_quit(cx), start) {
+            Ok(true) => {
+                crate::control::cleanup();
+                cx.quit();
+            }
+            Ok(false) => {}
+            Err(err) => self.report(format!("Scoria could not be relaunched: {err}"), cx),
+        }
     }
 
     // ----- the control socket ----------------------------------------------------

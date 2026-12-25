@@ -148,6 +148,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("delete", Delete, ctx),
         KeyBinding::new("enter", Newline, ctx),
         KeyBinding::new("tab", Tab, ctx),
+        KeyBinding::new("shift-tab", Outdent, ctx),
         KeyBinding::new("escape", CloseFind, ctx),
     ]);
 }
@@ -328,6 +329,7 @@ pub fn pane_field_keys<E: InteractiveElement>(
     let el = forward(el, editor, surface, Editor::backspace);
     let el = forward(el, editor, surface, Editor::delete);
     let el = forward(el, editor, surface, Editor::newline);
+    let el = forward(el, editor, surface, Editor::outdent);
     forward(el, editor, surface, Editor::tab)
 }
 
@@ -1178,6 +1180,12 @@ pub struct Editor {
     /// The suggestion list that goes with `property_field` as it stands;
     /// see [`property_suggest`].
     property_suggest: RefCell<Option<property_suggest::PropertySuggest>>,
+    /// What the vault's notes hold under each property, read once for as
+    /// long as it holds; see [`property_suggest::VaultScan`].
+    property_scan: Rc<RefCell<property_suggest::VaultScan>>,
+    /// The composition of a field [`Editor::commit_open_fields`] wrote and
+    /// closed under the input method.
+    left_composition: inline_field::LeftComposition,
     /// The pill a Backspace in the open list field selected, by item index.
     /// Obsidian's Backspace takes two presses — the first moves focus from
     /// the trailing input to the last pill, the second removes it — so the
@@ -1401,6 +1409,8 @@ impl Editor {
             property_field: None,
             scratch: false,
             property_suggest: RefCell::new(None),
+            property_scan: Rc::default(),
+            left_composition: inline_field::LeftComposition::default(),
             selected_pill: None,
             properties_folded: false,
             callout_folds: HashSet::new(),
@@ -1830,6 +1840,9 @@ impl Editor {
     /// built for Live Preview, so switching to it parses again.
     pub fn set_live_preview(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.live_preview != on {
+            // The fields are Live Preview's: left open they would be typed
+            // into unseen, and what they hold written by nothing.
+            self.commit_open_fields(cx);
             self.live_preview = on;
             self.pending_reveal = true;
             if on {
@@ -2613,6 +2626,7 @@ impl Editor {
             "suggest": self.describe_suggest(),
             "vim": self.vim_mode_name(),
             "vim_prompt": self.vim.as_ref().and_then(|v| v.prompt()),
+            "vim_recording": self.vim.as_ref().and_then(|v| v.recording()),
         });
         if text {
             out["text"] = serde_json::Value::String(self.buf.text().to_string());
@@ -4683,6 +4697,22 @@ impl Editor {
             self.step_table_cell(-1, 0, window, cx);
             return;
         }
+        // Shift+Tab in a properties field writes what was typed and goes to
+        // the row's other field, from the value to the name and from the
+        // name to the value, as Obsidian 1.15.1 does
+        // ([[Specification#Observed leaving an open field, Obsidian 1.15.1]]).
+        // It never reaches the text: the caret there is on a line of the
+        // block or wherever it was before the field opened, and that line
+        // lost a step of its indentation.
+        if let Some(field) = self.property_field.clone() {
+            // A new row's empty name stays as it is, as under Tab.
+            if !properties::unnamed_new_row(&field) {
+                self.commit_property_field(Some(window), cx);
+                self.property_field = properties::other_part(&field, &self.property_rows());
+                cx.notify();
+            }
+            return;
+        }
         if self
             .buf
             .outdent(self.use_tab, self.tab_size, self.smart_indent_list)
@@ -6014,7 +6044,10 @@ impl Editor {
         let mut next_id = crate::properties::PROPERTY_ID_BASE;
         properties::rows(
             &block.entries,
-            |key| props::type_of(key, &block.entries, &self.property_types),
+            |key| {
+                let vault = self.vault_types();
+                properties::drawn_type(key, &block.entries, &self.property_types, vault.as_ref())
+            },
             &mut next_id,
         )
     }
@@ -6117,6 +6150,7 @@ impl Editor {
             suggest: e.property_list(PropertySurface::Pane),
             selected_pill: e.selected_pill.filter(|_| own),
             mode: PropertiesInDocument::Visible,
+            vault_types: e.vault_types(),
             menu: e.property_menu.clone().filter(|_| own),
             menu_types: e.property_menu_types,
             menu_assigned: e.property_menu_assigned(),
@@ -6312,6 +6346,7 @@ impl Editor {
             // The reading view draws the table under "source" too; under
             // "hidden" its own setting draws nothing.
             mode: PropertiesInDocument::Visible,
+            vault_types: e.vault_types(),
             menu: e.property_menu.clone().filter(|_| own),
             menu_types: e.property_menu_types,
             menu_assigned: e.property_menu_assigned(),
@@ -7334,6 +7369,40 @@ impl Editor {
         cx.notify();
     }
 
+    /// Writes what the open fields hold into the text, as the keyboard
+    /// leaving them does, and closes them: a properties field on whichever
+    /// surface has it, with its menu, and a table cell. For whatever is
+    /// about to take the text as the note -- the app or the vault going,
+    /// the mode changing -- since what is typed into a properties field is
+    /// in no text until it is written. Says whether a field was open.
+    ///
+    /// The inline title is not one of them: leaving it renames the file,
+    /// which is the workspace's to do and not something a quit does
+    /// ([[Specification#Observed leaving an open field, Obsidian 1.15.1]]).
+    ///
+    /// A field the input method was composing in is written with the
+    /// composition as it stands, once: what the input method sends for it
+    /// afterwards has no field to go to and is dropped
+    /// ([`inline_field::LeftComposition`]).
+    pub fn commit_open_fields(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.property_field.is_none() && self.table_field.is_none() {
+            return false;
+        }
+        let composed = self
+            .property_field
+            .as_ref()
+            .or(self.table_field.as_ref().map(|c| &c.field))
+            .and_then(|f| f.text.get(f.marked.clone()?))
+            .map(str::to_string);
+        if self.commit_property_field(None, cx) {
+            self.property_menu = None;
+            self.property_surface = PropertySurface::Note;
+        }
+        self.commit_table_field(None, cx, None);
+        self.left_composition.leave(composed);
+        true
+    }
+
     fn commit_property_field(
         &mut self,
         window: Option<&mut Window>,
@@ -7343,6 +7412,12 @@ impl Editor {
         let Some(field) = self.property_field.take() else {
             return false;
         };
+        // A name another row has is written over nothing: see
+        // `properties::takes_a_rows_name`.
+        if properties::takes_a_rows_name(&field, &self.property_rows()) {
+            cx.notify();
+            return true;
+        }
         let ty = match field.key() {
             Some(key) => self.written_type(key),
             None => props::PropertyType::Text,
@@ -8398,6 +8473,7 @@ impl EntityInputHandler for Editor {
     }
 
     fn unmark_text(&mut self, _window: &mut Window, _cx: &mut Context<Self>) {
+        self.left_composition.end();
         match self.composing_mut() {
             Some(field) => field.set_marked(None),
             None => self.buf.marked = None,
@@ -8411,6 +8487,10 @@ impl EntityInputHandler for Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // The end of a composition whose field was written and closed.
+        if self.left_composition.takes(false, new_text) {
+            return;
+        }
         // An open field takes the keystrokes, and a composition's committed
         // text in the composition's place. The document changes once, when
         // a properties field commits; a table cell's is written on every key.
@@ -8455,6 +8535,9 @@ impl EntityInputHandler for Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.left_composition.takes(true, new_text) {
+            return;
+        }
         // Text is composed in the open field, never in the document behind
         // it. A table cell's composition is written as its keys are, all of
         // them one undo step.
@@ -8547,8 +8630,14 @@ impl Render for Editor {
         self.palette = Palette::from_theme(&theme);
         let base = theme.base_font_size;
         let panel = self.find.open.then(|| self.render_find_panel(&theme, cx));
-        // Vim's `/`, `?` and `:` line, along the bottom while it is typed.
-        let prompt = self.vim.as_ref().and_then(|v| v.prompt()).map(|text| {
+        // Vim's `/`, `?` and `:` line, along the bottom while it is typed,
+        // and `recording @a` there while `q` records, as codemirror-vim
+        // shows it.
+        let prompt = self.vim.as_ref().and_then(|v| {
+            v.prompt()
+                .or_else(|| v.recording().map(|r| format!("recording @{r}")))
+        });
+        let prompt = prompt.map(|text| {
             div()
                 .absolute()
                 .bottom_0()
@@ -9571,6 +9660,7 @@ impl Element for EditorElement {
                 suggest: editor.property_list(PropertySurface::Note),
                 selected_pill: editor.selected_pill.filter(|_| own),
                 mode: editor.properties_in_document,
+                vault_types: editor.vault_types(),
                 menu: editor.property_menu.clone().filter(|_| own),
                 menu_types: editor.property_menu_types,
                 menu_assigned: editor.property_menu_assigned(),

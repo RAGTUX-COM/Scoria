@@ -7,6 +7,9 @@
 //! popover, and the text of a view that is gone and could not be copied
 //! ([`Loose`]). [`fate`] says what the file allows, from what is on disk
 //! now, so a notice comes, changes and goes with the state it is about.
+//! The one thing the disk cannot be asked is whether a write would work: a
+//! save the system refused is remembered ([`FailedSaves`]) until one goes
+//! through, and tried again meanwhile.
 //!
 //! Three things follow, described in
 //! [[Development#Unsaved canvas and base edits, 2026-12-24]]:
@@ -196,6 +199,24 @@ fn is_under(path: &str, under: &str) -> bool {
             .is_some_and(|rest| rest.starts_with('/'))
 }
 
+/// Whether edits made in `held` are saved before the file or folder at
+/// `deleted` is deleted in Scoria: what was typed in the two seconds the
+/// autosave waits belongs in the copy the trash keeps. Not before a delete
+/// that keeps no copy, and not for text that is in no view any more
+/// (`loose`), which has no file to go into.
+fn saved_before_delete(held: &str, loose: bool, deleted: &str, option: TrashOption) -> bool {
+    option != TrashOption::None && !loose && is_under(held, deleted)
+}
+
+/// Whether edits made in `held` go with the file or folder at `deleted`,
+/// deleted in Scoria: those in a view do. Text held without one (`loose`)
+/// is there only because no copy of it could be written when its view
+/// went, under a notice that says it is kept; deleting the file it was
+/// typed in, or a folder above it, is not an answer to that notice.
+fn goes_with_deleted(held: &str, loose: bool, deleted: &str) -> bool {
+    !loose && is_under(held, deleted)
+}
+
 /// Where the file at `path` is after a rename in Scoria, `None` when it is
 /// where it was. `renamed` lists the files that moved, and `moved` is what
 /// was renamed, from and to. A file another program deleted is in no list,
@@ -249,6 +270,106 @@ pub(super) struct MergeWait {
 fn just_written(path: &Path) -> bool {
     let changed = std::fs::metadata(path).and_then(|m| m.modified());
     changed.is_ok_and(|at| at.elapsed().is_ok_and(|past| past < STILL_WRITTEN))
+}
+
+/// What a merge waits for. Edits that are about to go (`going`: their view
+/// closes, the app quits) wait for nothing that is open in the note, which
+/// goes with them. A file that may still be being written is not merged with
+/// even then: the half that is there would be saved as the whole, under the
+/// other program's hands. Such edits go to a copy instead.
+fn waits_on(going: bool, input: bool, written: bool) -> Option<Waits> {
+    match (input && !going, written) {
+        (true, _) => Some(Waits::Input),
+        (false, true) => Some(Waits::Written),
+        (false, false) => None,
+    }
+}
+
+/// A file as a save of Scoria's own left it. Two panes on one note with an
+/// edit each save one after the other, and the second merges with what the
+/// first wrote a moment before: that file is not one another program may
+/// still be writing, and at quit the second pane's edits must not go to a
+/// copy for it.
+pub(super) struct OwnWrite {
+    file: PathBuf,
+    left: Option<Stamp>,
+}
+
+/// When a file was changed and how long it is.
+type Stamp = (std::time::SystemTime, u64);
+
+fn stamp(file: &Path) -> Option<Stamp> {
+    let meta = std::fs::metadata(file).ok()?;
+    Some((meta.modified().ok()?, meta.len()))
+}
+
+impl OwnWrite {
+    fn of(file: &Path) -> Self {
+        OwnWrite {
+            file: file.to_path_buf(),
+            left: stamp(file),
+        }
+    }
+
+    /// Whether `file` is this one and nobody has written to it since.
+    fn is_last_to(&self, file: &Path) -> bool {
+        self.file == file && self.left.is_some() && self.left == stamp(file)
+    }
+}
+
+/// A save that the file allowed and the system refused (a full disk, a file
+/// or a share that takes no writes): the edits stay under a notice, and the
+/// save is tried again until it goes through.
+pub(super) struct FailedSave {
+    key: KeptKey,
+    /// The system's words for the last failure.
+    error: String,
+    tries: u32,
+    /// The file and its folder as the failure left them.
+    seen: Seen,
+}
+
+/// The saves that failed, and the timer of the next try.
+#[derive(Default)]
+pub(super) struct FailedSaves {
+    list: Vec<FailedSave>,
+    retry: Option<Task<()>>,
+}
+
+/// What can be told of a file and of its folder without reading them: when
+/// they changed, how long they are, who may write. A change to either after
+/// a save failed may be what the save waited for (the file made writable
+/// again, room made beside it), and the save's own failure changes neither
+/// once it is over.
+type Seen = [Option<(Option<std::time::SystemTime>, u64, std::fs::Permissions)>; 2];
+
+fn seen(file: &Path) -> Seen {
+    let of = |path: &Path| {
+        let meta = std::fs::symlink_metadata(path).ok()?;
+        Some((meta.modified().ok(), meta.len(), meta.permissions()))
+    };
+    [of(file), file.parent().and_then(of)]
+}
+
+/// The longest a failed save waits for its next try.
+const RETRY_AT_MOST: Duration = Duration::from_secs(60);
+
+/// How long after its `tries`th failure a save is tried again: the
+/// autosave's two seconds, then twice as long each time, a minute at most.
+/// A disk that stays full is not written to every two seconds for hours.
+fn retry_after(tries: u32) -> Duration {
+    let doubled = 1u32
+        .checked_shl(tries.saturating_sub(1))
+        .unwrap_or(u32::MAX);
+    AUTOSAVE_DELAY.saturating_mul(doubled).min(RETRY_AT_MOST)
+}
+
+/// The notice over edits whose save failed.
+fn failed_message(path: &str, error: &str) -> String {
+    format!(
+        "“{path}” could not be saved: {error}. Your edits to it are not saved; \
+         saving them is tried again until it works."
+    )
 }
 
 /// How long after a refusal to quit or to leave the vault the same question
@@ -511,13 +632,18 @@ impl Workspace {
                     return true;
                 }
                 (Fate::Save, _) => {
-                    match scoria_vault::write_no_follow(&absolute, contents.as_bytes()) {
+                    // Synced: a failure that only shows once the bytes are
+                    // on their way (a network share, a disk that fills) is
+                    // one of this save, not of nobody.
+                    match scoria_vault::write_no_follow_synced(&absolute, contents.as_bytes()) {
                         Ok(()) => {
+                            self.own_writes.retain(|w| w.file != absolute);
+                            self.own_writes.push(OwnWrite::of(&absolute));
                             self.saved(held, &contents, &absolute, cx);
                             self.report_saved(path, cx);
                         }
                         Err(err) => {
-                            self.report(format!("Could not save {path}: {err}"), cx);
+                            self.save_failed(held, &absolute, &err, cx);
                             return false;
                         }
                     }
@@ -540,9 +666,58 @@ impl Workspace {
         false
     }
 
+    /// The file allowed the save of `held` and the system did not: the edits
+    /// are kept under a notice that stays ([`Self::review_kept`], which
+    /// every caller of a save runs), and the save is tried again later, each
+    /// time later than the last ([`retry_after`]). A change to the file or
+    /// its folder tries at once ([`Self::retry_held`]).
+    fn save_failed(
+        &mut self,
+        held: &Held,
+        absolute: &Path,
+        err: &std::io::Error,
+        cx: &mut Context<Self>,
+    ) {
+        let key = held.key();
+        let before = self.failed_saves.list.iter().position(|f| f.key == key);
+        let tries = before.map_or(0, |ix| self.failed_saves.list.remove(ix).tries) + 1;
+        self.failed_saves.list.push(FailedSave {
+            key,
+            error: err.to_string(),
+            tries,
+            seen: seen(absolute),
+        });
+        // The soonest of them: one that just failed anew is tried before
+        // one that has failed for an hour.
+        let soonest = self.failed_saves.list.iter().map(|f| f.tries).min();
+        let wait = retry_after(soonest.unwrap_or(tries));
+        self.failed_saves.retry = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(wait).await;
+            this.update(cx, |ws, cx| ws.retry_failed_saves(cx)).ok();
+        }));
+        cx.notify();
+    }
+
+    /// The vault is left: its failed saves and the timer of their next try
+    /// are not the next vault's, where a group's editor is the same one and
+    /// a note may have the same name.
+    pub(super) fn forget_failed_saves(&mut self) {
+        self.failed_saves = FailedSaves::default();
+        self.own_writes.clear();
+    }
+
+    /// Tries every save again, as the autosave does and as quietly.
+    fn retry_failed_saves(&mut self, cx: &mut Context<Self>) {
+        self.failed_saves.retry = None;
+        let autosaving = std::mem::replace(&mut self.autosaving, true);
+        self.flush_save(cx);
+        self.autosaving = autosaving;
+    }
+
     /// `contents` is in the file, written here or by somebody else.
     fn saved(&mut self, held: &Held, contents: &str, absolute: &Path, cx: &mut Context<Self>) {
         self.merge_waits.retain(|w| w.key != held.key());
+        self.failed_saves.list.retain(|f| f.key != held.key());
         let state = self.state.clone();
         match &held.holder {
             Holder::Note(e) => {
@@ -572,12 +747,9 @@ impl Workspace {
         cx.notify();
     }
 
-    /// What the merge of `held` has to wait for, noted in `merge_waits`.
-    /// Nothing once the edits are about to go.
+    /// What the merge of `held` has to wait for, noted in `merge_waits`
+    /// ([`waits_on`]).
     fn merge_waits_on(&mut self, held: &Held, cx: &App) -> Option<Waits> {
-        if self.rescuing {
-            return None;
-        }
         let key = held.key();
         let since = self.merge_waits.iter().find(|w| w.key == key);
         let since = since.map_or_else(Instant::now, |w| w.since);
@@ -591,10 +763,11 @@ impl Workspace {
             .as_ref()
             .map(|s| s.vault().absolute(&held.path))
             .filter(|_| since.elapsed() < WRITTEN_LONG_ENOUGH);
-        let on = match input {
-            true => Some(Waits::Input),
-            false => file.filter(|f| just_written(f)).map(|_| Waits::Written),
-        };
+        // Scoria's own save a moment ago is no other program at work. Only
+        // asked of edits about to go: the others lose nothing by the wait.
+        let own = |f: &Path| self.rescuing && self.own_writes.iter().any(|w| w.is_last_to(f));
+        let written = file.is_some_and(|f| just_written(&f) && !own(&f));
+        let on = waits_on(self.rescuing, input, written);
         self.merge_waits.retain(|w| w.key != key);
         self.merge_waits.push(MergeWait { key, since, on });
         on
@@ -602,8 +775,8 @@ impl Workspace {
 
     /// Takes another program's `raw` in beside the edits `held` holds. Not
     /// while something open there has places in the text (a composition, a
-    /// property field) or the file may still be being written, unless the
-    /// edits are about to go.
+    /// property field), unless the edits are about to go, and never while
+    /// the file may still be being written.
     fn merge(&mut self, held: &Held, raw: &str, cx: &mut Context<Self>) -> bool {
         if self.merge_waits_on(held, cx).is_some() {
             return false;
@@ -783,6 +956,13 @@ impl Workspace {
         let all = self.held(cx);
         self.merge_waits
             .retain(|w| all.iter().any(|h| h.key() == w.key));
+        let failed = &mut self.failed_saves;
+        failed.list.retain(|f| all.iter().any(|h| h.key() == f.key));
+        if failed.list.is_empty() {
+            failed.retry = None;
+        }
+        // Only the write that is the file's last change is asked for.
+        self.own_writes.retain(|w| just_written(&w.file));
         for held in all {
             let group = held.leaf.as_ref().map(|(g, _)| *g);
             let window = self.window_of_group(group.unwrap_or(self.active_group_id()));
@@ -804,6 +984,17 @@ impl Workspace {
                     wanted.push((held.key(), message, window, Vec::new()));
                     continue;
                 }
+                // The file would take them and the system did not: the same
+                // two ways out, and a save that is tried again meanwhile.
+                Fate::Save => {
+                    let failed = |f: &&FailedSave| f.key == held.key();
+                    if let Some(failed) = self.failed_saves.list.iter().find(failed) {
+                        let message = failed_message(&held.path, &failed.error);
+                        let actions = vec![NoticeAction::SaveCopy, NoticeAction::UseDisk];
+                        wanted.push((held.key(), message, window, actions));
+                    }
+                    continue;
+                }
                 _ => continue,
             };
             let mut actions = vec![NoticeAction::SaveCopy];
@@ -820,11 +1011,26 @@ impl Workspace {
     /// A change to the vault's files may have made room for held edits: a
     /// merge that waited, a file put back as it was.
     pub(super) fn retry_held(&mut self, cx: &mut Context<Self>) {
+        // A save that failed is tried at once when its file or folder is
+        // not as the failure left it: made writable again, or with room
+        // made beside it. Not for any change at all: a failed write is one
+        // itself, and would be its own reason to write again.
+        let absolute = |f: &FailedSave| {
+            let state = self.state.as_ref()?;
+            Some(state.vault().absolute(&f.key.path))
+        };
+        let changed = |f: &FailedSave| absolute(f).is_some_and(|at| seen(&at) != f.seen);
+        if self.failed_saves.list.iter().any(changed) {
+            self.retry_failed_saves(cx);
+        }
+        // The others have their own timer: a full disk would be written to
+        // every two seconds otherwise, each failed write being a change.
+        let failing = |h: &Held| self.failed_saves.list.iter().any(|f| f.key == h.key());
         if self.save_task.is_none()
             && self
                 .held(cx)
                 .iter()
-                .any(|h| !matches!(self.fate_of(h, cx).0, Fate::Refuse(_)))
+                .any(|h| !failing(h) && !matches!(self.fate_of(h, cx).0, Fate::Refuse(_)))
         {
             self.schedule_save(cx);
         }
@@ -832,8 +1038,21 @@ impl Workspace {
 
     pub(super) fn describe_kept(&self, cx: &App) -> Value {
         let kept = self.held(cx).into_iter().filter_map(|held| {
-            let (Fate::Refuse(why), _) = self.fate_of(&held, cx) else {
-                return None;
+            let failed = |f: &&FailedSave| f.key == held.key();
+            let why = match self.fate_of(&held, cx).0 {
+                Fate::Refuse(why) => why,
+                Fate::Save => {
+                    let failed = self.failed_saves.list.iter().find(failed)?;
+                    return Some(json!({
+                        "path": held.path,
+                        "kind": held.kind(),
+                        "why": "save-failed",
+                        "error": failed.error,
+                        "tries": failed.tries,
+                        "actions": ["copy", "disk"],
+                    }));
+                }
+                _ => return None,
             };
             Some(json!({
                 "path": held.path,
@@ -1149,13 +1368,110 @@ impl Workspace {
         }
     }
 
+    /// The file or folder at `path` is about to go to the trash: edits made
+    /// in it are saved first, so the copy in the trash holds them
+    /// ([`saved_before_delete`]), what a field open in it holds among them
+    /// ([`Self::commit_fields_under`]). Those their file cannot take (another
+    /// program changed or deleted it, it cannot be written) are written to a
+    /// copy beside it under a notice, as they are when their tab closes; for
+    /// a folder that copy is trashed with the rest.
+    ///
+    /// Nothing is let go of here: the delete may still fail, and the edits
+    /// are then where they were ([`Self::discard_deleted`] lets go of them
+    /// once the file has gone). Answered are the edits no copy could be
+    /// written of, file and text, for [`Self::keep_undeleted`]. No "saved"
+    /// notice: Obsidian shows nothing for a delete.
+    pub(super) fn save_before_delete(
+        &mut self,
+        path: &str,
+        cx: &mut Context<Self>,
+    ) -> Vec<(String, String)> {
+        let Some(option) = self.state.as_ref().map(|s| s.trash_option()) else {
+            return Vec::new();
+        };
+        if option != TrashOption::None {
+            self.commit_fields_under(path, cx);
+        }
+        let going = |h: &Held| {
+            let loose = matches!(h.holder, Holder::Loose(_));
+            saved_before_delete(&h.path, loose, path, option)
+        };
+        let held: Vec<Held> = self.held(cx).into_iter().filter(going).collect();
+        let mut left = Vec::new();
+        let nested = std::mem::replace(&mut self.rescuing, true);
+        let quiet = std::mem::replace(&mut self.autosaving, true);
+        for held in held {
+            if self.settle(&held, cx) {
+                continue;
+            }
+            let Some(contents) = self.contents_of(&held, cx) else {
+                continue;
+            };
+            match self.write_copy_of(&held, cx) {
+                Ok(copy) => self.report(
+                    format!(
+                        "Your unsaved edits to “{}” could not be saved in it. \
+                         They are in “{copy}”.",
+                        held.path
+                    ),
+                    cx,
+                ),
+                Err(err) => {
+                    self.report(err, cx);
+                    left.push((held.path.clone(), contents));
+                }
+            }
+        }
+        self.autosaving = quiet;
+        self.rescuing = nested;
+        left
+    }
+
+    /// What an open field of a note at or under `path` holds was typed
+    /// too, and is in no text until the field is written
+    /// ([`Editor::commit_open_fields`]): written here, it is among the edits
+    /// [`Self::save_before_delete`] saves into the file the trash takes. A
+    /// canvas there writes the field of the card open in it. Fields of
+    /// other files stay open: nothing takes their text.
+    fn commit_fields_under(&mut self, path: &str, cx: &mut Context<Self>) {
+        let mut editors: Vec<Entity<Editor>> =
+            self.groups.iter().map(|g| g.editor.clone()).collect();
+        let previews = self.hover_preview.shown.iter();
+        editors.extend(previews.filter_map(|s| s.editing.clone()));
+        for editor in editors {
+            if is_under(&editor.read(cx).name, path) {
+                editor.update(cx, |e, cx| {
+                    e.commit_open_fields(cx);
+                });
+            }
+        }
+        let canvases: Vec<Entity<CanvasView>> =
+            self.groups.iter().map(|g| g.canvas.clone()).collect();
+        for canvas in canvases {
+            if canvas.read(cx).path().is_some_and(|p| is_under(p, path)) {
+                canvas.update(cx, |c, cx| c.commit_open_fields(cx));
+            }
+        }
+    }
+
+    /// The file or folder was deleted, and `left` is what
+    /// [`Self::save_before_delete`] could write nowhere: kept without a view
+    /// under its notice, which offers to write the copy again.
+    pub(super) fn keep_undeleted(&mut self, left: Vec<(String, String)>, cx: &mut Context<Self>) {
+        for (path, contents) in &left {
+            self.keep_loose(path, contents);
+        }
+        self.review_kept(cx);
+    }
+
     /// The file or folder at `path` was deleted in Scoria: edits made in it
-    /// go with it. A card's edit of a note that is still there does not go
-    /// with its canvas.
+    /// go with it ([`goes_with_deleted`]). A card's edit of a note that is
+    /// still there does not go with its canvas.
     pub(super) fn discard_deleted(&mut self, path: &str, cx: &mut Context<Self>) {
         let mut cards = Vec::new();
         for held in self.held(cx) {
-            if is_under(&held.path, path) {
+            let loose = matches!(held.holder, Holder::Loose(_));
+            if goes_with_deleted(&held.path, loose, path) {
                 self.discard(&held, cx);
             } else if held.leaf.as_ref().is_some_and(|(_, l)| is_under(l, path)) {
                 cards.push(held);
@@ -1440,6 +1756,96 @@ mod tests {
         assert!(!just_written(&dir.path().join("gone")));
     }
 
+    /// Edits about to go wait for nothing open in their note, but are never
+    /// merged with a file another program may still be writing: quitting
+    /// then saved the half that was there.
+    #[test]
+    fn a_file_still_being_written_is_not_merged_with_even_at_quit() {
+        for going in [false, true] {
+            assert_eq!(waits_on(going, false, true), Some(Waits::Written));
+            assert_eq!(waits_on(going, false, false), None);
+        }
+        assert_eq!(waits_on(false, true, false), Some(Waits::Input));
+        assert_eq!(waits_on(false, true, true), Some(Waits::Input));
+        assert_eq!(waits_on(true, true, false), None);
+        assert_eq!(waits_on(true, true, true), Some(Waits::Written));
+    }
+
+    /// A failed save is tried again after the autosave's two seconds, then
+    /// later each time, and every minute for as long as it goes on failing.
+    #[test]
+    fn a_failed_save_is_tried_again_later_each_time() {
+        let secs = |tries| retry_after(tries).as_secs();
+        assert_eq!(
+            [secs(0), secs(1), secs(2), secs(3), secs(4)],
+            [2, 2, 4, 8, 16]
+        );
+        assert_eq!(
+            [secs(5), secs(6), secs(7), secs(40), secs(u32::MAX)],
+            [32, 60, 60, 60, 60]
+        );
+        let said = failed_message("F/N.md", "Permission denied (os error 13)");
+        assert!(said.contains("“F/N.md” could not be saved: Permission denied (os error 13)."));
+    }
+
+    /// What a failed save remembers of its file and folder is the same when
+    /// asked again, so its own failure starts no new try; it differs once
+    /// the file is made writable, or changed, or its folder is.
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_save_sees_its_file_or_folder_change() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("N.md");
+        std::fs::write(&path, "old\n").unwrap();
+        let mode = |m| std::fs::set_permissions(&path, std::fs::Permissions::from_mode(m));
+        mode(0o444).unwrap();
+        let failed = seen(&path);
+        assert!(failed == seen(&path));
+        mode(0o644).unwrap();
+        assert!(failed != seen(&path));
+        mode(0o444).unwrap();
+        assert!(failed == seen(&path));
+        // Room made beside it: another file of the folder goes.
+        let other = dir.path().join("Big.bin");
+        let old = std::time::SystemTime::now() - Duration::from_secs(60);
+        std::fs::write(&other, "x").unwrap();
+        let folder = std::fs::File::open(dir.path()).unwrap();
+        folder.set_modified(old).unwrap();
+        let failed = seen(&path);
+        std::fs::remove_file(&other).unwrap();
+        assert!(failed != seen(&path));
+        // A file that is gone is seen as that, beside its folder.
+        std::fs::remove_file(&path).unwrap();
+        assert!(seen(&path)[0].is_none() && seen(&path)[1].is_some());
+    }
+
+    /// A file is Scoria's own last write until anybody writes to it again,
+    /// with other bytes or with as many, and no other file is.
+    #[test]
+    fn a_file_is_ones_own_write_until_it_is_written_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("N.md");
+        std::fs::write(&path, "mine\n").unwrap();
+        let own = OwnWrite::of(&path);
+        assert!(own.is_last_to(&path));
+        assert!(!own.is_last_to(&dir.path().join("M.md")));
+        let later = std::time::SystemTime::now() + Duration::from_secs(1);
+        let file = std::fs::File::options().write(true).open(&path).unwrap();
+        file.set_modified(later).unwrap();
+        assert!(!own.is_last_to(&path));
+        let own = OwnWrite::of(&path);
+        std::fs::write(&path, "theirs, longer\n").unwrap();
+        file.set_modified(later).unwrap();
+        assert!(!own.is_last_to(&path));
+        // A file that was not there when it was asked about is nobody's.
+        let gone = dir.path().join("Gone.md");
+        let own = OwnWrite::of(&gone);
+        assert!(!own.is_last_to(&gone));
+        std::fs::write(&gone, "back\n").unwrap();
+        assert!(!own.is_last_to(&gone));
+    }
+
     fn tab(path: Option<&str>, came_from: &[&str]) -> Tab {
         let mut tab = Tab::empty(ViewMode::Reading);
         tab.path = path.map(str::to_string);
@@ -1473,6 +1879,34 @@ mod tests {
     fn a_folder_holds_what_is_in_it() {
         assert!(is_under("F/N.md", "F") && is_under("F/G/N.md", "F") && is_under("F.md", "F.md"));
         assert!(!is_under("Fa/N.md", "F") && !is_under("F.md", "F") && !is_under("F", "F/N.md"));
+    }
+
+    /// What was typed is in the trashed copy: the file's own edits and those
+    /// of everything in a folder are saved before either trash takes it.
+    /// A permanent delete keeps no copy to save them into, and text held
+    /// without a view has no file.
+    #[test]
+    fn edits_are_saved_before_their_file_goes_to_the_trash() {
+        for option in [TrashOption::System, TrashOption::Local] {
+            assert!(saved_before_delete("N.md", false, "N.md", option));
+            assert!(saved_before_delete("F/G/B.canvas", false, "F", option));
+            assert!(!saved_before_delete("Fa/N.md", false, "F", option));
+            assert!(!saved_before_delete("N.md", true, "N.md", option));
+        }
+        let none = TrashOption::None;
+        assert!(!saved_before_delete("N.md", false, "N.md", none));
+    }
+
+    /// Deleting a file lets go of what a view holds of it and of everything
+    /// in its folder, and never of text kept because no copy could be
+    /// written: that went silently, under a notice saying it was kept.
+    #[test]
+    fn a_delete_takes_the_views_edits_and_leaves_text_kept_without_a_copy() {
+        assert!(goes_with_deleted("N.md", false, "N.md"));
+        assert!(goes_with_deleted("F/G/N.md", false, "F"));
+        assert!(!goes_with_deleted("Fa/N.md", false, "F"));
+        assert!(!goes_with_deleted("N.md", true, "N.md"));
+        assert!(!goes_with_deleted("F/N.md", true, "F"));
     }
 
     /// Edits kept of a canvas, a base or a note follow a rename in Scoria:

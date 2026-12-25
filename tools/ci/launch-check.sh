@@ -5,7 +5,7 @@
 #
 #   tools/ci/launch-check.sh target/release/scoria
 #
-# Two checks:
+# Three checks:
 #
 #   1. `--help` and `--version` print and exit 0. On Windows scoria.exe is a GUI-subsystem
 #      program (no console window), which must still write to a redirected stdout: the output
@@ -14,6 +14,11 @@
 #      PowerShell step would not wait for it and would not capture its output at all.
 #   2. The app starts on a throwaway vault, binds its control socket, opens a note and paints
 #      it, and quits through the socket with exit 0 (crates/scoria-control/examples/launch_check.rs).
+#   3. Edits are not lost (crates/scoria-control/examples/smoke_check.rs): three more starts,
+#      driven over the socket. Ctrl+Q straight after typing saves the note and the layout, and
+#      straight after moving a card the canvas; another program's write under unsaved typing is
+#      merged, or on the same line kept apart with the file left as written; a quit that could
+#      save such edits nowhere is refused.
 #
 # Linux runners have no display and no GPU, so on Linux the app runs on Xvfb with lavapipe
 # (Mesa's software Vulkan) and openbox: without a window manager gpui's X11 backend maps the
@@ -53,8 +58,14 @@ run_check() {
     cargo run --locked --quiet -p scoria-control --example launch_check -- "$binary" --timeout 240 "$@"
 }
 
+# ---- 3. edits are not lost ----------------------------------------------------------------
+run_smoke() {
+    cargo run --locked --quiet -p scoria-control --example smoke_check -- "$binary" --timeout 240
+}
+
 if [ "$os" != linux ] || [ "${SCORIA_LAUNCH_DISPLAY:-}" = native ]; then
     run_check
+    run_smoke
     exit 0
 fi
 
@@ -96,3 +107,4 @@ echo "launch-check: the screen holds \$colors colors"
 EOF
 chmod +x "$work/pixels.sh"
 run_check --before-quit "$work/pixels.sh"
+run_smoke

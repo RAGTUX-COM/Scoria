@@ -484,38 +484,43 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
 | Accessibility | started 2026-12-24: gpui 0.3.0's AccessKit tree read and checked through AT-SPI, Obsidian 1.15.1's tree probed twice; the ribbon and the pane headers' buttons have roles, names and a click, every text field is a text field with its text, caret and the focus, and the panes' trees are trees with the keyboard's row as the focus; the note, the tabs, the modals and the suggestion lists are still silent, and on Linux AccessKit's adapter drops a row's level, expanded state and set size, see [[#Accessibility, the focus and the trees, 2026-12-24]], [[#Accessibility, the ribbon first, 2026-12-24]], [[Accessibility]] and [[Specification#Observed accessibility tree, Obsidian 1.15.1]] |
 
-### A remote image that fails to load, 2026-12-24
+### Image embeds in headings, cells and callout titles, 2026-12-24
 
-A remote image that failed once was never requested again for the life of the app (gpui's
-asset cache keeps a failure as it keeps a load), and Live Preview showed the failed image's
-source as link text where the reading view shows the alt. The record said a 404 was asked for
-again "on every render" without saying which, so a probe counted the requests of each step
-(`tools/obsidian-probe/remote-image-retry.mjs`, Obsidian 1.15.1 in a private headless sway with
-its own `--user-data-dir`, the image served by the script on 127.0.0.1, see
-[[Specification#The 2026-12-24 pass: when a failed remote image is asked for again]]): Obsidian
-asks again when a view builds a new `<img>` -- the note opened (again, in another tab, or
-another note on the same URL), the reading view's first render in that open, the reading view
-re-rendering the paragraph holding the image, `app:reload` -- and never on a timer, the caret,
-typing, scrolling, a tab switch, a second switch to reading or a change elsewhere; Live Preview
-keeps its broken image until the note is opened again, even after the reading view loaded it.
+GitHub issue #57's last unmeasured cases: an image embed in a heading, a table cell and a
+callout's title. Scoria had drawn the picture there since 2026-12-11, on the strength of the
+corpus's `<p>` rather than a measurement. The truth on `main` first, as tests over the reading
+model, Live Preview's widgets and a heading's Live Preview line: `![[pic.png]]`,
+`![[pic.png|100]]`, `![alt](pic.png)` and `![](https://…)` were already each the picture, at
+its own or hinted size, in every one of the three places and in both views, and a heading that
+is only a picture was the picture.
 
-Scoria now keeps the failed URLs (`remote::Failures`) and, on those triggers, forgets the
-failures among the URLs the trigger covers in gpui's cache, once each; the request is made by
-whichever view then draws the image, so nothing off screen is fetched. The workspace marks an
-open (`opening_note`: a file opened, back or forward, a split); Live Preview asks when the
-opened note's parse lands, the reading view at its first render of it, and a reading-view
-rebuild asks for the images of top-level blocks whose source hash changed (`Model::remote`).
-Live Preview draws a failed image as its alt in the body colour, one line tall
-(`PictureSource::Broken`). The tests drive the record against a stand-in for gpui's cache that
-counts requests (`remote.rs`), so none touches the network. Driven once in the app as well (a
-debug build in a private headless sway over `--control`, the image served on 127.0.0.1): one
-request for the opened note, none idle, on typing, on a second switch to reading or back to
-Live Preview, one on the first switch to reading, on reopening, on another note with the URL,
-on an open in reading view and on `app:reload`, and the fixed image loaded on the next open;
-both views drew `flaky alt` as plain text. Not mirrored: `app:reload` also
-re-requested a *loaded* image. Unprobed, and asking nothing: a note first opened in reading
-view then switched to Live Preview, hover previews, embeds, canvas cards, a refused
-connection, a hinted 404's box.
+**The probe.** `tools/obsidian-probe/embeds-headings-cells.mjs` on Obsidian 1.15.1 (the window
+title at the start and the end of the run) in a private headless sway with its own data folder
+(`updateDisabled`), raw results in `results/2026-12-24-embeds-headings-cells.json`, see
+[[Specification#Image embeds in headings, table cells and callout titles, Obsidian 1.15.1]].
+Obsidian agrees with Scoria everywhere but one place: the reading view, the table widget and the
+callout widget stand the picture's foot on the text's baseline, and a cell's `\|100` is the
+sized picture while an unescaped `|` cuts the cell, as Scoria's parser does. But in a Live
+Preview **line** -- a heading's and a paragraph's alike -- the picture is `vertical-align:
+bottom`: its foot is on the line's foot, the text's baseline the room under a baseline above it,
+and the line exactly as tall as the picture (60 for a 60 px picture in a 24 px line, a 10 px one
+leaving the line 24). Scoria stood it on the baseline and grew the line by that room too (66).
+
+**The change.** `shape_display` grows a line with pictures to the tallest picture's height
+(`picture_lift`), and the paint stands every picture on the row's foot, as the missing-image
+box already stood. Held by `a_live_preview_line_is_as_tall_as_its_tallest_picture`, with
+`every_image_spelling_is_a_picture_in_headings_cells_and_callout_titles`,
+`live_preview_pictures_in_headings_cells_and_callout_titles` and
+`a_heading_line_draws_every_image_spelling` pinning what was already right.
+
+**Checked in the app**, a debug build on the probe's fixture vault in a private headless sway,
+screenshots by grim: in Live Preview the paragraph's, the headings' and the 20 x 10 picture's
+feet on the line's foot with the words standing a little above it, the table's pictures on the
+baseline; in the reading view every picture's foot on the baseline. The remote image was not
+served during that run, and the callouts were below the fold of both screenshots. **Not
+checked**: Windows and macOS; a note embed in a heading or a cell (still the link to it, not
+probed); Live Preview still grows every wrapped row of a line with a picture, where Obsidian
+grows only the row it is on.
 
 ### The round-trip harness over every vault here, 2026-12-24
 
@@ -1354,6 +1359,39 @@ went unanswered for 90 s, the load average at 512, and the window never came bac
 build went through twenty bursts. Its slowest `state` took 7.6 s, and the load average reached
 873 because another session's load was on the machine too. No stacks were taken of the stuck
 `main` run. Its symptom matches the description above, and the test shows the cause.
+
+### A remote image that fails to load, 2026-12-24
+
+A remote image that failed once was never requested again for the life of the app (gpui's
+asset cache keeps a failure as it keeps a load), and Live Preview showed the failed image's
+source as link text where the reading view shows the alt. The record said a 404 was asked for
+again "on every render" without saying which, so a probe counted the requests of each step
+(`tools/obsidian-probe/remote-image-retry.mjs`, Obsidian 1.15.1 in a private headless sway with
+its own `--user-data-dir`, the image served by the script on 127.0.0.1, see
+[[Specification#The 2026-12-24 pass: when a failed remote image is asked for again]]): Obsidian
+asks again when a view builds a new `<img>` -- the note opened (again, in another tab, or
+another note on the same URL), the reading view's first render in that open, the reading view
+re-rendering the paragraph holding the image, `app:reload` -- and never on a timer, the caret,
+typing, scrolling, a tab switch, a second switch to reading or a change elsewhere; Live Preview
+keeps its broken image until the note is opened again, even after the reading view loaded it.
+
+Scoria now keeps the failed URLs (`remote::Failures`) and, on those triggers, forgets the
+failures among the URLs the trigger covers in gpui's cache, once each; the request is made by
+whichever view then draws the image, so nothing off screen is fetched. The workspace marks an
+open (`opening_note`: a file opened, back or forward, a split); Live Preview asks when the
+opened note's parse lands, the reading view at its first render of it, and a reading-view
+rebuild asks for the images of top-level blocks whose source hash changed (`Model::remote`).
+Live Preview draws a failed image as its alt in the body colour, one line tall
+(`PictureSource::Broken`). The tests drive the record against a stand-in for gpui's cache that
+counts requests (`remote.rs`), so none touches the network. Driven once in the app as well (a
+debug build in a private headless sway over `--control`, the image served on 127.0.0.1): one
+request for the opened note, none idle, on typing, on a second switch to reading or back to
+Live Preview, one on the first switch to reading, on reopening, on another note with the URL,
+on an open in reading view and on `app:reload`, and the fixed image loaded on the next open;
+both views drew `flaky alt` as plain text. Not mirrored: `app:reload` also
+re-requested a *loaded* image. Unprobed, and asking nothing: a note first opened in reading
+view then switched to Live Preview, hover previews, embeds, canvas cards, a refused
+connection, a hinted 404's box.
 
 ### The quick switcher's keys, footer, rows and bookmarks, 2026-12-24
 

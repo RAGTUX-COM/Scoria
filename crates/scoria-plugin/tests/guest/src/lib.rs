@@ -9,7 +9,9 @@
 //! on by default and needing the other two, adds menu rows and suggest
 //! modals (`guest.wasm`): the guest then names a world written here, as a
 //! plugin outside the package would, since the package has no world with
-//! all four.
+//! all four. The fourth, `workspace`, built with `events` alone
+//! (`guest-workspace.wasm`), adds the workspace events' handler beside the
+//! vault's, again in a world of the guest's own.
 
 #[cfg(feature = "menus")]
 wit_bindgen::generate!({
@@ -35,10 +37,28 @@ wit_bindgen::generate!({
     world: "plugin-events-settings",
     path: "../../wit",
 });
-#[cfg(all(feature = "events", not(feature = "settings")))]
+#[cfg(all(
+    feature = "events",
+    not(feature = "settings"),
+    not(feature = "workspace")
+))]
 wit_bindgen::generate!({
     world: "plugin-events",
     path: "../../wit",
+});
+#[cfg(all(feature = "workspace", not(feature = "settings")))]
+wit_bindgen::generate!({
+    inline: "
+        package scoria:test-guest;
+        world guest {
+            include scoria:plugin/plugin@0.1.0;
+            export scoria:plugin/events@0.1.0;
+            export scoria:plugin/workspace-events@0.1.0;
+        }
+    ",
+    path: "../../wit",
+    world: "scoria:test-guest/guest",
+    generate_all,
 });
 #[cfg(all(feature = "settings", not(feature = "events")))]
 wit_bindgen::generate!({
@@ -613,6 +633,52 @@ mod events {
     }
 }
 
+/// The workspace events' handler: every batch is told in one notice, a
+/// `file-open` of `Spin.md` never returns, one of `Crash.md` traps, one of
+/// `Fail.md` is answered with an error and one of `Loop.md` appends a line
+/// to that note.
+#[cfg(feature = "workspace")]
+mod workspace_events {
+    use super::exports::scoria::plugin::workspace_events::{Guest, WorkspaceEvent};
+    use super::scoria::plugin::workspace;
+    use super::{append, spin, TestGuest};
+
+    fn told(event: &WorkspaceEvent) -> String {
+        match event {
+            WorkspaceEvent::FileOpen(file) => {
+                format!("file-open {}", file.as_deref().unwrap_or("null"))
+            }
+            WorkspaceEvent::ActiveLeafChange(None) => "active-leaf-change null".to_string(),
+            WorkspaceEvent::ActiveLeafChange(Some(leaf)) => match &leaf.file {
+                Some(file) => format!("active-leaf-change {} {file}", leaf.view_type),
+                None => format!("active-leaf-change {}", leaf.view_type),
+            },
+            WorkspaceEvent::Rescan => "rescan".to_string(),
+        }
+    }
+
+    impl Guest for TestGuest {
+        fn handle(batch: Vec<WorkspaceEvent>) -> Result<(), String> {
+            let all: Vec<String> = batch.iter().map(told).collect();
+            workspace::notice(&format!("workspace: {}", all.join(", ")));
+            for event in &batch {
+                match event {
+                    WorkspaceEvent::FileOpen(Some(p)) if p == "Spin.md" => spin(),
+                    WorkspaceEvent::FileOpen(Some(p)) if p == "Crash.md" => {
+                        unreachable!("the workspace handler's trap")
+                    }
+                    WorkspaceEvent::FileOpen(Some(p)) if p == "Fail.md" => {
+                        return Err("the workspace handler failed".into());
+                    }
+                    WorkspaceEvent::FileOpen(Some(p)) if p == "Loop.md" => append(p)?,
+                    _ => {}
+                }
+            }
+            Ok(())
+        }
+    }
+}
+
 /// Suggest modals: the one the commands and menu rows open, and what the
 /// guest does with a choice from it.
 #[cfg(feature = "menus")]
@@ -769,3 +835,99 @@ mod menus {
 }
 
 export!(TestGuest);
+
+/// The links' handler, `guest-protocol.wasm`: the feature `protocol` built
+/// alone, so the guest is of `plugin` and this besides. Its bindings are a
+/// second world's, made here and exporting the one interface, which
+/// `wasm-tools component new` joins to the world above: nothing before this
+/// line had to change for it, and the other guests are built as they were.
+#[cfg(feature = "protocol")]
+mod protocol {
+    wit_bindgen::generate!({
+        inline: "
+            package scoria:test-guest-links;
+            world links {
+                import scoria:plugin/vault@0.1.0;
+                import scoria:plugin/workspace@0.1.0;
+                export scoria:plugin/protocol-handler@0.1.0;
+            }
+        ",
+        path: "../../wit",
+        world: "scoria:test-guest-links/links",
+        generate_all,
+    });
+    use exports::scoria::plugin::protocol_handler::Guest;
+    use scoria::plugin::workspace;
+
+    struct Links;
+
+    impl Guest for Links {
+        /// Says what it was given; the parameter `do` picks one of the
+        /// things a handler should not do, or a change to the vault.
+        fn handle(action: String, params: Vec<(String, String)>) -> Result<(), String> {
+            let get = |name: &str| {
+                let found = params.iter().find(|(key, _)| key == name);
+                found.map(|(_, value)| value.as_str())
+            };
+            match get("do") {
+                Some("spin") => super::spin(),
+                Some("crash") => unreachable!("the link's trap"),
+                Some("fail") => return Err("the link failed".into()),
+                Some("append") => super::append(get("path").ok_or("no path")?)?,
+                Some("append-then-fail") => {
+                    super::append(get("path").ok_or("no path")?)?;
+                    return Err("failed after the change".into());
+                }
+                _ => {}
+            }
+            let said: Vec<String> = params.iter().map(|(k, v)| format!("{k}={v}")).collect();
+            workspace::notice(&format!("link: {action} [{}]", said.join(", ")));
+            Ok(())
+        }
+    }
+
+    export!(Links);
+}
+
+/// A links' handler that changes a file and then does not answer `ok`,
+/// `guest-protocol-late.wasm`: the feature `protocol-late` built alone, as
+/// `protocol` is. The parameter `path` names the file it appends to, and
+/// `then` what follows the change: `spin` never returns, `crash` traps,
+/// `fail` answers an error, anything else answers `ok`.
+#[cfg(feature = "protocol-late")]
+mod protocol_late {
+    wit_bindgen::generate!({
+        inline: "
+            package scoria:test-guest-late-links;
+            world links {
+                import scoria:plugin/vault@0.1.0;
+                import scoria:plugin/workspace@0.1.0;
+                export scoria:plugin/protocol-handler@0.1.0;
+            }
+        ",
+        path: "../../wit",
+        world: "scoria:test-guest-late-links/links",
+        generate_all,
+    });
+    use exports::scoria::plugin::protocol_handler::Guest;
+
+    struct Links;
+
+    impl Guest for Links {
+        fn handle(_action: String, params: Vec<(String, String)>) -> Result<(), String> {
+            let get = |name: &str| {
+                let found = params.iter().find(|(key, _)| key == name);
+                found.map(|(_, value)| value.as_str())
+            };
+            super::append(get("path").ok_or("no path")?)?;
+            match get("then") {
+                Some("spin") => super::spin(),
+                Some("crash") => unreachable!("the link's trap after its change"),
+                Some("fail") => Err("failed after the change".into()),
+                _ => Ok(()),
+            }
+        }
+    }
+
+    export!(Links);
+}

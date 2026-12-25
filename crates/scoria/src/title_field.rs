@@ -73,6 +73,59 @@ impl TitleRename {
     }
 }
 
+/// What the vault says of a name typed into an inline title.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NameCheck {
+    /// The file can take it.
+    Free,
+    /// Another file has it.
+    Taken,
+    /// It cannot be a file's name, for this reason.
+    Refused(String),
+}
+
+/// Obsidian's words for a name another file has.
+pub const NAME_TAKEN: &str = "There's already a file with the same name";
+
+/// Obsidian's words for a name links cannot be written to. The file still
+/// takes it.
+pub const NAME_BREAKS_LINKS: &str =
+    "Links will not work with file names containing any of these characters: # ^ [ ] |";
+
+/// The tooltip under an inline title that reads `typed` over a file named
+/// `was`, `None` when there is nothing to say. `check` asks the vault about
+/// a changed name that is not empty.
+///
+/// Observed on 1.15.1 (`2026-12-24-reading-selection-and-title.json`, `s31`,
+/// the same in reading view and Live Preview): the tooltip (`.tooltip.mod-error`)
+/// is up **while the name is typed**, before any Enter, for a name another
+/// file has, one with a character a name cannot hold and one starting with a
+/// dot, and also for a name with `#`, which Enter then takes. An empty name
+/// says nothing until Enter refuses it, which is `refused`: the reason Enter
+/// was given for this very text, shown for as long as the text stays.
+pub fn title_tooltip(
+    was: &str,
+    typed: &str,
+    refused: Option<&str>,
+    check: impl FnOnce(&str) -> NameCheck,
+) -> Option<String> {
+    let name = typed.trim();
+    if name == was {
+        return None;
+    }
+    if name.is_empty() {
+        return refused.map(str::to_string);
+    }
+    match check(name) {
+        NameCheck::Refused(reason) => Some(reason),
+        NameCheck::Taken => Some(NAME_TAKEN.to_string()),
+        NameCheck::Free if name.contains(['#', '^', '[', ']', '|']) => {
+            Some(NAME_BREAKS_LINKS.to_string())
+        }
+        NameCheck::Free => refused.map(str::to_string),
+    }
+}
+
 /// The title being typed into: the text on screen and the selection in it.
 /// The caret is the selection's head, so a field with nothing selected has
 /// `cursor == anchor`.
@@ -315,6 +368,50 @@ mod tests {
             // A change of case alone is a change.
             assert!(TitleRename::new("Old.md", "Old", "OLD", entered).is_some());
         }
+    }
+
+    /// The probe's `s31` cases, as typed and after Enter: a taken, an invalid
+    /// and a dotted name say why while they are typed, `a#b` warns and is
+    /// still a name, an empty one waits for Enter, and an unchanged or a
+    /// good name says nothing.
+    #[test]
+    fn the_tooltip_says_why_a_name_is_refused_while_it_is_typed() {
+        let vault = |name: &str| match name {
+            "Taken" => NameCheck::Taken,
+            n if n.starts_with('.') => {
+                NameCheck::Refused("File name must not start with a dot.".into())
+            }
+            n if n.contains(['/', ':']) => NameCheck::Refused("no such characters".into()),
+            _ => NameCheck::Free,
+        };
+        let tip = |typed: &str, refused: Option<&str>| title_tooltip("Case", typed, refused, vault);
+        assert_eq!(tip("Case", None), None);
+        assert_eq!(tip(" Case ", None), None);
+        assert_eq!(tip("Case 2", None), None);
+        assert_eq!(tip("Taken", None).as_deref(), Some(NAME_TAKEN));
+        assert_eq!(tip(" Taken ", None).as_deref(), Some(NAME_TAKEN));
+        assert_eq!(tip("a/b", None).as_deref(), Some("no such characters"));
+        assert_eq!(tip("a:b", None).as_deref(), Some("no such characters"));
+        assert_eq!(
+            tip(".hidden", None).as_deref(),
+            Some("File name must not start with a dot.")
+        );
+        assert_eq!(tip("a#b", None).as_deref(), Some(NAME_BREAKS_LINKS));
+        assert_eq!(tip("a^b", None).as_deref(), Some(NAME_BREAKS_LINKS));
+        // Empty: nothing while typed, the reason once Enter has refused it.
+        assert_eq!(tip("", None), None);
+        assert_eq!(tip("   ", None), None);
+        assert_eq!(
+            tip("", Some("File name cannot be empty.")).as_deref(),
+            Some("File name cannot be empty.")
+        );
+        // What Enter was told wins nothing over what the vault says now.
+        assert_eq!(tip("Taken", Some("stale")).as_deref(), Some(NAME_TAKEN));
+        // A refusal only the rename itself found is kept for that text.
+        assert_eq!(
+            tip("Case 2", Some("disk full")).as_deref(),
+            Some("disk full")
+        );
     }
 
     /// The gesture the probe recorded: `Props` clicked at offset 3 and

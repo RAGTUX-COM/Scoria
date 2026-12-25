@@ -6,6 +6,7 @@
 //! query, Mod+Shift+Enter in a new tab. Read from Obsidian 1.15.1
 //! (`tools/obsidian-probe/switcher-keys.mjs`, 2026-12-24).
 
+use crate::a11y::{Accessible, ListFocus};
 use crate::assets::icon;
 use crate::keys::OS;
 use crate::text_input::{InputEvent, TextInput};
@@ -475,6 +476,8 @@ pub struct QuickSwitcher {
     items: Vec<Item>,
     selected: usize,
     scroll: ScrollHandle,
+    /// The highlighted row, as the field tells it to assistive technology.
+    a11y: ListFocus,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -488,7 +491,9 @@ impl Focusable for QuickSwitcher {
 
 impl QuickSwitcher {
     pub fn new(cx: &mut Context<Self>) -> QuickSwitcher {
+        let a11y = ListFocus::default();
         let input = cx.new(|cx| TextInput::new("Find or create a note...", cx));
+        input.update(cx, |input, _| input.set_a11y_list(a11y.clone()));
         let subscriptions =
             vec![
                 cx.subscribe(&input, |this, _, event: &InputEvent, cx| match event {
@@ -507,6 +512,7 @@ impl QuickSwitcher {
             items: Vec::new(),
             selected: 0,
             scroll: ScrollHandle::new(),
+            a11y,
             _subscriptions: subscriptions,
         }
     }
@@ -721,6 +727,10 @@ impl QuickSwitcher {
         let muted = theme.tokens.text_muted;
         div()
             .id(("switcher-row", ix))
+            // An option named by its text, the line under it (the path, or
+            // what an alias stands for) the description.
+            .a11y_option(c.label.clone(), (ix + 1, self.items.len()), selected)
+            .when_some(c.note.clone(), |d, note| d.aria_description(note))
             .w_full()
             .px_3()
             .py(px(6.))
@@ -798,6 +808,7 @@ impl Render for QuickSwitcher {
         let muted = theme.tokens.text_muted;
         div()
             .id("quick-switcher")
+            .a11y_dialog(None, None)
             .key_context("QuickSwitcher")
             .on_action(cx.listener(Self::create_from_query))
             .on_action(cx.listener(Self::create_in_new_tab))
@@ -815,11 +826,19 @@ impl Render for QuickSwitcher {
             .shadow_lg()
             .p_2()
             .on_mouse_down_out(cx.listener(|_, _, _, cx| cx.emit(SwitcherEvent::Close)))
+            // Before the field, which is told the list and its row by it.
+            .child(self.a11y.probe((count > 0).then(|| {
+                (
+                    vec!["switcher-list".into()],
+                    Some(vec![("switcher-row", self.selected).into()]),
+                )
+            })))
             .child(self.input.clone())
             .when(count > 0, |d| {
                 d.child(
                     div()
                         .id("switcher-list")
+                        .a11y_list_box(count)
                         .flex()
                         .flex_col()
                         .max_h(px(420.))

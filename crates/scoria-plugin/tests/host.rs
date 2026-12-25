@@ -2,7 +2,10 @@
 //! `jig plugin-guest`, in a vault made for each test. It has both optional
 //! exports, the event handler and the settings tab; `guest-events.wasm`,
 //! `guest-settings.wasm` and `guest-plain.wasm` are the same guest built with
-//! one of them and with neither. `guest-0.8.wasm` is
+//! one of them and with neither, `guest-workspace.wasm` with the vault's
+//! handler and the workspace events' and no tab, and `guest-protocol.wasm`
+//! with the links' handler alone (`guest-protocol-late.wasm` is one whose
+//! handler changes a file and then does not answer `ok`). `guest-0.8.wasm` is
 //! the same guest as releases 0.8.1 and 0.8.2 had it, byte for byte, and is
 //! never rebuilt: a component built for the world as it was then.
 //!
@@ -341,8 +344,8 @@ fn a_plugin_that_cannot_be_loaded_is_reported_and_skipped() {
         load(ID, r#"{"id":"test-guest","name":"Test Guest"}"#, ID).len(),
         1
     );
-    // Enabled, and not there; and an id that is a path.
-    assert_eq!(load(ID, &manifest(ID, ALL), "missing").len(), 1);
+    // An id that is a path. (One that is only not there is no error:
+    // `an_enabled_plugin_that_is_gone_is_missing_not_an_error`.)
     assert_eq!(load(ID, &manifest(ID, ALL), "../test-guest").len(), 1);
 }
 
@@ -1193,7 +1196,7 @@ fn a_manifest_lists_known_events_once_and_with_a_read_grant() {
         errors.join("; ")
     };
     assert!(
-        refused(r#"{"apiVersion":1,"readVault":true,"events":["file-open"]}"#)
+        refused(r#"{"apiVersion":1,"readVault":true,"events":["layout-change"]}"#)
             .contains("unknown or repeated event")
     );
     assert!(
@@ -2447,4 +2450,1128 @@ fn the_menus_and_suggest_worlds_are_in_the_wit() {
             "export suggest-handler;"
         ]
     );
+}
+
+// ----- workspace events ------------------------------------------------------
+
+use scoria_plugin::{Happened, Leaf, WorkspaceEvent};
+
+/// The guest built with both event handlers, the vault's and the
+/// workspace's, in a world of its own.
+const WORKSPACE: &[u8] = include_bytes!("guest-workspace.wasm");
+
+/// A manifest's `scoria` object with `grants`, `modify` and both workspace
+/// events.
+fn watching(grants: &str) -> String {
+    format!(r#"{{"apiVersion":1,{grants},"events":["modify","file-open","active-leaf-change"]}}"#)
+}
+
+fn file_open(path: &str) -> WorkspaceEvent {
+    WorkspaceEvent::FileOpen(Some(path.to_string()))
+}
+
+fn leaf(view_type: &str, file: Option<&str>) -> WorkspaceEvent {
+    WorkspaceEvent::ActiveLeafChange(Some(Leaf {
+        view_type: view_type.to_string(),
+        file: file.map(String::from),
+    }))
+}
+
+/// The workspace guest with `scoria` as its manifest's object, loaded.
+fn workspace_guest(scoria: &str) -> (tempfile::TempDir, Runtime) {
+    let (dir, runtime, errors) = with_component(WORKSPACE, scoria);
+    assert_eq!(errors, Vec::<String>::new());
+    (dir, runtime)
+}
+
+/// The two handlers are called in turn, each with a run of its own events,
+/// so what a plugin hears is in the order it happened: the leaf and then the
+/// file, as Obsidian tells them, a change to the vault between two of them
+/// in between.
+#[test]
+fn workspace_events_reach_their_handler_in_order_with_the_vaults() {
+    let (dir, mut runtime) = workspace_guest(&watching(r#""readVault":true"#));
+    assert!(runtime.wants_events());
+    assert!(runtime.wants_workspace_events());
+    runtime.queue_events([
+        Happened::from(leaf("markdown", Some("A.md"))),
+        file_open("A.md").into(),
+        modify("A.md").into(),
+        leaf("graph", None).into(),
+        WorkspaceEvent::FileOpen(None).into(),
+        WorkspaceEvent::ActiveLeafChange(None).into(),
+    ]);
+    assert_eq!(runtime.pending_events(), [ID]);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 2);
+    assert_eq!(
+        outcome.notices,
+        ["workspace: active-leaf-change markdown A.md, file-open A.md"]
+    );
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 1);
+    assert_eq!(outcome.notices, ["events: modify A.md"]);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 3);
+    assert_eq!(
+        outcome.notices,
+        ["workspace: active-leaf-change graph, file-open null, active-leaf-change null"]
+    );
+    assert!(runtime.pending_events().is_empty());
+    assert!(runtime.deliver_events(ID, vault_only(&dir)).is_none());
+}
+
+/// A workspace event is never left out as a repeat: two tabs on one note,
+/// gone to in turn, are two changes of the active leaf.
+#[test]
+fn workspace_events_that_repeat_are_each_told() {
+    let (dir, mut runtime) = workspace_guest(&watching(r#""readVault":true"#));
+    runtime.queue_events([
+        leaf("markdown", Some("A.md")),
+        leaf("markdown", Some("A.md")),
+        leaf("markdown", Some("A.md")),
+    ]);
+    let (events, _) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 3);
+}
+
+/// A plugin hears the workspace events its manifest lists and no others,
+/// and one that lists none of them has no handler looked for.
+#[test]
+fn a_plugin_hears_only_the_workspace_events_its_manifest_lists() {
+    let only = r#"{"apiVersion":1,"readVault":true,"events":["file-open"]}"#;
+    let (dir, mut runtime) = workspace_guest(only);
+    runtime.queue_events([
+        Happened::from(leaf("markdown", Some("A.md"))),
+        file_open("A.md").into(),
+        modify("A.md").into(),
+    ]);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 1);
+    assert_eq!(outcome.notices, ["workspace: file-open A.md"]);
+    assert!(runtime.pending_events().is_empty());
+    // Vault events alone: the workspace is not watched for it.
+    let (dir, mut runtime) =
+        workspace_guest(r#"{"apiVersion":1,"readVault":true,"events":["modify"]}"#);
+    assert!(runtime.wants_events());
+    assert!(!runtime.wants_workspace_events());
+    runtime.queue_events([Happened::from(file_open("A.md")), modify("A.md").into()]);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 1);
+    assert_eq!(outcome.notices, ["events: modify A.md"]);
+}
+
+/// The components built before the workspace events existed are as they
+/// were: the one with the vault's handler loads and hears its events while
+/// workspace events go by, the one releases 0.8.1 and 0.8.2 shipped loads
+/// and runs, and each is refused only when its manifest lists an event its
+/// component has no handler for.
+#[test]
+fn components_built_before_workspace_events_load_and_hear_theirs() {
+    let (dir, mut runtime, errors) = with_component(EVENTS_ONLY, &listening(r#""readVault":true"#));
+    assert_eq!(errors, Vec::<String>::new());
+    assert!(runtime.wants_events());
+    assert!(!runtime.wants_workspace_events());
+    runtime.queue_events([
+        Happened::from(leaf("markdown", Some("A.md"))),
+        file_open("A.md").into(),
+        modify("A.md").into(),
+        WorkspaceEvent::FileOpen(None).into(),
+        Event::Resolved.into(),
+    ]);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 2);
+    assert_eq!(outcome.notices, ["events: modify A.md, resolved"]);
+    assert!(runtime.pending_events().is_empty());
+    // The full guest, built with every export there was before this one.
+    let (dir, mut runtime) = loaded(&listening(r#""readVault":true"#));
+    runtime.queue_events([Happened::from(file_open("A.md")), modify("A.md").into()]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["events: modify A.md"]);
+    let (_dir, mut runtime, errors) = with_component(GUEST_0_8, ALL);
+    assert_eq!(errors, Vec::<String>::new());
+    assert!(!runtime.wants_events());
+    assert!(runtime.run(&id("count-words"), note("one", false)).is_ok());
+    // Listing a workspace event asks for the workspace handler, and for
+    // that one alone.
+    let only = r#"{"apiVersion":1,"readVault":true,"events":["file-open"]}"#;
+    let both = watching(r#""readVault":true"#);
+    for (old, scoria) in [(EVENTS_ONLY, &*both), (GUEST, &*both), (PLAIN, only)] {
+        let (_dir, runtime, errors) = with_component(old, scoria);
+        assert_eq!(runtime.commands().count(), 0);
+        assert!(
+            errors[0].contains("does not export scoria:plugin/workspace-events@0.1.0"),
+            "{errors:?}"
+        );
+    }
+    let only = r#"{"apiVersion":1,"readVault":true,"events":["active-leaf-change"]}"#;
+    let (_dir, runtime) = workspace_guest(only);
+    assert!(runtime.wants_workspace_events());
+}
+
+/// Under `readActiveNote` a plugin is told of the note that is active when
+/// it is called and of leaves that show no file, and of no other file, its
+/// name included; with neither read grant the list is refused.
+#[test]
+fn the_active_note_grant_hears_of_the_active_leaf_alone() {
+    let (dir, mut runtime) = workspace_guest(&watching(r#""readActiveNote":true"#));
+    let queue = |runtime: &mut Runtime| {
+        runtime.queue_events([
+            leaf("markdown", Some("Other.md")),
+            file_open("Other.md"),
+            leaf("canvas", Some("Board.canvas")),
+            file_open("Board.canvas"),
+            leaf("graph", None),
+            WorkspaceEvent::FileOpen(None),
+            leaf("markdown", Some("Note.md")),
+            file_open("Note.md"),
+        ]);
+    };
+    queue(&mut runtime);
+    let (events, outcome) = delivered(&mut runtime, in_vault(&dir, "one", true));
+    assert_eq!(events, 4);
+    assert_eq!(
+        outcome.notices,
+        ["workspace: active-leaf-change graph, file-open null, \
+          active-leaf-change markdown Note.md, file-open Note.md"]
+    );
+    // With no note active only the leaves without a file are left.
+    queue(&mut runtime);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 2);
+    assert_eq!(
+        outcome.notices,
+        ["workspace: active-leaf-change graph, file-open null"]
+    );
+    assert!(runtime.pending_events().is_empty());
+    let (_dir, runtime, errors) = with_component(
+        WORKSPACE,
+        r#"{"apiVersion":1,"pluginData":true,"events":["file-open"]}"#,
+    );
+    assert_eq!(runtime.commands().count(), 0);
+    assert!(
+        errors[0].contains("events need readVault or readActiveNote"),
+        "{errors:?}"
+    );
+}
+
+/// The workspace handler changes the vault as the other does: when it
+/// returns, an open note through its editor.
+#[test]
+fn a_workspace_handler_edits_as_a_command_does() {
+    let grants = r#""readVault":true,"writeVault":true"#;
+    let (dir, mut runtime) = workspace_guest(&watching(grants));
+    std::fs::write(dir.path().join("Loop.md"), "one\n").expect("Loop.md");
+    runtime.queue_events([file_open("Loop.md")]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.written, ["Loop.md"]);
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("Loop.md")).expect("Loop.md"),
+        "one\nAppended by the test guest.\n"
+    );
+    // The `modify` that write causes is the plugin's own, and not told.
+    runtime.queue_events([modify("Loop.md")]);
+    assert!(runtime.deliver_events(ID, vault_only(&dir)).is_none());
+    let open = RunContext {
+        active: Some("Loop.md".to_string()),
+        open: vec![OpenNote {
+            path: "Loop.md".to_string(),
+            text: "held\n".to_string(),
+            editable: true,
+        }],
+        ..vault_only(&dir)
+    };
+    runtime.queue_events([file_open("Loop.md")]);
+    let (_, outcome) = delivered(&mut runtime, open);
+    assert_eq!(
+        outcome.edits,
+        [(
+            "Loop.md".to_string(),
+            "held\nAppended by the test guest.\n".to_string()
+        )]
+    );
+}
+
+/// A batch the workspace handler loses is lost as the other's is: not tried
+/// again, said as a `rescan` to that handler and not to the vault's, three
+/// in a row the end of the plugin's events; an error of its own loses
+/// nothing; and one that never returns is stopped at a command's limit.
+#[test]
+fn a_workspace_handler_has_the_same_strikes_and_budget() {
+    let (dir, mut runtime) = workspace_guest(&watching(r#""readVault":true"#));
+    runtime.queue_events([leaf("markdown", Some("Crash.md")), file_open("Crash.md")]);
+    let error = undelivered(&mut runtime, vault_only(&dir));
+    assert!(error.contains("the plugin stopped"), "{error}");
+    assert_eq!(runtime.pending_events(), [ID]);
+    runtime.queue_events([Happened::from(modify("B.md")), file_open("B.md").into()]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["events: modify B.md"]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["workspace: rescan, file-open B.md"]);
+    assert!(runtime.pending_events().is_empty());
+    // A rescan owed with nothing behind it is a batch of its own.
+    runtime.queue_events([file_open("Crash.md")]);
+    undelivered(&mut runtime, vault_only(&dir));
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(
+        (events, outcome.notices),
+        (1, vec!["workspace: rescan".to_string()])
+    );
+    // An error of the handler's own.
+    runtime.queue_events([file_open("Fail.md")]);
+    let error = undelivered(&mut runtime, vault_only(&dir));
+    assert_eq!(error, "the workspace handler failed");
+    runtime.queue_events([file_open("B.md")]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["workspace: file-open B.md"]);
+    // Past its time.
+    runtime.queue_events([file_open("Spin.md")]);
+    let started = Instant::now();
+    let error = ticking(&mut runtime, |runtime| {
+        undelivered(runtime, vault_only(&dir))
+    });
+    assert!(
+        error.contains("event handler ran past its time limit"),
+        "{error}"
+    );
+    assert!(started.elapsed() < Duration::from_secs(5));
+    runtime.queue_events([file_open("B.md")]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["workspace: rescan, file-open B.md"]);
+    // Three traps in a row, of either handler, and no more of either.
+    for (round, path) in ["Crash.md", "Crash.md", "Crash.md"].iter().enumerate() {
+        match round {
+            1 => runtime.queue_events([modify(path)]),
+            _ => runtime.queue_events([file_open(path)]),
+        }
+        let error = undelivered(&mut runtime, vault_only(&dir));
+        assert_eq!(error.contains("no more events"), round == 2, "{error}");
+    }
+    assert!(!runtime.wants_events());
+    assert!(!runtime.wants_workspace_events());
+    runtime.queue_events([file_open("B.md")]);
+    assert!(runtime.pending_events().is_empty());
+    assert!(runtime
+        .run(&id("count-words"), in_vault(&dir, "one", false))
+        .is_ok());
+}
+
+/// A workspace event that finds the queue full is lost, and the ones still
+/// waiting go with it: they say where the person was before, and told after
+/// the `rescan` they would be the last word on a leaf that is no longer the
+/// active one. The handler hears `rescan` and then only what was queued
+/// after the loss; the vault's handler, which lost nothing, hears no
+/// `rescan`.
+#[test]
+fn a_workspace_event_lost_to_a_full_queue_takes_the_stale_ones_with_it() {
+    let (dir, mut runtime) = workspace_guest(&watching(r#""readVault":true"#));
+    runtime.queue_events([
+        Happened::from(leaf("markdown", Some("Old.md"))),
+        file_open("Old.md").into(),
+    ]);
+    runtime.queue_events((0..65_534).map(|n| modify(&format!("N{n}.md"))));
+    // 65,536 wait: the leaf the person goes to now is not queued, and the
+    // two that waited make room for the file's event behind it.
+    runtime.queue_events([
+        Happened::from(leaf("markdown", Some("New.md"))),
+        file_open("New.md").into(),
+    ]);
+    let (mut notices, mut errors) = (Vec::new(), Vec::new());
+    while !runtime.pending_events().is_empty() {
+        let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+        assert!(events <= 1024);
+        notices.extend(outcome.notices);
+        errors.extend(outcome.errors);
+    }
+    assert_eq!(
+        errors,
+        ["3 events were dropped: 65536 were already waiting"]
+    );
+    let (workspace, vault): (Vec<String>, Vec<String>) =
+        (notices.into_iter()).partition(|notice| notice.starts_with("workspace: "));
+    assert_eq!(workspace, ["workspace: rescan, file-open New.md"]);
+    assert!(vault.iter().all(|notice| !notice.contains("rescan")));
+    assert_eq!(vault.len(), 65);
+    // The next change is told as any other.
+    runtime.queue_events([file_open("Next.md")]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["workspace: file-open Next.md"]);
+}
+
+/// A batch the vault's handler loses while workspace events wait behind it:
+/// they are told as they were queued, with no `rescan`, which is the vault
+/// handler's alone and first in its next batch.
+#[test]
+fn a_batch_one_handler_loses_leaves_the_others_events_as_they_were() {
+    let (dir, mut runtime) = workspace_guest(&watching(r#""readVault":true"#));
+    runtime.queue_events([
+        Happened::from(modify("Crash.md")),
+        leaf("markdown", Some("B.md")).into(),
+        file_open("B.md").into(),
+        modify("C.md").into(),
+    ]);
+    let error = undelivered(&mut runtime, vault_only(&dir));
+    assert!(error.contains("the plugin stopped"), "{error}");
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(
+        outcome.notices,
+        ["workspace: active-leaf-change markdown B.md, file-open B.md"]
+    );
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["events: rescan, modify C.md"]);
+    assert!(runtime.pending_events().is_empty());
+    // The vault's `rescan` with nothing behind it waits its turn too.
+    runtime.queue_events([Happened::from(modify("Crash.md")), file_open("B.md").into()]);
+    undelivered(&mut runtime, vault_only(&dir));
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["workspace: file-open B.md"]);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(
+        (events, outcome.notices),
+        (1, vec!["events: rescan".to_string()])
+    );
+    assert!(runtime.pending_events().is_empty());
+}
+
+/// A manifest that lists workspace events alone has no vault handler looked
+/// for, and no vault event waits for it whatever it may read; and an event
+/// naming a file that was the active note when it was queued and is not when
+/// it is delivered is gone, not kept for a later call.
+#[test]
+fn a_list_of_workspace_events_alone_hears_no_vault_event_and_no_stale_file() {
+    let only =
+        r#"{"apiVersion":1,"readActiveNote":true,"events":["file-open","active-leaf-change"]}"#;
+    let (dir, mut runtime) = workspace_guest(only);
+    assert!(runtime.wants_events());
+    runtime.queue_events([
+        modify("Note.md"),
+        Event::Changed("Note.md".into()),
+        Event::Resolved,
+    ]);
+    assert!(runtime.pending_events().is_empty());
+    assert!(runtime
+        .deliver_events(ID, in_vault(&dir, "one", true))
+        .is_none());
+    // `Was.md` was active as the events were made; `Note.md` is now.
+    runtime.queue_events([
+        Happened::from(leaf("markdown", Some("Was.md"))),
+        file_open("Was.md").into(),
+        modify("Was.md").into(),
+        leaf("image", Some("Shot.png")).into(),
+        file_open("Shot.png").into(),
+    ]);
+    assert!(runtime
+        .deliver_events(ID, in_vault(&dir, "one", true))
+        .is_none());
+    assert!(runtime.pending_events().is_empty());
+    // And `Was.md` active again later brings nothing back.
+    let was = RunContext {
+        active: Some("Was.md".to_string()),
+        ..vault_only(&dir)
+    };
+    assert!(runtime.deliver_events(ID, was).is_none());
+    // More hidden events than a batch holds do not stand in the way of the
+    // one that may be told, nor count against the batch.
+    runtime.queue_events((0..3000).map(|n| file_open(&format!("N{n}.md"))));
+    runtime.queue_events([file_open("Note.md")]);
+    let (events, outcome) = delivered(&mut runtime, in_vault(&dir, "one", true));
+    assert_eq!(events, 1);
+    assert_eq!(outcome.notices, ["workspace: file-open Note.md"]);
+    assert!(runtime.pending_events().is_empty());
+    // The vault's events alone, in a component with both handlers and in
+    // the ones built before: no workspace event is queued.
+    let vault = r#"{"apiVersion":1,"readVault":true,"events":["modify"]}"#;
+    for component in [WORKSPACE, EVENTS_ONLY, GUEST] {
+        let (_dir, mut runtime, errors) = with_component(component, vault);
+        assert_eq!(errors, Vec::<String>::new());
+        runtime.queue_events([leaf("markdown", Some("A.md")), file_open("A.md")]);
+        assert!(runtime.pending_events().is_empty());
+    }
+    // Names are Obsidian's, to the letter, and listed once.
+    for events in [
+        r#"["File-Open"]"#,
+        r#"["file-open","file-open"]"#,
+        r#"["rescan"]"#,
+        r#"["active-leaf-change","layout-change"]"#,
+    ] {
+        let scoria = format!(r#"{{"apiVersion":1,"readVault":true,"events":{events}}}"#);
+        let (_dir, runtime, errors) = with_component(WORKSPACE, &scoria);
+        assert_eq!(runtime.commands().count(), 0, "{events}");
+        assert!(
+            errors[0].contains("unknown or repeated event"),
+            "{errors:?}"
+        );
+    }
+}
+
+/// The host's workspace events are the world's, case for case and under
+/// its names, and the world that exports them is written in the package.
+#[test]
+fn the_hosts_workspace_events_are_the_worlds() {
+    let wit = include_str!("../wit/plugin.wit");
+    let cases = [
+        WorkspaceEvent::FileOpen(None),
+        WorkspaceEvent::ActiveLeafChange(None),
+        WorkspaceEvent::Rescan,
+    ];
+    let declared: Vec<&str> = cases.iter().map(WorkspaceEvent::name).collect();
+    let listed = scoria_plugin::WORKSPACE_EVENT_NAMES;
+    assert_eq!(declared, [listed, &["rescan"]].concat());
+    let variant = wit
+        .split_once("variant workspace-event {")
+        .and_then(|(_, rest)| rest.split_once('}'))
+        .expect("the workspace-event variant")
+        .0;
+    let in_world: Vec<&str> = variant
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with("//"))
+        .map(|line| line.split(['(', ',']).next().expect("a case name"))
+        .collect();
+    assert_eq!(in_world, declared);
+    // No name is in both lists: one `scoria.events` holds them all.
+    for name in listed {
+        assert!(!scoria_plugin::EVENT_NAMES.contains(name));
+    }
+    let world: Vec<&str> = wit
+        .split_once("world plugin-workspace-events {")
+        .and_then(|(_, rest)| rest.split_once('}'))
+        .expect("the world")
+        .0
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    assert_eq!(world, ["include plugin;", "export workspace-events;"]);
+    // The event variant the released guests were built against is as it was.
+    assert!(!wit
+        .split_once("variant event {")
+        .and_then(|(_, rest)| rest.split_once('}'))
+        .expect("the event variant")
+        .0
+        .contains("file-open"));
+}
+
+// ----- an enabled plugin that is gone -----------------------------------------
+
+/// Obsidian's Uninstall deletes a plugin's folder and leaves Scoria's list
+/// naming it. That is not a plugin that failed to load: it is told apart,
+/// so the app can say it once and offer to take it off the list, and the
+/// plugins that are there load as they did.
+#[test]
+fn an_enabled_plugin_that_is_gone_is_missing_not_an_error() {
+    let (dir, vault) = vault_with(ID, &manifest(ID, ALL));
+    // A folder with no manifest is no plugin either, to Obsidian as here.
+    std::fs::create_dir_all(dir.path().join(".obsidian/plugins/emptied")).expect("a folder");
+    let enabled = ["gone", ID, "emptied", "gone"].map(String::from);
+    let (runtime, errors) = load(&vault, &enabled, |_| false);
+    assert_eq!(errors, Vec::<String>::new());
+    assert_eq!(runtime.missing(), ["gone", "emptied"]);
+    assert_eq!(runtime.commands().count(), 16);
+    // Nothing was written for it, the list least of all.
+    assert!(!dir.path().join(".obsidian/plugins/gone").exists());
+    assert!(!dir
+        .path()
+        .join(".obsidian/scoria-community-plugins.json")
+        .exists());
+    // A plugin that is there and broken is still an error, and an id that
+    // is no id is not looked for on the disk.
+    std::fs::write(
+        dir.path().join(".obsidian/plugins/emptied/manifest.json"),
+        "{",
+    )
+    .expect("a manifest");
+    let enabled = ["emptied", "../gone", "a/b"].map(String::from);
+    let (runtime, errors) = load(&vault, &enabled, |_| false);
+    assert_eq!(errors.len(), 3, "{errors:?}");
+    assert!(runtime.missing().is_empty());
+    // With every enabled plugin gone there is still a runtime to ask.
+    let (runtime, errors) = load(&vault, &["gone".to_string()], |_| false);
+    assert_eq!(errors, Vec::<String>::new());
+    assert_eq!(runtime.missing(), ["gone"]);
+    assert_eq!(runtime.commands().count(), 0);
+}
+
+// ----- protocol handlers -----------------------------------------------------
+
+/// The guest of the `plugin` world with the links' handler besides.
+const PROTOCOL: &[u8] = include_bytes!("guest-protocol.wasm");
+
+const LINKS: &str = r#"{"apiVersion":1,"protocolHandlers":["test-link","test-other"]}"#;
+/// The same with the active note to read, for the guest's commands.
+const LINKS_AND_NOTE: &str =
+    r#"{"apiVersion":1,"readActiveNote":true,"protocolHandlers":["test-link","test-other"]}"#;
+
+fn params(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+    pairs
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect()
+}
+
+/// The protocol guest with `scoria` as its manifest's object, loaded.
+fn protocol_guest(scoria: &str) -> (tempfile::TempDir, Runtime) {
+    let (dir, runtime, errors) = with_component(PROTOCOL, scoria);
+    assert_eq!(errors, Vec::<String>::new());
+    (dir, runtime)
+}
+
+/// A link the handler answers `Ok`.
+fn linked(
+    runtime: &mut Runtime,
+    action: &str,
+    pairs: &[(&str, &str)],
+    context: RunContext,
+) -> Outcome {
+    runtime
+        .handle_link(action, params(pairs), context)
+        .expect("an answer")
+        .expect("the handler's ok")
+}
+
+/// A link that came to an error that is shown.
+fn refused(runtime: &mut Runtime, pairs: &[(&str, &str)]) -> String {
+    runtime
+        .handle_link("test-link", params(pairs), nothing())
+        .expect("an answer")
+        .expect_err("an error")
+}
+
+#[test]
+fn a_link_reaches_the_plugin_that_lists_its_action() {
+    let (_dir, mut runtime) = protocol_guest(LINKS);
+    let handler = runtime.link_handler("test-link").expect("a handler");
+    assert_eq!(
+        (handler.plugin.as_str(), handler.name.as_str()),
+        (ID, "Test Guest")
+    );
+    assert_eq!(
+        handler.grants,
+        ["be started by links from web pages and other programs, after asking you"]
+    );
+    assert_eq!(runtime.link_handler("test-other"), Some(handler));
+    // The parameters as written: in order, a key twice, a value of any text.
+    let outcome = linked(
+        &mut runtime,
+        "test-link",
+        &[("a", "1"), ("b", "x y\n<z>"), ("a", "2"), ("flag", "")],
+        nothing(),
+    );
+    assert_eq!(
+        outcome.notices,
+        ["link: test-link [a=1, b=x y\n<z>, a=2, flag=]"]
+    );
+    let outcome = linked(&mut runtime, "test-other", &[], nothing());
+    assert_eq!(outcome.notices, ["link: test-other []"]);
+    // An action nobody lists, one of Obsidian's own and one that only looks
+    // like a listed one are nobody's.
+    for action in ["nobody", "open", "Test-Link", "test-link ", ""] {
+        assert!(runtime.link_handler(action).is_none(), "{action}");
+        let error = runtime
+            .handle_link(action, Vec::new(), nothing())
+            .expect("an answer")
+            .expect_err("nobody's");
+        assert!(error.contains("no enabled plugin answers"), "{error}");
+    }
+    // The action is quoted and cut in the refusal, not copied whole.
+    let error = runtime.check_link(&"x".repeat(100_000), &[]).unwrap_err();
+    assert!(error.len() < 256, "{}", error.len());
+}
+
+/// The manifest says which actions, and only what can be an action and is
+/// not Obsidian's own is taken: anything else stops the plugin loading, and
+/// says which entry.
+#[test]
+fn the_actions_a_manifest_lists_are_checked() {
+    let load = |handlers: &str| {
+        let scoria = format!(r#"{{"apiVersion":1,"protocolHandlers":{handlers}}}"#);
+        let (_dir, runtime, mut errors) = with_component(PROTOCOL, &scoria);
+        assert_eq!(runtime.commands().count(), 0, "{handlers}");
+        assert_eq!(errors.len(), 1, "{handlers}: {errors:?}");
+        errors.remove(0)
+    };
+    for (handlers, why) in [
+        (r#"[""]"#, "is not an action"),
+        (r#"["Clip"]"#, "is not an action"),
+        (r#"["a b"]"#, "is not an action"),
+        (r#"["a/b"]"#, "is not an action"),
+        (r#"["a?b"]"#, "is not an action"),
+        (r#"["-a"]"#, "is not an action"),
+        (r#"["é"]"#, "is not an action"),
+        (r#"["clip","clip"]"#, "clip is listed twice"),
+        (r#"["clip","open"]"#, "obsidian://open is Obsidian's own"),
+        (r#"["new"]"#, "obsidian://new is Obsidian's own"),
+        (r#"["search"]"#, "Obsidian's own"),
+        (r#"["daily"]"#, "Obsidian's own"),
+        (r#"["hook-get-address"]"#, "Obsidian's own"),
+        (r#""clip""#, "invalid type"),
+    ] {
+        let error = load(handlers);
+        assert!(error.contains(why), "{handlers}: {error}");
+    }
+    let long = format!(r#"["{}"]"#, "a".repeat(65));
+    assert!(load(&long).contains("is not an action"));
+    let many: Vec<String> = (0..17).map(|n| format!(r#""a{n}""#)).collect();
+    assert!(load(&format!("[{}]", many.join(","))).contains("more than 16"));
+    // Everything Scoria itself acts on is reserved.
+    for action in ["open", "new", "search", "daily"] {
+        assert!(scoria_plugin::RESERVED_ACTIONS.contains(&action));
+    }
+    // An empty list is no list.
+    let (_dir, mut runtime) = protocol_guest(r#"{"apiVersion":1,"protocolHandlers":[]}"#);
+    assert!(runtime.link_handler("test-link").is_none());
+    assert!(runtime
+        .handle_link("test-link", Vec::new(), nothing())
+        .expect("an answer")
+        .is_err());
+}
+
+/// The handler is asked for by name, and only of a plugin whose manifest
+/// lists an action: every component built before the interface existed
+/// loads as it did, a component that has the handler and lists nothing
+/// loads and is never called, and one that lists an action without the
+/// handler is refused with that reason.
+#[test]
+fn components_without_the_link_handler_still_load() {
+    for component in [
+        GUEST,
+        PLAIN,
+        EVENTS_ONLY,
+        SETTINGS_ONLY,
+        WORKSPACE,
+        GUEST_0_8,
+        PROTOCOL,
+    ] {
+        let (_dir, mut runtime, errors) = with_component(component, ALL);
+        assert_eq!(errors, Vec::<String>::new());
+        assert!(runtime.commands().count() >= 13);
+        assert!(runtime.link_handler("test-link").is_none());
+        assert!(runtime
+            .run(&id("count-words"), note("one two", false))
+            .is_ok());
+    }
+    for component in [GUEST, PLAIN, GUEST_0_8] {
+        let (_dir, runtime, errors) = with_component(component, LINKS);
+        assert_eq!(runtime.commands().count(), 0);
+        assert_eq!(errors.len(), 1);
+        assert!(
+            errors[0].contains("does not export scoria:plugin/protocol-handler@0.1.0"),
+            "{errors:?}"
+        );
+    }
+    // The protocol guest's other exports are the plain guest's.
+    let (_dir, mut runtime) = protocol_guest(LINKS_AND_NOTE);
+    assert_eq!(runtime.commands().count(), 16);
+    assert!(!runtime.has_setting_tab(ID) && !runtime.wants_events() && !runtime.wants_menus());
+    assert!(runtime
+        .run(&id("count-words"), note("one two", false))
+        .is_ok());
+}
+
+/// A link is written by whoever made the page it is on. What it may carry
+/// is bounded, and one past the bounds is refused whole before the plugin
+/// hears of it, and is no strike against the plugin.
+#[test]
+fn a_link_past_its_bounds_is_refused_and_the_plugin_not_called() {
+    let (_dir, mut runtime) = protocol_guest(LINKS);
+    let many: Vec<(String, String)> = (0..65).map(|n| (format!("k{n}"), String::new())).collect();
+    let big = "x".repeat(64 * 1024);
+    let long_key = "k".repeat(257);
+    for (params, why) in [
+        (many, "more than 64 parameters"),
+        (params(&[("", "v")]), "a name that is empty or longer"),
+        (
+            params(&[(&long_key, "v")]),
+            "a name that is empty or longer",
+        ),
+        (params(&[("a", &big), ("b", "y")]), "more than 64 KiB"),
+        (params(&[("a", "x\0y")]), "NUL"),
+        (params(&[("a\0", "x")]), "NUL"),
+    ] {
+        for _ in 0..4 {
+            assert!(runtime.check_link("test-link", &params).is_err());
+            let error = runtime
+                .handle_link("test-link", params.clone(), nothing())
+                .expect("an answer")
+                .expect_err(why);
+            assert!(error.contains(why), "{error}");
+            assert!(error.len() < 512);
+        }
+    }
+    // Exactly at the bounds it is handed over, and the plugin still answers.
+    let most: Vec<(String, String)> = (0..64)
+        .map(|n| (format!("k{n:03}"), "v".repeat(1020)))
+        .collect();
+    assert_eq!(
+        most.iter().map(|(k, v)| k.len() + v.len()).sum::<usize>(),
+        64 * 1024
+    );
+    assert!(runtime.check_link("test-link", &most).is_ok());
+    // The notice it would post is past a notice's size, so none comes back.
+    let outcome = runtime
+        .handle_link("test-link", most, nothing())
+        .expect("an answer")
+        .expect("ok");
+    assert!(outcome.notices.is_empty());
+    assert_eq!(
+        linked(&mut runtime, "test-link", &[], nothing())
+            .notices
+            .len(),
+        1
+    );
+}
+
+/// A link gives a plugin nothing its manifest does not: the handler reads
+/// and changes what a command of the same plugin could, when it returns
+/// `ok`, and nothing when it does not.
+#[test]
+fn a_link_handler_changes_what_the_manifest_grants_and_no_more() {
+    let append = [("do", "append"), ("path", "Other.md")];
+    // No grant: the link cannot make the plugin touch a file.
+    let (dir, mut runtime) = protocol_guest(LINKS);
+    std::fs::write(dir.path().join("Other.md"), "other\n").expect("Other.md");
+    let error = runtime
+        .handle_link("test-link", params(&append), vault_only(&dir))
+        .expect("an answer")
+        .expect_err("no grant");
+    assert!(error.contains("permission denied"), "{error}");
+    let other = || std::fs::read_to_string(dir.path().join("Other.md")).expect("Other.md");
+    assert_eq!(other(), "other\n");
+    drop(runtime);
+    // Granted the vault, it writes when it returns ok.
+    let scoria =
+        r#"{"apiVersion":1,"readVault":true,"writeVault":true,"protocolHandlers":["test-link"]}"#;
+    let (dir, mut runtime) = protocol_guest(scoria);
+    std::fs::write(dir.path().join("Other.md"), "other\r\n").expect("Other.md");
+    let other = || std::fs::read_to_string(dir.path().join("Other.md")).expect("Other.md");
+    let failed = [("do", "append-then-fail"), ("path", "Other.md")];
+    let error = runtime
+        .handle_link("test-link", params(&failed), vault_only(&dir))
+        .expect("an answer")
+        .expect_err("its own error");
+    assert_eq!(error, "failed after the change");
+    assert_eq!(other(), "other\r\n");
+    let outcome = linked(&mut runtime, "test-link", &append, vault_only(&dir));
+    assert_eq!(outcome.written, ["Other.md"]);
+    assert_eq!(other(), "other\r\nAppended by the test guest.\r\n");
+    // A path of the link's choosing reaches nothing outside the vault's
+    // files: the same refusal a command gets.
+    for path in [
+        "../Other.md",
+        ".obsidian/app.json",
+        "/etc/hostname",
+        "Missing.md",
+    ] {
+        let escape = [("do", "append"), ("path", path)];
+        let error = runtime
+            .handle_link("test-link", params(&escape), vault_only(&dir))
+            .expect("an answer")
+            .expect_err(path);
+        assert!(
+            error.contains("is not a file in the vault"),
+            "{path}: {error}"
+        );
+        linked(&mut runtime, "test-link", &[], nothing());
+    }
+    // An open note is changed as an edit for its editor, as a command's is,
+    // and a note in reading view is not changed.
+    let open = [("do", "append"), ("path", "Note.md")];
+    let outcome = linked(&mut runtime, "test-link", &open, note("one", true));
+    assert_eq!(outcome.edits.len(), 1);
+    let error = runtime
+        .handle_link("test-link", params(&open), note("one", false))
+        .expect("an answer")
+        .expect_err("reading view");
+    assert!(error.contains("reading view"), "{error}");
+}
+
+/// A page can open links in a loop. A handler that does not come back costs
+/// its time limit three times and is then called no more; one that only
+/// answers with errors is still called and its errors are shown three times.
+#[test]
+fn a_link_handler_that_keeps_failing_is_switched_off_or_silenced() {
+    let (_dir, mut runtime) = protocol_guest(LINKS_AND_NOTE);
+    let spin = |runtime: &mut Runtime| ticking(runtime, |r| refused(r, &[("do", "spin")]));
+    let first = spin(&mut runtime);
+    assert!(!first.contains("no more links"), "{first}");
+    // One that answers between two that do not starts the count again.
+    assert_eq!(
+        linked(&mut runtime, "test-link", &[], nothing())
+            .notices
+            .len(),
+        1
+    );
+    let crash = refused(&mut runtime, &[("do", "crash")]);
+    assert!(crash.contains("the plugin stopped"), "{crash}");
+    assert!(!spin(&mut runtime).contains("no more links"));
+    let third = spin(&mut runtime);
+    assert!(
+        third.ends_with("; it answers no more links until it is loaded again"),
+        "{third}"
+    );
+    // From here the plugin is not entered: no ticking is needed for a spin.
+    for pairs in [&[("do", "spin")][..], &[]] {
+        let off = refused(&mut runtime, pairs);
+        assert!(off.contains("answers no more links"), "{off}");
+        assert!(runtime.check_link("test-link", &params(pairs)).is_err());
+    }
+    // Its commands are its own matter.
+    assert!(runtime.run(&id("count-words"), note("one", false)).is_ok());
+
+    let (_dir, mut runtime) = protocol_guest(LINKS);
+    assert_eq!(refused(&mut runtime, &[("do", "fail")]), "the link failed");
+    assert_eq!(
+        linked(&mut runtime, "test-link", &[], nothing())
+            .notices
+            .len(),
+        1
+    );
+    assert_eq!(refused(&mut runtime, &[("do", "fail")]), "the link failed");
+    assert_eq!(refused(&mut runtime, &[("do", "fail")]), "the link failed");
+    assert_eq!(
+        refused(&mut runtime, &[("do", "fail")]),
+        "the link failed; its link errors are not shown again until it is loaded again"
+    );
+    for _ in 0..3 {
+        assert!(runtime
+            .handle_link("test-link", params(&[("do", "fail")]), nothing())
+            .is_none());
+    }
+    // It is still called, and what it does when it succeeds is still made.
+    assert_eq!(
+        linked(&mut runtime, "test-link", &[], nothing())
+            .notices
+            .len(),
+        1
+    );
+}
+
+/// Two enabled plugins that list one action: the first in the enabled list
+/// has it and the second is not loaded at all, so which plugin a link runs
+/// never turns on anything but the order the person enabled them in.
+#[test]
+fn the_second_plugin_to_list_an_action_is_not_loaded() {
+    let (dir, vault) = vault_with(ID, &manifest(ID, LINKS));
+    let install = |id: &str, scoria: &str| {
+        let plugin = dir.path().join(".obsidian/plugins").join(id);
+        std::fs::create_dir_all(&plugin).expect("the plugin folder");
+        std::fs::write(plugin.join("manifest.json"), manifest(id, scoria)).expect("the manifest");
+        std::fs::write(plugin.join("scoria.wasm"), PROTOCOL).expect("the component");
+    };
+    install(ID, LINKS);
+    install(
+        "second",
+        r#"{"apiVersion":1,"protocolHandlers":["second-only","test-other"]}"#,
+    );
+    let load = |enabled: &[&str]| {
+        let enabled: Vec<String> = enabled.iter().map(|id| id.to_string()).collect();
+        load(&vault, &enabled, |_| false)
+    };
+    let (runtime, errors) = load(&[ID, "second"]);
+    assert_eq!(
+        errors,
+        ["second: obsidian://test-other links are already test-guest's; turn one of the two off"]
+    );
+    let owner = |runtime: &Runtime, action: &str| runtime.link_handler(action).map(|h| h.plugin);
+    assert_eq!(owner(&runtime, "test-other").as_deref(), Some(ID));
+    assert_eq!(owner(&runtime, "test-link").as_deref(), Some(ID));
+    // The plugin refused has none of its actions and none of its commands.
+    assert_eq!(owner(&runtime, "second-only"), None);
+    assert_eq!(runtime.commands().count(), 16);
+    // The other way round, the other one has it.
+    let (runtime, errors) = load(&["second", ID]);
+    assert_eq!(
+        errors,
+        ["test-guest: obsidian://test-other links are already second's; turn one of the two off"]
+    );
+    assert_eq!(owner(&runtime, "test-other").as_deref(), Some("second"));
+    assert_eq!(owner(&runtime, "second-only").as_deref(), Some("second"));
+    assert_eq!(owner(&runtime, "test-link"), None);
+    assert_eq!(runtime.commands().count(), 16);
+}
+
+/// The interface and its world are as the guests were built against.
+#[test]
+fn the_protocol_handler_world_is_in_the_wit() {
+    let wit = include_str!("../wit/plugin.wit");
+    let world: Vec<&str> = wit
+        .split_once("world plugin-protocol-handler {")
+        .and_then(|(_, rest)| rest.split_once('}'))
+        .expect("the world")
+        .0
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    assert_eq!(world, ["include plugin;", "export protocol-handler;"]);
+    assert!(wit.contains(
+        "handle: func(action: string, params: list<tuple<string, string>>) -> result<_, string>;"
+    ));
+    // `world plugin` has no export it did not have.
+    let plugin = wit
+        .split_once("world plugin {")
+        .and_then(|(_, rest)| rest.split_once("\n}"))
+        .expect("the plugin world")
+        .0;
+    assert_eq!(plugin.matches("export ").count(), 5);
+}
+
+/// The guest whose links' handler changes a file and then spins, traps,
+/// fails or answers `ok`, as its parameter `then` says.
+const PROTOCOL_LATE: &[u8] = include_bytes!("guest-protocol-late.wasm");
+
+/// What a link's handler asked to change is made when it answers `ok` and
+/// at no other end: an error of its own, a trap and the time limit each
+/// leave the file on disk and the open note as they were.
+#[test]
+fn a_link_handler_that_does_not_answer_ok_changes_nothing() {
+    let scoria =
+        r#"{"apiVersion":1,"readVault":true,"writeVault":true,"protocolHandlers":["test-link"]}"#;
+    let (dir, mut runtime, errors) = with_component(PROTOCOL_LATE, scoria);
+    assert_eq!(errors, Vec::<String>::new());
+    std::fs::write(dir.path().join("Other.md"), "other\n").expect("Other.md");
+    let other = || std::fs::read_to_string(dir.path().join("Other.md")).expect("Other.md");
+    let link = |then: &str| params(&[("path", "Other.md"), ("then", then)]);
+    let failed = |runtime: &mut Runtime, then: &str, context: RunContext| {
+        runtime
+            .handle_link("test-link", link(then), context)
+            .expect("an answer")
+            .expect_err(then)
+    };
+    assert_eq!(
+        failed(&mut runtime, "fail", vault_only(&dir)),
+        "failed after the change"
+    );
+    assert_eq!(other(), "other\n");
+    let crash = failed(&mut runtime, "crash", vault_only(&dir));
+    assert!(crash.contains("the plugin stopped"), "{crash}");
+    assert_eq!(other(), "other\n");
+    let context = vault_only(&dir);
+    let spin = ticking(&mut runtime, |r| failed(r, "spin", context));
+    assert!(spin.contains("the link's handler"), "{spin}");
+    assert_eq!(other(), "other\n");
+    // The same handler answering `ok` is the one that writes, and the plugin
+    // started again after a trap and a limit is the one that answers.
+    let outcome = runtime
+        .handle_link("test-link", link("ok"), vault_only(&dir))
+        .expect("an answer")
+        .expect("ok");
+    assert_eq!(outcome.written, ["Other.md"]);
+    assert_eq!(other(), "other\nAppended by the test guest.\n");
+    // Nor is an open note handed an edit: there is no outcome to hold one.
+    let open = params(&[("path", "Note.md"), ("then", "crash")]);
+    assert!(runtime
+        .handle_link("test-link", open, in_vault(&dir, "one", true))
+        .expect("an answer")
+        .is_err());
+    // Without the grant the same links change nothing however they end.
+    drop(runtime);
+    let (dir, mut runtime, errors) = with_component(PROTOCOL_LATE, LINKS);
+    assert_eq!(errors, Vec::<String>::new());
+    std::fs::write(dir.path().join("Other.md"), "other\n").expect("Other.md");
+    for then in ["ok", "fail", "crash"] {
+        let error = failed(&mut runtime, then, vault_only(&dir));
+        assert!(error.contains("permission denied"), "{then}: {error}");
+        let text = std::fs::read_to_string(dir.path().join("Other.md")).expect("Other.md");
+        assert_eq!(text, "other\n");
+    }
+}
+
+/// Each bound of a link, exactly: at it the link is handed over, one past
+/// it the plugin is not called.
+#[test]
+fn a_links_bounds_are_exact() {
+    let (_dir, mut runtime) = protocol_guest(LINKS);
+    let mut given = |params: Vec<(String, String)>| {
+        let checked = runtime.check_link("test-link", &params).is_ok();
+        let handled = runtime
+            .handle_link("test-link", params, nothing())
+            .expect("an answer")
+            .is_ok();
+        assert_eq!(checked, handled, "the check and the call agree");
+        handled
+    };
+    let key = |bytes: usize| vec![("k".repeat(bytes), String::new())];
+    assert!(given(key(1)));
+    assert!(given(key(256)));
+    assert!(!given(key(257)));
+    assert!(!given(key(0)));
+    // A key's bytes, not its characters: 128 of two bytes are 256.
+    assert!(given(vec![("é".repeat(128), String::new())]));
+    assert!(!given(vec![("é".repeat(128) + "k", String::new())]));
+    let count = |n: usize| -> Vec<(String, String)> {
+        (0..n).map(|ix| (format!("k{ix}"), String::new())).collect()
+    };
+    assert!(given(count(64)));
+    assert!(!given(count(65)));
+    // The same key 65 times is 65 parameters.
+    assert!(!given(vec![("k".to_string(), String::new()); 65]));
+    let bytes = |n: usize| vec![("k".to_string(), "v".repeat(n - 1))];
+    assert!(given(bytes(64 * 1024)));
+    assert!(!given(bytes(64 * 1024 + 1)));
+    // An empty value is a value, and a NUL is refused wherever it stands.
+    assert!(given(params(&[("a", ""), ("b", "")])));
+    for (k, v) in [("\0", ""), ("a", "\0"), ("a\0b", "v"), ("a", "v\0")] {
+        assert!(!given(params(&[("ok", "1"), (k, v)])), "{k:?}={v:?}");
+    }
+    // None of that was a strike: the handler still answers.
+    assert!(given(Vec::new()));
+}
+
+/// An id that is no id is never looked for on the disk, so it is never
+/// "gone": not a path out of the plugins folder, not an absolute one, not
+/// one with a separator, a NUL or a dot in it, not one too long.
+#[test]
+fn only_a_well_formed_id_can_be_gone() {
+    let (dir, vault) = vault_with(ID, &manifest(ID, ALL));
+    // Where `plugins/../x/manifest.json` would land if `..` were followed:
+    // there is no such file, which must not read as "gone".
+    std::fs::create_dir_all(dir.path().join(".obsidian/x")).expect("a folder");
+    let long = "a".repeat(65);
+    for id in [
+        "",
+        ".",
+        "..",
+        "../x",
+        "../../etc",
+        "a/b",
+        "a\\b",
+        "/etc",
+        "/tmp/nothing-here",
+        "C:\\x",
+        "a\0b",
+        "a b",
+        "a.b",
+        ".hidden",
+        "-a",
+        "é",
+        &long,
+    ] {
+        assert!(!scoria_plugin::is_gone(&vault, id), "{id:?}");
+        let (runtime, errors) = load(&vault, &[id.to_string()], |_| false);
+        assert!(runtime.missing().is_empty(), "{id:?}");
+        assert_eq!(errors.len(), 1, "{id:?}: {errors:?}");
+    }
+    // A well-formed one with no folder is, a reserved name of Windows'
+    // among them, and one that is there is not.
+    for id in ["ghost", "nul", "CON", &"a".repeat(64)] {
+        assert!(scoria_plugin::is_gone(&vault, id), "{id}");
+    }
+    assert!(!scoria_plugin::is_gone(&vault, ID));
+    // A plugin folder that is a link out of the vault is followed nowhere.
+    #[cfg(unix)]
+    {
+        let outside = tempfile::tempdir().expect("a temp dir");
+        std::os::unix::fs::symlink(outside.path(), dir.path().join(".obsidian/plugins/linked"))
+            .expect("a link");
+        let vault = Vault::open(dir.path()).expect("a vault");
+        assert!(!scoria_plugin::is_gone(&vault, "linked"));
+        let (runtime, errors) = load(&vault, &["linked".to_string()], |_| false);
+        assert!(runtime.missing().is_empty());
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        let left = std::fs::read_dir(outside.path())
+            .expect("the folder")
+            .count();
+        assert_eq!(left, 0);
+    }
 }

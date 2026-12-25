@@ -177,11 +177,41 @@ const MAX_MENU_NAME: usize = 64;
 const MAX_SUGGESTIONS: usize = 10_000;
 const MAX_SUGGESTION: usize = 1024;
 const MAX_SUGGEST_LABEL: usize = 256;
+/// The actions a manifest may list under `protocolHandlers`, and what one
+/// link may carry to a handler: how many parameters, the bytes of one's key,
+/// and the bytes of all the keys and values together. A link is written by
+/// whoever made the page or the program it came from, so one past these is
+/// refused whole, never cut to fit: half a message is another message.
+const MAX_ACTIONS: usize = 16;
+const MAX_PARAMS: usize = 64;
+const MAX_PARAM_KEY: usize = 256;
+const MAX_PARAMS_BYTES: usize = 64 * 1024;
 
 /// The fence languages Obsidian renders itself, which a plugin cannot claim:
 /// `mermaid` diagrams, the Search plugin's `query` and the Bases plugin's
 /// `base`. Obsidian refuses a second processor for a language with an error.
 pub const RESERVED_LANGUAGES: &[&str] = &["mermaid", "query", "base"];
+
+/// The `obsidian://` actions that are Obsidian's own, which a plugin cannot
+/// list under `protocolHandlers`: the four Scoria acts on (`open`, `new`,
+/// `search`, `daily`), the rest of what Obsidian's help documents under
+/// "Obsidian URI" (`unique`, `choose-vault`, `hook-get-address`), and the
+/// three its community site links to (`show-plugin`, `show-theme`,
+/// `plugin-browser`). Obsidian 1.15.1 refuses a plugin `open` with "Action
+/// "open" is already registered as a handler." (probed 2026-12-25); the
+/// others were not tried.
+pub const RESERVED_ACTIONS: &[&str] = &[
+    "open",
+    "new",
+    "search",
+    "daily",
+    "unique",
+    "choose-vault",
+    "hook-get-address",
+    "show-plugin",
+    "show-theme",
+    "plugin-browser",
+];
 
 /// What a plugin's manifest asks for, under its `scoria` key. Every
 /// capability is off unless the manifest says `true`, and a key the host
@@ -205,11 +235,17 @@ pub struct Permissions {
     /// `data.load` and `data.save` of the plugin's own `data.json`.
     #[serde(default)]
     pub plugin_data: bool,
-    /// The events the plugin's handler is called for, by Obsidian's names
-    /// ([`EVENT_NAMES`]). They need `readVault`, or `readActiveNote` to hear
-    /// of the active note alone.
+    /// The events the plugin's handlers are called for, by Obsidian's names
+    /// ([`EVENT_NAMES`] and [`WORKSPACE_EVENT_NAMES`]). They need
+    /// `readVault`, or `readActiveNote` to hear of the active note alone.
     #[serde(default)]
     pub events: Vec<String>,
+    /// The `obsidian://` actions the plugin answers, Obsidian's
+    /// `registerObsidianProtocolHandler`: lower-case ASCII letters, digits,
+    /// `-` and `_`, none of them one of [`RESERVED_ACTIONS`]. They need no
+    /// other grant: a link tells a plugin nothing about the vault.
+    #[serde(default)]
+    pub protocol_handlers: Vec<String>,
 }
 impl Permissions {
     /// What the capabilities let a plugin do, in words, for the toggle that
@@ -229,14 +265,24 @@ impl Permissions {
         if self.plugin_data {
             out.push("keep its settings");
         }
-        if !self.events.is_empty() {
+        if self.lists(EVENT_NAMES) {
             out.push(if self.read_vault {
                 "run when files change"
             } else {
                 "run when the active note changes"
             });
         }
+        if self.lists(WORKSPACE_EVENT_NAMES) {
+            out.push("run when you switch tabs or files");
+        }
+        if !self.protocol_handlers.is_empty() {
+            out.push("be started by links from web pages and other programs, after asking you");
+        }
         out
+    }
+    /// Whether the manifest lists an event among `names`.
+    fn lists(&self, names: &[&str]) -> bool {
+        (self.events.iter()).any(|event| names.contains(&event.as_str()))
     }
 }
 #[derive(Deserialize)]
@@ -253,6 +299,43 @@ fn valid_id(id: &str) -> bool {
         && id
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+}
+
+/// An `obsidian://` action a manifest may list: what a link's action is once
+/// it is read, which is in lower case, and nothing a URI would need escaped.
+fn valid_action(action: &str) -> bool {
+    !action.is_empty()
+        && action.len() <= 64
+        && (action.as_bytes()[0].is_ascii_lowercase() || action.as_bytes()[0].is_ascii_digit())
+        && action
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'-' | b'_'))
+}
+
+/// A link's parameters as a handler may be given them, or why not.
+fn checked_params(params: &[(String, String)]) -> Result<(), String> {
+    if params.len() > MAX_PARAMS {
+        return Err(format!("the link has more than {MAX_PARAMS} parameters"));
+    }
+    let mut bytes = 0;
+    for (key, value) in params {
+        if key.is_empty() || key.len() > MAX_PARAM_KEY {
+            return Err(format!(
+                "a parameter of the link has a name that is empty or longer than {MAX_PARAM_KEY} bytes"
+            ));
+        }
+        if key.contains('\0') || value.contains('\0') {
+            return Err("the link has a NUL character in it".into());
+        }
+        bytes += key.len() + value.len();
+    }
+    if bytes > MAX_PARAMS_BYTES {
+        return Err(format!(
+            "the link's parameters come to more than {} KiB",
+            MAX_PARAMS_BYTES / 1024
+        ));
+    }
+    Ok(())
 }
 
 fn bounded_file(path: &Path, limit: usize) -> Result<Vec<u8>, String> {
@@ -464,7 +547,130 @@ enum Strand {
 }
 const STRANDS: [Strand; 3] = [Strand::File, Strand::Record, Strand::Links];
 
-type Handler = TypedFunc<(Vec<Event>,), (Result<(), String>,)>;
+/// A handler of events of one kind: the `handle` of its interface.
+type HandlerOf<E> = TypedFunc<(Vec<E>,), (Result<(), String>,)>;
+type Handler = HandlerOf<Event>;
+
+/// The workspace events a manifest may list under `scoria.events` beside
+/// the vault's: Obsidian's names for `workspace.on`.
+pub const WORKSPACE_EVENT_NAMES: &[&str] = &["file-open", "active-leaf-change"];
+
+/// The export a plugin that lists a workspace event must have: the
+/// `workspace-events` interface and its `handle`. An interface of its own
+/// rather than two more cases of [`Event`], which every component built
+/// with an event handler has the nine cases of: they would all stop loading.
+const WORKSPACE_EVENTS_INTERFACE: &str = "scoria:plugin/workspace-events@0.1.0";
+
+/// A leaf of the workspace as a plugin is told of it: the world's `leaf`.
+#[derive(ComponentType, Lower, Clone, Debug, PartialEq, Eq, Hash)]
+#[component(record)]
+pub struct Leaf {
+    /// Obsidian's `view.getViewType()`: `markdown`, `canvas`, `graph`,
+    /// `empty` and the rest of what `workspace.json` names a tab's view.
+    #[component(name = "view-type")]
+    pub view_type: String,
+    /// The view's file, vault-relative; none for a view without one.
+    pub file: Option<String>,
+}
+
+/// Something that happened in the workspace: the world's `workspace-event`,
+/// its cases in the world's order.
+#[derive(ComponentType, Lower, Clone, Debug, PartialEq, Eq, Hash)]
+#[component(variant)]
+pub enum WorkspaceEvent {
+    #[component(name = "file-open")]
+    FileOpen(Option<String>),
+    #[component(name = "active-leaf-change")]
+    ActiveLeafChange(Option<Leaf>),
+    /// Not one a manifest lists: workspace events were lost.
+    #[component(name = "rescan")]
+    Rescan,
+}
+
+impl WorkspaceEvent {
+    /// The name a manifest subscribes to it by.
+    pub fn name(&self) -> &'static str {
+        match self {
+            WorkspaceEvent::FileOpen(_) => "file-open",
+            WorkspaceEvent::ActiveLeafChange(_) => "active-leaf-change",
+            WorkspaceEvent::Rescan => "rescan",
+        }
+    }
+    /// The file it names, if it names one.
+    pub fn path(&self) -> Option<&str> {
+        match self {
+            WorkspaceEvent::FileOpen(file) => file.as_deref(),
+            WorkspaceEvent::ActiveLeafChange(leaf) => leaf.as_ref()?.file.as_deref(),
+            WorkspaceEvent::Rescan => None,
+        }
+    }
+}
+
+type WorkspaceHandler = HandlerOf<WorkspaceEvent>;
+
+/// The export a plugin that lists `protocolHandlers` must have: the
+/// `protocol-handler` interface and its `handle`, looked up by name as the
+/// event handlers are, and only for such a plugin.
+const PROTOCOL_INTERFACE: &str = "scoria:plugin/protocol-handler@0.1.0";
+type ProtocolHandler = TypedFunc<(String, Vec<(String, String)>), (Result<(), String>,)>;
+
+/// The plugin that answers an `obsidian://` action, for the app to ask the
+/// person about before the link is handed over: who it is and what its
+/// manifest lets it do once it runs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkHandler {
+    /// The plugin's id and its manifest's name.
+    pub plugin: String,
+    pub name: String,
+    /// [`Permissions::grants`].
+    pub grants: Vec<&'static str>,
+}
+
+/// How a plugin's link handler has done, as [`Inbox`] keeps it of an event
+/// handler: calls in a row that trapped or ran out of time, calls in a row
+/// it answered with an error, and what each came to at [`MAX_STRIKES`].
+#[derive(Default)]
+struct Links {
+    strikes: u8,
+    errors: u8,
+    /// Its errors are no longer shown.
+    muted: bool,
+    /// It is no longer called.
+    off: bool,
+}
+
+/// Something a plugin may be told of, of either kind: what the app queues,
+/// in the order it happened.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Happened {
+    Vault(Event),
+    Workspace(WorkspaceEvent),
+}
+impl From<Event> for Happened {
+    fn from(event: Event) -> Self {
+        Happened::Vault(event)
+    }
+}
+impl From<WorkspaceEvent> for Happened {
+    fn from(event: WorkspaceEvent) -> Self {
+        Happened::Workspace(event)
+    }
+}
+
+/// What one call hands over: a run of the queue that is all of one kind,
+/// for that kind's handler.
+enum Batch {
+    Vault(Vec<Event>),
+    Workspace(Vec<WorkspaceEvent>),
+}
+impl Batch {
+    fn len(&self) -> usize {
+        match self {
+            Batch::Vault(events) => events.len(),
+            Batch::Workspace(events) => events.len(),
+        }
+    }
+}
 
 /// What one call of a plugin's event handler came to.
 #[derive(Debug)]
@@ -480,7 +686,7 @@ pub struct Delivery {
 #[derive(Default)]
 struct Inbox {
     /// Each with the number it was queued under.
-    queue: VecDeque<(u64, Event)>,
+    queue: VecDeque<(u64, Happened)>,
     /// The last event waiting in each history of each file, and its number:
     /// an event that only repeats it is not queued again, and one that
     /// differs is, so the last event waiting about a file is always the
@@ -496,6 +702,8 @@ struct Inbox {
     /// back -- and the handler has not been told: its next batch starts
     /// with [`Event::Rescan`].
     rescan: bool,
+    /// The same of workspace events and [`WorkspaceEvent::Rescan`].
+    workspace_rescan: bool,
     /// Deliveries that ended in a trap or past the time limit since the
     /// last that succeeded.
     strikes: u8,
@@ -567,6 +775,8 @@ struct Call {
 /// The export a call is in. A command reads and changes what the manifest
 /// grants, and so do a menu row's click and a suggest modal's choice. An
 /// event handler does too, and opens no modal: nobody asked for one. A
+/// link's handler is the same: the person said the link may run the plugin,
+/// not that it may put a list of the link's making in front of them. A
 /// settings tab being displayed, and a menu's rows being asked for, read
 /// the same and change nothing; a change to one of a tab's settings may
 /// save `data.json` and leaves the vault's files alone, which are a
@@ -576,6 +786,7 @@ enum Phase {
     #[default]
     Command,
     Events,
+    Protocol,
     Display,
     Change,
     Menu,
@@ -784,7 +995,7 @@ impl scoria::plugin::vault::Host for Host {
             });
         }
         match call.phase {
-            Phase::Command | Phase::Events => {}
+            Phase::Command | Phase::Events | Phase::Protocol => {}
             Phase::Display => return Err(DISPLAY_IS_READ_ONLY.into()),
             Phase::Change => return Err(CHANGE_KEEPS_THE_VAULT.into()),
             Phase::Menu => return Err(MENU_IS_READ_ONLY.into()),
@@ -1430,7 +1641,13 @@ struct Loaded {
     languages: Vec<String>,
     /// The event handler, for a plugin whose manifest lists events.
     handler: Option<Handler>,
+    /// The workspace events' handler, for one whose manifest lists those.
+    workspace_handler: Option<WorkspaceHandler>,
     inbox: Inbox,
+    /// The links' handler, for one whose manifest lists `protocolHandlers`,
+    /// and how its calls have gone.
+    protocol: Option<ProtocolHandler>,
+    links: Links,
 }
 // One ticker per loaded runtime, not per plugin. Dropping the runtime stops
 // its ticker, including when a vault closes or plugins are reloaded.
@@ -1519,6 +1736,12 @@ pub struct Runtime {
     order: Vec<String>,
     /// Fence language to the id of the plugin that renders it.
     languages: BTreeMap<String, String>,
+    /// `obsidian://` action to the id of the plugin that answers it.
+    actions: BTreeMap<String, String>,
+    /// The enabled ids with no `manifest.json` to load: plugins that are
+    /// gone, as after Obsidian's Uninstall, which deletes the folder and
+    /// leaves Scoria's list naming it.
+    missing: Vec<String>,
     /// What each code block came out as, so a note drawn again does not
     /// call into the plugin again: a processor sees no vault, so its block's
     /// language, source and note are all its answer can depend on.
@@ -1561,8 +1784,10 @@ struct Started {
     store: Store<Host>,
     settings: Option<tab::Guest>,
     handler: Option<Handler>,
+    workspace_handler: Option<WorkspaceHandler>,
     menus: Option<menu_world::Guest>,
     suggest_handler: Option<suggest_world::Guest>,
+    protocol: Option<ProtocolHandler>,
 }
 
 /// Where a component exports each optional interface the host looks up in
@@ -1584,7 +1809,9 @@ fn instantiate(
     data_path: &str,
     exports: Exports,
 ) -> Result<Started, String> {
-    let wants_events = !permissions.events.is_empty();
+    let wants_events = permissions.lists(EVENT_NAMES);
+    let wants_workspace = permissions.lists(WORKSPACE_EVENT_NAMES);
+    let wants_links = !permissions.protocol_handlers.is_empty();
     let mut host = Host::new(permissions);
     host.data_path = data_path.to_string();
     host.can_suggest = exports.suggest.is_some();
@@ -1616,7 +1843,19 @@ fn instantiate(
         None => None,
     };
     let handler = match wants_events {
-        true => Some(event_handler(&instance, &mut store)?),
+        true => Some(event_handler(&instance, &mut store, EVENTS_INTERFACE)?),
+        false => None,
+    };
+    let workspace_handler = match wants_workspace {
+        true => Some(event_handler(
+            &instance,
+            &mut store,
+            WORKSPACE_EVENTS_INTERFACE,
+        )?),
+        false => None,
+    };
+    let protocol = match wants_links {
+        true => Some(protocol_handler(&instance, &mut store)?),
         false => None,
     };
     Ok(Started {
@@ -1624,19 +1863,54 @@ fn instantiate(
         store,
         settings,
         handler,
+        workspace_handler,
         menus,
         suggest_handler,
+        protocol,
     })
 }
 
-/// The `events` interface's `handle`, of a component that exports it with
-/// the world's types.
-fn event_handler(instance: &Instance, store: &mut Store<Host>) -> Result<Handler, String> {
+/// The `handle` of the `protocol-handler` interface, of a component that
+/// exports it with the world's types.
+fn protocol_handler(
+    instance: &Instance,
+    store: &mut Store<Host>,
+) -> Result<ProtocolHandler, String> {
     let missing = || {
-        format!("the manifest lists events but the component does not export {EVENTS_INTERFACE}")
+        format!(
+            "the manifest lists protocolHandlers but the component does not export {PROTOCOL_INTERFACE}"
+        )
     };
     let interface = instance
-        .get_export_index(&mut *store, None, EVENTS_INTERFACE)
+        .get_export_index(&mut *store, None, PROTOCOL_INTERFACE)
+        .ok_or_else(missing)?;
+    let handle = instance
+        .get_export_index(&mut *store, Some(&interface), EVENTS_HANDLER)
+        .ok_or_else(missing)?;
+    instance
+        .get_typed_func(&mut *store, handle)
+        .map_err(|e| format!("the component's protocol handler is not the world's: {e}"))
+}
+
+/// The `handle` of the `events` or the `workspace-events` interface, of a
+/// component that exports it with the world's types.
+fn event_handler<E>(
+    instance: &Instance,
+    store: &mut Store<Host>,
+    name: &str,
+) -> Result<HandlerOf<E>, String>
+where
+    E: Lower + ComponentType,
+{
+    let missing = || {
+        let which = match name == EVENTS_INTERFACE {
+            true => "events",
+            false => "workspace events",
+        };
+        format!("the manifest lists {which} but the component does not export {name}")
+    };
+    let interface = instance
+        .get_export_index(&mut *store, None, name)
         .ok_or_else(missing)?;
     let handle = instance
         .get_export_index(&mut *store, Some(&interface), EVENTS_HANDLER)
@@ -1844,6 +2118,20 @@ fn keep(dir: &Path, file: &Path, code: &[u8]) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Whether an enabled plugin is gone: a well-formed id with no
+/// `manifest.json` under it, which is what makes a folder a plugin to
+/// Obsidian too. Anything else that stops a plugin loading is an error to
+/// report; this is a plugin that was taken away.
+pub fn is_gone(vault: &Vault, id: &str) -> bool {
+    if !valid_id(id) {
+        return false;
+    }
+    let manifest = format!("{}/plugins/{id}/manifest.json", vault.config_dir());
+    vault.write_path(&manifest).is_ok_and(|path| {
+        std::fs::symlink_metadata(path).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+    })
+}
+
 fn load_one(
     engine: &Engine,
     vault: &Vault,
@@ -1891,12 +2179,36 @@ fn load_one(
     let suggest_at = suggest_indices(&component, &pre)?;
     let events = &manifest.scoria.events;
     for (ix, name) in events.iter().enumerate() {
-        if !EVENT_NAMES.contains(&name.as_str()) || events[..ix].contains(name) {
+        let known =
+            EVENT_NAMES.contains(&name.as_str()) || WORKSPACE_EVENT_NAMES.contains(&name.as_str());
+        if !known || events[..ix].contains(name) {
             return Err(format!("unknown or repeated event {name:?}"));
         }
     }
     if !events.is_empty() && !(manifest.scoria.read_vault || manifest.scoria.read_active_note) {
         return Err("events need readVault or readActiveNote".into());
+    }
+    let actions = &manifest.scoria.protocol_handlers;
+    if actions.len() > MAX_ACTIONS {
+        return Err(format!(
+            "more than {MAX_ACTIONS} actions under protocolHandlers"
+        ));
+    }
+    for (ix, action) in actions.iter().enumerate() {
+        if !valid_action(action) {
+            return Err(format!(
+                "protocolHandlers: {} is not an action (lower-case letters, digits, - and _, 64 at most)",
+                quoted(action)
+            ));
+        }
+        if actions[..ix].contains(action) {
+            return Err(format!("protocolHandlers: {action} is listed twice"));
+        }
+        if RESERVED_ACTIONS.contains(&action.as_str()) {
+            return Err(format!(
+                "protocolHandlers: obsidian://{action} is Obsidian's own"
+            ));
+        }
     }
     let data_path = format!("{folder}/data.json");
     let Started {
@@ -1904,8 +2216,10 @@ fn load_one(
         mut store,
         settings,
         handler,
+        workspace_handler,
         menus,
         suggest_handler,
+        protocol,
     } = instantiate(
         engine,
         &pre,
@@ -1980,7 +2294,10 @@ fn load_one(
         commands,
         languages,
         handler,
+        workspace_handler,
         inbox: Inbox::default(),
+        protocol,
+        links: Links::default(),
     })
 }
 impl Loaded {
@@ -2021,8 +2338,10 @@ impl Loaded {
                 self.store = started.store;
                 self.settings = started.settings;
                 self.handler = started.handler;
+                self.workspace_handler = started.workspace_handler;
                 self.menus = started.menus;
                 self.suggest_handler = started.suggest_handler;
+                self.protocol = started.protocol;
                 self.stopped = None;
             }
             Err(error) => self.stopped = Some(error),
@@ -2214,11 +2533,15 @@ impl Loaded {
     /// out of time on it, or the plugin could not be started to be given
     /// it. The next batch starts with [`Event::Rescan`], and after
     /// [`MAX_STRIKES`] in a row the plugin hears no more events. Returns
-    /// `message` with that added when it is so.
-    fn strike(&mut self, mut message: String) -> String {
+    /// `message` with that added when it is so. `workspace` says which of
+    /// the two handlers the batch was for, and so which is owed the rescan.
+    fn strike(&mut self, mut message: String, workspace: bool) -> String {
         self.inbox.strikes += 1;
-        self.inbox.rescan = true;
-        if self.inbox.strikes >= MAX_STRIKES || self.handler.is_none() {
+        match workspace {
+            true => self.inbox.workspace_rescan = true,
+            false => self.inbox.rescan = true,
+        }
+        if self.inbox.strikes >= MAX_STRIKES || !self.hears() {
             self.inbox = Inbox {
                 off: true,
                 ..Inbox::default()
@@ -2250,23 +2573,57 @@ impl Loaded {
         self.permissions.events.iter().any(|n| n == event.name())
     }
 
-    /// Up to [`MAX_BATCH`] of the waiting events this delivery may hand over.
+    /// Whether the plugin has a handler of either kind.
+    fn hears(&self) -> bool {
+        self.handler.is_some() || self.workspace_handler.is_some()
+    }
+
+    /// Up to [`MAX_BATCH`] of the waiting events this delivery may hand over,
+    /// all for one handler: the vault's events up to the first workspace
+    /// event that waits behind them, or the other way round, so the two
+    /// handlers are called in the order things happened.
     /// Without `readVault` only the active note's are; and a write's events
     /// are left out when the file still holds what this plugin's handler
     /// last wrote there, so a handler is not called for its own change.
-    fn next_batch(&mut self, context: &RunContext) -> Vec<Event> {
+    fn next_batch(&mut self, context: &RunContext) -> Option<Batch> {
         let now = Instant::now();
         self.inbox
             .own
             .retain(|_, (_, at)| now.duration_since(*at) < OWN_WRITE);
         let mut batch = Vec::new();
-        let rescan = std::mem::take(&mut self.inbox.rescan);
+        let mut workspace = Vec::new();
+        // A handler that is not there is owed nothing.
+        self.inbox.rescan &= self.handler.is_some();
+        self.inbox.workspace_rescan &= self.workspace_handler.is_some();
+        let room = MAX_BATCH - usize::from(self.inbox.rescan || self.inbox.workspace_rescan);
         // Whether each file this plugin wrote still holds that, read once.
         let mut still_own: HashMap<String, bool> = HashMap::new();
         let mut echoed = false;
-        while batch.len() + usize::from(rescan) < MAX_BATCH {
-            let Some((number, event)) = self.inbox.queue.pop_front() else {
+        while batch.len() + workspace.len() < room {
+            let other = match self.inbox.queue.front() {
+                None => break,
+                Some((_, Happened::Vault(_))) => !workspace.is_empty(),
+                Some((_, Happened::Workspace(_))) => !batch.is_empty(),
+            };
+            if other {
                 break;
+            }
+            let Some((number, happened)) = self.inbox.queue.pop_front() else {
+                break;
+            };
+            let event = match happened {
+                Happened::Vault(event) => event,
+                Happened::Workspace(event) => {
+                    // A plugin that may read the active note alone is told
+                    // of that note and of leaves that show no file.
+                    let hidden = !self.permissions.read_vault
+                        && event.path().is_some()
+                        && event.path() != context.active.as_deref();
+                    if !hidden {
+                        workspace.push(event);
+                    }
+                    continue;
+                }
             };
             if let Some(strand) = event.strand() {
                 if (self.inbox.latest.get(&strand)).is_some_and(|(last, _)| *last == number) {
@@ -2299,15 +2656,25 @@ impl Loaded {
         if echoed && batch.iter().all(|event| *event == Event::Resolved) {
             batch.clear();
         }
-        if rescan {
-            batch.insert(0, Event::Rescan);
-        }
         for (path, own) in still_own {
             if !own {
                 self.inbox.own.remove(&path);
             }
         }
-        batch
+        // What was lost is said first, to the handler that lost it; a
+        // rescan with no events behind it is a batch of its own.
+        if workspace.is_empty() {
+            if std::mem::take(&mut self.inbox.rescan) {
+                batch.insert(0, Event::Rescan);
+            }
+            if !batch.is_empty() {
+                return Some(Batch::Vault(batch));
+            }
+        }
+        if std::mem::take(&mut self.inbox.workspace_rescan) {
+            workspace.insert(0, WorkspaceEvent::Rescan);
+        }
+        (!workspace.is_empty()).then_some(Batch::Workspace(workspace))
     }
 }
 
@@ -2413,7 +2780,11 @@ impl Runtime {
             errors.push("Only the first 32 enabled plugins will be loaded".into());
         }
         for id in enabled.iter().take(32) {
-            if runtime.plugins.contains_key(id) {
+            if runtime.plugins.contains_key(id) || runtime.missing.contains(id) {
+                continue;
+            }
+            if is_gone(vault, id) {
+                runtime.missing.push(id.clone());
                 continue;
             }
             match load_one(&engine, vault, id, cache.as_deref()) {
@@ -2422,8 +2793,19 @@ impl Runtime {
                         .languages
                         .iter()
                         .find_map(|l| Some((l, runtime.languages.get(l)?)));
+                    let answered = (plugin.permissions.protocol_handlers.iter())
+                        .find_map(|a| Some((a, runtime.actions.get(a)?)));
                     if let Some(command) = plugin.commands.iter().find(|c| reserved(&c.id)) {
                         errors.push(format!("{id}: reserved command id {}", command.id));
+                    } else if let Some((action, owner)) = answered {
+                        // Which of two a link reaches must not turn on
+                        // anything a link's author could know or change, so
+                        // the second is not loaded, whole: a plugin that
+                        // runs without one of its handlers would leave its
+                        // links going to the other, unsaid.
+                        errors.push(format!(
+                            "{id}: obsidian://{action} links are already {owner}'s; turn one of the two off"
+                        ));
                     } else if let Some((language, owner)) = taken {
                         errors.push(format!(
                             "{id}: code-block language {language} is already {owner}'s"
@@ -2431,6 +2813,9 @@ impl Runtime {
                     } else {
                         for language in &plugin.languages {
                             runtime.languages.insert(language.clone(), id.clone());
+                        }
+                        for action in &plugin.permissions.protocol_handlers {
+                            runtime.actions.insert(action.clone(), id.clone());
                         }
                         runtime.order.push(id.clone());
                         runtime.plugins.insert(id.clone(), plugin);
@@ -2440,6 +2825,12 @@ impl Runtime {
             }
         }
         (runtime, errors)
+    }
+    /// The enabled ids that named no plugin when this was loaded, in the
+    /// enabled list's order: no `manifest.json` in `plugins/<id>/`, or no
+    /// such folder. They are not among the load's errors.
+    pub fn missing(&self) -> &[String] {
+        &self.missing
     }
     /// Whether a plugin renders fences of `language`.
     pub fn claims(&self, language: &str) -> bool {
@@ -2536,9 +2927,14 @@ impl Runtime {
     /// Whether any loaded plugin hears events. When none does, nothing
     /// needs to be queued or delivered.
     pub fn wants_events(&self) -> bool {
-        self.plugins
-            .values()
-            .any(|p| p.handler.is_some() && !p.inbox.off)
+        self.plugins.values().any(|p| p.hears() && !p.inbox.off)
+    }
+
+    /// Whether any loaded plugin hears workspace events
+    /// ([`WORKSPACE_EVENT_NAMES`]): when none does, the app need not watch
+    /// its active leaf for them.
+    pub fn wants_workspace_events(&self) -> bool {
+        (self.plugins.values()).any(|p| p.workspace_handler.is_some() && !p.inbox.off)
     }
 
     /// Queues what happened for every plugin subscribed to it. Cheap, and
@@ -2548,13 +2944,49 @@ impl Runtime {
     /// made, deleted and made again is `create`, `delete`, `create`, and
     /// the last event a handler is given about a file is what last happened
     /// to it. `resolved`, which names no file, is for `readVault` only.
-    pub fn queue_events(&mut self, events: impl IntoIterator<Item = Event>) {
-        let events: Vec<Event> = events.into_iter().collect();
+    ///
+    /// A workspace event waits in the same queue, in its place among the
+    /// vault's, and is never left out as a repeat: two tabs on one file,
+    /// gone to and come back from, are two changes of the active leaf. One
+    /// that finds [`MAX_PENDING`] waiting is lost, and the workspace events
+    /// that wait are lost with it: the handler's next batch is
+    /// [`WorkspaceEvent::Rescan`] and what happened after it, never a leaf
+    /// from before the loss told as if it were the latest.
+    pub fn queue_events<E: Into<Happened>>(&mut self, events: impl IntoIterator<Item = E>) {
+        let events: Vec<Happened> = events.into_iter().map(Into::into).collect();
         for p in self.plugins.values_mut() {
-            if p.handler.is_none() || p.inbox.off {
+            if !p.hears() || p.inbox.off {
                 continue;
             }
-            for event in &events {
+            for happened in &events {
+                let event = match happened {
+                    Happened::Vault(event) => event,
+                    Happened::Workspace(event) => {
+                        let listed = (p.permissions.events.iter()).any(|n| n == event.name());
+                        if !listed || p.workspace_handler.is_none() {
+                            continue;
+                        }
+                        if p.inbox.queue.len() >= MAX_PENDING {
+                            // The workspace events still waiting say where
+                            // the person was before this one, and the
+                            // `rescan` is told first: handed over behind
+                            // it, the last of them would be the handler's
+                            // last word on a leaf that is no longer the
+                            // active one. They are lost with it.
+                            let before = p.inbox.queue.len();
+                            (p.inbox.queue).retain(|(_, h)| matches!(h, Happened::Vault(_)));
+                            p.inbox.dropped += 1 + before - p.inbox.queue.len();
+                            p.inbox.workspace_rescan = true;
+                            continue;
+                        }
+                        p.inbox.queued += 1;
+                        (p.inbox.queue).push_back((p.inbox.queued, happened.clone()));
+                        continue;
+                    }
+                };
+                if p.handler.is_none() {
+                    continue;
+                }
                 // An event the plugin does not list still waits with the
                 // rest when it is about a file the plugin's handler wrote:
                 // it is never handed over, but it is how the `resolved`
@@ -2598,7 +3030,7 @@ impl Runtime {
                 if let Some(strand) = strand {
                     p.inbox.latest.insert(strand, (number, event.clone()));
                 }
-                p.inbox.queue.push_back((number, event.clone()));
+                (p.inbox.queue).push_back((number, Happened::Vault(event.clone())));
             }
         }
     }
@@ -2607,7 +3039,10 @@ impl Runtime {
     pub fn pending_events(&self) -> Vec<String> {
         self.plugins
             .iter()
-            .filter(|(_, p)| !p.inbox.queue.is_empty() || p.inbox.dropped > 0 || p.inbox.rescan)
+            .filter(|(_, p)| {
+                let owed = p.inbox.rescan || p.inbox.workspace_rescan;
+                !p.inbox.queue.is_empty() || p.inbox.dropped > 0 || owed
+            })
             .map(|(id, _)| id.clone())
             .collect()
     }
@@ -2626,7 +3061,9 @@ impl Runtime {
     /// hears no more events.
     pub fn deliver_events(&mut self, plugin: &str, context: RunContext) -> Option<Delivery> {
         let p = self.plugins.get_mut(plugin)?;
-        p.handler?;
+        if !p.hears() {
+            return None;
+        }
         let batch = p.next_batch(&context);
         let dropped = std::mem::take(&mut p.inbox.dropped);
         let overflow = (dropped > 0)
@@ -2638,19 +3075,19 @@ impl Runtime {
                 result,
             })
         };
-        if batch.is_empty() {
+        let Some(batch) = batch else {
             return delivery(0, Err(overflow?));
-        }
+        };
         let events = batch.len();
+        let workspace = matches!(batch, Batch::Workspace(_));
         // A plugin left stopped by its last trap is started here, as at any
         // other call, and the handler is the new instance's. One that still
         // cannot be started has lost the batch like one that trapped on it:
         // a round that only waited would be called for again without end.
-        let handler = match p.started() {
-            Ok(()) => p.handler,
-            Err(error) => return delivery(events, Err(p.strike(error))),
-        };
-        let handler = handler?;
+        if let Err(error) = p.started() {
+            return delivery(events, Err(p.strike(error, workspace)));
+        }
+        let (handler, workspace_handler) = (p.handler, p.workspace_handler);
         let RunContext {
             active,
             open,
@@ -2670,7 +3107,10 @@ impl Runtime {
             phase: Phase::Events,
             ..Call::default()
         });
-        let result = handler.call(&mut p.store, (batch,));
+        let result = match batch {
+            Batch::Vault(batch) => handler?.call(&mut p.store, (batch,)),
+            Batch::Workspace(batch) => workspace_handler?.call(&mut p.store, (batch,)),
+        };
         let host = p.store.data_mut();
         let call = host.call.take();
         let data_path = host.data_path.clone();
@@ -2690,7 +3130,7 @@ impl Runtime {
                     }
                     _ => failure(&error),
                 };
-                return delivery(events, Err(p.strike(message)));
+                return delivery(events, Err(p.strike(message, workspace)));
             }
         }
         if let Some(call) = call {
@@ -2763,6 +3203,134 @@ impl Runtime {
             p.conclude(call, &data_path, &mut outcome);
         }
         Ok(outcome)
+    }
+
+    /// The plugin that answers `obsidian://<action>`, if one that is loaded
+    /// lists it: the one plugin, since a second that lists an action is not
+    /// loaded. No guest is run to answer.
+    pub fn link_handler(&self, action: &str) -> Option<LinkHandler> {
+        let id = self.actions.get(action)?;
+        let p = self.plugins.get(id)?;
+        Some(LinkHandler {
+            plugin: id.clone(),
+            name: p.name.clone(),
+            grants: p.permissions.grants(),
+        })
+    }
+
+    /// Whether the link `obsidian://<action>?<params>` could be handed to a
+    /// plugin now, and to which: what [`Runtime::handle_link`] checks before
+    /// it calls, for the app to check before it asks the person. No guest
+    /// is run.
+    pub fn check_link(
+        &self,
+        action: &str,
+        params: &[(String, String)],
+    ) -> Result<LinkHandler, String> {
+        let handler = (self.link_handler(action))
+            .ok_or_else(|| format!("no enabled plugin answers obsidian://{}", quoted(action)))?;
+        let off = (self.plugins.get(&handler.plugin)).is_some_and(|p| p.links.off);
+        if off {
+            return Err(format!(
+                "its link handler failed {MAX_STRIKES} times in a row; it answers no more links until it is loaded again"
+            ));
+        }
+        checked_params(params)?;
+        Ok(handler)
+    }
+
+    /// Hands the link `obsidian://<action>?<params>` to the plugin that
+    /// lists the action, under a command's time limit and with a command's
+    /// host calls, a suggest modal apart; what the handler changed is made
+    /// only once it returns `Ok`. The link is somebody else's writing: the
+    /// caller has asked the person first, and the parameters are bounded
+    /// here ([`MAX_PARAMS`], [`MAX_PARAM_KEY`], [`MAX_PARAMS_BYTES`], no
+    /// NUL) and refused past that.
+    ///
+    /// A handler that traps or runs past its limit is started anew, and
+    /// after [`MAX_STRIKES`] such calls in a row it is called for no more
+    /// links until the plugin is loaded again: a page that opens links in a
+    /// loop costs three time limits, not one for each (how many links run
+    /// at all without the person's answer to each is the app's to bound).
+    /// One that answers
+    /// that many in a row with an error of its own is still called, and
+    /// its errors are shown no more: `None` is such an error.
+    pub fn handle_link(
+        &mut self,
+        action: &str,
+        params: Vec<(String, String)>,
+        context: RunContext,
+    ) -> Option<Result<Outcome, String>> {
+        let handler = match self.check_link(action, &params) {
+            Ok(handler) => handler,
+            Err(error) => return Some(Err(error)),
+        };
+        let p = self.plugins.get_mut(&handler.plugin)?;
+        let strike = |p: &mut Loaded, mut message: String| {
+            p.links.strikes += 1;
+            if p.links.strikes >= MAX_STRIKES {
+                p.links.off = true;
+                message.push_str("; it answers no more links until it is loaded again");
+            }
+            message
+        };
+        if let Err(error) = p.started() {
+            return Some(Err(strike(p, error)));
+        }
+        let Some(handle) = p.protocol else {
+            return Some(Err("the plugin is not running".into()));
+        };
+        let RunContext {
+            active,
+            open,
+            access,
+        } = context;
+        let open = open
+            .into_iter()
+            .filter(|note| note.text.len() <= MAX_NOTE)
+            .collect();
+        arm(&mut p.store, RUN_EPOCHS);
+        let host = p.store.data_mut();
+        host.clear();
+        host.call = Some(Call {
+            active,
+            open,
+            access,
+            phase: Phase::Protocol,
+            ..Call::default()
+        });
+        let result = handle.call(&mut p.store, (action.to_string(), params));
+        let host = p.store.data_mut();
+        let call = host.call.take();
+        let data_path = host.data_path.clone();
+        let mut outcome = Outcome {
+            notices: std::mem::take(&mut host.notices),
+            ..Outcome::default()
+        };
+        host.clear();
+        match result.map(|(answer,)| answered(answer, call.as_ref())) {
+            Ok(Ok(())) => (p.links.strikes, p.links.errors) = (0, 0),
+            Ok(Err(mut error)) => {
+                if p.links.muted {
+                    return None;
+                }
+                p.links.errors += 1;
+                if p.links.errors >= MAX_STRIKES {
+                    p.links.muted = true;
+                    error
+                        .push_str("; its link errors are not shown again until it is loaded again");
+                }
+                return Some(Err(error));
+            }
+            Err(error) => {
+                p.restart();
+                return Some(Err(strike(p, stopped(&error, "the link's handler"))));
+            }
+        }
+        if let Some(call) = call {
+            commit(call, &data_path, &mut outcome);
+        }
+        Some(Ok(outcome))
     }
 
     /// Whether a loaded plugin adds rows to menus: whether its component
@@ -2996,6 +3564,7 @@ mod tests {
             write_vault: vault,
             plugin_data: false,
             events: Vec::new(),
+            protocol_handlers: Vec::new(),
         }
     }
 
@@ -3056,6 +3625,45 @@ mod tests {
                 "read the vault",
                 "keep its settings",
                 "run when files change"
+            ]
+        );
+        // The workspace's events are said in words of their own, beside the
+        // vault's or alone.
+        let leaves = Permissions {
+            events: vec!["modify".into(), "file-open".into()],
+            ..permissions(true, false, false)
+        };
+        assert_eq!(
+            leaves.grants(),
+            [
+                "read the active note",
+                "run when the active note changes",
+                "run when you switch tabs or files"
+            ]
+        );
+        let leaves = Permissions {
+            events: vec!["active-leaf-change".into()],
+            ..permissions(false, false, true)
+        };
+        assert_eq!(
+            leaves.grants(),
+            [
+                "read the vault",
+                "edit the vault",
+                "run when you switch tabs or files"
+            ]
+        );
+        // Links are said last, with the asking that goes with them, whatever
+        // else is granted; they need no other grant.
+        let links: Manifest = serde_json::from_str(
+            r#"{"id":"p","name":"P","scoria":{"apiVersion":1,"writeVault":true,"protocolHandlers":["clip"]}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            links.scoria.grants(),
+            [
+                "edit the vault",
+                "be started by links from web pages and other programs, after asking you"
             ]
         );
         // A tab is not a key of the manifest: the export says it.
@@ -3171,6 +3779,23 @@ mod tests {
         // Code that is not what its digest says is never deserialized.
         assert!(from_cache(&engine, b"short").is_none());
         assert!(from_cache(&engine, &[0; 40]).is_none());
+    }
+    #[test]
+    fn an_action_is_what_a_link_can_name_without_escapes() {
+        for action in ["clip", "a", "0day", "word-count_2", &"a".repeat(64)] {
+            assert!(valid_action(action), "{action}");
+        }
+        let long = "a".repeat(65);
+        for action in [
+            "", "Clip", "a b", "a.b", "a/b", "a%20b", "_a", "-a", "é", &long,
+        ] {
+            assert!(!valid_action(action), "{action}");
+        }
+        // No reserved action is one a manifest could not otherwise list:
+        // each is refused for being Obsidian's, not for its spelling.
+        for action in RESERVED_ACTIONS {
+            assert!(valid_action(action), "{action}");
+        }
     }
     #[test]
     fn a_fence_language_is_one_word() {
@@ -3379,7 +4004,14 @@ mod tests {
         host.can_suggest = true;
         host.open(modal(&[])).unwrap();
         assert!(host.open(modal(&[])).is_err());
-        for phase in [Phase::Events, Phase::Display, Phase::Change, Phase::Menu] {
+        let phases = [
+            Phase::Events,
+            Phase::Protocol,
+            Phase::Display,
+            Phase::Change,
+            Phase::Menu,
+        ];
+        for phase in phases {
             running(&mut host, true);
             host.call.as_mut().unwrap().phase = phase;
             assert!(host.open(modal(&[])).is_err());

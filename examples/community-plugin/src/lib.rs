@@ -1,5 +1,5 @@
-//! The sample plugin: four commands, a `chart` fence, a settings tab, an
-//! event handler, menu rows and a suggest modal.
+//! The sample plugin: four commands, a `chart` fence, a settings tab, two
+//! event handlers, menu rows, a suggest modal and a link.
 //!
 //! - *Count words* reads the active note and posts a notice.
 //! - *Append a line* changes the active note through its editor.
@@ -9,14 +9,20 @@
 //! - The settings tab holds the commands' options, kept in `data.json` too.
 //! - When files come, go or move, it counts the vault's notes again, keeps
 //!   the number in `data.json` beside the options and says how it moved.
+//! - When another note becomes the active one it posts that note's count,
+//!   if the settings tab says to.
 //! - A note's file menu has a *Count words* row, and the editor's menu a
 //!   *Count words in selection* row while text is selected.
 //! - *Count words in a note...* opens a suggest modal of the vault's notes
 //!   and counts the one chosen.
+//! - The link `obsidian://example-count?path=<note>` (or `scoria://`), from
+//!   a browser or another program, counts that note, once the person has
+//!   said the link may run the plugin.
 //!
 //! The package `scoria:plugin` has a world for each optional export
-//! (`plugin-settings`, `plugin-events`, `plugin-menus`, `plugin-suggest`,
-//! and `plugin-events-settings` for the first two), and `plugin` for none.
+//! (`plugin-settings`, `plugin-events`, `plugin-workspace-events`,
+//! `plugin-menus`, `plugin-suggest`, `plugin-protocol-handler`, and
+//! `plugin-events-settings` for the first two), and `plugin` for none.
 //! This plugin has all of them, so it writes its own world below: `plugin`
 //! included, and each interface it has exported (or imported, for
 //! `suggest`). Scoria cannot tell it from a world of the package's.
@@ -27,10 +33,12 @@ wit_bindgen::generate!({
         world example {
             include scoria:plugin/plugin@0.1.0;
             export scoria:plugin/events@0.1.0;
+            export scoria:plugin/workspace-events@0.1.0;
             export scoria:plugin/settings@0.1.0;
             export scoria:plugin/menus@0.1.0;
             import scoria:plugin/suggest@0.1.0;
             export scoria:plugin/suggest-handler@0.1.0;
+            export scoria:plugin/protocol-handler@0.1.0;
         }
     ",
     path: "../../crates/scoria-plugin/wit",
@@ -42,11 +50,13 @@ wit_bindgen::generate!({
 
 use exports::scoria::plugin::events::{self, Event};
 use exports::scoria::plugin::menus::{self, MenuItem, Target};
+use exports::scoria::plugin::protocol_handler;
 use exports::scoria::plugin::settings::{
     ButtonComponent, Control, DropdownComponent, DropdownOption, Guest as SettingsGuest, Setting,
     SliderComponent, TextComponent, Value,
 };
 use exports::scoria::plugin::suggest_handler;
+use exports::scoria::plugin::workspace_events::{self, WorkspaceEvent};
 use scoria::plugin::suggest::{self, SuggestModal, Suggestion};
 use scoria::plugin::{data, vault, workspace};
 
@@ -79,6 +89,8 @@ struct Options {
     /// Count characters rather than words.
     characters: bool,
     reading_time: bool,
+    /// Post a note's count when it becomes the active one.
+    count_on_open: bool,
     words_per_minute: usize,
     appended_line: String,
     last_total: Option<usize>,
@@ -141,6 +153,7 @@ impl Options {
         Ok(Options {
             characters: raw(&json, "unit") == Some("\"characters\""),
             reading_time: raw(&json, "readingTime") == Some("true"),
+            count_on_open: raw(&json, "countOnOpen") == Some("true"),
             words_per_minute: number("wordsPerMinute").unwrap_or(200).clamp(100, 400),
             appended_line: raw(&json, "appendedLine")
                 .and_then(unquoted)
@@ -152,9 +165,10 @@ impl Options {
 
     fn save(&self) -> Result<(), String> {
         let mut json = format!(
-            "{{\n  \"unit\": {},\n  \"readingTime\": {},\n  \"wordsPerMinute\": {},\n  \"appendedLine\": {}",
+            "{{\n  \"unit\": {},\n  \"readingTime\": {},\n  \"countOnOpen\": {},\n  \"wordsPerMinute\": {},\n  \"appendedLine\": {}",
             quoted(self.unit()),
             self.reading_time,
+            self.count_on_open,
             self.words_per_minute,
             quoted(&self.appended_line)
         );
@@ -359,6 +373,7 @@ impl SettingsGuest for Example {
         let options = Options::load().unwrap_or(Options {
             characters: false,
             reading_time: false,
+            count_on_open: false,
             words_per_minute: 200,
             appended_line: DEFAULT_LINE.into(),
             last_total: None,
@@ -400,6 +415,12 @@ impl SettingsGuest for Example {
                 }),
             ));
         }
+        rows.push(row(
+            "countOnOpen",
+            "Count when a note opens",
+            "Post a note's count when it becomes the active one.",
+            Control::Toggle(options.count_on_open),
+        ));
         rows.push(heading("Append a line"));
         rows.push(row(
             "appendedLine",
@@ -442,6 +463,7 @@ impl SettingsGuest for Example {
                 options.characters = characters;
             }
             ("readingTime", Value::Toggle(on)) => options.reading_time = on,
+            ("countOnOpen", Value::Toggle(on)) => options.count_on_open = on,
             ("wordsPerMinute", Value::Slider(speed)) => options.words_per_minute = speed as usize,
             ("appendedLine", Value::Text(line)) => {
                 options.appended_line = if line.trim().is_empty() {
@@ -489,6 +511,27 @@ impl events::Guest for Example {
             workspace::notice(&format!("{notes} notes in the vault (was {before})"));
         }
         Ok(())
+    }
+}
+
+/// The manifest lists `file-open` as well, a workspace event, which has a
+/// handler of its own: the active file is another one, or none. The batch
+/// may hold several, the user having gone through notes faster than they
+/// were told; the last is the note on screen now, and the only one counted.
+/// (`rescan` says events were lost; nothing is kept from them here.)
+impl workspace_events::Guest for Example {
+    fn handle(batch: Vec<WorkspaceEvent>) -> Result<(), String> {
+        let opened = batch.iter().rev().find_map(|event| match event {
+            WorkspaceEvent::FileOpen(file) => Some(file.as_deref()),
+            _ => None,
+        });
+        let Some(Some(path)) = opened else {
+            return Ok(());
+        };
+        if !path.ends_with(".md") || !Options::load()?.count_on_open {
+            return Ok(());
+        }
+        count_note(path)
     }
 }
 
@@ -556,6 +599,25 @@ impl suggest_handler::Guest for Example {
             "count-note" => count_note(&item),
             other => Err(format!("unknown modal {other}")),
         }
+    }
+}
+
+/// `obsidian://example-count?path=Folder/Note.md`: the manifest lists the
+/// action under `protocolHandlers`, and Scoria asks the person before this
+/// is called. The link is somebody else's writing, a web page's perhaps, so
+/// the handler takes from it only what it knows what to do with: one path,
+/// which `vault.read` refuses unless it is a file of the vault. It reads
+/// and changes nothing.
+impl protocol_handler::Guest for Example {
+    fn handle(action: String, params: Vec<(String, String)>) -> Result<(), String> {
+        if action != "example-count" {
+            return Err(format!("unknown action {action}"));
+        }
+        let path = params.iter().find(|(key, _)| key == "path");
+        let Some((_, path)) = path.filter(|(_, path)| path.ends_with(".md")) else {
+            return Err("example-count wants path=<a note's path in the vault>".into());
+        };
+        count_note(path)
     }
 }
 

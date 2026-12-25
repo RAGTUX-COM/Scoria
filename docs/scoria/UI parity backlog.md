@@ -2364,8 +2364,11 @@ do. See [[Development#List cells as pills and a wrapping filter row, 2026-12-24]
 [[Specification#Leaving a Bases cell, its list keys and three panels, 2026-12-24]]): the ×, Backspace, the
 typed comma and Tab do what is built here. Built from it the same day: **Escape in a list cell writes the
 typed item** (a text or number cell discards), and Enter and a clicked suggestion keep the cell open for the
-next item. (A text cell closes on both.) **Still open**: Enter in a text cell takes the first suggestion in
-Obsidian (`do` wrote `done`), where Scoria writes what was typed unless an arrow key picked one.
+next item. (A text cell closes on both.) **Landed 2026-12-25**: Enter in a text cell takes the highlighted
+suggestion, the first one whenever the cell's text lists any (`do` wrote `done`), and Tab takes it too and
+leaves the cursor on the cell; an empty cell highlights none and Enter there does nothing. Probed first
+(`text-cell-enter-unique-link-cursors.mjs`, 1.15.1,
+[[Specification#Enter and Tab in a Bases text cell, 2026-12-25]]).
 
 **Obsidian.** The name cell is an `internal-link` (click opens the note in the leaf; right-click
 raises the file menu, with **Copy path ▸** as Obsidian URL / from vault folder / from system
@@ -3144,8 +3147,9 @@ the rename when the title loses the focus (both next), and the re-pad on enterin
 **Landed 2026-12-24**: the reading view's inline title is the same field, and a title that loses the focus
 renames the file in every mode, as Obsidian 1.15.1 does
 ([[Specification#The 2026-12-24 pass: the reading view's selection, and the inline title's blur]]); Tab
-and Arrow Down rename too. **Still out**: the tooltip with the reason while an invalid name is being typed
-(Scoria says it on Enter), and the focus going back to the title as the quick switcher closes.
+and Arrow Down rename too. **Landed 2026-12-25**: the tooltip with the reason while an invalid name is being
+typed (and after Enter over an empty one, with no notice), and the focus going back to the title, the caret
+at its start, as the quick switcher closes.
 
 Filed from `tools/obsidian-probe/inline-title-and-table-entry.mjs`
 ([[Specification#Observed inline title and table entry, Obsidian 1.15.0]]), after a report that the

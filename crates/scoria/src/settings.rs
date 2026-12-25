@@ -27,6 +27,7 @@
 //! vault is shared, so writing a setting Scoria ignores is still worth
 //! doing — pretending it changes something here is not.
 
+use crate::a11y::Accessible;
 use crate::assets::{logo, DISPLAY_FONT_FAMILY};
 use crate::colour_picker::{normalize_hex, ColourPicker, Hsv, PICKER_SQUARE};
 use crate::palette::hotkey_chip;
@@ -361,6 +362,10 @@ enum Flag {
     /// A community plugin id in `community-plugins.json`; enabled means
     /// listed.
     CommunityPlugin(String),
+    /// A Scoria plugin id in `scoria-community-plugins.json`; enabled means
+    /// listed. Only a manifest the host can read gets this toggle, so
+    /// nothing builds one when the host is compiled out.
+    #[cfg_attr(not(feature = "plugins"), allow(dead_code))]
     NativePlugin(String),
     /// A CSS snippet by its name (`wider.css` is `wider`); enabled means
     /// listed in `appearance.json`'s `enabledCssSnippets`.
@@ -1868,6 +1873,12 @@ fn escape_closes(capturing: bool, popover_open: bool, page_open: bool) -> Escape
 /// rule about an open popover covers these too.
 const PLUGIN_MENU: &str = "scoria-plugin-setting";
 
+/// Under the row of an id Scoria's list enables and no plugin answers to.
+#[cfg(feature = "plugins")]
+const MISSING_PLUGIN: &str = "Enabled in Scoria, but this plugin is no longer in the vault's \
+    plugins folder: uninstalling a plugin in Obsidian deletes its folder. Turn this off to take \
+    it off Scoria's list of enabled plugins.";
+
 /// What `editing` holds while a community plugin's text setting is being
 /// typed into; which one, and what it held, is
 /// `SettingsView::plugin_editing`. It reads and writes no config file: the
@@ -2531,6 +2542,9 @@ pub enum SettingsEvent {
     Report(String),
     /// File recovery's **View**: the snapshots modal over the vault.
     ViewSnapshots,
+    /// A new Scoria was started on this vault ("Relaunch"): this one quits,
+    /// with everything saved first.
+    Quit,
     /// File recovery's **Clear**, its question answered Clear: every
     /// snapshot of the vault deleted.
     ClearSnapshots,
@@ -4346,7 +4360,42 @@ impl SettingsView {
                 );
             }
         }
+        // An id Scoria's list enables with no plugin behind it: on, so the
+        // toggle that turns a plugin off is the one that drops it, and the
+        // list is written as any toggle writes it.
+        #[cfg(feature = "plugins")]
+        {
+            let gone = Self::missing_plugins(state);
+            if !gone.is_empty() {
+                items.push(heading("Missing plugins"));
+            }
+            for id in gone {
+                items.push(toggle(
+                    &id,
+                    MISSING_PLUGIN,
+                    true,
+                    Flag::NativePlugin(id.clone()),
+                ));
+            }
+        }
         items
+    }
+
+    /// The ids Scoria's enabled list names that no plugin answers to: no
+    /// manifest was listed for them and none is on the disk now, in the
+    /// list's order, each once.
+    #[cfg(feature = "plugins")]
+    fn missing_plugins(state: &VaultState) -> Vec<String> {
+        let mut gone: Vec<String> = Vec::new();
+        for id in state.native_plugins().iter() {
+            if !gone.contains(id)
+                && !state.plugin_manifests.iter().any(|m| &m.id == id)
+                && scoria_plugin::is_gone(&state.vault(), id)
+            {
+                gone.push(id.clone());
+            }
+        }
+        gone
     }
 
     fn plugin_items(
@@ -5570,7 +5619,7 @@ impl SettingsView {
                 .spawn()
         });
         match spawned {
-            Ok(_) => cx.quit(),
+            Ok(_) => cx.emit(SettingsEvent::Quit),
             Err(err) => cx.emit(SettingsEvent::Report(format!(
                 "Scoria could not be relaunched: {err}"
             ))),
@@ -7690,6 +7739,10 @@ impl Render for SettingsView {
         });
         div()
             .id("settings")
+            // As the vault window's modal the panel is a dialog, named as
+            // its own window is titled; the panel holds the keyboard
+            // itself, so it is the focus until a field of its takes it.
+            .when(embedded, |d| d.a11y_dialog(Some("Settings".into()), None))
             .key_context("Settings")
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::close_action))
@@ -10707,6 +10760,84 @@ mod tests {
         assert_eq!(Tab::parse("daily-notes"), Some(Tab::Plugin("daily-notes")));
         assert_eq!(Tab::parse("Daily notes"), Some(Tab::Plugin("daily-notes")));
         assert_eq!(Tab::parse("no such tab!"), None);
+    }
+
+    /// Obsidian's Uninstall deletes a plugin's folder and leaves Scoria's
+    /// list naming it: the id has a row of its own, and its toggle writes
+    /// the list without it, as turning any plugin off does.
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn an_enabled_plugin_that_is_gone_has_a_row_that_drops_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = dir.path().join(".obsidian");
+        let folder = config.join("plugins/here");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(
+            folder.join("manifest.json"),
+            r#"{"id":"here","name":"Here","version":"1.0.0","scoria":{"apiVersion":1}}"#,
+        )
+        .unwrap();
+        // A folder with no manifest is no plugin; an id that is a path is
+        // not looked for, and is the load's error to report.
+        std::fs::create_dir_all(config.join("plugins/emptied")).unwrap();
+        let list = config.join("scoria-community-plugins.json");
+        std::fs::write(&list, r#"["ghost","here","emptied","../x","ghost"]"#).unwrap();
+        let theirs = config.join("community-plugins.json");
+        std::fs::write(&theirs, r#"["ghost"]"#).unwrap();
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+        let rows = |state: &VaultState| -> Vec<(String, bool, Option<Flag>)> {
+            SettingsView::community_plugin_items(state)
+                .into_iter()
+                .filter(|i| i.flag.is_some())
+                .map(|i| {
+                    let on = i.flag.as_ref().is_some_and(|f| f.is_on(state));
+                    (i.name.to_string(), on, i.flag)
+                })
+                .collect()
+        };
+        let flag = |id: &str| Some(Flag::NativePlugin(id.into()));
+        assert_eq!(
+            rows(&state),
+            [
+                ("Here v1.0.0".to_string(), true, flag("here")),
+                ("ghost".to_string(), true, flag("ghost")),
+                ("emptied".to_string(), true, flag("emptied")),
+            ]
+        );
+        let items = SettingsView::community_plugin_items(&state);
+        let at = items.iter().position(|i| i.name == "Missing plugins");
+        assert_eq!(at, Some(items.len() - 3), "a heading over the missing rows");
+        assert!(items.iter().any(|i| i.desc == MISSING_PLUGIN));
+        // Opening Settings wrote nothing.
+        assert_eq!(
+            std::fs::read_to_string(&list).unwrap(),
+            r#"["ghost","here","emptied","../x","ghost"]"#
+        );
+        // The toggle drops the id, every copy of it, and nothing else; the
+        // file is the one a toggle writes, in its bytes, and Obsidian's
+        // list is not touched.
+        let change = Flag::NativePlugin("ghost".into()).toggled(&state);
+        assert_eq!(change.file(), "scoria-community-plugins.json");
+        let SettingChange::NativePlugins(ids) = &change else {
+            panic!("the enabled list");
+        };
+        assert_eq!(ids, &["here", "emptied", "../x"]);
+        state.apply_setting(&change).unwrap();
+        assert_eq!(
+            rows(&state).into_iter().map(|r| r.0).collect::<Vec<_>>(),
+            ["Here v1.0.0", "emptied"]
+        );
+        assert_eq!(
+            std::fs::read_to_string(&list).unwrap(),
+            "[\n  \"here\",\n  \"emptied\",\n  \"../x\"\n]"
+        );
+        assert_eq!(std::fs::read_to_string(&theirs).unwrap(), r#"["ghost"]"#);
+        // No missing plugin, no heading.
+        std::fs::write(&list, r#"["here"]"#).unwrap();
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+        let items = SettingsView::community_plugin_items(&state);
+        assert!(items.iter().all(|i| i.name != "Missing plugins"));
+        assert_eq!(rows(&state).len(), 1);
     }
 
     #[cfg(feature = "plugins")]

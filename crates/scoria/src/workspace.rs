@@ -1090,6 +1090,8 @@ impl VaultState {
     pub fn load(root: &PathBuf) -> Result<VaultState, String> {
         let started = Instant::now();
         let vault = Vault::open(root).map_err(|e| e.to_string())?;
+        // What a killed Scoria left half way through a config write.
+        vault.remove_stale_config_temps();
         // Every config falls back to its defaults when it will not parse,
         // because one broken file may not stop a vault opening. Which ones
         // did is worth knowing, though: the window reports them, and a
@@ -18940,7 +18942,7 @@ impl Workspace {
                     format!(
                         "workspace.json could not be read: {err}. The layout starts afresh, and the file is kept as {}/{} when the layout is next saved",
                         state.config_dir(),
-                        scoria_vault::UNREADABLE_LAYOUT
+                        state.vault().unreadable_layout_name()
                     ),
                     cx,
                 );

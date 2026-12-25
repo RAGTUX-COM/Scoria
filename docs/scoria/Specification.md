@@ -14515,10 +14515,16 @@ not discard what the user may want to repair:
   cut `app.json` with `{}`.
 - `workspace.json`, which only the apps write and nobody repairs by hand: written again, as in
   Obsidian, so that one cut file does not stop the layout from ever being saved; but its bytes are
-  first copied beside it as `workspace.json.unreadable` (one copy, replaced by the next), the
+  first copied beside it as `workspace.json.unreadable`, the
   window says so at the start ("workspace.json could not be read: … The layout starts afresh, and
   the file is kept as .obsidian/workspace.json.unreadable when the layout is next saved") and again
-  when it is done. If the copy cannot be written, the file is left alone and the error shown. A
+  when it is done, both naming the copy. A copy is never replaced by a different one (until
+  2026-12-25 there was one, replaced by the next): a broken file whose bytes an earlier copy
+  already holds is that copy, and another goes to the first free name of
+  `workspace.json.unreadable.2` to `.unreadable.5`. With all five taken the fifth is the one
+  written over, so the earliest four stay. The file itself is not emptied before it is written
+  again (it was): it is the broken bytes until the rename puts the new layout there.
+  If the copy cannot be written, the file is left alone and the error shown. A
   file that did not parse when the window read it and does by the time the layout is saved (a
   writer caught half way at the start) was never read either, so it is copied the same way rather
   than written over unseen.
@@ -14529,9 +14535,81 @@ not discard what the user may want to repair:
   before this); the Add and Edit bookmark prompts, which hold positions of their own, do nothing
   to a list that changed while they were open and say so.
 
-Scoria writes these files in place too (`write_no_follow`: the same inode, a symbolic link
-refused). Writing through a temporary file and a rename would close the window in which a crash
-leaves a cut file, at the price of a new inode at every write; that is not decided.
+**How Scoria writes them: a temporary file and a rename (2026-12-25).** A deliberate difference
+from Obsidian's write in place, decided once `workspace.json` came to be written a second after
+every layout change: a reader, or whatever a kill or a power cut leaves, finds the old file or the
+new one and never a cut or an empty one. Every file that goes through the vault's config write
+(`Vault::write_config`, `replace_config`, `write_workspace_json` and its `.unreadable` copy) and a
+Scoria plugin's `data.json` is written by `scoria_vault::write_config_file`:
+
+- The bytes go to `.<name>.<pid>-<n>.scoria-tmp` in the file's own folder (made with
+  `O_EXCL`, so never an existing file), are waited for (`fdatasync`), and the file is renamed over
+  the target; the folder is then synced (Unix). The bytes written are the ones the write in place
+  wrote: every byte and round-trip test stands unchanged.
+- The new file takes the old one's permission bits (a `0600` `app.json` stays `0600`). The inode
+  changes at every write; nothing in Scoria holds a config file by its inode.
+- The write in place is still what happens, silently, where a rename cannot be the write: a folder
+  that takes no new file while the file itself is writable, a file with a second hard link or
+  another owner (a rename would part them), a target that is not a regular file (a named pipe is
+  written into), a temporary file that cannot be written or synced, a rename the system refuses
+  (on Windows another program holding the file open without sharing its deletion: tried six times
+  over 50 ms first). A file its permissions make read-only is refused as before, though its folder
+  would take the rename.
+- A symbolic link is refused as before, wherever it points, and so is a config folder that is a
+  link (`Vault::write_path`): "app.json could not be written: … is a symbolic link; the vault
+  folder is the only place Scoria writes". Writing through a link that stays inside the vault is
+  not built.
+- The temporary name starts with a dot and ends in `.scoria-tmp`: no config file, snippet or theme
+  has it, the folder is a dot folder the Files view and the index never list, and the watcher's
+  event for it names no file Scoria follows. It is removed on every failure. One a killed process
+  left is removed when the vault is next opened in the app (`Vault::remove_stale_config_temps`:
+  regular files of that name in the config folder and in each plugin's folder, nothing else). A
+  second Scoria on the vault may so remove one in use; that write's rename then fails and it is
+  made in place.
+- `write_in_flight`, which keeps the unanswered-signal watchdog from ending the process, holds from
+  before the temporary file is made until after the rename.
+- The watcher needs nothing new: Scoria's own rename comes back as an event for the file's name,
+  whose bytes are the ones remembered, so nothing is read again, merged or said, and nothing is
+  written in answer. Another program's rename over a file is an event for that name too and its
+  bytes differ, so it is followed like a write in place (driven: a `hotkeys.json` renamed over
+  gave the command its hotkey 236 ms later).
+- The second read 700 ms after a file that does not parse, and the refusal to write over one,
+  are unchanged and still needed: Obsidian and most other programs write in place.
+
+*Obsidian follows a renamed-over file as it follows one written in place*
+(`tools/obsidian-probe/config-renamed-over.mjs`, results in
+`tools/obsidian-probe/results/2026-12-25-config-renamed-over.json`; 1.15.1 in the window title at
+the start and the end, `"updateDisabled": true`). For `app.json` and `appearance.json` memory held
+the outside value 512 to 520 ms after either kind of write; for `hotkeys.json`, `bookmarks.json`,
+`types.json`, `backlink.json`, `switcher.json`, `canvas.json`, `note-composer.json`,
+`command-palette.json` and a plugin's `data.json` with `onExternalSettingsChange` after 51 to 53 ms
+either way; `page-preview.json` after neither. No notice, and the next change in the app wrote
+the renamed file's keys with its one change, in place on the new inode. A temporary file held in
+the folder for two seconds, and one left there, were not read, listed or removed by Obsidian.
+With Scoria running on the same vault: `readableLineLength` toggled in Scoria was in Obsidian's
+memory 513 to 517 ms later, three times; a bookmark added in Scoria after 52 ms; `showLineNumber`
+set in Obsidian was kept by Scoria's next write; a hotkey bound in Obsidian was the command's
+hotkey in Scoria 202 ms later; twenty seconds of the two changing `app.json` in turn left both
+their keys, no notice in either and the file still afterwards.
+
+*Driven in Scoria, 2026-12-25* (release build, a private headless sway, the disk read by the
+driver). A loop of layout writes killed with SIGKILL at a random moment, 78 times over 2032 writes,
+with a second process reading the file all the while: never a cut or empty `workspace.json` after
+a kill or in 315 000 reads, and the 35 temporary files the kills left were gone after the next
+start. The same loop writing in place: 19 of 70 kills left the file cut or empty, and a fifth of
+the reads found it so. In the app: ten SIGKILLs between layout changes (a valid layout and no
+temporary file each time); a `0600` `app.json` still `0600`; a config folder made read-only with
+writable files in it (the setting and the layout saved, same inodes, no notice); a symlinked
+`app.json` (refused, the link and its target untouched); ten idle seconds (no file's time moved);
+two Scoria processes changing `app.json` in turn for 30 s (1.2 million reads, none unparseable,
+both keys at the end, no notice, quiet afterwards).
+
+*What it costs.* Per write of a 6 kB file, median of 200: 0.03 ms on tmpfs (0.02 in place);
+2.3 ms on ZFS (0.04 in place); **10 ms on ext4 on an NVMe disk** (0.04 in place), half of it the
+file's sync and half the folder's. The layout's write is on the main thread, at most once a
+second and only when the layout changed, so on such a disk a layout change costs one late frame
+where it cost none. Measured by `config_write_cost`, an ignored test of `scoria-vault`
+(`SCORIA_WRITE_COST_DIR=<folder>`).
 
 ### Not settled: a config file changed by another program
 
@@ -14545,6 +14623,11 @@ leaves a cut file, at the price of a new inode at every write; that is not decid
 - A second program writing between Scoria's read of the file and its write of it (microseconds):
   the write does not lock the file.
 - Whether Obsidian's write is followed by a sync, and `strace` of it.
+- The write by rename on Windows and macOS in the running app (the unit tests run there in CI,
+  the one with a file held open without `FILE_SHARE_DELETE` included), on a network share, and
+  across a real power cut; what a sync tool makes of the temporary file in the moment it exists;
+  whether the folder's sync, half the cost on ext4, is worth keeping.
+- A config file that is a symbolic link to a file inside the vault: refused like any link.
 
 ## Observed line numbers, indentation guides and right-to-left, Obsidian 1.15.0
 
@@ -18225,8 +18308,11 @@ next launch restored the tab with the typing.
   second. Each of these writes is the whole-file write of
   [[#Observed a config file changed by another program, Obsidian 1.15.1]]
   (`Vault::write_workspace_json`): a layout another program wrote meanwhile is replaced at the next
-  change here, not merged with, and is left alone until then; a file that does not parse is copied
-  to `workspace.json.unreadable` by the first such write, so within a second of the start or of the
+  change here, not merged with, and is left alone until then; each goes through a temporary file
+  and a rename (2026-12-25, a deliberate difference: Obsidian truncates the file and writes it, see
+  "How Scoria writes them" in that section), so a reader or a kill at any moment finds the layout
+  before or the layout after; a file that does not parse is copied
+  to `workspace.json.unreadable` (or the next free numbered name) by the first such write, so within a second of the start or of the
   next change rather than at the quit, once and under one notice, and the writes that follow leave
   the copy as it is. While the copy cannot be made the file is left alone and the refusal said once,
   not once a second. Driven 2026-12-25 on the two together: junk put in the file under the running

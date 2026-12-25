@@ -416,7 +416,7 @@ fn config_changed_outside(run: &Run) -> Result<(), String> {
             .map(|c| c["hotkeys"].clone())
             .unwrap_or(Value::Null);
         if hotkeys.to_string().contains("shift-b") {
-            return Ok(());
+            break;
         }
         if Instant::now() >= until {
             return Err(format!(
@@ -426,6 +426,22 @@ fn config_changed_outside(run: &Run) -> Result<(), String> {
         }
         std::thread::sleep(Duration::from_millis(25));
     }
+
+    // -- The app wrote app.json, bookmarks.json and the layout through a
+    // temporary file each, renamed over the file: none of them is left.
+    let folder = app.vault.join(".obsidian");
+    let left: Vec<String> = std::fs::read_dir(&folder)
+        .map_err(|e| format!("cannot list {}: {e}", folder.display()))?
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .filter(|name| name.ends_with(".scoria-tmp"))
+        .collect();
+    if !left.is_empty() {
+        return Err(format!(
+            "a config write was to leave no temporary file behind: {left:?} in .obsidian"
+        ));
+    }
+    Ok(())
 }
 
 // ---- a running app ----------------------------------------------------------------------------

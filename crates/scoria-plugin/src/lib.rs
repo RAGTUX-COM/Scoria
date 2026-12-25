@@ -1252,7 +1252,9 @@ fn checked_suggest(modal: SuggestModal) -> Result<SuggestModal, String> {
 /// Writes a plugin's `data.json` exactly as the plugin wrote the JSON -- the
 /// host never reformats it, since Obsidian's half of a plugin may share the
 /// file -- keeping a byte order mark the file had, and only when the bytes
-/// differ, so a plugin that saves what it loaded changes nothing on disk.
+/// differ, so a plugin that saves what it loaded changes nothing on disk. Written like
+/// every config file, through a temporary file and a rename
+/// (`scoria_vault::write_config_file`).
 fn save_data(
     access: &dyn Access,
     path: &str,
@@ -1272,7 +1274,7 @@ fn save_data(
         return Ok(());
     }
     let absolute = access.write_path(path)?;
-    scoria_vault::write_no_follow(&absolute, new.as_bytes()).map_err(|e| e.to_string())?;
+    scoria_vault::write_config_file(&absolute, new.as_bytes()).map_err(|e| e.to_string())?;
     outcome.written.push(path.to_string());
     Ok(())
 }

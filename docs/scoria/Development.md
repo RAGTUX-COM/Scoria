@@ -188,6 +188,7 @@ reads the files from the disk itself:
 | `config-outside` | `app.json` rewritten by the check itself, then `editor:toggle-readable-line-length` at once | the file is the other program's keys in their order with the one key changed, byte for byte |
 | | `bookmarks.json` rewritten with one bookmark, then `bookmarks:bookmark-current-view` and Enter | both bookmarks, the outside one first with its unknown keys |
 | | `hotkeys.json` rewritten with a binding for Toggle bold | `list_commands` gives the command that hotkey, without a restart |
+| | the config folder listed at the end | no `*.scoria-tmp` left by the writes above, each a temporary file renamed over its target |
 
 The quit key is sent as `secondary-q`, which gpui resolves to Cmd+Q on macOS and Ctrl+Q elsewhere,
 as the app binds it. Nothing waits a fixed time: each wait asks `state` or reads the file every

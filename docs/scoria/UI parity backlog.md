@@ -1808,7 +1808,8 @@ than replacing, for the merging write and the whole-file one alike, and the wind
 files it is standing in for on the way in. Valid JSON of the wrong shape still merges.
 **2026-12-25**: `workspace.json` alone is written again, its unparseable bytes first copied to
 `workspace.json.unreadable` under a notice
-([[Specification#Observed a config file changed by another program, Obsidian 1.15.1]]).
+([[Specification#Observed a config file changed by another program, Obsidian 1.15.1]]); a later
+one that differs goes to `.unreadable.2` and on, five at most, and never over an earlier copy.
 
 **Scoria.** With `app.json` holding `{"readableLineLength": false, "myPluginData": {"keep": "this"},}`
 — a trailing comma — the app launches with no warning anywhere in `state`, and one toggle click

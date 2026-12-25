@@ -31,7 +31,7 @@ pub(super) struct MigrationRun {
 
 /// The modal while it is up, and a run's stop flag while one goes.
 pub(super) struct MigrateState {
-    view: Entity<MigrateModal>,
+    pub(super) view: Entity<MigrateModal>,
     _subscription: Subscription,
     stop: Option<Arc<AtomicBool>>,
     /// The last finished run's files, for Done's notice.
@@ -125,6 +125,7 @@ impl Workspace {
         if self.state.is_none() {
             return;
         }
+        self.make_way(Modal::MigrateFrontmatter, window, cx);
         let view = cx.new(MigrateModal::new);
         let subscription =
             cx.subscribe_in(&view, window, |this, _, event, window, cx| match event {
@@ -226,7 +227,7 @@ impl Workspace {
         self.report_with(updated_notice(n), Some(NoticeAction::UndoMigration), cx);
     }
 
-    fn close_migrate(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn close_migrate(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // A run in progress is stopped; what it wrote stays, and its
         // notice follows when it returns.
         if let Some(stop) = self.migrate.take().and_then(|m| m.stop) {

@@ -122,8 +122,10 @@ mod download_modal;
 mod app_info;
 #[cfg(feature = "plugins")]
 mod missing_plugins;
+mod modal_rule;
 mod open_address;
 mod plugin_link;
+mod plugin_text;
 mod release_notes;
 
 // Start presentation: the note as slides over the whole window.
@@ -4417,6 +4419,10 @@ pub struct Workspace {
     /// says so.
     #[cfg(feature = "plugins")]
     link_owners: (PathBuf, Vec<scoria_plugin::LinkOwner>),
+    /// The loaded plugins' manifest names by id, to say whose words a
+    /// notice is without waiting for the runtime (`plugin_text`).
+    #[cfg(feature = "plugins")]
+    plugin_names: HashMap<String, String>,
     focus_handle: FocusHandle,
     /// The keyboard of the right dock's Tags, All properties and Outline
     /// trees (whichever is on screen): Obsidian's active side leaf.
@@ -4725,6 +4731,14 @@ pub struct Workspace {
     /// the window the keys or the click that raised it came from. `None`
     /// while nothing is up; `Some(None)` is the vault window.
     overlay_window: Option<Option<u64>>,
+    /// The box the modal that is up is drawn in tracks this, so that what
+    /// has the keyboard can be told to be inside the modal or not
+    /// (`modal_rule`). Nothing is ever given the keyboard through it.
+    modal_focus: FocusHandle,
+    /// The modal the frame drawn last had, in the window modals draw in: a
+    /// press that comes while it is not the modal that is up was aimed at
+    /// what that frame showed, and is dropped.
+    modal_drawn: Modal,
     /// The box of each group's **More options** button as last painted, by
     /// group id, so the menu it opens can hang right-aligned under it.
     header_boxes: Rc<RefCell<HashMap<u64, Bounds<Pixels>>>>,
@@ -5772,6 +5786,8 @@ impl Workspace {
             link_refusals: plugin_link::Refusals::default(),
             #[cfg(feature = "plugins")]
             link_owners: Default::default(),
+            #[cfg(feature = "plugins")]
+            plugin_names: HashMap::new(),
             focus_handle: cx.focus_handle(),
             dock_tree_focus: cx.focus_handle(),
             dock_tree_keyboard: false,
@@ -5904,6 +5920,8 @@ impl Workspace {
             menu_focus: file_menu::MenuFocus::new(cx),
             menu_window: None,
             overlay_window: None,
+            modal_focus: cx.focus_handle(),
+            modal_drawn: Modal::None,
             header_boxes: Rc::new(RefCell::new(HashMap::new())),
             embed_views: embed_views.clone(),
             embed_subscriptions: HashMap::new(),
@@ -6218,15 +6236,20 @@ impl Workspace {
         let workspace = runtime.wants_workspace_events();
         self.plugin_menus = runtime.wants_menus();
         let missing = runtime.missing().to_vec();
-        // An action that reaches another plugin than at the last load: the
-        // one that had it was turned off, or the order changed.
+        // An action that reaches another plugin than the last that had it
+        // while this vault was open: the one that had it was turned off, at
+        // this load or an earlier one, or the order changed.
         let owners = runtime.link_owners();
-        let (root, before) = std::mem::take(&mut self.link_owners);
-        let takeovers = match root == state.root {
-            true => scoria_plugin::link_takeovers(&before, &owners),
-            false => Vec::new(),
-        };
-        self.link_owners = (state.root.clone(), owners);
+        let (root, mut known) = std::mem::take(&mut self.link_owners);
+        if root != state.root {
+            known.clear();
+        }
+        let takeovers = scoria_plugin::link_takeovers(&known, &owners);
+        scoria_plugin::remember_link_owners(&mut known, &owners);
+        self.link_owners = (state.root.clone(), known);
+        self.plugin_names = (runtime.names())
+            .map(|(id, name)| (id.to_string(), name.to_string()))
+            .collect();
         self.native_plugins.replace(runtime);
         // A menu's rows and a suggest modal belong to the runtime that
         // answered them.
@@ -6243,7 +6266,7 @@ impl Workspace {
             ..PluginEvents::default()
         };
         for error in errors {
-            self.report(format!("Community plugin: {error}"), cx);
+            self.report(plugin_text::error(&error), cx);
         }
         for takeover in &takeovers {
             self.report(plugin_link::takeover_notice(takeover), cx);
@@ -6312,14 +6335,12 @@ impl Workspace {
             };
             match result {
                 Ok(outcome) => {
-                    for notice in outcome.notices {
-                        self.report(notice, cx);
-                    }
+                    self.say_plugin_notices(plugin, outcome.notices, cx);
                     for error in outcome.errors {
-                        self.report(format!("Community plugin: {error}"), cx);
+                        self.report(plugin_text::error(&error), cx);
                     }
                 }
-                Err(error) => self.report(format!("Community plugin: {error}"), cx),
+                Err(error) => self.report(plugin_text::error(&error), cx),
             }
             let tab = tab.and_then(crate::plugin_tab::PluginTab::of);
             self.settings
@@ -6493,7 +6514,7 @@ impl Workspace {
             let outcome = match delivery.result {
                 Ok(outcome) => outcome,
                 Err(error) => {
-                    self.report(format!("Community plugin: {plugin}: {error}"), cx);
+                    self.report(plugin_text::error(&format!("{plugin}: {error}")), cx);
                     continue;
                 }
             };
@@ -6515,11 +6536,9 @@ impl Workspace {
                     );
                 }
             }
-            for notice in outcome.notices {
-                self.report(notice, cx);
-            }
+            self.say_plugin_notices(&plugin, outcome.notices, cx);
             for error in outcome.errors {
-                self.report(format!("Community plugin: {plugin}: {error}"), cx);
+                self.report(plugin_text::error(&format!("{plugin}: {error}")), cx);
             }
         }
         // Nothing is drawn for a round as such. A notice, an error and an
@@ -6609,11 +6628,9 @@ impl Workspace {
                 for (path, text) in outcome.edits {
                     self.apply_plugin_edit(&path, &text, window, cx);
                 }
-                for notice in outcome.notices {
-                    self.report(notice, cx);
-                }
+                self.say_plugin_notices(plugin, outcome.notices, cx);
                 for error in outcome.errors {
-                    self.report(format!("Community plugin: {error}"), cx);
+                    self.report(plugin_text::error(&error), cx);
                 }
                 if let Some(modal) = outcome.suggest {
                     self.open_plugin_suggest(plugin, modal, window, cx);
@@ -6621,12 +6638,21 @@ impl Workspace {
                 true
             }
             Err(error) => {
-                self.report(format!("Community plugin: {error}"), cx);
+                self.report(plugin_text::error(&error), cx);
                 false
             }
         };
         cx.notify();
         ok
+    }
+
+    /// A plugin's notices, each said to be that plugin's (`plugin_text`).
+    #[cfg(feature = "plugins")]
+    fn say_plugin_notices(&mut self, plugin: &str, notices: Vec<String>, cx: &mut Context<Self>) {
+        for notice in notices {
+            let name = self.plugin_names.get(plugin).map_or("", String::as_str);
+            self.report(plugin_text::notice(plugin, name, &notice), cx);
+        }
     }
 
     /// A plugin's suggest modal, in the chooser: its items' texts are the
@@ -6639,9 +6665,17 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // What a plugin's call came to is not what the person asked for
+        // now: it takes the place of no modal they are in (`modal_rule`).
+        // The plugin is told its modal closed, as it is told of an Escape.
+        if !self.admits_unasked(Modal::Chooser) {
+            self.native_plugins.lock().close_suggest(plugin);
+            self.report(plugin_text::suggest_refused(plugin), cx);
+            return;
+        }
         let rows = (modal.items.into_iter())
             .map(|item| ChooserRow {
-                label: item.text,
+                label: plugin_text::label(&item.text),
                 value: item.id,
                 flair: None,
             })
@@ -6650,7 +6684,8 @@ impl Workspace {
         self.plugin_suggest = Some((plugin.to_string(), modal.id));
         self.chooser_purpose = ChooserPurpose::PluginSuggest;
         self.modal = Modal::Chooser;
-        let (placeholder, empty) = (modal.placeholder, modal.empty_state_text);
+        let placeholder = plugin_text::label(&modal.placeholder);
+        let empty = plugin_text::label(&modal.empty_state_text);
         self.chooser
             .update(cx, |c, cx| c.open(rows, &placeholder, empty, window, cx));
         cx.notify();
@@ -6739,7 +6774,7 @@ impl Workspace {
             let context = self.plugin_context(cx);
             let rows = self.native_plugins.lock().menu_items(&asked, &context);
             for error in rows.errors {
-                self.report(format!("Community plugin: {error}"), cx);
+                self.report(plugin_text::error(&error), cx);
             }
             if !rows.items.is_empty() {
                 match explorer {
@@ -6752,7 +6787,7 @@ impl Workspace {
                 .map(|row| file_menu::PluginRow {
                     plugin: row.plugin,
                     id: row.item.id,
-                    title: row.item.title.into(),
+                    title: plugin_text::label(&row.item.title).into(),
                     icon: crate::assets::bundled_icon(&row.item.icon).unwrap_or(""),
                     section: row.item.section,
                     disabled: row.item.disabled,
@@ -6835,7 +6870,7 @@ impl Workspace {
         for command in self.native_plugins.lock().commands() {
             registry.register_community(scoria_commands::Command {
                 id: command.id.clone(),
-                name: command.name.clone(),
+                name: plugin_text::label(&command.name),
                 hotkeys: Vec::new(),
                 default_hotkeys: Vec::new(),
                 custom: false,
@@ -7123,31 +7158,115 @@ impl Workspace {
     /// there makes nothing and says so in Obsidian's words. No notice when
     /// it works. Observed on 1.15.0 on 2026-11-09.
     fn create_unique_note(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(state) = self.state.clone() else {
-            return;
-        };
-        let template = state.zk_prefixer().template.clone().unwrap_or_default();
-        let picked = state.unique_note_path(&now());
-        let path = match picked {
-            Ok(path) => path,
-            Err(err) => return self.report(err.to_string(), cx),
-        };
-        // `{{title}}` is the new name, `{{date}}` and `{{time}}` the
-        // Templates expansion's (observed: `YYYY-MM-DD` and `HH:mm` with no
-        // templates.json), at the clock rather than at the minute the name
-        // moved to -- the probe's template run had no taken name to tell
-        // the two apart.
-        let text = self.daily_template_text(&state, &template, &path, cx);
-        let created = state.create_note(&path, &text);
-        match created {
-            Ok(changes) => {
-                self.after_changes(changes, cx);
+        let made = self.make_unique_note(None, cx);
+        match made {
+            Ok(path) => {
                 self.open_file(path, None, cx);
                 let mode = self.editing_mode();
                 self.set_mode(mode, window, cx);
             }
             Err(err) => self.report(err, cx),
         }
+    }
+
+    /// The unique note itself, made and not opened: its path, or why there
+    /// is none in the words the command reports. `content` is a link's
+    /// (`obsidian://unique?content=…`), written a line below the template's
+    /// text when the plugin has a template (`TEMPLATE x\n` and `CONTENT`
+    /// made `TEMPLATE x\n\nCONTENT`) and alone when it has none, as
+    /// Obsidian 1.15.1 wrote it
+    /// ([[Specification#The unique and choose-vault URI actions, Obsidian 1.15.1]]).
+    /// The name is never the caller's: it is `zk-prefixer.json`'s format
+    /// at the clock, moved on while a note has it, so nothing that exists
+    /// is written over.
+    fn make_unique_note(
+        &mut self,
+        content: Option<&str>,
+        cx: &mut Context<Self>,
+    ) -> Result<String, String> {
+        let Some(state) = self.state.clone() else {
+            return Err("no vault is open".to_string());
+        };
+        let template = state.zk_prefixer().template.clone().unwrap_or_default();
+        let path = state.unique_note_path(&now()).map_err(|e| e.to_string())?;
+        // `{{title}}` is the new name, `{{date}}` and `{{time}}` the
+        // Templates expansion's (observed: `YYYY-MM-DD` and `HH:mm` with no
+        // templates.json), at the clock rather than at the minute the name
+        // moved to -- the probe's template run had no taken name to tell
+        // the two apart.
+        let mut text = self.daily_template_text(&state, &template, &path, cx);
+        if let Some(content) = content.filter(|c| !c.is_empty()) {
+            if !text.is_empty() {
+                text.push('\n');
+            }
+            text.push_str(content);
+        }
+        let changes = state.create_note(&path, &text)?;
+        self.after_changes(changes, cx);
+        Ok(path)
+    }
+
+    /// `obsidian://unique`: the Unique note creator's note from a link. A
+    /// link is not a gesture, so this does what `new` does and no more: it
+    /// makes one new file, never writes into one that exists (the name is
+    /// the plugin's and a taken one moves on), and says what went wrong to
+    /// the caller with the vault's and the link's words made plain. What
+    /// it reads of the person's that `new` does not is the clipboard, for
+    /// `clipboard`, which goes into their own vault and nowhere else. With
+    /// the plugin off the action is nobody's, as in Obsidian.
+    fn unique_from_link(
+        &mut self,
+        content: Option<String>,
+        clipboard: bool,
+        silent: bool,
+        pane: crate::uri::Pane,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        use crate::uri::Pane;
+        let on = (self.state.as_ref()).is_some_and(|s| s.core_plugin_enabled("zk-prefixer"));
+        if !on {
+            // Nobody's, and said as any link to nobody is: the same
+            // notice, and no more of them than a flood of those gets.
+            return Err(self.refuse_plugin_link(crate::uri::unknown_action("unique"), cx));
+        }
+        let content = if clipboard {
+            cx.read_from_clipboard().and_then(|item| item.text())
+        } else {
+            content
+        };
+        let path = match self.make_unique_note(content.as_deref(), cx) {
+            Ok(path) => path,
+            Err(err) => {
+                // The command's own notice, since nobody at a browser
+                // reads what the caller is told.
+                let said = crate::uri::no_unique_note(&err);
+                self.report(said.clone(), cx);
+                return Err(said);
+            }
+        };
+        if silent {
+            return Ok(());
+        }
+        match pane {
+            Pane::Current => self.open_file(path, None, cx),
+            Pane::Tab => self.open_in_new_tab(path, None, cx),
+            Pane::Split => self.open_to_right(path, window, cx),
+            Pane::Window => return self.open_unique_in_window(path, window, cx),
+        }
+        let mode = self.editing_mode();
+        self.set_mode(mode, window, cx);
+        Ok(())
+    }
+
+    fn open_unique_in_window(
+        &mut self,
+        path: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        self.open_path_in_new_window(path, window, cx);
+        Ok(())
     }
 
     /// Unique note creator's *Add unique internal link*: `[[name]]` at the
@@ -7295,6 +7414,7 @@ impl Workspace {
                 })
                 .collect()
         };
+        self.make_way(Modal::Chooser, window, cx);
         self.close_editor_suggest(cx);
         self.chooser_purpose = ChooserPurpose::Template;
         self.modal = Modal::Chooser;
@@ -7335,6 +7455,7 @@ impl Workspace {
                 row.flair = Some("Active".to_string());
             }
         }
+        self.make_way(Modal::Chooser, window, cx);
         self.close_editor_suggest(cx);
         self.chooser_purpose = ChooserPurpose::Theme;
         self.modal = Modal::Chooser;
@@ -7423,6 +7544,7 @@ impl Workspace {
                 ("Type to find file, heading, or block", "No match found.")
             }
         };
+        self.make_way(Modal::Chooser, window, cx);
         self.chooser_purpose = match kind {
             FilePick::Note | FilePick::Media => ChooserPurpose::CanvasFile,
             _ => ChooserPurpose::CanvasTarget,
@@ -7452,6 +7574,7 @@ impl Workspace {
                 flair: None,
             })
             .collect();
+        self.make_way(Modal::Chooser, window, cx);
         self.chooser_purpose = ChooserPurpose::CanvasGroup;
         self.modal = Modal::Chooser;
         self.chooser.update(cx, |c, cx| {
@@ -8158,6 +8281,7 @@ impl Workspace {
     /// Opens the quick switcher pre-filled with `query`.
     pub fn open_switcher(&mut self, query: &str, window: &mut Window, cx: &mut Context<Self>) {
         let recent = crate::switcher::recent_files(&self.last_open_files, self.current.as_deref());
+        self.make_way(Modal::Switcher, window, cx);
         self.close_editor_suggest(cx);
         self.title_return = self.open_inline_title(cx).map(|(host, ..)| host);
         self.modal = Modal::Switcher;
@@ -8183,6 +8307,7 @@ impl Workspace {
             .map(|c| PaletteCommand::from_command(c, pinned.contains(&c.id)))
             .collect();
         let recent = self.recent_commands.clone();
+        self.make_way(Modal::Palette, window, cx);
         self.close_editor_suggest(cx);
         self.modal = Modal::Palette;
         self.palette.update(cx, |p, cx| {
@@ -8277,6 +8402,7 @@ impl Workspace {
             .as_ref()
             .is_some_and(|s| !settings::settings_in_own_window(s));
         if embedded {
+            self.make_way(Modal::Settings, window, cx);
             self.modal = Modal::Settings;
             view.update(cx, |s, _| s.set_embedded(true));
             // The modal is drawn in the vault window, so that is where the
@@ -9362,6 +9488,8 @@ impl Workspace {
         if !self.rescue_for_reload(cx) {
             return;
         }
+        // So is what a field holds, which a closing group would write.
+        self.drop_open_fields(cx);
         self.current = None;
         self.forget_vault(cx);
         self.history.clear();
@@ -10092,6 +10220,11 @@ impl Workspace {
     }
 
     fn show_file(&mut self, path: &str, state: &Arc<VaultState>, cx: &mut Context<Self>) {
+        if self.current.as_deref() != Some(path) {
+            // Another file takes the view: one opened in the tab, another
+            // tab's, the one a closed tab leaves behind.
+            self.leave_fields(self.active_group, cx);
+        }
         let opening = std::mem::take(&mut self.opening_note);
         let previous = self.current.replace(path.to_string());
         let reshown = previous.as_deref() == Some(path);
@@ -10541,12 +10674,20 @@ impl Workspace {
     fn clear_panes(&mut self, cx: &mut Context<Self>) {
         // A linked local graph's tab has no note of its own, and the panes
         // stay on the note the graph is of.
-        if self.current.is_none() && self.panes_file().is_some() {
+        let kept = ["backlink", "outgoing-link", "outline"]
+            .iter()
+            .any(|kind| self.side_pane_owns(kind) && self.pane_note(kind).is_some());
+        if kept || (self.current.is_none() && self.panes_file().is_some()) {
             if let Some(state) = self.state.clone() {
                 self.refresh_panes(&state, cx);
                 return;
             }
         }
+        self.empty_panes(cx);
+    }
+
+    /// The panes with no note to show.
+    fn empty_panes(&mut self, cx: &mut Context<Self>) {
         self.outline.clear();
         self.outline_state.collapsed.clear();
         self.outline_state.file = None;
@@ -10581,20 +10722,38 @@ impl Workspace {
 
     fn refresh_panes(&mut self, state: &Arc<VaultState>, cx: &mut Context<Self>) {
         self.linked_views.forget_mentions(&mut self.doc_mentions);
-        let Some(path) = self.panes_file() else {
-            self.clear_panes(cx);
+        self.drop_gone_side_notes(state);
+        // Each pane's own note: the one the panes follow, unless the pane
+        // is pinned or linked ([`side_tabs`]).
+        let followed = self.panes_file();
+        let (of_backlinks, of_outgoing, of_outline) = (
+            self.pane_note("backlink"),
+            self.pane_note("outgoing-link"),
+            self.pane_note("outline"),
+        );
+        if followed.is_none()
+            && of_backlinks.is_none()
+            && of_outgoing.is_none()
+            && of_outline.is_none()
+        {
+            self.empty_panes(cx);
             return;
-        };
+        }
         self.bookmarks
-            .update(cx, |b, cx| b.set_active(Some(path.clone()), cx));
+            .update(cx, |b, cx| b.set_active(followed.clone(), cx));
         let cache = state.cache();
         let texts = state.texts();
-        self.outline = cache.file(&path).map(outline_headings).unwrap_or_default();
+        self.outline = of_outline
+            .as_deref()
+            .and_then(|path| cache.file(path))
+            .map(outline_headings)
+            .unwrap_or_default();
         // Folds belong to the note: another note's outline opens unfolded.
-        if self.outline_state.file.as_deref() != Some(path.as_str()) {
+        if self.outline_state.file != of_outline {
             self.outline_state.collapsed.clear();
             self.outline_state.focused = None;
-            self.outline_state.file = Some(path.clone());
+            self.outline_state.active = None;
+            self.outline_state.file = of_outline.clone();
             self.outline_state.scroll_pending = true;
         }
 
@@ -10603,14 +10762,36 @@ impl Workspace {
         // included. Unlinked mentions take a search of every note and come
         // in from the background executor.
         let extra = self.backlink_state.extra_context;
-        let linked = backlinks::linked_mentions(&cache, &texts, &path, extra);
-        let links = backlinks::outgoing_links(&cache, &path);
+        self.backlink_sections = match &of_backlinks {
+            Some(path) => vec![
+                backlinks::linked_mentions(&cache, &texts, path, extra),
+                Section::empty(backlinks::UNLINKED),
+            ],
+            None => Vec::new(),
+        };
+        self.outgoing_sections = match &of_outgoing {
+            Some(path) => vec![
+                backlinks::outgoing_links(&cache, path),
+                Section::empty(backlinks::UNLINKED),
+            ],
+            None => Vec::new(),
+        };
         drop(cache);
         drop(texts);
-        self.backlink_sections = vec![linked, Section::empty(backlinks::UNLINKED)];
-        self.outgoing_sections = vec![links, Section::empty(backlinks::UNLINKED)];
         self.sort_backlink_sections(state);
-        self.compute_mentions(&path, state, cx);
+        // One search of the vault for each note the two panes are on: the
+        // followed note's can be superseded by the next, a kept note's is
+        // its own.
+        self.mention_generation.stop();
+        let mut searched: Vec<&String> = Vec::new();
+        for path in [&of_backlinks, &of_outgoing].into_iter().flatten() {
+            if searched.contains(&path) {
+                continue;
+            }
+            searched.push(path);
+            let own = followed.as_ref() != Some(path);
+            self.compute_mentions(path, own, state, cx);
+        }
         cx.notify();
     }
 
@@ -10807,10 +10988,11 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (Some(path), Some(state)) = (self.current.clone(), self.state.clone()) else {
+        let (Some(path), Some(state)) = (self.pane_note("outline"), self.state.clone()) else {
             return;
         };
-        let in_buffer = self.editor.read(cx).name.as_ref() == path.as_str();
+        let in_buffer = self.current.as_deref() == Some(path.as_str())
+            && self.editor.read(cx).name.as_ref() == path.as_str();
         let text: String = if in_buffer {
             self.editor.read(cx).text().to_string()
         } else {
@@ -10892,6 +11074,9 @@ impl Workspace {
         let Some(path) = self.current.clone() else {
             return;
         };
+        if self.pane_note("outline").as_deref() != Some(path.as_str()) {
+            return;
+        }
         let rows = {
             let editor = self.editor.read(cx);
             // A clean buffer is the file the index read, and a buffer
@@ -10906,8 +11091,20 @@ impl Workspace {
     }
 
     /// Finds unlinked mentions in both directions on the background executor.
-    fn compute_mentions(&mut self, path: &str, state: &Arc<VaultState>, cx: &mut Context<Self>) {
-        let ticket = self.mention_generation.next();
+    /// `own` is a search for a pane kept on a note of its own, which the
+    /// next note opened does not supersede.
+    fn compute_mentions(
+        &mut self,
+        path: &str,
+        own: bool,
+        state: &Arc<VaultState>,
+        cx: &mut Context<Self>,
+    ) {
+        let ticket = if own {
+            Ticket::never()
+        } else {
+            self.mention_generation.next()
+        };
         let on_arrival = ticket.clone();
         let state = state.clone();
         let on_ui = state.clone();
@@ -10937,15 +11134,19 @@ impl Workspace {
                 let Some(rows) = rows.filter(|_| !on_arrival.superseded()) else {
                     return;
                 };
-                if ws.current.as_deref() != Some(&rows.path) {
+                // Each pane takes the rows of the note it is on now.
+                let on = |kind: &str| ws.pane_note(kind).as_deref() == Some(rows.path.as_str());
+                let (backlinks, outgoing) = (on("backlink"), on("outgoing-link"));
+                if ws.current.as_deref() == Some(&rows.path) {
+                    ws.doc_mentions
+                        .insert(rows.path.clone(), rows.incoming.clone());
+                } else if !backlinks && !outgoing {
                     return;
                 }
-                ws.doc_mentions
-                    .insert(rows.path.clone(), rows.incoming.clone());
-                if let Some(slot) = ws.backlink_sections.get_mut(1) {
+                if let Some(slot) = ws.backlink_sections.get_mut(1).filter(|_| backlinks) {
                     *slot = rows.incoming;
                 }
-                if let Some(slot) = ws.outgoing_sections.get_mut(1) {
+                if let Some(slot) = ws.outgoing_sections.get_mut(1).filter(|_| outgoing) {
                     *slot = rows.outgoing;
                 }
                 ws.sort_backlink_sections(&on_ui);
@@ -11343,6 +11544,15 @@ impl Workspace {
     fn truncate_previews(&mut self, keep: usize, cx: &mut Context<Self>) {
         if self.hover_preview.shown.len() <= keep {
             return;
+        }
+        // A field open in a popover that goes is written first, as a press
+        // outside the field writes it.
+        for shown in &self.hover_preview.shown[keep..] {
+            if let Some(editor) = shown.editing.clone() {
+                editor.update(cx, |e, cx| {
+                    e.commit_open_fields(cx);
+                });
+            }
         }
         self.flush_preview_save(cx);
         self.rescue_previews(keep, cx);
@@ -11950,6 +12160,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.make_way(Modal::CopyResults, window, cx);
         self.close_editor_suggest(cx);
         self.copy_results.update(cx, |m, cx| m.open(entries, cx));
         self.modal = Modal::CopyResults;
@@ -11966,6 +12177,15 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.make_way(Modal::Prompt, window, cx);
+        // The prompt is up with another question, and this is not the next
+        // step of that one (a rename's "Update links?"): that one is
+        // answered as its Escape answers it.
+        let next_step = matches!(op, PendingOp::UpdateLinks { .. })
+            && !matches!(self.pending, Some(PendingOp::UpdateLinks { .. }));
+        if self.modal == Modal::Prompt && !next_step {
+            self.prompt_cancelled(window, cx);
+        }
         self.pending = Some(op);
         self.close_editor_suggest(cx);
         self.modal = Modal::Prompt;
@@ -12335,6 +12555,7 @@ impl Workspace {
         if rows.is_empty() {
             return;
         }
+        self.make_way(Modal::Chooser, window, cx);
         self.chooser_purpose = ChooserPurpose::BasesView;
         self.modal = Modal::Chooser;
         self.chooser.update(cx, |c, cx| {
@@ -13807,6 +14028,7 @@ impl Workspace {
                 }
             });
         }
+        self.side_tabs.renamed(after);
         self.kept_renamed(&after, cx);
         if let Some(new) = self.current.as_deref().and_then(after) {
             self.current = Some(new);
@@ -15414,6 +15636,7 @@ impl Workspace {
     /// A buffer with unsaved edits nowhere else stays, marked as saved
     /// nowhere, the way a file that went away leaves it.
     fn show_empty(&mut self, state: &Arc<VaultState>, cx: &mut Context<Self>) {
+        self.leave_fields(self.active_group, cx);
         let was = self
             .current
             .clone()
@@ -15698,6 +15921,13 @@ impl Workspace {
     /// off screen is let go of the way the watcher would have.
     fn load_group(&mut self, ix: usize, cx: &mut Context<Self>) {
         self.reset_preview(cx);
+        // The keyboard leaves every other group, and a field open in one
+        // of them is written as its blur writes it. Saved once this group
+        // is the live one.
+        let mut left_fields = false;
+        for other in (0..self.groups.len()).filter(|other| *other != ix) {
+            left_fields |= self.commit_group_fields(other, cx);
+        }
         self.active_group = ix;
         let group = &self.groups[ix];
         let id = group.id;
@@ -15739,6 +15969,9 @@ impl Workspace {
             }
             (None, Some(state)) => self.show_empty(&state, cx),
             (_, None) => {}
+        }
+        if left_fields {
+            self.flush_save(cx);
         }
         // The one timer that went was every group's.
         self.retry_held(cx);
@@ -16167,6 +16400,7 @@ impl Workspace {
         // A modal or file menu raised from this window is this window's to
         // draw, and its keyboard is this window's to hold.
         self.sync_menu_focus(Some(id), window, cx);
+        self.hold_modal_keyboard(Some(id), window, cx);
         let overlay = self.render_modal_overlay(Some(id));
         let file_menu = self.render_file_menu(Some(id), theme, window, cx);
         // So are the notices that went up while it was the active window;
@@ -16198,6 +16432,11 @@ impl Workspace {
             div()
                 .key_context("Workspace")
                 .track_focus(&self.focus_handle)
+                .capture_any_mouse_down(cx.listener(move |this, _, _, cx| {
+                    if this.drops_stale_press(Some(id)) {
+                        cx.stop_propagation();
+                    }
+                }))
                 .on_modifiers_changed(cx.listener(
                     |this, e: &gpui::ModifiersChangedEvent, _, cx| {
                         this.preview_modifiers(e.modifiers, cx)
@@ -17051,6 +17290,9 @@ impl Workspace {
                 self.remember_closed(i, tab);
             }
         }
+        // What a field of the group holds goes into its note first, which
+        // is then among what is saved.
+        self.commit_group_fields(ix, cx);
         self.rescue_group(id, cx);
         let window = in_window.map(|wix| self.windows[wix].id);
         let mut parent = self.tree(window).path_to(id).unwrap_or_default();
@@ -18577,7 +18819,7 @@ impl Workspace {
             .get("right")
             .is_some_and(|right| leaf_of_kind(right, "footnotes").is_some());
         self.restore_local_graph(&layout, cx);
-        self.restore_side_tabs(&layout);
+        self.restore_side_tabs(&layout, cx);
         self.layout = Some(layout);
     }
 
@@ -18816,8 +19058,11 @@ impl Workspace {
             let keep_file = self.follower_is_active();
             let o = &self.outline_state;
             let file = (!keep_file).then(|| ("file", json!(self.current)));
+            // A pane on a note of its own keeps that note's name
+            // ([`side_tabs`]).
             let outline: Vec<(&str, Value)> = file
                 .clone()
+                .filter(|_| !self.side_pane_owns("outline"))
                 .into_iter()
                 .chain([
                     ("followCursor", json!(o.follow_cursor)),
@@ -18827,10 +19072,11 @@ impl Workspace {
                 .collect();
             set_leaf_state(right, "outline", &outline);
             // File properties keeps only the note it shows.
-            if let Some(file) = file {
+            if let Some(file) = file.filter(|_| !self.side_pane_owns("file-properties")) {
                 set_leaf_state(right, "file-properties", &[file]);
             }
         }
+        self.write_side_keeps(object);
         let mut active_id = Value::Null;
         let main = self.layout_node_json(&self.layout_tree, &mut active_id);
         // `main` keeps its place in a file that had one.
@@ -19038,6 +19284,83 @@ impl Workspace {
             .update(cx, |s, cx| s.set_ribbon_hidden(items, cx));
     }
 
+    /// The fields open in group `ix`'s views are written into their text, as
+    /// the keyboard leaving them writes them ([`Editor::commit_open_fields`]):
+    /// in its note, and in the card open in its canvas. Says whether one was
+    /// open; nothing is saved here.
+    fn commit_group_fields(&mut self, ix: usize, cx: &mut Context<Self>) -> bool {
+        let Some(group) = self.groups.get(ix) else {
+            return false;
+        };
+        let (editor, canvas) = (group.editor.clone(), group.canvas.clone());
+        let note = editor.update(cx, |e, cx| e.commit_open_fields(cx));
+        let card = canvas.update(cx, |c, cx| c.commit_open_fields(cx));
+        if note {
+            self.reading_follows_editor(&editor, cx);
+        }
+        note || card
+    }
+
+    /// The reading view of the group `editor` is in, when that is what the
+    /// group shows of the editor's note, is rebuilt from the editor's text:
+    /// for a change made there that is not the reader's own -- a field
+    /// written as its group was left, another view's save taken in -- and
+    /// in whichever group, the active one or not.
+    pub(super) fn reading_follows_editor(
+        &mut self,
+        editor: &Entity<Editor>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(state) = self.state.clone() else {
+            return;
+        };
+        let Some(ix) = self.groups.iter().position(|g| g.editor == *editor) else {
+            return;
+        };
+        let group = &self.groups[ix];
+        let shown = match group.tabs.get(group.active_tab) {
+            _ if ix == self.active_group => self.current.clone().map(|path| (path, self.mode)),
+            Some(tab) => tab.path.clone().map(|path| (path, tab.mode)),
+            None => None,
+        };
+        let Some((path, ViewMode::Reading)) = shown else {
+            return;
+        };
+        let text = editor.read(cx).text().to_string();
+        if editor.read(cx).name.as_ref() != path.as_str() {
+            return;
+        }
+        if ix == self.active_group {
+            self.count_note(&text);
+        }
+        let model = reading::build_with(&path, &text, state.as_ref(), state.build_options());
+        let reading = self.groups[ix].reading.clone();
+        reading.update(cx, |r, cx| r.set_note(Some(path), model, cx));
+        cx.notify();
+    }
+
+    /// The view of group `ix` is left: text typed into a field of it and
+    /// not entered is written into its note and saved, as Obsidian's field
+    /// writes it when it loses the keyboard
+    /// ([[Specification#Observed leaving an open field, Obsidian 1.15.1]]).
+    /// A field nothing was typed into leaves the note as it is, and nothing
+    /// is written.
+    ///
+    /// Every way out of a view comes to one of four places, and each of
+    /// them comes here or to [`Self::commit_group_fields`], so a new route
+    /// has nothing to remember: [`Self::show_file`] (another file takes the
+    /// tab -- opened in it, another tab shown, the tab closed),
+    /// [`Self::show_empty`], [`Self::load_group`] (the keyboard goes to
+    /// another group) and [`Self::close_group`] (a group or a popout
+    /// closes). A popover's editor goes through
+    /// [`Self::truncate_previews`]; a switch of mode, a quit, a vault
+    /// switch and a delete write the fields themselves.
+    fn leave_fields(&mut self, ix: usize, cx: &mut Context<Self>) {
+        if self.commit_group_fields(ix, cx) {
+            self.flush_save(cx);
+        }
+    }
+
     /// Text typed into a field of a note and not entered is written into
     /// the note, in every editor there is, as the keyboard leaving the field
     /// writes it ([`Editor::commit_open_fields`]): a property's name or
@@ -19045,24 +19368,45 @@ impl Workspace {
     /// then has it. Obsidian 1.15.1 loses what a property's field holds when
     /// its window closes; here nothing typed is dropped by a quit
     /// ([[Specification#Observed leaving an open field, Obsidian 1.15.1]]).
+    ///
+    /// One editor at a time, each saved before the next is written: two
+    /// views of one note then write their fields one after the other into
+    /// the same text ([`Self::saved`] hands it on), where two edits of the
+    /// older text, a line apart, went to a merge that cannot fit them and
+    /// left the second in a copy.
     fn commit_open_fields(&mut self, cx: &mut Context<Self>) {
-        let mut editors: Vec<Entity<Editor>> =
-            self.groups.iter().map(|g| g.editor.clone()).collect();
-        editors.extend(
-            self.hover_preview
-                .shown
-                .iter()
-                .filter_map(|s| s.editing.clone()),
-        );
-        for editor in editors {
-            editor.update(cx, |e, cx| {
-                e.commit_open_fields(cx);
-            });
+        for editor in self.field_editors() {
+            if editor.update(cx, |e, cx| e.commit_open_fields(cx)) {
+                self.write_buffer(&editor, cx);
+            }
         }
         let canvases: Vec<Entity<CanvasView>> =
             self.groups.iter().map(|g| g.canvas.clone()).collect();
         for canvas in canvases {
             canvas.update(cx, |c, cx| c.commit_open_fields(cx));
+        }
+    }
+
+    /// Every editor of a note a field can be open in: each group's, and
+    /// the popovers being edited.
+    fn field_editors(&self) -> Vec<Entity<Editor>> {
+        let groups = self.groups.iter().map(|g| g.editor.clone());
+        let previews = self.hover_preview.shown.iter();
+        groups
+            .chain(previews.filter_map(|s| s.editing.clone()))
+            .collect()
+    }
+
+    /// The open fields are closed and none of them written
+    /// ([`Editor::drop_open_fields`]).
+    fn drop_open_fields(&mut self, cx: &mut Context<Self>) {
+        for editor in self.field_editors() {
+            editor.update(cx, |e, cx| e.drop_open_fields(cx));
+        }
+        let canvases: Vec<Entity<CanvasView>> =
+            self.groups.iter().map(|g| g.canvas.clone()).collect();
+        for canvas in canvases {
+            canvas.update(cx, |c, cx| c.drop_open_fields(cx));
         }
     }
 
@@ -19159,9 +19503,22 @@ impl Workspace {
             | Uri::New { vault, .. }
             | Uri::Search { vault, .. }
             | Uri::Daily { vault }
+            | Uri::Unique { vault, .. }
             | Uri::Other { vault, .. } => vault.clone(),
+            // The chooser is for any vault: no `vault` is read.
+            Uri::ChooseVault => None,
         };
-        if !names_vault(vault.as_deref(), &vault_name) {
+        // A vault is named by its folder or by its id in the machine's
+        // list, which is what `obsidian://…?vault=<id>` carries.
+        let by_id = || {
+            let registry = scoria_vault::registry::VaultRegistry::open().ok().flatten();
+            let id = registry
+                .as_ref()
+                .and_then(|r| r.find(&state.root))
+                .map(|(id, _)| id.to_string());
+            id.is_some() && id.as_deref() == vault.as_deref()
+        };
+        if !names_vault(vault.as_deref(), &vault_name) && !by_id() {
             // The name is the link's writing: its start, made plain.
             let refusal = format!(
                 "the URI names the vault {}; this window shows {vault_name}",
@@ -19241,6 +19598,19 @@ impl Workspace {
             }
             Uri::Daily { .. } => {
                 self.open_daily(None, window, cx);
+                Ok(())
+            }
+            Uri::Unique {
+                content,
+                clipboard,
+                silent,
+                pane,
+                ..
+            } => self.unique_from_link(content, clipboard, silent, pane, window, cx),
+            // The vault manager, as "Manage vaults..." raises it: Obsidian
+            // opens its chooser window and leaves the vault's as it was.
+            Uri::ChooseVault => {
+                self.open_vault_manager(window, cx);
                 Ok(())
             }
             Uri::Other { action, params, .. } => self
@@ -20652,12 +21022,14 @@ impl Workspace {
         }
         let path = target.path().to_string();
         match pick {
-            Pick::CloseTab | Pick::TogglePin
+            Pick::CloseTab | Pick::TogglePin | Pick::LinkWithTab | Pick::UnlinkTab
                 if matches!(target, file_menu::Target::SideTab { .. }) =>
             {
                 if let file_menu::Target::SideTab { kind, .. } = target {
                     match pick {
                         Pick::CloseTab => self.close_side_leaf(kind, window, cx),
+                        Pick::LinkWithTab => self.start_side_link_pick(kind, cx),
+                        Pick::UnlinkTab => self.unlink_side_pane(kind, cx),
                         _ => self.toggle_side_pin(kind, cx),
                     }
                 }
@@ -21070,6 +21442,7 @@ impl Workspace {
                 Some(
                     div()
                         .occlude()
+                        .track_focus(&self.modal_focus)
                         .absolute()
                         .inset_0()
                         .flex()
@@ -21099,6 +21472,7 @@ impl Workspace {
         Some(
             div()
                 .occlude()
+                .track_focus(&self.modal_focus)
                 .absolute()
                 .inset_0()
                 .flex()
@@ -21220,7 +21594,7 @@ impl Workspace {
             self.backlink_sections.clone()
         };
         let prefix = if outgoing { "outgoing" } else { "backlinks" };
-        let current = self.current.clone().unwrap_or_default();
+        let current = self.pane_note(which.kind()).unwrap_or_default();
         let this = cx.entity().downgrade();
         // Obsidian's `.outgoing-link-pane` is padded 12px 12px 32px; the
         // backlink pane 4px 12px 32px, its nav header carrying the rest.
@@ -22110,6 +22484,13 @@ impl Workspace {
     /// the press that got here gave the dock's tree the keyboard, and a
     /// request only lands on a keyboard nothing holds.
     fn reveal_heading(&mut self, offset: usize, window: &mut Window, cx: &mut Context<Self>) {
+        // An Outline kept on another note opens it first, in the active
+        // tab (`side-pane-own-note.mjs` `p02`).
+        if let Some(note) = self.pane_note("outline") {
+            if self.current.as_deref() != Some(note.as_str()) {
+                self.open_file(note, None, cx);
+            }
+        }
         self.reading
             .update(cx, |r, cx| r.scroll_to_offset(offset, cx));
         if self.mode.is_editing() {
@@ -22126,6 +22507,10 @@ impl Workspace {
     /// the top of the view (reading); none above the first heading.
     fn current_heading(&self, cx: &App) -> Option<usize> {
         let path = self.current.as_deref()?;
+        // An Outline kept on another note has no cursor to mark.
+        if self.pane_note("outline").as_deref() != Some(path) {
+            return None;
+        }
         let offset = match self.mode {
             ViewMode::Reading => self.reading.read(cx).top_offset()?,
             mode if mode.is_editing() => {
@@ -22710,7 +23095,7 @@ impl Workspace {
         }
         // The mark follows the cursor and the reading view; a mode or note
         // switch lands here before anything else can notice it.
-        let current = self.current.clone().unwrap_or_default();
+        let current = self.pane_note("outline").unwrap_or_default();
         let active = self.current_heading(cx);
         if active != self.outline_state.active {
             self.outline_state.active = active;
@@ -24870,6 +25255,7 @@ impl Render for Workspace {
 
         // The modal and the file menu draw in the window they came up in:
         // this one, unless that was a popout.
+        self.hold_modal_keyboard(None, window, cx);
         let overlay = self.render_modal_overlay(None);
         // The notices that went up while this window was the active one.
         let notices = self.render_notices(None, px(30.), &theme, window, cx);
@@ -24899,6 +25285,11 @@ impl Render for Workspace {
 
         let content = div()
             .key_context("Workspace")
+            .capture_any_mouse_down(cx.listener(|this, _, _, cx| {
+                if this.drops_stale_press(None) {
+                    cx.stop_propagation();
+                }
+            }))
             .on_modifiers_changed(cx.listener(|this, e: &gpui::ModifiersChangedEvent, _, cx| {
                 this.preview_modifiers(e.modifiers, cx)
             }))
@@ -28011,6 +28402,7 @@ mod tests {
                     kind: "footnotes",
                     shown: true,
                     pinned: false,
+                    linked: false,
                 },
                 None,
             ),

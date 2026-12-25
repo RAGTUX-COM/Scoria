@@ -31,6 +31,29 @@ impl Workspace {
         match judged.verdict {
             Verdict::Open => hand_over(&judged.url, cx),
             Verdict::Refuse => self.report(refusal(&judged.url), cx),
+            // Another modal is up: it is closed first, as its Escape
+            // closes it, in the window this click has not got.
+            Verdict::Ask { .. }
+                if modal_rule::admit(
+                    self.modal,
+                    Modal::LinkQuestion,
+                    modal_rule::Arrival::Asked,
+                ) == modal_rule::Admit::CloseFirst =>
+            {
+                let window = self.active_window_handle();
+                let this = cx.entity();
+                let address = address.to_string();
+                cx.defer(move |cx| {
+                    window
+                        .update(cx, |_, window, cx| {
+                            this.update(cx, |ws, cx| {
+                                ws.dismiss_modal(window, cx);
+                                ws.open_address(&address, cx);
+                            })
+                        })
+                        .ok();
+                });
+            }
             Verdict::Ask { .. } => {
                 self.forget_plugin_link();
                 self.close_editor_suggest(cx);

@@ -728,6 +728,50 @@ impl VisibleLine {
     }
 }
 
+/// A left press on a link in a block Live Preview renders (a table's cell,
+/// a callout), from the press to the release that follows the link.
+///
+/// The rendered text follows its own link when the button is let go on it,
+/// but only while it is the element the press landed on. A field that was
+/// open is written at the press, and where that changed the note (a
+/// property's value above the table) the block is drawn anew from other
+/// bytes and the release finds a text that saw no press: the field was
+/// written and the link not followed. The editor follows it then, and
+/// whichever of the two comes first is the only one.
+#[derive(Debug, Clone, PartialEq)]
+struct WidgetLinkPress {
+    at: Point<Pixels>,
+    target: LinkTarget,
+    /// Whether writing the open field at the press changed the note.
+    moved: bool,
+    followed: bool,
+}
+
+impl WidgetLinkPress {
+    /// A release this close to the press is on the link still.
+    fn near(&self, at: Point<Pixels>) -> bool {
+        let slack = px(3.);
+        (at.x - self.at.x).abs() <= slack && (at.y - self.at.y).abs() <= slack
+    }
+
+    /// Whether the button let go at `at` follows the link from here.
+    fn release(&mut self, at: Point<Pixels>) -> bool {
+        let follows = self.moved && !self.followed && self.near(at);
+        self.followed |= follows;
+        // One release ends the press, wherever it lands.
+        self.moved = false;
+        follows
+    }
+
+    /// Whether the text's own click, the pointer at `at`, still has the
+    /// link to follow.
+    fn click(&mut self, at: Point<Pixels>) -> bool {
+        let done = self.followed && self.near(at);
+        self.followed = true;
+        !done
+    }
+}
+
 /// The painted line a point `y` below the element's top is on, the row of
 /// it, and whether the point is on the line at all: one above the first
 /// line or below the last still names a row, so the caret has somewhere to
@@ -1241,6 +1285,9 @@ pub struct Editor {
     /// The cell a right press has just landed in, and where: the table
     /// widget names it before the press reaches whatever raises a menu.
     table_menu: Option<(Point<Pixels>, (usize, usize, usize))>,
+    /// The left press that has just landed on a link in a rendered block
+    /// ([`Editor::widget_link_pressed`]).
+    widget_link: Option<WidgetLinkPress>,
     /// The note's inline title while it is being edited: Obsidian's
     /// `.inline-title` is a field in its resting state, entered by a click or
     /// by Arrow Up from the first line.
@@ -1429,6 +1476,7 @@ impl Editor {
             table_select: None,
             table_drag: None,
             table_menu: None,
+            widget_link: None,
             title_edit: None,
             title_blur: None,
             title_layout: Rc::new(RefCell::new(None)),
@@ -1591,6 +1639,15 @@ impl Editor {
         self.scroll_line = self.scroll_line.min(self.line_count() - 1);
         self.request_parse(cx);
         cx.notify();
+    }
+
+    /// Whether [`Editor::absorb`] may hand this view the note as another
+    /// view of it just saved it: nothing here is unsaved, and nothing open
+    /// has a place in the text -- a composition, a table cell. A property
+    /// field has none: it is written by its key, into the text there is
+    /// when it is left.
+    pub fn takes_a_save(&self) -> bool {
+        !self.buf.is_dirty() && self.buf.marked.is_none() && self.table_field.is_none()
     }
 
     /// Takes in what another program wrote to the note beside the unsaved
@@ -6820,7 +6877,13 @@ impl Editor {
         };
         let col = if first { 0 } else { at.col };
         if let Some(cell) = at.cells.get(at.row).and_then(|r| r.get(col)).cloned() {
-            self.open_cell(cell, cx);
+            // An arrow key that enters the table pads it as a click does.
+            // A command, an undo and Escape leave the caret in a cell
+            // whose table is not written again for it.
+            match first {
+                true => self.open_cell(cell, cx),
+                false => self.open_cell_with(cell, false, cx),
+            }
         }
     }
 
@@ -6863,23 +6926,14 @@ impl Editor {
                 return;
             }
             // A press on a cell's link is a click away from any open field,
-            // which is written, and opens no cell. In a table that is not
-            // the note's own block (one in a callout or a quote) the press
-            // also puts the caret in the block's source, which is shown
-            // instead before the link can be followed: there the press
-            // opens the cell, as it did before links took presses.
-            TableAction::LinkPress { span, cell } => {
-                let own = cell
-                    .is_some_and(|(first, ..)| table::table_at(self.buf.text(), first).is_some());
-                if !own {
-                    (span, cell)
-                } else {
-                    self.table_select = None;
-                    self.commit_property_field(None, cx);
-                    self.commit_table_field(None, cx, None);
-                    cx.notify();
-                    return;
-                }
+            // which is written, and opens no cell, in a callout's table
+            // too ([`Editor::widget_link_pressed`]).
+            TableAction::LinkPress => {
+                self.table_select = None;
+                self.commit_property_field(None, cx);
+                self.commit_table_field(None, cx, None);
+                cx.notify();
+                return;
             }
             TableAction::LinkInNewTab(target) => {
                 self.table_select = None;
@@ -7000,10 +7054,20 @@ impl Editor {
     /// (the `inline-title-and-table-entry` probe of 2026-11-08). The cell
     /// then opens on its padded bytes.
     fn open_cell(&mut self, span: Range<usize>, cx: &mut Context<Self>) {
+        self.open_cell_with(span, true, cx)
+    }
+
+    /// [`Editor::open_cell`], with `pad` unset leaving a table that is not
+    /// padded to its cells as it is ([`TypedCell::open_as_written`]): the
+    /// columns Delete row left wide stay wide under the caret, and an
+    /// undo is not followed by a step of the editor's own.
+    fn open_cell_with(&mut self, span: Range<usize>, pad: bool, cx: &mut Context<Self>) {
         // The widget a click came from can be older than the text: the cell
         // the offset is in now is the one that opens.
         let mut typed = None;
-        if let Some((cell, ragged)) = TypedCell::open(&mut self.buf, span.start) {
+        if !pad {
+            typed = TypedCell::open_as_written(&self.buf, span.start);
+        } else if let Some((cell, ragged)) = TypedCell::open(&mut self.buf, span.start) {
             if ragged {
                 // Nothing is revealed: a clicked cell stays under the
                 // pointer, and a key that opens one reveals it itself.
@@ -7403,6 +7467,18 @@ impl Editor {
         true
     }
 
+    /// Closes the open fields and writes none of them: "Reload app without
+    /// saving" drops what is typed in them with the other unsaved edits.
+    pub fn drop_open_fields(&mut self, cx: &mut Context<Self>) {
+        if self.cancel_property_field(cx) {
+            self.property_menu = None;
+            self.property_surface = PropertySurface::Note;
+        }
+        if self.table_field.take().is_some() {
+            cx.notify();
+        }
+    }
+
     fn commit_property_field(
         &mut self,
         window: Option<&mut Window>,
@@ -7479,7 +7555,9 @@ impl Editor {
         else {
             return false;
         };
-        if w.embed {
+        // A press on a link in the block is the link's: the caret stays
+        // out of a callout, which stays drawn for the release to land on.
+        if w.embed || self.widget_link.as_ref().is_some_and(|p| p.at == position) {
             return true;
         }
         let lh = self.layout.line_height;
@@ -7492,10 +7570,79 @@ impl Editor {
         self.buf.collapse_cursors();
         self.buf.head = self.buf.line_starts()[line];
         self.buf.anchor = self.buf.head;
+        // A callout pressed beside its links is selected whole, from its
+        // first `>` to the end of its last line, which shows its source
+        // (Obsidian 1.15.1, `table-callout-leftovers.mjs` `l01`: the
+        // title's words and icon, the body's words, an embed, a table).
+        let callout = self.widgets.iter().find_map(|(l, widget)| {
+            (*l == w.lines && matches!(widget.block, RBlock::Callout { .. }))
+                .then(|| widget.span.clone())
+        });
+        if let Some(span) = callout.filter(|s| s.end <= self.buf.len()) {
+            let len = self.buf.text()[span.clone()]
+                .trim_end_matches(['\n', '\r'])
+                .len();
+            self.buf.anchor = span.start;
+            self.buf.head = span.start + len;
+        }
         self.buf.goal = None;
         self.buf.marked = None;
         cx.notify();
         true
+    }
+
+    /// A left or a middle press has landed on a link in a block Live
+    /// Preview renders (a table's cell, a callout, an embed), and nothing
+    /// has acted on the press yet. It is a click away from any open
+    /// field, which is written. The left press is then the link's: no
+    /// cell opens and no caret goes into a callout, and the link is
+    /// followed when the button is let go on it. A middle press opens the
+    /// link in a new tab, and does nothing on a tag (Obsidian 1.15.1,
+    /// `table-callout-leftovers.mjs` `l01`, `l02`).
+    fn widget_link_pressed(
+        &mut self,
+        target: LinkTarget,
+        button: MouseButton,
+        at: Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        let before = (self.buf.len(), self.buf.undo_depth());
+        self.table_select = None;
+        self.commit_property_field(None, cx);
+        self.commit_table_field(None, cx, None);
+        let moved = before != (self.buf.len(), self.buf.undo_depth());
+        cx.notify();
+        if button == MouseButton::Left {
+            self.widget_link = Some(WidgetLinkPress {
+                at,
+                target,
+                moved,
+                followed: false,
+            });
+            return;
+        }
+        self.widget_link = None;
+        if !matches!(target, LinkTarget::Tag(_)) {
+            cx.emit(EditorEvent::OpenLinkInNewTab(target));
+        }
+    }
+
+    /// The left button let go at `at`: the link pressed in a rendered
+    /// block is followed from here where its own text no longer can
+    /// ([`WidgetLinkPress`]).
+    fn widget_link_released(&mut self, at: Point<Pixels>, new_tab: bool, cx: &mut Context<Self>) {
+        let Some(press) = self.widget_link.as_mut() else {
+            return;
+        };
+        if !press.release(at) {
+            return;
+        }
+        let target = press.target.clone();
+        cx.emit(if new_tab {
+            EditorEvent::OpenLinkInNewTab(target)
+        } else {
+            EditorEvent::OpenLink(target)
+        });
     }
 
     /// The table cell the right press at `position` landed in, as the
@@ -7740,6 +7887,14 @@ impl Editor {
             return;
         }
         window.focus(&self.focus_handle, cx);
+        // Only the press a rendered link has just reported is the link's.
+        if self
+            .widget_link
+            .as_ref()
+            .is_some_and(|p| p.at != event.position)
+        {
+            self.widget_link = None;
+        }
         // A click shows the caret even where it lands it back in place.
         self.caret_blink.restart();
         cx.notify();
@@ -7949,6 +8104,44 @@ fn nested_prefix(line: &str, len: usize, spans: &[HighlightSpan]) -> Option<Disp
     // land on the space after its box and read as a stray `-`.
     display.decor.task_done = false;
     Some(display)
+}
+
+/// The Live Preview display of one part of a line, with no cursor on it,
+/// and the spans it was built from: the line's own, cut to the part. What
+/// stands before an embed that shares its line with words and what stands
+/// after it are each shown this way, so a heading's words keep the
+/// heading's size and a list item's its bullet. `None` for a part that is
+/// not on the line.
+fn line_part(
+    line: &str,
+    part: Range<usize>,
+    spans: &[HighlightSpan],
+) -> Option<(DisplayLine, Vec<HighlightSpan>)> {
+    if part.start > part.end
+        || part.end > line.len()
+        || !line.is_char_boundary(part.start)
+        || !line.is_char_boundary(part.end)
+    {
+        return None;
+    }
+    let spans: Vec<HighlightSpan> = spans
+        .iter()
+        .filter_map(|s| {
+            let start = s.range.start.max(part.start);
+            let end = s.range.end.min(part.end);
+            // A span that only touches the part's edge is not in it; one
+            // that is the part's own empty mark stays.
+            (start < end || (s.range.is_empty() && part.contains(&s.range.start))).then(|| {
+                HighlightSpan {
+                    range: start - part.start..end - part.start,
+                    kind: s.kind,
+                }
+            })
+        })
+        .collect();
+    let mut display = preview::display_line_with(&line[part], &spans, &[], &|_, _| None);
+    display.decor.task_done = false;
+    Some((display, spans))
 }
 
 /// Pairs each widget with the lines its span covers in `text`.
@@ -9441,6 +9634,9 @@ struct WidgetPaint {
     /// The list or quote marker in front of a nested embed, shaped as the
     /// line's own text, and where it is painted.
     prefix: Option<(Point<Pixels>, Shaped)>,
+    /// The words after an embed on its line, shaped as the line's own
+    /// text, and where they are painted: under the embed.
+    tail: Option<(Point<Pixels>, Shaped)>,
 }
 
 struct Prepaint {
@@ -9622,7 +9818,13 @@ impl Element for EditorElement {
                 // opens it in a new tab, as a link in the text does.
                 move |target, window, cx| {
                     let new_tab = crate::keys::mod_held(&window.modifiers());
-                    entity.update(cx, |_, cx| {
+                    let at = window.mouse_position();
+                    entity.update(cx, |e, cx| {
+                        // The editor may have followed this press's link
+                        // already ([`WidgetLinkPress`]).
+                        if e.widget_link.as_mut().is_some_and(|p| !p.click(at)) {
+                            return;
+                        }
                         cx.emit(if new_tab {
                             EditorEvent::OpenLinkInNewTab(target)
                         } else {
@@ -9723,6 +9925,14 @@ impl Element for EditorElement {
                             position,
                             table,
                         })
+                    });
+                }
+            }))
+            .with_widget_press(Rc::new({
+                let entity = entity.clone();
+                move |target, button, position, _window, cx| {
+                    entity.update(cx, |e, cx| {
+                        e.widget_link_pressed(target, button, position, cx)
                     });
                 }
             }));
@@ -9866,30 +10076,62 @@ impl Element for EditorElement {
                         .get(wlines.start)
                         .map(Vec::as_slice)
                         .unwrap_or(&[]);
-                    let prefix = nested_prefix(
-                        editor.buf.line_text(wlines.start),
-                        // Saturating: a widget list one parse behind the
-                        // buffer can hold a span from before an edit.
-                        widget
-                            .span
-                            .start
-                            .saturating_sub(editor.buf.line_starts()[wlines.start]),
-                        first_spans,
-                    )
-                    .map(|display| {
-                        shape_display(
-                            window,
-                            &text_style,
-                            font_size,
-                            lh,
-                            None,
-                            display,
-                            first_spans,
-                            &[],
-                            &palette,
-                            false,
-                        )
-                    });
+                    let first_text = editor.buf.line_text(wlines.start);
+                    // Saturating: a widget list one parse behind the
+                    // buffer can hold a span from before an edit.
+                    let first_col = widget
+                        .span
+                        .start
+                        .saturating_sub(editor.buf.line_starts()[wlines.start]);
+                    // An embed among words: the words before it are a row
+                    // (or rows) of the line above it, the words after it
+                    // rows below, each shown as the line would show them.
+                    let beside = |part: Range<usize>, window: &mut Window| {
+                        line_part(first_text, part, first_spans).map(|(display, spans)| {
+                            shape_display(
+                                window,
+                                &text_style,
+                                font_size,
+                                lh,
+                                Some(content_width),
+                                display,
+                                &spans,
+                                &[],
+                                &palette,
+                                false,
+                            )
+                        })
+                    };
+                    let prefix = if widget.before {
+                        beside(0..first_col, window)
+                    } else {
+                        nested_prefix(first_text, first_col, first_spans).map(|display| {
+                            shape_display(
+                                window,
+                                &text_style,
+                                font_size,
+                                lh,
+                                None,
+                                display,
+                                first_spans,
+                                &[],
+                                &palette,
+                                false,
+                            )
+                        })
+                    };
+                    let tail = widget
+                        .after
+                        .then(|| {
+                            let end = first_col + widget.span.len();
+                            let text = first_text.get(end..)?;
+                            let end = end + (text.len() - text.trim_start().len());
+                            beside(end..first_text.len(), window)
+                        })
+                        .flatten();
+                    let tail_height = tail
+                        .as_ref()
+                        .map_or(px(0.), |t| t.row_height * t.rows() as f32);
                     // A rendered fence in a list item starts at its
                     // backticks, and what comes before them on the line
                     // stays a line of its own above the widget, which then
@@ -9900,6 +10142,8 @@ impl Element for EditorElement {
                         && (is_mermaid_block(&widget.block) || is_processed_block(&widget.block))
                     {
                         lh
+                    } else if let (true, Some(p)) = (widget.before, prefix.as_ref()) {
+                        p.row_height * p.rows() as f32
                     } else {
                         px(0.)
                     };
@@ -9985,8 +10229,13 @@ impl Element for EditorElement {
                             .child(renderer.block(&widget.block, tight))
                             .into_any_element()
                     };
-                    if lead > px(0.) {
-                        element = div().w(width).pt(lead).child(element).into_any_element();
+                    if lead > px(0.) || tail_height > px(0.) {
+                        element = div()
+                            .w(width)
+                            .pt(lead)
+                            .pb(tail_height)
+                            .child(element)
+                            .into_any_element();
                     }
                     let measured = element.layout_as_root(
                         size(AvailableSpace::Definite(width), AvailableSpace::MinContent),
@@ -10063,11 +10312,13 @@ impl Element for EditorElement {
                         // the line's, and a click there opens the source.
                         bounds: Bounds::new(
                             point(content_x + indent, y + lead),
-                            size(width, height - lead),
+                            size(width, (height - lead - tail_height).max(px(0.))),
                         ),
                         embed,
                         element,
                         prefix,
+                        tail: tail
+                            .map(|shaped| (point(content_x, y + height - tail_height), shaped)),
                     });
                     y += height;
                     line = wlines.end;
@@ -10816,11 +11067,12 @@ impl Element for EditorElement {
                 }
             }
             for w in prepaint.widgets.iter_mut() {
-                if let Some((origin, shaped)) = &w.prefix {
-                    let _ =
-                        shaped
-                            .line
-                            .paint(*origin, line_height, TextAlign::Left, None, window, cx);
+                for (origin, shaped) in w.prefix.iter().chain(w.tail.iter()) {
+                    // A heading's words stand on a heading's row.
+                    let row = shaped.row_height.max(line_height);
+                    let _ = shaped
+                        .line
+                        .paint(*origin, row, TextAlign::Left, None, window, cx);
                     paint_task_boxes(shaped, *origin, font_size, &palette, window);
                 }
                 w.element.paint(window, cx);
@@ -10912,6 +11164,8 @@ impl Element for EditorElement {
             }
             if phase == DispatchPhase::Bubble && event.button == MouseButton::Left {
                 editor.update(cx, |editor, cx| {
+                    let new_tab = crate::keys::mod_held(&event.modifiers);
+                    editor.widget_link_released(event.position, new_tab, cx);
                     editor.dragging = false;
                     if editor.thumb_drag.take().is_some() {
                         cx.notify();
@@ -11068,6 +11322,38 @@ fn table_row_box(rows: &[(Pixels, Pixels)], line: usize, line_height: Pixels) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A press on a rendered block's link is followed once: by the text's
+    /// own click where the block was not redrawn under the press, and by
+    /// the editor's release where writing the open field moved it.
+    #[test]
+    fn a_widget_link_press_is_followed_once() {
+        let at = gpui::point(px(100.), px(50.));
+        let press = |moved| WidgetLinkPress {
+            at,
+            target: LinkTarget::Tag("tag".into()),
+            moved,
+            followed: false,
+        };
+        // Nothing was written: the release leaves it to the text's click.
+        let mut p = press(false);
+        assert!(!p.release(at));
+        assert!(p.click(at));
+        // The field's write redrew the block: the release follows, and a
+        // click that arrives all the same does not follow again.
+        let mut p = press(true);
+        assert!(p.release(gpui::point(px(102.), px(49.))));
+        assert!(!p.click(at));
+        assert!(!p.release(at));
+        // The text's click first: the release has nothing left.
+        let mut p = press(true);
+        assert!(p.click(at));
+        assert!(!p.release(at));
+        // Let go off the link: nothing is followed, then or later.
+        let mut p = press(true);
+        assert!(!p.release(gpui::point(px(140.), px(50.))));
+        assert!(!p.release(at));
+    }
 
     /// A mouse move that arrives after the note was replaced by a shorter
     /// one and before the next paint is resolved against the last frame's
@@ -11486,6 +11772,45 @@ mod tests {
             None,
             "a top-level embed has no marker"
         );
+    }
+
+    /// The words before an embed that shares its line and the words after
+    /// it are each the line's own Live Preview display, cut to the part: a
+    /// heading's marks stay hidden and its words keep the heading, a list
+    /// item keeps its bullet, emphasis keeps its run.
+    #[test]
+    fn the_words_beside_a_shared_line_embed_are_the_lines_own_display() {
+        let parts = |src: &str| {
+            let doc = scoria_markdown::parse(src);
+            let lines = highlight_lines(&doc);
+            let line = src.lines().next().unwrap_or("");
+            let at = line.find("![[").expect("an embed");
+            let end = line.find("]]").expect("its end") + 2;
+            let before = line_part(line, 0..at, &lines[0]).expect("before");
+            let after = line_part(line, end..line.len(), &lines[0]).expect("after");
+            (before, after)
+        };
+        let (before, after) = parts("## H *it* ![[Other]] tail\n");
+        assert_eq!(before.0.text, "H it ");
+        assert!(!before.1.is_empty(), "the heading's spans stay with it");
+        assert_eq!(after.0.text, " tail");
+        // The spans handed back are the part's own, from its start.
+        assert!(
+            after.1.iter().all(|s| s.range.end <= " tail".len()),
+            "{:?}",
+            after.1
+        );
+        let (before, after) = parts("- item ![[Other]]\n");
+        assert_eq!(before.0.text, "• item ");
+        assert_eq!(after.0.text, "");
+        let (before, _) = parts("> quote ![[Other]] x\n");
+        assert_eq!(
+            (before.0.text.as_str(), before.0.decor.quote_depth),
+            ("quote ", 1)
+        );
+        // A part that is not on the line, or cuts a character, is nothing.
+        assert!(line_part("é", 0..1, &[]).is_none());
+        assert!(line_part("ab", 1..5, &[]).is_none());
     }
 
     /// Every code run of `src`, as `(line, start, end, paint)`, which is

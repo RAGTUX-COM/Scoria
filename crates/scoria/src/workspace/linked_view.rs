@@ -106,7 +106,7 @@ impl LinkedKind {
     /// A linked leaf's title over the file `name` (its basename without
     /// the extension): `Backlinks for Alpha`, `Outgoing links from Alpha`,
     /// `File properties for Alpha`, `Outline of Alpha` (observed).
-    fn title_of(self, name: &str) -> String {
+    pub(super) fn title_of(self, name: &str) -> String {
         let joint = match self {
             LinkedKind::Backlinks | LinkedKind::FileProperties => "for",
             LinkedKind::Outgoing => "from",
@@ -182,7 +182,7 @@ pub(super) fn title(tab: &Tab) -> String {
 }
 
 /// A path's file name without its extension.
-fn stem(path: &str) -> &str {
+pub(super) fn stem(path: &str) -> &str {
     let name = path.rsplit('/').next().unwrap_or(path);
     match name.rfind('.') {
         Some(dot) if dot > 0 => &name[..dot],

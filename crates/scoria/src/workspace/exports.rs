@@ -71,6 +71,7 @@ impl Workspace {
             .map(|s| pdf_settings(s.app().pdf_export_settings.as_ref()))
             .unwrap_or_default();
         let name = basename(&path);
+        self.make_way(Modal::PdfExport, window, cx);
         self.pdf_export
             .update(cx, |m, cx| m.open(name, settings, cx));
         self.modal = Modal::PdfExport;
@@ -180,6 +181,7 @@ impl Workspace {
         };
         let canvas = view.scene.canvas.clone();
         let area = view.view_area();
+        self.make_way(Modal::ImageExport, window, cx);
         self.image_export
             .update(cx, |m, cx| m.open(basename(&path), canvas, area, cx));
         self.modal = Modal::ImageExport;
@@ -450,7 +452,8 @@ fn inlines(text: &RichText, theme: &Theme, palette: &ex::Palette) -> Vec<ex::Inl
         }
         // A picture among the words is printed there, the way the reading
         // view draws it; one paper cannot show (remote, missing) is its
-        // alt text, muted, as a block one is.
+        // alt text, muted, as a block one is. So is a note embedded in a
+        // heading, a cell or a callout's title: its name, not the note.
         if let Some((_, embed)) = text.images.iter().find(|(r, _)| *r == (a..b)) {
             let read = match &embed.kind {
                 EmbedKind::Image(path) => std::fs::read(path).ok(),

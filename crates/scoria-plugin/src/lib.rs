@@ -193,9 +193,9 @@ const MAX_PARAMS_BYTES: usize = 64 * 1024;
 pub const RESERVED_LANGUAGES: &[&str] = &["mermaid", "query", "base"];
 
 /// The `obsidian://` actions that are Obsidian's own, which a plugin cannot
-/// list under `protocolHandlers`: the four Scoria acts on (`open`, `new`,
-/// `search`, `daily`), the rest of what Obsidian's help documents under
-/// "Obsidian URI" (`unique`, `choose-vault`, `hook-get-address`), and the
+/// list under `protocolHandlers`: the six Scoria acts on (`open`, `new`,
+/// `search`, `daily`, `unique`, `choose-vault`), the one more Obsidian's
+/// help documents under "Obsidian URI" (`hook-get-address`), and the
 /// three its community site links to (`show-plugin`, `show-theme`,
 /// `plugin-browser`). Obsidian 1.15.1 refuses a plugin `open` with "Action
 /// "open" is already registered as a handler." (probed 2026-12-25); the
@@ -675,6 +675,26 @@ pub fn link_takeovers(before: &[LinkOwner], now: &[LinkOwner]) -> Vec<LinkTakeov
         }
     }
     out
+}
+
+/// The most actions whose last plugin is remembered ([`remember_link_owners`]).
+const MAX_REMEMBERED_OWNERS: usize = 4096;
+
+/// Who last had each link action, kept across loads: `now`, the owners as
+/// the plugins are loaded, is written over `known`, and an action nobody
+/// has now keeps the plugin that had it last. Comparing each load with the
+/// one before alone ([`link_takeovers`] of two loads' owners) misses an
+/// action that changes hands across two of them: the plugin that had it is
+/// turned off, so that for a while nobody has it, and at a later load
+/// another plugin lists it. `known` is what [`link_takeovers`] is given as
+/// `before` instead. It is bounded: past [`MAX_REMEMBERED_OWNERS`] actions
+/// the ones remembered longest that nobody has now are forgotten.
+pub fn remember_link_owners(known: &mut Vec<LinkOwner>, now: &[LinkOwner]) {
+    known.retain(|k| !now.iter().any(|n| n.action == k.action));
+    known.extend(now.iter().cloned());
+    if known.len() > MAX_REMEMBERED_OWNERS {
+        known.drain(..known.len() - MAX_REMEMBERED_OWNERS);
+    }
 }
 
 /// How a plugin's link handler has done, as [`Inbox`] keeps it of an event
@@ -3254,6 +3274,13 @@ impl Runtime {
             p.conclude(call, &data_path, &mut outcome);
         }
         Ok(outcome)
+    }
+
+    /// Every loaded plugin's id with its manifest's name, in the order they
+    /// were loaded: for the app to say whose words a notice is.
+    pub fn names(&self) -> impl Iterator<Item = (&str, &str)> {
+        (self.order.iter())
+            .filter_map(|id| Some((id.as_str(), self.plugins.get(id)?.name.as_str())))
     }
 
     /// The plugin that answers `obsidian://<action>`, if one that is loaded

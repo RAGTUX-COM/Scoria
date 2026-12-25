@@ -241,6 +241,17 @@ fn startup() -> Startup {
             return Startup::Failed(1);
         }
     }
+    // No window has the vault the link names: this run opens that vault,
+    // as Obsidian opens a vault it knows and has not open before it acts
+    // on the link. Only a vault of the machine's list, whose folder is
+    // there; any other name leaves the launch as it was, and the window
+    // refuses the link.
+    if args.vault.is_none() {
+        let known = named.as_deref().and_then(instance::vault_named);
+        if let Some(root) = known.filter(|root| root.is_dir()) {
+            args.vault = Some(root);
+        }
+    }
     Startup::Run(Box::new(args))
 }
 

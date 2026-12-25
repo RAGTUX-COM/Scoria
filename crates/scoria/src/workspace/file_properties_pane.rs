@@ -121,12 +121,15 @@ impl Workspace {
     /// The note File properties shows and its text: the open note when it
     /// is Markdown, read from the buffer while the editor holds it (so the
     /// rows follow typing) and from the index otherwise.
+    ///
+    /// Pinned or linked ([`side_tabs`]), the pane is on a note of its own,
+    /// which may not be the open one.
     pub(super) fn file_properties_note(&self, cx: &App) -> Option<(String, Arc<String>)> {
-        let path = self.current.clone()?;
+        let path = self.file_properties_path()?;
         if FileKind::from_path(&path) != FileKind::Markdown {
             return None;
         }
-        let editor = self.editor.read(cx);
+        let editor = self.file_properties_editor().read(cx);
         if editor.name.as_ref() == path.as_str() {
             return Some((path, Arc::new(editor.text().to_string())));
         }
@@ -134,12 +137,44 @@ impl Workspace {
         Some((path, text))
     }
 
-    /// Whether the pane can write the note: the editor holds it, which is
-    /// what every edit goes through. Otherwise the rows are drawn read-only.
+    /// The note the pane is on: its own while pinned or linked, the open
+    /// note otherwise.
+    fn file_properties_path(&self) -> Option<String> {
+        if self.side_pane_owns("file-properties") {
+            self.pane_note("file-properties")
+        } else {
+            self.current.clone()
+        }
+    }
+
+    /// The editor the pane's edits go through: the open note's, or, for a
+    /// pane linked with a tab of another group, that group's.
+    pub(super) fn file_properties_editor(&self) -> Entity<Editor> {
+        let link = self
+            .side_keep("file-properties")
+            .and_then(|k| k.link.clone());
+        match link {
+            Some(link) => self
+                .follower_target(Some(&link))
+                .map(|(gi, _)| self.groups[gi].editor.clone())
+                .unwrap_or_else(|| self.editor.clone()),
+            None => self.editor.clone(),
+        }
+    }
+
+    /// Whether the pane can write the note: an editor holds it, which is
+    /// what every edit goes through. Otherwise the rows are drawn read-only,
+    /// as a pane pinned on a note no tab shows draws them (Obsidian writes
+    /// that note from its pinned pane, `side-pane-own-note.mjs` `p07`).
     pub(super) fn file_properties_editable(&self, cx: &App) -> bool {
-        self.current.as_deref().is_some_and(|path| {
-            FileKind::from_path(path) == FileKind::Markdown
-                && self.editor.read(cx).name.as_ref() == path
+        let editor = self.file_properties_editor();
+        // The active group's editor holds the open note and nothing else
+        // that can be written through it.
+        let open = editor.entity_id() != self.editor.entity_id();
+        self.file_properties_path().is_some_and(|path| {
+            FileKind::from_path(&path) == FileKind::Markdown
+                && editor.read(cx).name.as_ref() == path.as_str()
+                && (open || self.current.as_deref() == Some(path.as_str()))
         })
     }
 
@@ -193,6 +228,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.forget_side_keep(kind);
         let tab = match kind {
             "file-properties" => {
                 self.leave_file_properties_field(window, cx);
@@ -301,7 +337,7 @@ impl Workspace {
         let focus = self.file_properties_focus.clone();
         let note = self.file_properties_note(cx);
         let editable = self.file_properties_editable(cx);
-        let editor = self.editor.clone();
+        let editor = self.file_properties_editor();
         let available = (self.right_width as f32 - 24.).max(100.);
         self.properties_element(
             "file-properties".into(),

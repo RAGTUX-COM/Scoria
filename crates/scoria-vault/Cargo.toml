@@ -13,6 +13,7 @@ scoria-formats.workspace = true
 scoria-cache.workspace = true
 scoria-markdown.workspace = true
 scoria-templates.workspace = true
+scoria-text.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 indexmap.workspace = true
@@ -22,6 +23,18 @@ walkdir.workspace = true
 [target.'cfg(unix)'.dependencies]
 # O_NOFOLLOW for vault writes; already in Cargo.lock through gpui's tree.
 libc = "0.2"
+
+# The system trash (`src/system_trash.rs`): the Trash through NSFileManager,
+# the Recycle Bin through the shell's IFileOperation. All four are already in
+# Cargo.lock through gpui's tree; `windows-core` is named because the
+# `implement` macro writes its paths.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2.workspace = true
+objc2-foundation.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = ["Win32_System_Com", "Win32_UI_Shell"] }
+windows-core.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

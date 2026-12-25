@@ -17,7 +17,7 @@
 //! last rule is where Scoria leaves Obsidian, which rewrote a `\r\n` note
 //! with `\n` on the first keystroke saved.
 
-use scoria_text::FileText;
+use scoria_text::{merge, FileText};
 use std::ops::Range;
 
 /// What to write for an edit, and what the file has to still hold for the
@@ -29,6 +29,20 @@ pub struct NoteWrite {
     pub before: String,
     /// The bytes to write.
     pub contents: String,
+    /// Undo took another program's change out of the editor
+    /// (`TextBuffer::is_withheld`): the write would put the file back to
+    /// before it, and is refused whatever the file holds.
+    pub withheld: bool,
+}
+
+/// Another program's change to a note open in a card, merged with the edit
+/// there: [`NoteEdit::merge`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoteMerge {
+    /// The session over the file as it is now.
+    pub edit: NoteEdit,
+    /// What changes in the editor's text, in order.
+    pub edits: Vec<(Range<usize>, String)>,
 }
 
 /// One note open in a card's editor.
@@ -126,6 +140,55 @@ impl NoteEdit {
         Some(NoteWrite {
             before: self.raw.clone(),
             contents: FileText::join(self.bom, self.crlf, &text),
+            withheld: false,
+        })
+    }
+
+    /// `on_disk`, which another program wrote over the bytes this session
+    /// read or last wrote, merged with `edited`, what the editor holds, by
+    /// the rule for a note in a tab ([`merge::merge_edits`]). `None` when
+    /// they are in each other's way, and when the change cannot be told to
+    /// be in the part the card shows or outside it.
+    pub fn merge(&self, on_disk: &str, edited: &str) -> Option<NoteMerge> {
+        let file = FileText::parse(on_disk);
+        let base = [&self.before, &self.body, &self.after].map(String::as_str);
+        let ours = [&self.before, edited, &self.after];
+        let all = merge::merge_edits(&base.concat(), &ours.concat(), &file.text)?;
+        let part = self.before.len()..self.before.len() + edited.len();
+        let (mut before, mut edits, mut after) = (Vec::new(), Vec::new(), Vec::new());
+        for (range, new) in all {
+            let at_edge = range.is_empty()
+                && (range.start == part.start && part.start > 0
+                    || range.start == part.end && !self.after.is_empty());
+            if at_edge {
+                return None;
+            }
+            let from = |start: usize| range.start - start..range.end - start;
+            if range.end <= part.start && part.start > 0 {
+                before.push((range, new));
+            } else if range.start >= part.end && !self.after.is_empty() {
+                after.push((from(part.end), new));
+            } else if range.start >= part.start && range.end <= part.end {
+                edits.push((from(part.start), new));
+            } else {
+                return None;
+            }
+        }
+        let before = merge::apply(&self.before, &before);
+        let after = merge::apply(&self.after, &after);
+        let body = file.text.strip_prefix(before.as_str())?;
+        let body = body.strip_suffix(after.as_str())?.to_string();
+        Some(NoteMerge {
+            edit: NoteEdit {
+                raw: on_disk.to_string(),
+                bom: file.bom,
+                crlf: file.crlf,
+                mixed: file.mixed,
+                before,
+                after,
+                body,
+            },
+            edits,
         })
     }
 
@@ -314,6 +377,57 @@ mod tests {
         assert_eq!(
             edit.write("\none\nand a half\n\n").unwrap().contents,
             "# A\r\n\r\none\r\nand a half\r\n\r\n# B\r\n\r\ntwo\r\n"
+        );
+    }
+
+    /// Another program's change beside the card's: the write after it holds
+    /// both, whichever side of the card's part the change is on.
+    #[test]
+    fn a_change_elsewhere_in_the_note_is_merged_with_the_cards() {
+        let heading = PLAN.find("## Goals").unwrap();
+        let next = PLAN.find("## Risks").unwrap();
+        let span = heading_body(PLAN, heading..heading + "## Goals".len(), Some(next));
+        let edit = NoteEdit::part(PLAN, span).unwrap();
+        let mine = "\n- one\n- two, mine\n\n";
+        for (from, to) in [
+            ("A note for", "An outside note for"),
+            ("A paragraph with", "An outside paragraph with"),
+        ] {
+            let disk = PLAN.replace(from, to);
+            let merged = edit.merge(&disk, mine).unwrap();
+            assert!(merged.edits.is_empty(), "nothing in the card changes");
+            assert!(merged.edit.disk_unchanged(&disk));
+            assert_eq!(
+                merged.edit.write(mine).unwrap().contents,
+                disk.replace("- two", "- two, mine")
+            );
+        }
+        // In the card's own part, a line away.
+        let whole = NoteEdit::whole("a\r\nb\r\nc\r\n");
+        let merged = whole.merge("a\r\nb\r\nC\r\n", "A\nb\nc\n").unwrap();
+        assert_eq!(merge::apply("A\nb\nc\n", &merged.edits), "A\nb\nC\n");
+        assert_eq!(
+            merged.edit.write("A\nb\nC\n").unwrap().contents,
+            "A\r\nb\r\nC\r\n"
+        );
+        assert_eq!(merged.edit.write("a\nb\nC\n"), None);
+    }
+
+    #[test]
+    fn a_change_in_the_way_of_the_cards_is_not_merged() {
+        let edit = NoteEdit::whole("a\nb\nc\n");
+        for disk in ["x\nb\nc\n", "a\nx\nc\n", "b\nc\n", ""] {
+            assert_eq!(edit.merge(disk, "A\nb\nc\n"), None, "{disk:?}");
+        }
+        // The heading the card is under was taken out with a line of it.
+        let text = "# H\none\ntwo\nthree\n# I\n";
+        let part = NoteEdit::part(text, 4..18).unwrap();
+        assert_eq!(part.text(), "one\ntwo\nthree\n");
+        assert_eq!(part.merge("two\nthree\n# I\n", "one\ntwo\nTHREE\n"), None);
+        // A line put in between the part and the next heading is in either.
+        assert_eq!(
+            part.merge("# H\none\ntwo\nthree\nnew\n# I\n", "ONE\ntwo\nthree\n"),
+            None
         );
     }
 

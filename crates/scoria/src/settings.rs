@@ -362,6 +362,10 @@ enum Flag {
     /// A community plugin id in `community-plugins.json`; enabled means
     /// listed.
     CommunityPlugin(String),
+    /// A Scoria plugin id in `scoria-community-plugins.json`; enabled means
+    /// listed. Only a manifest the host can read gets this toggle, so
+    /// nothing builds one when the host is compiled out.
+    #[cfg_attr(not(feature = "plugins"), allow(dead_code))]
     NativePlugin(String),
     /// A CSS snippet by its name (`wider.css` is `wider`); enabled means
     /// listed in `appearance.json`'s `enabledCssSnippets`.
@@ -2532,6 +2536,9 @@ pub enum SettingsEvent {
     Report(String),
     /// File recovery's **View**: the snapshots modal over the vault.
     ViewSnapshots,
+    /// A new Scoria was started on this vault ("Relaunch"): this one quits,
+    /// with everything saved first.
+    Quit,
     /// File recovery's **Clear**, its question answered Clear: every
     /// snapshot of the vault deleted.
     ClearSnapshots,
@@ -5571,7 +5578,7 @@ impl SettingsView {
                 .spawn()
         });
         match spawned {
-            Ok(_) => cx.quit(),
+            Ok(_) => cx.emit(SettingsEvent::Quit),
             Err(err) => cx.emit(SettingsEvent::Report(format!(
                 "Scoria could not be relaunched: {err}"
             ))),

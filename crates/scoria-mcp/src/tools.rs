@@ -142,6 +142,16 @@ scoria_list_commands to find an id and check it can run right now.",
         "command",
     ),
     act(
+        "scoria_notice_action",
+        "\
+Press a button of a notice on screen: `copy` (Save a copy), `disk` (Use the \
+version on disk) or `undo` (Undo). `kept` in scoria_state lists the unsaved \
+edits whose file changed or went away underneath them, and which of the two \
+each one offers; `path` picks one by its file, else the newest notice with \
+that button is pressed. Returns the path of the copy written, or null.",
+        "notice_action",
+    ),
+    act(
         "scoria_keys",
         "\
 Send keystrokes to whatever has focus, spelled the way gpui spells them: \

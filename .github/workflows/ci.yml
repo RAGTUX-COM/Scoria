@@ -64,3 +64,24 @@ jobs:
         shell: bash
         timeout-minutes: 15
         run: tools/ci/launch-check.sh target/debug/scoria
+
+  # Lints the app with its one cargo feature off. `plugins` is on by default and gates the plugin
+  # host out of some seventy places in the app crate, so a change made with the host in can leave
+  # the build without it broken or with dead code, and nothing above compiles that build. Linux
+  # only: the gates are the same on every platform. It only checks, so it links and runs nothing.
+  featureless:
+    name: App without plugins (ubuntu-latest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Linux build dependencies for gpui
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libfontconfig-dev libwayland-dev \
+            libxkbcommon-x11-dev libssl-dev libzstd-dev libx11-xcb-dev \
+            libxcb-xkb-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev
+      - run: cargo clippy -p scoria --no-default-features --all-targets --locked

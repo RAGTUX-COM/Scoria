@@ -657,6 +657,13 @@ impl Workspace {
         };
         self.close_composer(window, cx);
         self.flush_save(cx);
+        // The merge takes the source from the disk and then deletes it.
+        if self.holds_unsaved(&source, cx) {
+            return self.report(
+                format!("“{source}” has edits that are not saved; nothing was merged"),
+                cx,
+            );
+        }
         let outcome = match state.merge_files(&source, &target, create, place, update_links, now())
         {
             Ok(outcome) => outcome,

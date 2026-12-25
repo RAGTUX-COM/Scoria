@@ -470,7 +470,7 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Paste and drop | done 2026-11-15: pasted HTML as Markdown, clipboard images and files saved as attachments, files dropped from a file manager, see [[#Paste and drop, 2026-11-15]] and [[Specification#Observed HTML paste and file drops, Obsidian 1.15.0]] |
 | Spellcheck | done 2026-11-15: probed in a headless sway, then `scoria-spell` (spellbook, a bundled `en-US`), squiggles in both editing modes, the corrections and "Add to dictionary" in the editor menu, the custom dictionary page and the languages row, see [[#Spellcheck, 2026-11-15]] and [[Specification#Observed spellcheck, Obsidian 1.15.0 (installer build 1.13.7)]] |
 | Excluded files | done 2026-11-16: `userIgnoreFilters` matched as Obsidian 1.15.1 does and applied to search, the graph, unlinked mentions, the switcher, link autocompletion, the Tags pane and Bases; the Settings row edits it, see [[#Excluded files, 2026-11-16]] and [[Specification#Observed Excluded files, Obsidian 1.15.1]] |
-| Some HTML in notes | 2026-11-15: `<sup>`, `<sub>`, `<small>` and `<big>` at their size and baseline, an inline `style`'s colour, background, weight, slant and line, and a raw table's `colspan`, `rowspan` and `<caption>`, see [[#Some HTML in notes: scripts, inline styles and spanned tables, 2026-11-15]]; 2026-12-24: `<samp>` and `<tt>` monospace, `<var>` italic, `<kbd>` and HTML `<code>` at the code size, and `var(--…)` colours read from the theme, see [[#Some HTML in notes: samp, tt, var, the code size and var() colours, 2026-12-24]] |
+| Some HTML in notes | 2026-11-15: `<sup>`, `<sub>`, `<small>` and `<big>` at their size and baseline, an inline `style`'s colour, background, weight, slant and line, and a raw table's `colspan`, `rowspan` and `<caption>`, see [[#Some HTML in notes: scripts, inline styles and spanned tables, 2026-11-15]]; 2026-12-24: `<samp>` and `<tt>` monospace, `<var>` italic, `<kbd>` and HTML `<code>` at the code size, and `var(--…)` colours read from the theme, see [[#Some HTML in notes: samp, tt, var, the code size and var() colours, 2026-12-24]]; 2026-12-24: the reading view drops an inline `<script>` or `<style>` with its content and unwraps an unknown tag, as the sanitizer does, see [[#The reading view's HTML sanitizer, 2026-12-24]] |
 | Settings rows and small gaps | done 2026-11-16: Show tab title bar and Always focus new tabs acted on, Ctrl+Enter in an extraction prompt, File recovery's View and Clear, and a file picker for the template rows, see [[#Tab title bar, new-tab focus, extraction Ctrl+Enter, File recovery's buttons and the template picker, 2026-11-16]] and [[Specification#Observed tab title bar, new-tab focus, extraction Ctrl+Enter, File recovery's buttons and the file picker, Obsidian 1.15.0]] |
 | Bases cell ranges and the Search result menu | done 2026-11-16: ranges by Shift and Ctrl+A, copied as tab-separated text, pasted over and emptied; a file row's and a match line's right-click menus, see [[#Bases cell selection and the Search result menu, 2026-11-16]], [[Specification#Observed Bases cell selection, Obsidian 1.15.1]] and [[Specification#Observed Search result menus, Obsidian 1.15.1]] |
 | Bases cell undo | done 2026-11-16: Ctrl+Z and Ctrl+Shift+Z over a paste, a Delete, a typed cell and a checkbox, one step per action, the selection put back, an open note's history taking the writes; see [[#Bases cell undo, 2026-11-16]] and [[Specification#Observed Bases cell undo, Obsidian 1.15.1]] |
@@ -483,6 +483,44 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Link with tab | done 2026-11-22: **Link with tab...** and **Unlink tab** after Pin on every tab menu, the pick of the tab to link with (the target group washed in the accent, a press of any button links, the source or outside ends it), the link icon in the tab header, and linked tabs following each other's files both ways on the leaves' `group`, as Obsidian 1.15.1 does; Pin pins the whole link and a restored link settles on its last tab, see [[#Link with tab, 2026-11-22]] and [[Specification#Observed Link with tab, Obsidian 1.15.1]] |
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
 | Accessibility | started 2026-12-24: gpui 0.3.0's AccessKit tree read and checked through AT-SPI, Obsidian 1.15.1's tree probed twice; the ribbon and the pane headers' buttons have roles, names and a click, every text field is a text field with its text, caret and the focus, and the panes' trees are trees with the keyboard's row as the focus; the note, the tabs, the modals and the suggestion lists are still silent, and on Linux AccessKit's adapter drops a row's level, expanded state and set size, see [[#Accessibility, the focus and the trees, 2026-12-24]], [[#Accessibility, the ribbon first, 2026-12-24]], [[Accessibility]] and [[Specification#Observed accessibility tree, Obsidian 1.15.1]] |
+
+### The reading view's HTML sanitizer, 2026-12-24
+
+The reading view showed an inline `<script>…</script>` and an unknown tag such as `<foo>` as
+muted source, where Obsidian's sanitizer takes the first out with its content and unwraps the
+second. Nothing new was probed: the cases are on record in
+[[Specification#Sanitizer, 26 single-construct cases]], the 2026-10-25 table of which tags survive
+(`<object>` unwrapped to `object body`; `<embed>`, `<style>`, `<link>`, `<meta>` and `<script>`
+gone), the 2026-11-04 run's reading view (`Unknown <foo>foo tag</foo> and <script>x</script> end,
+<!-- a comment --> after.` rendered `Unknown foo tag and  end,  after.`, read off
+`tools/obsidian-probe/results/2026-11-04-raw-html-live.json`) and the corpus's
+`edge/Probe Inlines` (`<not an autolink>` vanished, `<script>alert(1)</script>` left two spaces).
+
+**What was built.** `reading::model::RichBuilder` sends a tag outside its drawn subset through
+`Sanitized`: `Drop` for `<script>` and `<style>`, which sets `dropping` until the element's own
+closer (or the end of the text) so no text, link or image is set meanwhile; `Unwrap` for an
+element name the HTML standard does not define, and for `<object>`, `<embed>`, `<link>` and
+`<meta>`; `Source`, muted as before, for a real element it cannot draw (`KNOWN_HTML_ELEMENTS`:
+`<iframe>`, `<input>`, `<q>`, ...) and for a hyphenated custom-element name, which no probe has
+covered. `html_token` reads CommonMark's tag name (a letter, then letters, digits and `-`).
+`rich_from_html`, which a raw container block and Live Preview's widget share, skips a script's
+raw text to its closer, so `a<b` inside it is not read as a tag. Live Preview is left alone (pull
+request #110 works there): `html_inline_widget` builds with `keep_unknown`, which keeps the old
+muted fallback, so its output is unchanged.
+
+**Tests.** `inline_html_outside_the_subset_stays_muted_source` pinned the old behaviour and is
+now `inline_html_outside_the_subset_is_sanitized`; new beside it: the 2026-11-04 sentence word
+for word, a script and a style with Markdown, a link and tags inside, unknown elements and
+`<object>`/`<embed>`/`<link>`/`<meta>` with the unclosed `<not an autolink>`, nesting both ways
+with `<b>`, an unclosed script stopping at its paragraph, `on*` handlers and `javascript:` hrefs
+beside kept `https:` and `obsidian:` ones, the kept-but-undrawn elements, and a container block.
+
+**Left, unprobed.** A custom element (`<my-el>`), an unclosed `<script>` inline (dropped to the
+paragraph's end, as the block case is), a stray closer, `<template>`, `<noscript>`,
+`<textarea>`, SVG and MathML, an entity-obfuscated `javascript:`, and a script that spans an embed
+on its own line. Whitespace either side of a dropped element is kept as written where the browser
+collapses it on screen. Live Preview's widget still keeps `<foo>x</foo>` as source where Obsidian
+makes a widget of `x`. Not driven in the app: checked by the model's unit tests only.
 
 ### The round-trip harness over every vault here, 2026-12-24
 

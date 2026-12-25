@@ -2241,7 +2241,7 @@ impl Render for ReadingView {
                 .absolute()
                 .inset_0(),
             )
-            .child(crate::theme::fonts::quick_size_layer());
+            .child(crate::theme::fonts::quick_size_layer(true));
         match self.property_editor.as_ref() {
             Some(editor) => pane_field_keys(root, editor, PropertySurface::Reading),
             None => root,

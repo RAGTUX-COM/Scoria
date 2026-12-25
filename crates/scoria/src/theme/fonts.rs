@@ -118,6 +118,12 @@ pub const QUICK_MAX: f32 = 30.;
 /// Wheel pixels per step for a touchpad's fine-grained deltas: a delta of
 /// 10 alone did not move Obsidian's size, a notch of 120 moved it one.
 const QUICK_PIXEL_STEP: f32 = 50.;
+/// Pinch scale per step: a pinch that grows the platform's scale by a
+/// tenth is one pixel up, one that shrinks it by a tenth one down. Scoria's
+/// choice, not observed: the probes never tried Obsidian's pinch, so all
+/// that is kept from Ctrl+wheel is the step itself — a pixel at a time,
+/// what is left over saved toward the next, between the same clamps.
+const QUICK_PINCH_STEP: f32 = 0.1;
 
 /// The key of the vault's window file the text size is kept under.
 ///
@@ -232,6 +238,8 @@ pub struct QuickFontSize {
     root: Option<PathBuf>,
     /// Touchpad pixels not yet worth a step.
     pending: f32,
+    /// Pinch scale not yet worth a step, since the gesture began.
+    pinch: f32,
 }
 
 impl gpui::Global for QuickFontSize {}
@@ -253,6 +261,39 @@ impl QuickFontSize {
             }
         }
     }
+
+    /// Steps for a pinch event: the scale's changes add up until they are
+    /// worth one (see [`QUICK_PINCH_STEP`]), spreading the fingers is
+    /// larger, and a new gesture starts from nothing. gpui's `delta` is the
+    /// change in the gesture's scale since its last event.
+    fn pinch_steps(&mut self, delta: f32, phase: gpui::TouchPhase) -> i32 {
+        if phase == gpui::TouchPhase::Started {
+            self.pinch = 0.;
+        }
+        if !delta.is_finite() {
+            return 0;
+        }
+        self.pinch += delta;
+        // A hair over, so tenths that sum to a whole step in floating
+        // point (0.05 + 0.05) count as one.
+        let steps = (self.pinch / QUICK_PINCH_STEP + 1e-4 * self.pinch.signum()).trunc();
+        self.pinch -= steps * QUICK_PINCH_STEP;
+        steps as i32
+    }
+}
+
+/// The size a pinch leaves the text at, from `current`, with "Quick font
+/// size adjustment" `on`: `None` when it is off (the pinch is not the font
+/// size's), else the size after the steps the pinch is worth so far,
+/// held between the clamps.
+fn pinched(
+    on: bool,
+    current: f32,
+    quick: &mut QuickFontSize,
+    delta: f32,
+    phase: gpui::TouchPhase,
+) -> Option<f32> {
+    on.then(|| stepped(current, quick.pinch_steps(delta, phase)))
 }
 
 /// `steps` pixels on from `current`, held between the clamps.
@@ -293,6 +334,27 @@ pub fn quick_wheel(event: &gpui::ScrollEvent, cx: &mut gpui::App) -> bool {
     true
 }
 
+/// A trackpad pinch over a note with "Quick font size adjustment" on: steps
+/// the theme's size as Ctrl+wheel does, and says so, so the caller stops
+/// the pinch from going further. `false` (nothing done) when the setting
+/// is off.
+pub fn quick_pinch(event: &gpui::PinchEvent, cx: &mut gpui::App) -> bool {
+    let theme = cx.global::<super::Theme>();
+    let (on, current) = (theme.quick_font_size, theme.base_font_size);
+    let mut quick = cx
+        .try_global::<QuickFontSize>()
+        .cloned()
+        .unwrap_or_default();
+    let Some(size) = pinched(on, current, &mut quick, event.delta, event.phase) else {
+        return false;
+    };
+    cx.set_global(quick);
+    if size != current {
+        set_font_size(size, cx);
+    }
+    true
+}
+
 /// `app:increase-font-size` (`steps` 1) and `app:decrease-font-size` (-1):
 /// the text size one pixel up or down between 10 and 30, the clamps and
 /// the step Obsidian 1.15.0 showed, with or without "Quick font size
@@ -305,12 +367,26 @@ pub fn step_font_size(steps: i32, cx: &mut gpui::App) {
 /// A layer over a note's view that takes Ctrl+wheel for the font size when
 /// "Quick font size adjustment" is on. It listens in the capture phase so
 /// the wheel never reaches the scrolling underneath, and lets every other
-/// wheel through untouched. The parent must be `relative`.
-pub fn quick_size_layer() -> impl gpui::IntoElement {
+/// wheel through untouched. With `pinch` it takes a trackpad pinch the same
+/// way; a note edited on a canvas card passes `false`, so the pinch stays
+/// the canvas's zoom. The parent must be `relative`.
+pub fn quick_size_layer(pinch: bool) -> impl gpui::IntoElement {
     use gpui::Styled;
     gpui::canvas(
         |bounds, window, _| window.insert_hitbox(bounds, gpui::HitboxBehavior::Normal),
-        |_, hitbox, window, _| {
+        move |_, hitbox, window, _| {
+            if pinch {
+                let hitbox = hitbox.clone();
+                window.on_mouse_event(move |event: &gpui::PinchEvent, phase, window, cx| {
+                    if phase == gpui::DispatchPhase::Capture
+                        && hitbox.is_hovered(window)
+                        && quick_pinch(event, cx)
+                    {
+                        cx.stop_propagation();
+                        window.refresh();
+                    }
+                });
+            }
             window.on_mouse_event(move |event: &gpui::ScrollEvent, phase, window, cx| {
                 if phase == gpui::DispatchPhase::Capture
                     && hitbox.should_handle_scroll(window)
@@ -361,6 +437,57 @@ mod tests {
         assert_eq!(q.steps(pixels(30.)), 0);
         assert_eq!(q.steps(pixels(15.)), 1);
         assert_eq!(q.steps(pixels(-120.)), -2);
+    }
+
+    /// A pinch adds up across its events, a tenth of scale a pixel, the
+    /// remainder carried; spreading is larger, pinching smaller; a new
+    /// gesture forgets the last one's remainder.
+    #[test]
+    fn a_pinch_adds_up_a_tenth_of_scale_a_step() {
+        use gpui::TouchPhase::{Ended, Moved, Started};
+        let mut q = QuickFontSize::default();
+        assert_eq!(q.pinch_steps(0., Started), 0);
+        assert_eq!(q.pinch_steps(0.04, Moved), 0);
+        assert_eq!(q.pinch_steps(0.04, Moved), 0);
+        assert_eq!(q.pinch_steps(0.04, Moved), 1, "0.12 is one step");
+        assert_eq!(q.pinch_steps(0.08, Moved), 1, "0.02 carried");
+        assert_eq!(q.pinch_steps(0.25, Moved), 2);
+        assert_eq!(q.pinch_steps(-0.35, Moved), -3, "pinching in is smaller");
+        assert_eq!(q.pinch_steps(0., Ended), 0);
+        // Tenths that do not sum exactly in floating point.
+        assert_eq!(q.pinch_steps(0., Started), 0);
+        assert_eq!(q.pinch_steps(0.05, Moved), 0);
+        assert_eq!(q.pinch_steps(0.05, Moved), 1);
+        // The remainder does not outlive its gesture.
+        assert_eq!(q.pinch_steps(0.09, Moved), 0);
+        assert_eq!(q.pinch_steps(0., Started), 0);
+        assert_eq!(q.pinch_steps(0.02, Moved), 0);
+        assert_eq!(q.pinch_steps(f32::NAN, Moved), 0);
+    }
+
+    /// The pinch moves the size only with the setting on, by the same
+    /// pixel steps and between the same clamps as Ctrl+wheel.
+    #[test]
+    fn a_pinch_steps_the_size_between_10_and_30_only_when_on() {
+        use gpui::TouchPhase::{Moved, Started};
+        let mut q = QuickFontSize::default();
+        assert_eq!(pinched(false, 16., &mut q, 0.5, Moved), None);
+        assert_eq!(q.pinch, 0., "off, nothing is saved toward a step");
+        assert_eq!(pinched(true, 16., &mut q, 0., Started), Some(16.));
+        assert_eq!(pinched(true, 16., &mut q, 0.3, Moved), Some(19.));
+        assert_eq!(pinched(true, 19., &mut q, -0.5, Moved), Some(14.));
+        assert_eq!(
+            pinched(true, 28., &mut q, 0.5, Moved),
+            Some(30.),
+            "held at 30"
+        );
+        assert_eq!(pinched(true, 30., &mut q, 0.1, Moved), Some(30.));
+        assert_eq!(
+            pinched(true, 12., &mut q, -0.9, Moved),
+            Some(10.),
+            "held at 10"
+        );
+        assert_eq!(pinched(true, 10., &mut q, 0.1, Moved), Some(11.));
     }
 
     /// The probe's runs: 16 to 17 on the first Increase, 30 reached on the

@@ -484,6 +484,31 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
 | Accessibility | started 2026-12-24: gpui 0.3.0's AccessKit tree read and checked through AT-SPI, Obsidian 1.15.1's tree probed twice; the ribbon and the pane headers' buttons have roles, names and a click, every text field is a text field with its text, caret and the focus, and the panes' trees are trees with the keyboard's row as the focus; the note, the tabs, the modals and the suggestion lists are still silent, and on Linux AccessKit's adapter drops a row's level, expanded state and set size, see [[#Accessibility, the focus and the trees, 2026-12-24]], [[#Accessibility, the ribbon first, 2026-12-24]], [[Accessibility]] and [[Specification#Observed accessibility tree, Obsidian 1.15.1]] |
 
+### The trackpad pinch steps the font size, 2026-12-24
+
+The pinch half of "Quick font size adjustment" ([[UI parity backlog]]; Obsidian's description
+names Ctrl + Scroll and the trackpad pinch-zoom gesture). gpui 0.3 raises a pinch as a
+`PinchEvent` on X11, Wayland, macOS and Windows, whose `delta` is the change in the gesture's
+scale since its last event; until now only the canvas listened for it.
+
+`quick_size_layer`, the capture-phase layer over the editor and the reading view that takes
+Ctrl+wheel, now takes the pinch too: with `baseFontSizeAction` on it steps the theme's size through
+the same `set_font_size` (the window file's `base-font-size`, `appearance.json` untouched),
+between the same 10 and 30, and stops the pinch going further; off, the pinch passes through. The
+arithmetic is `pinched` and `QuickFontSize::pinch_steps` in `theme/fonts.rs`: the deltas add up and
+every 0.1 of scale is one pixel, the remainder carried within a gesture and dropped at the next
+`Started`. **The 0.1 is Scoria's choice, unprobed**: the 2026-11-04 probe drove only the wheel and
+never tried the pinch, so nothing recorded says how far a pinch moves Obsidian's size.
+
+A canvas card's editor is an `Editor` and carries the layer, so the canvas turns the pinch off on
+it (`set_pinch_font_size(false)`): the pinch over a canvas, an edited card included, stays the
+canvas's zoom. Ctrl+wheel over that card is as before. The graph never had the layer.
+
+**Checked**: unit tests on the accumulation, the direction, the clamps, a new gesture and the
+setting off; `cargo fmt --all -- --check`, `cargo test --workspace --locked`, `cargo clippy
+--workspace --all-targets`, `cargo build --locked -p scoria`. **Not checked**: a real trackpad on
+any platform, nor whether 0.1 feels like Obsidian's pinch.
+
 ### The round-trip harness over every vault here, 2026-12-24
 
 GitHub issue #4 asks for the Writer harness over more real vaults. It ran, release build, over

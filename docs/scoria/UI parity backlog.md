@@ -2731,6 +2731,15 @@ bundle's, so there the row only keeps the choice and is tagged "not in Scoria ye
 pinch (gpui's `PinchEvent`) does not step the size, and Scoria's dialog cannot filter to PNG, ICO
 and ICNS — another kind is refused after the pick.
 
+**Landed 2026-12-24** (the pinch): a trackpad pinch over a note, in the editor or the reading
+view, steps the size where Ctrl+wheel does, only with `baseFontSizeAction` on, a pixel a step
+between 10 and 30, kept in the window file as Ctrl+wheel keeps it and `appearance.json` left alone.
+A canvas keeps its pinch as its zoom, a card being edited included, and the graph is untouched.
+How much pinch makes a step is **Scoria's choice and unprobed**: Obsidian's pinch was never tried,
+so a tenth of the gesture's scale is one pixel. See
+[[Development#The trackpad pinch steps the font size, 2026-12-24]]. **Still blocked**: the icon
+dialog's filter, which gpui's `prompt_for_paths` cannot take.
+
 **Obsidian.** Two rows the tab has and Scoria does not: "Quick font size adjustment" ("Adjust the
 font size using Ctrl + Scroll, or using the trackpad pinch-zoom gesture.") as a toggle under the
 Font heading, and, under an **Advanced** heading, "Custom app icon" ("Set a custom icon for the

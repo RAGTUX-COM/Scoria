@@ -801,6 +801,7 @@ impl CanvasView {
         }
         editor.update(cx, |e, cx| {
             e.set_readable_line_length(false);
+            e.set_pinch_font_size(false);
             e.set_live_preview(true, cx);
             e.set_text(name, text, cx);
         });
@@ -905,6 +906,7 @@ impl CanvasView {
         };
         editor.update(cx, |e, cx| {
             e.set_readable_line_length(false);
+            e.set_pinch_font_size(false);
             e.set_show_inline_title(inline_title);
             e.set_fixed_title(Some(title));
             e.set_live_preview(live, cx);

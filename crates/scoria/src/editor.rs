@@ -1065,6 +1065,10 @@ pub struct Editor {
     /// An edit arrived while a parse was running; parse again when it lands.
     parse_queued: bool,
     readable_line_length: bool,
+    /// Whether a trackpad pinch over the note steps the text size (with
+    /// "Quick font size adjustment" on); off for a canvas card's editor,
+    /// where the pinch zooms the canvas.
+    pinch_font_size: bool,
     /// `showInlineTitle`: the note's name at h1 size above its first line,
     /// in the header the view reserves above line 0 (see `header_height`).
     show_inline_title: bool,
@@ -1226,6 +1230,7 @@ impl Editor {
             pending_parse: None,
             parse_queued: false,
             readable_line_length: true,
+            pinch_font_size: true,
             show_inline_title: true,
             fixed_title: None,
             live_preview: false,
@@ -1370,6 +1375,12 @@ impl Editor {
 
     pub fn set_readable_line_length(&mut self, on: bool) {
         self.readable_line_length = on;
+    }
+
+    /// Leaves a trackpad pinch to whatever is under the editor (a canvas)
+    /// instead of stepping the text size. Ctrl+wheel is unaffected.
+    pub fn set_pinch_font_size(&mut self, on: bool) {
+        self.pinch_font_size = on;
     }
 
     pub fn set_show_inline_title(&mut self, on: bool) {
@@ -7626,7 +7637,7 @@ impl Render for Editor {
             .relative()
             .size_full()
             .child(editor)
-            .child(crate::theme::fonts::quick_size_layer())
+            .child(crate::theme::fonts::quick_size_layer(self.pinch_font_size))
             .children(panel)
             .children(popup.flatten())
             .children(prompt)

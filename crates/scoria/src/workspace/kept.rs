@@ -196,6 +196,24 @@ fn is_under(path: &str, under: &str) -> bool {
             .is_some_and(|rest| rest.starts_with('/'))
 }
 
+/// Whether edits made in `held` are saved before the file or folder at
+/// `deleted` is deleted in Scoria: what was typed in the two seconds the
+/// autosave waits belongs in the copy the trash keeps. Not before a delete
+/// that keeps no copy, and not for text that is in no view any more
+/// (`loose`), which has no file to go into.
+fn saved_before_delete(held: &str, loose: bool, deleted: &str, option: TrashOption) -> bool {
+    option != TrashOption::None && !loose && is_under(held, deleted)
+}
+
+/// Whether edits made in `held` go with the file or folder at `deleted`,
+/// deleted in Scoria: those in a view do. Text held without one (`loose`)
+/// is there only because no copy of it could be written when its view
+/// went, under a notice that says it is kept; deleting the file it was
+/// typed in, or a folder above it, is not an answer to that notice.
+fn goes_with_deleted(held: &str, loose: bool, deleted: &str) -> bool {
+    !loose && is_under(held, deleted)
+}
+
 /// Where the file at `path` is after a rename in Scoria, `None` when it is
 /// where it was. `renamed` lists the files that moved, and `moved` is what
 /// was renamed, from and to. A file another program deleted is in no list,
@@ -1149,13 +1167,79 @@ impl Workspace {
         }
     }
 
+    /// The file or folder at `path` is about to go to the trash: edits made
+    /// in it are saved first, so the copy in the trash holds them
+    /// ([`saved_before_delete`]). Those their file cannot take (another
+    /// program changed or deleted it, it cannot be written) are written to a
+    /// copy beside it under a notice, as they are when their tab closes; for
+    /// a folder that copy is trashed with the rest.
+    ///
+    /// Nothing is let go of here: the delete may still fail, and the edits
+    /// are then where they were ([`Self::discard_deleted`] lets go of them
+    /// once the file has gone). Answered are the edits no copy could be
+    /// written of, file and text, for [`Self::keep_undeleted`]. No "saved"
+    /// notice: Obsidian shows nothing for a delete.
+    pub(super) fn save_before_delete(
+        &mut self,
+        path: &str,
+        cx: &mut Context<Self>,
+    ) -> Vec<(String, String)> {
+        let Some(option) = self.state.as_ref().map(|s| s.trash_option()) else {
+            return Vec::new();
+        };
+        let going = |h: &Held| {
+            let loose = matches!(h.holder, Holder::Loose(_));
+            saved_before_delete(&h.path, loose, path, option)
+        };
+        let held: Vec<Held> = self.held(cx).into_iter().filter(going).collect();
+        let mut left = Vec::new();
+        let nested = std::mem::replace(&mut self.rescuing, true);
+        let quiet = std::mem::replace(&mut self.autosaving, true);
+        for held in held {
+            if self.settle(&held, cx) {
+                continue;
+            }
+            let Some(contents) = self.contents_of(&held, cx) else {
+                continue;
+            };
+            match self.write_copy_of(&held, cx) {
+                Ok(copy) => self.report(
+                    format!(
+                        "Your unsaved edits to “{}” could not be saved in it. \
+                         They are in “{copy}”.",
+                        held.path
+                    ),
+                    cx,
+                ),
+                Err(err) => {
+                    self.report(err, cx);
+                    left.push((held.path.clone(), contents));
+                }
+            }
+        }
+        self.autosaving = quiet;
+        self.rescuing = nested;
+        left
+    }
+
+    /// The file or folder was deleted, and `left` is what
+    /// [`Self::save_before_delete`] could write nowhere: kept without a view
+    /// under its notice, which offers to write the copy again.
+    pub(super) fn keep_undeleted(&mut self, left: Vec<(String, String)>, cx: &mut Context<Self>) {
+        for (path, contents) in &left {
+            self.keep_loose(path, contents);
+        }
+        self.review_kept(cx);
+    }
+
     /// The file or folder at `path` was deleted in Scoria: edits made in it
-    /// go with it. A card's edit of a note that is still there does not go
-    /// with its canvas.
+    /// go with it ([`goes_with_deleted`]). A card's edit of a note that is
+    /// still there does not go with its canvas.
     pub(super) fn discard_deleted(&mut self, path: &str, cx: &mut Context<Self>) {
         let mut cards = Vec::new();
         for held in self.held(cx) {
-            if is_under(&held.path, path) {
+            let loose = matches!(held.holder, Holder::Loose(_));
+            if goes_with_deleted(&held.path, loose, path) {
                 self.discard(&held, cx);
             } else if held.leaf.as_ref().is_some_and(|(_, l)| is_under(l, path)) {
                 cards.push(held);
@@ -1473,6 +1557,34 @@ mod tests {
     fn a_folder_holds_what_is_in_it() {
         assert!(is_under("F/N.md", "F") && is_under("F/G/N.md", "F") && is_under("F.md", "F.md"));
         assert!(!is_under("Fa/N.md", "F") && !is_under("F.md", "F") && !is_under("F", "F/N.md"));
+    }
+
+    /// What was typed is in the trashed copy: the file's own edits and those
+    /// of everything in a folder are saved before either trash takes it.
+    /// A permanent delete keeps no copy to save them into, and text held
+    /// without a view has no file.
+    #[test]
+    fn edits_are_saved_before_their_file_goes_to_the_trash() {
+        for option in [TrashOption::System, TrashOption::Local] {
+            assert!(saved_before_delete("N.md", false, "N.md", option));
+            assert!(saved_before_delete("F/G/B.canvas", false, "F", option));
+            assert!(!saved_before_delete("Fa/N.md", false, "F", option));
+            assert!(!saved_before_delete("N.md", true, "N.md", option));
+        }
+        let none = TrashOption::None;
+        assert!(!saved_before_delete("N.md", false, "N.md", none));
+    }
+
+    /// Deleting a file lets go of what a view holds of it and of everything
+    /// in its folder, and never of text kept because no copy could be
+    /// written: that went silently, under a notice saying it was kept.
+    #[test]
+    fn a_delete_takes_the_views_edits_and_leaves_text_kept_without_a_copy() {
+        assert!(goes_with_deleted("N.md", false, "N.md"));
+        assert!(goes_with_deleted("F/G/N.md", false, "F"));
+        assert!(!goes_with_deleted("Fa/N.md", false, "F"));
+        assert!(!goes_with_deleted("N.md", true, "N.md"));
+        assert!(!goes_with_deleted("F/N.md", true, "F"));
     }
 
     /// Edits kept of a canvas, a base or a note follow a rename in Scoria:

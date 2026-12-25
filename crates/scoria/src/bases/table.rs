@@ -897,9 +897,16 @@ impl BasesView {
                                 text.cursor_pointer()
                                     .underline()
                                     .on_click(cx.listener(move |_, event: &ClickEvent, _, cx| {
-                                        if !event.modifiers().shift {
+                                        // A double click opens it once.
+                                        let press = crate::properties::link_press(
+                                            event.modifiers().shift,
+                                            event.click_count(),
+                                        );
+                                        if let Some(follows) = press {
                                             cx.stop_propagation();
-                                            cx.emit(super::view::BasesEvent::OpenAddress(open.clone()));
+                                            if follows {
+                                                cx.emit(super::view::BasesEvent::OpenAddress(open.clone()));
+                                            }
                                         }
                                     }))
                                     .on_mouse_down(

@@ -14469,12 +14469,21 @@ cell in Live Preview raises them; `[text][label]` and `[label][]` have the refer
 the definition's address is a link where it stands; a property's value and a base's text cell are links by the
 rule above, in the link colour and underlined, followed on a click on the words and edited on a click beside
 them, with the two rows on a right click. Every one of them opens through `Workspace::open_address`, so the
-question of the next section is asked and what it refuses is refused. Differences: a table has no *Row*, *Column*
-and sort rows of its own in Scoria, so a cell's link menu ends where the link's rows end; a reference with no
-definition keeps *Format* in its menu; a property's link has no pencil, and is followed on the press rather than
-the release; a list's item has the link's two rows without *Edit*, *Copy* and *Remove from list*; a middle click
-on a property's link does nothing; in a base only the table layout's cells are links, and a list cell's pills
-are not.
+question of the next section is asked and what it refuses is refused. A double click on a property's or a cell's
+link follows it once, on its first press, and the second press is the link's and does nothing, so the question
+the first raised stays up. *Copy* copies the words of the link that was clicked, also where two links of a
+paragraph go to one address. A line is a definition where the whole note parses it as one: `[x]: y` in a code
+block or after a paragraph's text is no link. In a block Live Preview renders, a right click on a tag, on a
+footnote's number or on an address with no scheme of two letters or more (`a:b`, `C:\x.exe`) raises no link menu
+and is the editor's, with its text menu, as before. Differences: a table has no *Row*, *Column*
+and sort rows of its own in Scoria, so a cell's link menu ends where the link's rows end; a click on a link in a
+table's cell in Live Preview, with Ctrl or without, opens the cell's field and does not follow the link; a
+reference with no definition keeps *Format* in its menu; a second definition of a label the note already defines
+is not a link where it stands; a property's link has no pencil, and is followed on the press rather than
+the release; a list's item has the link's two rows without *Edit*, *Copy* and *Remove from list*; a property's
+link whose scheme is one letter has no link menu; a middle click on a property's link opens it only when the button is
+held across a frame, as a hand holds it; in a base only the table layout's cells are links, and a list cell's
+pills are not.
 
 ### The question before a link opens another application, 2026-12-25
 
@@ -14585,10 +14594,17 @@ icons by pane and by whether the tab is shown.
   pane's command brings it back and shows it. A dock left with no tab collapses and says the same words when
   expanded. On a quit `workspace.json` loses the closed panes' leaves, an emptied dock has `"children": []`, and a
   pane made again is written last in the dock's first tab group; a file whose docks lack a pane's leaf is read as
-  that pane closed, while its plugin is on.
+  that pane closed, while its plugin is on. A file with one dock only says so of the panes made in that dock: the
+  other dock is written with its default leaves, and its panes are open. A start and a quit with nothing closed,
+  reopened or pinned in between add no leaf to the docks the file had, take none out and move none, whatever
+  groups, unknown views and keys they hold. Whatever
+  shows a pane from elsewhere makes its leaf again as its command does: a folder's bookmark and the quick
+  switcher's folder row for Files, a tag's click for Search. Turning a pane's core plugin on in Settings brings a
+  closed pane back too (**unprobed** in Obsidian, whose plugins make their leaf when the user enables them).
 - *Pin* and *Unpin* are run on Bookmarks and All properties, where a pin is the flag alone: the two keys in the
   places above, read back at the next start, and a pin over the tab's corner that unpins on a click (its place in
-  an icon-only header was not measured).
+  an icon-only header was not measured). A leaf whose pin the session did not change keeps the keys it was read
+  with.
 - **Not built**, drawn greyed with "not in Scoria yet" in the tooltip and inert, as the canvas menus draw theirs:
   *Pin* on Backlinks, Outgoing links, Outline, File properties, Footnotes and the local graph, because a pinned
   pane keeps its own note and Scoria's panes show the active one; *Link with tab...*, for the same reason; *Move

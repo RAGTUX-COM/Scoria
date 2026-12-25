@@ -1922,8 +1922,10 @@ and on a link in a table's cell in Live Preview; the reading view's *Copy*; an a
 or a base's cell as a link that opens through the same question
 ([[Specification#Links in a cell, by reference, in a property and in a base, 2026-12-25]]).
 **Still open** there: *Always open file:// links*, which needs Obsidian's list of what can run; a
-table's own *Row*, *Column* and sort rows, which Scoria's menu on a cell does not have at all; the
-pencil beside a property's link, and the *Edit*, *Copy* and *Remove from list* rows of a list item.
+table's own *Row*, *Column* and sort rows, which Scoria's menu on a cell does not have at all; a
+click on a link in a table's cell in Live Preview, which opens the cell's field in Scoria and the
+link in Obsidian; the pencil beside a property's link, the menu on one whose scheme is a single
+letter, and the *Edit*, *Copy* and *Remove from list* rows of a list item.
 
 The three submenus landed on 2026-11-16, once a probe had opened them: every row is the editor
 command of its name, checked byte for byte

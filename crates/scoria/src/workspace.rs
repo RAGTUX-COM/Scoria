@@ -5071,7 +5071,7 @@ impl Workspace {
                     BookmarkEvent::Search(query) => this.show_search(query, Some(window), cx),
                     BookmarkEvent::Graph => this.show_graph(false, window, cx),
                     BookmarkEvent::Folder(path) => {
-                        this.left_tab = LeftTab::Files;
+                        this.show_left(LeftTab::Files);
                         let path = path.clone();
                         this.explorer.update(cx, |e, cx| e.reveal_folder(&path, cx));
                         cx.notify();
@@ -5279,7 +5279,7 @@ impl Workspace {
                     }
                     SwitcherEvent::Folder(path) => {
                         this.close_modal(window, cx);
-                        this.left_tab = LeftTab::Files;
+                        this.show_left(LeftTab::Files);
                         let path = path.clone();
                         this.explorer.update(cx, |e, cx| e.reveal_folder(&path, cx));
                         cx.notify();
@@ -6453,9 +6453,14 @@ impl Workspace {
         let Some(state) = self.state.clone() else {
             return;
         };
+        let pane_plugins = self.pane_plugins();
         if let Err(err) = state.apply_setting(&change) {
             self.report(format!("{} could not be written: {err}", change.file()), cx);
             return;
+        }
+        // A sidebar pane closed from its tab comes back with its plugin.
+        if matches!(change, SettingChange::CorePlugins(_)) {
+            self.follow_pane_plugins(pane_plugins);
         }
         // The registry is what the palette, the Hotkeys tab and the key
         // bindings read. Both a hotkey change and a core-plugin toggle

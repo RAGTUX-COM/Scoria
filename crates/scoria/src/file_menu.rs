@@ -809,6 +809,20 @@ impl Target {
         }
     }
 
+    /// Whether a right click on `link` can raise the reading view's link
+    /// menu at all: an address or a link to a file, there or not. A tag, a
+    /// footnote's number and an address with no scheme raise none
+    /// ([`Target::of_reading`]), so in a block Live Preview renders that
+    /// right click is left to the editor, whose menu it was before the
+    /// rendered links had one.
+    pub fn has_reading_menu(link: &LinkTarget) -> bool {
+        match link {
+            LinkTarget::External(url) => has_scheme(url),
+            LinkTarget::Internal(_) => true,
+            LinkTarget::Tag(_) | LinkTarget::Footnote(_) => false,
+        }
+    }
+
     /// What a right click on `link` in the reading view opens a menu on, or
     /// `None` for a link that raises none. `resolve` finds a link's file and
     /// `text` is the link as drawn, for its Copy row; a property's link has
@@ -4019,6 +4033,21 @@ mod tests {
             Some(Target::Dangling("Nowhere".into()))
         );
         assert_eq!(reading(LinkTarget::Tag("x".into())), None);
+        // A link in a block Live Preview renders takes the right click
+        // from the editor only where it has a menu to raise: a tag, a
+        // footnote's number and an address with no scheme leave it be.
+        for (link, takes) in [
+            (LinkTarget::External("http://www.e.com".into()), true),
+            (LinkTarget::Internal("Other".into()), true),
+            (LinkTarget::Internal("Nowhere".into()), true),
+            (LinkTarget::Tag("x".into()), false),
+            (LinkTarget::Footnote(1), false),
+            (LinkTarget::External("pic.png".into()), false),
+            (LinkTarget::External("a:b".into()), false),
+        ] {
+            assert_eq!(Target::has_reading_menu(&link), takes, "{link:?}");
+            assert_eq!(reading(link.clone()).is_some(), takes, "{link:?}");
+        }
         let target = on_spot(Spot::Dangling("Nowhere".into()));
         assert_eq!((target.link(), target.path()), (Some("Nowhere"), ""));
     }

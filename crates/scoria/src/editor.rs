@@ -474,6 +474,17 @@ fn definition_address(line: &str) -> Option<Range<usize>> {
     Some(start..start + dest.len())
 }
 
+/// Whether the bytes `line` of `doc` hold one of the note's link reference
+/// definitions, as the parser reads the whole note. A line that only looks
+/// like one is not: `[x]: y` in a code block is code, and after a
+/// paragraph's text it is more of the paragraph.
+fn defines_a_reference(doc: &str, line: Range<usize>) -> bool {
+    scoria_markdown::parse(doc)
+        .link_definitions
+        .values()
+        .any(|d| d.span.start <= line.end && line.start <= d.span.end)
+}
+
 /// The address a bare URL or an autolink written `t` goes to: its scheme put
 /// in front where the text has none, `https:` before a `www.` name and
 /// `mailto:` before a mail address (Obsidian 1.15.1's editor,
@@ -5571,12 +5582,23 @@ impl Editor {
         }
         // The address of a link reference definition is a link where it
         // stands (`[label]: address`), with "Edit link" in its menu.
-        let part = definition_address(text).filter(|part| part.contains(&col))?;
+        let part = self.definition_address_at(line, col)?;
         if rendered_only && preview::touches(&touch, &part) {
             return None;
         }
         let dest = text.get(part.clone())?.to_string();
         Some((part, LinkTarget::External(dest)))
+    }
+
+    /// Where the address under `col` stands in `line` when the line is one
+    /// of the note's link reference definitions. The line is looked at
+    /// first and the note parsed only for a pointer on what reads as an
+    /// address, since the pointer asks on every move.
+    fn definition_address_at(&self, line: usize, col: usize) -> Option<Range<usize>> {
+        let text = self.buf.line_text(line);
+        let part = definition_address(text).filter(|part| part.contains(&col))?;
+        let start = *self.buf.line_starts().get(line)?;
+        defines_a_reference(self.buf.text(), start..start + text.len()).then_some(part)
     }
 
     /// Whether the link at `line`:`col` is a reference link, written in
@@ -5622,7 +5644,7 @@ impl Editor {
             })
             .next()
         });
-        let own = || definition_address(line).filter(|part| part.contains(&at.col));
+        let own = || self.definition_address_at(at.line, at.col);
         let Some(part) = part.or_else(own) else {
             return;
         };
@@ -10602,6 +10624,31 @@ mod tests {
         assert_eq!(definition_address("[x]: "), None);
         assert_eq!(definition_address("see [x]: y"), None);
         assert_eq!(definition_address("plain"), None);
+    }
+
+    /// A line is a definition where the note's own parse says so: one that
+    /// only looks like it, in a code block or after a paragraph's text, is
+    /// no link, so a click on it opens nothing.
+    #[test]
+    fn a_line_that_only_looks_like_a_definition_is_no_link() {
+        let doc = "Refs [a][r].\n\n```\n[code]: Other.md\n```\n\npara text\n[lazy]: Other.md\n\n[r]: https://example.invalid/r \"T\"\n[n]: Other.md\n";
+        let line = |written: &str| {
+            let start = doc.find(written).unwrap();
+            start..start + written.len()
+        };
+        for written in ["[r]: https://example.invalid/r \"T\"", "[n]: Other.md"] {
+            assert!(defines_a_reference(doc, line(written)), "{written}");
+        }
+        for written in [
+            "[code]: Other.md",
+            "[lazy]: Other.md",
+            "Refs [a][r].",
+            "```",
+        ] {
+            // Each reads as a definition, or as nothing, on its own.
+            assert!(!defines_a_reference(doc, line(written)), "{written}");
+        }
+        assert!(definition_address("[code]: Other.md").is_some());
     }
 
     /// A new note opens with its inline title focused and selected for

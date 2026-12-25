@@ -140,9 +140,55 @@ fn show_leaf(dock: &mut Value, kind: &str) {
     drop_zero(dock);
 }
 
+/// Which panes a `workspace.json`'s docks say are closed and which pinned.
+/// `on` answers for a core plugin.
+///
+/// A pane neither dock holds was closed, in Obsidian or here, and stays
+/// closed until its command. That is read only from a dock the file has: a
+/// dock it lacks is written with its default leaves at the quit, so the
+/// panes made in it are open, and a file with one dock says of the other's
+/// panes only what that one dock holds. A pane whose plugin is off has no
+/// leaf either way, and the file says nothing about it.
+fn read_docks(layout: &Value, on: impl Fn(&str) -> bool) -> SideTabs {
+    let dock = |name: &str| layout.get(name).filter(|n| n.is_object());
+    let (mut closed, mut pinned) = (Vec::new(), Vec::new());
+    for (home, kind, plugin) in PANES {
+        let leaf = ["left", "right"]
+            .into_iter()
+            .filter_map(dock)
+            .find_map(|node| leaf_of_kind(node, kind));
+        match leaf {
+            None if dock(home).is_some() && on(plugin) => closed.push(kind),
+            Some(leaf) if PINNABLE.contains(&kind) && is_pinned(leaf) => pinned.push(kind),
+            _ => {}
+        }
+    }
+    SideTabs { closed, pinned }
+}
+
+/// Whether a leaf carries Obsidian's pin.
+fn is_pinned(leaf: &Map<String, Value>) -> bool {
+    leaf.get("pinned") == Some(&json!(true))
+}
+
+/// The panes whose core plugin was off and is on: turned on, a plugin makes
+/// its pane's leaf again, so a pane closed before shows once more.
+fn turned_on(was: [bool; PANES.len()], now: [bool; PANES.len()]) -> Vec<&'static str> {
+    PANES
+        .iter()
+        .zip(was.iter().zip(now))
+        .filter(|(_, (was, now))| !**was && *now)
+        .map(|((_, kind, _), _)| *kind)
+        .collect()
+}
+
 /// Writes or clears a leaf's pin: `"pinned": true` after its `type` and
-/// after its view's own `state` (`t04`), and neither key once unpinned.
+/// after its view's own `state` (`t04`), and neither key once unpinned. A
+/// leaf whose pin is already as asked is left as the file had it.
 fn set_pinned(leaf: &mut Map<String, Value>, pinned: bool) {
+    if is_pinned(leaf) == pinned {
+        return;
+    }
     fn put(map: &mut Map<String, Value>, after: &str, pinned: bool) {
         if !pinned {
             map.shift_remove("pinned");
@@ -426,33 +472,32 @@ impl Workspace {
             .into_any_element()
     }
 
-    /// Reads which panes the file's docks hold and which are pinned. A pane
-    /// neither dock holds was closed, in Obsidian or here, and stays closed
-    /// until its command; a file with no docks, or a pane whose plugin is
-    /// off, says nothing about it.
+    /// Reads which panes the file's docks hold and which are pinned
+    /// ([`read_docks`]).
     pub(super) fn restore_side_tabs(&mut self, layout: &Value) {
-        let docks = ["left", "right"].map(|d| layout.get(d).filter(|n| n.is_object()));
-        let on = |id: &str| {
+        let state = self.state.clone();
+        let on = |id: &str| state.as_ref().is_none_or(|s| s.core_plugin_enabled(id));
+        self.side_tabs = read_docks(layout, on);
+    }
+
+    /// Whether each default pane's core plugin is on, in [`PANES`]' order.
+    pub(super) fn pane_plugins(&self) -> [bool; PANES.len()] {
+        PANES.map(|(_, _, plugin)| {
             self.state
                 .as_ref()
-                .is_none_or(|state| state.core_plugin_enabled(id))
-        };
-        let (mut closed, mut pinned) = (Vec::new(), Vec::new());
-        if let [Some(left), Some(right)] = docks {
-            for (_, kind, plugin) in PANES {
-                let leaf = leaf_of_kind(left, kind).or_else(|| leaf_of_kind(right, kind));
-                match leaf {
-                    None if on(plugin) => closed.push(kind),
-                    Some(leaf)
-                        if PINNABLE.contains(&kind) && leaf.get("pinned") == Some(&json!(true)) =>
-                    {
-                        pinned.push(kind)
-                    }
-                    _ => {}
-                }
-            }
+                .is_none_or(|state| state.core_plugin_enabled(plugin))
+        })
+    }
+
+    /// The core plugins changed, and `was` is [`Workspace::pane_plugins`]
+    /// from before: a pane whose plugin was turned on has its leaf again,
+    /// closed or not, as turning the plugin on gave it a tab before a tab
+    /// could be closed. **Unprobed** in Obsidian, whose plugins make their
+    /// leaf when the user enables them.
+    pub(super) fn follow_pane_plugins(&mut self, was: [bool; PANES.len()]) {
+        for kind in turned_on(was, self.pane_plugins()) {
+            self.reopen_side_pane(kind);
         }
-        self.side_tabs = SideTabs { closed, pinned };
     }
 
     /// The closed panes' leaves out of `workspace.json`, the reopened ones
@@ -656,5 +701,103 @@ mod tests {
 
         sync_docks(&mut object, |_| Some(true), |_| false, None, shown);
         assert_eq!(object, before);
+    }
+
+    /// A pin the session did not change is written as the file had it: a
+    /// leaf pinned at the leaf alone gains no second key, and a stray
+    /// `"pinned": false` stays, so a start and a quit rewrite nothing.
+    #[test]
+    fn a_pin_left_alone_leaves_the_leaf_as_the_file_had_it() {
+        let mut object = docks();
+        let leaf = leaf_of_kind_mut(&mut object["left"], "bookmarks").unwrap();
+        leaf.insert("pinned".into(), json!(true));
+        let leaf = leaf_of_kind_mut(&mut object["right"], "all-properties").unwrap();
+        leaf.insert("pinned".into(), json!(false));
+        let before = object.clone();
+        let read = read_docks(&Value::Object(object.clone()), |_| true);
+        assert_eq!(read.pinned, ["bookmarks"]);
+        let shown = [("left", Some("file-explorer")), ("right", Some("backlink"))];
+        let pinned = |k: &str| read.pinned.contains(&k);
+        sync_docks(&mut object, |_| Some(true), pinned, None, shown);
+        assert_eq!(object, before);
+        // Unpinned, both keys go, wherever they were.
+        sync_docks(&mut object, |_| Some(true), |_| false, None, shown);
+        let leaf = leaf_of_kind(&object["left"], "bookmarks").unwrap();
+        assert!(!leaf.contains_key("pinned") && !leaf["state"]["pinned"].is_boolean());
+    }
+
+    /// A pane neither dock holds is closed while its plugin is on; with the
+    /// plugin off the file says nothing, and a pane kept in the other dock
+    /// is open.
+    #[test]
+    fn a_pane_missing_from_the_docks_is_read_as_closed() {
+        let mut object = docks();
+        file_properties_pane::remove_leaf(&mut object["left"], "search");
+        file_properties_pane::remove_leaf(&mut object["right"], "outline");
+        let layout = Value::Object(object);
+        assert_eq!(read_docks(&layout, |_| true).closed, ["search", "outline"]);
+        assert_eq!(
+            read_docks(&layout, |plugin| plugin != "outline").closed,
+            ["search"]
+        );
+        assert!(read_docks(&Value::Object(docks()), |_| true)
+            .closed
+            .is_empty());
+    }
+
+    /// A file with one dock: the dock it lacks is written with its default
+    /// leaves at the quit, so that dock's panes are open, and a pane the
+    /// dock it has lacks stays closed and is not written back into it.
+    #[test]
+    fn a_file_with_one_dock_keeps_that_docks_closed_pane_closed() {
+        let mut object = docks();
+        object.shift_remove("right");
+        file_properties_pane::remove_leaf(&mut object["left"], "search");
+        let read = read_docks(&Value::Object(object.clone()), |_| true);
+        assert_eq!(read.closed, ["search"]);
+        // What the quit does: the missing dock's default, then the sync.
+        let left = object["left"].clone();
+        object.insert("right".into(), default_dock_json("right", None, 0));
+        let shown = [("left", Some("file-explorer")), ("right", Some("backlink"))];
+        let open = |k: &str| Some(!read.closed.contains(&k));
+        sync_docks(&mut object, open, |_| false, None, shown);
+        assert_eq!(object["left"], left, "no Search leaf is added");
+        assert_eq!(kinds(&object["right"]).len(), 5);
+        // No docks at all: nothing is closed.
+        assert!(read_docks(&json!({"main": null}), |_| true)
+            .closed
+            .is_empty());
+    }
+
+    /// Turning a pane's plugin on brings a closed pane back; a plugin that
+    /// stayed on, stayed off or went off changes nothing.
+    #[test]
+    fn a_plugin_turned_on_names_its_pane() {
+        let all = [true; PANES.len()];
+        let mut was = all;
+        was[1] = false; // Search
+        was[7] = false; // Outline
+        assert_eq!(turned_on(was, all), ["search", "outline"]);
+        assert!(turned_on(all, all).is_empty());
+        assert!(turned_on(all, was).is_empty(), "turned off");
+        assert!(turned_on(was, was).is_empty(), "still off");
+    }
+
+    /// Whatever shows Files from elsewhere (a folder's bookmark, the quick
+    /// switcher's folder row, a command) makes its leaf again through
+    /// `show_left`; only the tab's own click, which needs the tab, sets it
+    /// directly.
+    #[test]
+    fn files_is_shown_from_elsewhere_through_show_left() {
+        let source = include_str!("../workspace.rs");
+        assert_eq!(source.matches("this.left_tab = LeftTab::Files").count(), 1);
+        for event in [
+            "BookmarkEvent::Folder(path) =>",
+            "SwitcherEvent::Folder(path) =>",
+        ] {
+            let at = source.find(event).expect(event);
+            let arm: String = source[at..].chars().take(240).collect();
+            assert!(arm.contains("this.show_left(LeftTab::Files)"), "{event}");
+        }
     }
 }

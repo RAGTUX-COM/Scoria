@@ -248,6 +248,19 @@ pub fn address_link(text: &str) -> Option<(String, LinkTarget)> {
     })
 }
 
+/// What a left press on a value's link does, by Shift and the press's place
+/// in a multiple click: `Some(true)` follows the link, `Some(false)` is the
+/// link's and does nothing, `None` leaves the press to the cell around it.
+///
+/// A double click on the link opened it once in Obsidian and opened no
+/// field (`link-places.mjs` `p04`, `p05`), so only a click's first press
+/// follows: the second would open the address again, and where the first
+/// raised the question it would land beside the question and dismiss it.
+/// With Shift the press is the cell's, as before.
+pub fn link_press(shift: bool, click_count: usize) -> Option<bool> {
+    (!shift).then_some(click_count <= 1)
+}
+
 /// `[text](destination)` and nothing else.
 fn markdown_link(text: &str) -> Option<(&str, &str)> {
     let (shown, dest) = text
@@ -1038,6 +1051,17 @@ mod tests {
             .is_empty());
         let tag = value_text("a:b", PropertyType::Tags, &mut id);
         assert_eq!(tag.links[0].1, LinkTarget::Tag("a:b".into()));
+    }
+
+    /// A double click on a value's link follows it once: its second press
+    /// is taken and does nothing, and a Shift press is the cell's.
+    #[test]
+    fn only_the_first_press_of_a_click_follows_a_values_link() {
+        assert_eq!(link_press(false, 1), Some(true));
+        assert_eq!(link_press(false, 2), Some(false));
+        assert_eq!(link_press(false, 3), Some(false));
+        assert_eq!(link_press(true, 1), None);
+        assert_eq!(link_press(true, 2), None);
     }
 
     #[test]

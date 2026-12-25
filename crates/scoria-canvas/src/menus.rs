@@ -99,16 +99,18 @@ pub const REMOVE: RowItem = RowItem::new("remove", "trash-2", "Remove");
 pub const SET_COLOR: RowItem = RowItem::new("color", "palette", "Set color");
 /// The tooltip is two lines (`aria-label` "Zoom to selection\n(Shift + 2)").
 pub const ZOOM: RowItem = RowItem::new("zoom", "maximize", "Zoom to selection\n(Shift + 2)");
-pub const EDIT: RowItem = RowItem::new("edit", "pencil", "Edit");
+/// `lucide-edit` in Obsidian's DOM: Lucide's older name for `square-pen`,
+/// which is what the app bundles.
+pub const EDIT: RowItem = RowItem::new("edit", "square-pen", "Edit");
 /// *Edit* on a Markdown file card: the card becomes an editor over the
 /// note, or over the part of it the card's `subpath` names, and what is
 /// typed is written to the note ([`crate::note_edit`]).
-pub const EDIT_NOTE: RowItem = RowItem::new("edit-note", "pencil", "Edit");
+pub const EDIT_NOTE: RowItem = RowItem::new("edit-note", "square-pen", "Edit");
 pub const LINE_DIRECTION: RowItem = RowItem::new("direction", "arrow-left-right", "Line direction");
 pub const REMOVE_LABEL: RowItem = RowItem::new("remove-label", "type", "Remove label");
-pub const EDIT_LABEL: RowItem = RowItem::new("edit-label", "pencil", "Edit label");
+pub const EDIT_LABEL: RowItem = RowItem::new("edit-label", "square-pen", "Edit label");
 pub const CREATE_GROUP: RowItem = RowItem::new("group", "layout-template", "Create group");
-pub const ALIGN: RowItem = RowItem::new("align", "align-left", "Align");
+pub const ALIGN: RowItem = RowItem::new("align", "align-start-vertical", "Align");
 /// *Set background* on a group with no background: the vault's images in a
 /// suggester, the pick written as `background`.
 pub const SET_BACKGROUND: RowItem = RowItem::new("set-background", "image", "Set background");

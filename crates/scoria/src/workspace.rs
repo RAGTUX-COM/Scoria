@@ -6841,8 +6841,8 @@ impl Workspace {
     /// becomes a file card at the middle of the canvas. The rows that act
     /// on a card or group take theirs back to it: *Set background* the
     /// vault's images (1.15.1 offered `pic.png`, `img/bg.png` and
-    /// `img/second.jpg` for `p`, and not `Plan.md`), *Swap file...* every
-    /// file a card can show, and the two *Narrow to...* the card's note's
+    /// `img/second.jpg` for `p`, and not `Plan.md`), *Swap file...* the
+    /// notes for a note's card and the media for any other, and the two *Narrow to...* the card's note's
     /// own headings or blocks ([`crate::canvas::CanvasView::narrow_rows`]).
     fn open_canvas_file_chooser(
         &mut self,
@@ -6854,21 +6854,17 @@ impl Workspace {
         let Some(state) = self.state.clone() else {
             return;
         };
+        // *Swap file...* offers a note's card the notes and any other card
+        // the media.
+        let notes = kind == FilePick::Note
+            || (kind == FilePick::Swap && self.canvas.read(cx).swapping_note());
         let wanted = |k: FileKind| match kind {
-            FilePick::Note => k == FileKind::Markdown,
-            FilePick::Media => matches!(
+            FilePick::Note | FilePick::Swap if notes => k == FileKind::Markdown,
+            FilePick::Note | FilePick::Media | FilePick::Swap => matches!(
                 k,
                 FileKind::Image | FileKind::Pdf | FileKind::Audio | FileKind::Video
             ),
             FilePick::Background => k == FileKind::Image,
-            FilePick::Swap => matches!(
-                k,
-                FileKind::Markdown
-                    | FileKind::Image
-                    | FileKind::Pdf
-                    | FileKind::Audio
-                    | FileKind::Video
-            ),
             FilePick::Heading | FilePick::Block => false,
         };
         let rows: Vec<ChooserRow> = match kind {
@@ -9570,7 +9566,12 @@ impl Workspace {
                         (c.path() == Some(path), c.matches_file(&text), c.is_dirty())
                     };
                     if same && matches {
-                        // Own write or an unrelated event.
+                        // Own write or an unrelated event. An edit made
+                        // since that write was waiting for the save task
+                        // `release_buffer` just dropped: it waits again.
+                        if dirty {
+                            self.schedule_save(cx);
+                        }
                     } else if same && dirty {
                         self.report(format!("{path} changed on disk; unsaved edits kept"), cx);
                     } else if same {

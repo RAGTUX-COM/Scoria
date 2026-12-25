@@ -1545,9 +1545,10 @@ followed on the same day, from the second pass.
 (here and on the floating row: Obsidian edits the note inside the card, in
 an `embed-iframe`, and Scoria's file card is a reading view with no editor
 in it); *Reload page* on a link card (Scoria draws the address, not the
-page); the custom colour swatch, the eighth of *Set color* (Scoria has no
-colour picker for it). (*Edit* was built and *Reload page* taken out of
-the list on 2026-12-24, see
+page); the custom colour swatch, the eighth of *Set color*. (The swatch
+opens a picker since 2026-12-24, see
+[[#Observed the canvas's custom colour and a swapped image, Obsidian 1.15.1]].
+*Edit* was built and *Reload page* taken out of the list the same day, see
 [[#Observed editing a note in its canvas card, Obsidian 1.15.1]].) `Canvas::raise_selection` has no menu row, as
 observed.
 
@@ -1603,8 +1604,9 @@ rewrites `file` in place, the id, geometry, colour and edges kept:
 `"file":"Plan.md"` became `"file":"Other.md"`. A **`subpath` is dropped**
 (`#Goals` on the card went). An image card swapped to another image was
 also resized to the new image's proportions (260 by 195 to 195 by 195 for a
-square image) — the same fitting an image card gets when it loads, which
-Scoria does not do.
+square image) — the same fitting an image card gets when it loads. (Scoria
+fits a swapped card since 2026-12-24; the rule is in
+[[#Observed the canvas's custom colour and a swapped image, Obsidian 1.15.1]].)
 
 **Narrow to heading...** opens a suggester with the placeholder "Type to
 find file, heading, or block" and no recent rows: *Show entire file* first
@@ -1677,12 +1679,97 @@ dropped); the narrowed card's list is `menus::Target::NoteSection`;
 `arrange_gap(scale)`. Each is one undo step, and the bytes above are its
 tests. **Inferred rather than observed:** the gap between the scales tried
 (it doubles each time the scale halves below 0.25), the scheme rule beyond
-its two cases, *Swap file...*'s list holding notes and media alike (only
-"Other" and "second" were typed), and *Remove background* leaving a
+its two cases, and *Remove background* leaving a
 `backgroundStyle` in place. **Not built:** *Edit* on a Markdown card,
-*Reload page*, and the swapped image card's resize to its new image. (*Edit*
-was built and *Reload page* taken out of the list on 2026-12-24, see
+*Reload page*, and the swapped image card's resize to its new image. (The
+resize was built on 2026-12-24, and the list then goes by the card, see
+[[#Observed the canvas's custom colour and a swapped image, Obsidian 1.15.1]];
+*Edit* was built and *Reload page* taken out of the list on 2026-12-24, see
 [[#Observed editing a note in its canvas card, Obsidian 1.15.1]].)
+
+## Observed the canvas's custom colour and a swapped image, Obsidian 1.15.1
+
+Observed on 2026-12-24 over CDP on Linux — `tools/obsidian-probe/canvas-custom-colour.mjs`
+through `run-block.sh`, in a private headless sway with a data directory of its own
+(`updateDisabled`), the window title reading 1.15.1 at the start and the end, raw results in
+`tools/obsidian-probe/results/2026-12-24-canvas-custom-colour.json`. The colour control's popup is
+a window of Chromium's own, so it was driven with X11 test input under that sway's Xwayland. The
+API was used only to select, to frame and to undo.
+
+**The swatch.** The last `.canvas-color-picker-item` of *Set color*,
+`canvas-color-picker-custom`, 24 px like the others, no tooltip, holding a transparent
+`<input type="color">`. With no custom colour on the selection it is a **colour wheel**
+(`conic-gradient` through the theme's red, yellow, green, blue, purple and back to red) and the
+input's value is `#000000`; on an object with a hex colour it is that colour, `is-active`, and the
+input holds it in lower case. The short form counts as a hex: `"#0f0"` is drawn green, card and
+swatch, and read as `#00ff00`.
+
+**The control** is Chromium's: a saturation and value square, a hue bar, R/G/B fields and an eye
+dropper, hung from the swatch's bottom left corner. What a use of it does:
+
+| action | card | history | file |
+| --- | --- | --- | --- |
+| press and drag, button down | each `input` event at once, 11 in a drag | one step 0.25 s after the last | written under two seconds later, the button still down |
+| let go | – | – | – |
+| a second pick, the control open | at once | a second step | written again |
+| press outside | – | one more step, the same colour (the `change` event) | – |
+| Enter | – | as a press outside | – |
+| Escape after a pick | **back to the value the input opened with** | one more step | written |
+| Escape or a press outside, nothing picked | – | – | – |
+
+A press outside and Enter shut the row of swatches too and leave the selection; Escape leaves the
+row up. Because Escape goes back to the *input's* value, an uncoloured, preset-coloured or mixed
+selection picked over and escaped from is left with `"color":"#000000"`, and `"#AbC123"` comes back
+as `"#abc123"`. A press on the hue bar while the colour is black raises no event. Undo walks the
+steps one by one, so the first press after a press outside changes nothing one can see.
+
+**The bytes.** `"color":"#b63535"`: lower case, six digits, where a preset's `"1"` goes — after a
+card's geometry, before a group's `label`, before an edge's `label`. One pick on two cards and an
+edge wrote all three as one step. No other object's line changed, a card's unknown key included. A
+preset picked afterwards overwrites the value in place.
+
+**With several objects** the active swatch depended on the order they were selected in: an
+uncoloured card then a red one marked red, a preset card then a hex one marked the custom swatch,
+and each pair the other way round marked none. The rule was not worked out.
+
+**Swap file... on an image card**, seven shapes. The card **shrinks to the new image's proportions
+inside the box it had**, its top left corner staying, sides rounded to whole units:
+
+| card before | image | card after |
+| --- | --- | --- |
+| 260 × 195 | 400 × 100 | 260 × 65 |
+| 260 × 195 | 100 × 400 | 49 × 195 |
+| 260 × 195 | 80 × 80 | 195 × 195 |
+| 260 × 195 | 7 × 3 | 260 × 111 |
+| 260 × 195 | 1900 × 700 | 260 × 96 |
+| 260 × 195 | 65 × 48 | 260 × 192 |
+| 300 × 225 | 80 × 80 | 225 × 225 |
+
+`file` changes first and the size some 20 ms later, when the image has loaded; both are one undo
+step. The same fitting runs when a canvas opens: a 300 × 320 card over a 4:3 image was 300 × 225 in
+memory, and in the file with the next save. The suggester goes by the card: **an image card's lists
+no notes, a note card's lists notes only** (`e` offered `near.png`, `wide.png` and `square.png` on
+one, `Other` on the other). On a note card `wide.png` offered only *Enter to create*, which made
+the note `wide.png.md`.
+
+**The floating row's icons:** *Align* `lucide-align-start-vertical`; *Edit* and *Edit label*
+`lucide-edit`, Lucide's older name for `square-pen`; *Line direction* `lucide-arrow-right` (on an
+edge with an arrow at its end); *Remove label* `lucide-x-square`; *Zoom to selection* and *Create
+group* are Obsidian's own drawings.
+
+**Scoria, 2026-12-24.** The eighth swatch opens the picker the accent colour has in Settings
+(`colour_picker`): the square, the hue bar and a field for the hex, which has the keyboard. The
+selection follows the drag, and letting go is one undo step, saved as any edit is. Enter and a
+press outside shut the picker and the swatches and keep the selection. *Swap file...* on an image
+fits the card (`Scene::fit_to_image`) in one undo step with the swap, and its list goes by the
+card. **Different on purpose:** Escape gives every object the colour it had, spelled as it was,
+rather than the control's black; shutting the picker adds no step of its own; and a drag is written
+after the button is let go, not during it. **Not done:** fitting an image card when the canvas
+opens, so a card resized by hand is fitted from the box the file gives it; an image whose size
+cannot be read from its header (an SVG) leaves the card as it was; the eye dropper; the active
+swatch of a mixed selection, where Scoria marks one only when every object shares it; *Line
+direction*'s and *Remove label*'s icons. **Inferred:** a PDF, audio or video card is offered the
+media, as an image card is.
 
 ## Observed editing a note in its canvas card, Obsidian 1.15.1
 

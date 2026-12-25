@@ -30,6 +30,7 @@ mod canvas;
 mod caret;
 mod chooser;
 mod clipboard_extra;
+mod colour_picker;
 mod control;
 mod copy_results;
 mod debug_info;

@@ -1285,6 +1285,55 @@ fails against the old char-only clamps and code-point Vim steps. Not checked: th
 vertical moves in the running app over a real font's shaping (the x-distance choice is tested
 with a synthetic metric only), and an input method composing inside a cluster.
 
+### The canvas's custom colour, a swapped image and two icons, 2026-12-24
+
+The three gaps the canvas menus still had (#48), probed first
+(`tools/obsidian-probe/canvas-custom-colour.mjs`, Obsidian 1.15.1 in a private headless sway with
+its own data directory, [[Specification#Observed the canvas's custom colour and a swapped image, Obsidian 1.15.1]]).
+
+**What was built.**
+- `colour_picker`: the accent picker's model, square and hue bar, moved out of `settings.rs`, so
+  Settings and the canvas share one. `take_pick` gives the hex only when it changed: a press on the
+  hue bar under black is no pick, as in Chromium's control.
+- `CanvasView::custom`: the picker opened by the eighth swatch. The scene's step begins at the
+  first pick of a press and is committed when the button is let go. `Scene::selection_colors` and
+  `set_colors` put the colours back on Escape as the file spelled them. gpui has no conic gradient,
+  so the wheel is forty wedges.
+- `Scene::fit_to_image`, called by *Swap file...* with the size from the image's header.
+- `Color::parse` reads `#rgb`, which Obsidian draws. Such a card was drawn uncoloured before.
+- `align-start-vertical.svg` from Lucide's repository. `edit` is an alias of `square-pen` in
+  Lucide's own metadata, and that icon was already bundled.
+
+**Two bugs found while driving it.** *An edit made just after a canvas save was not saved.* The
+watcher's echo of the save re-shows the canvas, and `release_buffer` on that path drops the
+workspace's pending save. A second pick within moments of the first one's write stayed in memory,
+`dirty`, until the next edit; so did two arrow-key nudges, with nothing of the picker involved. The
+save is now scheduled again when the scene is dirty at the echo. *The floating row moved* to the
+right when the swatches opened under it, being centred on their width; it now stays.
+
+**Held by** the probe's bytes in `scoria-canvas`'s tests: a pick on a group, a hex card, a short hex
+card with an edge, and an uncoloured card with an unknown key, each checked against the whole file,
+one step each, and Escape giving the file back; the six image shapes, whole file and undo; `#rgb`.
+In the app crate: `take_pick`, and every floating-row icon being bundled. The re-scheduled save has
+no test: it was driven only.
+
+**Driven**, a debug build on the probe's fixture vault in the same private sway over the control
+socket: a drag in the square showed on the card and swatch as it moved and kept following past the
+picker's edge, the file unchanged after 2.6 s with the button down and written 2.0 s after it was
+let go; a click on the hue bar right after that write was saved too; a press outside kept the
+selection and wrote nothing; two undos took the two picks back; Escape on the red card after a
+saved pick gave back the file from before it, byte for byte; `#0af` and Enter wrote `#00aaff`;
+`pic.png` swapped for `wide.png` wrote 260 by 65, and one undo gave the file back. The accent
+picker in Settings was dragged and its hue bar clicked, each writing `appearance.json`.
+
+**Not checked:** a popout's canvas, the dark theme, a press released outside the window, a picker
+near the view's bottom edge, a JPEG with an orientation tag, macOS and Windows.
+
+Two traps for the next probe. Chromium's colour popup hears nothing from CDP, and nothing from
+sway's own `cursor` commands on a seat with no pointer: Xwayland and `xdotool` reach it, from the
+second popup of a session on. And `wtype` keys left the session's virtual keyboard in a state gpui
+panics on at start: start a fresh session for the app.
+
 ### Search counts by occurrence, 2026-12-24
 
 The Parity gate's D9: Scoria's count added one per matching line, where Obsidian's read 2 for

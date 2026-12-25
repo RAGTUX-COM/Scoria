@@ -47,6 +47,7 @@ macro_rules! icons {
 
 icons!(
     "align-left",
+    "align-start-vertical",
     "archive",
     "arrow-down",
     "arrow-down-left",

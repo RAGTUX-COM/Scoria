@@ -5,6 +5,8 @@ pub mod attachments;
 pub mod ops;
 pub mod recovery;
 pub mod registry;
+#[cfg(any(target_os = "macos", windows))]
+mod system_trash;
 pub mod unique;
 
 pub use ops::{OpError, TrashOption};

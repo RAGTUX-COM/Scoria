@@ -9,6 +9,9 @@
 ;;   d-N  data.save of N MiB            n-N  a notice of N MiB
 ;;   e-N  an error message of N MiB     t-N  a settings tab of N rows from now on
 ;;   b-N  a menu of N rows (a file of any other name has one good row)
+;;   w-N  vault.modify of the files x, xx, xxx ... to N of them, 2 MiB of text
+;;        each, whatever it is answered
+;;   o-N  an answer of N MiB, where one is asked for (a code block's Markdown)
 ;; `commands` and `code-blocks` are told nothing, so a test turns the 0 of
 ;; `mode:0` in the component's bytes to 1 or 2 for a long list from one of them.
 (module
@@ -24,7 +27,7 @@
   (data (i32.const 16) "mode:0")
   (data (i32.const 32) "row")
   ;; The commands' ids, five bytes each.
-  (data (i32.const 64) "s-008s-064s-100s-200m-020m-003d-020n-020e-020t-008t-064")
+  (data (i32.const 64) "s-008s-064s-100s-200m-020m-003d-020n-020e-020t-008t-064w-010w-040")
   (global $tab (mut i32) (i32.const 0))
   (global $free (mut i32) (i32.const 524288))
   (func $start (memory.fill (i32.const 1048576) (i32.const 120) (i32.const 20971520)))
@@ -71,7 +74,7 @@
     (local.get $n))
   ;; Does what the text says and answers `ok`, or the error of `e-N`.
   (func $act (param $at i32) (param $len i32) (result i32)
-    (local $do i32) (local $n i32) (local $mib i32)
+    (local $do i32) (local $n i32) (local $mib i32) (local $file i32)
     (memory.fill (i32.const 4096) (i32.const 0) (i32.const 16))
     (local.set $do (i32.load8_u (local.get $at)))
     (local.set $n (call $number
@@ -90,6 +93,16 @@
       (call $notice (i32.const 1048576) (local.get $mib))))
     (if (i32.eq (local.get $do) (i32.const 116)) (then ;; t
       (global.set $tab (local.get $n))))
+    (if (i32.eq (local.get $do) (i32.const 119)) (then ;; w
+      (block $done (loop $next
+        (br_if $done (i32.eq (local.get $file) (local.get $n)))
+        (local.set $file (i32.add (local.get $file) (i32.const 1)))
+        (call $modify (i32.const 1048576) (local.get $file)
+          (i32.const 1048576) (i32.const 2097152) (i32.const 8192))
+        (global.set $free (i32.const 524288))
+        (br $next)))))
+    (if (i32.eq (local.get $do) (i32.const 111)) (then ;; o
+      (call $xs (i32.const 4100) (local.get $mib))))
     (if (i32.eq (local.get $do) (i32.const 101)) (then ;; e
       (i32.store8 (i32.const 4096) (i32.const 1))
       (call $xs (i32.const 4100) (local.get $mib))))
@@ -101,14 +114,14 @@
       (return (call $answer (i32.const 64)))))
     (memory.fill (i32.const 65536) (i32.const 0) (i32.const 4096))
     (block $done (loop $next
-      (br_if $done (i32.eq (local.get $ix) (i32.const 11)))
+      (br_if $done (i32.eq (local.get $ix) (i32.const 13)))
       (local.set $at (i32.add (i32.const 65536) (i32.mul (local.get $ix) (i32.const 20))))
       (i32.store (local.get $at) (i32.add (i32.const 64) (i32.mul (local.get $ix) (i32.const 5))))
       (i32.store offset=4 (local.get $at) (i32.const 5))
       (call $row (i32.add (local.get $at) (i32.const 8)))
       (local.set $ix (i32.add (local.get $ix) (i32.const 1)))
       (br $next)))
-    (call $answer (i32.const 11)))
+    (call $answer (i32.const 13)))
   (func (export "code-blocks") (result i32)
     (if (i32.eq (i32.load8_u (i32.const 21)) (i32.const 50)) (then
       ;; Two strings to a record: every second one is x.

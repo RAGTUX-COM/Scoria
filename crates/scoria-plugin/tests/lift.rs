@@ -185,3 +185,54 @@ fn a_long_error_message_is_cut_and_not_kept() {
     });
     assert!(held <= 1, "{held} MiB");
 }
+
+/// The files `w-N` changes, `x`, `xx` and so on.
+const FILES: usize = 40;
+
+/// What a call changes comes to a total at most. A call past it changes
+/// nothing, one that ignored the refusal and answered `ok` included, and
+/// the plugin goes on.
+#[test]
+fn a_call_that_changes_too_much_in_all_changes_nothing() {
+    let (dir, mut runtime, _) = load(b'0');
+    let file = |n: usize| dir.path().join("x".repeat(n));
+    for n in 1..=FILES {
+        std::fs::write(file(n), "old\n").expect("a file");
+    }
+    let changed = || {
+        (1..=FILES)
+            .filter(|n| std::fs::read(file(*n)).expect("a file") != b"old\n")
+            .count()
+    };
+    let (result, most, held) = measured(|| runtime.run("lift:w-040", context(&dir)));
+    assert_eq!(changed(), 0);
+    let error = result.expect_err("refused");
+    assert!(error.contains("at most 64 MiB"), "{error}");
+    assert!(most <= 70 && held <= 1, "{most} MiB, {held} MiB kept");
+    // The same in an event handler.
+    runtime.queue_events([Event::Modify("w-40".into())]);
+    let delivery = runtime.deliver_events(ID, context(&dir)).expect("called");
+    let error = delivery.result.expect_err("refused");
+    assert!(error.contains("at most 64 MiB"), "{error}");
+    assert_eq!(changed(), 0);
+    // Under the total every change is made.
+    let outcome = runtime.run("lift:w-010", context(&dir)).expect("runs");
+    assert_eq!((outcome.written.len(), changed()), (10, 10));
+}
+
+/// The code blocks kept come to a number of bytes at most. A page of more
+/// is answered in full each time it is built, and leaves no more behind.
+#[test]
+fn the_code_blocks_kept_are_bounded_in_bytes() {
+    let (_dir, mut runtime, _) = load(b'0');
+    let (_, _, held) = measured(|| {
+        for _ in 0..2 {
+            for note in 0..40 {
+                let block = runtime.process("row", "o-2", &format!("{note}.md"));
+                let markdown = block.expect("claimed").expect("answers");
+                assert_eq!(markdown.len(), 2 * MIB);
+            }
+        }
+    });
+    assert!(held <= 33, "{held} MiB");
+}

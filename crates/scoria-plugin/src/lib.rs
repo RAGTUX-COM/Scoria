@@ -14,7 +14,7 @@ use std::{
     time::{Duration, Instant},
 };
 use wasmtime::component::{Component, ComponentType, HasSelf, Instance, Linker, Lower, TypedFunc};
-use wasmtime::{Config, Engine, Store, StoreLimits, StoreLimitsBuilder};
+use wasmtime::{Config, Engine, ResourceLimiter, Store};
 
 wasmtime::component::bindgen!({
     world: "plugin",
@@ -117,7 +117,13 @@ const CHECK_EPOCHS: u64 = 2;
 const RUN_EPOCHS: u64 = 20;
 const MAX_COMPONENT: usize = 8 * 1024 * 1024;
 const MAX_NOTE: usize = 2 * 1024 * 1024;
-/// A plugin's linear memory, and the most one crossing from it to the host --
+/// The changes one call may ask for, in bytes: each one's new text and, for
+/// a file, the text it replaces, which are what the host holds until the call
+/// returns. Past it the call changes nothing at all. 32 MiB of notes can be
+/// rewritten by one call, more than fits a command's time.
+const MAX_STAGED: usize = 64 * 1024 * 1024;
+/// A plugin's linear memories and tables together, in however many modules
+/// ([`Limits`]), and the most one crossing from it to the host --
 /// what an export returns, or the arguments of one host call -- may copy
 /// into the host's: a list can name one string many times, so without a
 /// bound of its own a crossing outgrows the memory it came from. wasmtime
@@ -125,11 +131,18 @@ const MAX_NOTE: usize = 2 * 1024 * 1024;
 /// and traps past it; its own default is 128 MiB. The largest answer these
 /// limits allow a suggest modal, 20 MiB, fits.
 const MAX_MEMORY: usize = 32 * 1024 * 1024;
+/// The entries of one table, and how many memories, tables and module
+/// instances a plugin may have.
+const MAX_TABLE: usize = 10_000;
+const MAX_PARTS: usize = 16;
 /// A notice, and the message of an error a plugin answers with.
 const MAX_MESSAGE: usize = 4096;
-/// A plugin's fence languages, and the code-block results kept per runtime.
+/// A plugin's fence languages, and the code-block results kept per runtime:
+/// how many, and the bytes they and the blocks they answer come to. The
+/// largest block with the largest answer is 4 MiB, so any one fits.
 const MAX_LANGUAGES: usize = 16;
 const MAX_PROCESSED: usize = 512;
+const MAX_PROCESSED_BYTES: usize = 32 * 1024 * 1024;
 /// A settings tab's rows, a dropdown's options, and the bytes of a row's
 /// name, its description and a text control's value.
 const MAX_SETTINGS: usize = 256;
@@ -147,7 +160,9 @@ const MAX_PENDING: usize = 65_536;
 /// write's own `modify` from somebody else's.
 const OWN_WRITE: Duration = Duration::from_secs(60);
 /// A handler that traps or runs out of time this many deliveries in a row
-/// hears no more events until the plugin is loaded again.
+/// hears no more events until the plugin is loaded again. One that answers
+/// this many in a row with an error of its own is still called, and its
+/// errors are shown no more.
 const MAX_STRIKES: u8 = 3;
 /// A menu's rows are asked as it opens, on the window's thread: a check's
 /// budget, since the menu waits for every plugin's answer.
@@ -481,8 +496,14 @@ struct Inbox {
     /// back -- and the handler has not been told: its next batch starts
     /// with [`Event::Rescan`].
     rescan: bool,
-    /// Deliveries in a row that ended in a trap or past the time limit.
+    /// Deliveries that ended in a trap or past the time limit since the
+    /// last that succeeded.
     strikes: u8,
+    /// The same for those the handler answered with an error of its own,
+    /// and whether that reached [`MAX_STRIKES`]: its errors are then not
+    /// shown again until the plugin is loaded again.
+    errors: u8,
+    muted: bool,
     /// Set after [`MAX_STRIKES`]: the handler is not called again.
     off: bool,
 }
@@ -517,7 +538,7 @@ struct Change {
     text: String,
     /// The file's bytes when the command first read or changed it, or
     /// `None` for a note an editor holds.
-    disk: Option<String>,
+    disk: Option<Arc<str>>,
 }
 
 /// The state of one command while it runs.
@@ -528,8 +549,13 @@ struct Call {
     access: Option<Arc<dyn Access>>,
     /// The bytes of each vault file read so far, so a change is written
     /// only over the bytes it was made from.
-    seen: BTreeMap<String, String>,
+    seen: BTreeMap<String, Arc<str>>,
     changes: Vec<Change>,
+    /// What `changes` holds, in bytes, against [`MAX_STAGED`].
+    staged: usize,
+    /// Set by a change past it: the call then fails whatever it answers,
+    /// and what it staged before is not made either.
+    overstaged: bool,
     /// `data.json` as the command last saved it, written when it returns.
     data: Option<String>,
     /// Which export is running, for what it may change.
@@ -564,7 +590,35 @@ const CHANGE_KEEPS_THE_VAULT: &str =
 const MENU_IS_READ_ONLY: &str =
     "a menu's rows change nothing as it opens; change things when a row is clicked";
 
+/// What `vault.modify` answers past [`MAX_STAGED`], and what the call that
+/// asked for it comes to.
+fn too_many_changes() -> String {
+    format!(
+        "the changes of one call come to at most {} MiB, with the text of the files they replace; nothing was changed",
+        MAX_STAGED / (1024 * 1024)
+    )
+}
+
 impl Call {
+    /// Holds a change until the call returns, or refuses it, and with it
+    /// every change of the call, when they come to too much together.
+    fn stage(&mut self, change: Change) -> Result<(), String> {
+        let held = self.changes.iter().position(|old| old.path == change.path);
+        let size =
+            |change: &Change| change.text.len() + change.disk.as_ref().map_or(0, |d| d.len());
+        let staged = self.staged + size(&change) - held.map_or(0, |ix| size(&self.changes[ix]));
+        if staged > MAX_STAGED {
+            self.overstaged = true;
+            self.changes = Vec::new();
+            return Err(too_many_changes());
+        }
+        self.staged = staged;
+        match held {
+            Some(ix) => self.changes[ix] = change,
+            None => self.changes.push(change),
+        }
+        Ok(())
+    }
     fn open_note(&self, path: &str) -> Option<&OpenNote> {
         self.open.iter().find(|note| note.path == path)
     }
@@ -572,7 +626,7 @@ impl Call {
         self.changes.iter().find(|change| change.path == path)
     }
     /// A vault file's bytes, read once per call and bounded like a note.
-    fn disk(&mut self, path: &str) -> Result<String, String> {
+    fn disk(&mut self, path: &str) -> Result<Arc<str>, String> {
         if let Some(raw) = self.seen.get(path) {
             return Ok(raw.clone());
         }
@@ -583,8 +637,74 @@ impl Call {
         let bytes = bounded_file(&access.read_path(path), MAX_NOTE)
             .map_err(|_| format!("{path} is not a regular file within 2 MiB"))?;
         let raw = String::from_utf8(bytes).map_err(|_| format!("{path} is not UTF-8 text"))?;
+        let raw: Arc<str> = raw.into();
         self.seen.insert(path.to_string(), raw.clone());
         Ok(raw)
+    }
+}
+
+/// A guest's answer to a call that stages changes: its own error, or the
+/// host's when it asked for more than [`MAX_STAGED`] and answered `ok` all the
+/// same, since some of what it meant to change would be missing.
+fn answered(answer: Result<(), String>, call: Option<&Call>) -> Result<(), String> {
+    answer.map_err(message)?;
+    match call {
+        Some(call) if call.overstaged => Err(too_many_changes()),
+        _ => Ok(()),
+    }
+}
+
+/// What a plugin's memories and tables may grow to: [`MAX_MEMORY`] for all of
+/// them together, where wasmtime's own `StoreLimits` holds each to a limit
+/// and leaves the sum to their number. Neither ever shrinks, and a trap
+/// starts the plugin in a new store, so what was granted is only added up.
+#[derive(Default)]
+struct Limits {
+    granted: usize,
+}
+impl Limits {
+    /// Whether `more` bytes fit, counting them if they do.
+    fn grant(&mut self, more: usize) -> bool {
+        let granted = self.granted.saturating_add(more);
+        let fits = granted <= MAX_MEMORY;
+        if fits {
+            self.granted = granted;
+        }
+        fits
+    }
+}
+impl ResourceLimiter for Limits {
+    /// Growth past the memory's own maximum is refused here because wasmtime
+    /// would refuse it after it was counted. (It has a call to say so,
+    /// `memory_grow_failed`, but makes it for growth it never asked about
+    /// too, so nothing can be given back on its word.)
+    fn memory_growing(
+        &mut self,
+        current: usize,
+        desired: usize,
+        maximum: Option<usize>,
+    ) -> wasmtime::Result<bool> {
+        Ok(maximum.is_none_or(|max| desired <= max) && self.grant(desired - current))
+    }
+    /// An entry takes a pointer's worth of the host's memory.
+    fn table_growing(
+        &mut self,
+        current: usize,
+        desired: usize,
+        maximum: Option<usize>,
+    ) -> wasmtime::Result<bool> {
+        Ok(desired <= MAX_TABLE
+            && maximum.is_none_or(|max| desired <= max)
+            && self.grant((desired - current) * size_of::<usize>()))
+    }
+    fn instances(&self) -> usize {
+        MAX_PARTS
+    }
+    fn tables(&self) -> usize {
+        MAX_PARTS
+    }
+    fn memories(&self) -> usize {
+        MAX_PARTS
     }
 }
 
@@ -592,7 +712,7 @@ struct Host {
     permissions: Permissions,
     /// The plugin's `data.json`, vault-relative: `<config>/plugins/<id>/data.json`.
     data_path: String,
-    limits: StoreLimits,
+    limits: Limits,
     /// Set while a command runs; every vault call outside one is refused.
     call: Option<Call>,
     notices: Vec<String>,
@@ -605,13 +725,7 @@ impl Host {
         Self {
             permissions,
             data_path: String::new(),
-            limits: StoreLimitsBuilder::new()
-                .memory_size(MAX_MEMORY)
-                .table_elements(10_000)
-                .instances(16)
-                .tables(16)
-                .memories(16)
-                .build(),
+            limits: Limits::default(),
             call: None,
             notices: Vec::new(),
             can_suggest: false,
@@ -678,6 +792,9 @@ impl scoria::plugin::vault::Host for Host {
         if text.len() > MAX_NOTE || text.contains('\r') || text.contains('\0') {
             return Err("invalid note replacement (use LF text within 2 MiB)".into());
         }
+        if call.overstaged {
+            return Err(too_many_changes());
+        }
         let disk = match call.open_note(&path) {
             Some(note) if !note.editable => {
                 return Err(format!(
@@ -687,11 +804,7 @@ impl scoria::plugin::vault::Host for Host {
             Some(_) => None,
             None => Some(call.disk(&path)?),
         };
-        match call.changes.iter_mut().find(|change| change.path == path) {
-            Some(change) => change.text = text,
-            None => call.changes.push(Change { path, text, disk }),
-        }
-        Ok(())
+        call.stage(Change { path, text, disk })
     }
 }
 impl Host {
@@ -1355,6 +1468,50 @@ impl Drop for EpochTicker {
 /// A code block a processor has seen: its language, source and note.
 type Processed = (String, String, String);
 
+/// What code blocks came out as, at most [`MAX_PROCESSED`] of them and
+/// [`MAX_PROCESSED_BYTES`] in all: past either, those longest unused go. One
+/// that is gone is only asked for again when a note with it is next built,
+/// so a note of more than fits calls its plugin once for each such block of
+/// each build.
+#[derive(Default)]
+struct Blocks {
+    kept: HashMap<Processed, KeptBlock>,
+    bytes: usize,
+    /// Counts the uses, to tell the longest unused.
+    uses: u64,
+}
+struct KeptBlock {
+    result: Result<String, String>,
+    size: usize,
+    used: u64,
+}
+impl Blocks {
+    fn get(&mut self, key: &Processed) -> Option<Result<String, String>> {
+        self.uses += 1;
+        let block = self.kept.get_mut(key)?;
+        block.used = self.uses;
+        Some(block.result.clone())
+    }
+    fn keep(&mut self, key: Processed, result: Result<String, String>) {
+        let (Ok(text) | Err(text)) = &result;
+        let size = key.0.len() + key.1.len() + key.2.len() + text.len();
+        if size > MAX_PROCESSED_BYTES {
+            return;
+        }
+        while self.kept.len() >= MAX_PROCESSED || self.bytes + size > MAX_PROCESSED_BYTES {
+            let Some(oldest) = self.kept.values().map(|block| block.used).min() else {
+                break;
+            };
+            self.kept.retain(|_, block| block.used != oldest);
+            self.bytes = self.kept.values().map(|block| block.size).sum();
+        }
+        self.uses += 1;
+        self.bytes += size;
+        let used = self.uses;
+        self.kept.insert(key, KeptBlock { result, size, used });
+    }
+}
+
 #[derive(Default)]
 pub struct Runtime {
     plugins: BTreeMap<String, Loaded>,
@@ -1365,7 +1522,7 @@ pub struct Runtime {
     /// What each code block came out as, so a note drawn again does not
     /// call into the plugin again: a processor sees no vault, so its block's
     /// language, source and note are all its answer can depend on.
-    processed: std::collections::HashMap<Processed, Result<String, String>>,
+    processed: Blocks,
     /// The engine the plugins run on, whose epoch is their clock.
     engine: Option<Engine>,
     _ticker: Option<EpochTicker>,
@@ -1934,7 +2091,7 @@ impl Loaded {
         };
         host.clear();
         match result {
-            Ok(answer) => answer.map_err(message)?,
+            Ok(answer) => answered(answer, pending.as_ref())?,
             Err(error) => {
                 self.restart();
                 return Err(stopped(&error, what));
@@ -2069,6 +2226,23 @@ impl Loaded {
             message.push_str("; it gets no more events until it is loaded again");
         }
         message
+    }
+
+    /// The handler answered a batch with an error of its own. It was given
+    /// the events, so nothing is lost and it goes on being called -- what it
+    /// cannot do while a note is in reading view it may do later -- but after
+    /// [`MAX_STRIKES`] with none that succeeded between them its errors are
+    /// not shown again. Returns `error` as it is to be shown, if it is.
+    fn failed(&mut self, mut error: String) -> Option<String> {
+        if self.inbox.muted {
+            return None;
+        }
+        self.inbox.errors += 1;
+        if self.inbox.errors >= MAX_STRIKES {
+            self.inbox.muted = true;
+            error.push_str("; its event errors are not shown again until it is loaded again");
+        }
+        Some(error)
     }
 
     /// Whether the manifest lists this event.
@@ -2285,48 +2459,44 @@ impl Runtime {
         source_path: &str,
     ) -> Option<Result<String, String>> {
         let plugin_id = self.languages.get(language)?;
+        if source.len() > MAX_NOTE {
+            return Some(Err("the code block is larger than 2 MiB".into()));
+        }
         let key = (
             language.to_string(),
             source.to_string(),
             source_path.to_string(),
         );
         if let Some(done) = self.processed.get(&key) {
-            return Some(done.clone());
+            return Some(done);
         }
         let p = self.plugins.get_mut(plugin_id)?;
         // Not kept: the block is tried again when it is next drawn.
         if let Err(error) = p.started() {
             return Some(Err(error));
         }
-        let result = if source.len() > MAX_NOTE {
-            Err("the code block is larger than 2 MiB".to_string())
-        } else {
-            p.store.data_mut().clear();
-            arm(&mut p.store, RUN_EPOCHS);
-            match p
-                .instance
-                .call_process(&mut p.store, language, source, source_path)
-            {
-                Ok(Ok(markdown)) if markdown.len() > MAX_NOTE => {
-                    Err("the plugin's Markdown is larger than 2 MiB".into())
-                }
-                Ok(answer) => answer.map_err(message),
-                Err(error) => {
-                    p.restart();
-                    Err(match error.downcast_ref::<wasmtime::Trap>() {
-                        Some(wasmtime::Trap::Interrupt) => {
-                            "the code block ran past its time limit".into()
-                        }
-                        _ => failure(&error),
-                    })
-                }
+        p.store.data_mut().clear();
+        arm(&mut p.store, RUN_EPOCHS);
+        let result = match p
+            .instance
+            .call_process(&mut p.store, language, source, source_path)
+        {
+            Ok(Ok(markdown)) if markdown.len() > MAX_NOTE => {
+                Err("the plugin's Markdown is larger than 2 MiB".into())
+            }
+            Ok(answer) => answer.map_err(message),
+            Err(error) => {
+                p.restart();
+                Err(match error.downcast_ref::<wasmtime::Trap>() {
+                    Some(wasmtime::Trap::Interrupt) => {
+                        "the code block ran past its time limit".into()
+                    }
+                    _ => failure(&error),
+                })
             }
         };
         p.store.data_mut().clear();
-        if self.processed.len() >= MAX_PROCESSED {
-            self.processed.clear();
-        }
-        self.processed.insert(key, result.clone());
+        self.processed.keep(key, result.clone());
         Some(result)
     }
     pub fn commands(&self) -> impl Iterator<Item = &RegisteredCommand> {
@@ -2446,7 +2616,8 @@ impl Runtime {
     /// most [`MAX_BATCH`] of them, under a command's time limit and with a
     /// command's host calls; the rest wait for the next call. What the
     /// handler changed is made only once it returns `Ok`. `None` when the
-    /// plugin had nothing it may hear.
+    /// plugin had nothing it may hear, or its handler answered with an error
+    /// again after the last that is shown.
     ///
     /// A handler that traps or runs past its limit loses that batch -- it
     /// is not tried again -- and the plugin is started anew, as after a
@@ -2508,12 +2679,9 @@ impl Runtime {
             ..Outcome::default()
         };
         host.clear();
-        match result {
-            Ok((Ok(()),)) => p.inbox.strikes = 0,
-            Ok((Err(error),)) => {
-                p.inbox.strikes = 0;
-                return delivery(events, Err(message(error)));
-            }
+        match result.map(|(answer,)| answered(answer, call.as_ref())) {
+            Ok(Ok(())) => (p.inbox.strikes, p.inbox.errors) = (0, 0),
+            Ok(Err(error)) => return delivery(events, Err(p.failed(error)?)),
             Err(error) => {
                 p.restart();
                 let message = match error.downcast_ref::<wasmtime::Trap>() {
@@ -2585,7 +2753,7 @@ impl Runtime {
         };
         host.clear();
         match result {
-            Ok(answer) => answer.map_err(message)?,
+            Ok(answer) => answered(answer, call.as_ref())?,
             Err(error) => {
                 p.restart();
                 return Err(failure(&error));
@@ -2895,6 +3063,71 @@ mod tests {
             r#"{"id":"p","name":"P","scoria":{"apiVersion":1,"settings":true}}"#
         )
         .is_err());
+    }
+    #[test]
+    fn memories_and_tables_are_counted_together() {
+        const MIB: usize = 1024 * 1024;
+        let mut limits = Limits::default();
+        assert!(limits.memory_growing(0, 20 * MIB, None).unwrap());
+        assert!(!limits.memory_growing(0, 13 * MIB, None).unwrap());
+        // What was refused, for the total or a maximum, is not counted.
+        assert!(!limits.memory_growing(0, 2 * MIB, Some(MIB)).unwrap());
+        assert!(limits.memory_growing(20 * MIB, 32 * MIB - 1, None).unwrap());
+        assert!(!limits.table_growing(0, 1, None).unwrap());
+        let mut limits = Limits::default();
+        assert!(!limits.table_growing(0, MAX_TABLE + 1, None).unwrap());
+        assert!(!limits.table_growing(0, 2, Some(1)).unwrap());
+        assert!(limits.table_growing(0, MAX_TABLE, None).unwrap());
+        assert!(!limits.memory_growing(0, MAX_MEMORY, None).unwrap());
+        let left = MAX_MEMORY - MAX_TABLE * size_of::<usize>();
+        assert!(limits.memory_growing(0, left, None).unwrap());
+    }
+    #[test]
+    fn the_code_blocks_longest_unused_make_room() {
+        let key = |n: usize| ("l".to_string(), String::new(), n.to_string());
+        let text = |bytes: usize| Ok("x".repeat(bytes));
+        let half = MAX_PROCESSED_BYTES / 2 - 2;
+        let mut blocks = Blocks::default();
+        blocks.keep(key(1), text(half));
+        blocks.keep(key(2), text(half));
+        assert_eq!(blocks.bytes, MAX_PROCESSED_BYTES);
+        // The first is used, so the second is the one to go.
+        assert!(blocks.get(&key(1)).is_some());
+        blocks.keep(key(3), text(1));
+        assert!(blocks.get(&key(2)).is_none());
+        assert!(blocks.get(&key(1)).is_some() && blocks.get(&key(3)).is_some());
+        assert_eq!(blocks.bytes, half + 5);
+        // One that could never fit is not kept, and drops nothing.
+        blocks.keep(key(4), text(MAX_PROCESSED_BYTES));
+        assert_eq!(blocks.kept.len(), 2);
+        for n in 100..100 + 2 * MAX_PROCESSED {
+            blocks.keep(key(n), text(1));
+        }
+        assert_eq!(blocks.kept.len(), MAX_PROCESSED);
+        assert!(blocks.get(&key(99 + 2 * MAX_PROCESSED)).is_some());
+        let sizes: usize = blocks.kept.values().map(|block| block.size).sum();
+        assert_eq!(blocks.bytes, sizes);
+    }
+    /// The total counts each file once, its new text and its old, and a file
+    /// changed again by its last text.
+    #[test]
+    fn the_changes_of_a_call_are_counted_as_they_are_held() {
+        let change = |path: &str, text: usize, disk: usize| Change {
+            path: path.into(),
+            text: "x".repeat(text),
+            disk: Some("y".repeat(disk).into()),
+        };
+        let mut call = Call::default();
+        let half = MAX_STAGED / 2;
+        call.stage(change("a", half, 10)).unwrap();
+        call.stage(change("a", 5, 10)).unwrap();
+        call.stage(change("b", half, half - 15)).unwrap();
+        assert_eq!(call.staged, MAX_STAGED);
+        assert!(answered(Ok(()), Some(&call)).is_ok());
+        assert_eq!(call.stage(change("c", 1, 0)), Err(too_many_changes()));
+        assert!(call.changes.is_empty());
+        assert_eq!(answered(Ok(()), Some(&call)), Err(too_many_changes()));
+        assert_eq!(answered(Err("own".into()), Some(&call)), Err("own".into()));
     }
     #[test]
     fn epoch_ticker_can_start_and_stop() {

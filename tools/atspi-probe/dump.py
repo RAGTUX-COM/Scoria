@@ -20,7 +20,8 @@ commands do; `--app` keeps only
 the applications whose name contains the string. An object with the Text
 interface is shown with its text, its caret and its selections, and every
 object with its attributes (`level`, `posinset`, `setsize`,
-`placeholder-text`). Needs `Atspi` through
+`placeholder-text`) and its relations (`controller-for=(list box)`, each
+target by its role and name). Needs `Atspi` through
 gobject-introspection, which `session.sh run` puts on the path.
 """
 import argparse
@@ -79,6 +80,16 @@ def describe(node):
                 )
             ],
         }
+    relations = {}
+    for relation in node.get_relation_set() or []:
+        targets = [relation.get_target(i) for i in range(relation.get_n_targets())]
+        relations[relation.get_relation_type().value_nick] = [
+            (t.get_role_name() + (" " + json.dumps(t.get_name()) if t.get_name() else ""))
+            for t in targets
+            if t is not None
+        ]
+    if relations:
+        out["relations"] = relations
     component = node.get_component_iface()
     if component is not None:
         e = component.get_extents(Atspi.CoordType.WINDOW)
@@ -119,6 +130,8 @@ def outline(tree, depth=0, lines=None):
     for key, value in sorted(tree.get("attributes", {}).items()):
         if key != "toolkit":
             parts.append(f"{key}={value}")
+    for key, targets in sorted(tree.get("relations", {}).items()):
+        parts.append(f"{key}=" + ",".join(f"({t})" for t in targets))
     if "text" in tree:
         text = tree["text"]
         parts.append("text=" + json.dumps(text["text"]) + f" caret={text['caret']}")

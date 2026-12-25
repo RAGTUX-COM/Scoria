@@ -11,8 +11,10 @@ window's title. Now the ribbon and the dock panes' header buttons are in the tre
 names and a click a screen reader can make; every text field is a text field, with its name, its
 text, its caret and the focus while it has the keyboard; and the panes' trees (Files, Bookmarks,
 Outline, Tags, All properties, the search results) are trees, the keyboard's row told as the
-focus where the pane holds the keyboard. The note, the tabs, the modals and the suggestion lists
-are still silent. This is a parity gap, and still a large one; but the platform is in place and
+focus where the pane holds the keyboard; and since 2026-12-25 the lists a field drives (the
+command palette, the quick switcher, a chooser, the editor's suggestion popup) are list boxes of
+options, the highlighted row told as the focus as the arrows move. The note, the tabs and the
+modals are still silent. This is a parity gap, and still a large one; but the platform is in place and
 three kinds of surface went through it end to end, so the rest is work of a known shape. This
 note records where the support comes from, what it gives and withholds, what Obsidian exposes,
 what Scoria exposes so far, how to check it, and the order of what is next.
@@ -133,6 +135,12 @@ D-Bus session and an accessibility bus of its own, read with libatspi, the libra
 | `.aria_description(…)` | the description |
 | `.aria_position_in_set(n)` (zero-based) | the `posinset` attribute, n + 1 |
 | `.aria_active_descendant()` under the focused element | `focused` on the row instead of on the pane |
+| `Role::ListBox`, `Role::ListBoxOption` + label | `list box` (state `vertical`), `list item` with that name |
+| `.aria_selected(false)` | `selectable` without `selected` |
+| `.aria_size_of_set(n)` on the list box | the `setsize` attribute, n, on each of its options |
+| `set_active_descendant(id)` on the focused field's raw node | `focused` on that row instead of on the field, which keeps `focusable` |
+| `set_controls([id])` on a field's raw node | the relation `controller-for` from the field to the list |
+| `.aria_keyshortcuts(…)` on an option | **nothing**: the adapter gives an action no key binding |
 | `.aria_level(…)`, `.aria_expanded(…)`, `.aria_size_of_set(…)` on a row | **nothing.** `accesskit_atspi_common` 0.19.1 has no mapping for a level or for expanded and collapsed, and reads `setsize` from the container only |
 
 `click` on "Open command palette", made through AT-SPI, opened the palette (the control socket's
@@ -197,9 +205,11 @@ The rule: **Obsidian's names, the role the thing is, and Obsidian's keyboard.**
 `crates/scoria/src/a11y.rs` is where a surface says these things: the `Accessible` trait gives
 any element with an id `.a11y_button(name)`, `.a11y_toggle_button(name, pressed)`,
 `.a11y_toolbar(orientation)`, `.a11y_text_field(field, on_select)`, `.a11y_pane()`,
-`.a11y_tree()`, `.a11y_tree_item(level, expanded, marked)` and
-`.a11y_tree_row(name, set, keyboard)`; `set_positions` counts a flat list of rows into sets by
-their depths. Add the next role there, once, when a surface needs it.
+`.a11y_tree()`, `.a11y_tree_item(level, expanded, marked)`,
+`.a11y_tree_row(name, set, keyboard)`, `.a11y_list_box(size)` and
+`.a11y_option(name, set, selected)`; `set_positions` counts a flat list of rows into sets by
+their depths, and `ListFocus` ties a field to the list its arrows move through (below). Add the
+next role there, once, when a surface needs it.
 
 | Surface | Tree | Beyond Obsidian |
 | --- | --- | --- |
@@ -209,13 +219,51 @@ their depths. Add the next role there, once, when a surface needs it.
 | Files (`explorer.rs`) | the pane a `group` (it holds the keyboard, header and all), in it a `tree` of `tree item`s: name, level, `expanded` on a folder, `selected` on the open file, the extension tag as the description, position and set size among the rows of its folder; the ringed row is the focus while the pane has the keyboard; `click` | all of it but the names: Obsidian's rows are unnamed groups and its keyboard row is a class |
 | Bookmarks (`bookmarks.rs`) | the same shape: `group`, `tree`, `tree item`s; a group has `expanded`, the active bookmark `selected` | the same |
 | Tags, All properties, Outline (`tree::row`, three lines each in `workspace.rs`), the linked Outline | a `tree` that holds the keyboard itself, `tree item`s; a tag's and a property's count is the description; the heading the caret is under is `selected`; the ringed row is the focus | the same |
-| The search results (`search.rs`) | a `tree`: a file's row at level 1 with `expanded` and its match count as the description, each match at level 2 named by its line | the same. **The keyboard's row is not told**: the field keeps the keyboard there, and a row beside the focus cannot be its active descendant (above) |
+| The search results (`search.rs`) | a `tree`: a file's row at level 1 with `expanded` and its match count as the description, each match at level 2 named by its line; the field controls the tree, and the keyboard's row is the focus once Down has put the ring on one | the same |
+| The command palette (`palette.rs`) | a `list box` of `list item`s (AccessKit's options) under the field: each named by the command's name, `selected` on the highlighted row and not on the others, its position and the size of the whole list, drawn or not; `click`; the field controls the list and the highlighted row is the focus | all of it but the names: Obsidian's list is text and its row a class |
+| The quick switcher (`switcher.rs`) | the same; a row's second line (the path, what an alias stands for) is its description | the same |
+| A chooser (`chooser.rs`: Insert template, Change theme, a plugin's suggest modal) | the same; the flair ("Active") is the description | the same |
+| The editor's suggestion popup, the slash commands' included (`suggest.rs`) | a `list box` of `list item`s with the name, `selected`, the position and the size, the detail at a row's right as the description, and `click`, which writes the row | the same. **The keyboard's row is not the focus**: the editor has no node, so there is no field to name the row (below) |
 
 Two departures in the trees, both forced. A row's name is its text alone, so a tag's count is
 the row's description here where Obsidian has it as a second piece of text. And the open file,
 the active heading and the active bookmark are `selected`, which is the nearest thing a tree has
 to Obsidian's `is-active` mark; a pane without the mark (Tags, the search results) says nothing
 of selection.
+
+**A list beside its field.** In all of these but the editor's popup the keyboard is in a text
+field and the list is beside it, not under it, so gpui's active descendant (which needs the
+focused element above the row) does not apply. AccessKit's own does: a node may name any other
+node as its active descendant, and the adapters then report that node as the focus. It takes
+the row's node id, which gpui has no accessor for. It can be worked out, though, without
+copying anything private: a node's id is the hash of its element's id path,
+`Window::with_global_id` builds the `GlobalElementId` of any id under the element being drawn,
+and that type's `Hash` writes exactly the path's hash. So `ListFocus::probe`, an element of no
+size drawn before the field, is told by which ids the list and the highlighted row are reached
+from where it stands, works the two node ids out in prepaint, and the field, prepainted after
+it, sets them on its raw node from the closure that already writes its text runs: the active
+descendant, and `controls` for the list. This is the combobox pattern with the roles left as
+they were: the field is still a text input (an `entry`), not a combo box, since Obsidian's is a
+plain text box and nothing collapses. Rows stay real elements, so their bounds and their click
+are gpui's. The two ways [[#What is next, in order]] had listed (synthetic rows, an accessor
+upstream) were both left alone for this one.
+
+What it costs: the surface repeats the ids on the way to a row (`palette-options`,
+`palette-list`, `("palette-row", ix)`), and a change to one without the other loses the focus
+silently, because AccessKit ignores an active descendant that is no node of the tree. A
+controlled list that is no node it does not ignore (the consumer unwraps it), so a surface
+names the list only in a frame that draws it. And it leans on how gpui 0.3.0 derives a node id;
+a pin that changed that would show as the focus staying on the field in `dump --focused`.
+`a11y.rs` has a test of the one fact it can hold without a window, that a `GlobalElementId`
+hashes as a single `u64`.
+
+Three things to know of the result. The focus is on a row whenever one is highlighted, which in
+the palette and a chooser is from the moment they open, so the field itself is never announced
+as the focus there (the switcher opens on its field while it has no rows, and the Search pane's
+field keeps the focus until Down). The control socket's `a11y_tree` still shows the focus on the
+field: gpui's dump records its own focus and its own active descendant, not the raw node's, so
+for this relation `dump` is the only witness. And an option's hotkeys, told as its keyboard
+shortcut, are in gpui's tree and reach nothing on Linux.
 
 Not in the tree yet although they sit beside these: the sidebar toggles (no name on 1.15.1; the
 1.16.2 names are recorded for when the pin moves), the vault profile's switcher, Help and
@@ -227,7 +275,8 @@ toggle from a button yet.
 `ribbon.rs` has two tests against the probe's JSON: the eleven labels are the eleven names in
 Obsidian's tree, and Obsidian's buttons are named generics out of the tab order, so a re-run of
 the probe on a later Obsidian that changes either fails a test rather than a reader's memory.
-`a11y.rs` has two more against the second probe: the placeholders the palette's, the switcher's
+`a11y.rs` has two more against the second probe (and that Obsidian's suggestion lists have no
+list box, option or `aria-activedescendant`, which is the departure the list boxes make): the placeholders the palette's, the switcher's
 and the panes' fields are made with are the names in Obsidian's tree (which is how the switcher's
 was found to end in an ellipsis character where Obsidian's ends in three full stops), and
 Obsidian's trees and suggestion lists have no tree, list box or `aria-` attribute to follow.
@@ -245,7 +294,7 @@ tools/atspi-probe/session.sh dump       # the tree, as an outline; --json FILE, 
 tools/atspi-probe/session.sh stop
 ```
 
-The outline shows each object's states, its attributes (`posinset`, `placeholder-text`) and,
+The outline shows each object's states, its attributes (`posinset`, `setsize`, `placeholder-text`), its relations (`controller-for`) and,
 where it has the Text interface, its text, caret and selection. `--focused` prints the one
 object that says it has the focus, under the path to it; `--select` moves a field's selection
 or caret the way a screen reader's review commands do.
@@ -299,34 +348,65 @@ adapters are compiled in, and that is all that is known of either.
 Done on 2026-12-24, second pass: a node for the focused text field (`text_input.rs`), and the
 trees.
 
-1. **A list driven from a text field**: the command palette, the quick switcher, the
-   suggestion popups, and the search results' keyboard row. The roles are known (a list box of
-   options; the results are a tree already). What is open is the focus: the row is beside the
-   field, so gpui's active descendant does not apply, and AccessKit's own needs a node id gpui
-   does not give for a real element. Two ways through, neither built: make the rows synthetic
-   children of the list (their ids are then known, and the field's raw node can name the
-   highlighted one), which means giving them bounds and a click by hand; or an accessor for an
-   element's node id in gpui, which is a change upstream. Decide by trying the first on the
-   palette, whose rows are uniform.
-2. **The tab headers, the Files pane's header and the sidebar toggles** (`workspace.rs`, left
+Done on 2026-12-25: **a list driven from a text field**, the first step of this list as it
+stood. The command palette, the quick switcher, the choosers and the editor's suggestion popup
+are list boxes of options, and the Search pane's field names the keyboard's row of its tree
+([[#What Scoria exposes]], "A list beside its field", has how). Checked through AT-SPI in the
+private session, a debug build on a throwaway vault, before and after
+(`tools/atspi-probe/results/2026-12-25-lists-*.json`):
+
+- Before: the palette open is `entry "Select a command..."` and nothing under or beside it;
+  Down leaves the focus on the entry. The switcher and a chooser the same. The editor's popup
+  is not in the tree at all.
+- The palette: `list box [vertical]` of `list item`s, `posinset=3 setsize=60` on the third of
+  sixty commands though fourteen are drawn; the entry reads `controller-for=(list box)` and has
+  `focusable` without `focused`; `--focused` reads `list item "Command palette: Open command
+  palette" [focused selectable selected]` on opening, `"Add alias"` and `"Add cursor above"`
+  after Down and Down, `"Toggle bold"` (`posinset=1 setsize=3`) after typing `bold`, and the
+  entry again once the text matches nothing and the list is gone.
+- The switcher: the focus on the entry while there is no row, then `list item "Alpha"`, and
+  `"Beta"` after Down. A chooser (Insert template): `"Daily"`, then `"Meeting"`; `click` on a
+  row through AT-SPI returned true.
+- The search results: the entry reads `controller-for=(tree)` and keeps the focus after a
+  query; Down puts it on `tree item "Alpha"` (a file's row), Down again on `tree item "Alpha
+  note about basalt."` (a match), and Up, Up gives it back to the entry.
+- The editor's popup after `[[a`: a `list box` of six `list item`s, `selectable selected` on
+  the highlighted one, moving with Down; the focus stays on the frame. `click` on `"Rocks/Scoria"`
+  through AT-SPI wrote `[[Scoria]]`.
+
+What could not be said, and why. The editor's popup has no focus to give: the keyboard is in
+the editor, which has no node (step 5 below), so the platform is told the window; a client
+hears the selection change at most. A field is not a combo box and says nothing of `expanded`
+or of having a popup: gpui has builders for the role and for `expanded`, but a combo box that
+is a text field as well is another role with other announcements, and it was left as the
+`entry` already checked. An option's keyboard shortcut reaches no AT-SPI client. The set size
+arrives only because a list box is one flat set (the adapter reads it from the container); a
+tree's still does not. Not run: Orca's log for these surfaces, the slash commands' popup (the
+same rows through the same code, the core plugin being off in the scratch vault), and anything
+on macOS or Windows.
+
+1. **The tab headers, the Files pane's header and the sidebar toggles** (`workspace.rs`, left
    alone twice on 2026-12-24 because other branches were in that file). Obsidian's tab headers
    are `group`s named by the title, with a named Close; a tab list of tabs with `selected` is
    the honest shape. The Files header's five names are already recorded. "Clear search" in a
    pane's filter (`tree::filter_field`) is a named icon button like them and has no node yet.
-3. **Modals and notices**: a dialog with a name; a notice needs a live region, which means the
+2. **Modals and notices**: a dialog with a name; a notice needs a live region, which means the
    raw node through `a11y_synthetic_children`.
-4. **The Settings window**: form controls against `settings.rs`'s rows; toggles are the first
+3. **The Settings window**: form controls against `settings.rs`'s rows; toggles are the first
    real use of `pressed`.
-5. **The reading view**: headings with levels, lists, links, tables, from `scoria-markdown`'s
+4. **The reading view**: headings with levels, lists, links, tables, from `scoria-markdown`'s
    tree, never a second parser. Text has to be given ids to exist at all.
-6. **The editor**, the hardest: a multi-line text input with the text, the caret and the
+5. **The editor**, the hardest: a multi-line text input with the text, the caret and the
    selection as synthetic text runs, live while typing. `editor.rs` and `scoria-text` own this.
    The text field showed what it costs: one run per line fragment of at most 255 characters
    (AccessKit indexes a run's characters with a byte), each with its characters' byte lengths
    and its word starts, the selection as a run and a character index, and `SetTextSelection`
    mapped back. For a note that is every visible line each frame, so it has to be built only
    while `Window::is_a11y_active`.
-7. Canvas, graph, Bases and PDF last, each needing a design of its own.
+   Its node is also what the suggestion popup waits for: the editor is above the popup, so
+   gpui's own `.aria_active_descendant()` on the highlighted row is then enough, with no
+   `ListFocus`.
+6. Canvas, graph, Bases and PDF last, each needing a design of its own.
 
 Smaller things the trees left: the inline rename fields of Files and Bookmarks
 (`inline_field.rs`) are not `TextInput`s and have no node; a row's `click` is its only action,

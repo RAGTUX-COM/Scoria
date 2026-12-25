@@ -11,10 +11,12 @@
 //! 31.5 px at 15 px text with their hotkeys as pills, a box at most 500 px
 //! wide and 300 px tall, 5 px under the line, and a selection that wraps.
 
+use crate::a11y::Accessible;
 use crate::editor::Editor;
 use crate::theme::Theme;
 use gpui::{
-    div, prelude::*, px, Context, FontWeight, HighlightStyle, Pixels, SharedString, StyledText,
+    div, prelude::*, px, AccessibleAction, App, Context, FontWeight, HighlightStyle, Pixels,
+    SharedString, StyledText, Window,
 };
 use scoria_suggest::{Accept, Item, Suggestion};
 use std::ops::Range;
@@ -131,6 +133,22 @@ pub struct Anchor {
     pub height: Pixels,
 }
 
+/// A click on the row at `ix` made by assistive technology. A row takes a
+/// mouse press and not a click, so the editor keeps the keyboard; gpui
+/// offers a client `click` only on an element with a click handler, so the
+/// row says the action itself and answers it as the press does.
+fn a11y_click(
+    ix: usize,
+    cx: &mut Context<Editor>,
+) -> impl Fn(Option<&accesskit::ActionData>, &mut Window, &mut App) + 'static {
+    let editor = cx.entity();
+    move |_, window, cx| {
+        editor.update(cx, |editor, cx| {
+            editor.accept_suggestion_at(ix, Accept::Whole, window, cx);
+        })
+    }
+}
+
 /// Draws the popup for `state` at `anchor`.
 pub fn render(
     state: &SuggestState,
@@ -174,6 +192,12 @@ pub fn render(
         let muted = matches!(item.item, Item::Literal) || item.downranked;
         div()
             .id(("suggest-row", ix))
+            // An option named by its text, the detail at its right the
+            // description. The editor has no node yet, so nothing can say
+            // the keyboard is on the row: `selected` is all there is.
+            .a11y_option(item.label.clone(), (ix + 1, state.items.len()), selected)
+            .when_some(item.detail.clone(), |d, detail| d.aria_description(detail))
+            .on_a11y_action(AccessibleAction::Click, a11y_click(ix, cx))
             .w_full()
             .h(px(ROW))
             .px_2()
@@ -214,6 +238,8 @@ pub fn render(
             }))
     });
     div()
+        .id("suggest-popup")
+        .a11y_list_box(state.items.len())
         .absolute()
         .left(left)
         .top(top)
@@ -295,6 +321,11 @@ fn render_slash(
         };
         div()
             .id(("slash-row", ix))
+            .a11y_option(item.label.clone(), (ix + 1, state.items.len()), selected)
+            .when(!hotkeys.is_empty(), |d| {
+                d.aria_keyshortcuts(hotkeys.join(" "))
+            })
+            .on_a11y_action(AccessibleAction::Click, a11y_click(ix, cx))
             .w_full()
             .h(px(SLASH_ROW - 1.0))
             .mb(px(1.))
@@ -347,6 +378,7 @@ fn render_slash(
     });
     div()
         .id("slash-popup")
+        .a11y_list_box(state.items.len())
         .absolute()
         .left(left)
         .top(top)

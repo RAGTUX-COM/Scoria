@@ -9881,6 +9881,14 @@ renderer did not send. Obsidian's listener is ordinary script reading `ctrlKey` 
 the run shows it does; whether Chromium's own Ctrl+wheel page zoom fires with the toggle off was
 therefore not observable, and the pinch gesture was not tried.
 
+**Scoria's pinch (2026-12-24, unprobed).** gpui raises a trackpad pinch as a `PinchEvent`, not a
+Ctrl wheel, so Scoria maps it itself: over a note (editor or reading view) with the toggle on, the
+changes in the gesture's scale add up and every tenth of scale is one pixel, spreading up and
+pinching down, the remainder carried within the gesture and dropped when a new one starts, between
+the same 10 and 30, kept as Ctrl+wheel's size is. The tenth is Scoria's choice, not observed.
+With the toggle off the pinch does nothing to the size. A canvas, a card being edited on it
+included, keeps the pinch as its zoom.
+
 ### Custom app icon
 
 At the default the row is "Custom app icon" / "Set a custom icon for the app" (no full stop) with

@@ -4245,9 +4245,30 @@ notes link to each other, to themselves by path, outward and from outside, in te
 - The new folder's row goes straight into inline rename with the name selected. A single note's *Make a copy*
   opens the copy, also byte-identical, with its inline title focused and selected.
 
-**Scoria** does the same since 2026-12-24 (`Vault::duplicate`), files whose names start with a dot included.
-**Not probed:** a *folder* whose name starts with a dot and a symbolic link, which Scoria leaves out without
-a word, and a note's copy with `showInlineTitle` off or in reading view, which just opens.
+**Dot folders, links and a copy that fails** (1.15.1 again, `tools/obsidian-probe/folder-copy-hidden.mjs`,
+results in `tools/obsidian-probe/results/2026-12-25-folder-copy-hidden.json`, on Linux):
+
+- A **folder whose name starts with a dot** is copied whole, one inside another included, and so is a `.git` in
+  an inner folder. A file's mode is kept (`755`).
+- A **symbolic link** is followed: the copy holds an ordinary file or folder with what the link points at, never
+  a link. That goes for a target elsewhere in the vault and for one **outside** it alike.
+- A **link that points at nothing** ends the copy there, and so does one that leads back into the folder, after
+  40 copies of the folder inside itself. So does a **file that cannot be read**. What was written by then stays,
+  the rest is missing, the new row does not go into rename, and **nothing is said**: no notice, no modal, only a
+  rejected promise in the console.
+
+**Scoria** (`Vault::duplicate`) does the same since 2026-12-24, and since 2026-12-25 for dot folders and for a
+link whose target is in the vault. It differs in three things:
+
+- A link out of the vault, a link to a folder around it (or around the folder being copied), a link that points
+  at nothing, and a pipe, socket or device are **left out**, and the copy goes on.
+- A notice says so, the first three by name with the reason and the rest counted: `Not copied to “Box 1”:
+  out.md (a link out of the vault) and gone.md (a broken link).` A whole copy says nothing, as in Obsidian.
+- A copy that stops half way says that too: `“Half 1” is incomplete: the copy stopped. Could not copy m.md:
+  permission was denied.` What was written stays and is listed; there is no rename, as in Obsidian.
+
+*Make a copy* on a link itself is still refused. **Not probed:** a pipe, Windows' junctions, and a note's copy
+with `showInlineTitle` off or in reading view, which just opens.
 
 ### The modal backdrop
 

@@ -1,0 +1,523 @@
+{
+ "probe": "folder-copy-hidden",
+ "startedAt": "2026-12-25T06:52:23.094Z",
+ "steps": {
+  "s01": {
+   "ok": true,
+   "source": {
+    "Box/.dotfile": {
+     "mode": "644",
+     "text": "d\n"
+    },
+    "Box/.hidden": "folder",
+    "Box/.hidden/.deeper": "folder",
+    "Box/.hidden/.deeper/x.md": {
+     "mode": "644",
+     "text": "In a dot folder in a dot folder.\n"
+    },
+    "Box/.hidden/in.md": {
+     "mode": "644",
+     "text": "In a dot folder.\n"
+    },
+    "Box/A.md": {
+     "mode": "644",
+     "text": "A.\n"
+    },
+    "Box/Plain": "folder",
+    "Box/Plain/.git": "folder",
+    "Box/Plain/.git/config": {
+     "mode": "644",
+     "text": "g\n"
+    },
+    "Box/dir-inside": {
+     "link": "../Elsewhere"
+    },
+    "Box/dir-outside": {
+     "link": "$VAULT-outside/dir"
+    },
+    "Box/link-near.md": {
+     "link": "A.md"
+    },
+    "Box/link-outside.md": {
+     "link": "$VAULT-outside/secret.md"
+    },
+    "Box/link-up.md": {
+     "link": "../Other.md"
+    },
+    "Box/run.sh": {
+     "mode": "755",
+     "text": "#!/bin/sh\n"
+    }
+   },
+   "clicked": true,
+   "now": {
+    "modals": [],
+    "notices": [],
+    "errors": [],
+    "renaming": [
+     "Box 1"
+    ]
+   },
+   "created": {
+    "Box 1": "folder",
+    "Box 1/.dotfile": {
+     "mode": "644",
+     "text": "d\n"
+    },
+    "Box 1/.hidden": "folder",
+    "Box 1/.hidden/.deeper": "folder",
+    "Box 1/.hidden/.deeper/x.md": {
+     "mode": "644",
+     "text": "In a dot folder in a dot folder.\n"
+    },
+    "Box 1/.hidden/in.md": {
+     "mode": "644",
+     "text": "In a dot folder.\n"
+    },
+    "Box 1/A.md": {
+     "mode": "644",
+     "text": "A.\n"
+    },
+    "Box 1/Plain": "folder",
+    "Box 1/Plain/.git": "folder",
+    "Box 1/Plain/.git/config": {
+     "mode": "644",
+     "text": "g\n"
+    },
+    "Box 1/dir-inside": "folder",
+    "Box 1/dir-inside/E.md": {
+     "mode": "644",
+     "text": "Elsewhere.\n"
+    },
+    "Box 1/dir-outside": "folder",
+    "Box 1/dir-outside/deep.md": {
+     "mode": "644",
+     "text": "outside, in a folder\n"
+    },
+    "Box 1/link-near.md": {
+     "mode": "644",
+     "text": "A.\n"
+    },
+    "Box 1/link-outside.md": {
+     "mode": "644",
+     "text": "outside the vault\n"
+    },
+    "Box 1/link-up.md": {
+     "mode": "644",
+     "text": "Other.\n"
+    },
+    "Box 1/run.sh": {
+     "mode": "755",
+     "text": "#!/bin/sh\n"
+    }
+   },
+   "originalChanged": [],
+   "indexed": [
+    "Box",
+    "Box/A.md",
+    "Box/Plain",
+    "Box/run.sh",
+    "Box/dir-outside",
+    "Box/link-outside.md",
+    "Box/dir-outside/deep.md",
+    "Box 1",
+    "Box 1/A.md",
+    "Box 1/Plain",
+    "Box 1/dir-inside",
+    "Box 1/dir-outside",
+    "Box 1/link-near.md",
+    "Box 1/link-outside.md",
+    "Box 1/link-up.md",
+    "Box 1/run.sh",
+    "Box 1/dir-inside/E.md",
+    "Box 1/dir-outside/deep.md"
+   ],
+   "ms": 5824
+  },
+  "s02": {
+   "ok": true,
+   "clicked": true,
+   "now": {
+    "modals": [],
+    "notices": [],
+    "errors": [
+     "rejection Error: ELOOP: too many symbolic links encountered, stat '$VAULT/Cyc/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self"
+    ],
+    "renaming": []
+   },
+   "created": {
+    "Cyc 1": "folder",
+    "Cyc 1/C.md": {
+     "mode": "644",
+     "text": "C.\n"
+    },
+    "Cyc 1/Inner": "folder",
+    "Cyc 1/Inner/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self": "folder",
+    "Cyc 1/Inner/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self": "folder",
+    "Cyc 1/Inner/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    },
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self": "folder",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md": {
+     "mode": "644",
+     "text": "I.\n"
+    }
+   },
+   "originalChanged": [],
+   "indexed": [
+    "Cyc",
+    "Cyc/C.md",
+    "Cyc/Inner",
+    "Cyc/Inner/I.md",
+    "Cyc 1",
+    "Cyc 1/C.md",
+    "Cyc 1/Inner",
+    "Cyc 1/Inner/I.md",
+    "Cyc 1/Inner/self",
+    "Cyc 1/Inner/self/I.md",
+    "Cyc 1/Inner/self/self",
+    "Cyc 1/Inner/self/self/I.md",
+    "Cyc 1/Inner/self/self/self",
+    "Cyc 1/Inner/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self",
+    "Cyc 1/Inner/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/self/I.md"
+   ],
+   "ms": 5831
+  },
+  "s03": {
+   "ok": true,
+   "clicked": true,
+   "now": {
+    "modals": [],
+    "notices": [],
+    "errors": [
+     "rejection Error: EACCES: permission denied, copyfile '$VAULT/Half/m.md' -> '$VAULT/Half 1/m.md'"
+    ],
+    "renaming": []
+   },
+   "created": {
+    "Half 1": "folder",
+    "Half 1/a.md": {
+     "mode": "644",
+     "text": "a\n"
+    }
+   },
+   "originalChanged": [],
+   "indexed": [
+    "Half",
+    "Half/a.md",
+    "Half/m.md",
+    "Half/z.md",
+    "Half 1",
+    "Half 1/a.md"
+   ],
+   "ms": 5833
+  },
+  "s04": {
+   "ok": true,
+   "clicked": true,
+   "now": {
+    "modals": [],
+    "notices": [],
+    "errors": [
+     "rejection Error: ENOENT: no such file or directory, stat '$VAULT/Gone/m.md'"
+    ],
+    "renaming": []
+   },
+   "created": {
+    "Gone 1": "folder",
+    "Gone 1/a.md": {
+     "mode": "644",
+     "text": "a\n"
+    }
+   },
+   "originalChanged": [],
+   "indexed": [
+    "Gone",
+    "Gone/a.md",
+    "Gone/z.md",
+    "Gone 1",
+    "Gone 1/a.md"
+   ],
+   "ms": 5830
+  }
+ },
+ "trust": null,
+ "windowAtStart": {
+  "title": "New tab - v.U96V - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "windowAtEnd": {
+  "title": "New tab - v.U96V - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T06:52:47.673Z"
+}

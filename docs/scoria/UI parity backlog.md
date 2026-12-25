@@ -441,8 +441,10 @@ it is Obsidian Sync's and Scoria has no store for it.
   [[Specification#Copying a folder, 2026-12-24]]): it rewrites none, so the bytes match.
   Since 2026-12-24 the new folder's row goes into inline rename, files whose names start with a dot are
   copied too, and a note's copy opens with its inline title focused and selected, all as in Obsidian.
-  **Still open**: a *folder* whose name starts with a dot is left out of the copy without a word (as is
-  a symbolic link); what Obsidian does with either was not probed.
+  **Landed 2026-12-25**, on a probe of the same day (`folder-copy-hidden.mjs`): folders whose names start
+  with a dot are copied, a link is copied as what it points at when that is in the vault, and what is left
+  out (a link out of the vault, a broken one, one back into the folder) or a copy that stopped half way is
+  said in a notice, where Obsidian says nothing.
 - *Open in new window* (2026-11-09) is drawn on every menu that had it, since the popout windows
   exist (multi-window step 3, see [[Development#Multi-window, the design, 2026-11-09]]), and
   `open-link-in-new-window` runs.

@@ -654,6 +654,37 @@ was not probed. **Not covered:** quitting drops refused edits and no one sees th
 embedded in a note whose file is deleted; a kept canvas or base renamed in Scoria, whose view does not
 follow the rename as the editor does.
 
+### A folder copy that says what it left out, 2026-12-25
+
+*Make a copy* on a folder left out folders whose names start with a dot, and symbolic links, and said nothing.
+Asked first (`tools/obsidian-probe/folder-copy-hidden.mjs`, 1.15.1,
+[[Specification#Copying a folder, 2026-12-24]]): Obsidian copies the dot folders, follows every link, and ends
+without a word at the first thing it cannot read.
+
+**What changed.** `FolderCopy` (`scoria-vault/src/ops.rs`) replaces the walk. It goes by name order and copies
+every folder. A link is resolved with `canonicalize`, and its target copied in its place, only when
+
+- the target is under the resolved vault folder, so nothing outside is read;
+- no folder being copied at that moment is the target or lies under it, which is what a cycle is: also a link
+  reached through another link, and one to the vault's own top, which holds the copy being written;
+- the target is not in the copy itself (a link to `Sub 1` made before there was one pointed at nothing).
+
+The rest goes into `Copied::left_out` with its reason, and `Copied::shortfall` makes the notice's sentence.
+`copy_new` still opens with `O_NOFOLLOW` and writes with `create_new`, so nothing is written over.
+
+**Half way.** `Vault::duplicate` used to answer a failed folder copy with the error alone: the notice named the
+file, not that a partial copy stood there, and the tree did not show it before the watcher did. Now it answers
+`Ok` with `Copied::stopped`, the changes of what was written are indexed at once, and the notice calls the copy
+incomplete. Only a copy that never began is an `Err`.
+
+**Checked.** Unit tests over links in, out, broken, to themselves, to the parent, the vault's top and the copy;
+a pipe; an unreadable file; a dot folder in a dot folder. **Driven** in the debug build over the control socket in
+a private headless sway: the probe's own `Box`, `Cyc`, `Half` and `Gone` copied from the Files view's menu, the
+notices read from the state dump and the copies from disk.
+
+**Left as it is.** The copy runs on the UI thread, as before. Folders linking to each other without a cycle
+can multiply, as in Obsidian. A copied folder gets the default permissions, its files their own.
+
 ### The index's long readers, 2026-12-24
 
 The follow-up to [[#The index's locks, 2026-12-24]]: the long readers of the index made short,
@@ -1205,7 +1236,8 @@ empty group. `split_off` is the half of `split_beside` the two share.
 
 **Make a copy.** A folder's copy has its row in inline rename (`name_new_folder`, New folder's own
 path) and a note's copy opens with its inline title focused. The copy now takes the files whose names
-start with a dot; a *folder* whose name does was not in the probe's fixture and is still left out.
+start with a dot; a *folder* whose name does was not in the probe's fixture and was left out until
+[[#A folder copy that says what it left out, 2026-12-25]].
 Copying also became stricter: the files are made with `create_new`, so nothing on disk is written
 over and no link standing at the new name is written through, and a symbolic link as the source is
 refused rather than copied as what it points at. A note's copy with `showInlineTitle` off just opens:
@@ -2316,7 +2348,7 @@ column is brought up to date with what was built from the table later the same d
 | [[Specification#Leaving a Bases cell, its list keys and three panels, 2026-12-24\|A Bases cell and three panels]] | Escape discards text and a number but **keeps** a list's typed item; Hide all writes `groupOrder: []` | the same |
 | [[Specification#A new note without an inline title, in reading mode, and in a new pane\|A new note]] | the view header's title when there is no inline one; edits in reading mode too; a split for the new pane | the same |
 | [[Specification#Where a plugin's menu rows land, 2026-12-24\|A plugin's menu rows]] | no section goes before Rename... and Delete; load order; the selection from before the click | the same, but no `file-menu` rows on a wikilink in the editor |
-| [[Specification#Copying a folder, 2026-12-24\|Copying a folder]] | bytes copied, no link rewritten | the same; folders whose names start with a dot are left out |
+| [[Specification#Copying a folder, 2026-12-24\|Copying a folder]] | bytes copied, no link rewritten | the same; folders whose names start with a dot too since 2026-12-25 |
 
 **Three earlier readings were wrong**, each because the run that made them could not tell two explanations
 apart: `foo AND` found nothing because the notes held no "and", not because an operator dangled; "typing

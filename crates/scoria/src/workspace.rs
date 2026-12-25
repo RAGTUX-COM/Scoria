@@ -1639,14 +1639,16 @@ impl VaultState {
     }
 
     /// Copies a file or folder next to itself (`Name 1.ext`, `Name 1`) and
-    /// indexes the copy.
-    pub fn duplicate(&self, path: &str) -> Result<(String, Changes), String> {
-        let (target, files) = self
+    /// indexes the copy. The [`Copied`](scoria_vault::ops::Copied) comes
+    /// back without its changes, which are in the [`Changes`].
+    pub fn duplicate(&self, path: &str) -> Result<(scoria_vault::ops::Copied, Changes), String> {
+        let mut copied = self
             .vault
             .write()
             .duplicate(path)
             .map_err(|e| e.user_message())?;
-        Ok((target, self.absorb(files)))
+        let files = std::mem::take(&mut copied.changes);
+        Ok((copied, self.absorb(files)))
     }
 
     /// The rewrites a rename would need, without doing anything:
@@ -12925,8 +12927,11 @@ impl Workspace {
         };
         let is_folder = state.vault().absolute(path).is_dir();
         match state.duplicate(path) {
-            // Nothing is reported for a copy that worked.
-            Ok((copy, changes)) if is_folder => {
+            // Nothing is reported for a whole copy. One that goes without
+            // something says what, where Obsidian says nothing, and one that
+            // stopped half way is not offered for renaming
+            // (`folder-copy-hidden.mjs`, 2026-12-25).
+            Ok((copied, changes)) if is_folder => {
                 // An empty folder's copy changes no file, and
                 // `after_changes` would leave the tree as it was.
                 if changes.files.is_empty() {
@@ -12934,9 +12939,15 @@ impl Workspace {
                 } else {
                     self.after_changes(changes, cx);
                 }
-                self.name_new_folder(&copy, window, cx);
+                if copied.stopped.is_none() {
+                    self.name_new_folder(&copied.path, window, cx);
+                }
+                if let Some(shortfall) = copied.shortfall() {
+                    self.report(shortfall, cx);
+                }
             }
-            Ok((copy, changes)) => {
+            Ok((copied, changes)) => {
+                let copy = copied.path;
                 self.after_changes(changes, cx);
                 self.open_file(copy.clone(), None, cx);
                 if self.current.as_deref() == Some(copy.as_str())
@@ -27900,7 +27911,7 @@ mod tests {
         );
         assert!(state.cache().file("Deep/Also Missing.md").is_some());
         assert!(state.vault().folders().contains(&"Deep".to_string()));
-        let (copy, _) = state.duplicate("A.md").unwrap();
+        let copy = state.duplicate("A.md").unwrap().0.path;
         assert_eq!(copy, "A 1.md");
         assert_eq!(
             fs::read_to_string(dir.path().join("A 1.md")).unwrap(),

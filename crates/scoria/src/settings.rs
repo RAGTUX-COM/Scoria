@@ -2692,9 +2692,10 @@ pub enum SettingsEvent {
     Report(String),
     /// File recovery's **View**: the snapshots modal over the vault.
     ViewSnapshots,
-    /// A new Scoria was started on this vault ("Relaunch"): this one quits,
-    /// with everything saved first.
-    Quit,
+    /// "Relaunch" was pressed: the workspace saves everything, and only if
+    /// it may then quit starts a new Scoria on this vault and goes
+    /// ([`relaunch_once_quit`]).
+    Relaunch,
     /// File recovery's **Clear**, its question answered Clear: every
     /// snapshot of the vault deleted.
     ClearSnapshots,
@@ -6183,23 +6184,11 @@ impl SettingsView {
         cx.notify();
     }
 
-    /// "Relaunch": a new Scoria on this vault, in a window of its own so it
-    /// does not hand itself back to this one, then this one quits.
+    /// "Relaunch": asked of the workspace, which has to agree to quit before
+    /// anything is started.
     fn relaunch(&mut self, cx: &mut Context<Self>) {
-        let Some(state) = self.state.clone() else {
-            return;
-        };
-        let spawned = std::env::current_exe().and_then(|exe| {
-            std::process::Command::new(exe)
-                .arg(&state.root)
-                .arg("--new-window")
-                .spawn()
-        });
-        match spawned {
-            Ok(_) => cx.emit(SettingsEvent::Quit),
-            Err(err) => cx.emit(SettingsEvent::Report(format!(
-                "Scoria could not be relaunched: {err}"
-            ))),
+        if self.state.is_some() {
+            cx.emit(SettingsEvent::Relaunch);
         }
     }
 
@@ -8670,9 +8659,51 @@ impl Render for SettingsWindow {
     }
 }
 
+/// A new Scoria on the vault at `root`, in a window of its own so it does
+/// not hand itself back to the one that started it.
+pub(crate) fn start_scoria_on(root: &std::path::Path) -> std::io::Result<()> {
+    let exe = std::env::current_exe()?;
+    let mut new = std::process::Command::new(exe);
+    new.arg(root).arg("--new-window").spawn().map(|_| ())
+}
+
+/// "Relaunch", in the one order that is safe: `may_quit` saves everything
+/// and answers whether this Scoria can go, and `start` runs the new one only
+/// when it can. Started first, the new one was on the vault beside this one
+/// whenever the quit was refused for edits that could be written nowhere.
+/// Answers whether to quit; a new one that would not start is an error, and
+/// this one stays.
+pub(crate) fn relaunch_once_quit(
+    may_quit: impl FnOnce() -> bool,
+    start: impl FnOnce() -> std::io::Result<()>,
+) -> std::io::Result<bool> {
+    if !may_quit() {
+        return Ok(false);
+    }
+    start().map(|()| true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A quit that is refused starts nothing: two Scorias on one vault is
+    /// what "Relaunch" must never leave.
+    #[test]
+    fn relaunch_starts_the_new_scoria_only_once_this_one_may_quit() {
+        let started = std::cell::Cell::new(0);
+        let start = || {
+            started.set(started.get() + 1);
+            Ok(())
+        };
+        assert!(!relaunch_once_quit(|| false, start).unwrap());
+        assert_eq!(started.get(), 0);
+        assert!(relaunch_once_quit(|| true, start).unwrap());
+        assert_eq!(started.get(), 1);
+        // The new one would not start: this one stays.
+        let failed = || Err(std::io::Error::other("no such file"));
+        assert!(relaunch_once_quit(|| true, failed).is_err());
+    }
 
     fn stroke(s: &str) -> Keystroke {
         // gpui 0.3: `Keystroke::parse` takes a `&'static str`; a run-time

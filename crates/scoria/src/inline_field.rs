@@ -307,6 +307,63 @@ pub fn selected_text_range(editing: &(impl Composing + ?Sized)) -> UTF16Selectio
     }
 }
 
+/// A composition whose field was written and closed under the input
+/// method: the app going, or the mode changing, with text half composed in
+/// a properties field or a table cell. The text went into the note as it
+/// stood, as a browser's blur commits a composition. The input method does
+/// not know: its next step of the composition, and the text it commits for
+/// it, would land in the note a second time, at the caret, so they are
+/// dropped here until the composition ends.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct LeftComposition(Option<Left>);
+
+/// The text of a left composition as the input method last had it, and
+/// whether it has sent a step since the field closed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Left {
+    text: String,
+    went_on: bool,
+}
+
+impl LeftComposition {
+    /// A field was closed: `composed` is the text its composition held,
+    /// `None` when it had none.
+    pub fn leave(&mut self, composed: Option<String>) {
+        self.0 = composed.filter(|text| !text.is_empty()).map(|text| Left {
+            text,
+            went_on: false,
+        });
+    }
+
+    /// The input method let go of the composition.
+    pub fn end(&mut self) {
+        self.0 = None;
+    }
+
+    /// Whether `text` from the input method is that composition's and goes
+    /// nowhere: a further step of it (`marked`), or its commit. A commit is
+    /// its own when it is of the text last composed, or of any text once
+    /// the input method has gone on composing since the field closed: `ni
+    /// hao` composed on is committed as `你好`, and that landed at the
+    /// caret, in the frontmatter the field was in. Other text with no step
+    /// before it -- a key typed after an input method that dropped the
+    /// composition without a word -- is kept, and ends the watch.
+    pub fn takes(&mut self, marked: bool, text: &str) -> bool {
+        let Some(left) = self.0.as_mut() else {
+            return false;
+        };
+        if marked && !text.is_empty() {
+            left.text = text.to_string();
+            left.went_on = true;
+            return true;
+        }
+        // An emptied composition is a cancelled one; a commit ends it.
+        let own = marked || left.went_on || left.text == text;
+        self.0 = None;
+        own
+    }
+}
+
 pub fn marked_text_range(editing: &(impl Composing + ?Sized)) -> Option<Range<usize>> {
     let marked = editing.marked()?;
     let text = editing.text();
@@ -492,6 +549,48 @@ mod tests {
     /// replaces it: the 2026-10-25 pass read the selection as `Beta` on
     /// `Beta.md` and `cover` on `cover.png` -- the basename, never the
     /// extension.
+    /// A field closed with text half composed: the text is in the note
+    /// once. The steps the input method still sends and its commit are
+    /// dropped; a cancel ends it; and a key that is not the composition's
+    /// is typed.
+    #[test]
+    fn a_composition_left_behind_is_not_written_again() {
+        let mut left = LeftComposition::default();
+        assert!(!left.takes(false, "a") && !left.takes(true, "に"));
+        // Committed as it was written.
+        left.leave(Some("に".into()));
+        assert!(left.takes(false, "に"));
+        assert!(!left.takes(false, "に"), "only once");
+        // Composed further, then committed: the commit is of the step last
+        // sent.
+        left.leave(Some("に".into()));
+        assert!(left.takes(true, "にほ") && left.takes(true, "日本"));
+        assert!(left.takes(false, "日本"));
+        assert!(!left.takes(false, "x"));
+        // Composed further and committed as other text than the last step
+        // showed, as a pinyin input method does.
+        left.leave(Some("ni".into()));
+        assert!(left.takes(true, "ni hao"));
+        assert!(left.takes(false, "你好"));
+        assert!(!left.takes(false, "你好"), "only once");
+        // Cancelled.
+        left.leave(Some("に".into()));
+        assert!(left.takes(true, ""));
+        assert!(!left.takes(false, "に"));
+        // The input method said nothing more, and a key was typed.
+        left.leave(Some("に".into()));
+        assert!(!left.takes(false, "a"));
+        assert!(!left.takes(false, "に"));
+        left.leave(Some("に".into()));
+        left.end();
+        assert!(!left.takes(false, "に"));
+        // No composition, nothing to watch for.
+        left.leave(None);
+        assert!(!left.takes(false, ""));
+        left.leave(Some(String::new()));
+        assert!(!left.takes(true, "n"));
+    }
+
     #[test]
     fn a_field_opened_on_a_row_has_the_whole_name_selected() {
         let editing = Editing::selected("Beta");

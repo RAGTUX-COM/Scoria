@@ -172,8 +172,8 @@ display); `jig launch-check` builds the debug app and runs it.
 The same script then runs `crates/scoria-control/examples/smoke_check.rs` (2026-12-25), which is
 the only automated check of what the app crate does with a key or with another program's write:
 that crate has no gpui test harness, and Ctrl+Q saving nothing shipped in every release until it
-was driven by hand ([[#Unsaved canvas and base edits, 2026-12-24]]). It starts the app four more
-times (three on Windows), each on a throwaway vault with a configuration folder of its own (`SCORIA_CONFIG_DIR`), and
+was driven by hand ([[#Unsaved canvas and base edits, 2026-12-24]]). It starts the app five more
+times (four on Windows), each on a throwaway vault with a configuration folder of its own (`SCORIA_CONFIG_DIR`), and
 reads the files from the disk itself:
 
 | Check (`--only`) | Driven | Has to hold |
@@ -185,6 +185,9 @@ reads the files from the disk itself:
 | | the folder writable again, `notice_action` `copy`, `quit` | `Shared 1.md` holds the edits, exit 0, the file still as written |
 | `quit-canvas` | Select all, Right, and the quit key at once | after the exit the card's `x` in the file is right of where it was |
 | `term-note` (Unix) | as `quit-note`, with SIGTERM sent to the process in place of the key | exit 0, the note holds the typing and `workspace.json` names the note |
+| `config-outside` | `app.json` rewritten by the check itself, then `editor:toggle-readable-line-length` at once | the file is the other program's keys in their order with the one key changed, byte for byte |
+| | `bookmarks.json` rewritten with one bookmark, then `bookmarks:bookmark-current-view` and Enter | both bookmarks, the outside one first with its unknown keys |
+| | `hotkeys.json` rewritten with a binding for Toggle bold | `list_commands` gives the command that hotkey, without a restart |
 
 The quit key is sent as `secondary-q`, which gpui resolves to Cmd+Q on macOS and Ctrl+Q elsewhere,
 as the app binds it. Nothing waits a fixed time: each wait asks `state` or reads the file every

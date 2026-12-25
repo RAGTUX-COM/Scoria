@@ -233,6 +233,18 @@ icons!(
     "vault",
     // The editor menu's Edit link and Edit tag rows (2026-12-24).
     "text-cursor-input",
+    // A table's menu (2026-12-25). Obsidian's `arrow-down-az` and
+    // `arrow-up-za` are Lucide's `arrow-down-a-z` and `arrow-up-z-a`, and
+    // its `align-center` and `align-right` Lucide's `text-align-center`
+    // and `text-align-end`, as `align-left` is `text-align-start`.
+    "panel-top-close",
+    "panel-bottom-close",
+    "panel-left-close",
+    "panel-right-close",
+    "align-center",
+    "align-right",
+    "arrow-down-az",
+    "arrow-up-za",
 );
 
 /// The logo, the one bundled asset that is not a monochrome icon. It is

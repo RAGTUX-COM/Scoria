@@ -205,6 +205,10 @@ pub enum Section {
     /// A section a community plugin named that this menu draws no row of,
     /// by its place in the menu ([`with_plugin_rows`]).
     Plugin(u8),
+    /// `table`: the Row and Column rows of a table cell's menu.
+    Table,
+    /// `table-sort`: its two sort rows.
+    TableSort,
 }
 
 impl Section {
@@ -228,6 +232,8 @@ impl Section {
             Section::View => "view",
             Section::System => "system",
             Section::Danger => "danger",
+            Section::Table => "table",
+            Section::TableSort => "table-sort",
             Section::Bare | Section::Remove | Section::Group(_) | Section::Plugin(_) => "",
         }
     }
@@ -378,6 +384,11 @@ pub enum Pick {
     // ----- a community plugin's rows -----------------------------------------
     /// The menu's [`PluginRow`] of that index: the plugin is told of it.
     Plugin(u16),
+    // ----- a table cell's rows -------------------------------------------------
+    /// A row of the Row and Column submenus, or one of the two sorts: the
+    /// table command of that name, run on the cell the menu was opened on
+    /// ([`Target::Table`]).
+    Table(scoria_text::table::TableCommand),
 }
 
 /// A row a community plugin added to a menu as it opened (its
@@ -408,6 +419,43 @@ pub struct PluginRow {
 fn section_order(target: &Target) -> &'static [&'static str] {
     match target {
         Target::Rendered { on, .. } => section_order(on),
+        // A cell's menu: what it is on, with the table's two sections after
+        // the link's or the text's own rows. Where a plugin's rows land in
+        // it was not probed.
+        Target::Table { under, .. } => match under.as_deref().map(Target::unwrapped) {
+            Some(Target::Editor(_)) => &[
+                "title",
+                "correction",
+                "spellcheck",
+                "open",
+                "selection-link",
+                "selection",
+                "selection.format",
+                "clipboard",
+                "info",
+                "table",
+                "table-sort",
+                "action",
+                "view",
+                "",
+                "danger",
+                "system",
+            ],
+            _ => &[
+                "title",
+                "open",
+                "action-primary",
+                "action",
+                "clipboard",
+                "info",
+                "table",
+                "table-sort",
+                "view",
+                "system",
+                "",
+                "danger",
+            ],
+        },
         Target::Editor(_) => &[
             "title",
             "correction",
@@ -585,8 +633,23 @@ pub enum Target {
     /// words as drawn, whatever else is selected (Obsidian 1.15.1,
     /// `link-places.mjs` `p01`, `p02`, 2026-12-25). In a table's cell
     /// Obsidian puts the table's own rows (Row, Column, the two sorts)
-    /// after Copy; Scoria's tables have no such menu yet.
+    /// after Copy ([`Target::Table`]).
     Rendered { on: Box<Target>, text: String },
+    /// A right click in a cell of a table Live Preview edits (Obsidian
+    /// 1.15.1, `table-menu.mjs` `t01`, `t02`, 2026-12-25): **Row** and
+    /// **Column**, each a submenu, and the two sorts ([`table_rows`]).
+    /// `under` is what the click was on besides: nothing in a cell whose
+    /// field is shut, where the table's rows are the whole menu, on plain
+    /// words, bold text, a tag and an embed alike; a link
+    /// ([`Target::Rendered`]), whose rows stand above the table's, with
+    /// **Copy path** and the system rows of a link to a file below them;
+    /// or the text of the cell's open field ([`Target::Editor`]), whose
+    /// rows stand above the table's too. The reading view and Source mode
+    /// have no such rows.
+    Table {
+        spot: TableSpot,
+        under: Option<Box<Target>>,
+    },
     /// A right click in the editor's text, in either editing mode: the
     /// probe raised the same rows in Live Preview and in Source mode.
     Editor(EditorClick),
@@ -688,6 +751,27 @@ pub enum BookmarkKind {
     Blank,
 }
 
+/// The cell a table's menu was opened on, and which of its rows have
+/// somewhere to go.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TableSpot {
+    /// Where the table's first cell starts, which names the table.
+    pub table: usize,
+    /// The cell's row, the header being 0, and its column.
+    pub row: usize,
+    pub col: usize,
+    /// Whether the row can move up and down and the column left and right.
+    /// A row that cannot is left out, not greyed: **Move row up** in the
+    /// header, **Move row down** in the last row, the column's two at the
+    /// table's sides.
+    pub row_up: bool,
+    pub row_down: bool,
+    pub col_left: bool,
+    pub col_right: bool,
+    /// Whether the cell's field is open, the right click inside it.
+    pub open: bool,
+}
+
 /// A right click in the editor: what it landed on, and the selection as it
 /// stood when it arrived.
 ///
@@ -763,6 +847,9 @@ impl Target {
     pub fn unwrapped(&self) -> &Target {
         match self {
             Target::Rendered { on, .. } => on,
+            Target::Table {
+                under: Some(under), ..
+            } => under.unwrapped(),
             other => other,
         }
     }
@@ -782,6 +869,7 @@ impl Target {
             | Target::Note { path, .. }
             | Target::Search { path, .. } => path,
             Target::Rendered { on, .. } => on.path(),
+            Target::Table { under, .. } => under.as_deref().map_or("", Target::path),
             Target::Blank
             | Target::External(_)
             | Target::Dangling(_)
@@ -801,6 +889,7 @@ impl Target {
         match self {
             Target::External(link) | Target::Dangling(link) => Some(link),
             Target::Rendered { on, .. } => on.link(),
+            Target::Table { under, .. } => under.as_deref().and_then(Target::link),
             Target::Editor(click) => match &click.spot {
                 Spot::External(link) | Spot::Dangling(link) | Spot::Reference(link) => Some(link),
                 _ => None,
@@ -1068,6 +1157,31 @@ pub fn items(target: &Target) -> Vec<Item> {
                 .position(|row| !matches!(row.section, S::Open | S::Action))
                 .unwrap_or(rows.len());
             rows.insert(at, item("Copy", "copy", S::Clipboard, P::CopyLinkText));
+            rows
+        }
+        Target::Table { spot, under } => {
+            let mut rows = match under.as_deref() {
+                // The open field is a field of its own, not the note's
+                // text, and the editor's rows do not act on it: they are
+                // listed where Obsidian has them, and not carried out.
+                Some(Target::Editor(click)) => editor_items(click)
+                    .into_iter()
+                    .map(|row| Item {
+                        pick: P::NotBuilt,
+                        disabled: true,
+                        submenu: Vec::new(),
+                        ..row
+                    })
+                    .collect(),
+                Some(on) => items(on),
+                None => Vec::new(),
+            };
+            // Above Copy path and the system rows, below everything else.
+            let at = rows
+                .iter()
+                .position(|row| matches!(row.section, S::Unsectioned | S::System | S::Danger))
+                .unwrap_or(rows.len());
+            rows.splice(at..at, table_rows(spot));
             rows
         }
         Target::Editor(click) => editor_items(click),
@@ -1914,6 +2028,82 @@ fn editor_items(click: &EditorClick) -> Vec<Item> {
     out
 }
 
+/// A table cell's own rows (Obsidian 1.15.1, `table-menu.mjs` `t01`):
+/// **Row** and **Column** in `table`, both `lucide-table`, then the two
+/// sorts in `table-sort`. Row's submenu is Add row above and below
+/// (`table-add`), Move row up and down (`table-move`), Duplicate row and
+/// Delete row (`table-modify`); Column's is Add column to the left and to
+/// the right, Move column left and right, Align left, center and right
+/// (`table-align`), Duplicate column and Delete column. A move with nowhere
+/// to go is left out, and its separator with the pair. Every row is the
+/// table command of its name, and each rewrote the note as that command
+/// does (`t03`, `t06`, `t09`); the sorts have no command.
+fn table_rows(spot: &TableSpot) -> Vec<Item> {
+    use scoria_text::table::TableCommand as C;
+    let row = |label, icon, group, cmd| item(label, icon, Section::Group(group), Pick::Table(cmd));
+    let mut rows = vec![
+        row("Add row above", "panel-top-close", 0, C::RowBefore),
+        row("Add row below", "panel-bottom-close", 0, C::RowAfter),
+    ];
+    if spot.row_up {
+        rows.push(row("Move row up", "arrow-up", 1, C::RowUp));
+    }
+    if spot.row_down {
+        rows.push(row("Move row down", "arrow-down", 1, C::RowDown));
+    }
+    rows.push(row("Duplicate row", "copy", 2, C::RowCopy));
+    rows.push(row("Delete row", "trash-2", 2, C::RowDelete));
+    let mut columns = vec![
+        row(
+            "Add column to the left",
+            "panel-left-close",
+            0,
+            C::ColBefore,
+        ),
+        row(
+            "Add column to the right",
+            "panel-right-close",
+            0,
+            C::ColAfter,
+        ),
+    ];
+    if spot.col_left {
+        columns.push(row("Move column left", "arrow-left", 1, C::ColLeft));
+    }
+    if spot.col_right {
+        columns.push(row("Move column right", "arrow-right", 1, C::ColRight));
+    }
+    columns.extend([
+        row("Align left", "align-left", 2, C::AlignLeft),
+        row("Align center", "align-center", 2, C::AlignCenter),
+        row("Align right", "align-right", 2, C::AlignRight),
+        row("Duplicate column", "copy", 3, C::ColCopy),
+        row("Delete column", "trash-2", 3, C::ColDelete),
+    ]);
+    vec![
+        Item {
+            submenu: rows,
+            ..item("Row", "table", Section::Table, Pick::Command(""))
+        },
+        Item {
+            submenu: columns,
+            ..item("Column", "table", Section::Table, Pick::Command(""))
+        },
+        item(
+            "Sort by column (A to Z)",
+            "arrow-down-az",
+            Section::TableSort,
+            Pick::Table(C::SortAscending),
+        ),
+        item(
+            "Sort by column (Z to A)",
+            "arrow-up-za",
+            Section::TableSort,
+            Pick::Table(C::SortDescending),
+        ),
+    ]
+}
+
 /// A submenu row that runs `id`.
 fn command_row(label: &'static str, icon: &'static str, group: u8, id: &'static str) -> Item {
     item(label, icon, Section::Group(group), Pick::Command(id))
@@ -2140,6 +2330,7 @@ pub fn describe(menu: &Menu) -> Value {
         Target::Row(_) => "row",
         Target::Property { .. } => "property",
         Target::Rendered { .. } => "rendered-link",
+        Target::Table { .. } => "table",
         Target::SideTab { .. } => "side-tab",
         Target::Bookmark { .. } => "bookmark",
         Target::Tab { .. } => "tab",
@@ -2169,6 +2360,10 @@ pub fn describe(menu: &Menu) -> Value {
     }
     if let Target::SideTab { kind, .. } = &menu.target {
         value["kind"] = json!(kind);
+    }
+    // The cell a table's rows act on, whatever else the menu is on.
+    if let Target::Table { spot, .. } = &menu.target {
+        value["table"] = json!({ "row": spot.row, "col": spot.col, "field_open": spot.open });
     }
     // The open submenu's rows, so a harness that hovered one can read it.
     if let Some(row) = menu.submenu.row.and_then(|ix| items.get(ix)) {
@@ -4498,6 +4693,177 @@ mod tests {
         let value = describe(&menu);
         let drawn = value["items"].as_array().unwrap();
         assert_eq!(drawn[drawn.len() - 3..], ["---", "ONE", "FOUR"]);
+    }
+
+    /// A table cell's menu, row for row as Obsidian 1.15.1 drew it
+    /// (`table-menu.mjs` `t01`, `t02`): the table's rows alone on a cell,
+    /// under a link's and under the open field's, a move with nowhere to
+    /// go left out with its separator, and every icon bundled.
+    #[test]
+    fn a_table_cells_menu_has_obsidians_rows() {
+        use scoria_text::table::TableCommand as C;
+        let spot = TableSpot {
+            table: 8,
+            row: 2,
+            col: 1,
+            row_up: true,
+            row_down: true,
+            col_left: true,
+            col_right: true,
+            open: false,
+        };
+        let on = |spot, under: Option<Target>| Target::Table {
+            spot,
+            under: under.map(Box::new),
+        };
+        let table = [
+            "Row",
+            "Column",
+            "---",
+            "Sort by column (A to Z)",
+            "Sort by column (Z to A)",
+        ];
+        let cell = on(spot, None);
+        assert_eq!(drawn(&cell), table);
+        assert_eq!(cell.path(), "");
+        let rows = items(&cell);
+        assert_eq!(
+            drawn_items(&rows[0].submenu),
+            [
+                "Add row above",
+                "Add row below",
+                "---",
+                "Move row up",
+                "Move row down",
+                "---",
+                "Duplicate row",
+                "Delete row"
+            ]
+        );
+        assert_eq!(
+            drawn_items(&rows[1].submenu),
+            [
+                "Add column to the left",
+                "Add column to the right",
+                "---",
+                "Move column left",
+                "Move column right",
+                "---",
+                "Align left",
+                "Align center",
+                "Align right",
+                "---",
+                "Duplicate column",
+                "Delete column"
+            ]
+        );
+        assert_eq!(rows[2].pick, Pick::Table(C::SortAscending));
+        assert_eq!(rows[3].pick, Pick::Table(C::SortDescending));
+        assert_eq!(rows[0].submenu[5].pick, Pick::Table(C::RowDelete));
+        assert_eq!(rows[1].submenu[5].pick, Pick::Table(C::AlignCenter));
+        for row in rows
+            .iter()
+            .flat_map(|r| std::iter::once(r).chain(&r.submenu))
+        {
+            let path = format!("icons/{}.svg", row.icon);
+            assert!(
+                crate::assets::Assets.load(&path).unwrap().is_some(),
+                "{} wants {path}",
+                row.label
+            );
+            assert!(!row.disabled, "{}", row.label);
+        }
+        // The header's last column of a table with a body: one move each.
+        let corner = TableSpot {
+            row_up: false,
+            col_right: false,
+            ..spot
+        };
+        let rows = items(&on(corner, None));
+        assert_eq!(
+            drawn_items(&rows[0].submenu)[2..5],
+            ["---", "Move row down", "---"]
+        );
+        assert_eq!(
+            drawn_items(&rows[1].submenu)[2..5],
+            ["---", "Move column left", "---"]
+        );
+        // A header alone, one column: no move, and no separator for them.
+        let alone = TableSpot {
+            row_up: false,
+            row_down: false,
+            col_left: false,
+            col_right: false,
+            ..spot
+        };
+        let rows = items(&on(alone, None));
+        assert_eq!(
+            drawn_items(&rows[0].submenu),
+            [
+                "Add row above",
+                "Add row below",
+                "---",
+                "Duplicate row",
+                "Delete row"
+            ]
+        );
+        assert_eq!(drawn_items(&rows[1].submenu).len(), 9);
+
+        // Under a link's rows; Copy path and the system rows come last.
+        let rendered = |on: Target, text: &str| Target::Rendered {
+            on: Box::new(on),
+            text: text.into(),
+        };
+        let external = on(
+            spot,
+            Some(rendered(Target::External("https://e.com".into()), "c")),
+        );
+        assert_eq!(
+            drawn(&external),
+            [
+                &[
+                    "Open link in default browser",
+                    "---",
+                    "Copy",
+                    "---",
+                    "Copy URL",
+                    "---"
+                ][..],
+                &table
+            ]
+            .concat()
+        );
+        assert_eq!(external.link(), Some("https://e.com"));
+        let dangling = on(
+            spot,
+            Some(rendered(Target::Dangling("Nowhere".into()), "Nowhere")),
+        );
+        assert_eq!(
+            drawn(&dangling),
+            [&["Create this file", "---", "Copy", "---"][..], &table].concat()
+        );
+        let linked = on(
+            spot,
+            Some(rendered(Target::Linked("Plan.md".into()), "Plan")),
+        );
+        let rows = drawn(&linked);
+        let at = rows.iter().position(|r| r == "Row").unwrap();
+        assert_eq!(rows[at - 2..at], ["Copy", "---"]);
+        assert_eq!(rows[at + 5..at + 8], ["---", "Copy path", "---"]);
+        assert_eq!(linked.path(), "Plan.md");
+
+        // In the open field the editor's rows are listed and none is run.
+        let open = on(TableSpot { open: true, ..spot }, Some(plain_click()));
+        let rows = items(&open);
+        let at = rows.iter().position(|r| r.label == "Row").unwrap();
+        assert_eq!(rows[at - 1].label, "Select all");
+        assert!(rows[..at]
+            .iter()
+            .all(|r| r.pick == Pick::NotBuilt && r.disabled && r.submenu.is_empty()));
+        assert_eq!(
+            drawn_items(&rows)[drawn_items(&rows).len() - 6..],
+            [&["---"][..], &table].concat()
+        );
     }
 
     /// The icon of every item in every menu is bundled and is the name

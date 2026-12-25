@@ -3752,6 +3752,86 @@ not only a heading's. Held by
 `a_heading_line_draws_every_image_spelling` and
 `a_live_preview_line_is_as_tall_as_its_tallest_picture`.
 
+## Note embeds in headings, cells, callout titles and beside text, Obsidian 1.15.1
+
+Observed on 2026-12-25 over CDP (`tools/obsidian-probe/embeds-odd-places.mjs`, results
+`tools/obsidian-probe/results/2026-12-25-embeds-odd-places.json`, screenshots beside it),
+Obsidian 1.15.1 on Linux (the window title read `Obsidian 1.15.1` at the start and the end of the
+run; installer build `obsidian/1.13.7`) in a private headless sway with its own data folder
+(`updateDisabled`), the default theme, a 700 px line. `![[Target]]`, `![[Target#Sec]]`,
+`![[Target#^blk]]`, `![[Nope]]` (no such note), `![[pic.png]]` and a remote `![](http://…)` were
+each written among words (`H note ![[Target]] tail`) in an `##` heading, a table cell, a
+callout's title, a list item (on the item's line and on a continuation line of its own), a
+quote and a footnote's definition, with a paragraph as the control and `# ![[Target]]` alone.
+The two pictures are as recorded above and in
+[[#Image embeds that share a line with text]]; this section is the other four.
+
+**Reading view.** In every one of the seven places the embed is drawn, never its link and
+never its source: `span.internal-embed.markdown-embed.inline-embed.is-loaded`, **`display:
+block`**, standing between the words before it and the words after it. The words before are a
+row above it, the words after a row below.
+
+| Where | Width of `![[Target]]` | Height: whole note, `#Sec`, `#^blk` |
+| --- | --- | --- |
+| `h2` | 700, the line's | 346.5, 108.2, 24.1; the embedded text takes the heading's weight |
+| `# ![[Target]]` | the line's | the `h1` holds only the embed |
+| `td` | 281.3 in a 298.3 cell: as wide as its content | the row grows to hold it |
+| `.callout-title-inner` | 187, 141.9, 124.3: as wide as its content | the title grows |
+| `li`, on the item's line or below it | 672.5 | as in a paragraph |
+| `blockquote p` | 674 | as in a paragraph |
+| footnote `li p` | 676 | as in a paragraph |
+
+`![[Nope]]` is `span.internal-embed.file-embed.mod-empty.is-loaded` in every place: a box
+across the width with the centred words "“Nope” is not created yet. Click to create.", 34 to
+40.6 px tall.
+
+**Live Preview.** A heading, a paragraph, a list item, a quote and a footnote's definition stay
+`cm-line`s and the embed is a block inside the line, `div.internal-embed.markdown-embed.inline-embed`:
+a row of the line's text above it (24 px; 30 in an `h2`, 34 in an `h1`) and a row below, which
+is there even when nothing follows the embed (`> ![[Target]]` is 24 above, the embed, 24
+below, and so is a list item's continuation line). A table and a callout are the widgets they
+always are, their cells and titles as in the reading view. The missing note is the same box.
+With the cursor on the line its source shows **and the embed stays drawn** under it.
+
+**Clicks.** Reading view: a click on the embed's body does nothing; the "Open link" icon at
+its top right (24 x 24) opens the note in the same tab. Live Preview: a click on the embed
+puts the caret at the start of the embed's source (`## H note ![[Target]] tail`: line 0, ch
+10; in a cell, into the cell; in a callout's title, line 0 ch 0) and the embed stays drawn;
+the icon opens the note.
+
+Not probed: a heading or a block that an existing note does not have, a PDF, base, audio or
+canvas embed in these places, and what a click on the "not created yet" box does here.
+
+Scoria, since 2026-12-25. The reading model had the embed of a heading, a cell and a callout's
+title as the link to the note (2026-10-30's "readable and clickable" step). It now builds the
+embed there too -- `Builder::inline` calls the same `wikilink_embed` and `embed` a paragraph
+does and keeps the result in the text's `images` at a placeholder, as a picture is kept -- and
+the reading view's `flow` draws one that is not a picture with the one `embed` renderer, across
+the width, the words before it a row above and the words after it a row below. Depth is
+counted as anywhere (`MAX_EMBED_DEPTH`), a note that embeds itself in its heading stops where
+any does, and `each_embed` reaches the embeds inside. A list item, a quote and a footnote's
+definition were already right in the reading view (their paragraphs are cut around an embed).
+A missing note now draws Obsidian's "is not created yet. Click to create." box wherever it is
+embedded, which before was the canvas's alone, a note saying "could not be found"; a missing
+picture or other file keeps "could not be found". In Live Preview an embed that shares its
+line with words in a heading, a paragraph, a list item, a quote or a footnote's definition is
+a widget (`line_embed_widgets`): the line's words before it are a row above, shaped by the
+line's own display so a heading's keep its size and a list item its bullet, the embed is
+across the width, the words after it a row below. Held by
+`a_note_embed_is_the_note_wherever_it_is_written`,
+`a_note_embedded_in_a_heading_nests_no_deeper_than_any_other`,
+`live_preview_draws_a_note_embed_that_shares_its_line` and
+`the_words_beside_a_shared_line_embed_are_the_lines_own_display`; driven in the app on the
+probe's own notes, both views, 2026-12-25.
+
+Where Scoria still differs: in a cell and a callout's title the embed is as wide as the cell
+or the title lets it be, not as narrow as its content; Live Preview shows only the source while the cursor is on the
+line, where Obsidian keeps the embed drawn under it, and a click on the embed does not put the
+caret at its source; the row Obsidian leaves under an embed that ends its line, and above one
+that starts it, is not drawn; a line has one such widget, a second embed on it staying a link;
+and Export to PDF prints a note embedded in a heading, a cell or a title as its name, muted,
+not as the note.
+
 ## Observed UI rules, Obsidian 1.14.5 (installer build 1.13.7)
 
 Observed on 2026-10-25 over CDP — `tools/obsidian-probe/ui-rules.mjs`,

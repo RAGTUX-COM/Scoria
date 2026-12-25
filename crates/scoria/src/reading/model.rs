@@ -332,6 +332,10 @@ pub struct RichText {
     /// (`[![badge](https://…)](https://…)` is a picture that is a link).
     /// Obsidian puts such an image inside its paragraph, heading or cell,
     /// between the words ([[Specification#Image embeds that share a line with text]]).
+    /// An embed that is no picture ([`Embed::is_inline_image`]) stands here
+    /// too when it was written in a heading, a table cell, a callout's
+    /// title or inside emphasis: a block between the words before its
+    /// placeholder and the words after.
     pub images: Vec<(Range<usize>, Embed)>,
 }
 
@@ -453,13 +457,17 @@ pub enum EmbedKind {
 /// embedded notes, quotes, callouts, lists and footnotes: the walk the
 /// control socket's dumps and the canvas's dependency lists share.
 pub fn each_embed<'a>(blocks: &'a [RBlock], f: &mut dyn FnMut(&'a Embed)) {
-    // An image flowing with text is an embed like any other: listed where
-    // its text is, and never a note to descend into.
-    let inline = |text: &'a RichText, f: &mut dyn FnMut(&'a Embed)| {
+    // An embed standing in a text (a picture among the words, a note in a
+    // heading or a cell) is an embed like any other: listed where its text
+    // is, and a note descended into.
+    fn inline<'a>(text: &'a RichText, f: &mut dyn FnMut(&'a Embed)) {
         for (_, embed) in &text.images {
             f(embed);
+            if let EmbedKind::Note { blocks, .. } = &embed.kind {
+                each_embed(blocks, f);
+            }
         }
-    };
+    }
     for block in blocks {
         match block {
             RBlock::Paragraph(segments) => {
@@ -953,6 +961,24 @@ pub struct Widget {
     /// Byte span of the block in the note (newline after it excluded).
     pub span: Range<usize>,
     pub block: RBlock,
+    /// An embed with words before it on its line (or in a heading's line):
+    /// the words are a row above the embed, which then takes the line's
+    /// whole width.
+    pub before: bool,
+    /// An embed with words after it on its line: they are a row below it.
+    pub after: bool,
+}
+
+impl Widget {
+    /// A widget that stands in place of all it spans.
+    fn whole(span: Range<usize>, block: RBlock) -> Widget {
+        Widget {
+            span,
+            block,
+            before: false,
+            after: false,
+        }
+    }
 }
 
 /// The blocks of `doc` (the content of `source_path`) that Live Preview
@@ -986,10 +1012,7 @@ pub fn build_widgets(
             // A rendered fence (see `fence_widget`); any other stays lines.
             BlockKind::CodeBlock { .. } => {
                 if let Some(built) = fence_widget(&mut b, block) {
-                    out.push(Widget {
-                        span: block.span.start..block.span.end,
-                        block: built,
-                    });
+                    out.push(Widget::whole(block.span.start..block.span.end, built));
                 }
                 continue;
             }
@@ -1006,9 +1029,24 @@ pub fn build_widgets(
                 if is_lone_embed(content) {
                     true
                 } else {
-                    line_embed_widgets(&mut b, content, &mut out);
+                    line_embed_widgets(&mut b, content, false, true, &mut out);
                     false
                 }
+            }
+            // A heading stays a line; a note embedded in it is drawn in
+            // the line, under the heading's words.
+            BlockKind::Heading { content, .. } => {
+                line_embed_widgets(&mut b, content, true, false, &mut out);
+                false
+            }
+            // A footnote's definition is lines too.
+            BlockKind::FootnoteDefinition { children, .. } => {
+                for child in children {
+                    if let BlockKind::Paragraph { content } = &child.kind {
+                        line_embed_widgets(&mut b, content, false, false, &mut out);
+                    }
+                }
+                false
             }
             // An image alone in a list item or a quote is drawn on the
             // marker's own line, which stays painted beside it.
@@ -1022,10 +1060,7 @@ pub fn build_widgets(
             continue;
         }
         if let Some(built) = b.block(block, false) {
-            out.push(Widget {
-                span: block.span.start..block.span.end,
-                block: built,
-            });
+            out.push(Widget::whole(block.span.start..block.span.end, built));
         }
     }
     out
@@ -1174,20 +1209,62 @@ fn is_embed(inline: &Inline<'_>) -> bool {
     }
 }
 
-/// The widgets of a paragraph that is more than one embed: every embed that
-/// has a source line to itself, the paragraph's other lines staying text.
-/// Obsidian draws `![[Map.canvas]]` followed by `#tag` on the next line as
-/// the canvas over the tag (Parity gate day 2); an embed sharing its line
-/// with text stays source here.
-fn line_embed_widgets(b: &mut Builder<'_>, content: &[Inline<'_>], out: &mut Vec<Widget>) {
+/// The widgets of a paragraph that is more than one embed, of a heading
+/// (`heading`) and of a footnote's definition: the embeds in its lines.
+///
+/// An embed that has a source line to itself is drawn in that line's place,
+/// the paragraph's other lines staying text: Obsidian draws
+/// `![[Map.canvas]]` followed by `#tag` on the next line as the canvas over
+/// the tag (Parity gate day 2). An embed that shares its line with words is
+/// drawn in the line as well, a block between them: the words before it a
+/// row above, the embed across the line's width, the words after it a row
+/// below ([[Specification#Note embeds in headings, cells, callout titles and beside text, Obsidian 1.15.1]]).
+/// The widget spans the embed alone; `before` and `after` say which rows it
+/// has. A picture sharing its line is not one of these: it is drawn among
+/// the words ([`line_pictures`]). One widget to a line: a second embed on a
+/// line that has one stays the link it was. `lone_pictures` is the top
+/// level's rule that a picture alone on a line of its paragraph is a widget
+/// too; anywhere else every picture is the line's own.
+fn line_embed_widgets(
+    b: &mut Builder<'_>,
+    content: &[Inline<'_>],
+    heading: bool,
+    lone_pictures: bool,
+    out: &mut Vec<Widget>,
+) {
     let text = b.text;
-    for inline in content.iter().filter(|i| is_embed(i)) {
+    let breaks = |i: &&Inline<'_>| match i.kind {
+        InlineKind::HardBreak => true,
+        // A source line ends at a soft break whatever "Strict line
+        // breaks" says: these are the editor's lines, not the reader's.
+        InlineKind::SoftBreak => true,
+        _ => false,
+    };
+    let blank = |i: &Inline<'_>| match &i.kind {
+        InlineKind::Text(t) => t.trim().is_empty(),
+        InlineKind::Comment(_) => true,
+        _ => false,
+    };
+    for (ix, inline) in content.iter().enumerate() {
+        if !is_embed(inline) {
+            continue;
+        }
         let (start, end) = (inline.span.start, inline.span.end);
         let line_start = text[..start].rfind('\n').map_or(0, |i| i + 1);
         let line_end = text[end..].find('\n').map_or(text.len(), |i| end + i);
-        if !text[line_start..start].trim().is_empty() || !text[end..line_end].trim().is_empty() {
+        if out.last().is_some_and(|w| w.span.end > line_start) {
             continue;
         }
+        let before = heading
+            || !(content[..ix].iter().rev())
+                .take_while(|i| !breaks(i))
+                .all(blank);
+        let after = !(content[ix + 1..].iter())
+            .take_while(|i| !breaks(i))
+            .all(blank);
+        // What the parser left out of the inlines but is on the line: a
+        // heading's closing hashes, a block id.
+        let after = after && !text[end..line_end].trim().is_empty();
         let alone = Block {
             kind: BlockKind::Paragraph {
                 content: vec![inline.clone()],
@@ -1195,12 +1272,27 @@ fn line_embed_widgets(b: &mut Builder<'_>, content: &[Inline<'_>], out: &mut Vec
             span: inline.span,
             id: None,
         };
-        if let Some(built) = b.block(&alone, false) {
-            out.push(Widget {
-                span: start..end,
-                block: built,
-            });
+        let Some(built) = b.block(&alone, false) else {
+            continue;
+        };
+        if before || after || !lone_pictures {
+            let drawn_in_line = match &built {
+                RBlock::Paragraph(segments) => match segments.as_slice() {
+                    [Segment::Embed(embed)] => embed.is_inline_image(),
+                    _ => true,
+                },
+                _ => true,
+            };
+            if drawn_in_line {
+                continue;
+            }
         }
+        out.push(Widget {
+            span: start..end,
+            block: built,
+            before,
+            after,
+        });
     }
 }
 
@@ -1232,18 +1324,14 @@ fn nested_widgets(b: &mut Builder<'_>, block: &Block<'_>, in_quote: bool, out: &
         match &child.kind {
             BlockKind::Paragraph { content } if is_lone_embed(content) => {
                 if let Some(built) = b.block(child, false) {
-                    out.push(Widget {
-                        span: child.span.start..child.span.end,
-                        block: built,
-                    });
+                    out.push(Widget::whole(child.span.start..child.span.end, built));
                 }
             }
+            // A paragraph of more than one embed: the embeds in its lines.
+            BlockKind::Paragraph { content } => line_embed_widgets(b, content, false, false, out),
             BlockKind::CodeBlock { .. } if !in_quote => {
                 if let Some(built) = fence_widget(b, child) {
-                    out.push(Widget {
-                        span: child.span.start..child.span.end,
-                        block: built,
-                    });
+                    out.push(Widget::whole(child.span.start..child.span.end, built));
                 }
             }
             BlockKind::List { .. } | BlockKind::BlockQuote { .. } => {
@@ -1893,6 +1981,18 @@ impl<'v> Builder<'v> {
                     }
                 }
             }
+            // `![](Note.md)` is the note embedded, as `![[Note]]` is.
+            InlineKind::Image {
+                destination,
+                kind: LinkKind::Inline,
+                children,
+                ..
+            } if !has_scheme(destination) => {
+                let (alt, width, height) = alias_parts(&plain_text(children));
+                let dest = percent_decode(destination).into_owned();
+                let embed = self.embed(&dest, alt.unwrap_or_default(), width, height);
+                acc.image(embed);
+            }
             InlineKind::Image {
                 destination,
                 children,
@@ -1910,11 +2010,19 @@ impl<'v> Builder<'v> {
                 acc.styled(|s| s.link = true, |a| a.push(&shown));
                 acc.link(start, LinkTarget::External(destination.to_string()));
             }
-            // An embed that is not a picture reaches this walk only where a
-            // block-level embed has no room -- a heading, a table cell, a
-            // callout title -- since `segments()` takes the paragraph case
-            // first. Obsidian draws a note's content there; the link to it
-            // is the readable, clickable stand-in, never the raw `![[...]]`.
+            // An embed that is not a picture reaches this walk where a
+            // paragraph did not take it as a segment of its own: a heading,
+            // a table cell, a callout's title, or inside emphasis. Obsidian
+            // draws the note (or the box of a note not yet created) there
+            // too, as a block between the words before it and the words
+            // after ([[Specification#Note embeds in headings, cells, callout titles and beside text, Obsidian 1.15.1]]).
+            // It is kept as a picture is, at a placeholder in the text, and
+            // built as any embed is: the same depth limit, the same box for
+            // a target that is not there.
+            InlineKind::Wikilink { body, embed: true } => {
+                let embed = self.wikilink_embed(body);
+                acc.image(embed);
+            }
             InlineKind::Wikilink { body, embed } => {
                 let link = scoria_markdown::parse_linktext(body);
                 let target = scoria_markdown::link_target(body).to_string();
@@ -4248,8 +4356,9 @@ mod tests {
             RBlock::Table { rows, .. } => {
                 assert_eq!(rows[0][0].text, "\u{fffc} x");
                 assert_eq!(rows[0][0].images[0].1.natural, Some((80., 40.)));
-                assert_eq!(rows[0][1].text, "Other");
-                assert!(rows[0][1].images.is_empty());
+                // A note in a cell is the note, at a placeholder as well.
+                assert_eq!(rows[0][1].text, "\u{fffc}");
+                assert!(!rows[0][1].images[0].1.is_inline_image());
             }
             other => panic!("{other:?}"),
         }
@@ -4800,6 +4909,56 @@ mod tests {
     fn widgets(src: &str, vault: &dyn EmbedSource) -> Vec<Widget> {
         let doc = parse(src);
         build_widgets("Self.md", &doc, vault, BuildOptions::default())
+    }
+
+    /// A note embed that shares its line with words is a Live Preview
+    /// widget over the embed alone, which says whether words stand before
+    /// it and after it: in a heading (always a row above, as Obsidian
+    /// keeps the heading's line), a paragraph, a list item's continuation,
+    /// a quote and a footnote's definition. A picture beside words is the
+    /// line's own and no widget, and a line has one widget at most.
+    #[test]
+    fn live_preview_draws_a_note_embed_that_shares_its_line() {
+        let src = "## H ![[Other]] tail\n\n\
+                   para ![[Other#B]] tail\n\n\
+                   - item\n  ![[Other]]\n- same ![[Nope]]\n\n\
+                   > quote ![[Other#B]] tail\n\n\
+                   Ref[^1]\n\n[^1]: fn ![[Other]] tail\n\n\
+                   # ![[Other]]\n\n\
+                   ## Closed ![[Other]] ##\n\n\
+                   words ![[pic.png]] words\n\n\
+                   two ![[Other]] and ![[Other#B]]\n";
+        let w = widgets(src, &stub());
+        let seen: Vec<(&str, bool, bool)> = w
+            .iter()
+            .map(|w| (&src[w.span.clone()], w.before, w.after))
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                ("![[Other]]", true, true),
+                ("![[Other#B]]", true, true),
+                ("![[Other]]", false, false),
+                ("![[Nope]]", true, false),
+                ("![[Other#B]]", true, true),
+                ("![[Other]]", true, true),
+                // A heading that is only the embed keeps its row above.
+                ("![[Other]]", true, false),
+                // Closing hashes are not words after it.
+                ("![[Other]]", true, false),
+                ("![[Other]]", true, true),
+            ],
+            "{w:?}"
+        );
+        // Each is the embed the reading view draws.
+        let embed = |w: &Widget| first_embed(&w.block).clone();
+        assert_eq!(embedded_text(&embed(&w[0])), "first");
+        assert_eq!(embedded_text(&embed(&w[1])), "second");
+        assert_eq!(embed(&w[3]).kind, EmbedKind::Missing);
+        // A whole-line embed is the widget it always was.
+        let lone = widgets("![[Other]]\n", &stub());
+        assert_eq!(lone.len(), 1);
+        assert!(!lone[0].before && !lone[0].after, "{lone:?}");
     }
 
     #[test]
@@ -5367,40 +5526,172 @@ mod tests {
         assert_eq!(e(4), ("wide", Some(100.), None));
     }
 
+    /// The text of the first paragraph of an embedded note.
+    fn embedded_text(embed: &Embed) -> &str {
+        match &embed.kind {
+            EmbedKind::Note { blocks, .. } => blocks
+                .iter()
+                .find_map(|b| match b {
+                    RBlock::Paragraph(segs) => segs.iter().find_map(|s| match s {
+                        Segment::Text(t) => Some(t.text.as_str()),
+                        _ => None,
+                    }),
+                    _ => None,
+                })
+                .unwrap_or(""),
+            other => panic!("not a note: {other:?}"),
+        }
+    }
+
+    /// Obsidian 1.15.1 draws `![[Note]]`, `![[Note#Heading]]` and
+    /// `![[Note#^block]]` as the note wherever they are written, a block
+    /// between the words before and the words after: in a heading, a table
+    /// cell and a callout's title (where the model keeps it in the text, at
+    /// a placeholder), and in a list item's continuation, a quote and a
+    /// footnote's definition (where the paragraph is cut around it). A
+    /// note that is not there is an embed too, not a link.
     #[test]
-    fn an_embed_outside_a_paragraph_is_a_link_not_its_brackets() {
+    fn a_note_embed_is_the_note_wherever_it_is_written() {
         let m = build(
             "Self.md",
-            "# See ![[Other#B]]\n\n| a |\n| --- |\n| ![[Other]] |",
+            "## H ![[Other]] tail\n\n| a |\n| --- |\n| c ![[Other#B]] d |\n\n\
+             > [!note] T ![[Other#^blk]] tail\n> body\n\n\
+             - item\n  ![[Other]]\n- same ![[Nope]] tail\n\n\
+             > quote ![[Other#B]] tail\n\nRef[^1]\n\n[^1]: fn ![[Other]] tail\n\n\
+             ### ![[Nope]] and **![[Other#B]]**",
             &stub(),
         );
-        let link = InlineStyle {
-            link: true,
-            ..InlineStyle::default()
+        // In a text: one placeholder, the embed beside it, and no link.
+        let in_text = |text: &RichText, shown: &str| -> Embed {
+            assert_eq!(text.text, shown);
+            assert!(text.links.is_empty(), "{:?}", text.links);
+            let [(range, embed)] = text.images.as_slice() else {
+                panic!("one embed: {:?}", text.images)
+            };
+            assert_eq!(&text.text[range.clone()], "\u{fffc}");
+            assert!(!embed.is_inline_image());
+            embed.clone()
         };
         match &m.blocks[0] {
-            RBlock::Heading { text, .. } => {
-                assert_eq!(text.text, "See Other > B");
-                assert_eq!(text.runs, vec![(4..13, link)]);
-                assert_eq!(
-                    text.links,
-                    vec![(4..13, LinkTarget::Internal("Other#B".into()))]
-                );
+            RBlock::Heading { text, plain, .. } => {
+                let e = in_text(text, "H \u{fffc} tail");
+                assert_eq!(e.link, "Other");
+                assert_eq!(embedded_text(&e), "first");
+                // The outline's name for the heading is its words.
+                assert!(!plain.contains('\u{fffc}'), "{plain:?}");
             }
             other => panic!("{other:?}"),
         }
         match &m.blocks[1] {
             RBlock::Table { rows, .. } => {
-                let cell = &rows[0][0];
-                assert_eq!(cell.text, "Other");
-                assert_eq!(cell.runs, vec![(0..5, link)]);
-                assert_eq!(
-                    cell.links,
-                    vec![(0..5, LinkTarget::Internal("Other".into()))]
-                );
+                let e = in_text(&rows[0][0], "c \u{fffc} d");
+                assert_eq!(e.link, "Other#B");
+                assert_eq!(embedded_text(&e), "second");
             }
             other => panic!("{other:?}"),
         }
+        match &m.blocks[2] {
+            RBlock::Callout { title, .. } => {
+                let e = in_text(title, "T \u{fffc} tail");
+                assert_eq!(embedded_text(&e), "second");
+            }
+            other => panic!("{other:?}"),
+        }
+        // In a paragraph, wherever the paragraph is: text, embed, text.
+        let cut = |block: &RBlock| -> (String, Embed, String) {
+            let RBlock::Paragraph(segs) = block else {
+                panic!("{block:?}")
+            };
+            let text = |s: Option<&Segment>| match s {
+                Some(Segment::Text(t)) => t.text.trim().to_string(),
+                None => String::new(),
+                other => panic!("{other:?}"),
+            };
+            let Some(Segment::Embed(embed)) = segs.get(1) else {
+                panic!("{segs:?}")
+            };
+            assert!(segs.len() <= 3, "{segs:?}");
+            (text(segs.first()), embed.clone(), text(segs.get(2)))
+        };
+        match &m.blocks[3] {
+            RBlock::List { items, .. } => {
+                let (before, e, after) = cut(&items[0].children[0]);
+                assert_eq!((before.as_str(), after.as_str()), ("item", ""));
+                assert_eq!(embedded_text(&e), "first");
+                let (before, e, after) = cut(&items[1].children[0]);
+                assert_eq!((before.as_str(), after.as_str()), ("same", "tail"));
+                assert_eq!(e.kind, EmbedKind::Missing);
+                assert_eq!(e.link, "Nope");
+            }
+            other => panic!("{other:?}"),
+        }
+        match &m.blocks[4] {
+            RBlock::Quote(children) => {
+                let (before, e, after) = cut(&children[0]);
+                assert_eq!((before.as_str(), after.as_str()), ("quote", "tail"));
+                assert_eq!(embedded_text(&e), "second");
+            }
+            other => panic!("{other:?}"),
+        }
+        match m.blocks.last().unwrap() {
+            RBlock::Footnotes(notes) => {
+                let (before, e, after) = cut(&notes[0].1[0]);
+                assert_eq!((before.as_str(), after.as_str()), ("fn", "tail"));
+                assert_eq!(embedded_text(&e), "first");
+            }
+            other => panic!("{other:?}"),
+        }
+        // A missing note and one inside emphasis, both in one heading.
+        match &m.blocks[6] {
+            RBlock::Heading { text, .. } => {
+                assert_eq!(text.text, "\u{fffc} and \u{fffc}");
+                assert_eq!(text.images[0].1.kind, EmbedKind::Missing);
+                assert_eq!(embedded_text(&text.images[1].1), "second");
+            }
+            other => panic!("{other:?}"),
+        }
+        // Every one of them is in the walk the dumps and the canvas share.
+        let mut links = Vec::new();
+        each_embed(&m.blocks, &mut |e| links.push(e.link.clone()));
+        assert_eq!(
+            links,
+            [
+                "Other",
+                "Other#B",
+                "Other#^blk",
+                "Other",
+                "Nope",
+                "Other#B",
+                "Nope",
+                "Other#B",
+                "Other"
+            ]
+        );
+    }
+
+    /// A note that embeds itself in its own heading stops where one that
+    /// embeds itself in a paragraph stops.
+    #[test]
+    fn a_note_embedded_in_a_heading_nests_no_deeper_than_any_other() {
+        let mut stub = stub();
+        stub.files.insert("Head.md", "# top ![[Head]]");
+        let m = build("Head.md", "# top ![[Head]]", &stub);
+        let mut depth = 0;
+        let mut blocks = &m.blocks;
+        loop {
+            let RBlock::Heading { text, .. } = &blocks[0] else {
+                panic!("{:?}", blocks[0])
+            };
+            match &text.images[0].1.kind {
+                EmbedKind::Note { blocks: inner, .. } => {
+                    depth += 1;
+                    blocks = inner;
+                }
+                EmbedKind::TooDeep => break,
+                other => panic!("{other:?}"),
+            }
+        }
+        assert_eq!(depth, MAX_EMBED_DEPTH - 1);
     }
 
     /// The style of the run holding `word`, or plain when no run does.

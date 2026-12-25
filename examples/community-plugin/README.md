@@ -163,13 +163,15 @@ opens on something its manifest lets it read: `readVault` for any file or folder
 - `items(target)` returns the rows. `target` is `file(path, folder)` for Obsidian's
   `file-menu` (a file or folder of the Files view, a file's row in Backlinks, Outgoing links,
   Search and Bases, a link in reading view, the view header's and a tab's menu) or
-  `editor(path, selection, from, to)` for its `editor-menu` (the note, the selected text and
-  its byte offsets in the text `vault.read` gives; `from` equals `to` at the caret). A row is a
+  `editor(path, selection, from, to)` for its `editor-menu` (the note, the text that was
+  selected before the right click and its byte offsets in the text `vault.read` gives; `from`
+  equals `to` at the caret). A row is a
   `menu-item`: `id` (letters, digits, `-`, `_`), `title`, `icon` (a Lucide name; drawn when
   Scoria bundles that icon), `section`, `disabled`, `checked`. At most 16 rows.
 - A `section` that names one of the menu's own (`open`, `action`, `view`, `system`, `danger`,
-  `selection`, `clipboard`, ...) puts the row at the end of that section when the menu has it;
-  any other section, or none, puts it after the menu's own rows.
+  `selection`, `clipboard`, ...) puts the row after that section's rows, as Obsidian does; no
+  section puts it above *Rename...* and *Delete*; a name the menu does not know puts it at the
+  very end. Several plugins' rows stand in the order the plugins were enabled.
 - `items` has a check's budget, two ticks, and changes nothing: `vault.modify`, `data.save`
   and `suggest.open` are refused and notices are dropped. A plugin that traps or is slow adds
   no rows; three menus in a row and it is not asked again until it is reloaded.

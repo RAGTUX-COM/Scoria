@@ -1937,6 +1937,38 @@ fn folder(path: &str) -> Target {
     })
 }
 
+/// Two plugins' rows come in the order the plugins were loaded, which is
+/// the enabled list's, whatever their ids: Obsidian's order
+/// ([[Specification#Where a plugin's menu rows land, 2026-12-24]]).
+#[test]
+fn menu_rows_come_in_the_order_the_plugins_were_loaded() {
+    let (dir, vault) = vault_with("zz-guest", &manifest("zz-guest", VAULT));
+    let other = dir.path().join(".obsidian/plugins/aa-guest");
+    std::fs::create_dir_all(&other).expect("the second folder");
+    std::fs::write(other.join("manifest.json"), manifest("aa-guest", VAULT)).expect("a manifest");
+    // A fence language has one plugin: the second guest's go by other names
+    // of the same length, written into its component.
+    let mut guest = GUEST.to_vec();
+    for language in ["test-list", "test-fail", "test-spin", "test-vault"] {
+        for at in 0..guest.len() - language.len() {
+            if guest[at..].starts_with(language.as_bytes()) {
+                guest[at] = b'b';
+            }
+        }
+    }
+    std::fs::write(other.join("scoria.wasm"), guest).expect("a component");
+    std::fs::write(dir.path().join("Other.md"), "x").expect("Other.md");
+    for order in [["zz-guest", "aa-guest"], ["aa-guest", "zz-guest"]] {
+        let (mut runtime, errors) = load(&vault, &order.map(String::from), |_| false);
+        assert_eq!(errors, Vec::<String>::new());
+        let rows = runtime.menu_items(&file("Other.md"), &vault_only(&dir));
+        assert_eq!(rows.errors, Vec::<String>::new());
+        let mut plugins: Vec<&str> = rows.items.iter().map(|r| r.plugin.as_str()).collect();
+        plugins.dedup();
+        assert_eq!(plugins, order);
+    }
+}
+
 /// The rows the test guest adds to a menu on `target`, and the errors.
 fn asked(runtime: &mut Runtime, target: &Target, context: &RunContext) -> MenuRows {
     let rows = runtime.menu_items(target, context);

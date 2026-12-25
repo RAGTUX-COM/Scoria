@@ -192,33 +192,37 @@ pub enum Section {
     /// A submenu's groups, which Obsidian draws a line between: the editor
     /// menu's Format, Paragraph and Insert are two or three groups each.
     Group(u8),
-    /// A section a community plugin named that is none of the above, by
-    /// the order its first row came in: drawn after the menu's own rows
-    /// ([`with_plugin_rows`]).
+    /// A community plugin's rows with no section: a group of their own
+    /// between `system` and `danger` ([`with_plugin_rows`]).
+    Bare,
+    /// A section a community plugin named that this menu draws no row of,
+    /// by its place in the menu ([`with_plugin_rows`]).
     Plugin(u8),
 }
 
 impl Section {
-    /// The section Obsidian's `data-section` names: what a plugin's
-    /// `setSection` may name to put its row among the menu's own.
-    pub fn named(name: &str) -> Option<Section> {
-        Some(match name {
-            "correction" => Section::Correction,
-            "spellcheck" => Section::Spellcheck,
-            "close" => Section::Close,
-            "pane" => Section::Pane,
-            "find" => Section::Find,
-            "action-primary" => Section::ActionPrimary,
-            "open" => Section::Open,
-            "selection-link" => Section::SelectionLink,
-            "selection" => Section::Selection,
-            "clipboard" => Section::Clipboard,
-            "action" => Section::Action,
-            "view" => Section::View,
-            "system" => Section::System,
-            "danger" => Section::Danger,
-            _ => return None,
-        })
+    /// The section's `data-section`, which a plugin's `setSection` names to
+    /// put its row among the menu's own. **Copy path** has none, but stands
+    /// where `info` goes, and an `info` row stands above it in one group.
+    fn name(self) -> &'static str {
+        match self {
+            Section::Correction => "correction",
+            Section::Spellcheck => "spellcheck",
+            Section::Close => "close",
+            Section::Pane => "pane",
+            Section::Find => "find",
+            Section::ActionPrimary => "action-primary",
+            Section::Open => "open",
+            Section::SelectionLink => "selection-link",
+            Section::Selection => "selection",
+            Section::Clipboard => "clipboard",
+            Section::Action => "action",
+            Section::Unsectioned => "info",
+            Section::View => "view",
+            Section::System => "system",
+            Section::Danger => "danger",
+            Section::Bare | Section::Remove | Section::Group(_) | Section::Plugin(_) => "",
+        }
     }
 }
 
@@ -371,27 +375,120 @@ pub struct PluginRow {
     pub checked: bool,
 }
 
-/// `items` with a plugin's rows among them. A row whose section is one of
-/// the menu's own ([`Section::named`]) and is drawn in this menu goes after
-/// that section's last row; every other row goes after the menu's rows, in
-/// a section of its own per name (rows with no section share one), in the
-/// order the plugins answered. Where Obsidian puts a plugin's row was not
-/// probed: Scoria's own rows come first so that a plugin cannot move them.
-pub fn with_plugin_rows(mut items: Vec<Item>, rows: &[PluginRow]) -> Vec<Item> {
-    let mut own: Vec<String> = Vec::new();
+/// The order a menu's sections stand in, `""` being a row with none, read
+/// off Obsidian 1.15.1 with a plugin adding a row to each
+/// (`tools/obsidian-probe/results/2026-12-24-plugin-menu-rows.json`). A
+/// name that is not in a menu's list goes to that menu's very end, even
+/// when another menu has it: `title` leads a tab's menu and trails **More
+/// options**. The lists are the probed menus'; the rest of the file menus
+/// (a link's, a search result's, a Bases row's) take the Files view's.
+fn section_order(target: &Target) -> &'static [&'static str] {
+    match target {
+        Target::Editor(_) => &[
+            "title",
+            "correction",
+            "spellcheck",
+            "open",
+            "selection-link",
+            "selection",
+            "selection.format",
+            "clipboard",
+            "info",
+            "action",
+            "view",
+            "",
+            "danger",
+            "system",
+        ],
+        Target::View(_) | Target::Note { .. } | Target::Leaf { .. } => &[
+            "pane", "open", "action", "find", "info", "view", "system", "", "danger",
+        ],
+        Target::Tab { .. } | Target::SideTab { .. } => &[
+            "title", "close", "pane", "open", "action", "find", "info", "view", "system", "",
+            "danger",
+        ],
+        _ => &[
+            "title",
+            "open",
+            "action-primary",
+            "action",
+            "info",
+            "view",
+            "system",
+            "",
+            "danger",
+        ],
+    }
+}
+
+/// Whether a plugin's rows of the section `name` go above `item` rather
+/// than after their section's last row. Obsidian adds some of a menu's rows
+/// after it has asked the plugins (*Add file property* and what follows it,
+/// *Open linked view*), and those stay below theirs; Copy path is below the
+/// `info` rows; and the editor's Format, Paragraph and Insert trail the
+/// `selection` ones, `selection.format` coming after Format.
+fn goes_above(name: &str, item: &Item) -> bool {
+    match name {
+        "info" => item.section == Section::Unsectioned,
+        "action" => item.pick == Pick::AddFileProperty,
+        "view" => item.pick == Pick::OpenLinkedView,
+        "selection" => {
+            item.section == Section::Selection
+                && matches!(item.label.as_ref(), "Format" | "Paragraph")
+        }
+        "selection.format" => {
+            item.section == Section::Selection && item.label.as_ref() == "Paragraph"
+        }
+        _ => false,
+    }
+}
+
+/// `items`, a menu's own rows on `target`, with the plugins' among them
+/// where Obsidian puts them ([[Specification#Where a plugin's menu rows
+/// land, 2026-12-24]]): in a section the menu draws, after that section's
+/// rows ([`goes_above`] has the exceptions); in one it knows but does not
+/// draw, or with no section, in a group of its own at the section's place
+/// ([`section_order`]); and with any other name, at the very end, a group
+/// for each name. The rows of one section keep the order they came in, and
+/// the menu's own rows are never moved.
+pub fn with_plugin_rows(target: &Target, mut items: Vec<Item>, rows: &[PluginRow]) -> Vec<Item> {
+    let order = section_order(target);
+    let mut unknown: Vec<&str> = Vec::new();
     for (ix, row) in rows.iter().enumerate() {
-        let known = Section::named(&row.section)
-            .filter(|section| items.iter().any(|item| item.section == *section));
-        let section = known.unwrap_or_else(|| {
-            let at = match own.iter().position(|name| *name == row.section) {
-                Some(at) => at,
-                None => {
-                    own.push(row.section.clone());
-                    own.len() - 1
-                }
-            };
-            Section::Plugin(at.min(u8::MAX as usize) as u8)
+        let name = row.section.as_str();
+        let rank = order.iter().position(|n| *n == name).unwrap_or_else(|| {
+            let known = unknown.iter().position(|n| *n == name);
+            let at = known.unwrap_or_else(|| {
+                unknown.push(name);
+                unknown.len() - 1
+            });
+            order.len() + at
         });
+        let rank_of = |item: &Item| match item.section {
+            Section::Plugin(rank) => rank as usize,
+            section => (order.iter().position(|n| *n == section.name())).unwrap_or(0),
+        };
+        // After the plugins' rows of this section already placed, else
+        // among the menu's own of it, else a group at its place.
+        let placed = items
+            .iter()
+            .rposition(|i| matches!(i.pick, Pick::Plugin(at) if rows[at as usize].section == name));
+        let above = || items.iter().position(|i| goes_above(name, i));
+        let drawn = || items.iter().rposition(|i| rank_of(i) == rank);
+        let (at, section) = if let Some(last) = placed {
+            (last + 1, items[last].section)
+        } else if let Some(first) = above() {
+            (first, items[first].section)
+        } else if let Some(last) = drawn() {
+            (last + 1, items[last].section)
+        } else {
+            let after = items.iter().position(|i| rank_of(i) > rank);
+            let section = match name {
+                "" => Section::Bare,
+                _ => Section::Plugin(rank.min(u8::MAX as usize) as u8),
+            };
+            (after.unwrap_or(items.len()), section)
+        };
         let item = Item {
             label: row.title.clone(),
             icon: row.icon,
@@ -403,10 +500,7 @@ pub fn with_plugin_rows(mut items: Vec<Item>, rows: &[PluginRow]) -> Vec<Item> {
             submenu: Vec::new(),
             swatch: None,
         };
-        match items.iter().rposition(|i| i.section == section) {
-            Some(last) => items.insert(last + 1, item),
-            None => items.push(item),
-        }
+        items.insert(at, item);
     }
     items
 }
@@ -1645,11 +1739,13 @@ fn insert_rows() -> Vec<Item> {
 
 /// How many separators sit above an item given the section above it: one
 /// wherever the section changes, and two above [`Section::Danger`] for the
-/// empty section Obsidian puts there.
+/// empty section Obsidian puts there, which a plugin's rows with no section
+/// fill.
 pub fn separators_above(previous: Option<Section>, section: Section) -> usize {
     match previous {
         None => 0,
         Some(p) if p == section => 0,
+        Some(Section::Bare) => 1,
         Some(_) if section == Section::Danger => 2,
         Some(_) => 1,
     }
@@ -1719,7 +1815,7 @@ impl Menu {
 
     /// Its rows as drawn: the target's, and the plugins' among them.
     pub fn items(&self) -> Vec<Item> {
-        with_plugin_rows(items(&self.target), &self.plugin_rows)
+        with_plugin_rows(&self.target, items(&self.target), &self.plugin_rows)
     }
 }
 
@@ -3496,50 +3592,245 @@ mod tests {
         }
     }
 
-    /// A plugin's row joins a section of the menu's own when it names one
-    /// the menu draws, and otherwise goes after every row of the menu, in a
-    /// section per name; the menu's own rows keep their order.
+    /// The sections the probe's plugins each added a row to.
+    const PROBED: [&str; 14] = [
+        "open",
+        "action",
+        "info",
+        "view",
+        "system",
+        "",
+        "danger",
+        "pane",
+        "clipboard",
+        "selection",
+        "selection-link",
+        "selection.format",
+        "title",
+        "probe-unknown",
+    ];
+
+    /// The menu on `target` as drawn, one group to a string, with a row in
+    /// every [`PROBED`] section from each of two plugins, `zz` loaded before
+    /// `aa`. A pair of theirs reads `+section`, and has to stand together
+    /// and in load order.
+    fn drawn_with_plugins(target: Target) -> Vec<String> {
+        let mut menu = Menu::new(Point::new(px(10.), px(20.)), Anchor::TopLeft, target);
+        for plugin in ["zz", "aa"] {
+            menu.plugin_rows.extend(PROBED.map(|section| PluginRow {
+                title: format!("{plugin} {section}").into(),
+                ..plugin_row(plugin, section)
+            }));
+        }
+        let mut groups = vec![Vec::<String>::new()];
+        for label in drawn_items(&menu.items()) {
+            let group = groups.last_mut().unwrap();
+            if label == "---" {
+                groups.push(Vec::new());
+            } else if let Some(section) = label.strip_prefix("zz ") {
+                group.push(format!("+{section}"));
+            } else if let Some(section) = label.strip_prefix("aa ") {
+                assert_eq!(group.last(), Some(&format!("+{section}")), "a split pair");
+            } else {
+                group.push(label);
+            }
+        }
+        groups.iter().map(|group| group.join(" | ")).collect()
+    }
+
+    /// Where Obsidian 1.15.1 drew two plugins' rows of every section in the
+    /// four file menus the probe opened (`s01` of
+    /// `tools/obsidian-probe/results/2026-12-24-plugin-menu-rows.json`),
+    /// less the rows of its own that Scoria leaves out.
     #[test]
-    fn plugin_rows_go_into_their_section_or_after_the_menu() {
+    fn plugin_rows_stand_where_obsidian_puts_them_in_a_file_menu() {
+        let path = "Note.md".to_string();
+        assert_eq!(
+            drawn_with_plugins(Target::File(path.clone())),
+            [
+                "+title",
+                "Open in new tab | Open to the right | Open in new window | +open",
+                "Make a copy | Move file to... | Bookmark... | Merge entire file with... | +action",
+                "+info | Copy path",
+                "+view",
+                "Open in default app | Show in system explorer | +system",
+                "+",
+                "Rename... | Delete | +danger",
+                "+pane",
+                "+clipboard",
+                "+selection",
+                "+selection-link",
+                "+selection.format",
+                "+probe-unknown",
+            ]
+        );
+        assert_eq!(
+            drawn_with_plugins(Target::Folder("Folder".into())),
+            [
+                "+title",
+                "+open",
+                "New note | New folder | New canvas | New base",
+                "Make a copy | Move folder to... | Search in folder | Bookmark... | +action",
+                "+info | Copy path",
+                "+view",
+                "Show in system explorer | +system",
+                "+",
+                "Rename... | Delete | +danger",
+                "+pane",
+                "+clipboard",
+                "+selection",
+                "+selection-link",
+                "+selection.format",
+                "+probe-unknown",
+            ]
+        );
+        // The rows Obsidian adds after it asked the plugins stay below
+        // theirs, and `title` trails this menu alone.
+        assert_eq!(
+            drawn_with_plugins(Target::Note {
+                path: path.clone(),
+                backlinks: false,
+            }),
+            [
+                "Backlinks in document | +pane",
+                "Split right | Split down | Open in new window | +open",
+                "Rename... | Move file to... | Bookmark... | Merge entire file with... | \
+                 +action | Add file property | Export to PDF...",
+                "Find... | Replace...",
+                "+info | Copy path",
+                "+view | Open linked view",
+                "Open in default app | Show in system explorer | Reveal file in navigation | \
+                 +system",
+                "+",
+                "Delete file | +danger",
+                "+clipboard",
+                "+selection",
+                "+selection-link",
+                "+selection.format",
+                "+title",
+                "+probe-unknown",
+            ]
+        );
+        assert_eq!(
+            drawn_with_plugins(Target::Tab {
+                group: 1,
+                ix: 0,
+                path,
+                tabs: 1,
+                pinned: false,
+                active: true,
+                backlinks: Some(false),
+                linked: false,
+            }),
+            [
+                "+title",
+                "Close",
+                "Pin | Link with tab... | Backlinks in document | +pane",
+                "Move to new window | Split right | Split down | Open in new window | +open",
+                "Rename... | Move file to... | Bookmark... | Merge entire file with... | \
+                 +action | Add file property",
+                "Find... | Replace...",
+                "+info | Copy path",
+                "+view | Open linked view",
+                "Open in default app | Show in system explorer | Reveal file in navigation | \
+                 +system",
+                "+",
+                "Delete file | +danger",
+                "+clipboard",
+                "+selection",
+                "+selection-link",
+                "+selection.format",
+                "+probe-unknown",
+            ]
+        );
+    }
+
+    /// The same for the editor's menu (`s02`), over a selection and on a
+    /// wikilink. On the link Obsidian also fires `file-menu`, whose rows
+    /// Scoria's plugins are not asked for; these are `editor-menu`'s.
+    #[test]
+    fn plugin_rows_stand_where_obsidian_puts_them_in_the_editor_menu() {
+        let click = |spot: Spot, selection: &str| {
+            Target::Editor(EditorClick {
+                spot,
+                selection: selection.into(),
+                selected: !selection.is_empty(),
+                spelling: None,
+                checks: MenuChecks::default(),
+            })
+        };
+        let clipboard = "Cut | Copy | Paste | Paste as plain text | Select all | +clipboard";
+        assert_eq!(
+            drawn_with_plugins(click(Spot::Text, "First line")),
+            [
+                "+title",
+                "+open",
+                "Add link | Add external link | +selection-link",
+                "Search for \u{201c}First line\u{201d} | Extract current selection... | \
+                 +selection | Format | +selection.format | Paragraph | Insert",
+                clipboard,
+                "+info",
+                "+action",
+                "+view",
+                "+",
+                "+danger",
+                "+system",
+                "+pane",
+                "+probe-unknown",
+            ]
+        );
+        assert_eq!(
+            drawn_with_plugins(click(Spot::Link("Plan.md".into()), "")),
+            [
+                "+title",
+                "Open in new tab | Open to the right | Open in new window | +open",
+                "Add link | Add external link | +selection-link",
+                "Edit link | +selection | +selection.format | Paragraph | Insert",
+                clipboard,
+                "+info | Copy path",
+                "Rename... | Move file to... | Bookmark... | +action",
+                "+view",
+                "+",
+                "+danger",
+                "Open in default app | Show in system explorer | Reveal file in navigation | \
+                 +system",
+                "+pane",
+                "+probe-unknown",
+            ]
+        );
+    }
+
+    /// The menu's own rows keep their order, a pick names a row by its
+    /// place among the plugins' rows wherever it was drawn, and the socket
+    /// reads the rows as they are drawn.
+    #[test]
+    fn a_plugin_row_picks_itself_and_moves_none_of_the_menus_rows() {
         let mut menu = Menu::new(
             Point::new(px(10.), px(20.)),
             Anchor::TopLeft,
             Target::File("Plan.md".into()),
         );
         menu.plugin_rows = vec![
-            plugin_row("one", "action"),
-            plugin_row("two", "mine"),
-            plugin_row("three", ""),
+            plugin_row("one", "mine"),
+            plugin_row("two", ""),
+            plugin_row("three", "action"),
             plugin_row("four", "mine"),
-            // The editor menu's section, which a file's menu does not draw.
-            plugin_row("five", "clipboard"),
         ];
         let own = items(&menu.target);
         let items = menu.items();
-        let drawn = drawn_items(&items);
-        // ONE comes after the last row of the menu's action section.
-        let last = own.iter().rev().find(|i| i.section == Section::Action);
-        let last = last.unwrap().label.to_string();
-        let bookmark = drawn.iter().position(|l| *l == last).unwrap();
-        assert_eq!(drawn[bookmark + 1], "ONE");
-        assert_eq!(
-            drawn[drawn.len() - 7..],
-            ["---", "TWO", "FOUR", "---", "THREE", "---", "FIVE"]
-        );
-        // Every row of the menu's own is still there, in its order.
-        let kept: Vec<String> = items
+        let kept: Vec<Item> = items
             .iter()
             .filter(|i| !matches!(i.pick, Pick::Plugin(_)))
-            .map(|i| i.label.to_string())
+            .cloned()
             .collect();
-        let before: Vec<String> = own.iter().map(|i| i.label.to_string()).collect();
-        assert_eq!(kept, before);
-        // A pick names the row by its place among the plugins' rows.
-        let two = items.iter().find(|i| i.label.as_ref() == "TWO").unwrap();
-        assert_eq!(two.pick, Pick::Plugin(1));
-        // And the socket reads them like any other row.
+        assert_eq!(kept, own);
+        for (ix, row) in menu.plugin_rows.iter().enumerate() {
+            let item = items.iter().find(|i| i.label == row.title).unwrap();
+            assert_eq!(item.pick, Pick::Plugin(ix as u16));
+        }
         let value = describe(&menu);
-        assert_eq!(value["items"][bookmark + 1], "ONE");
+        let drawn = value["items"].as_array().unwrap();
+        assert_eq!(drawn[drawn.len() - 3..], ["---", "ONE", "FOUR"]);
     }
 
     /// The icon of every item in every menu is bundled and is the name

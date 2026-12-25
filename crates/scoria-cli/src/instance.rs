@@ -204,8 +204,10 @@ fn live_sockets() -> Vec<PathBuf> {
 }
 
 /// The vault a URI's `vault` parameter names: an id of the machine's list,
-/// or a vault folder's name, which is what Obsidian's own URIs carry.
-fn vault_named(name: &str) -> Option<PathBuf> {
+/// or a vault folder's name, which is what Obsidian's own URIs carry. A
+/// name is matched without regard to case, as Obsidian 1.15.1 matched one
+/// (`obsidian://unique?vault=VAULTB` reached `vaultB`).
+pub fn vault_named(name: &str) -> Option<PathBuf> {
     let registry = VaultRegistry::open().ok().flatten()?;
     registry
         .vaults()
@@ -494,6 +496,24 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// A link names a vault by its folder's name, in any case, or by its
+    /// id on the machine's list; a name nobody has names nothing. This is
+    /// what routes a link to its window, and what lets a launch open a
+    /// vault that no window shows.
+    #[test]
+    fn a_links_vault_is_found_by_name_in_any_case_and_by_id() {
+        let env = Env::new();
+        let (rocks, _) = env.vault("Rocks");
+        env.remember(&rocks, 1);
+        assert_eq!(vault_named("Rocks"), Some(rocks.clone()));
+        assert_eq!(vault_named("ROCKS"), Some(rocks.clone()));
+        let registry = VaultRegistry::open().expect("reads").expect("a list");
+        let id = registry.find(&rocks).expect("listed").0.to_string();
+        assert_eq!(vault_named(&id), Some(rocks));
+        assert_eq!(vault_named("Rock"), None);
+        assert_eq!(vault_named(""), None);
     }
 
     #[test]

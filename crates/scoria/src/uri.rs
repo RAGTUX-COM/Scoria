@@ -1,9 +1,12 @@
-//! `obsidian://` URIs: the four actions Obsidian documents, parsed into
-//! what the workspace does for each, and any other action kept as written
-//! for the community plugin that lists it, if one does.
+//! `obsidian://` URIs: the six actions Obsidian documents that Scoria
+//! answers, parsed into what the workspace does for each, and any other
+//! action kept as written for the community plugin that lists it, if one
+//! does.
 //!
-//! Implemented from Obsidian's public help ("Obsidian URI"), which is the
-//! whole specification here; no URI was driven against a running Obsidian.
+//! `open`, `new`, `search` and `daily` are implemented from Obsidian's
+//! public help ("Obsidian URI"); no URI of those four was driven against a
+//! running Obsidian. `unique` and `choose-vault` were, on 1.15.1
+//! ([[Specification#The unique and choose-vault URI actions, Obsidian 1.15.1]]).
 //! The scheme is `obsidian://<action>?<params>`, every parameter value
 //! percent-encoded:
 //!
@@ -15,6 +18,15 @@
 //!   `prepend` and `overwrite` for a note that exists;
 //! - `search` — `vault` and `query`;
 //! - `daily` — `vault`: today's daily note;
+//! - `unique` — the Unique note creator's: `vault`, `content` or
+//!   `clipboard` (the clipboard's text, which wins over `content`),
+//!   `silent` (do not open it) and `paneType` (`tab`, `split`, `window`).
+//!   What names a note for `new` (`name`, `file`) and what writes into one
+//!   that exists (`append`, `prepend`, `overwrite`) are ignored: the note
+//!   is always a new one, named by the plugin. With the plugin off the
+//!   action is nobody's;
+//! - `choose-vault` — the vault chooser, whatever else the link says: a
+//!   `vault` is not looked at, not even to refuse it;
 //! - any other action — Obsidian's `registerObsidianProtocolHandler`: the
 //!   parameters go, decoded and otherwise as written, to the enabled plugin
 //!   whose manifest lists the action, once the person has said the link may
@@ -59,6 +71,18 @@ pub enum Uri {
     Daily {
         vault: Option<String>,
     },
+    /// The Unique note creator's "Create new unique note", from a link.
+    Unique {
+        vault: Option<String>,
+        content: Option<String>,
+        /// The note's text is the clipboard's, whatever `content` says.
+        clipboard: bool,
+        silent: bool,
+        pane: Pane,
+    },
+    /// The vault chooser. It has no `vault`: Obsidian opens the chooser for
+    /// a link naming the open vault, another one or one nobody knows alike.
+    ChooseVault,
     /// An action that is none of Scoria's own: a plugin's, or nobody's.
     Other {
         /// In lower case, as the four are matched.
@@ -72,10 +96,34 @@ pub enum Uri {
     },
 }
 
+/// Where a link's note opens: `paneType`. Obsidian 1.15.1 opened the
+/// unique note in a new tab for `tab`, beside the tab in hand for `split`
+/// and in a window of its own for `window`; any other value, and none, is
+/// the tab in hand.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Pane {
+    #[default]
+    Current,
+    Tab,
+    Split,
+    Window,
+}
+
+impl Pane {
+    fn named(value: Option<&str>) -> Pane {
+        match value {
+            Some("tab") => Pane::Tab,
+            Some("split") => Pane::Split,
+            Some("window") => Pane::Window,
+            _ => Pane::Current,
+        }
+    }
+}
+
 /// The actions Scoria acts on itself. No plugin may list one of them
 /// (`scoria_plugin::RESERVED_ACTIONS` holds these and Obsidian's others).
 #[cfg(test)]
-pub const BUILT_IN: &[&str] = &["open", "new", "search", "daily"];
+pub const BUILT_IN: &[&str] = &["open", "new", "search", "daily", "unique", "choose-vault"];
 
 impl Uri {
     /// The `vault` parameter, which names a vault by its folder name or by
@@ -87,7 +135,9 @@ impl Uri {
             | Uri::New { vault, .. }
             | Uri::Search { vault, .. }
             | Uri::Daily { vault }
+            | Uri::Unique { vault, .. }
             | Uri::Other { vault, .. } => vault.as_deref(),
+            Uri::ChooseVault => None,
         }
     }
 }
@@ -103,7 +153,12 @@ pub fn parse(uri: &str) -> Result<Uri, String> {
         Some((action, query)) => (action, query),
         None => (rest, ""),
     };
-    let action = action.trim_end_matches('/').to_ascii_lowercase();
+    let as_written = action.trim_end_matches('/');
+    let action = as_written.to_ascii_lowercase();
+    // Obsidian 1.15.1 took `unique` and `choose-vault` only as written:
+    // `obsidian://UNIQUE` and `obsidian://Choose-Vault` were "Unrecognized
+    // URI action". The four older actions keep the leniency they had.
+    let exact = as_written == action;
     let written: Vec<(String, String)> = query
         .split('&')
         .filter(|p| !p.is_empty())
@@ -147,6 +202,21 @@ pub fn parse(uri: &str) -> Result<Uri, String> {
         "daily" => Uri::Daily {
             vault: get("vault"),
         },
+        "unique" if exact => Uri::Unique {
+            vault: get("vault"),
+            content: get("content"),
+            clipboard: flag("clipboard"),
+            silent: flag("silent"),
+            pane: Pane::named(get("panetype").as_deref()),
+        },
+        "choose-vault" if exact => Uri::ChooseVault,
+        // One of those two in another case is said back as written, the
+        // way Obsidian names it ("Unrecognized URI action: UNIQUE").
+        "unique" | "choose-vault" => Uri::Other {
+            vault: get("vault"),
+            action: as_written.to_string(),
+            params: written,
+        },
         _ => Uri::Other {
             vault: get("vault"),
             action,
@@ -175,6 +245,13 @@ pub fn unsaved(path: &str) -> String {
 }
 
 pub fn not_made(error: &str) -> String {
+    shown_start(error, 300)
+}
+
+/// What a `unique` link says when no note could be made for it. The error
+/// names the folder `zk-prefixer.json` gives, which is the vault's writing
+/// and no more to be trusted on a terminal than the link's.
+pub fn no_unique_note(error: &str) -> String {
     shown_start(error, 300)
 }
 
@@ -344,6 +421,112 @@ mod tests {
         assert!(matches!(
             parse("obsidian://new?file=Later").unwrap(),
             Uri::New { name: Some(n), .. } if n == "Later"
+        ));
+    }
+
+    /// `unique` reads what Obsidian 1.15.1 acted on and nothing else: the
+    /// content or the clipboard, `silent`, and `paneType` in any case of
+    /// its key. What `new` would take as a name or as a way into a note
+    /// that exists is not kept at all.
+    #[test]
+    fn unique_keeps_content_clipboard_silent_and_the_pane() {
+        assert_eq!(
+            parse("obsidian://unique").unwrap(),
+            Uri::Unique {
+                vault: None,
+                content: None,
+                clipboard: false,
+                silent: false,
+                pane: Pane::Current,
+            }
+        );
+        assert_eq!(
+            parse("obsidian://unique?vault=Rocks&content=Hello%0Aworld&silent&paneType=tab")
+                .unwrap(),
+            Uri::Unique {
+                vault: Some("Rocks".into()),
+                content: Some("Hello\nworld".into()),
+                clipboard: false,
+                silent: true,
+                pane: Pane::Tab,
+            }
+        );
+        // `clipboard` with or without a value, beside a `content`.
+        for uri in [
+            "obsidian://unique?clipboard&content=TYPED",
+            "obsidian://unique?clipboard=true&content=TYPED",
+        ] {
+            assert!(
+                matches!(
+                    parse(uri).unwrap(),
+                    Uri::Unique {
+                        clipboard: true,
+                        ..
+                    }
+                ),
+                "{uri}"
+            );
+        }
+        let pane = |uri: &str| match parse(uri).unwrap() {
+            Uri::Unique { pane, .. } => pane,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(pane("obsidian://unique?paneType=split"), Pane::Split);
+        assert_eq!(pane("obsidian://unique?panetype=window"), Pane::Window);
+        assert_eq!(pane("obsidian://unique?paneType=bogus"), Pane::Current);
+        assert_eq!(pane("obsidian://unique?paneType=true"), Pane::Current);
+        assert_eq!(pane("obsidian://unique?paneType="), Pane::Current);
+        // Nothing of these reaches the action.
+        assert_eq!(
+            parse(
+                "obsidian://unique?name=Named&file=Home&path=Sub%2FP.md&append&prepend&overwrite"
+            )
+            .unwrap(),
+            parse("obsidian://unique").unwrap()
+        );
+        assert_eq!(
+            parse("obsidian://unique?vault=x").unwrap().vault(),
+            Some("x")
+        );
+        // The folder's name in the error is shown as a link's words are.
+        let said = no_unique_note(&format!(
+            "Failed to create unique note. Folder \u{201c}a\u{202e}b\n{}\u{201d} not found.",
+            "x".repeat(10_000)
+        ));
+        assert!(said.starts_with(
+            "Failed to create unique note. Folder \u{201c}a\u{2039}U+202E\u{203a}b\u{2039}U+000A\u{203a}xxx"
+        ));
+        assert_eq!(said.chars().count(), 301);
+    }
+
+    /// `choose-vault` is the chooser whatever the link carries: no `vault`
+    /// is read out of it, so no window refuses it and it is routed to the
+    /// window used last, as a launch naming no vault is.
+    #[test]
+    fn choose_vault_carries_nothing() {
+        for uri in [
+            "obsidian://choose-vault",
+            "obsidian://choose-vault/",
+            "scoria://choose-vault?vault=Rocks",
+            "obsidian://choose-vault?vault=no-such-vault&content=x&paneType=tab&file=Home",
+        ] {
+            let parsed = parse(uri).unwrap();
+            assert_eq!(parsed, Uri::ChooseVault, "{uri}");
+            assert_eq!(parsed.vault(), None, "{uri}");
+        }
+        // Only that spelling, in that case, as Obsidian took it: anything
+        // else is another action, which nobody has.
+        for uri in [
+            "obsidian://choose_vault",
+            "obsidian://choosevault",
+            "obsidian://Choose-Vault",
+            "obsidian://UNIQUE?content=x",
+        ] {
+            assert!(matches!(parse(uri).unwrap(), Uri::Other { .. }), "{uri}");
+        }
+        assert!(matches!(
+            parse("obsidian://UNIQUE").unwrap(),
+            Uri::Other { action, .. } if action == "UNIQUE"
         ));
     }
 

@@ -452,7 +452,8 @@ fn inlines(text: &RichText, theme: &Theme, palette: &ex::Palette) -> Vec<ex::Inl
         }
         // A picture among the words is printed there, the way the reading
         // view draws it; one paper cannot show (remote, missing) is its
-        // alt text, muted, as a block one is.
+        // alt text, muted, as a block one is. So is a note embedded in a
+        // heading, a cell or a callout's title: its name, not the note.
         if let Some((_, embed)) = text.images.iter().find(|(r, _)| *r == (a..b)) {
             let read = match &embed.kind {
                 EmbedKind::Image(path) => std::fs::read(path).ok(),

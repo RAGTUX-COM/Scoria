@@ -3518,10 +3518,17 @@ impl<'a> Renderer<'a> {
         let pictures: Vec<f32> = cell
             .images
             .iter()
+            .filter(|(_, e)| e.is_inline_image())
             .map(|(_, e)| e.image_box().map_or(0., |b| b.0))
             .collect();
+        // An embedded note in the cell is a block as wide as the cell is
+        // given: it asks for the note's whole width and settles for
+        // `BLOCK_EMBED_MIN_WIDTH`. (Obsidian's cell takes the embed's own
+        // longest line, 281 px in the probe's table; that is not measured
+        // here, so a table holding a note runs the note's width.)
+        let block = cell.images.iter().any(|(_, e)| !e.is_inline_image());
         let owned;
-        let text = if pictures.is_empty() {
+        let text = if cell.images.is_empty() {
             cell.text.as_str()
         } else {
             owned = cell.text.replace(super::model::IMAGE_PLACEHOLDER, " ");
@@ -3533,11 +3540,16 @@ impl<'a> Renderer<'a> {
             .max_by_key(|w| w.chars().count())
             .unwrap_or("");
         let widest_picture = pictures.iter().copied().fold(0f32, f32::max);
-        (
+        let (max, min) = (
             self.measure(longest_line, font_size, bold, mono) + pictures.iter().sum::<f32>(),
             self.measure(longest_word, font_size, bold, mono)
                 .max(widest_picture),
-        )
+        );
+        if block {
+            (max.max(self.available), min.max(BLOCK_EMBED_MIN_WIDTH))
+        } else {
+            (max, min)
+        }
     }
 
     /// Column widths from each column's content widths: the padding added,
@@ -4839,11 +4851,13 @@ impl<'a> Renderer<'a> {
             EmbedKind::Video(media) => crate::media::video(media, t),
             // A missing canvas is offered for creation, as a missing note is
             // (observed: `“Missing.canvas” is not created yet. Click to
-            // create.`, `file-embed mod-empty`).
-            EmbedKind::Missing
-                if FileKind::from_path(scoria_markdown::parse_linktext(&embed.link).path)
-                    == FileKind::Canvas =>
-            {
+            // create.`, `file-embed mod-empty`; `![[Nope]]` measured on
+            // 1.15.1 in a paragraph, a heading, a cell, a callout's title,
+            // a list item, a quote and a footnote: the same centred box in
+            // each, [[Specification#Note embeds in headings, cells, callout titles and beside text, Obsidian 1.15.1]]).
+            // A note that is there with a heading or a block that is not
+            // was not probed and keeps the line below.
+            EmbedKind::Missing if missing_is_offered(&embed.link) => {
                 let on_link = self.on_link.clone();
                 let link = embed.link.clone();
                 div()
@@ -5745,6 +5759,22 @@ impl<'a> Renderer<'a> {
                     items.push(self.rich_run(&piece, size, start, Some(n)));
                     after_break = false;
                 }
+                // An embedded note (a PDF, a base, the box of a note not
+                // yet created) written among the words: Obsidian's
+                // `span.internal-embed` is `display: block` there, so the
+                // words before it end their row, the embed takes the
+                // place's whole width under them and the words after start
+                // a row of their own. Drawn by the same `embed` a paragraph
+                // of its own is drawn by.
+                FlowPiece::Image(ix) if !text.images[ix].1.is_inline_image() => {
+                    items.push(
+                        div()
+                            .w_full()
+                            .child(self.embed(&text.images[ix].1))
+                            .into_any_element(),
+                    );
+                    after_break = false;
+                }
                 FlowPiece::Image(ix) => {
                     let (range, embed) = &text.images[ix];
                     let link = text
@@ -6405,6 +6435,24 @@ impl<'a> Renderer<'a> {
 
 /// A table cell's horizontal padding, both sides, plus its border.
 const TABLE_CELL_PADDING: f32 = 17.;
+
+/// Whether an embed whose target did not resolve is the box that offers to
+/// create it: a canvas, or a note named with no heading or block (so it is
+/// the file that is missing, not a part of one that is there).
+pub(crate) fn missing_is_offered(link: &str) -> bool {
+    let parsed = scoria_markdown::parse_linktext(link);
+    // A name with no extension is a note's, as a wikilink reads it.
+    let name = parsed.path.rsplit('/').next().unwrap_or("").trim();
+    match FileKind::from_path(parsed.path) {
+        FileKind::Canvas => true,
+        FileKind::Markdown => parsed.subpath.is_none(),
+        FileKind::Other => parsed.subpath.is_none() && !name.is_empty() && !name.contains('.'),
+        _ => false,
+    }
+}
+
+/// The least a table gives a cell that holds an embedded note.
+const BLOCK_EMBED_MIN_WIDTH: f32 = 160.;
 
 /// A `0xRRGGBBAA` colour as gpui's.
 pub(crate) fn rgba_hsla(c: u32) -> Hsla {

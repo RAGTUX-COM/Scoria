@@ -489,7 +489,8 @@ const WORKSPACE_EVENTS_INTERFACE: &str = "scoria:plugin/workspace-events@0.1.0";
 #[derive(ComponentType, Lower, Clone, Debug, PartialEq, Eq, Hash)]
 #[component(record)]
 pub struct Leaf {
-    /// Obsidian's `view.getViewType()`: `markdown`, `canvas`, `graph`, `empty`.
+    /// Obsidian's `view.getViewType()`: `markdown`, `canvas`, `graph`,
+    /// `empty` and the rest of what `workspace.json` names a tab's view.
     #[component(name = "view-type")]
     pub view_type: String,
     /// The view's file, vault-relative; none for a view without one.
@@ -2733,7 +2734,11 @@ impl Runtime {
     ///
     /// A workspace event waits in the same queue, in its place among the
     /// vault's, and is never left out as a repeat: two tabs on one file,
-    /// gone to and come back from, are two changes of the active leaf.
+    /// gone to and come back from, are two changes of the active leaf. One
+    /// that finds [`MAX_PENDING`] waiting is lost, and the workspace events
+    /// that wait are lost with it: the handler's next batch is
+    /// [`WorkspaceEvent::Rescan`] and what happened after it, never a leaf
+    /// from before the loss told as if it were the latest.
     pub fn queue_events<E: Into<Happened>>(&mut self, events: impl IntoIterator<Item = E>) {
         let events: Vec<Happened> = events.into_iter().map(Into::into).collect();
         for p in self.plugins.values_mut() {
@@ -2749,7 +2754,15 @@ impl Runtime {
                             continue;
                         }
                         if p.inbox.queue.len() >= MAX_PENDING {
-                            p.inbox.dropped += 1;
+                            // The workspace events still waiting say where
+                            // the person was before this one, and the
+                            // `rescan` is told first: handed over behind
+                            // it, the last of them would be the handler's
+                            // last word on a leaf that is no longer the
+                            // active one. They are lost with it.
+                            let before = p.inbox.queue.len();
+                            (p.inbox.queue).retain(|(_, h)| matches!(h, Happened::Vault(_)));
+                            p.inbox.dropped += 1 + before - p.inbox.queue.len();
                             p.inbox.workspace_rescan = true;
                             continue;
                         }

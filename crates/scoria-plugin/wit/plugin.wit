@@ -306,8 +306,9 @@ world plugin-suggest {
 interface workspace-events {
   /// What Obsidian's `WorkspaceLeaf` tells: `view.getViewType()` (`markdown`,
   /// `canvas`, `bases`, `pdf`, `image`, `audio`, `video`, `graph`,
-  /// `localgraph`, `release-notes`, `empty`) and `view.file`'s path, none
-  /// for a view without a file.
+  /// `localgraph`, `release-notes`, `empty`, and `backlink`,
+  /// `outgoing-link`, `outline` or `file-properties` for such a pane opened
+  /// as a tab) and `view.file`'s path, none for a view without a file.
   record leaf { view-type: string, file: option<string> }
   variant workspace-event {
     /// The active tab shows another file, or none: `file-open(file | null)`.
@@ -317,7 +318,8 @@ interface workspace-events {
     active-leaf-change(option<leaf>),
     /// Events were lost, as `events`' `rescan` says of the vault's: what the
     /// plugin last heard of the active leaf may no longer be so, until the
-    /// next event says what is. First in its batch; not one a manifest lists.
+    /// next event says what is. First in its batch, and nothing from before
+    /// the loss comes after it; not one a manifest lists.
     rescan,
   }
   /// What happened since the last call, oldest first and none left out.

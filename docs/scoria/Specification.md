@@ -16242,7 +16242,9 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   `workspace-event`, a variant of `file-open(option<string>)`,
   `active-leaf-change(option<leaf>)` and `rescan`. A `leaf` is `view-type`, the type
   `workspace.json` gives the tab (`markdown`, `canvas`, `bases`, `pdf`, `image`, `audio`, `video`,
-  `graph`, `localgraph`, `release-notes`, `empty`), and `file`, the tab's file or none. The export
+  `graph`, `localgraph`, `release-notes`, `empty`, and for a tab that is a pane opened "for the
+  current note" `backlink`, `outgoing-link`, `outline` or `file-properties`), and `file`, the
+  tab's file or none. The export
   is looked for only in a plugin whose manifest lists one of the two names, and the `events`
   export only in one that lists one of the eight, so a component built before workspace events
   loads and hears what it heard; a manifest that lists one without the component exporting its
@@ -16256,7 +16258,8 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
     tab after an empty tab is `active-leaf-change` alone. A click in the active note, a mode
     switched, an inactive tab closed and a rename of the open file are nothing: the leaf told
     follows its file to the new name.
-  - *When.* The active leaf is compared with the one last told at every paint, so the events of
+  - *When.* The active leaf is compared with the one last told at every paint (four values, and
+    nothing built unless one differs), so the events of
     a gesture are queued after the vault's events it caused (`create` before the `file-open` of
     a new note, `delete` before the events for the tab that takes a deleted note's place), and
     one gesture is one `active-leaf-change`.
@@ -16273,7 +16276,11 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
     order across both. The time limit, the limit of 65,536 waiting, the three strikes and the
     silence after three errors are the vault events', counted for the plugin and not for each
     handler. A batch that is lost owes a `rescan` to the handler it was for, first in its next
-    batch; the other handler is told nothing.
+    batch; the other handler is told nothing. A workspace event that finds 65,536 waiting is
+    lost, and the workspace events still waiting are discarded with it: they are from before
+    the loss, and told behind the `rescan` the last of them would stand as the active leaf when
+    it no longer is. So what follows a `rescan` is only what happened after it. The vault's
+    events that wait are kept, and the vault's handler is told no `rescan` for this.
   - *What differs from Obsidian.* A sidebar pane taking the keyboard is no
     `active-leaf-change` (Obsidian tells one for the Files pane, and none for the file); the
     second, identical `active-leaf-change` Obsidian fires for a file opened in a new tab or a

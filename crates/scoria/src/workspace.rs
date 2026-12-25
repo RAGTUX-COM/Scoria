@@ -956,6 +956,38 @@ struct ToldLeaf {
     leaf: scoria_plugin::Leaf,
 }
 
+/// The active leaf as it is at a paint, borrowed from the workspace: what
+/// a [`ToldLeaf`] is compared with, and made from when it differs.
+#[cfg(feature = "plugins")]
+struct LeafNow<'a> {
+    group: u64,
+    tab: u64,
+    view_type: &'a str,
+    file: Option<&'a str>,
+}
+
+#[cfg(feature = "plugins")]
+impl LeafNow<'_> {
+    /// Whether `told` is this leaf.
+    fn is(&self, told: &ToldLeaf) -> bool {
+        self.group == told.group
+            && self.tab == told.tab
+            && self.view_type == told.leaf.view_type
+            && self.file == told.leaf.file.as_deref()
+    }
+
+    fn told(&self) -> ToldLeaf {
+        ToldLeaf {
+            group: self.group,
+            tab: self.tab,
+            leaf: scoria_plugin::Leaf {
+                view_type: self.view_type.to_string(),
+                file: self.file.map(String::from),
+            },
+        }
+    }
+}
+
 /// What the plugins are told when the active leaf is `now` and they were
 /// last told `told`, in the order Obsidian 1.15.1 fires them
 /// ([[Specification#Observed workspace events, Obsidian 1.15.1]]):
@@ -6045,29 +6077,22 @@ impl Workspace {
     }
 
     /// The active group's active tab as a plugin is told of it: its view's
-    /// type, which is the one `workspace.json` gets, and its file.
+    /// type, which is the one `workspace.json` gets, and its file. Borrowed,
+    /// since it is asked at every paint and is nearly always what was told.
     #[cfg(feature = "plugins")]
-    fn active_leaf(&self) -> Option<ToldLeaf> {
-        let mut tab = self.tabs.get(self.active_tab)?.clone();
-        tab.path = self.current.clone();
-        tab.mode = self.mode;
+    fn active_leaf(&self) -> Option<LeafNow<'_>> {
+        let tab = self.tabs.get(self.active_tab)?;
         // The graph takes a note's tab and keeps the note behind it, to go
         // back to: while it is up the tab is the graph's and has no file.
-        if self.mode == ViewMode::Graph {
-            tab.path = None;
-        }
-        let view_type = leaf_json(&tab)
-            .pointer("/state/type")
-            .and_then(Value::as_str)
-            .unwrap_or("empty")
-            .to_string();
-        Some(ToldLeaf {
+        let file = match self.mode {
+            ViewMode::Graph => None,
+            _ => self.current.as_deref(),
+        };
+        Some(LeafNow {
             group: self.active_group_id(),
             tab: tab.serial.0,
-            leaf: scoria_plugin::Leaf {
-                view_type,
-                file: tab.path,
-            },
+            view_type: leaf_type(tab, file, self.mode),
+            file,
         })
     }
 
@@ -6078,12 +6103,23 @@ impl Workspace {
     /// from what was on screen to what is, so a note opened in a new tab is
     /// one `active-leaf-change` where Obsidian fires two alike. The events
     /// wait behind whatever the vault's changes queued before this paint.
+    /// A paint that finds the leaf as it was told, which is nearly every
+    /// one, compares four values and allocates nothing.
     #[cfg(feature = "plugins")]
     fn watch_active_leaf(&mut self, cx: &mut Context<Self>) {
         if !self.plugin_events.workspace || self.state.is_none() {
             return;
         }
         let now = self.active_leaf();
+        let as_told = match (&self.plugin_events.leaf, &now) {
+            (Some(None), None) => true,
+            (Some(Some(told)), Some(now)) => now.is(told),
+            _ => false,
+        };
+        if as_told {
+            return;
+        }
+        let now = now.map(|now| now.told());
         let events = workspace_events(self.plugin_events.leaf.as_ref(), &now);
         self.plugin_events.leaf = Some(now);
         if events.is_empty() {
@@ -23626,6 +23662,41 @@ fn leaf_json(tab: &Tab) -> Value {
     leaf
 }
 
+/// The view type [`leaf_json`] writes for `tab` were its file `path` and its
+/// mode `mode`, which is what the active tab's are while it is the live one:
+/// the type of the leaf the tab was restored from while that still fits,
+/// and the file's or the view's own otherwise. Read without building the
+/// leaf, for [`Workspace::watch_active_leaf`] asks at every paint.
+#[cfg(feature = "plugins")]
+fn leaf_type<'a>(tab: &'a Tab, path: Option<&str>, mode: ViewMode) -> &'a str {
+    let state = tab.leaf.as_ref().and_then(|leaf| leaf.get("state"));
+    let kept = state.and_then(|s| s.get("type")).and_then(Value::as_str);
+    match (path, mode) {
+        (Some(path), _) => {
+            let file = state
+                .and_then(|s| s.get("state"))
+                .and_then(|s| s.get("file"))
+                .and_then(Value::as_str);
+            match (tab.leaf.is_some() && file == Some(path), kept) {
+                (true, Some(kept)) => kept,
+                (true, None) => "empty",
+                (false, _) => leaf_view_type(path),
+            }
+        }
+        (None, ViewMode::Graph) => "graph",
+        // The views that have no file and are no graph: each is its leaf's
+        // type, in a tab that has shown nothing else.
+        (None, _) => kept
+            .filter(|kept| {
+                tab.history.is_empty()
+                    && (*kept == release_notes::VIEW_TYPE
+                        || *kept == scoria_formats::local_graph::VIEW_TYPE
+                        || linked_view::LinkedKind::from_view_type(kept).is_some())
+            })
+            .unwrap_or("empty"),
+    }
+}
+
 /// Obsidian writes a pinned leaf's `"pinned": true` twice — on the leaf
 /// after `type`, and in its `state` after the inner `state` — and an
 /// unpinned one without either key, never `false` (observed,
@@ -27533,6 +27604,114 @@ mod tests {
             workspace_events(Some(&a), &None),
             [ActiveLeafChange(None), FileOpen(None)]
         );
+    }
+
+    /// The view type a plugin is told, read at every paint without building
+    /// the leaf, is the one `workspace.json` gets for the tab: for a tab
+    /// restored from a leaf or made here, showing the file it was stashed
+    /// with, another one or none, in every mode.
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn the_view_type_told_is_the_one_the_layout_is_written_with() {
+        let leaf = |view: &str, state: Value| json!({"id": "x", "type": "leaf", "state": {"type": view, "state": state}});
+        let leaves = [
+            None,
+            Some(leaf("markdown", json!({"file": "A.md", "mode": "source"}))),
+            Some(leaf("canvas", json!({"file": "Board.canvas"}))),
+            Some(leaf("image", json!({"file": "Shot.png"}))),
+            // A type Scoria would not have written for the file is kept.
+            Some(leaf("kanban", json!({"file": "A.md"}))),
+            Some(leaf("empty", json!({}))),
+            Some(leaf("graph", json!({}))),
+            Some(leaf("release-notes", json!({"currentVersion": "0.8.2"}))),
+            Some(leaf("release-notes", json!({}))),
+            Some(leaf("localgraph", json!({"file": "A.md"}))),
+            Some(leaf("backlink", json!({"file": "A.md"}))),
+            Some(leaf("outline", json!({}))),
+            Some(leaf("mystery", json!({}))),
+            Some(json!({"id": "x", "type": "leaf"})),
+            Some(json!({"id": "x", "type": "leaf", "state": {"state": {"file": "A.md"}}})),
+        ];
+        let paths = [
+            None,
+            Some("A.md"),
+            Some("B.md"),
+            Some("Board.canvas"),
+            Some("Shot.png"),
+            Some("Doc.pdf"),
+            Some("Rocks.base"),
+            Some("tone.mp3"),
+            Some("clip.mp4"),
+            Some("data.bin"),
+        ];
+        let modes = [
+            ViewMode::Reading,
+            ViewMode::Source,
+            ViewMode::LivePreview,
+            ViewMode::Graph,
+        ];
+        let history = [
+            Vec::new(),
+            vec![HistoryEntry {
+                path: "A.md".into(),
+                mode: ViewMode::Source,
+                offset: 0,
+            }],
+        ];
+        let mut seen = std::collections::BTreeSet::new();
+        for kept in &leaves {
+            for stashed in paths {
+                for history in &history {
+                    let tab = Tab {
+                        leaf: kept.clone(),
+                        path: stashed.map(String::from),
+                        history: history.clone(),
+                        ..Tab::empty(ViewMode::Source)
+                    };
+                    for path in paths {
+                        for mode in modes {
+                            // As the watcher asks: the graph's tab has no file.
+                            let path = path.filter(|_| mode != ViewMode::Graph);
+                            let live = Tab {
+                                path: path.map(String::from),
+                                mode,
+                                ..tab.clone()
+                            };
+                            let written = leaf_json(&live);
+                            let written = written
+                                .pointer("/state/type")
+                                .and_then(Value::as_str)
+                                .unwrap_or("empty");
+                            assert_eq!(
+                                leaf_type(&tab, path, mode),
+                                written,
+                                "{kept:?} stashed with {stashed:?}, showing {path:?} in {mode:?}"
+                            );
+                            seen.insert(written.to_string());
+                        }
+                    }
+                }
+            }
+        }
+        for view in [
+            "markdown",
+            "canvas",
+            "image",
+            "pdf",
+            "bases",
+            "audio",
+            "video",
+            "graph",
+            "empty",
+            "kanban",
+            "release-notes",
+            "localgraph",
+            "backlink",
+            "outline",
+        ] {
+            assert!(seen.contains(view), "{view} in {seen:?}");
+        }
+        assert!(!seen.contains("mystery"));
     }
 
     /// What a plugin is told of a rename, of the watcher's report of it, and

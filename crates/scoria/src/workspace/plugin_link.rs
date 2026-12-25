@@ -100,7 +100,8 @@ impl Refusals {
 }
 
 /// What the window says when the plugins are loaded and a link action
-/// reaches another plugin than before. The names are the manifests'.
+/// reaches another plugin than the last that had it while this vault was
+/// open, at the load before or an earlier one. The names are the manifests'.
 #[cfg(feature = "plugins")]
 pub(super) fn takeover_notice(takeover: &scoria_plugin::LinkTakeover) -> String {
     let actions: Vec<String> = (takeover.actions.iter().take(4))
@@ -113,7 +114,7 @@ pub(super) fn takeover_notice(takeover: &scoria_plugin::LinkTakeover) -> String 
     let named =
         |name: &str, id: &str| format!("“{}” ({})", shown_start(name, 64), shown_start(id, 64));
     format!(
-        "Community plugin: {}{more} links now run {}. Until the plugins were loaded again they ran {}.",
+        "Community plugin: {}{more} links now run {}. The plugin they ran before was {}.",
         actions.join(", "),
         named(&takeover.now_name, &takeover.now),
         named(&takeover.was_name, &takeover.was),
@@ -218,6 +219,16 @@ impl Workspace {
             if self.modal == Modal::LinkQuestion && self.plugin_link.is_some() {
                 return Err(format!(
                     "{}: another link is waiting for an answer, so this one was not run",
+                    handler.plugin
+                ));
+            }
+            // Nor does a link take the place of anything else the person
+            // has open: Settings, a prompt, a list (`modal_rule`). Whatever
+            // waited on that modal would never be answered, and what the
+            // person was typing would go to a question they had not read.
+            if !self.admits_unasked(Modal::LinkQuestion) {
+                return Err(format!(
+                    "{}: a dialog is open in Scoria, so this link was not run; close the dialog and open the link again",
                     handler.plugin
                 ));
             }
@@ -380,7 +391,7 @@ mod tests {
             takeover_notice(&takeover),
             "Community plugin: obsidian://clip, obsidian://save links now run \
              “Second‹U+202E›‹U+000A›Link refused: nothing” (second). \
-             Until the plugins were loaded again they ran “First” (first)."
+             The plugin they ran before was “First” (first)."
         );
         let many = scoria_plugin::LinkTakeover {
             actions: (0..16).map(|n| format!("a{n}")).collect(),

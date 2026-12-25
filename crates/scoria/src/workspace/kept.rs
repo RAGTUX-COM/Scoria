@@ -722,6 +722,15 @@ impl Workspace {
         match &held.holder {
             Holder::Note(e) => {
                 e.update(cx, |e, _| e.settle_file(contents));
+                // Another view of the note that holds nothing unsaved has
+                // it as it is now: what is typed there next is typed into
+                // this, and is not an edit of the older text for a merge to
+                // fit beside these (two rows of the properties, one line
+                // apart, cannot be).
+                for other in self.other_views_of(e, &held.path, cx) {
+                    other.update(cx, |e, cx| e.absorb(contents, cx));
+                    self.reading_follows_editor(&other, cx);
+                }
                 if let Some(state) = state {
                     state.take_snapshot(&held.path, contents);
                 }
@@ -866,6 +875,23 @@ impl Workspace {
             }
         }
         self.review_kept(cx);
+    }
+
+    /// The editors showing the note at `path` besides `editor`, in a group
+    /// or a popover, that can take the note's text as another view just
+    /// wrote it ([`Editor::takes_a_save`]).
+    fn other_views_of(&self, editor: &Entity<Editor>, path: &str, cx: &App) -> Vec<Entity<Editor>> {
+        let groups = self.groups.iter().map(|g| &g.editor);
+        let previews = self.hover_preview.shown.iter();
+        groups
+            .chain(previews.filter_map(|s| s.editing.as_ref()))
+            .filter(|other| *other != editor)
+            .filter(|other| {
+                let other = other.read(cx);
+                same_note(&other.name, path) && !other.is_scratch() && other.takes_a_save()
+            })
+            .cloned()
+            .collect()
     }
 
     /// Writes one editor's buffer to its file, unless the file cannot take

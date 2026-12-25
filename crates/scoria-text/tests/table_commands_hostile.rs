@@ -30,7 +30,7 @@ const COMMANDS: [C; 17] = [
 ];
 
 /// Tables the commands act on: blocks of the note itself.
-const TABLES: [(&str, &str); 22] = [
+const TABLES: [(&str, &str); 21] = [
     ("an escaped pipe", "| a | b |\n| --- | --- |\n| x \\| y | 2 |\n| c | 1 |\n"),
     ("a pipe in a code span", "| a | b |\n| --- | --- |\n| `x|y` | 2 |\n| c | 1 |\n"),
     ("an escaped pipe in a code span", "| a | b |\n| --- | --- |\n| `x\\|y` | 2 |\n| c | 1 |\n"),
@@ -44,7 +44,6 @@ const TABLES: [(&str, &str); 22] = [
     ("empty cells", "| a | b |\n| --- | --- |\n|  |  |\n| | 1 |\n|||\n"),
     ("wide characters", "| 名前 | 数 |\n| --- | --- |\n| 日本語のセル | 2 |\n| 👩‍🔬 emoji 🇯🇵 | 1 |\n| e\u{301} | 3 |\n"),
     ("line breaks", "| a | b |\n| --- | --- |\n| x<br>y | 2 |\n| <br> | 1 |\n"),
-    ("indented", "   | a | b |\n   | --- | --- |\n   | 2 | x |\n   | 1 | y |\n"),
     ("tabs", "|\ta\t|\tb\t|\n| --- | --- |\n|\t2\t|\tx\t|\n| 1 | y |\n"),
     ("spaces after the rows", "| a | b |  \n| --- | --- |  \n| 2 | x |  \n| 1 | y |\t\n"),
     ("backslashes", "| a | b |\n| --- | --- |\n| 2 \\\\| x |\n| 1 \\ | y |\n"),
@@ -55,8 +54,14 @@ const TABLES: [(&str, &str); 22] = [
     ("a comment in a cell", "| a | b |\n| --- | --- |\n| %%h%% 2 | x |\n| 1 | y |\n"),
 ];
 
-/// Tables inside another block: no command acts on these.
-const NESTED: [&str; 5] = [
+/// Tables inside another block, and tables indented by one to three
+/// spaces, which Obsidian 1.15.1's Live Preview leaves as lines of text
+/// (`table-callout-leftovers.mjs` `l05`, `l06`): no command acts on these.
+const NESTED: [&str; 9] = [
+    " | Name | Qty |\n | --- | --- |\n | pear | 10 |\n | fig | 2 |\n",
+    "  | Name | Qty |\n  | --- | --- |\n  | pear | 10 |\n  | fig | 2 |\n",
+    "   | Name | Qty |\n   | --- | --- |\n   | pear | 10 |\n   | fig | 2 |\n",
+    "  | Name | Qty |\n | --- | --- |\n   | pear | 10 |\n| fig | 2 |\n",
     "> [!note]\n> | a | b |\n> | --- | --- |\n> | 2 | x |\n> | 1 | y |\n",
     "> | a | b |\n> | --- | --- |\n> | 2 | x |\n> | 1 | y |\n",
     "- item\n\n  | a | b |\n  | --- | --- |\n  | 2 | x |\n  | 1 | y |\n",
@@ -114,10 +119,8 @@ fn a_command_on_an_awkward_table_changes_the_table_alone() {
         for (file, start) in notes(source) {
             let crlf = file.contains('\r');
             let text = TextBuffer::from_file(&file).text().to_string();
-            // An indented table starts at its first pipe.
-            let before = (start..start + 4)
-                .find_map(|at| table::table_at(&text, at))
-                .unwrap_or_else(|| panic!("{name}: no table"));
+            let before =
+                table::table_at(&text, start).unwrap_or_else(|| panic!("{name}: no table"));
             // Each cell's start, and the table's two ends.
             let mut offsets: Vec<usize> = before.cells.iter().flatten().map(|c| c.start).collect();
             offsets.extend([before.span.start, before.span.end]);
@@ -180,9 +183,60 @@ fn a_command_on_an_awkward_table_changes_the_table_alone() {
     }
 }
 
+/// Delete row on every row of every awkward table (Obsidian 1.15.1,
+/// `table-callout-leftovers.mjs` `l03`): the columns are as wide afterwards
+/// as the table's cells made them with the row there, a cell opened where
+/// the cursor is left writes nothing, a letter typed in it is one more
+/// step, and two undos put the file back.
+#[test]
+fn delete_row_keeps_the_columns_and_the_open_cell_writes_nothing() {
+    for (name, source) in TABLES {
+        for (file, start) in notes(source) {
+            let text = TextBuffer::from_file(&file).text().to_string();
+            let before = table::table_at(&text, start).expect(name);
+            if before.table.rows.len() < 2 {
+                continue;
+            }
+            let padded = before.table.render();
+            let delimiter = padded.lines().nth(1).expect(name);
+            for (row, cells) in before.cells.iter().enumerate() {
+                let Some(cell) = cells.first() else { continue };
+                let what = format!("{name}, row {row} of {file:?}");
+                let mut buf = TextBuffer::from_file(&file);
+                assert!(buf.table_command_at(cell.start, C::RowDelete), "{what}");
+                let deleted = buf.text().to_string();
+                let after = table::table_at(&deleted, buf.head).expect(&what);
+                assert_eq!(
+                    deleted[after.span.clone()].lines().nth(1),
+                    Some(delimiter),
+                    "{what}"
+                );
+                assert_eq!(after.table.rows.len() + 1, before.table.rows.len());
+                // The cursor is in the row above, or in the row that took
+                // the header's place.
+                assert_eq!(after.row, row.saturating_sub(1), "{what}");
+                let mut open = table::TypedCell::open_as_written(&buf, buf.head).expect(&what);
+                assert_eq!((buf.text(), buf.undo_depth()), (deleted.as_str(), 1));
+                let typed = format!("{}q", open.text());
+                assert_eq!(
+                    open.write(&mut buf, &typed, typed.len()),
+                    table::CellWrite::Table,
+                    "{what}"
+                );
+                assert_eq!(buf.undo_depth(), 2, "{what}");
+                assert!(buf.undo(), "{what}");
+                assert_eq!(buf.text(), deleted, "{what}");
+                assert!(buf.undo(), "{what}");
+                assert_eq!(buf.file_contents(), file, "{what}");
+                assert!(!buf.can_undo(), "{what}");
+            }
+        }
+    }
+}
+
 /// A table in a callout, a quote or a list item is none of the note's own
-/// blocks: no command finds it, and the editor opens its cell on a press on
-/// a link in it rather than leave the press to the link.
+/// blocks, and an indented one is not edited in place: no command finds
+/// either.
 #[test]
 fn a_table_inside_another_block_is_left_alone() {
     for source in NESTED {

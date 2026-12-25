@@ -2205,6 +2205,38 @@ mod tests {
         assert_eq!(buf.undo_depth(), 1);
     }
 
+    /// One note in two views, a property's field open in each, the rows a
+    /// line apart: written one after the other. The second view's edit of
+    /// the text as it was has no merge with what the first saved, and went
+    /// to a copy; a view that took the save in first writes its row beside
+    /// the other's, as an edit of the file as it is.
+    #[test]
+    fn a_view_that_took_anothers_save_in_writes_the_next_line_beside_it() {
+        let note = "---\nstatus: draft\nrating: 3\n---\nBody\n";
+        let after = |text: &str, word: &str| text.find(word).unwrap() + word.len();
+        let mut left = TextBuffer::from_file(note);
+        let at = after(note, "draft");
+        left.edit(at..at, "L", EditKind::Typing);
+        let saved = left.file_contents();
+
+        let mut stale = TextBuffer::from_file(note);
+        let at = after(note, "rating: 3");
+        stale.edit(at..at, "7", EditKind::Typing);
+        assert!(!stale.disk_unchanged(&saved));
+        assert!(!stale.can_merge(&saved));
+
+        let mut right = TextBuffer::from_file(note);
+        assert!(right.absorb_file(&saved));
+        assert!(!right.is_dirty());
+        let at = after(right.text(), "rating: 3");
+        right.edit(at..at, "7", EditKind::Typing);
+        assert!(right.disk_unchanged(&saved));
+        assert_eq!(
+            right.file_contents(),
+            "---\nstatus: draftL\nrating: 37\n---\nBody\n"
+        );
+    }
+
     #[test]
     fn an_absorbed_write_keeps_the_typing_before_it_as_its_own_step() {
         let mut buf = TextBuffer::from_file("---\na: 1\n---\nbody\n");

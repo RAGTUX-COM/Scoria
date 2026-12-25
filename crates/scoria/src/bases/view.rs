@@ -78,6 +78,10 @@ pub enum BasesEvent {
         path: String,
         key: String,
         value: String,
+        /// The type the property has where the note does not hold it and
+        /// nothing names one: what its values in the other notes are
+        /// ([`crate::bases::edit::cell_type`]).
+        absent: scoria_formats::properties::PropertyType,
     },
     /// A paste or a Delete over a range of cells, or a pill added to or
     /// removed from a list cell: in each row's note `path`, set every
@@ -165,6 +169,9 @@ pub struct BasesView {
     /// vault, as the property editor displays one, sorted without regard
     /// to case: what a cell's suggestion list offers.
     pub(super) property_values: Vec<(String, Vec<String>)>,
+    /// The values of [`Self::property_values`] that are text in their note:
+    /// what a text cell lists under it.
+    pub(super) property_texts: Vec<(String, Vec<String>)>,
     pub(super) table_state: super::table::TableState,
     pub(super) cards: super::cards::CardsState,
     pub(super) list: super::list::ListLayoutState,
@@ -202,6 +209,7 @@ impl BasesView {
             embedded: false,
             property_kinds: Vec::new(),
             property_values: Vec::new(),
+            property_texts: Vec::new(),
             table_state: super::table::TableState::default(),
             cards: super::cards::CardsState::default(),
             list: super::list::ListLayoutState::default(),
@@ -401,6 +409,7 @@ impl BasesView {
         let (kinds, values) = infer_properties(&env.files);
         self.property_kinds = kinds;
         self.property_values = values;
+        self.property_texts = text_values(&env.files);
         let mut table = scoria_bases::table::build(base, self.view_ix, &env);
         if let Some(needle) = self.toolbar.search.as_deref() {
             apply_search(&mut table, needle);
@@ -540,6 +549,16 @@ impl BasesView {
             .unwrap_or(&[])
     }
 
+    /// The distinct values a frontmatter property holds across the vault
+    /// as text ([`text_values`]): a text cell's suggestions.
+    pub(super) fn texts_of(&self, key: &str) -> &[String] {
+        self.property_texts
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(key))
+            .map(|(_, v)| v.as_slice())
+            .unwrap_or(&[])
+    }
+
     /// Says something as a Notice.
     pub(super) fn report(&mut self, message: impl Into<String>, cx: &mut Context<Self>) {
         cx.emit(BasesEvent::Report(message.into()));
@@ -554,12 +573,14 @@ impl BasesView {
         path: &str,
         key: &str,
         value: &str,
+        absent: scoria_formats::properties::PropertyType,
         cx: &mut Context<Self>,
     ) {
         cx.emit(BasesEvent::SetProperty {
             path: path.to_string(),
             key: key.to_string(),
             value: value.to_string(),
+            absent,
         });
     }
 
@@ -844,6 +865,56 @@ fn infer_properties(files: &[Arc<scoria_bases::FileData>]) -> (PropertyKinds, Pr
     (kinds, values)
 }
 
+/// The values each frontmatter property holds as text, sorted ignoring
+/// case: what a text cell of that property lists under it.
+///
+/// Observed on 1.15.1 (`2026-12-25-bases-suggestion-types.json`): a number
+/// or a checkbox another note holds under the property is not offered.
+/// `mix` held `abc`, `3` and `true` and its text cell listed `abc` alone
+/// (`t01-mixOverText`); `kind`, text by `types.json`, held `3`, `abc`,
+/// `2026-12-25`, `true` and `"5"` and listed `5`, `2026-12-25`, `abc`
+/// (`t02-emptyOpen`): a quoted number and a date are text, and taken they
+/// are written as text (`kind: "5"`), and they stand in that order, the
+/// digits read as numbers. The items of a list count as before.
+fn text_values(files: &[Arc<scoria_bases::FileData>]) -> PropertyValues {
+    use scoria_bases::Value;
+    let mut values: Vec<(String, Vec<String>)> = Vec::new();
+    for file in files {
+        for (name, value) in &file.properties {
+            let texts: Vec<String> = match value {
+                Value::Null | Value::Bool(_) | Value::Number(_) => Vec::new(),
+                Value::List(items) => items
+                    .iter()
+                    .filter(|v| !matches!(v, Value::Null | Value::Bool(_) | Value::Number(_)))
+                    .map(|v| v.to_string())
+                    .collect(),
+                Value::Tags(tags) => tags.clone(),
+                other => vec![other.to_string()],
+            };
+            for text in texts {
+                if text.is_empty() {
+                    continue;
+                }
+                let slot = match values.iter().position(|(n, _)| n == name) {
+                    Some(ix) => ix,
+                    None => {
+                        values.push((name.clone(), Vec::new()));
+                        values.len() - 1
+                    }
+                };
+                if !values[slot].1.contains(&text) {
+                    values[slot].1.push(text);
+                }
+            }
+        }
+    }
+    // In the order a numeric collation gives: `5` before `2026-12-25`.
+    for (_, list) in &mut values {
+        list.sort_by(|a, b| scoria_search::natural_cmp(a, b));
+    }
+    values
+}
+
 /// The toolbar's search row: keeps the rows whose displayed cells hold the
 /// query, case-insensitively, and drops the groups that empties.
 ///
@@ -972,6 +1043,66 @@ impl Render for BasesView {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `2026-12-25-bases-suggestion-types.json`: `mix` held `abc`, `3` and
+    /// `true` and its text cell listed `abc` (`t01-mixOverText`); `quoted`
+    /// held `"3"`, `"7"` and `plain` and listed all three
+    /// (`t01-quotedEmpty`); `kind` held `3`, `abc`, `true` and `"5"` and
+    /// listed `5` and `abc` beside its date (`t02-emptyOpen`).
+    #[test]
+    fn a_text_cell_lists_the_values_that_are_text() {
+        use scoria_bases::Value;
+        let note = |properties: &[(&str, Value)]| {
+            Arc::new(scoria_bases::FileData {
+                properties: properties
+                    .iter()
+                    .map(|(k, v)| (k.to_string(), v.clone()))
+                    .collect(),
+                ..Default::default()
+            })
+        };
+        let text = |s: &str| Value::Str(s.to_string());
+        let files = vec![
+            note(&[
+                ("mix", text("abc")),
+                ("quoted", text("3")),
+                ("kind", Value::Number(3.)),
+                ("num", Value::Number(3.)),
+            ]),
+            note(&[
+                ("mix", Value::Number(3.)),
+                ("quoted", text("7")),
+                ("kind", text("abc")),
+                ("num", Value::Number(7.)),
+            ]),
+            note(&[
+                ("mix", Value::Bool(true)),
+                ("quoted", text("plain")),
+                ("kind", Value::Bool(true)),
+                ("items", Value::List(vec![text("red"), Value::Number(2.)])),
+            ]),
+            note(&[("kind", text("5")), ("mix", Value::Null)]),
+            note(&[("kind", text("2026-12-25"))]),
+        ];
+        let texts = text_values(&files);
+        let of = |key: &str| -> Vec<&str> {
+            texts
+                .iter()
+                .find(|(k, _)| k == key)
+                .map(|(_, v)| v.iter().map(String::as_str).collect())
+                .unwrap_or_default()
+        };
+        assert_eq!(of("mix"), ["abc"]);
+        assert_eq!(of("quoted"), ["3", "7", "plain"]);
+        assert_eq!(of("kind"), ["5", "2026-12-25", "abc"]);
+        assert_eq!(of("items"), ["red"]);
+        // A property that is a number everywhere has nothing to list.
+        assert!(of("num").is_empty());
+        // The filter panel's values are every value still.
+        let (_, values) = infer_properties(&files);
+        let mix = &values.iter().find(|(k, _)| k == "mix").expect("mix").1;
+        assert_eq!(mix, &["3", "abc"]);
+    }
 
     /// An earlier save put back on disk is another program's write (the last
     /// eight were taken for a late echo until 2026-12-24, and written over).

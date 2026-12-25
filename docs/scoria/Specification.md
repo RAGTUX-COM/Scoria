@@ -9076,8 +9076,8 @@ written with Enter unless Escape closes the list first; Shift+Tab and a click ne
 
 **Scoria matches this** since 2026-12-25 (`edit::text_key`, `edit::text_suggestions`): the same cases driven
 in the app wrote the same notes and left the cursor in the same cells. **Not observed:** the list's order past
-these two properties (Scoria ranks by its fuzzy score and puts the exact value first), and a pointer hovering
-a row.
+these two properties while text is typed (Scoria ranks by its fuzzy score and puts the exact value first; an
+empty cell's order was read the same day, see the next section), and a pointer hovering a row.
 
 **A cell that was only opened writes nothing**, in Scoria, whatever leaves it (Enter, Tab, Shift+Tab, a
 click elsewhere): the text the cell opened with is kept and compared (`edit::typed_change`), which is the
@@ -9088,6 +9088,64 @@ case (`TODO` typed writes `todo`). And an empty cell of a note whose properties 
 `stage:` line to it: the probe's empty note had no frontmatter at all, where Scoria never wrote, and a note
 with other properties got the empty key on Tab, on Enter in a number cell and on a click elsewhere until
 2026-12-25. **Not observed** in Obsidian: either of the two.
+
+### What a Bases cell is, value by value, and what its suggestions hold, 2026-12-25
+
+Obsidian 1.15.1 (`tools/obsidian-probe/bases-suggestion-types.mjs`, results in
+`tools/obsidian-probe/results/2026-12-25-bases-suggestion-types.json`; real clicks and keys, the window title
+read at both ends). Five notes in a folder, one with no frontmatter and one without the keys, and six
+properties `types.json` did not name: `num` (`3`, `7`, `30`), `mix` (`abc`, `3`, `true`), `day` (dates),
+`flag` (checkboxes), `quoted` (`"3"`, `"7"`, `plain`) and `when` (`2026-12-25T10:30:00` and two more). Then a
+second folder with one property, `kind`, that `types.json` named `text`, holding `3`, `abc`, `2026-12-25`,
+`true` and `"5"` (steps `t02-*`). `types.json` was never written by any of it.
+
+**A cell is drawn with the widget of its own value** (`t00`, `t02-cells`). Under `mix` the cell holding `abc`
+was a text field (`metadata-input-longtext`), the one holding `3` a number input and the one holding `true`
+a checkbox; under `kind`, text by `types.json`, `3` was still a number input and `true` a checkbox, while
+`2026-12-25` and `"5"` were text fields. **A cell whose note does not hold the key has the property's type**:
+`num` a number input, `day` a date input, `flag` a checkbox, `quoted` and `when` text fields, `kind` a text
+field, and `mix` a checkbox.
+
+**Only a text field has suggestions, and they are the values that are text** (`t01-*`, `t02-emptyOpen`). A
+number input, a date input and a checkbox list nothing. `mix`'s text cell listed `abc` alone, not the `3`
+another note holds; `quoted`'s listed `3`, `7`, `plain`; `when`'s its three date-times; `kind`'s listed `5`,
+`2026-12-25`, `abc`, the quoted number and the date but not the bare `3` or the `true`. The order is a
+numeric collation's (`5` before `2026-12-25`).
+
+**What is written is what the widget holds.** A suggestion taken in a text field, by Arrow Down and Enter or
+by a click, is text: `quoted: "3"`, `kind: "5"`, `when: 2026-01-02T08:00:00` (a date-time and a date are
+written bare, `kind: 2026-12-25`). `3` typed in a text field wrote `mix: "3"` and `kind: "3"`, `true` typed
+wrote `kind: "true"`. `3` typed in the empty `num` cell wrote `num: 3`, in the note without the key (the
+line added last) and in the note with no frontmatter (`---\nnum: 3\n---\n` put above it). Enter in a cell
+only opened wrote nothing.
+
+**Scoria matches the above** since 2026-12-25, driven in the app over the same notes with the bytes compared
+(`edit::cell_kind`, `edit::cell_type`, `view::text_values`). Until then a cell was whatever the column was,
+its text read as the type the *note* made of the key, so `3` typed in the empty `num` cell wrote
+`num: "3"`; and a text cell listed every value of the property, so `mix`'s offered `3` and wrote
+`mix: "3"` when it was taken. The filter panel's value list still holds every value.
+
+**A number cell never writes another number than the one typed** (Scoria's own rule, added by the review of
+the same day; none of it probed). `007` is written `7`, `1e3` `1000`, `.5` `0.5` and `-0` `0`, the same
+numbers. A whole number of more digits than a float holds is kept as the text typed
+(`12345678901234567890` is written `"12345678901234567890"`, not `12345678901234567000`;
+`edit::exact`), as what is no number at all is (`1,5`, `1_000`). And a text that YAML reads as a number, a
+boolean or a null though Rust's number parser does not is quoted wherever a property is written, by a cell
+or by the properties block (`properties::render_scalar`): `0x10`, `0o17`, `0b11`, `.inf`, `.nan` were
+written plain until then and came back as 16, 15, 3, infinity and not-a-number. Obsidian's number input is
+a JavaScript number and very likely writes the rounded digits; that is the one place this departs from it
+on purpose.
+
+**Not matched, left for a later round:**
+- An empty `mix` cell is a checkbox in Obsidian and a text field in Scoria. Which of a property's mixed
+  values decides its type was not worked out from one property.
+- `when`: Obsidian takes a property of date-times nothing names for text (a text field listing them); Scoria
+  takes it for date and time and lists nothing.
+- Arrow Down in a number input steps the number down (`7` became `6`, an empty cell `-1`); Scoria's number
+  field has no stepping. Letters typed in a number input were not taken and the cell was written empty
+  (`mix:`), where Scoria wrote the letters as text.
+- Keys typed into a date input fill its day, month and year parts (`2026-12-25` typed gave `1225-02-02`);
+  Scoria's field takes the text as a date.
 
 ## Observed PDF view behavior, Obsidian 1.14.5 (installer build 1.13.7)
 
@@ -11860,6 +11918,29 @@ selections; a second run nests at every caret. Scoria does the same since 2026-1
 names taken; Scoria keeps the text and moves the time (`[[202612250242 one]]`). Seen once, in a
 document the probe had not reset. **Not read:** redo.
 
+**The selection goes in as it stands** (1.15.1, 2026-12-25, `tools/obsidian-probe/unique-link-selection.mjs`,
+steps `u01-*`, results in `tools/obsidian-probe/results/2026-12-25-unique-link-selection.json`; 27 selections,
+each over a note reset first). Nothing in it is escaped, trimmed or left out, though the result is then not
+one link: `x]]y` wrote `[[<name> x]]y]]`, `x|y` wrote `[[<name> x|y]]` (the `y` now the link's alias),
+`x#y`, `x^y` and `x#^y` the same way, `x|y#z]]w^v ` wrote `[[<name> x|y#z]]w^v ]]`, a whole
+`[[Target|shown]]` wrote `[[<name> [[Target|shown]]]]`, and `[x]` wrote `[[<name> [x]]]`. A selection across
+lines keeps its breaks (`one\ntwo` wrote `[[<name> one\ntwo]]`, `one\n` wrote `[[<name> one\n]]` with the
+next line pulled up behind the brackets, a blank line between two lines stays). Spaces at either end stay
+(`  pad` wrote `[[<name>   pad]]`, four spaces alone `[[<name>     ]]`), and so do a tab, `/`, `\`, `:`,
+`*`, `?`, `"`, `<`, `>` and a leading dot. In every case the selection left was `<name> <selection>`, whole,
+whichever way round it was made; no file was made and no notice shown. **Scoria writes the same bytes** for
+all 27, driven in the app the same day, and did before: nothing was changed
+(`format::tests::a_unique_link_takes_the_selection_as_it_stands` holds the probe's bytes).
+
+**The Note composer takes a name the same way** (same run, steps `c01-*`). "Extract current selection..."
+with `cx]]y` typed made `cx]]y.md` and left `[[cx]]y]]`; `cx[[y`, `cx|y`, `cx#y`, `cx^y` and
+`cx|y#z]]w^v` likewise, the link being the name between brackets with nothing escaped. A name with spaces at
+its ends was trimmed (`  padded  ` made `padded.md` and `[[padded]]`). On Linux `cx*y`, `cx?y` and `cx"y`
+were made as files too. "Extract this heading..." under `## hx]]y` (and `[[`, `|`, `#`) offered the heading as
+the name and did the same. `.hidden` typed made an empty `.hidden.md` and left the source as it was, the
+selection not taken. Scoria leaves the same link and the same file wherever it makes the file (the plain
+name, `]]`, `[[`, `#`, `^`, the padded name, the headings).
+
 ## Observed Random note, Obsidian 1.15.0 (installer build 1.13.7)
 
 Same run. `random-note`, "Random note: Open random note", icon `dice-glyph`, a plain
@@ -11875,6 +11956,12 @@ note, **Open random note**, Create new base. A click opens in the current tab; C
 opened a new tab and made it active.
 
 ### Not settled: Note composer, Unique note creator and Random note
+- A name Scoria refuses where Obsidian on Linux made the file (2026-12-25, `unique-link-selection.mjs`
+  `c01-*`): the composer's prompt given `cx|y`, `cx*y`, `cx?y` or `cx"y` reports "File name cannot contain
+  any of these characters: * " \ / < > : | ?" and extracts nothing, and `.hidden` reports "File name must not
+  start with a dot." Obsidian's own rule differs by platform (those characters are refused on Windows), and
+  what it did with `.hidden` lost nothing but made an empty file. Left as it is until that rule is decided
+  for all of Scoria's name prompts at once.
 - `trashOption: "system"`: the system trash refused the move in the probe's session and Obsidian
   fell back to `.trash/`; what it does when the system trash works is unobserved (and the default,
   unset, may be the same fallback).
@@ -13608,8 +13695,9 @@ more before "Graph view: Open graph view", pinned, which kept its pin mark.
 list and the file, asserted against the bytes above; `Vault::write_command_palette` writes them and
 `VaultState::apply_setting` hands the palette the new pins, so the next palette or slash popup
 lists them. The tab (`SettingsView::render_pins`) has the "+", which opens the app's chooser over
-the Settings panel with every named command in the registry's order but the pinned ones; a row per
-pin whose command is registered with Delete and the drag handle; "No commands found."; and the
+the Settings panel with every named command in the registry's order but the pinned ones, the first
+hundred of them; a row per pin whose command is registered, with the command's icon, Delete and the
+drag handle; "No commands found."; and the
 keys above (Tab and Shift+Tab over the "+", the rows and their Deletes, Down and Up, Alt+Down and
 Alt+Up, Enter, Space). A click on a row gives it the keyboard. The control socket's
 `state.modal.pins` carries the rows, their ids, what the keyboard is on and the suggester's rows
@@ -13630,15 +13718,76 @@ notice "command-palette.json could not be read: …", as one that cannot be writ
 file, a symbolic link) raises "command-palette.json could not be written: …" and leaves the pins as
 they were. Driven with the file rewritten under the open tab.
 
+### Observed: every suggester's ends, and every command's icon
+
+`tools/obsidian-probe/suggester-wrap-command-icons.mjs`, run 2026-12-25 in a private headless sway
+with its own data folder (`"updateDisabled": true`, `CDP_PORT=9533`; the window title read
+"Obsidian 1.15.1" at the start and the end of both launches, installer build 1.13.7), raw results in
+`tools/obsidian-probe/results/2026-12-25-suggester-wrap-command-icons.json`. Step `s02` was run a
+second time on a fresh vault after its glyph comparison was added; the file's `windowAtStart` is
+that launch's.
+
+**What the "Add a command..." prompt does at its ends, every suggester does** (`s01`). The
+template picker over 105 templates (`insert-template`, `Templates/T001.md` to `T105.md`) listed
+`T001` to `T100`; the command palette and "Add a command..." a hundred commands each. Up from the
+first row selected the last (`T100`), Down from there the first, Up twice more `T099`; the quick
+switcher over three recent files went `Beta`, `Home`, `Beta`, `Home`, `Alpha` the same way, and
+"Change theme..." with its one row stayed on it. With a query nothing matched (`zzzqqqxxx`) and
+Enter, the template picker ("No templates found"), "Change theme..." ("No results found.") and the
+palette ("No commands found.") **stayed open** with the query in the field and wrote nothing; the
+quick switcher, whose one row was then the create row, made `zzzqqqxxx.md` and closed. In the
+"Add a command..." prompt (in the Settings window) the keys were dispatched to the field as events,
+not typed through CDP; the 2026-12-25 pins probe had driven it with real keys.
+
+**Every command's icon** (`s02`). All 227 registered commands were pinned through
+`command-palette.json` before the launch and every one had a row. 189 register an `icon` and their
+row draws it (`svg-icon lucide-…`; ids written without the prefix, `zoom-in`, `heading-1`,
+`search`, `glasses`, are drawn as the Lucide icon of that name). **The 38 that register none draw
+`question-mark-glyph`**, not an empty box: Save current file, Download attachments, the four Focus
+on tab group commands, Export to PDF, Go to tab #1 to #8 and the last tab, New tab, New window,
+Show trash, the two theme commands, the three toggles of the ribbon and the sidebars, the font
+size and zoom commands, Open file, Toggle spellcheck and the rest. Six classes are Obsidian's own
+drawings rather than Lucide's: `question-mark-glyph` (also what Open help registers), `vault` (the
+three vault commands), `heading-glyph` (Toggle heading and Remove heading), `bracket-glyph` (Add
+internal link), `box-glyph` (Create new unique note) and `dice-glyph` (Open random note); each is
+on Lucide's 24-unit grid, and none is the same drawing, path for path, as the Lucide icon Scoria
+bundles under the nearest name (`glyphs` in the results, where only that answer is kept).
+
+**Scoria.** `Chooser` (`scoria::chooser`), which is the template picker, "Change theme...", the
+canvas's and Bases' choosers, a plugin's suggest modal and "Add a command...", lists the first
+hundred matches (`MAX_ROWS`), goes round its ends (`wrapped`) and stays open on Enter with nothing
+listed; the template picker and "Change theme..." say "No templates found" and "No results found."
+(a template folder that is not set still says so in Scoria's own words). `--template` with a query
+nothing matches still closes the list, there being no one to press Escape. The registry carries the
+icon (`Command::icon`, from `scoria-commands/data/icons.txt`, which is `s02`'s table for the
+commands that register one), and `assets::command_icon` picks the bundled file: the Lucide icon of
+that name, under the bundle's name where Lucide has renamed it since (`check-square` is
+`square-check`, `code-2` `code-xml`, `edit-3` `pen-line`, `file-signature` `file-pen-line`, `layout`
+`panels-top-left`, `play-circle` `circle-play`, `plus-circle` `circle-plus`, `sigma-square`
+`square-sigma`); Lucide's `circle-help` for the question mark glyph, as on the Help button; and the
+bundle's `vault`, `dice` and `heading` for those three glyphs. While a handle is held the tab draws
+the rows in the order letting go would leave (`pin_shuffled`), the held row an empty place among
+them and the command's name under the pointer, and the pin takes the place of the row the pointer
+is level with wherever the button comes up, the first row from above the rows and the last from
+below (`pin_drop_index`). `state.modal.pins` carries each row's icon and, while a handle is held,
+`dragging` (the id and the row it is over). Driven in the debug build in a private headless sway:
+the template picker over the probe's 105 templates, "Change theme..." and "Add a command..."
+through the probe's keys, and the handles dragged over the third row, above the list, far below it
+and sideways out of the rows, `command-palette.json` read after each.
+
 ### Not settled: pinned commands in Settings
-- Scoria moves the pin when the handle is let go, with the row under the pointer lit and the
-  command's name under the pointer; Obsidian shuffles the rows as the pointer moves. A handle let
-  go over the heading goes first and under the last row last; let go anywhere else outside the
-  rows it does nothing, where Obsidian takes the nearest end.
-- The rows have no command icons: Scoria's registry does not carry them.
-- The chooser lists every match rather than the first hundred, does not wrap from the first row to
-  the last, and closes on Enter when nothing matches, where Obsidian's stays open. Its ranking
-  within a query is Scoria's matcher's, as in the slash popup ([[#Not settled: Slash commands]]).
+- 37 commands' icons are 29 Lucide icons the app does not bundle (`navigation` for the quick
+  switcher, `calendar-days`, `tag`, `terminal-square` and others; the table menu's six,
+  `panel-left-close` among them, are bundled since 2026-12-25), and
+  `bracket-glyph` and `box-glyph` have no stand-in: their rows keep an empty 16 px place where
+  Obsidian draws the icon. A community plugin's command draws the question mark, its own icon
+  not being read.
+- A handle let go beside the rows (over the sidebar, level with a row) takes that row's place in
+  Scoria; Obsidian was let go only over rows, above the list and below it. The ghost under the
+  pointer is the command's name, not a copy of the row.
+- The chooser's ranking within a query is Scoria's matcher's, as in the slash popup
+  ([[#Not settled: Slash commands]]). What Obsidian's template picker says over a template folder
+  with no notes in it was not read ("No templates found" was read with a query).
 - Alt+Down and Alt+Up beside a pin the tab does not list: Scoria moves the row to the next listed
   row's place in the file, as a drop there does; Obsidian was not probed with an unlisted pin
   between two rows from the keyboard.

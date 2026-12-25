@@ -45,10 +45,10 @@ use crate::workspace::{
 };
 use gpui::{
     actions, deferred, div, point, prelude::*, px, size, uniform_list, App, Bounds, Context,
-    Entity, EventEmitter, FocusHandle, Focusable, FontWeight, KeyBinding, KeyDownEvent, Keystroke,
-    MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollHandle, ScrollStrategy,
-    SharedString, Subscription, Task, UniformListScrollHandle, WeakEntity, Window, WindowBounds,
-    WindowHandle, WindowOptions,
+    DragMoveEvent, Entity, EventEmitter, FocusHandle, Focusable, FontWeight, KeyBinding,
+    KeyDownEvent, Keystroke, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Point,
+    ScrollHandle, ScrollStrategy, SharedString, Subscription, Task, UniformListScrollHandle,
+    WeakEntity, Window, WindowBounds, WindowHandle, WindowOptions,
 };
 use scoria_commands::{hotkey_label, keystroke, Command};
 use scoria_formats::config::{
@@ -2222,6 +2222,33 @@ fn pin_candidates<'a>(
         .collect()
 }
 
+/// The row a held handle is over, of `count` rows drawn one under another
+/// from `top` over `height`: the row the pointer is in, the first row from
+/// anywhere above them and the last from anywhere below, which is where
+/// Obsidian 1.15.1 put a handle let go above or below the list
+/// (`2026-12-25-command-palette-pins.json`, `s06`).
+fn pin_drop_index(y: f32, top: f32, height: f32, count: usize) -> usize {
+    if count == 0 || height <= 0. {
+        return 0;
+    }
+    let row = height / count as f32;
+    (((y - top) / row).floor().max(0.) as usize).min(count - 1)
+}
+
+/// The rows as they are drawn while the handle of `id` is held over row
+/// `index`: the held row in that row's place and the others closed up
+/// round it, which is also the order the drop leaves (`s06`: the first
+/// handle over the third row made `[a, b, c, d, e]` `[b, c, a, d, e]`).
+fn pin_shuffled<T: Clone>(rows: &[(String, T)], id: &str, index: usize) -> Vec<(String, T)> {
+    let Some(from) = rows.iter().position(|(i, _)| i == id) else {
+        return rows.to_vec();
+    };
+    let mut shown = rows.to_vec();
+    let held = shown.remove(from);
+    shown.insert(index.min(shown.len()), held);
+    shown
+}
+
 /// One change to the pinned commands: `edit` over `command-palette.json`
 /// as it is on disk now, not over the pins in hand, so a pin Obsidian or a
 /// sync wrote since is not written away. The change to make when `edit`
@@ -2785,6 +2812,9 @@ pub struct SettingsView {
     adding_pin: bool,
     /// What the keyboard is on in the Command palette tab.
     pin_focus: Option<PinFocus>,
+    /// The pin whose handle is held and the row it is over just now
+    /// ([`pin_drop_index`]), while a handle is dragged.
+    pin_drag: Option<(String, usize)>,
     /// The dropdown whose [`Typed::local`] option was picked, by the key it
     /// writes: a pick the file cannot hold (the Daily notes tab's "Custom"),
     /// kept here so the rows it reveals stay until another option is picked.
@@ -2965,6 +2995,7 @@ impl SettingsView {
             pin_chooser,
             adding_pin: false,
             pin_focus: None,
+            pin_drag: None,
             ribbon_hidden: None,
             plugin_tabs: Vec::new(),
             plugin_open: None,
@@ -3123,6 +3154,7 @@ impl SettingsView {
         self.adding_exclusion = false;
         self.adding_pin = false;
         self.pin_focus = None;
+        self.pin_drag = None;
         // A filter typed last time would otherwise be what the next thing
         // typed appends to.
         self.hotkey_search
@@ -3174,8 +3206,10 @@ impl SettingsView {
         // The Command palette tab: the pinned rows with their ids, what the
         // keyboard is on, and the "Add a command..." suggester while it is up.
         let pins = if self.tab == PINS_TAB && self.page.is_none() {
-            let listed = self.pin_rows();
+            let listed = self.shown_pin_rows();
             json!({
+                "icons": listed.iter().map(|(id, _)| self.pin_icon(id)).collect::<Vec<_>>(),
+                "dragging": self.pin_drag.as_ref().map(|(id, index)| json!({ "id": id, "over": index })),
                 "rows": listed.iter().map(|(_, name)| name.as_ref()).collect::<Vec<_>>(),
                 "ids": listed.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(),
                 "focus": match &self.pin_focus {
@@ -3357,6 +3391,37 @@ impl SettingsView {
         }
     }
 
+    /// The rows in the order they are drawn: the file's, and while a handle
+    /// is held the order letting go would leave ([`pin_shuffled`]).
+    fn shown_pin_rows(&self) -> Vec<(String, SharedString)> {
+        let rows = self.pin_rows();
+        match &self.pin_drag {
+            Some((id, index)) => pin_shuffled(&rows, id, *index),
+            None => rows,
+        }
+    }
+
+    /// The bundled icon a pinned command's row draws
+    /// ([`crate::assets::command_icon`]).
+    fn pin_icon(&self, id: &str) -> Option<&'static str> {
+        let command = self.all_commands.iter().find(|c| c.id == id)?;
+        crate::assets::command_icon(command.icon)
+    }
+
+    /// The held handle let go, wherever the pointer was: its pin takes the
+    /// place of the row it was over.
+    fn drop_pin(&mut self, cx: &mut Context<Self>) {
+        let Some((id, index)) = self.pin_drag.take() else {
+            return;
+        };
+        let rows = self.pin_rows();
+        if let Some((onto, _)) = rows.get(index) {
+            let onto = onto.clone();
+            self.edit_pins(cx, |config| config.move_pin(&id, &onto));
+        }
+        cx.notify();
+    }
+
     /// Reads `command-palette.json` as it stands, lets `edit` change the
     /// pins, and asks the workspace to write it when `edit` says it did
     /// ([`pin_edit`]). Obsidian wrote the file within a tenth of a second
@@ -3452,15 +3517,31 @@ impl SettingsView {
     /// (`2026-12-25-command-palette-pins.json`): the heading "Pinned
     /// commands" with a `lucide-plus` "Add a command..." at its end, then a
     /// row per pinned command with a `lucide-x` "Delete" and a `lucide-menu`
-    /// "Drag to rearrange" handle, or "No commands found.". A handle dropped
-    /// on a row puts its command where that row's is; dropped over the
-    /// heading it goes first and under the last row last. Obsidian shuffles
-    /// the rows while the handle is held and draws each command's icon
-    /// before its name; here the row under the pointer is lit and the move
-    /// is made at the drop, and the commands have no icons yet.
+    /// "Drag to rearrange" handle, or "No commands found.". Each row starts
+    /// with its command's icon ([`crate::assets::command_icon`]). While a
+    /// handle is held the rows are drawn in the order letting go would
+    /// leave, the held row an empty place among them and the command's name
+    /// under the pointer; let go anywhere, the pin takes the place of the
+    /// row the pointer is level with, the first from above the rows and the
+    /// last from below ([`pin_drop_index`]).
     fn render_pins(&self, theme: &Theme, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
         let t = &theme.tokens;
-        let rows = self.pin_rows();
+        // The button came up, over the rows or anywhere else in the window:
+        // the drag is over and nothing else says so. The rows stay in the
+        // order shown until the move is written.
+        if self.pin_drag.is_some() && !cx.has_active_drag() {
+            let this = cx.entity().downgrade();
+            cx.defer(move |cx| {
+                let _ = this.update(cx, |this, cx| this.drop_pin(cx));
+            });
+        }
+        let held = self
+            .pin_drag
+            .as_ref()
+            .filter(|_| cx.has_active_drag())
+            .map(|(id, _)| id.clone());
+        let rows = self.shown_pin_rows();
+        let count = rows.len();
         let focus = self.pin_focus.clone();
         let hover = t.background_modifier_hover;
         let ring = t.interactive_accent;
@@ -3483,8 +3564,6 @@ impl SettingsView {
                 .tooltip(crate::canvas::menu::tooltip(label))
                 .child(crate::assets::icon(icon, 16., t.icon_color))
         };
-        let first = rows.first().map(|(id, _)| id.clone());
-        let last = rows.last().map(|(id, _)| id.clone());
         let add = control(
             "settings-pins-add".into(),
             "plus",
@@ -3499,7 +3578,7 @@ impl SettingsView {
             }
             this.open_pin_chooser(window, cx);
         }));
-        let mut heading = div()
+        let heading = div()
             .id("settings-pins-heading")
             .flex()
             .flex_row()
@@ -3515,12 +3594,6 @@ impl SettingsView {
                     .child("Pinned commands"),
             )
             .child(add);
-        if let Some(first) = first {
-            heading = heading.on_drop(cx.listener(move |this, drag: &PinMove, _, cx| {
-                let id = drag.id.clone();
-                this.edit_pins(cx, |config| config.move_pin(&id, &first));
-            }));
-        }
         let mut list = div()
             .id("settings-pins")
             .overflow_y_scroll()
@@ -3541,14 +3614,37 @@ impl SettingsView {
                     .child("No commands found."),
             );
         }
+        // The rows alone, so that their box is what a held handle is
+        // measured against.
+        let mut pins = div()
+            .id("settings-pin-rows")
+            .flex()
+            .flex_col()
+            .on_drag_move(
+                cx.listener(move |this, event: &DragMoveEvent<PinMove>, _, cx| {
+                    let over = pin_drop_index(
+                        f32::from(event.event.position.y),
+                        f32::from(event.bounds.top()),
+                        f32::from(event.bounds.size.height),
+                        count,
+                    );
+                    let next = Some((event.drag(cx).id.clone(), over));
+                    if this.pin_drag != next {
+                        this.pin_drag = next;
+                        cx.notify();
+                    }
+                }),
+            );
         for (ix, (id, name)) in rows.iter().enumerate() {
+            let is_held = held.as_deref() == Some(id.as_str());
+            let icon = self.pin_icon(id);
             let row_focused = focus == Some(PinFocus::Row(id.clone()));
             let delete_focused = focus == Some(PinFocus::Delete(id.clone()));
             let drag = PinMove {
                 id: id.clone(),
                 name: name.clone(),
             };
-            let (click_id, drop_id, delete_id) = (id.clone(), id.clone(), id.clone());
+            let (click_id, delete_id) = (id.clone(), id.clone());
             let delete = control(
                 SharedString::from(format!("settings-pin-delete-{ix}")),
                 "x",
@@ -3573,7 +3669,7 @@ impl SettingsView {
             )
             .cursor_grab()
             .on_drag(drag, |drag, _, _, cx| cx.new(|_| drag.clone()));
-            list = list.child(
+            pins = pins.child(
                 div()
                     .id(("settings-pin", ix))
                     .flex()
@@ -3590,11 +3686,9 @@ impl SettingsView {
                         gpui::transparent_black()
                     })
                     .rounded_sm()
-                    .drag_over::<PinMove>(move |s, _, _, _| s.bg(hover))
-                    .on_drop(cx.listener(move |this, drag: &PinMove, _, cx| {
-                        let (id, onto) = (drag.id.clone(), drop_id.clone());
-                        this.edit_pins(cx, |config| config.move_pin(&id, &onto));
-                    }))
+                    // The held row is an empty place among the others
+                    // (`drag-ghost-hidden`): its name is under the pointer.
+                    .when(is_held, |d| d.invisible())
                     // A click on the row gives it the keyboard, as a click
                     // on Obsidian's `tabindex="-1"` row does.
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -3605,6 +3699,16 @@ impl SettingsView {
                         this.focus_tab(window, cx);
                         cx.notify();
                     }))
+                    // `.setting-item-icon`: a 16 px box before the name,
+                    // empty for an icon the app does not bundle.
+                    .child(
+                        div()
+                            .size(px(16.))
+                            .flex_shrink_0()
+                            .when_some(icon, |d, icon| {
+                                d.child(crate::assets::icon(icon, 16., t.text_muted))
+                            }),
+                    )
                     .child(
                         div()
                             .flex_1()
@@ -3628,20 +3732,7 @@ impl SettingsView {
                     ),
             );
         }
-        if let Some(last) = last {
-            // Under the last row: a handle let go here goes last (`s06`).
-            list = list.child(
-                div()
-                    .id("settings-pins-end")
-                    .flex_1()
-                    .min_h(px(48.))
-                    .on_drop(cx.listener(move |this, drag: &PinMove, _, cx| {
-                        let id = drag.id.clone();
-                        this.edit_pins(cx, |config| config.move_pin(&id, &last));
-                    })),
-            );
-        }
-        list
+        list.child(pins)
     }
 
     // ----- the file suggester ------------------------------------------------
@@ -8999,6 +9090,49 @@ mod tests {
     /// file's order and leaves out a pin nothing registers; "Add a
     /// command..." offers every named command in the registry's order but
     /// the pinned ones (Obsidian 1.15.1, `s02`, `s04`, `s08`).
+    /// `2026-12-25-command-palette-pins.json`, `s06`: the rows shuffle as
+    /// the handle goes, and a handle let go outside them takes the nearest
+    /// end. Five 40 px rows from y 100.
+    #[test]
+    fn a_held_pin_takes_the_place_of_the_row_it_is_level_with() {
+        let over = |y: f32| pin_drop_index(y, 100., 200., 5);
+        assert_eq!(over(100.), 0);
+        assert_eq!(over(139.), 0);
+        assert_eq!(over(140.), 1);
+        assert_eq!(over(299.), 4);
+        // Above the rows (the heading, the window's title) and below them.
+        assert_eq!(over(20.), 0);
+        assert_eq!(over(900.), 4);
+        assert_eq!(pin_drop_index(50., 100., 0., 0), 0);
+
+        let rows: Vec<(String, ())> = ["a", "b", "c", "d", "e"]
+            .iter()
+            .map(|id| (id.to_string(), ()))
+            .collect();
+        let order = |id: &str, index: usize| -> String {
+            pin_shuffled(&rows, id, index)
+                .iter()
+                .map(|(id, _)| id.as_str())
+                .collect()
+        };
+        // The first handle over the third row, the last over the first.
+        assert_eq!(order("a", 2), "bcade");
+        assert_eq!(order("e", 0), "eabcd");
+        // Over its own row, and a pin the tab does not list.
+        assert_eq!(order("c", 2), "abcde");
+        assert_eq!(order("zz", 1), "abcde");
+        // What the drop writes is the same order: the pin moved to the
+        // place of the row that was at that index.
+        let mut config = CommandPaletteConfig::default();
+        for (id, _) in &rows {
+            config.pin(id);
+        }
+        assert!(config.move_pin("a", &rows[2].0));
+        assert_eq!(config.pinned.concat(), order("a", 2));
+        assert!(config.move_pin("d", &config.pinned[0].clone()));
+        assert_eq!(config.pinned.concat(), "dbcae");
+    }
+
     #[test]
     fn the_command_palette_tab_lists_registered_pins_and_offers_the_rest() {
         let registry = scoria_commands::CommandRegistry::with_known_ids();

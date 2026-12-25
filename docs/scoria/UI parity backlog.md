@@ -1376,6 +1376,20 @@ keyboard navigation of the rows, which the search pane entry below also wants. S
 2026-11-04: with the Backlinks tab clicked, Down answers `handled: false` twice. The dock pane
 keyboard of that day covered Tags, All properties and Outline, not these two panes.
 
+**Landed 2026-12-24** ([[Development#Backlinks and Outgoing links keyboard, 2026-12-24]]): the
+keyboard half is closed the other way round. Probed first
+([[Specification#Observed Backlinks and Outgoing links keyboard, Obsidian 1.15.1]]): Obsidian
+1.15.1 has no keyboard in either pane — no `keydown` listener, no ring on any row, every arrow,
+Home, End, Enter and Space unprevented and inert, collapsing by the mouse only. What a click on
+the dock tab, the empty space or a section header does is take the keyboard from the note, and
+Escape gives it back. Scoria now does that on the `dock_tree` handle (`panes::pane_key`,
+`PaneKeyboard::Inert`): the panes hold the keyboard, pass every key on, Escape returns to the
+note with its caret unmoved, and a row that opens a note gives the note the keyboard. Down in
+the pane still answers `handled: false`, which is now the observed behaviour, not the gap. Still
+open: Tab, which in Obsidian walks the browser's tab order into the note's header buttons and
+has no Scoria counterpart, and the search pane's own keyboard (the entry below), which Obsidian
+does have.
+
 **Scoria.** Development.md's Backlinks tab showed "Linked mentions (41)" followed by 41 rows all
 labelled "Development", each detail a `{line}: {trimmed source line}` string, with no grouping and
 nothing marking the matched text. Unlinked mentions carry a path and an offset but no way to turn

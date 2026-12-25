@@ -150,7 +150,14 @@ actions!(window_zoom, [ZoomIn, ZoomOut, ActualSize]);
 
 actions!(
     dock_tree,
-    [TreeUp, TreeDown, TreeLeft, TreeRight, TreeActivate]
+    [
+        TreeUp,
+        TreeDown,
+        TreeLeft,
+        TreeRight,
+        TreeActivate,
+        TreeEscape
+    ]
 );
 
 /// Runs the command with this Obsidian id (bound from the registry's hotkeys).
@@ -609,6 +616,9 @@ pub fn bind_keys(cx: &mut App, registry: &CommandRegistry) {
     // The Tags, All properties and Outline trees, while one has the
     // keyboard: the arrows walk and fold, Enter and Space do what a click
     // does. Home, End, Escape, F2 and Delete are not theirs (2026-11-04).
+    // Backlinks and Outgoing links hold the keyboard on the same handle and
+    // let every key go on but Escape, which goes back to the note
+    // (2026-12-24); `panes::pane_key` says which.
     let tree = Some("DockTree");
     cx.bind_keys([
         KeyBinding::new("up", TreeUp, tree),
@@ -617,6 +627,7 @@ pub fn bind_keys(cx: &mut App, registry: &CommandRegistry) {
         KeyBinding::new("right", TreeRight, tree),
         KeyBinding::new("enter", TreeActivate, tree),
         KeyBinding::new("space", TreeActivate, tree),
+        KeyBinding::new("escape", TreeEscape, tree),
     ]);
     crate::reading::view::bind_keys(cx);
     composer_prompt::bind_keys(cx);
@@ -2114,6 +2125,20 @@ enum RightTab {
     /// Local graph (`localgraph`): a local graph of the active file. A
     /// tab only once `graph:open-local` made its leaf or the file has one.
     LocalGraph,
+}
+
+impl RightTab {
+    /// How the pane answers the keyboard once it holds it, or `None` for a
+    /// pane the dock's tree handle never goes to.
+    fn keyboard(self) -> Option<panes::PaneKeyboard> {
+        match self {
+            RightTab::Tags | RightTab::Properties | RightTab::Outline => {
+                Some(panes::PaneKeyboard::Tree)
+            }
+            RightTab::Backlinks | RightTab::Outgoing => Some(panes::PaneKeyboard::Inert),
+            RightTab::FileProperties | RightTab::Footnotes | RightTab::LocalGraph => None,
+        }
+    }
 }
 
 /// The Outline pane's headings for one note's metadata, whether that
@@ -9255,6 +9280,12 @@ impl Workspace {
         // The dock's tree handle is out of the dispatch tree once its pane
         // is hidden or another tab took the dock.
         if self.dock_tree_focus.is_focused(window) && !self.dock_tree_on_screen() {
+            return true;
+        }
+        // Backlinks and Outgoing links hold the keyboard only to keep it
+        // from the note: a row that opens a note gives it to the note, as a
+        // click on a file or a match row did in Obsidian (2026-12-24).
+        if self.dock_tree_is_inert(window) {
             return true;
         }
         let painted = self.main_view(cx);
@@ -20182,7 +20213,10 @@ impl Workspace {
         let this = cx.entity().downgrade();
         // Obsidian's `.outgoing-link-pane` is padded 12px 12px 32px; the
         // backlink pane 4px 12px 32px, its nav header carrying the rest.
-        div()
+        // The dock's tree handle: a click on a section header or in the
+        // empty space gives the pane the keyboard, which it holds without
+        // taking a key until Escape hands it back to the note.
+        self.dock_tree(cx)
             .id(prefix)
             .flex()
             .flex_col()
@@ -20797,21 +20831,38 @@ impl Workspace {
         cx.notify();
     }
 
-    // ----- the three trees' keyboard ------------------------------------------
+    // ----- the dock panes' keyboard --------------------------------------------
 
-    /// Whether the right dock shows one of the trees the keyboard walks
-    /// (an Outline saying "No headings found." has no tree).
+    /// Whether the right dock shows a pane the dock's tree handle can hold
+    /// the keyboard in: one of the trees the keyboard walks (an Outline
+    /// saying "No headings found." has no tree), or Backlinks and Outgoing
+    /// links, which hold it and take no key.
     fn dock_tree_on_screen(&self) -> bool {
         self.right_visible
             && match self.right_tab {
-                RightTab::Tags | RightTab::Properties => true,
                 RightTab::Outline => !self.outline.is_empty(),
-                RightTab::Backlinks
-                | RightTab::Outgoing
-                | RightTab::FileProperties
-                | RightTab::Footnotes
-                | RightTab::LocalGraph => false,
+                tab => tab.keyboard().is_some(),
             }
+    }
+
+    /// Whether the keyboard sits in Backlinks or Outgoing links, which take
+    /// none of it: a note opened from one of their rows takes it.
+    fn dock_tree_is_inert(&self, window: &Window) -> bool {
+        self.dock_tree_focus.is_focused(window)
+            && self.dock_tree_on_screen()
+            && self.right_tab.keyboard() == Some(panes::PaneKeyboard::Inert)
+    }
+
+    /// What the pane on screen does with a key bound to the tree handle;
+    /// a key that is not the pane's goes on to whatever else is bound to it.
+    fn dock_pane_answer(&self, key: panes::PaneKey, cx: &mut App) -> Option<panes::PaneAnswer> {
+        let pane = self.right_tab.keyboard()?;
+        let answer = panes::pane_key(pane, key);
+        if answer == panes::PaneAnswer::PassOn {
+            cx.propagate();
+            return None;
+        }
+        Some(answer)
     }
 
     /// Gives the tree on screen the keyboard: what a click on its dock tab
@@ -20833,30 +20884,47 @@ impl Workspace {
             .key_context("DockTree")
             .track_focus(&self.dock_tree_focus)
             .on_action(
-                cx.listener(|this, _: &TreeUp, _, cx| this.dock_tree_key(panes::NavKey::Up, cx)),
+                cx.listener(|this, _: &TreeUp, _, cx| this.dock_tree_arrow(panes::NavKey::Up, cx)),
             )
-            .on_action(
-                cx.listener(|this, _: &TreeDown, _, cx| {
-                    this.dock_tree_key(panes::NavKey::Down, cx)
-                }),
-            )
-            .on_action(
-                cx.listener(|this, _: &TreeLeft, _, cx| {
-                    this.dock_tree_key(panes::NavKey::Left, cx)
-                }),
-            )
-            .on_action(cx.listener(|this, _: &TreeRight, _, cx| {
-                this.dock_tree_key(panes::NavKey::Right, cx)
+            .on_action(cx.listener(|this, _: &TreeDown, _, cx| {
+                this.dock_tree_arrow(panes::NavKey::Down, cx)
             }))
-            .on_action(
-                cx.listener(|this, _: &TreeActivate, window, cx| {
+            .on_action(cx.listener(|this, _: &TreeLeft, _, cx| {
+                this.dock_tree_arrow(panes::NavKey::Left, cx)
+            }))
+            .on_action(cx.listener(|this, _: &TreeRight, _, cx| {
+                this.dock_tree_arrow(panes::NavKey::Right, cx)
+            }))
+            .on_action(cx.listener(|this, _: &TreeActivate, window, cx| {
+                if this
+                    .dock_pane_answer(panes::PaneKey::Activate, cx)
+                    .is_some()
+                {
                     this.dock_tree_activate(window, cx)
-                }),
-            )
+                }
+            }))
+            .on_action(cx.listener(|this, _: &TreeEscape, window, cx| {
+                if let Some(panes::PaneAnswer::ToNote) =
+                    this.dock_pane_answer(panes::PaneKey::Escape, cx)
+                {
+                    this.focus_main(window, cx);
+                    cx.notify();
+                }
+            }))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, window, cx| this.focus_dock_tree(window, cx)),
             )
+    }
+
+    /// An arrow key in the pane holding the keyboard: a tree walks it, and
+    /// Backlinks and Outgoing links let it go on.
+    fn dock_tree_arrow(&mut self, key: panes::NavKey, cx: &mut Context<Self>) {
+        if let Some(panes::PaneAnswer::Walk(key)) =
+            self.dock_pane_answer(panes::PaneKey::Arrow(key), cx)
+        {
+            self.dock_tree_key(key, cx)
+        }
     }
 
     /// An arrow key in the tree on screen: the ring moves, or the ringed

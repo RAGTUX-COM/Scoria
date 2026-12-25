@@ -15,6 +15,7 @@
 //! The view only reports what was chosen; [`super::note_composer`] does
 //! the work.
 
+use crate::a11y::Accessible;
 use crate::prompt::{Prompt, PromptEvent, PromptSpec};
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme::Theme;
@@ -460,6 +461,8 @@ impl ComposerPrompt {
         let empty = self.empty_text(cx);
         div()
             .id("note-composer")
+            // No title, so no name, as the palette and the switcher.
+            .a11y_dialog(None, None)
             .key_context("NoteComposer")
             .on_action(cx.listener(Self::at_top))
             .on_action(cx.listener(Self::create_new_action))
@@ -526,6 +529,7 @@ impl ComposerPrompt {
         let button = |id: &'static str, label: &'static str, cta: bool| {
             div()
                 .id(id)
+                .a11y_button(label)
                 .px_3()
                 .py_1()
                 .rounded_md()
@@ -545,6 +549,10 @@ impl ComposerPrompt {
         };
         div()
             .id("note-composer-confirm")
+            .a11y_dialog(
+                Some(scoria_composer::CONFIRM_TITLE.into()),
+                Some(text.clone().into()),
+            )
             .key_context("NoteComposerConfirm")
             .track_focus(&self.focus)
             .on_action(cx.listener(Self::confirm_merge))
@@ -577,6 +585,7 @@ impl ComposerPrompt {
             .child(
                 div()
                     .id("note-composer-dont-ask")
+                    .a11y_checkbox(scoria_composer::DONT_ASK_AGAIN, dont_ask)
                     .flex()
                     .flex_row()
                     .items_center()

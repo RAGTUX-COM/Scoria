@@ -7,6 +7,7 @@
 //! the two native `<select>`s are menus. The text itself comes from
 //! [`copy_text`], which the spec's 24 observed combinations pin down.
 
+use crate::a11y::Accessible;
 use crate::search::{copy_text, menu, menu_item, toggle, CopyEntry, LinkStyle, ListPrefix};
 use crate::theme::{Theme, FONT_UI_SMALL, FONT_UI_SMALLER};
 use gpui::{
@@ -273,6 +274,7 @@ impl Render for CopyResults {
         let button = |id: &'static str, label: &'static str, primary: bool, theme: &Theme| {
             div()
                 .id(id)
+                .a11y_button(label)
                 .h(px(30.))
                 .px(px(14.))
                 .flex()
@@ -293,6 +295,7 @@ impl Render for CopyResults {
         };
         div()
             .id("copy-results")
+            .a11y_dialog(Some("Copy search results".into()), None)
             .key_context("CopyResults")
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::dismiss))

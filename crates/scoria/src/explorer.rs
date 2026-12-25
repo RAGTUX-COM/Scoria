@@ -1330,7 +1330,9 @@ impl FileExplorer {
     /// 4 px radius. Its icon is `--icon-color` at `--icon-opacity` until
     /// the pointer is over it (`--icon-color-hover`, opaque); an
     /// `is-active` one sits on the hover wash in `--icon-color-focused`
-    /// (probe of 2026-11-02, `clickable-icon.active`).
+    /// (probe of 2026-11-02, `clickable-icon.active`). For assistive
+    /// technology it is a button named by its label, Obsidian's
+    /// `aria-label`.
     fn header_button(
         id: &'static str,
         icon_name: &'static str,
@@ -1341,6 +1343,7 @@ impl FileExplorer {
         let t = &theme.tokens;
         div()
             .id(id)
+            .a11y_button(label)
             .group(id)
             .flex_shrink_0()
             .w(px(28.))
@@ -1441,6 +1444,9 @@ impl FileExplorer {
                     self.auto_reveal,
                     &theme,
                 )
+                // The one header button that stays down: Obsidian marks it
+                // with the `is-active` class alone.
+                .a11y_toggle_button("Auto-reveal current file", self.auto_reveal)
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_auto_reveal(cx))),
             )
             .child(

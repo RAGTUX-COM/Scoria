@@ -16,7 +16,9 @@ command palette, the quick switcher, a chooser, the editor's suggestion popup) a
 options, the highlighted row told as the focus as the arrows move; and the tab headers of every
 group and of both sidebars are tab lists of tabs with the active one selected, the prompts, the
 open-link question, Settings, the palette, the switcher and a chooser are modal dialogs, named
-where they have a title, and a notice is announced as it comes up. The note itself is still
+where they have a title, and a notice is announced as it comes up; and the nine titled modals
+that were left are dialogs too, and the Files pane's header, a note's view header, the sidebar
+toggles and a filter's "Clear search" are buttons with names. The note itself is still
 silent, and so is what is inside Settings. This is a parity gap, and still a large one; but the platform is in place and
 five kinds of surface went through it end to end, so the rest is work of a known shape. This
 note records where the support comes from, what it gives and withholds, what Obsidian exposes,
@@ -130,7 +132,8 @@ D-Bus session and an accessibility bus of its own, read with libatspi, the libra
 | the window | `frame` named by the window title, focusable |
 | `Role::Toolbar` + `Orientation::Vertical` | `tool bar`, state `vertical` |
 | `Role::Button` + label | `button` with that name; `enabled sensitive showing visible` |
-| the same with `.aria_toggled(…)` | `toggle button` |
+| the same with `.aria_toggled(…)` | `toggle button`, with `pressed` while it is `Toggled::True` |
+| `Role::CheckBox` + label + `.aria_toggled(…)` | `check box` with that name, `checkable`, and `checked` while it is ticked |
 | `on_click` | the Action interface with one action, `click` |
 | the element's bounds | Component extents, window-relative: the first ribbon button reads 7, 48, 28 × 24, where Obsidian's is at 7.5, 48 |
 | `Role::TextInput`, `Role::SearchInput` + label + value | `entry` with that name; `editable single-line selectable-text`; the placeholder as the `placeholder-text` attribute while the field is empty |
@@ -154,6 +157,7 @@ D-Bus session and an accessibility bus of its own, read with libatspi, the libra
 | `Role::Alert` + label | `notification` with that name |
 | `set_live(Live::Polite)` on its raw node | the event `object:announcement` with the node's name and `polite`, once when the node comes up and again whenever its name changes |
 | `.aria_keyshortcuts(…)` on an option | **nothing**: the adapter gives an action no key binding |
+| `set_disabled()` on a button's raw node | **nothing**: `accesskit_atspi_common` 0.19.1 says `enabled sensitive` of every node but a read-only or disabled field, so a disabled button reads as any other |
 | `.aria_level(…)`, `.aria_expanded(…)`, `.aria_size_of_set(…)` on a row | **nothing.** `accesskit_atspi_common` 0.19.1 has no mapping for a level or for expanded and collapsed, and reads `setsize` from the container only |
 
 `click` on "Open command palette", made through AT-SPI, opened the palette (the control socket's
@@ -173,8 +177,7 @@ pin.
 window the compositor has not given the keyboard focus, and a headless sway's seat has no
 keyboard, so every `focused` was missing until `session.sh` held a virtual one.
 
-Not seen yet, because nothing in Scoria says them or nothing could be made to: `pressed` on the
-toggle button (it needs a recording running, which opens the microphone), a text field's
+Not seen yet, because nothing in Scoria says them or nothing could be made to: a text field's
 `SetValue` (the AT-SPI adapter has no EditableText, so nothing on Linux can ask for it, and the
 field does not answer it).
 
@@ -191,7 +194,13 @@ less than "Chromium gives it for free" suggests:
   a text box above a pile of text.
 - The names are good, and they are the tooltips: one string per control, in `aria-label`.
 - 1.16.2 made the two sidebar toggles real buttons in the tab order, named "Toggle left sidebar"
-  and "Toggle right sidebar". Nothing else in the ribbon changed.
+  and "Toggle right sidebar". Nothing else in the ribbon changed. On 1.15.1 they have no name in
+  either state, though a hover raises "Collapse" or "Expand".
+- The view header's four buttons are named Navigate back, Navigate forward (each `disabled`
+  while it has nowhere to go), "Current view: editing Click to read Ctrl+Click to open to the
+  right" (or "reading Click to edit") and More options; a note with a bookmark has a fifth,
+  Bookmarked. The Files header's fold button is Expand all or Collapse all, and Auto-reveal
+  current file turned on is a class (`tools/obsidian-probe/accessibility-shell-buttons.mjs`).
 - A text field is the one thing with a real role: `textbox`, or `searchbox` for the panes'
   filters and the Search pane's field. None has a label; Chromium names each by its placeholder
   ("Select a command...", "Find or create a note...", "Search...").
@@ -206,9 +215,14 @@ less than "Chromium gives it for free" suggests:
   name ("Files", "Search", "Bookmarks") on a sidebar's icon. A main-area tab holds a named
   generic, "Close", or "Unpin" on a pinned tab ([[Specification#Observed tab header menu and pinned tabs, Obsidian 1.15.0]]),
   and "New tab" is a named generic beside the tabs. Nothing says which tab is the active one.
-- The palette, the only modal whose tree was read, is a `generic`: no dialog, no `aria-modal`.
-  The prompts', the open-link question's and Settings' trees have not been probed, nor a
-  notice's; their names here are the titles Obsidian draws, which are recorded with each.
+- No modal is a dialog. The palette is a `generic`, and so are Debug info, Manage workspace
+  layouts, File recovery, Export to PDF, Frontmatter migration, the Note composer's picker and
+  confirmation and Delete file, read on 2026-12-25: no `dialog`, no `aria-modal`, a title that
+  is text tied to nothing, a close cross without a label. Their `<button>`s are buttons named
+  by their text, a confirmation's "Don't ask again" is a named check box, and a setting row's
+  toggle, dropdown or slider has a role and no name. The open-link question's and Settings'
+  trees have not been probed, nor a notice's; their names here are the titles Obsidian draws,
+  which are recorded with each.
 
 ## What Scoria exposes
 
@@ -228,15 +242,21 @@ any element with an id `.a11y_button(name)`, `.a11y_toggle_button(name, pressed)
 `.a11y_tree()`, `.a11y_tree_item(level, expanded, marked)`,
 `.a11y_tree_row(name, set, keyboard)`, `.a11y_list_box(size)`,
 `.a11y_option(name, set, selected)`, `.a11y_tab_list(size)`, `.a11y_tab(name, set, selected)`,
-`.a11y_dialog(name, description)`, `.a11y_keyboard(here)` and `.a11y_notice(text)`;
+`.a11y_dialog(name, description)`, `.a11y_keyboard(here)`, `.a11y_notice(text)`,
+`.a11y_disabled(disabled)` and `.a11y_checkbox(name, checked)`;
 `set_positions` counts a flat list of rows into sets by their depths, `shown_position` a
-sidebar's tab among the tabs its sidebar shows, and `ListFocus` ties a field to the list its
+sidebar's tab among the tabs its sidebar shows, `mode_switch_name` and `sidebar_toggle_name`
+hold the two names that are not a label on the element, and `ListFocus` ties a field to the list its
 arrows move through (below). Add the next role there, once, when a surface needs it.
 
 | Surface | Tree | Beyond Obsidian |
 | --- | --- | --- |
 | The ribbon (`render_ribbon`, names from `ribbon::ITEMS`) | a vertical `tool bar` holding one `button` per button on the ribbon, named by its label, with `click` | the tool bar (Obsidian's container is ignored); the button role; "Start/stop recording" is a `toggle button`, pressed while a recording runs, where Obsidian shows `is-active` only as a class |
 | The dock panes' header buttons (`tree::nav_button`, which Bookmarks, the linked views and the panes `workspace.rs` draws all share) | a `button` named by its label, with `click` | the button role |
+| The Files pane's header (`FileExplorer::header_button`) | inside the pane's `group`, before the tree: `button`s New note, New folder, Change sort order and Expand all (Collapse all while a folder is open), and a `toggle button` Auto-reveal current file, `pressed` while it is on; `click` | the button role; `pressed`, where Obsidian has the `is-active` class |
+| A note's view header (`Workspace::render_header`, every group's) | `button`s Navigate back, Navigate forward, the mode switch ("Current view: editing Click to read Ctrl+Click to open to the right", or "reading Click to edit" in the reading view) and More options, and Bookmarked before the mode switch on a note that has a bookmark; `click`. An arrow with nowhere to go is disabled on the raw node, which no AT-SPI client is told | nothing: these four are Obsidian's only real buttons. A base's header has More options alone |
+| The sidebar toggles (`sidebar_toggle`) | a `toggle button` each, "Toggle left sidebar" and "Toggle right sidebar", `pressed` while its sidebar is open; `click` | the names, which are 1.16.2's (1.15.1 has none), the role and the state |
+| "Clear search" in a pane's filter (`tree::filter_field`) | a `button` of that name after the field while the field holds text; `click` empties the field and leaves the focus in it | the button role |
 | Every text field (`text_input.rs`: the palette's, the switcher's, the Search pane's, the panes' filters, the prompts', Settings' and the rest) | a text input, a search box where Obsidian's is `type="search"`, named by its placeholder and holding its text; the focus while it has the keyboard; the text, the caret and the selection through the platform's text interface, and a client can move both | nothing in role or name. The text runs and the selection are what Chromium gives an `<input>` for free |
 | Files (`explorer.rs`) | the pane a `group` (it holds the keyboard, header and all), in it a `tree` of `tree item`s: name, level, `expanded` on a folder, `selected` on the open file, the extension tag as the description, position and set size among the rows of its folder; the ringed row is the focus while the pane has the keyboard; `click` | all of it but the names: Obsidian's rows are unnamed groups and its keyboard row is a class |
 | Bookmarks (`bookmarks.rs`) | the same shape: `group`, `tree`, `tree item`s; a group has `expanded`, the active bookmark `selected` | the same |
@@ -251,6 +271,9 @@ arrows move through (below). Add the next role there, once, when a surface needs
 | The open-link question (`open_link.rs`) | a `dialog`, `modal`, named "Open external link?", the text and the address as its description; the control the keyboard's ring is on (Cancel on opening, then as Tab moves it) is the focus | the same |
 | Settings as the vault window's modal (`settings.rs`) | a `dialog`, `modal`, named "Settings" as its own window is titled; it has the focus until a field of its takes it. **Nothing inside it has a node** but its text fields (step 2 below) | the same |
 | The palette, the switcher, a chooser | the box around the field and the list is a `dialog`, `modal`, without a name: they have no title | the role and the state |
+| Debug info, Download attachments, Copy search results, Frontmatter migration, Export to PDF, Export as image (`debug_info.rs`, `download_modal.rs`, `copy_results.rs`, `migrate_modal.rs`, `export_modals.rs`) | a `dialog`, `modal`, named by its title, which has the focus; the migration's two paragraphs (or "Finished!") and an export's sentence ("Export “Alpha” to PDF with the settings below.") are its description; its buttons are `button`s named by their labels, with `click`. **Nothing else inside has a node**: not the text, not a setting row's toggle, dropdown or slider | the dialog; the buttons are Obsidian's |
+| Manage workspace layouts, File recovery (`layouts.rs`, `recovery_modal.rs`) | the same, with the focus on the field inside the dialog; a layout's row has `button`s Load and Delete layout. File recovery is named by the file's name, which is the title it draws ("File recovery" before a file is chosen) | the same |
+| The Note composer's prompt (`composer_prompt.rs`) | the picker is a `dialog` without a name around its field, as the palette is; the confirmation is `dialog` "Merge file" with its question as the description, a `check box` "Don't ask again" (`checked` when ticked) and `button`s Merge and Cancel. The third stage, the links question, is a prompt | the dialog; the check box and the buttons are Obsidian's |
 | A notice (`render_notices`) | a `notification` named by its text, a polite live region: `object:announcement` when it comes up; its button ("Undo") a `button` | all of it; Obsidian's notice has not been probed |
 | The editor's suggestion popup, the slash commands' included (`suggest.rs`) | a `list box` of `list item`s with the name, `selected`, the position and the size, the detail at a row's right as the description, and `click`, which writes the row | the same. **The keyboard's row is not the focus**: the editor has no node, so there is no field to name the row (below) |
 
@@ -294,11 +317,11 @@ field: gpui's dump records its own focus and its own active descendant, not the 
 for this relation `dump` is the only witness. And an option's hotkeys, told as its keyboard
 shortcut, are in gpui's tree and reach nothing on Linux.
 
-Not in the tree yet although they sit beside these: the sidebar toggles (no name on 1.15.1; the
-1.16.2 names are recorded for when the pin moves), the vault profile's switcher, Help and
-Settings (no names in Obsidian at all), the Files pane's header (drawn in `workspace.rs`, see
-the order below), the tab-list button at a strip's right end (no name in Obsidian), a stacked
-group's spines and a linked tab's link icon. An `active` header button ("Show search filter" while
+Not in the tree yet although they sit beside these: the vault profile's switcher, Help and
+Settings (no names in Obsidian at all), the tab-list button at a strip's right end (no name in
+Obsidian), the view header's graph button (Scoria's own, so there is no name to observe), a
+modal's close cross (no label in Obsidian), a stacked group's spines and a linked tab's link
+icon. An `active` header button ("Show search filter" while
 the filter shows) does not say so: Obsidian does not either, and `nav_button` cannot tell a
 toggle from a button yet.
 
@@ -310,6 +333,12 @@ list box, option or `aria-activedescendant`, which is the departure the list box
 and the panes' fields are made with are the names in Obsidian's tree (which is how the switcher's
 was found to end in an ellipsis character where Obsidian's ends in three full stops), and
 Obsidian's trees and suggestion lists have no tree, list box or `aria-` attribute to follow.
+Two more hold the third probe's JSON to the source: the view header's, the Files header's and
+"Clear search"'s names are Obsidian's, the mode switch's two names are its two labels with the
+line breaks as spaces, the arrows are `disabled` exactly while they have nowhere to go, and
+1.15.1's toggles have no name while the names used are 1.16.2's labels; and no modal of
+Obsidian's is a dialog, its title and its buttons' text being the strings Scoria's modal is
+made with.
 
 ## How to check
 
@@ -482,18 +511,132 @@ What could not be said, and what was left:
 - **A tab is never the focus.** The keyboard does not go to a tab header in Obsidian or here,
   so a screen reader reaches the tabs by its own review commands or not at all, and Orca's log
   has no line for them.
-- Without a dialog still: the Note composer's confirmation, Download attachments, Copy search
-  results, Debug info, the Frontmatter migration, File recovery, the two export modals and
-  Manage workspace layouts (each has a title, and each holds the keyboard on its own box, so it
-  is one `.a11y_dialog(…)` on that box). A prompt's own suggestion list and its dropdown have
-  no nodes.
+- A prompt's own suggestion list and its dropdown have no nodes.
 - Not run: a popout window's strip (the same code), a stacked group, and anything on macOS or
   Windows.
 
-1. **The Files pane's header and the sidebar toggles** (`workspace.rs`). The Files header's
-   five names are already recorded. "Clear search" in a pane's filter (`tree::filter_field`) is
-   a named icon button like them and has no node yet. With them, the modals listed above as
-   still without a dialog, and a stacked group's spines as tabs.
+### The remaining modals and the shell's buttons, 2026-12-25
+
+The third pass of 2026-12-25 took what was left of the first step and of the second: **the
+nine titled modals** that were still without a dialog, and **the Files pane's header, a note's
+view header, the sidebar toggles and "Clear search"**. Obsidian was probed first
+(`tools/obsidian-probe/accessibility-shell-buttons.mjs`, 1.15.1 at both ends of the run,
+[[Specification#The view header, the sidebar toggles, the Files header and the titled modals]]),
+since the view header's name in the reading view, the fold button's second name, the toggles on
+1.15.1 and every modal's tree were unread. Then checked through AT-SPI in the private session,
+debug builds before and after on a throwaway vault, driven over the control socket
+(`tools/atspi-probe/results/2026-12-25-shell-*.json`, `-modals-before-*.json`,
+`-modals-after-*.json`):
+
+- Before: the Files pane is its `tree` alone, the view header and the two toggles are not in
+  the tree, and with each of the nine modals up there is no `dialog`: the focus is on the frame
+  for the seven that hold the keyboard on their box, and on the bare `entry` for Manage workspace
+  layouts, File recovery and the Note composer's picker.
+- The shell: `toggle button "Toggle left sidebar" [pressed]`; in the Files pane's `panel`,
+  `button "New note"`, `"New folder"`, `"Change sort order"`, `toggle button "Auto-reveal current
+  file"`, `button "Expand all"`; after the group's tabs `toggle button "Toggle right sidebar"
+  [pressed]`; then `button "Navigate back"`, `"Navigate forward"`, `"Current view: editing Click
+  to read Ctrl+Click to open to the right"`, `"More options"`. With Beta (which has a bookmark)
+  in the reading view, a folder open, auto-reveal on and the right sidebar collapsed
+  (`-shell-after-states.json`): `button "Bookmarked"`, `"Current view: reading Click to edit
+  Ctrl+Click to open to the right"`, `"Collapse all"`, `toggle button "Auto-reveal current file"
+  [pressed]`, and `"Toggle right sidebar"` without `pressed`. With two groups side by side each
+  has its own four.
+- A client's `click` on each did what the mouse does, by the control socket's `state`: the mode
+  switch went to `reading` and back to `live`; Navigate back and Navigate forward moved between
+  Alpha and Beta; Bookmarked opened `dialog "Edit bookmark"`; More options opened the view's
+  menu; each toggle collapsed its sidebar and brought it back; Expand all and Collapse all
+  opened and closed the folders and swapped names; Auto-reveal went on and off; Change sort
+  order opened its menu (a pick in it then changed the order); New note made `Untitled.md` and
+  New folder `Untitled/`; and "Clear search" emptied the Outline's filter and left the focus in
+  it.
+- The dialogs, each `[active modal]`: `"Debug info"` with `button`s Copy to clipboard, Sandbox
+  vault, Done; `"Frontmatter migration"` with its two paragraphs as the description and Cancel,
+  Start conversion, then `description="Finished!"` with Go back, Done; `"Export to PDF"`
+  `description="Export “Alpha” to PDF with the settings below."` with Export to PDF, Cancel;
+  `"Export as image"` with its sentence and Save; `"Download attachments"` with Cancel,
+  Download; `"Copy search results"` with Copy results, Done; all six `focusable focused`.
+  `"Manage workspace layouts"` and `"Alpha"` (File recovery on that note) hold their `entry`,
+  which has the focus, with Save (and Load, Delete layout once a layout is saved) and Copy,
+  Restore. The composer's picker is a `dialog` around `entry "Select file to merge into..."`,
+  and its confirmation `dialog "Merge file" description="Are you sure you want to merge “Alpha”
+  into “Beta”? “Alpha” will be deleted."` with `check box "Don't ask again" [checkable]`, Merge
+  and Cancel.
+- Clicked through AT-SPI in them: "Don't ask again" (then `[checkable checked]`, and
+  `dont_ask` true in `state`; again, false), the confirmation's Cancel; Copy to clipboard and
+  Done; Start conversion (four files processed) and Done; Save twice, Delete layout (one layout
+  left in `workspaces.json`) and Load; File recovery's Copy; Export to PDF's Cancel; Download
+  attachments' Cancel; Copy results (the notice) and Done; Export as image's Save, which got as
+  far as the file dialog the session does not have.
+- No panic in the debug build with any of the eleven states up.
+
+What could not be said, and what was left:
+
+- **Disabled reaches no one here.** Navigate back with nowhere to go is `disabled` in
+  Obsidian's tree. `.a11y_disabled(…)` sets it on the raw node, as `set_modal` is set, but the
+  AT-SPI adapter gives `enabled sensitive` to every button whatever the node says, and gpui's
+  own dump does not show the raw node: it is written and has been seen by nothing. A click on
+  the arrow does nothing, as the mouse's does.
+- **The toggles' names are 1.16.2's.** The rule is Obsidian's `aria-label` on the pinned
+  version, and 1.15.1's is empty; its hover says "Collapse" or "Expand", the same for either
+  side. A button with no name is no use, so the later labels were taken early
+  (`sidebar_toggle_name`), and a test holds them to the 1.16.2 probe.
+- **A toggle says `pressed`, not `expanded`.** Open and collapsed is an expanded state by
+  rights, but the AT-SPI adapter drops `expanded` (above) and passes `pressed`, so the sidebar
+  toggles are toggle buttons, pressed while the sidebar shows. Obsidian says neither.
+- **A menu button does not say it has a menu.** More options and Change sort order are plain
+  buttons, as Obsidian's are, and the menus they open have no nodes.
+- **The mode switch's name is one line.** Obsidian's label is three; Chromium's tree joins them
+  with spaces, and so does the name here. "Ctrl+Click" is what Linux reads; the Mac's label has
+  not been observed.
+- **File recovery is named by the file.** Its title, the name of the file, is drawn here and is
+  in Obsidian's DOM at zero size; before a file is chosen the name is "File recovery".
+- **Two of the three boxes with a field needed no wrapper.** The layouts modal and File
+  recovery track no focus handle on their box (the field alone does), so the box is the dialog
+  and the field inside it has the focus, with nothing claiming it twice. The composer's picker
+  is the same; its confirmation tracks its own handle and is the focus itself.
+- **Inside the modals only the buttons and one check box have nodes.** The text (Debug info's,
+  the copied results, File recovery's versions and diff, the migration's counters), the
+  thumbnails of Download attachments, and every setting row's toggle, dropdown and slider have
+  none: in Obsidian those controls have a role and no name, and they are the Settings step's.
+  The composer's rows are no list box yet, so its picker says the field and nothing of the row.
+- **The view header's graph button has no node**: Obsidian's header has no such button, so
+  there is no name to give it.
+- **Two groups' headers are told apart by order alone.** With two tab groups side by side the
+  tree has two of each header button, all children of the frame: each four follow their own
+  group's `page tab list` and have their own bounds, but nothing around a group says which is
+  whose. A `group` around each tab group is the way, and was left.
+- **A dialog and its button may share a name.** `dialog "Export to PDF"` holds `button "Export
+  to PDF"`, as Obsidian's title and button do; `dump --click "Export to PDF"` takes the dialog,
+  which has no action, so the button needs `--role button`.
+- Not run: Orca's log for these, and anything on macOS or Windows.
+
+A second pass the same day, reviewing the first, in a debug build with a popout window and with
+two tab groups: each of the nine opened by its command and from the palette, Tab, Shift+Tab and
+text sent to each, one opened over another and the palette, the switcher, a prompt and Settings
+opened over them, each closed with Escape: no panic, and the keyboard back in the editor. Clicked through
+AT-SPI and then with the mouse, to the same end on disk and in `state`: the confirmation's Merge
+and the links question's "Just once" (the note merged, the link rewritten), the migration's Go
+back, Restore (the snapshot's bytes back in the file), Download (a note with an image on a local
+HTTP server: the file fetched, the embed rewritten), Sandbox vault (a new vault in the temporary
+folder, opened), and Export to PDF's confirm as far as the file dialog the session does not
+have. A click on Navigate back with nowhere to go changed nothing but the focus, which leaves the
+editor as it does under the mouse. The mode switch's name followed the mode after Ctrl+E, the
+command, a click in the other group and in a popout; the toggles lost `pressed` after the
+commands and in a window started with both sidebars collapsed, where no button of a collapsed
+sidebar is in the tree (a sidebar cannot be dragged shut here: the drag stops at 150 px).
+
+**The mode switch's icon was the wrong way round**, which the probe showed on the way:
+Obsidian's button draws the mode a click goes to, `lucide-book-open` while editing and
+`lucide-edit-3` (Lucide's `pen-line`) while reading, and Scoria drew a pencil while editing and
+the book while reading. `mode_switch_icon` in `workspace.rs` now has Obsidian's two, with a test
+against the probe's JSON. Screenshots of the debug builds before and after the pass, at 1600 by
+1000 with a note editing and reading, differ in those 16 by 16 pixels and nowhere else, so the
+roles moved nothing.
+
+### The order from here
+
+1. **A stacked group's spines** as tabs, which is what was left of this step.
 2. **The Settings window**: form controls against `settings.rs`'s rows; toggles are the first
    real use of `pressed`. The panel is a dialog already when it is a modal.
 3. **The reading view**: headings with levels, lists, links, tables, from `scoria-markdown`'s

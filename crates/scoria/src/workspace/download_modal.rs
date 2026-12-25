@@ -6,6 +6,7 @@
 //! Cancel and Download. Download hands the selected URLs to the workspace,
 //! which fetches them; Cancel, the close button and Escape write nothing.
 
+use crate::a11y::Accessible;
 use crate::theme::{Theme, FONT_UI_SMALL};
 use gpui::{
     actions, div, img, prelude::*, px, App, Context, EventEmitter, FocusHandle, Focusable,
@@ -86,6 +87,7 @@ impl Render for DownloadModal {
         let button = |id: &'static str, label: &'static str, primary: bool| {
             div()
                 .id(id)
+                .a11y_button(label)
                 .h(px(30.))
                 .px(px(14.))
                 .flex()
@@ -157,6 +159,7 @@ impl Render for DownloadModal {
         let title: SharedString = "Download attachments".into();
         div()
             .id("download-attachments")
+            .a11y_dialog(Some(title.clone()), None)
             .key_context("DownloadAttachments")
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::dismiss))

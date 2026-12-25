@@ -3388,7 +3388,9 @@ the same way (`<p>Text before <img …> and text after…</p>`), and the 2026-11
 Preview's image as an inline-flex `span.internal-embed.image-embed` in its line, which grows to
 the picture with the text on the picture's baseline at its foot. The corpus holds no vault image
 that resolved, and nothing measured a picture among words in a heading or a table cell: those
-follow from the same `<p>`-like inline content (a heading's and a cell's are), not from a probe.
+followed from the same `<p>`-like inline content (a heading's and a cell's are), not from a probe,
+until the 2026-12-24 pass, [[#Image embeds in headings, table cells and callout titles, Obsidian 1.15.1]],
+which measured them and corrected Live Preview's placement below.
 
 Scoria (2026-12-11):
 
@@ -3403,9 +3405,11 @@ Scoria (2026-12-11):
 - **Size.** `|W` keeps the picture's ratio, `|WxH` is that box, no hint is the picture's own
   size (a vault image's read from its header when the note is built), and nothing is ever wider
   than the text (`max-width: 100%`). A remote image with no hint takes its size when it loads.
-- **Placement.** The picture's foot is on the text's baseline and its line grows to hold it; the
-  words of the line stand at the line's foot. A missing image is the "could not be found" box,
-  its foot on the line's.
+- **Placement.** In the reading view the picture's foot is on the text's baseline and its line
+  grows to hold it; the words of the line stand at the line's foot. In Live Preview's lines the
+  picture's foot is on the line's foot instead and the line is exactly as tall as the picture
+  (since 2026-12-24, measured). A missing image is the "could not be found" box, its foot on the
+  line's.
 - **Reading view.** The paragraph flows as a wrapping row of words and pictures; a selection,
   a click on a link and a hover over one are the paragraph's, and copying across a picture
   copies the words around it and nothing for the picture.
@@ -3417,6 +3421,59 @@ Scoria (2026-12-11):
   picture that failed to load shows its source.
 - **Export to PDF** prints the picture among the words, its line as tall as it; a remote or
   missing one is its alt text or name, muted.
+
+## Image embeds in headings, table cells and callout titles, Obsidian 1.15.1
+
+Observed on 2026-12-24 over CDP (`tools/obsidian-probe/embeds-headings-cells.mjs`, results
+`tools/obsidian-probe/results/2026-12-24-embeds-headings-cells.json`, the screenshots beside it),
+Obsidian 1.15.1 on Linux (the window title read `Obsidian 1.15.1` at the start and the end of the
+run; the user agent says `obsidian/1.13.7`, the installer build) in a private headless sway with
+its own data folder (`updateDisabled`), the default theme, a 120 x 60 PNG in the vault and the
+same size of PNG served over HTTP. Each of `![[pic.png]]`, `![[pic.png|100]]`, `![alt](pic.png)`
+and `![](http://…/remote.png)` was written among words in an `#`..`####` heading, a table cell
+and a callout's title, with a paragraph as the control, `# ![[pic.png]]` alone, and a 20 x 10
+picture (`|20`) in a paragraph and an `##`.
+
+**Reading view.** Every one is the picture, in its place among the words, never its link or
+its source:
+
+| Where | Markup | Size | Foot |
+| --- | --- | --- | --- |
+| `h1`..`h4` (`data-heading` keeps the source) | a vault image is `span.internal-embed.media-embed.image-embed.is-loaded` (inline) around an inline `<img>`; `![alt](pic.png)` the same with `alt="alt"`; a remote one a bare `<img referrerpolicy="no-referrer">` | own 120 x 60; `\|100` gives `width="100"`, drawn 100 x 50 | on the text's baseline; an `h1` at 25.89 px / 31.07 grows to 66.06 (60 + the 6.06 below its baseline), an `h2` with the 100 x 50 to 55.06 |
+| `# ![[pic.png]]` | the `h1` holds only the span | 120 x 60 | the same; an inline picture, not a block |
+| `td` (`div.table-cell-wrapper` in Live Preview) | the same span, or the bare remote `<img>` | the cell widens to hold it (178.75 px for 120) | on the baseline; the row 73.8 tall at 16 px / 20.8 |
+| `.callout-title-inner` | the same, after the icon | own or hinted | on the baseline; the title 64.8 tall |
+
+In a cell, `![[pic.png\|100]]` (the pipe escaped) is the 100 x 50 picture. Unescaped,
+`| raw ![[pic.png|100]] v | last |` is cut at the pipe like any other: the cells are
+`raw ![[pic.png` and `100]] v`, no picture, and `last`, a third cell under a two-column header,
+is dropped (Live Preview's table widget shows a third, empty column for it).
+
+**Live Preview.** A heading stays a `cm-line` of the editor and the picture is drawn in it: a
+vault image as an `inline-flex` `internal-embed image-embed` wrapper, a remote one as
+`div.image-embed > div.image-wrapper > img`, both with **`vertical-align: bottom`**. So the
+picture's foot is on the **line's foot**, not on the baseline: the text stands at the foot with
+its baseline the room under a baseline above it (6.00 px at 16 px / 24, 6.06 in an `h1`, 5.06 in
+an `h2`), and the line is exactly as tall as the picture -- 60 for a 120 x 60 in a paragraph or
+any heading, 50 for the 100 x 50 in an `##`. A 20 x 10 picture leaves a paragraph line 24 tall,
+its foot on the line's foot. (A heading line after a non-heading line has 16 px of padding on
+top, picture or not.) With the cursor on the heading's words the line shows `# ` and the
+picture stays drawn. A table is a `cm-embed-block cm-table-widget` and a callout a
+`cm-embed-block cm-callout`; the pictures in their cells and titles are placed as in the
+reading view, foot on the baseline, the cell and title the same heights.
+
+Scoria: the reading model already kept every one of these as a picture in the heading's, the
+cell's and the title's `RichText` (since 2026-12-11), which the reading view flows with the
+foot on the baseline and Live Preview's table and callout widgets draw the same way; the cell
+split is the parser's (`\|` does not split, an excess cell is dropped). Live Preview's lines
+drew the picture with its foot on the baseline and grew the line to the picture plus the room
+under the baseline (66 for the 60 px picture); since 2026-12-24 the foot is on the row's foot
+and the line grows to the picture's height only (`picture_lift`), in every Live Preview line,
+not only a heading's. Held by
+`every_image_spelling_is_a_picture_in_headings_cells_and_callout_titles`,
+`live_preview_pictures_in_headings_cells_and_callout_titles`,
+`a_heading_line_draws_every_image_spelling` and
+`a_live_preview_line_is_as_tall_as_its_tallest_picture`.
 
 ## Observed UI rules, Obsidian 1.14.5 (installer build 1.13.7)
 

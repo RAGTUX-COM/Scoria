@@ -74,10 +74,10 @@ pub const TASK_BOX: &str = "\u{2007}\u{2007}";
 
 /// A picture drawn over its placeholder: an `![[pic.png]]` or `![](…)`
 /// no cursor touches, substituted by a run of no-break spaces as wide as
-/// the picture, which the editor draws with its foot on the text's
-/// baseline, growing the line to hold it -- CodeMirror's line around
-/// Obsidian's inline `span.internal-embed.image-embed`
-/// ([[Specification#Image embeds nested in lists and quotes, Obsidian 1.15.0]]).
+/// the picture, which the editor draws with its foot on the row's foot,
+/// growing the line to hold it -- CodeMirror's line around Obsidian's
+/// inline `internal-embed image-embed`, which is `vertical-align: bottom`
+/// ([[Specification#Image embeds in headings, table cells and callout titles, Obsidian 1.15.1]]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct InlineImage {
     /// The placeholder's bytes in the display text.
@@ -99,7 +99,7 @@ pub enum PictureSource {
     File(std::path::PathBuf),
     Url(String),
     /// A missing image: Obsidian's `mod-empty-attachment` box with this
-    /// message, standing on the row's foot rather than the baseline.
+    /// message.
     Missing(String),
 }
 
@@ -1040,6 +1040,56 @@ mod tests {
         );
         assert!(d.text.starts_with("Look ![[pic.png]] and "), "{}", d.text);
         assert_eq!(d.images.len(), 1, "the other picture is still drawn");
+    }
+
+    /// A heading's line draws its picture among the words, whichever of
+    /// the four spellings names it, the heading's `# ` hidden and its scale
+    /// kept; a heading that is only a picture is the picture. Obsidian
+    /// 1.15.1 draws all of them in the heading's `cm-line`
+    /// ([[Specification#Image embeds in headings, table cells and callout
+    /// titles, Obsidian 1.15.1]]).
+    #[test]
+    fn a_heading_line_draws_every_image_spelling() {
+        let src = "# H1 ![[pic.png]] words\n## H2 ![[pic.png|100]] sized\n\
+                   ### H3 ![alt](pic.png) markdown\n#### H4 ![](https://e.com/r.png) remote\n\
+                   # ![[pic.png]]";
+        let doc = scoria_markdown::parse(src);
+        let lines = highlight_lines(&doc);
+        let picture = |t: &str| -> Option<(String, LinePicture)> {
+            let source = match t {
+                "![[pic.png]]" | "![[pic.png|100]]" | "![alt](pic.png)" => {
+                    PictureSource::File("pic.png".into())
+                }
+                "![](https://e.com/r.png)" => PictureSource::Url("https://e.com/r.png".into()),
+                other => panic!("unexpected {other:?}"),
+            };
+            Some((
+                "\u{a0}\u{a0}".into(),
+                LinePicture {
+                    source,
+                    width: 100.,
+                    height: 50.,
+                },
+            ))
+        };
+        let none = |_: &str, _: bool| None;
+        let no_script = |_: &str, _: InlineStyle, _: Script| None;
+        let shown: Vec<(String, usize, f32)> = src
+            .lines()
+            .enumerate()
+            .map(|(n, line)| {
+                let d = display_line_pictured(line, &lines[n], &[], &none, &no_script, &picture);
+                (d.text.clone(), d.images.len(), d.scale)
+            })
+            .collect();
+        let pic = "\u{a0}\u{a0}";
+        assert_eq!(shown[0].0, format!("H1 {pic} words"));
+        assert_eq!(shown[1].0, format!("H2 {pic} sized"));
+        assert_eq!(shown[2].0, format!("H3 {pic} markdown"));
+        assert_eq!(shown[3].0, format!("H4 {pic} remote"));
+        assert_eq!(shown[4].0, pic);
+        assert!(shown.iter().all(|(_, n, _)| *n == 1), "{shown:?}");
+        assert!(shown.iter().all(|(_, _, scale)| *scale > 1.), "{shown:?}");
     }
 
     #[test]

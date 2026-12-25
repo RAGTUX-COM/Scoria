@@ -484,30 +484,43 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
 | Accessibility | started 2026-12-24: gpui 0.3.0's AccessKit tree read and checked through AT-SPI, Obsidian 1.15.1's tree probed twice; the ribbon and the pane headers' buttons have roles, names and a click, every text field is a text field with its text, caret and the focus, and the panes' trees are trees with the keyboard's row as the focus; the note, the tabs, the modals and the suggestion lists are still silent, and on Linux AccessKit's adapter drops a row's level, expanded state and set size, see [[#Accessibility, the focus and the trees, 2026-12-24]], [[#Accessibility, the ribbon first, 2026-12-24]], [[Accessibility]] and [[Specification#Observed accessibility tree, Obsidian 1.15.1]] |
 
-### The trackpad pinch steps the font size, 2026-12-24
+### Image embeds in headings, cells and callout titles, 2026-12-24
 
-The pinch half of "Quick font size adjustment" ([[UI parity backlog]]; Obsidian's description
-names Ctrl + Scroll and the trackpad pinch-zoom gesture). gpui 0.3 raises a pinch as a
-`PinchEvent` on X11, Wayland, macOS and Windows, whose `delta` is the change in the gesture's
-scale since its last event; until now only the canvas listened for it.
+GitHub issue #57's last unmeasured cases: an image embed in a heading, a table cell and a
+callout's title. Scoria had drawn the picture there since 2026-12-11, on the strength of the
+corpus's `<p>` rather than a measurement. The truth on `main` first, as tests over the reading
+model, Live Preview's widgets and a heading's Live Preview line: `![[pic.png]]`,
+`![[pic.png|100]]`, `![alt](pic.png)` and `![](https://…)` were already each the picture, at
+its own or hinted size, in every one of the three places and in both views, and a heading that
+is only a picture was the picture.
 
-`quick_size_layer`, the capture-phase layer over the editor and the reading view that takes
-Ctrl+wheel, now takes the pinch too: with `baseFontSizeAction` on it steps the theme's size through
-the same `set_font_size` (the window file's `base-font-size`, `appearance.json` untouched),
-between the same 10 and 30, and stops the pinch going further; off, the pinch passes through. The
-arithmetic is `pinched` and `QuickFontSize::pinch_steps` in `theme/fonts.rs`: the deltas add up and
-every 0.1 of scale is one pixel, the remainder carried within a gesture and dropped at the next
-`Started`. **The 0.1 is Scoria's choice, unprobed**: the 2026-11-04 probe drove only the wheel and
-never tried the pinch, so nothing recorded says how far a pinch moves Obsidian's size.
+**The probe.** `tools/obsidian-probe/embeds-headings-cells.mjs` on Obsidian 1.15.1 (the window
+title at the start and the end of the run) in a private headless sway with its own data folder
+(`updateDisabled`), raw results in `results/2026-12-24-embeds-headings-cells.json`, see
+[[Specification#Image embeds in headings, table cells and callout titles, Obsidian 1.15.1]].
+Obsidian agrees with Scoria everywhere but one place: the reading view, the table widget and the
+callout widget stand the picture's foot on the text's baseline, and a cell's `\|100` is the
+sized picture while an unescaped `|` cuts the cell, as Scoria's parser does. But in a Live
+Preview **line** -- a heading's and a paragraph's alike -- the picture is `vertical-align:
+bottom`: its foot is on the line's foot, the text's baseline the room under a baseline above it,
+and the line exactly as tall as the picture (60 for a 60 px picture in a 24 px line, a 10 px one
+leaving the line 24). Scoria stood it on the baseline and grew the line by that room too (66).
 
-A canvas card's editor is an `Editor` and carries the layer, so the canvas turns the pinch off on
-it (`set_pinch_font_size(false)`): the pinch over a canvas, an edited card included, stays the
-canvas's zoom. Ctrl+wheel over that card is as before. The graph never had the layer.
+**The change.** `shape_display` grows a line with pictures to the tallest picture's height
+(`picture_lift`), and the paint stands every picture on the row's foot, as the missing-image
+box already stood. Held by `a_live_preview_line_is_as_tall_as_its_tallest_picture`, with
+`every_image_spelling_is_a_picture_in_headings_cells_and_callout_titles`,
+`live_preview_pictures_in_headings_cells_and_callout_titles` and
+`a_heading_line_draws_every_image_spelling` pinning what was already right.
 
-**Checked**: unit tests on the accumulation, the direction, the clamps, a new gesture and the
-setting off; `cargo fmt --all -- --check`, `cargo test --workspace --locked`, `cargo clippy
---workspace --all-targets`, `cargo build --locked -p scoria`. **Not checked**: a real trackpad on
-any platform, nor whether 0.1 feels like Obsidian's pinch.
+**Checked in the app**, a debug build on the probe's fixture vault in a private headless sway,
+screenshots by grim: in Live Preview the paragraph's, the headings' and the 20 x 10 picture's
+feet on the line's foot with the words standing a little above it, the table's pictures on the
+baseline; in the reading view every picture's foot on the baseline. The remote image was not
+served during that run, and the callouts were below the fold of both screenshots. **Not
+checked**: Windows and macOS; a note embed in a heading or a cell (still the link to it, not
+probed); Live Preview still grows every wrapped row of a line with a picture, where Obsidian
+grows only the row it is on.
 
 ### The round-trip harness over every vault here, 2026-12-24
 
@@ -745,6 +758,31 @@ pattern compiles, and the table is unambiguous. 169 of the probe's 171 highlight
 resolve. The flair is its own table and does not follow: 84 of the 105 new names were in no
 flair probe, so until a run of Obsidian names them their flair is the word as written, which is
 what a word the probes never covered already shows.
+
+### The trackpad pinch steps the font size, 2026-12-24
+
+The pinch half of "Quick font size adjustment" ([[UI parity backlog]]; Obsidian's description
+names Ctrl + Scroll and the trackpad pinch-zoom gesture). gpui 0.3 raises a pinch as a
+`PinchEvent` on X11, Wayland, macOS and Windows, whose `delta` is the change in the gesture's
+scale since its last event; until now only the canvas listened for it.
+
+`quick_size_layer`, the capture-phase layer over the editor and the reading view that takes
+Ctrl+wheel, now takes the pinch too: with `baseFontSizeAction` on it steps the theme's size through
+the same `set_font_size` (the window file's `base-font-size`, `appearance.json` untouched),
+between the same 10 and 30, and stops the pinch going further; off, the pinch passes through. The
+arithmetic is `pinched` and `QuickFontSize::pinch_steps` in `theme/fonts.rs`: the deltas add up and
+every 0.1 of scale is one pixel, the remainder carried within a gesture and dropped at the next
+`Started`. **The 0.1 is Scoria's choice, unprobed**: the 2026-11-04 probe drove only the wheel and
+never tried the pinch, so nothing recorded says how far a pinch moves Obsidian's size.
+
+A canvas card's editor is an `Editor` and carries the layer, so the canvas turns the pinch off on
+it (`set_pinch_font_size(false)`): the pinch over a canvas, an edited card included, stays the
+canvas's zoom. Ctrl+wheel over that card is as before. The graph never had the layer.
+
+**Checked**: unit tests on the accumulation, the direction, the clamps, a new gesture and the
+setting off; `cargo fmt --all -- --check`, `cargo test --workspace --locked`, `cargo clippy
+--workspace --all-targets`, `cargo build --locked -p scoria`. **Not checked**: a real trackpad on
+any platform, nor whether 0.1 feels like Obsidian's pinch.
 
 ### Vim marks, 2026-12-24
 

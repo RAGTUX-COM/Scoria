@@ -193,9 +193,9 @@ const MAX_PARAMS_BYTES: usize = 64 * 1024;
 pub const RESERVED_LANGUAGES: &[&str] = &["mermaid", "query", "base"];
 
 /// The `obsidian://` actions that are Obsidian's own, which a plugin cannot
-/// list under `protocolHandlers`: the four Scoria acts on (`open`, `new`,
-/// `search`, `daily`), the rest of what Obsidian's help documents under
-/// "Obsidian URI" (`unique`, `choose-vault`, `hook-get-address`), and the
+/// list under `protocolHandlers`: the six Scoria acts on (`open`, `new`,
+/// `search`, `daily`, `unique`, `choose-vault`), the one more Obsidian's
+/// help documents under "Obsidian URI" (`hook-get-address`), and the
 /// three its community site links to (`show-plugin`, `show-theme`,
 /// `plugin-browser`). Obsidian 1.15.1 refuses a plugin `open` with "Action
 /// "open" is already registered as a handler." (probed 2026-12-25); the

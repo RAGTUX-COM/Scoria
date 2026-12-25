@@ -3752,6 +3752,169 @@ not only a heading's. Held by
 `a_heading_line_draws_every_image_spelling` and
 `a_live_preview_line_is_as_tall_as_its_tallest_picture`.
 
+## Note embeds in headings, cells, callout titles and beside text, Obsidian 1.15.1
+
+Observed on 2026-12-25 over CDP (`tools/obsidian-probe/embeds-odd-places.mjs`, results
+`tools/obsidian-probe/results/2026-12-25-embeds-odd-places.json`, screenshots beside it),
+Obsidian 1.15.1 on Linux (the window title read `Obsidian 1.15.1` at the start and the end of the
+run; installer build `obsidian/1.13.7`) in a private headless sway with its own data folder
+(`updateDisabled`), the default theme, a 700 px line. `![[Target]]`, `![[Target#Sec]]`,
+`![[Target#^blk]]`, `![[Nope]]` (no such note), `![[pic.png]]` and a remote `![](http://…)` were
+each written among words (`H note ![[Target]] tail`) in an `##` heading, a table cell, a
+callout's title, a list item (on the item's line and on a continuation line of its own), a
+quote and a footnote's definition, with a paragraph as the control and `# ![[Target]]` alone.
+The two pictures are as recorded above and in
+[[#Image embeds that share a line with text]]; this section is the other four.
+
+**Reading view.** In every one of the seven places the embed is drawn, never its link and
+never its source: `span.internal-embed.markdown-embed.inline-embed.is-loaded`, **`display:
+block`**, standing between the words before it and the words after it. The words before are a
+row above it, the words after a row below.
+
+| Where | Width of `![[Target]]` | Height: whole note, `#Sec`, `#^blk` |
+| --- | --- | --- |
+| `h2` | 700, the line's | 346.5, 108.2, 24.1; the embedded text takes the heading's weight |
+| `# ![[Target]]` | the line's | the `h1` holds only the embed |
+| `td` | 281.3 in a 298.3 cell: as wide as its content | the row grows to hold it |
+| `.callout-title-inner` | 187, 141.9, 124.3: as wide as its content | the title grows |
+| `li`, on the item's line or below it | 672.5 | as in a paragraph |
+| `blockquote p` | 674 | as in a paragraph |
+| footnote `li p` | 676 | as in a paragraph |
+
+`![[Nope]]` is `span.internal-embed.file-embed.mod-empty.is-loaded` in every place: a box
+across the width with the centred words "“Nope” is not created yet. Click to create.", 34 to
+40.6 px tall.
+
+**Live Preview.** A heading, a paragraph, a list item, a quote and a footnote's definition stay
+`cm-line`s and the embed is a block inside the line, `div.internal-embed.markdown-embed.inline-embed`:
+a row of the line's text above it (24 px; 30 in an `h2`, 34 in an `h1`) and a row below, which
+is there even when nothing follows the embed (`> ![[Target]]` is 24 above, the embed, 24
+below, and so is a list item's continuation line). A table and a callout are the widgets they
+always are, their cells and titles as in the reading view. The missing note is the same box.
+With the cursor on the line its source shows **and the embed stays drawn** under it.
+
+**Clicks.** Reading view: a click on the embed's body does nothing; the "Open link" icon at
+its top right (24 x 24) opens the note in the same tab. Live Preview: a click on the embed
+puts the caret at the start of the embed's source (`## H note ![[Target]] tail`: line 0, ch
+10; in a cell, into the cell; in a callout's title, line 0 ch 0) and the embed stays drawn;
+the icon opens the note.
+
+Not probed: a heading or a block that an existing note does not have, a PDF, base, audio or
+canvas embed in these places, and what a click on the "not created yet" box does here.
+
+Scoria, since 2026-12-25. The reading model had the embed of a heading, a cell and a callout's
+title as the link to the note (2026-10-30's "readable and clickable" step). It now builds the
+embed there too -- `Builder::inline` calls the same `wikilink_embed` and `embed` a paragraph
+does and keeps the result in the text's `images` at a placeholder, as a picture is kept -- and
+the reading view's `flow` draws one that is not a picture with the one `embed` renderer, across
+the width, the words before it a row above and the words after it a row below. Depth is
+counted as anywhere (`MAX_EMBED_DEPTH`), a note that embeds itself in its heading stops where
+any does, and `each_embed` reaches the embeds inside. A list item, a quote and a footnote's
+definition were already right in the reading view (their paragraphs are cut around an embed).
+A missing note now draws Obsidian's "is not created yet. Click to create." box wherever it is
+embedded, which before was the canvas's alone, a note saying "could not be found"; a missing
+picture or other file keeps "could not be found". In Live Preview an embed that shares its
+line with words in a heading, a paragraph, a list item, a quote or a footnote's definition is
+a widget (`line_embed_widgets`): the line's words before it are a row above, shaped by the
+line's own display so a heading's keep its size and a list item its bullet, the embed is
+across the width, the words after it a row below. Held by
+`a_note_embed_is_the_note_wherever_it_is_written`,
+`a_note_embedded_in_a_heading_nests_no_deeper_than_any_other`,
+`live_preview_draws_a_note_embed_that_shares_its_line` and
+`the_words_beside_a_shared_line_embed_are_the_lines_own_display`; driven in the app on the
+probe's own notes, both views, 2026-12-25.
+
+Where Scoria still differs: in a cell and a callout's title the embed is as wide as the cell
+or the title lets it be, not as narrow as its content; Live Preview shows only the source while the cursor is on the
+line, where Obsidian keeps the embed drawn under it, and a click on the embed does not put the
+caret at its source; the row Obsidian leaves under an embed that ends its line, and above one
+that starts it, is not drawn; a line has one such widget, a second embed on it staying a link;
+and Export to PDF prints a note embedded in a heading, a cell or a title as its name, muted,
+not as the note.
+
+## The unique and choose-vault URI actions, Obsidian 1.15.1
+
+Observed on 2026-12-25 over CDP (`tools/obsidian-probe/uri-unique-choose-vault.mjs`, results
+`tools/obsidian-probe/results/2026-12-25-uri-unique-choose-vault.json`), Obsidian 1.15.1 on
+Linux (the window title read `Obsidian 1.15.1` at the start and the end of every launch;
+installer build `obsidian/1.13.7`) in a private headless sway with its own data folder
+(`updateDisabled`), two vaults on its list, `vaultB` open and `vaultB-other` not. Each link was
+handed over as a browser hands one: a second `obsidian <uri>` on the same data folder. The run
+took eight launches, since a link Obsidian answers with a dialog of its own stops the window
+answering.
+
+**`obsidian://unique`**, with the Unique note creator on:
+
+| Link | What happened |
+| --- | --- |
+| `unique` | `YYYYMMDDHHmm.md`, empty, in the vault's root (the plugin's defaults), opened in the tab in hand, in Live Preview, also from a tab in reading view; no notice. A second link in the same minute made the next minute's name |
+| `?content=Hello%0Aworld` | the file's bytes are `Hello\nworld`; `content=` (empty) an empty note |
+| `?clipboard`, `?clipboard=true` | the note's text is the clipboard's; with `&content=TYPED` beside it, still the clipboard's |
+| `?silent`, `?silent=true` | the note is made and not opened: the tab in hand keeps its note |
+| `?paneType=tab` | opened in a new tab of the same group, which becomes the active one |
+| `?paneType=split` | opened in a new group beside the first (two groups, split vertically) |
+| `?paneType=window` | opened in a popout window |
+| `?paneType=bogus`, `=true`, `?newpane=true` | the tab in hand |
+| `?append`, `?prepend`, `?overwrite`, `?name=Named`, `?file=Home` | no effect: a new note with the unique name and the content |
+| `?vault=vaultB`, `?vault=<the vault's id>`, `?vault=VAULTB` | as with no `vault`: the name is matched without regard to case |
+| `obsidian://UNIQUE` | notice "Unrecognized URI action: UNIQUE", nothing made |
+| `zk-prefixer.json` `{"folder":"Zettel","template":"Tpl"}`, the template `TEMPLATE {{title}}\n` | `Zettel/<name>.md` holding `TEMPLATE <name>\n`; with `content=CONTENT`, `TEMPLATE <name>\n\nCONTENT`; `silent` the same file, not opened |
+| a `folder` that is not there | notice "Failed to create unique note. Folder “NoSuchFolder” not found.", nothing made |
+| `content` of 20,000 characters | written whole |
+| `content` starting with frontmatter (`---\ntags: [x]\n---\n# H\n[[Home]]`) | written with the frontmatter re-serialized: `tags:\n  - x` |
+| `?path=Sub%2FPathed.md&content=P` | nothing was made and the window answered no CDP call afterwards, twice; what it showed was not captured |
+| `?vault=vaultB-other` (known, not open) | that vault opens in a window of its own and the note is made **there** and shown there; a second such link makes a second note there, the first window untouched |
+| `?vault=no-such-vault-of-the-probe` | nothing made in either vault and the window answered no CDP call afterwards -- the "Vault not found" dialog of [[#Scoria plugins (experimental)]]'s probe, not captured here |
+
+With the plugin **off**, every form (`unique`, `?content=…`, `?vault=vaultB&content=…`,
+`?paneType=…`) gives the notice "Unrecognized URI action: unique" and makes nothing; turned on
+again, the next link makes its note.
+
+**`obsidian://choose-vault`** opens the vault chooser, the window Obsidian starts with when no
+vault is open (`starter.html`, titled "Obsidian", listing the two vaults), and leaves the vault's
+window as it was: the same note, no notice, no file. So do `choose-vault/`,
+`?vault=vaultB` (the open one), `?vault=vaultB-other` (which is **not** opened by it),
+`?vault=no-such-vault` (no dialog; the window still answered) and
+`?content=x&paneType=tab&file=Home&path=Home.md`. Two links in a row leave one chooser, not two.
+`obsidian://Choose-Vault` is "Unrecognized URI action: Choose-Vault".
+
+Not probed: a parameter's key in another case (`panetype`), a template that does not end in a
+newline before a `content`, `paneType` with `silent`, and either action with no vault open at
+all.
+
+Scoria, since 2026-12-25 (`crates/scoria/src/uri.rs`, `Workspace::handle_uri`). Both actions
+were refused before as actions nobody has.
+
+- `unique` is the Unique note creator's own note (`make_unique_note`, which the command
+  `zk-prefixer` shares): the plugin's folder, format and template, a taken name moved on. `content`
+  is written alone, or a line below the template's text; `clipboard` takes the clipboard's text
+  and wins; `silent` does not open it; `paneType` `tab`, `split` and `window` open it in a new
+  tab, a group to the right and a popout, anything else the tab in hand, in the editing view.
+  `name`, `file`, `path`, `append`, `prepend` and `overwrite` are not read. With the plugin off
+  it is refused as an unknown action, and so is `UNIQUE`, named as written. The missing folder's
+  notice is Obsidian's.
+- A link is not a gesture, so `unique` follows `new`: it only ever makes one new file, at a
+  name the link cannot choose, and never writes into a note that exists. What it says back to
+  the caller, the folder's name included, goes through `uri::no_unique_note`
+  (`open_link::shown_start`: 300 characters, control and direction characters as their
+  numbers).
+- `choose-vault` raises the vault manager, as "Manage vaults..." does, once however often it is
+  asked, whatever else the link carries; its `vault` is not read, not even to refuse it.
+- `vault`: a window acts on a link naming its own vault, by folder name in any case or by its
+  id in the machine's list (the id is new here, for every action), and refuses one naming
+  another. A launch whose link names a vault of the list that no window shows now opens that
+  vault and acts there (`scoria --uri 'obsidian://unique?vault=Rocks'` with Rocks closed), as
+  Obsidian does; a name nobody knows is refused in the window the launch reaches, with the
+  name's start made plain, where Obsidian raises its dialog.
+
+Where Scoria still differs: `content` is written as given, its frontmatter not re-serialized;
+`path` is ignored rather than whatever Obsidian did with it; a window never opens another vault
+for a link that reaches it over the control socket; and a refusal is in Scoria's words ("Link
+refused: unknown obsidian:// action: unique") rather than "Unrecognized URI action: unique". Held by
+`unique_keeps_content_clipboard_silent_and_the_pane`, `choose_vault_carries_nothing` and the
+`BUILT_IN` check against `scoria_plugin::RESERVED_ACTIONS`; driven over the control socket's
+`uri`, with `--uri` at launch and through a second run's handover, files compared byte for byte.
+
 ## Observed UI rules, Obsidian 1.14.5 (installer build 1.13.7)
 
 Observed on 2026-10-25 over CDP — `tools/obsidian-probe/ui-rules.mjs`,
@@ -13813,12 +13976,13 @@ through the probe's keys, and the handles dragged over the third row, above the 
 and sideways out of the rows, `command-palette.json` read after each.
 
 ### Not settled: pinned commands in Settings
-- 37 commands' icons are 29 Lucide icons the app does not bundle (`navigation` for the quick
-  switcher, `calendar-days`, `tag`, `terminal-square` and others; the table menu's six,
-  `panel-left-close` among them, are bundled since 2026-12-25), and
-  `bracket-glyph` and `box-glyph` have no stand-in: their rows keep an empty 16 px place where
-  Obsidian draws the icon. A community plugin's command draws the question mark, its own icon
-  not being read.
+- Every Lucide icon a command names is bundled since 2026-12-25 (the 29 that were missing,
+  `navigation` for the quick switcher, `calendar-days`, `tag`, `terminal-square` and others, came
+  from Lucide's own repository at tag 1.96.0, under Lucide's current name where it has renamed
+  one; `fold-vertical` and `unfold-vertical` from tag 0.577.0, the drawing having changed since).
+  `bracket-glyph` and `box-glyph`, Obsidian's own drawings, have no stand-in: their rows keep an
+  empty 16 px place where Obsidian draws the icon. A community plugin's command draws the
+  question mark, its own icon not being read.
 - A handle let go beside the rows (over the sidebar, level with a row) takes that row's place in
   Scoria; Obsidian was let go only over rows, above the list and below it. The ghost under the
   pointer is the command's name, not a copy of the row.
@@ -15642,8 +15806,9 @@ omissions, under a link's rows and under the open field's, and none in the readi
 the workspace's own link path, a field that is open written first, a property's field included
 ([[#Links in a callout, and what is left of a table's commands, 2026-12-25]], which also has *Delete row*'s
 widths, the embed in a cell and a callout's links as built the same day). Differences: a press on a cell's link
-that is let go elsewhere, or dragged, opens no cell; an embed of a note in a cell is drawn as the note's name
-and not its content; the editor's rows in an open field's menu are listed greyed and none runs, a selection's two
+that is let go elsewhere, or dragged, opens no cell; an embed of a note in a cell is drawn as the note
+([[#Note embeds in headings, cells, callout titles and beside text, Obsidian 1.15.1]]), and a press anywhere on
+it opens the cell, on its "Open link" icon too, where Obsidian's icon opens the note; the editor's rows in an open field's menu are listed greyed and none runs, a selection's two
 rows are never listed (the field has a caret and no selection), a footnote's reference in the open field has no
 *Delete footnote and reference* (Scoria has no such row anywhere), and the two separators between a link's or
 the field's rows and the table's are drawn as one; a table inside a callout has no menu; the sort reads Scoria's own rendering of a cell,
@@ -15705,7 +15870,7 @@ and the tag included, and a click beside the words selects the callout's source 
 callout's link and the link followed all the same, by the editor where the write redrew the block under the
 pointer (`WidgetLinkPress`); *Delete row* keeps the widths and goes to the row above (`Table::floor`), and the
 cell it leaves open writes nothing until a key (`TypedCell::open_as_written`); an embed of a note in a cell is
-no link, so a click opens the cell and the menu is the table's; an indented table stays lines in Live Preview
+the note drawn in the cell and no link, so a click on it opens the cell and the menu is the table's; an indented table stays lines in Live Preview
 and no command acts on it (`table::edited_in_place`). The id under a table was the same already. Differences:
 a cell of a callout's table still opens on a click beside its words, on a footnote's number or on an embed,
 where Obsidian selects the callout, and a middle click on a footnote's number there jumps to the footnote; a
@@ -15834,14 +15999,74 @@ icons by pane and by whether the tab is shown.
   places above, read back at the next start, and a pin over the tab's corner that unpins on a click (its place in
   an icon-only header was not measured). A leaf whose pin the session did not change keeps the keys it was read
   with.
+- *Pin* and *Link with tab...* on Backlinks, Outgoing links, Outline and File properties are run since the same
+  day's second probe: [[#A sidebar pane on a note of its own, 2026-12-25]].
 - **Not built**, drawn greyed with "not in Scoria yet" in the tooltip and inert, as the canvas menus draw theirs:
-  *Pin* on Backlinks, Outgoing links, Outline, File properties, Footnotes and the local graph, because a pinned
-  pane keeps its own note and Scoria's panes show the active one; *Link with tab...*, for the same reason; *Move
-  to new window*, because a popout holds tab groups and not a dock's pane; *Split down*, because a dock is one tab
-  group. *Split right* is disabled as in Obsidian.
+  *Pin* on Footnotes and the local graph and *Link with tab...* on Bookmarks, All properties, Footnotes and the
+  local graph, because those panes have no note of their own to keep; *Move to new window*, because a popout
+  holds tab groups and not a dock's pane; *Split down*, because a dock is one tab group. *Split right* is
+  disabled as in Obsidian.
 - Differences: Scoria draws a dock's tabs in one fixed order, so a pane made again returns to its place on screen
   while its leaf is written last; the leaf is written at the quit and not at the command; the local graph's *Copy
   screenshot* is left out; Mod+W closes File properties alone among the side panes.
+
+### A sidebar pane on a note of its own, 2026-12-25
+
+Obsidian 1.15.1 (installer 1.13.7; the title read 1.15.1 at the start, at the quit and at the end),
+`tools/obsidian-probe/side-pane-own-note.mjs`, results in `results/2026-12-25-side-pane-own-note.json`. Four
+notes, the default docks with File properties opened, "Always update internal links" on.
+
+**Pin** on Backlinks, Outgoing links, Outline and File properties keeps the pane on the note it shows. The leaf
+gets `"pinned": true` after `type` and again after the inner `state`, and its title names the note: `Backlinks for
+Alpha`, `Outgoing links from Alpha`, `Outline of Alpha`, `File properties for Alpha`. The tab's header takes
+`mod-pinned` and loses its close button. Another note opened leaves the pane where it is. **Unpin** takes both
+keys out and the title back to the pane's plain one at once, but the pane stays on its note until the next file
+is opened, and follows from then on.
+
+A click in a pinned pane while another note is active opens in the active tab: an Outline heading opens the
+pinned note there with the caret on the heading, even when another tab already shows that note; a Backlinks
+match and an Outgoing links row open their note there.
+
+The pinned note **renamed**: `state.file` and the title follow. **Deleted**: Backlinks and Outgoing links lose
+`file` (the key is gone), read their plain title, stay pinned and empty and do not follow; Outline and File
+properties keep the path that is gone and the rows they had.
+
+**Link with tab...** on a pane, then a press on a tab group: the pane's leaf gets `"group"` as its last key and
+the title over the note, and the tab that group shows gets the same new 16-hex `group` and is the active leaf.
+Only the tab a group shows can be pressed. Both tab headers take `mod-linked` and a `lucide-link` mark, 14 px
+in an 18 px box, coloured `rgb(179, 179, 179)` on the sidebar tab and the accent on the main one. The pane's
+menu then reads Pin, Unlink tab. The linked tab opening another file takes the pane with it, and the pane stays
+on that tab's file while another, unlinked tab is active. The linked tab closed: the pane loses `group`, reads
+its plain title and follows the active note. Two panes can hold one tab's link. (`openFile` called on the linked
+leaf while it was not active left both the tab and the pane on the *active* tab's file: taken for a quirk of the
+call, since a user cannot open a file in a tab that is not active.)
+
+**Unlink tab**, from the menu or by a click on the mark (which draws `lucide-unlink` under the pointer and
+highlights both leaves): the pane loses `group` and takes the active file at once; a tab left alone in the link
+loses its `group` too.
+
+**Pin on a linked pane pins the linked tab as well**, Unpin unpins both, and pinning the tab pins the pane. A
+leaf pinned and linked is `{"id", "type", "pinned": true, "state": {..., "pinned": true, "icon", "title"},
+"group"}`. A pinned pair still follows.
+
+A property typed in File properties pinned on Alpha while Beta is active is written to **Alpha** on disk.
+
+**A quit** writes exactly those leaves, and the relaunch restores the pins, links, titles and marks; a linked
+pane follows its tab again (a pane not shown is a deferred view until shown).
+
+**Scoria** since 2026-12-25 runs Pin and Link with tab... on the four panes, with these keys in these places
+(`crates/scoria/src/workspace/side_tabs.rs`): a file Obsidian wrote with pinned and linked panes is read and
+written back byte for byte (`crates/scoria/tests/fixtures/workspace-side-panes-kept.json`, the probe's own quit),
+and a pin or link made in Scoria writes the leaf Obsidian writes. Unpin's stay, the rename, the delete, the
+linked tab's moves and close, Unlink tab, the whole link's pin and the Outline click are as above. Differences:
+
+- File properties kept on a note is editable only while an editor holds that note: the open note's, or the tab
+  the linked tab's group shows. Otherwise its rows are read-only, where Obsidian writes the note from the pane.
+- The pick goes one way: a pane's Link with tab... is ended by a press on a tab group, and a main tab's pick
+  still takes tab groups only, not a dock's pane.
+- The marks sit over the icon-only tab's corners (the pin top right, the link bottom right, each undone by a
+  click); the pointer does not swap the link for an unlink glyph, and the linked leaves are not highlighted.
+- A linked tab whose note is deleted leaves a linked pane on the path that is gone (**unprobed** in Obsidian).
 
 ### Where a plugin's menu rows land, 2026-12-24
 
@@ -17801,11 +18026,13 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   `vault` no vault answers to raises the dialog "Vault not found. Unable to find a vault for
   the URL <uri>", seen once in a screenshot, after which the window answered no CDP call).
   - *Which links.* `obsidian://<action>?…` or `scoria://…`, from the command line, a second
-    `scoria`, or the control socket's `uri`. The action is lower-cased; the four Scoria answers
-    itself are decided first; any other goes to the enabled plugin that lists it, and one nobody
+    `scoria`, or the control socket's `uri`. The action is lower-cased; the six Scoria answers
+    itself are decided first (`open`, `new`, `search`, `daily`, and since 2026-12-25 `unique`
+    and `choose-vault`, those two only as written, see
+    [[#The unique and choose-vault URI actions, Obsidian 1.15.1]]); any other goes to the enabled plugin that lists it, and one nobody
     lists is refused with "unknown obsidian:// action: <its first 64 characters>". A `vault`
     parameter naming another vault refuses the link.
-  - *A refusal.* A link with an action that is not one of the four, refused for any reason
+  - *A refusal.* A link with an action that is not one of the six, refused for any reason
     here or below, is said in the window as the notice "Link refused: <reason>", and the same
     reason goes to the caller (the control socket's `error`, the terminal). What the reason
     has of the link is its action's or its vault name's first 64 characters, the whole at most

@@ -729,11 +729,12 @@ pub enum Target {
     /// (`tools/obsidian-probe/results/2026-12-25-side-tab-menu.json`, `t01`;
     /// [`side_tab_items`]). `shown` is whether the tab is the one its dock
     /// shows, which is when the two splits are listed; `pinned` names the
-    /// Pin row.
+    /// Pin row and `linked` the row after it.
     SideTab {
         kind: &'static str,
         shown: bool,
         pinned: bool,
+        linked: bool,
     },
 }
 
@@ -1400,7 +1401,8 @@ pub fn items(target: &Target) -> Vec<Item> {
             kind,
             shown,
             pinned,
-        } => side_tab_items(kind, *shown, *pinned),
+            linked,
+        } => side_tab_items(kind, *shown, *pinned, *linked),
         Target::Note { path, backlinks } => note_items(path, *backlinks),
         Target::Leaf { graph } => {
             let mut rows = vec![
@@ -1548,16 +1550,19 @@ fn export_image_row(path: &str) -> Option<Item> {
 /// draws disabled, and Split down.
 ///
 /// Close is run for every pane. Pin is run where a pin is only the flag and
-/// the icon, on Bookmarks and All properties; a pinned Backlinks or Outline
-/// keeps the note it had while the others move on, and a linked one follows
-/// its tab, and Scoria's panes show the active note only. A dock pane cannot
-/// leave for a window of its own or share its dock with a second group
-/// either. Those rows are listed and marked [`Pick::NotBuilt`]. The local
-/// graph's tab has the same rows and Copy screenshot after them (probe of
-/// the local graph, [[Specification#Menus and controls]]), which is left
-/// out here as it is from the graph's More options: Scoria cannot capture a
-/// view's pixels.
-fn side_tab_items(kind: &str, shown: bool, pinned: bool) -> Vec<Item> {
+/// the icon, on Bookmarks and All properties, and on the four panes that
+/// follow a note, Backlinks, Outgoing links, Outline and File properties,
+/// which then keep the note they had; those four run Link with tab... too,
+/// and read Unlink tab while `linked` (`side-pane-own-note.mjs`). Footnotes
+/// and the local graph show the active note only, and a link on Bookmarks
+/// or All properties would be a key with nothing to follow. A dock pane
+/// cannot leave for a window of its own or share its dock with a second
+/// group either. Those rows are listed and marked [`Pick::NotBuilt`]. The
+/// local graph's tab has the same rows and Copy screenshot after them
+/// (probe of the local graph, [[Specification#Menus and controls]]), which
+/// is left out here as it is from the graph's More options: Scoria cannot
+/// capture a view's pixels.
+fn side_tab_items(kind: &str, shown: bool, pinned: bool, linked: bool) -> Vec<Item> {
     use Pick as P;
     use Section as S;
     let mut out = vec![item("Close", "x", S::Close, P::CloseTab)];
@@ -1575,14 +1580,22 @@ fn side_tab_items(kind: &str, shown: bool, pinned: bool) -> Vec<Item> {
         S::Pane,
         P::TogglePin,
     );
-    let keeps_a_note = !matches!(kind, "bookmarks" | "all-properties");
-    out.push(if keeps_a_note { not_built(pin) } else { pin });
-    out.push(not_built(item(
-        "Link with tab...",
-        "link",
-        S::Pane,
-        P::LinkWithTab,
-    )));
+    let follows_a_note = matches!(
+        kind,
+        "backlink" | "outgoing-link" | "outline" | "file-properties"
+    );
+    let pin_runs = follows_a_note || matches!(kind, "bookmarks" | "all-properties");
+    out.push(if pin_runs { pin } else { not_built(pin) });
+    let link = if linked {
+        item("Unlink tab", "link", S::Pane, P::UnlinkTab)
+    } else {
+        item("Link with tab...", "link", S::Pane, P::LinkWithTab)
+    };
+    out.push(if follows_a_note {
+        link
+    } else {
+        not_built(link)
+    });
     out.push(not_built(item(
         "Move to new window",
         "picture-in-picture",
@@ -2848,6 +2861,7 @@ mod tests {
             kind,
             shown,
             pinned,
+            linked: false,
         };
         for kind in ["file-explorer", "search", "tag"] {
             for shown in [false, true] {
@@ -2907,8 +2921,13 @@ mod tests {
                     ("separator-horizontal", "open"),
                 ]
             );
-            // Close runs everywhere; Pin where a pin is only the flag.
-            let pin_runs = matches!(kind, "bookmarks" | "all-properties");
+            // Close runs everywhere; Pin where a pin is only the flag and
+            // on the panes that follow a note, which run Link with tab too.
+            let follows = matches!(
+                kind,
+                "backlink" | "outgoing-link" | "outline" | "file-properties"
+            );
+            let pin_runs = follows || matches!(kind, "bookmarks" | "all-properties");
             let picks: Vec<_> = rows.iter().map(|r| (r.pick, r.disabled)).collect();
             assert_eq!(
                 picks,
@@ -2919,7 +2938,11 @@ mod tests {
                     } else {
                         (Pick::NotBuilt, true)
                     },
-                    (Pick::NotBuilt, true),
+                    if follows {
+                        (Pick::LinkWithTab, false)
+                    } else {
+                        (Pick::NotBuilt, true)
+                    },
                     (Pick::NotBuilt, true),
                     // Obsidian's own disabled row.
                     (Pick::SplitRight, true),
@@ -2929,6 +2952,27 @@ mod tests {
             );
         }
         assert_eq!(drawn(&side("bookmarks", true, true))[2], "Unpin");
+        // A linked pane's row is Unlink tab, after Pin or Unpin
+        // (`side-pane-own-note.mjs` `p04`, `p06`).
+        for pinned in [false, true] {
+            let linked = Target::SideTab {
+                kind: "outline",
+                shown: true,
+                pinned,
+                linked: true,
+            };
+            let rows = items(&linked);
+            assert_eq!(rows[1].label, if pinned { "Unpin" } else { "Pin" });
+            assert_eq!(
+                (
+                    &*rows[2].label,
+                    rows[2].icon,
+                    rows[2].pick,
+                    rows[2].disabled
+                ),
+                ("Unlink tab", "link", Pick::UnlinkTab, false)
+            );
+        }
     }
 
     /// [[Specification#The file explorer's context menus]], the file-row

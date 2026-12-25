@@ -521,7 +521,9 @@ as a block embed's does. A missing image is the "could not be found" box in both
 prints the picture among the words. A picture alone on its line stays the block it was, and
 the lazy continuation `- item` / `  ![[pic.png]]` lost the empty line the reading view drew
 between the two. **Still open**: a note, PDF, base or audio embed sharing a line is still a block
-of its own; in Live Preview every wrapped row of a line with a picture shares the picture's
+of its own (2026-12-25: for a note that is what Obsidian 1.15.1 draws too, a block between the
+words, and Live Preview now draws it so,
+[[Specification#Note embeds in headings, cells, callout titles and beside text, Obsidian 1.15.1]]); in Live Preview every wrapped row of a line with a picture shares the picture's
 height, where Obsidian grows only the row it is on. (2026-12-24: headings, cells and callout
 titles measured in Obsidian 1.15.1, and Live Preview's picture now stands on the line's foot,
 not the baseline, the line exactly its height, see
@@ -1019,8 +1021,19 @@ Live Preview line. What it did not do: in a Live Preview **line** Obsidian's pic
 `vertical-align: bottom`, its foot on the line's foot and the line exactly as tall as the
 picture, where Scoria stood it on the baseline and grew the line by the room under the baseline
 too (66 px for a 60 px picture in a 24 px line, where Obsidian has 60). Fixed for every Live
-Preview line (`picture_lift`). **Still open**: a note embed in a heading or a cell is still the
-link to it (not probed here); nothing of this was looked at in the running app.
+Preview line (`picture_lift`). ~~**Still open**: a note embed in a heading or a cell is still the
+link to it (not probed here); nothing of this was looked at in the running app.~~ **Landed
+2026-12-25**, probed and driven: Obsidian 1.15.1 draws `![[Note]]`, `![[Note#Heading]]` and
+`![[Note#^block]]` as the note, a block between the words, in a heading, a cell, a callout's
+title, a list item, a quote and a footnote's definition, in both views, and a note that is not
+there as "is not created yet. Click to create."
+([[Specification#Note embeds in headings, cells, callout titles and beside text, Obsidian 1.15.1]]).
+Scoria now builds the embed in a heading's, a cell's and a title's text and draws it with the
+one embed renderer, and Live Preview draws one that shares its line with words, the words a
+row above and a row below. **Still open**: the embed in a cell or a title is as wide as it is
+let, not as its content; Live Preview shows only the source while the cursor is on the line
+and a click on the embed does not place the caret; one such widget to a line; Export to PDF
+prints the note's name, not the note.
 
 **Landed 2026-10-30**, the cheapest correct step this entry names: the embed arm of `rich()` falls
 through to the non-embed one, so an embed in a heading or a table cell is readable and clickable
@@ -2049,9 +2062,12 @@ window opens; then the two remaining controls, each after a probe of what its me
 **Landed 2026-12-25**, on a probe of the same day (`side-tab-menu.mjs`): every sidebar tab has
 Obsidian's menu for its pane; *Close* is run for all of them, with the pane's command bringing it
 back, an emptied dock and `workspace.json` following; *Pin* on Bookmarks and All properties
-([[Specification#A sidebar tab's menu, 2026-12-25]]). **Still open:** *Pin* on the panes that
-follow a note (it must keep the note it had), *Link with tab...*, *Move to new window* and *Split
-down* on a sidebar tab, all drawn greyed; Mod+W in a side pane other than File properties; a
+([[Specification#A sidebar tab's menu, 2026-12-25]]). *Pin* and *Link with tab...* on the panes
+that follow a note (Backlinks, Outgoing links, Outline, File properties) **landed 2026-12-25** on
+a second probe (`side-pane-own-note.mjs`,
+[[Specification#A sidebar pane on a note of its own, 2026-12-25]]). **Still open:** *Pin* on
+Footnotes and the local graph, *Link with tab...* on the panes with no note of their own, *Move
+to new window* and *Split down* on a sidebar tab, all drawn greyed; Mod+W in a side pane other than File properties; a
 dock's tabs in the order the file gives them, and dragging a tab between docks.
 
 ### History back and forward restore the file but not the mode or the scroll

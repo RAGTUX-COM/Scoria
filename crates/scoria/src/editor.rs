@@ -8106,6 +8106,44 @@ fn nested_prefix(line: &str, len: usize, spans: &[HighlightSpan]) -> Option<Disp
     Some(display)
 }
 
+/// The Live Preview display of one part of a line, with no cursor on it,
+/// and the spans it was built from: the line's own, cut to the part. What
+/// stands before an embed that shares its line with words and what stands
+/// after it are each shown this way, so a heading's words keep the
+/// heading's size and a list item's its bullet. `None` for a part that is
+/// not on the line.
+fn line_part(
+    line: &str,
+    part: Range<usize>,
+    spans: &[HighlightSpan],
+) -> Option<(DisplayLine, Vec<HighlightSpan>)> {
+    if part.start > part.end
+        || part.end > line.len()
+        || !line.is_char_boundary(part.start)
+        || !line.is_char_boundary(part.end)
+    {
+        return None;
+    }
+    let spans: Vec<HighlightSpan> = spans
+        .iter()
+        .filter_map(|s| {
+            let start = s.range.start.max(part.start);
+            let end = s.range.end.min(part.end);
+            // A span that only touches the part's edge is not in it; one
+            // that is the part's own empty mark stays.
+            (start < end || (s.range.is_empty() && part.contains(&s.range.start))).then(|| {
+                HighlightSpan {
+                    range: start - part.start..end - part.start,
+                    kind: s.kind,
+                }
+            })
+        })
+        .collect();
+    let mut display = preview::display_line_with(&line[part], &spans, &[], &|_, _| None);
+    display.decor.task_done = false;
+    Some((display, spans))
+}
+
 /// Pairs each widget with the lines its span covers in `text`.
 fn widget_lines(text: &str, widgets: Vec<Widget>) -> Vec<(Range<usize>, Widget)> {
     let starts: Vec<usize> = std::iter::once(0)
@@ -9596,6 +9634,9 @@ struct WidgetPaint {
     /// The list or quote marker in front of a nested embed, shaped as the
     /// line's own text, and where it is painted.
     prefix: Option<(Point<Pixels>, Shaped)>,
+    /// The words after an embed on its line, shaped as the line's own
+    /// text, and where they are painted: under the embed.
+    tail: Option<(Point<Pixels>, Shaped)>,
 }
 
 struct Prepaint {
@@ -10035,30 +10076,62 @@ impl Element for EditorElement {
                         .get(wlines.start)
                         .map(Vec::as_slice)
                         .unwrap_or(&[]);
-                    let prefix = nested_prefix(
-                        editor.buf.line_text(wlines.start),
-                        // Saturating: a widget list one parse behind the
-                        // buffer can hold a span from before an edit.
-                        widget
-                            .span
-                            .start
-                            .saturating_sub(editor.buf.line_starts()[wlines.start]),
-                        first_spans,
-                    )
-                    .map(|display| {
-                        shape_display(
-                            window,
-                            &text_style,
-                            font_size,
-                            lh,
-                            None,
-                            display,
-                            first_spans,
-                            &[],
-                            &palette,
-                            false,
-                        )
-                    });
+                    let first_text = editor.buf.line_text(wlines.start);
+                    // Saturating: a widget list one parse behind the
+                    // buffer can hold a span from before an edit.
+                    let first_col = widget
+                        .span
+                        .start
+                        .saturating_sub(editor.buf.line_starts()[wlines.start]);
+                    // An embed among words: the words before it are a row
+                    // (or rows) of the line above it, the words after it
+                    // rows below, each shown as the line would show them.
+                    let beside = |part: Range<usize>, window: &mut Window| {
+                        line_part(first_text, part, first_spans).map(|(display, spans)| {
+                            shape_display(
+                                window,
+                                &text_style,
+                                font_size,
+                                lh,
+                                Some(content_width),
+                                display,
+                                &spans,
+                                &[],
+                                &palette,
+                                false,
+                            )
+                        })
+                    };
+                    let prefix = if widget.before {
+                        beside(0..first_col, window)
+                    } else {
+                        nested_prefix(first_text, first_col, first_spans).map(|display| {
+                            shape_display(
+                                window,
+                                &text_style,
+                                font_size,
+                                lh,
+                                None,
+                                display,
+                                first_spans,
+                                &[],
+                                &palette,
+                                false,
+                            )
+                        })
+                    };
+                    let tail = widget
+                        .after
+                        .then(|| {
+                            let end = first_col + widget.span.len();
+                            let text = first_text.get(end..)?;
+                            let end = end + (text.len() - text.trim_start().len());
+                            beside(end..first_text.len(), window)
+                        })
+                        .flatten();
+                    let tail_height = tail
+                        .as_ref()
+                        .map_or(px(0.), |t| t.row_height * t.rows() as f32);
                     // A rendered fence in a list item starts at its
                     // backticks, and what comes before them on the line
                     // stays a line of its own above the widget, which then
@@ -10069,6 +10142,8 @@ impl Element for EditorElement {
                         && (is_mermaid_block(&widget.block) || is_processed_block(&widget.block))
                     {
                         lh
+                    } else if let (true, Some(p)) = (widget.before, prefix.as_ref()) {
+                        p.row_height * p.rows() as f32
                     } else {
                         px(0.)
                     };
@@ -10154,8 +10229,13 @@ impl Element for EditorElement {
                             .child(renderer.block(&widget.block, tight))
                             .into_any_element()
                     };
-                    if lead > px(0.) {
-                        element = div().w(width).pt(lead).child(element).into_any_element();
+                    if lead > px(0.) || tail_height > px(0.) {
+                        element = div()
+                            .w(width)
+                            .pt(lead)
+                            .pb(tail_height)
+                            .child(element)
+                            .into_any_element();
                     }
                     let measured = element.layout_as_root(
                         size(AvailableSpace::Definite(width), AvailableSpace::MinContent),
@@ -10232,11 +10312,13 @@ impl Element for EditorElement {
                         // the line's, and a click there opens the source.
                         bounds: Bounds::new(
                             point(content_x + indent, y + lead),
-                            size(width, height - lead),
+                            size(width, (height - lead - tail_height).max(px(0.))),
                         ),
                         embed,
                         element,
                         prefix,
+                        tail: tail
+                            .map(|shaped| (point(content_x, y + height - tail_height), shaped)),
                     });
                     y += height;
                     line = wlines.end;
@@ -10985,11 +11067,12 @@ impl Element for EditorElement {
                 }
             }
             for w in prepaint.widgets.iter_mut() {
-                if let Some((origin, shaped)) = &w.prefix {
-                    let _ =
-                        shaped
-                            .line
-                            .paint(*origin, line_height, TextAlign::Left, None, window, cx);
+                for (origin, shaped) in w.prefix.iter().chain(w.tail.iter()) {
+                    // A heading's words stand on a heading's row.
+                    let row = shaped.row_height.max(line_height);
+                    let _ = shaped
+                        .line
+                        .paint(*origin, row, TextAlign::Left, None, window, cx);
                     paint_task_boxes(shaped, *origin, font_size, &palette, window);
                 }
                 w.element.paint(window, cx);
@@ -11689,6 +11772,45 @@ mod tests {
             None,
             "a top-level embed has no marker"
         );
+    }
+
+    /// The words before an embed that shares its line and the words after
+    /// it are each the line's own Live Preview display, cut to the part: a
+    /// heading's marks stay hidden and its words keep the heading, a list
+    /// item keeps its bullet, emphasis keeps its run.
+    #[test]
+    fn the_words_beside_a_shared_line_embed_are_the_lines_own_display() {
+        let parts = |src: &str| {
+            let doc = scoria_markdown::parse(src);
+            let lines = highlight_lines(&doc);
+            let line = src.lines().next().unwrap_or("");
+            let at = line.find("![[").expect("an embed");
+            let end = line.find("]]").expect("its end") + 2;
+            let before = line_part(line, 0..at, &lines[0]).expect("before");
+            let after = line_part(line, end..line.len(), &lines[0]).expect("after");
+            (before, after)
+        };
+        let (before, after) = parts("## H *it* ![[Other]] tail\n");
+        assert_eq!(before.0.text, "H it ");
+        assert!(!before.1.is_empty(), "the heading's spans stay with it");
+        assert_eq!(after.0.text, " tail");
+        // The spans handed back are the part's own, from its start.
+        assert!(
+            after.1.iter().all(|s| s.range.end <= " tail".len()),
+            "{:?}",
+            after.1
+        );
+        let (before, after) = parts("- item ![[Other]]\n");
+        assert_eq!(before.0.text, "• item ");
+        assert_eq!(after.0.text, "");
+        let (before, _) = parts("> quote ![[Other]] x\n");
+        assert_eq!(
+            (before.0.text.as_str(), before.0.decor.quote_depth),
+            ("quote ", 1)
+        );
+        // A part that is not on the line, or cuts a character, is nothing.
+        assert!(line_part("é", 0..1, &[]).is_none());
+        assert!(line_part("ab", 1..5, &[]).is_none());
     }
 
     /// Every code run of `src`, as `(line, start, end, paint)`, which is

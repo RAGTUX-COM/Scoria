@@ -31,6 +31,31 @@ pub struct Row {
     pub flair: Option<String>,
 }
 
+/// How many rows a list shows at most. Obsidian 1.15.1's suggesters stop at
+/// the first hundred matches: the template picker over 105 templates listed
+/// `T001` to `T100`, and the palette and "Add a command..." a hundred of the
+/// 204 commands, scrolling to the end adding none
+/// (`2026-12-25-suggester-wrap-command-icons.json`, `s01`).
+pub const MAX_ROWS: usize = 100;
+
+/// The row Down (`forward`) or Up selects from `selected` in a list of
+/// `count`: the next or the one before, and round the ends, Up from the
+/// first row going to the last and Down from the last to the first, as in
+/// every suggester of Obsidian 1.15.1 (the template picker, the quick
+/// switcher, the palette and "Add a command...", same results, `s01`).
+/// `None` in an empty list.
+pub fn wrapped(selected: usize, count: usize, forward: bool) -> Option<usize> {
+    if count == 0 {
+        return None;
+    }
+    let selected = selected.min(count - 1);
+    Some(if forward {
+        (selected + 1) % count
+    } else {
+        selected.checked_sub(1).unwrap_or(count - 1)
+    })
+}
+
 pub enum ChooserEvent {
     Chosen(String),
     Close,
@@ -77,8 +102,8 @@ impl Chooser {
                     InputEvent::Changed => this.refresh(cx),
                     InputEvent::Submit => this.choose(cx),
                     InputEvent::Cancel => cx.emit(ChooserEvent::Close),
-                    InputEvent::Up => this.select(this.selected.saturating_sub(1), cx),
-                    InputEvent::Down => this.select(this.selected + 1, cx),
+                    InputEvent::Up => this.step(false, cx),
+                    InputEvent::Down => this.step(true, cx),
                 }),
             ];
         Chooser {
@@ -117,6 +142,11 @@ impl Chooser {
     pub fn pick(&mut self, query: &str, cx: &mut Context<Self>) {
         self.input.update(cx, |i, cx| i.set_text(query, cx));
         self.refresh(cx);
+        if self.matches.is_empty() {
+            // Nothing to wait at the list for: a run from the command line
+            // has no one to press Escape.
+            cx.emit(ChooserEvent::Close);
+        }
         self.choose(cx);
     }
 
@@ -172,26 +202,30 @@ impl Chooser {
                     .then_with(|| a.1.row.label.cmp(&b.1.row.label))
             });
         }
-        self.matches = scored.into_iter().map(|(_, m)| m).collect();
+        self.matches = scored.into_iter().take(MAX_ROWS).map(|(_, m)| m).collect();
         self.selected = 0;
         self.scroll.scroll_to_item(0, ScrollStrategy::Top);
         cx.notify();
     }
 
-    fn select(&mut self, ix: usize, cx: &mut Context<Self>) {
-        if self.matches.is_empty() {
+    /// Down (`forward`) or Up: the next row or the one before, round the
+    /// ends ([`wrapped`]).
+    fn step(&mut self, forward: bool, cx: &mut Context<Self>) {
+        let Some(next) = wrapped(self.selected, self.matches.len(), forward) else {
             return;
-        }
-        self.selected = ix.min(self.matches.len() - 1);
+        };
+        self.selected = next;
         self.scroll
             .scroll_to_item(self.selected, ScrollStrategy::Center);
         cx.notify();
     }
 
+    /// Enter or a click: the selected row is the pick. With nothing listed
+    /// the list stays as it is, the message standing in for the rows, until
+    /// Escape or a press outside closes it.
     fn choose(&mut self, cx: &mut Context<Self>) {
-        match self.matches.get(self.selected) {
-            Some(m) => cx.emit(ChooserEvent::Chosen(m.row.value.clone())),
-            None => cx.emit(ChooserEvent::Close),
+        if let Some(m) = self.matches.get(self.selected) {
+            cx.emit(ChooserEvent::Chosen(m.row.value.clone()));
         }
     }
 
@@ -324,5 +358,24 @@ impl Render for Chooser {
                         .child(self.empty.clone()),
                 )
             })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `2026-12-25-suggester-wrap-command-icons.json`, `s01-template`: Up
+    /// from `T001` selected `T100`, Down from there `T001`, Up twice `T099`.
+    #[test]
+    fn up_from_the_first_row_goes_to_the_last_and_down_from_the_last_to_the_first() {
+        assert_eq!(wrapped(0, 100, false), Some(99));
+        assert_eq!(wrapped(99, 100, true), Some(0));
+        assert_eq!(wrapped(99, 100, false), Some(98));
+        assert_eq!(wrapped(0, 100, true), Some(1));
+        // One row ("Change theme..." with the default theme alone) stays put.
+        assert_eq!(wrapped(0, 1, false), Some(0));
+        assert_eq!(wrapped(0, 1, true), Some(0));
+        assert_eq!(wrapped(0, 0, true), None);
     }
 }

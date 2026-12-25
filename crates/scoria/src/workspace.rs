@@ -4838,9 +4838,19 @@ fn bases_subscription(bases: &Entity<BasesView>, cx: &mut Context<Workspace>) ->
             this.file_menu = Some(file_menu::Menu::new(*position, Anchor::TopLeft, target));
             cx.notify();
         }
-        BasesEvent::SetProperty { path, key, value } => {
-            this.set_note_property(&bases, path.clone(), key.clone(), value.clone(), cx)
-        }
+        BasesEvent::SetProperty {
+            path,
+            key,
+            value,
+            absent,
+        } => this.set_note_property(
+            &bases,
+            path.clone(),
+            key.clone(),
+            value.clone(),
+            *absent,
+            cx,
+        ),
         BasesEvent::SetProperties { rows } => this.set_note_properties(&bases, rows.clone(), cx),
         BasesEvent::RevertCells { changes, undo } => this.revert_cells(changes.clone(), *undo, cx),
         BasesEvent::ExportCsv { name, csv } => this.export_base_csv(name.clone(), csv.clone(), cx),
@@ -6782,6 +6792,7 @@ impl Workspace {
                 hotkeys: Vec::new(),
                 default_hotkeys: Vec::new(),
                 custom: false,
+                icon: None,
             });
         }
         match overrides {
@@ -7213,10 +7224,13 @@ impl Workspace {
             .unwrap_or_default()
             .trim_matches('/')
             .to_string();
+        // "No templates found" is Obsidian 1.15.1's, read with a query no
+        // template matched (`2026-12-25-suggester-wrap-command-icons.json`,
+        // `s01-template`).
         let empty = if folder.is_empty() {
-            "No template folder is set in Settings".to_string()
+            "No template folder is set in Settings"
         } else {
-            format!("No templates in {folder}")
+            "No templates found"
         };
         let rows: Vec<ChooserRow> = {
             let vault = state.vault();
@@ -7277,8 +7291,9 @@ impl Workspace {
         self.close_editor_suggest(cx);
         self.chooser_purpose = ChooserPurpose::Theme;
         self.modal = Modal::Chooser;
-        self.chooser
-            .update(cx, |c, cx| c.open(rows, "", "No themes", window, cx));
+        self.chooser.update(cx, |c, cx| {
+            c.open(rows, "", "No results found.", window, cx)
+        });
         cx.notify();
     }
 
@@ -12445,6 +12460,7 @@ impl Workspace {
         path: String,
         key: String,
         value: String,
+        absent: scoria_formats::properties::PropertyType,
         cx: &mut Context<Self>,
     ) {
         let Some(state) = self.state.clone() else {
@@ -12472,7 +12488,7 @@ impl Workspace {
         }
         let written = {
             let types = state.property_types();
-            crate::bases::edit::write_property(&on_disk, &key, &value, &types)
+            crate::bases::edit::write_property(&on_disk, &key, &value, &types, absent)
         };
         // An unchanged value writes nothing at all, which is what keeps a
         // committed field from touching a file it did not change.

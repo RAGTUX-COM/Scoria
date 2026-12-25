@@ -907,7 +907,7 @@ identical resting, hovered and focused). It is the same element in reading view.
 | a click | the caret goes where the pointer landed; a click past the text puts it at the end; a double click takes the word |
 | Select All | selects the title's text and nothing of the document |
 | Arrow Down | focus goes to the editor with the caret at line 0, column 0 (from the start or the end of the title); a second Arrow Down goes to line 1 |
-| Tab | the same: focus to the editor, caret at 0:0, nothing renamed |
+| Tab | the same: focus to the editor, caret at 0:0. The title was unchanged in this run; a changed one is renamed, see [[#The 2026-12-24 pass: the reading view's selection, and the inline title's blur]] |
 | Enter | the same, and a changed name renames the file (`Probe NoteY.md` after typing `Y` at the end); an unchanged name renames nothing |
 | Escape | the title reads as it did before the edit, the file keeps its name, and focus goes to the editor at 0:0 |
 | Arrow Right at the end | stays in the title |
@@ -925,8 +925,79 @@ Arrow Up from the first line enters it selected, the editing keys, Select All an
 it, Enter hands a changed name to the workspace (the validator and link rewrite the view-header title
 uses), Tab, Arrow Down and Escape return to the document, and the document's own caret is not drawn
 while the title has one. An arrow key entering a table opens its first cell, and the caret stays in a
-cell that is closed by anything but moving away. **Not matched:** a press elsewhere abandons an open title
-where Obsidian's blur behaviour is unprobed, and the reading view's inline title is still not a field.
+cell that is closed by anything but moving away. What losing the focus does, and the reading view's title,
+are the next section's, matched since 2026-12-24.
+
+## The 2026-12-24 pass: the reading view's selection, and the inline title's blur
+
+Observed 2026-12-24 on Obsidian 1.15.1 (the window title's version at the start and the end) by
+`tools/obsidian-probe/reading-selection-and-title.mjs`, results in
+`tools/obsidian-probe/results/2026-12-24-reading-selection-and-title.json`, over real clicks and keys on
+Linux in a private headless sway.
+
+### Extending the reading view's selection
+
+- **Shift+click** moves the selection's head to the pointer and leaves the anchor where the last click or
+  drag began, on either side of it, across blocks, list items and table cells. After a double click it
+  extends by whole words and after a triple click by whole blocks, the first word or block staying in.
+  On a link it follows the link.
+- **A key extends a range and never a bare click.** With only a click made, Shift with any motion does
+  nothing. A range shrunk to nothing by a key is a bare click again: more presses do not carry it past its
+  anchor.
+
+| Key, with a range | The head goes |
+| --- | --- |
+| Shift+Left, Shift+Right | a character. The end of a block and the start of the next are two stops, and so are a row's cells. In a right-to-left paragraph Left is the way forward |
+| Ctrl+Shift+Right | to the end of the next word or run of punctuation; at the end of a block, to the start of the next. `one, two -- three (four) five's a_b 3.14 end` stops at 3, 4, 8, 11, 17, 19, 23, 24, 31, 35, 40, 44 |
+| Ctrl+Shift+Left | to the start of the word or run of punctuation before; at the start of a block, to the end of the one above |
+| Shift+Down, Shift+Up, with Ctrl or without | a line on screen, keeping the column it started from. The lines are the document's: a row's cells are visited one by one. Down from the last line goes to its end, Up from the first to the start of the inline title |
+| Shift+Home, Shift+End | the ends of the line on screen; again stays there |
+| Shift+PageDown, Shift+PageUp | the distance the page keys scroll |
+| Ctrl+Shift+End | the end of the note |
+| Ctrl+Shift+Home, Ctrl+Shift+PageUp, Ctrl+Shift+PageDown | nothing |
+
+The view scrolls only as far as it takes to have the head's line in it. The plain arrows, Home, End, the
+page keys and Escape leave the selection as it is.
+
+- **Ctrl+A selects nothing** and leaves a selection there is alone; a notice says
+  `Press Ctrl+C to copy source`.
+- **Ctrl+C with nothing selected copies the note's source**, the file's own text with its frontmatter and
+  CRLF line endings, and a notice says `Copied to your clipboard`. With a range it copies the rendered text,
+  as plain text and HTML, with no notice.
+
+**Scoria matches these** since 2026-12-24. **Not matched:** the head stops at the note's first run of text,
+the inline title not being part of the selection; code blocks are not selectable; Obsidian stops at both
+ends of a list item going down, which follows from its bullet's markup, where Scoria takes one press; the
+notice reads `Press Ctrl + C to copy source`, spaced as Scoria spells every hotkey; a range is copied as
+plain text only, blocks a newline apart where Obsidian puts a blank line between paragraphs; and
+Obsidian's Ctrl+Shift+End stops at the last section it has rendered, the next press going on, where Scoria
+goes to the end at once. **Unprobed:** the Mac's chords. Scoria binds Option+Shift+arrows to words and
+Cmd+Shift+Left, Right and Down to the line's ends and the note's end there.
+
+### The inline title: reading view, and losing the focus
+
+In reading view the inline title is the same field as in the editing modes. While it is typed into, the
+file, the tab and the view header keep the old name. Reading view, Live Preview and Source mode were each
+probed for the ways of losing the focus, and the first two for everything else in the table.
+
+| What | The name typed |
+| --- | --- |
+| Enter | the file is renamed and links to it rewritten; the focus goes to the view, or the editor at 0:0 |
+| Tab, Arrow Down | the same |
+| Escape | dropped; nothing is written |
+| Arrow Up | kept, the caret going to the start of the title |
+| **the focus lost**: a click in the text or in Files, the quick switcher, Ctrl+E, another note opened in the tab | **the file is renamed**, as by Enter |
+
+A name the file cannot take (empty or only spaces, another note's, one with `/` or `:`, one starting with a
+dot) is refused: Enter leaves the field open with the reason in a tooltip, and every other way out puts the
+old name back and says nothing. `a#b` is accepted, spaces around a name are trimmed, a change of case alone
+is a rename, and an unchanged name writes nothing.
+
+**Scoria matches this** since 2026-12-24, in the editor and in reading view. **Not matched:** the reason for
+a refusal is a notice on Enter, where Obsidian's tooltip already shows while a taken or invalid name is
+typed; and closing the quick switcher returns the focus to the title in Obsidian and to the view in Scoria.
+**Unprobed:** the whole window losing the focus with a title open (the probe's window never lost it), where
+Scoria renames.
 
 ## Observed table handles, Obsidian 1.15.0
 

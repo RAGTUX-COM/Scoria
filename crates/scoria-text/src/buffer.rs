@@ -15,7 +15,7 @@ use crate::table;
 use scoria_markdown::HighlightColor;
 use std::ops::Range;
 use std::time::{Duration, Instant};
-use unicode_segmentation::GraphemeCursor;
+use unicode_segmentation::{GraphemeCursor, UnicodeSegmentation};
 
 /// Typing or deleting within this of the previous step of the same kind
 /// joins its undo group.
@@ -1768,6 +1768,55 @@ impl TextBuffer {
     }
 }
 
+/// What a Unicode word segment is to a word motion: `None` for white space,
+/// else whether it is a word rather than punctuation.
+fn segment_is_word(segment: &str) -> Option<bool> {
+    if segment.chars().all(char::is_whitespace) {
+        return None;
+    }
+    Some(segment.contains(|c: char| c.is_alphanumeric() || c == '_'))
+}
+
+/// Where Ctrl+Shift+Right goes from `at` in rendered text: the end of the
+/// word it is in or before, or of the run of punctuation there, the white
+/// space between passed over; the end of the text when there is neither.
+/// Words are Unicode's, so `five's`, `a_b` and `3.14` are one each. The
+/// editor's own word motion is [`TextBuffer::word_right`].
+pub fn next_word_end(text: &str, at: usize) -> usize {
+    let mut ahead = text
+        .split_word_bound_indices()
+        .map(|(start, s)| (start + s.len(), segment_is_word(s)))
+        .filter(|(end, _)| *end > at)
+        .skip_while(|(_, word)| word.is_none());
+    match ahead.next() {
+        None => text.len(),
+        Some((end, Some(false))) => ahead
+            .take_while(|(_, word)| *word == Some(false))
+            .last()
+            .map_or(end, |(end, _)| end),
+        Some((end, _)) => end,
+    }
+}
+
+/// [`next_word_end`] the other way: the start of the word or the run of
+/// punctuation `at` is in or after.
+pub fn prev_word_start(text: &str, at: usize) -> usize {
+    let mut behind = text
+        .split_word_bound_indices()
+        .rev()
+        .map(|(start, s)| (start, segment_is_word(s)))
+        .filter(|(start, _)| *start < at)
+        .skip_while(|(_, word)| word.is_none());
+    match behind.next() {
+        None => 0,
+        Some((start, Some(false))) => behind
+            .take_while(|(_, word)| *word == Some(false))
+            .last()
+            .map_or(start, |(start, _)| start),
+        Some((start, _)) => start,
+    }
+}
+
 /// The start of the grapheme cluster before `at`, or `at` itself at the
 /// start of the text. Deletion and caret motion step by cluster because a
 /// combining accent, a regional-indicator flag pair and a zero-width-joiner
@@ -1956,6 +2005,34 @@ mod tests {
         assert_eq!(char_class('a'), 1);
         assert_eq!(char_class('_'), 1);
         assert_eq!(char_class('['), 2);
+    }
+
+    /// The stops Obsidian 1.15.1's reading view made in this line, pressing
+    /// Ctrl+Shift+Right from its start
+    /// (`reading-selection-and-title.mjs`, `s1a`).
+    #[test]
+    fn a_word_motion_over_rendered_text_makes_the_stops_obsidian_makes() {
+        let text = "one, two -- three (four) five's a_b 3.14 end";
+        let mut at = 0;
+        let stops: Vec<usize> = std::iter::from_fn(|| {
+            at = next_word_end(text, at);
+            Some(at)
+        })
+        .take(13)
+        .collect();
+        assert_eq!(stops, [3, 4, 8, 11, 17, 19, 23, 24, 31, 35, 40, 44, 44]);
+        // From inside a word, its own end.
+        assert_eq!(next_word_end(text, 13), 17);
+        // And Ctrl+Shift+Left from inside `end`.
+        let mut at = 43;
+        let stops: Vec<usize> = std::iter::from_fn(|| {
+            at = prev_word_start(text, at);
+            Some(at)
+        })
+        .take(13)
+        .collect();
+        assert_eq!(stops, [41, 36, 32, 25, 23, 19, 18, 12, 9, 5, 3, 0, 0]);
+        assert_eq!(next_word_end("", 0), 0);
     }
 
     #[test]

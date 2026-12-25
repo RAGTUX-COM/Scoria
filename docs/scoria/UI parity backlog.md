@@ -765,13 +765,20 @@ starts or ends inside, so selected bold stays bold. `Ctrl+A` takes the note,
 `Ctrl+C` copies plain text with runs joined by newlines and a table row's cells
 by tabs, and `reading.selection` reports it all on the control socket.
 
+**Landed 2026-12-24, extending it**: probed in 1.15.1
+([[Specification#The 2026-12-24 pass: the reading view's selection, and the inline title's blur]]) and built in
+`reading/extend.rs`. Shift+click extends, by words or blocks after a double or triple click; Shift with the
+arrows, Home, End and the page keys, and Ctrl+Shift with Left, Right, Up, Down and End, extend a range.
+The probe also corrected this entry: `Ctrl+A` selects nothing in Obsidian and shows a notice, and `Ctrl+C`
+with nothing selected copies the note's source. Both are so here now. **Still out**: code blocks, the
+inline title as part of the selection, HTML on the clipboard and the blank line between copied paragraphs.
+
 Not selectable, having no inline model: code blocks (which keep their own copy
 button), raw HTML, display math and the properties block. **Known limits**: a
 paragraph with inline `$x$` lays out a placeholder-substituted string, so an
 offset inside such a run is in the shaped string's space and can be off by the
-difference between the TeX source and its placeholder; Shift+click to extend and
-keyboard-driven selection are not built; and the clipboard *write* is unasserted
-(reading it back would clobber what the user has on theirs).
+difference between the TeX source and its placeholder; and the clipboard *write* has no
+unit test (it was read back in a private session on 2026-12-24).
 
 **Scoria.** Focus is `{reading, [Workspace, ReadingView]}` and every key is inert. PageDown,
 PageUp, Down, Up, Home, End, Ctrl+Home, Ctrl+End and Space all leave `reading.scroll` at
@@ -863,8 +870,11 @@ note gets one -- not the image a synthetic model embeds, nor a file no view can 
 metrics are the reading view's own `heading_style(1)`, not a fresh measurement of Obsidian's
 `.inline-title`. Click-to-rename was not built that day; both titles are fields now, the view
 header's since 2026-10-28 and the inline title in Live Preview and Source mode since 2026-11-08
-([[#The inline title is not a field, and an arrow key into a table loses the caret]]). **Still open**:
-the reading view's inline title is not one.
+([[#The inline title is not a field, and an arrow key into a table loses the caret]]). The
+reading view's inline title is one since 2026-12-24.
+
+**Landed 2026-12-24**: the reading view's inline title is a field, see
+[[#The inline title is not a field, and an arrow key into a table loses the caret]].
 
 **Amended 2026-12-12** (issue #72): the sibling row was the bug. Drawn outside the list it stayed
 pinned at the top of the view while the blocks scrolled under it, on every platform (first seen on
@@ -3112,6 +3122,12 @@ it, Arrow Up selected it, Enter renamed the file, Arrow Down left it, and three 
 went blank line, header cell, first body cell. **Still out**: the reading view's inline title, Obsidian's
 behaviour when the title loses focus (a press elsewhere abandons it here). The re-pad on entering a table,
 out that day too, is built since.
+
+**Landed 2026-12-24**: the reading view's inline title is the same field, and a title that loses the focus
+renames the file in every mode, as Obsidian 1.15.1 does
+([[Specification#The 2026-12-24 pass: the reading view's selection, and the inline title's blur]]); Tab
+and Arrow Down rename too. **Still out**: the tooltip with the reason while an invalid name is being typed
+(Scoria says it on Enter), and the focus going back to the title as the quick switcher closes.
 
 Filed from `tools/obsidian-probe/inline-title-and-table-entry.mjs`
 ([[Specification#Observed inline title and table entry, Obsidian 1.15.0]]), after a report that the

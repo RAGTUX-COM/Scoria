@@ -40,6 +40,7 @@ use crate::rtl::{rtl_row_origin, rtl_rows, RtlRows};
 use crate::suggest::{Anchor, SuggestState};
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme::Theme;
+use crate::title_field::TitleRename;
 use crate::workspace::VaultState;
 use gpui::{
     actions, div, fill, point, prelude::*, px, relative, size, AnyElement, App, AvailableSpace,
@@ -359,9 +360,10 @@ pub enum EditorEvent {
         /// What the Format and Paragraph submenus check at the caret.
         checks: crate::file_menu::MenuChecks,
     },
-    /// Enter in the note's inline title: the file takes the typed name. The
-    /// workspace owns renames, and the validator and link rewrite with them.
-    RenameTo(String),
+    /// The note's inline title was left with another name in it, by Enter or
+    /// by losing the keyboard: the file takes it. The workspace owns renames,
+    /// and the validator and link rewrite with them.
+    RenameTo(TitleRename),
     /// Something the editor could not do, for the status bar.
     Reported(SharedString),
     /// A `/` opened the slash popup: the workspace answers with the
@@ -1110,6 +1112,10 @@ pub struct Editor {
     /// `.inline-title` is a field in its resting state, entered by a click or
     /// by Arrow Up from the first line.
     title_edit: Option<inline_field::Editing>,
+    /// Hears the editor lose the keyboard while the title is open. Made in
+    /// the window the title was opened in, which for a popout is not the one
+    /// the editor was made in.
+    title_blur: Option<Subscription>,
     /// Where the open title was last painted, which a click is measured
     /// against, and the box the title occupies while the top of the note is
     /// in view (written at paint, read by the next press).
@@ -1285,6 +1291,7 @@ impl Editor {
             table_select: None,
             table_drag: None,
             title_edit: None,
+            title_blur: None,
             title_layout: Rc::new(RefCell::new(None)),
             title_hit: Rc::new(Cell::new(None)),
             footer: None,
@@ -1325,7 +1332,13 @@ impl Editor {
     /// Replaces the buffer with a file's raw text, remembering its BOM and
     /// line endings; the cursor goes to the start.
     pub fn set_text(&mut self, name: impl Into<SharedString>, raw: String, cx: &mut Context<Self>) {
-        self.name = name.into();
+        let name = name.into();
+        if name != self.name {
+            // Opening another note is a blur of this one's title, and the
+            // rename it asks for is this one's.
+            self.blur_title(cx);
+        }
+        self.name = name;
         self.buf.load(&raw);
         // A note opens in normal mode.
         if let Some(vim) = self.vim.as_mut() {
@@ -3855,8 +3868,9 @@ impl Editor {
         // Leaving the line forgets the closers auto-pairing planted on it:
         // coming back and typing one writes it (Specification.md,
         // "Observed auto-pair behavior").
-        // In the inline title there is nothing above to go to.
-        if self.title_edit.is_some() {
+        // In the inline title there is nothing above to go to: the caret
+        // goes to its start.
+        if self.title_apply(cx, |f| f.move_to_edge(false, false)) {
             return;
         }
         // In a table cell the arrows walk the cells, as they walk the source
@@ -3879,7 +3893,7 @@ impl Editor {
             let head = self.buf.head;
             let goal = self.buf.goal;
             let (target, _) = self.vertical_target(window, head, goal, -1);
-            if target == head && self.enter_title_from_above(cx) {
+            if target == head && self.enter_title_from_above(window, cx) {
                 return;
             }
         }
@@ -3891,9 +3905,11 @@ impl Editor {
         if self.suggest_step(1, cx) {
             return;
         }
-        // Arrow Down from the inline title goes to the document's first line.
+        // Arrow Down from the inline title goes to the document's first line,
+        // a blur of the title.
         if self.title_edit.is_some() {
-            self.leave_title(window, cx);
+            self.blur_title(cx);
+            self.close_title(window, cx);
             return;
         }
         if self.property_field.is_none() && self.table_field.is_some() {
@@ -4279,9 +4295,11 @@ impl Editor {
         if self.accept_suggestion(Accept::Inside, window, cx) {
             return;
         }
-        // Tab leaves the inline title for the document without renaming.
+        // Tab leaves the inline title for the document, a blur of the title:
+        // a changed name renames the file.
         if self.title_edit.is_some() {
-            self.leave_title(window, cx);
+            self.blur_title(cx);
+            self.close_title(window, cx);
             return;
         }
         // Tab walks the cells of a table, committing each as it leaves it,
@@ -4639,7 +4657,7 @@ impl Editor {
         }
         if self.title_edit.is_some() {
             // Escape puts the title back and the caret in the document.
-            self.leave_title(window, cx);
+            self.close_title(window, cx);
         } else if self.table_select.take().is_some() {
             cx.notify();
         } else if self.suggest.is_some() {
@@ -5746,7 +5764,7 @@ impl Editor {
         if self.table_field.is_some() {
             self.commit_table_field(Some(window), cx, None);
         }
-        self.title_edit = None;
+        self.blur_title(cx);
         self.property_surface = surface;
         self.property_action(action, window, cx);
     }
@@ -5851,7 +5869,7 @@ impl Editor {
         if self.table_field.is_some() {
             self.commit_table_field(Some(window), cx, None);
         }
-        self.title_edit = None;
+        self.blur_title(cx);
         let wrote = self.add_alias(true, window, cx);
         self.property_surface = surface;
         wrote
@@ -6147,7 +6165,7 @@ impl Editor {
     /// note's inline title, [[Specification#Which tab a new note opens
     /// in]]). Says whether there was a title to open: none with
     /// `showInlineTitle` off, and none over a fixed title.
-    pub fn enter_title_from_above(&mut self, cx: &mut Context<Self>) -> bool {
+    pub fn enter_title_from_above(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(edit) = selected_title_field(
             self.fixed_title.as_deref(),
             self.show_inline_title,
@@ -6155,30 +6173,63 @@ impl Editor {
         ) else {
             return false;
         };
-        self.title_edit = Some(edit);
-        cx.notify();
+        self.open_title(edit, window, cx);
         true
     }
 
-    /// Leaves the inline title for the document: the caret goes to the start
-    /// of the first line, and the title is as it was unless it was committed.
-    fn leave_title(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Opens the inline title over `edit`, and listens for the keyboard
+    /// leaving the editor while it is open.
+    fn open_title(
+        &mut self,
+        edit: inline_field::Editing,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.title_edit = Some(edit);
+        let focus = self.focus_handle.clone();
+        self.title_blur =
+            Some(cx.on_focus_out(&focus, window, |this, _, _, cx| this.blur_title(cx)));
+        cx.notify();
+    }
+
+    /// Closes the inline title without asking for anything and puts the
+    /// caret at the start of the first line: Escape, and what the workspace
+    /// calls once the name Enter gave is one the file can take.
+    pub fn close_title(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.title_edit = None;
+        self.title_blur = None;
         self.move_to(0, false, window, cx);
     }
 
-    /// Enter in the inline title: a changed, non-empty name asks the workspace
-    /// to rename the file, and either way the caret goes to the document.
+    /// The name the open title asks for as it is left, if it asks.
+    fn title_rename(&self, entered: bool) -> Option<TitleRename> {
+        let typed = self.title_edit.as_ref()?.field.text();
+        TitleRename::new(&self.name, self.inline_title()?, typed, entered)
+    }
+
+    /// Enter in the inline title: a changed name goes to the workspace, which
+    /// closes the field when the file can take it and says why when it
+    /// cannot; an unchanged one goes back to the document.
     fn commit_title(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(edit) = self.title_edit.take() else {
-            return;
-        };
-        let typed = edit.field.text().trim().to_string();
-        let was = self.inline_title().map(str::to_string).unwrap_or_default();
-        if !typed.is_empty() && typed != was {
-            cx.emit(EditorEvent::RenameTo(typed));
+        match self.title_rename(true) {
+            Some(rename) => cx.emit(EditorEvent::RenameTo(rename)),
+            None => self.close_title(window, cx),
         }
-        self.move_to(0, false, window, cx);
+    }
+
+    /// The inline title lost the keyboard, or the note went from under it:
+    /// a changed name is taken as Enter takes it, and the field closes
+    /// whatever it held (Obsidian 1.15.1, every way of leaving it probed).
+    fn blur_title(&mut self, cx: &mut Context<Self>) {
+        let rename = self.title_rename(false);
+        self.title_blur = None;
+        if self.title_edit.take().is_none() {
+            return;
+        }
+        if let Some(rename) = rename {
+            cx.emit(EditorEvent::RenameTo(rename));
+        }
+        cx.notify();
     }
 
     /// A press on the inline title: the caret goes where the pointer landed,
@@ -6216,8 +6267,7 @@ impl Editor {
         });
         edit.field
             .click(at, event.click_count, event.modifiers.shift);
-        self.title_edit = Some(edit);
-        cx.notify();
+        self.open_title(edit, window, cx);
     }
 
     /// The byte offset in `text` nearest `x` (from the title's left edge) when
@@ -7049,10 +7099,8 @@ impl Editor {
         if self.on_table_handle(event.position) {
             return;
         }
-        // A press anywhere else abandons an open title: nothing is renamed.
-        if self.title_edit.take().is_some() {
-            cx.notify();
-        }
+        // A press anywhere else is a blur of an open title.
+        self.blur_title(cx);
         // ...and a selected table row or column.
         if self.table_select.take().is_some() {
             cx.notify();

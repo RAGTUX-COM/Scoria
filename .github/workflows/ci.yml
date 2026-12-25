@@ -50,6 +50,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
       - uses: Swatinem/rust-cache@v2
       - name: Linux build dependencies for gpui, and a display to launch on
         if: runner.os == 'Linux'
@@ -64,6 +66,19 @@ jobs:
         shell: bash
         timeout-minutes: 15
         run: tools/ci/launch-check.sh target/debug/scoria
+      # The app crate's own tests and its lint with plugins on, which the library job leaves out
+      # (`--exclude scoria`) because only this job has gpui's system packages. They are steps here
+      # rather than a job of their own because every dependency is already built above: a new job
+      # would build gpui a second time and keep a second cache of more than a gigabyte per runner.
+      # None of the tests opens a window or reaches the network. Not on macOS yet: its runners are
+      # the scarce ones, and its jobs are the ones cancelled for want of capacity.
+      - name: Test the app
+        if: runner.os != 'macOS'
+        timeout-minutes: 30
+        run: cargo test -p scoria --locked
+      - name: Lint the app
+        if: runner.os != 'macOS'
+        run: cargo clippy -p scoria --all-targets --locked
 
   # Lints the app with its one cargo feature off. `plugins` is on by default and gates the plugin
   # host out of some seventy places in the app crate, so a change made with the host in can leave

@@ -169,14 +169,28 @@ this catches a crash on start, not a fault on real hardware. Run it locally with
 `openbox`, `xwd` and `imagemagick` on the path, or `SCORIA_LAUNCH_DISPLAY=native` to use your own
 display).
 
+**The app's tests and lint.** The library job tests and lints every crate but the app
+(`--exclude scoria`), since only the app job installs what gpui builds against. After the launch
+the app job therefore runs `cargo test -p scoria --locked` and
+`cargo clippy -p scoria --all-targets --locked`, under the workflow's `-D warnings`, on the Linux
+and Windows runners (since 2026-12-25; before it no job ran the app crate's tests). They are
+steps of that job, not a job of their own, so they fall under the required "App build and launch"
+checks and reuse the dependencies it has just built: a separate job would build gpui a second
+time for the same wall time and keep another cache of over a gigabyte per runner, in a repository
+already past GitHub's ten-gigabyte cache limit. macOS is left out for now: its runners are the
+scarce ones and its jobs the ones cancelled for capacity, and the tests have not been run there.
+None of the tests opens a window, reads the clipboard or reaches the network. `jig ci` runs the
+same cargo steps as the library job and these, without the launch.
+
 **The build without plugins.** `crates/scoria` has one cargo feature, `plugins`, on by default: it
 pulls in `scoria-plugin` (the wasmtime host) and gates it out of the app in some seventy places.
 The other jobs all build with it on, so `ci.yml` has a third job, "App without plugins", that runs
 `cargo clippy -p scoria --no-default-features --all-targets --locked` on the Linux runner alone,
 under the workflow's `-D warnings`: it fails on a gate that no longer compiles and on code only
-the host used. It checks and links nothing; no CI job runs the app crate's own tests, with the
-feature or without. `jig clippy-no-plugins` is the same lint with the warnings denied by
-`-- -D warnings`, and `cargo test -p scoria --no-default-features --locked` runs the tests.
+the host used. It checks and links nothing: the app job runs the app crate's own tests with the
+feature on, and no CI job runs them without it. `jig clippy-no-plugins` is the same lint with the
+warnings denied by `-- -D warnings`, and `cargo test -p scoria --no-default-features --locked`
+runs the tests.
 
 **Signing, when the certificates exist** (issue #55). macOS: `tools/macos-app/sign.sh` signs
 `Scoria.app` with the hardened runtime and `tools/macos-app/entitlements.plist`, notarizes it

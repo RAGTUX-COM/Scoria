@@ -30,6 +30,8 @@
 //! command-line argument, which a second run hands to the window already
 //! open, or over the control socket's `uri` method.
 
+use crate::open_link::shown_start;
+
 /// One parsed URI.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Uri {
@@ -96,7 +98,7 @@ pub fn parse(uri: &str) -> Result<Uri, String> {
     let rest = trimmed
         .strip_prefix("obsidian://")
         .or_else(|| trimmed.strip_prefix("scoria://"))
-        .ok_or_else(|| format!("not an obsidian:// URI: {uri}"))?;
+        .ok_or_else(|| format!("not an obsidian:// URI: {}", shown_start(uri, 120)))?;
     let (action, query) = match rest.split_once('?') {
         Some((action, query)) => (action, query),
         None => (rest, ""),
@@ -154,15 +156,26 @@ pub fn parse(uri: &str) -> Result<Uri, String> {
 }
 
 /// What a URI whose action is nobody's says. The action is somebody else's
-/// writing and may be any length: its start is shown.
+/// writing, of any length and with anything in it: its start is shown, a
+/// control or direction character as its number.
 pub fn unknown_action(action: &str) -> String {
-    let start: String = action.chars().take(64).collect();
-    let more = if start.len() < action.len() {
-        "…"
-    } else {
-        ""
-    };
-    format!("unknown obsidian:// action: {start}{more}")
+    format!("unknown obsidian:// action: {}", shown_start(action, 64))
+}
+
+/// What an `open` link says when no note has the name it gives, and a `new`
+/// link when the note it would write has unsaved edits or cannot be made.
+/// The name, the path and whatever of them the error repeats are the
+/// link's writing, shown as an action's is.
+pub fn no_note(name: &str) -> String {
+    format!("no note named {}", shown_start(name, 64))
+}
+
+pub fn unsaved(path: &str) -> String {
+    format!("{} has unsaved edits", shown_start(path, 64))
+}
+
+pub fn not_made(error: &str) -> String {
+    shown_start(error, 300)
 }
 
 /// Percent-decoding, with `+` left alone: Obsidian's help encodes a space
@@ -395,6 +408,26 @@ mod tests {
         }
         assert_eq!(unknown_action("clip"), "unknown obsidian:// action: clip");
         assert_eq!(unknown_action(&"é".repeat(10_000)).chars().count(), 93);
+        assert_eq!(
+            unknown_action("a\u{202e}b\u{7}"),
+            "unknown obsidian:// action: a‹U+202E›b‹U+0007›"
+        );
+        // What a failed `open` or `new` says of the link's own words.
+        let name = format!("a\u{202e}b\n{}", "x".repeat(10_000));
+        let said = no_note(&name);
+        assert!(said.starts_with("no note named a‹U+202E›b‹U+000A›xxx"));
+        assert_eq!(said.chars().count(), "no note named ".len() + 65);
+        assert_eq!(
+            unsaved("a\u{1b}[2J.md"),
+            "a‹U+001B›[2J.md has unsaved edits"
+        );
+        let said = not_made(&format!("cannot create \u{202e}{}", "x".repeat(10_000)));
+        assert!(said.starts_with("cannot create ‹U+202E›xxx"));
+        assert_eq!(said.chars().count(), 301);
+        assert_eq!(
+            parse("obsidian:/\u{202e}open\nx").unwrap_err(),
+            "not an obsidian:// URI: obsidian:/‹U+202E›open‹U+000A›x"
+        );
     }
 
     /// An action is named one way: the text between `//` and `?`, in any

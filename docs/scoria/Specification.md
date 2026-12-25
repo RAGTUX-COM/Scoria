@@ -17471,24 +17471,47 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
     itself are decided first; any other goes to the enabled plugin that lists it, and one nobody
     lists is refused with "unknown obsidian:// action: <its first 64 characters>". A `vault`
     parameter naming another vault refuses the link.
+  - *A refusal.* A link with an action that is not one of the four, refused for any reason
+    here or below, is said in the window as the notice "Link refused: <reason>", and the same
+    reason goes to the caller (the control socket's `error`, the terminal). What the reason
+    has of the link is its action's or its vault name's first 64 characters, the whole at most
+    300, with a control or direction character as `‹U+202E›` (so is every character that shows
+    nothing or is private to a font, and each combining mark past the third on one character
+    or with no character of the link's to stand on). A failed `open` or `new` says its note's
+    name or path the same way, to the caller alone. Five refusals in any ten seconds
+    are said; the next is "More links are being refused. They are not listed until none has
+    come for 10 seconds.", and nothing more is said until ten seconds pass with no refused
+    link.
   - *What the plugin is given.* `protocol-handler.handle(action, params)`: the parameters as
     pairs in the link's order, each key and value percent-decoded, a key as written, a
     parameter without `=` with an empty value, a repeated key repeated. More than 64 parameters,
     an empty key or one over 256 bytes, more than 64 KiB of keys and values, or a NUL: the link
     is refused whole and the plugin not called.
   - *The question.* Before the call the person is asked, at every link: "Run a plugin from this
-    link?", with the plugin's name and id, what its manifest grants, `obsidian://<action>` and
+    link?", with three labelled rows, "Plugin id", "Plugin name" (the manifest's, in quotes, its
+    first 64 characters on one line) and "This plugin may" (what its manifest grants, one to
+    a line, or "post notices only"; nothing but the host's words is in this row), then
+    `obsidian://<action>` and
     a line per parameter (`key = value`; a control or direction character as `‹U+000A›`; past
     what is laid out, how many more and their bytes), **Run plugin** and **Cancel**, the
-    keyboard on Cancel. For one second after it comes up only Cancel is taken (Escape, Enter
-    or Space on Cancel, a click on it or outside): any other key or click is dropped and
-    starts the second again, and the control socket's `state` has `modal.held` true
-    meanwhile. A box, "Do not ask again for <name> while this vault is open", lets
+    keyboard on Cancel. For one second after it comes up nothing is taken but Escape and a
+    click on Cancel: any other key or click (Enter or Space on Cancel, a letter the question
+    binds nothing to and a click outside included) is dropped and
+    starts the second again. The question takes the keyboard back whenever it is drawn without
+    it, as after a click that was on its way to the note when the link came, and the control socket's `state` has `modal.held` true
+    meanwhile, and `modal.name` and `modal.may` beside `modal.plugin`. A box, "Do not ask again for this plugin (<id>) while this vault is open", lets
     later links for that plugin run unasked until the vault is closed or the plugins are loaded
     again; it is stored nowhere, and it covers five links in any ten seconds: one more within
     them withdraws it, with the notice "Community plugin: <id>: more than 5 links in 10
     seconds, so links ask before they run it again", and that link is asked about. While the question is up another plugin link is refused, not
     queued. A link whose plugin was loaded again before the answer is not run.
+  - *An action that changes hands.* When the plugins are loaded again (a toggle,
+    `app:reload`) and an action reaches another plugin than at the vault's last load, as when
+    the first of two that list it is turned off, the notice "Community plugin:
+    obsidian://<action> links now run “<name>” (<id>). Until the plugins were loaded again
+    they ran “<name>” (<id>)." says so once, the actions of one pair of plugins together.
+    Obsidian 1.15.1 has no such moment: its second plugin does not get the action until it is
+    itself loaded again.
   - *The call.* A command's: twenty ticks, `vault.read`, `vault.modify`, `data.load` and
     `data.save` as granted, applied when it returns `ok`, its notices and its error reported
     where a command's are. `suggest.open` is refused. Three calls in a row that trap or run out

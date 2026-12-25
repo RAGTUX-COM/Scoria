@@ -4396,6 +4396,13 @@ pub struct Workspace {
     /// are loaded again.
     #[cfg(feature = "plugins")]
     plugin_links_allowed: HashMap<String, plugin_link::Leave>,
+    /// When the last few refused links were said in the window.
+    link_refusals: plugin_link::Refusals,
+    /// Which plugin each link action reached as the plugins were last
+    /// loaded, and in which vault: a load that hands one to another plugin
+    /// says so.
+    #[cfg(feature = "plugins")]
+    link_owners: (PathBuf, Vec<scoria_plugin::LinkOwner>),
     focus_handle: FocusHandle,
     /// The keyboard of the right dock's Tags, All properties and Outline
     /// trees (whichever is on screen): Obsidian's active side leaf.
@@ -5748,6 +5755,9 @@ impl Workspace {
             plugin_link: None,
             #[cfg(feature = "plugins")]
             plugin_links_allowed: HashMap::new(),
+            link_refusals: plugin_link::Refusals::default(),
+            #[cfg(feature = "plugins")]
+            link_owners: Default::default(),
             focus_handle: cx.focus_handle(),
             dock_tree_focus: cx.focus_handle(),
             dock_tree_keyboard: false,
@@ -6194,6 +6204,15 @@ impl Workspace {
         let workspace = runtime.wants_workspace_events();
         self.plugin_menus = runtime.wants_menus();
         let missing = runtime.missing().to_vec();
+        // An action that reaches another plugin than at the last load: the
+        // one that had it was turned off, or the order changed.
+        let owners = runtime.link_owners();
+        let (root, before) = std::mem::take(&mut self.link_owners);
+        let takeovers = match root == state.root {
+            true => scoria_plugin::link_takeovers(&before, &owners),
+            false => Vec::new(),
+        };
+        self.link_owners = (state.root.clone(), owners);
         self.native_plugins.replace(runtime);
         // A menu's rows and a suggest modal belong to the runtime that
         // answered them.
@@ -6211,6 +6230,9 @@ impl Workspace {
         };
         for error in errors {
             self.report(format!("Community plugin: {error}"), cx);
+        }
+        for takeover in &takeovers {
+            self.report(plugin_link::takeover_notice(takeover), cx);
         }
         // An enabled plugin whose folder is gone is no error: said once.
         self.say_missing_plugins(&state.root, &missing, cx);
@@ -19121,10 +19143,15 @@ impl Workspace {
             | Uri::Other { vault, .. } => vault.clone(),
         };
         if !names_vault(vault.as_deref(), &vault_name) {
-            return Err(format!(
+            // The name is the link's writing: its start, made plain.
+            let refusal = format!(
                 "the URI names the vault {}; this window shows {vault_name}",
-                vault.unwrap_or_default()
-            ));
+                crate::open_link::shown_start(&vault.unwrap_or_default(), 64)
+            );
+            return Err(match parsed {
+                Uri::Other { .. } => self.refuse_plugin_link(refusal, cx),
+                _ => refusal,
+            });
         }
         match parsed {
             Uri::Open { file, path, .. } => {
@@ -19138,7 +19165,7 @@ impl Workspace {
                     self.open_file(path, None, cx);
                 } else if let Some(name) = file {
                     if !self.open_by_name(&name, cx) {
-                        return Err(format!("no note named {name}"));
+                        return Err(crate::uri::no_note(&name));
                     }
                 }
                 Ok(())
@@ -19173,14 +19200,15 @@ impl Workspace {
                     };
                     if let Some(text) = text {
                         if self.buffer_differs(&path, &on_disk, cx) {
-                            return Err(format!("{path} has unsaved edits"));
+                            return Err(crate::uri::unsaved(&path));
                         }
                         scoria_vault::write_no_follow(&absolute, text.as_bytes())
                             .map_err(|e| e.to_string())?;
                         self.files_changed(vec![absolute], cx);
                     }
                 } else {
-                    let changes = state.create_note(&path, &content)?;
+                    let changes = (state.create_note(&path, &content))
+                        .map_err(|error| crate::uri::not_made(&error))?;
                     self.after_changes(changes, cx);
                 }
                 if !silent {
@@ -19196,7 +19224,9 @@ impl Workspace {
                 self.open_daily(None, window, cx);
                 Ok(())
             }
-            Uri::Other { action, params, .. } => self.handle_plugin_uri(action, params, window, cx),
+            Uri::Other { action, params, .. } => self
+                .handle_plugin_uri(action, params, window, cx)
+                .map_err(|refusal| self.refuse_plugin_link(refusal, cx)),
         }
     }
 

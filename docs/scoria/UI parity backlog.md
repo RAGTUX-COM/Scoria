@@ -195,10 +195,10 @@ through the command only; a folder's menu and the header button's click were not
 
 **Probed 2026-12-24** (`new-note-view.mjs`, 1.15.1,
 [[Specification#A new note without an inline title, in reading mode, and in a new pane]]). A new note
-opens for editing under `defaultViewMode: preview` too, so Scoria matches there. **Still open**, both
-now specified: with `showInlineTitle` off Obsidian focuses the *view header's* title with `Untitled`
-selected, where Scoria still opens the rename prompt; and `file-explorer:new-file-in-new-pane` splits
-to the right, where Scoria opens a tab.
+opens for editing under `defaultViewMode: preview` too, as here. Built the same day: with `showInlineTitle`
+off the *view header's* title is focused with `Untitled` selected (`enter_view_title`), and
+`file-explorer:new-file-in-new-pane` splits to the right (`new_note_to_the_right`). Unprobed: the view
+header hidden as well, where the rename prompt stays.
 
 Found while landing the row's inline rename above, by checking its claim about New note against
 the measurement rather than the gate log.
@@ -438,10 +438,11 @@ it is Obsidian Sync's and Scoria has no store for it.
   sibling on the first free name (a folder's name is never split on a dot), and every file's bytes
   are copied verbatim. This entry had assumed that a folder copy rewrites the links of the notes it
   copies. **Probed 2026-12-24** (`folder-copy-links.mjs`, 1.15.1,
-  [[Specification#Copying a folder, 2026-12-24]]): it rewrites none, so the bytes match. **Still
-  open**: Obsidian puts the new folder's row straight into inline rename and also copies files whose
-  names start with a dot; Scoria only reveals the row and leaves dot entries out. For a single note,
-  Obsidian opens the copy with its inline title focused and selected; Scoria opens it without.
+  [[Specification#Copying a folder, 2026-12-24]]): it rewrites none, so the bytes match.
+  Since 2026-12-24 the new folder's row goes into inline rename, files whose names start with a dot are
+  copied too, and a note's copy opens with its inline title focused and selected, all as in Obsidian.
+  **Still open**: a *folder* whose name starts with a dot is left out of the copy without a word (as is
+  a symbolic link); what Obsidian does with either was not probed.
 - *Open in new window* (2026-11-09) is drawn on every menu that had it, since the popout windows
   exist (multi-window step 3, see [[Development#Multi-window, the design, 2026-11-09]]), and
   `open-link-in-new-window` runs.
@@ -1890,20 +1891,23 @@ from the one that *survived* it, so a click outside a selection carries
 `Search for "…"` with Cut and Copy drawn disabled. The menu is `file_menu`
 extended, not a second widget: a new `Target::Editor`, three new sections and a
 `disabled` flag the renderer draws greyed and inert. A wikilink wraps the text
-rows in the whole file menu; a dangling link reads as plain text, since Rename
+rows in the whole file menu; a dangling link gets the text rows alone, since Rename
 and Move would have no file. The reading view gets **no** text menu, as
 observed -- only a link raises one.
 
 Rows left out that day for want of a command, rather than drawn dead: the three
 submenus, *Extract current selection...*, *Open in new window*, *Edit link*, *Edit
-tag* and *Start presentation*. The first three are built since (*Open in new window*
+tag* and *Start presentation*. All but the last are built since (*Open in new window*
 on 2026-11-09, *Extract current selection...* with the Note composer, the submenus
-below). **Still open**: *Start presentation*, whose absence empties the `view`
-section, so the capture's two consecutive separators are one here; and the two Edit
-rows, which are now specified and small. They had been left out as "no inline
-rename", and they are no rename at all: **probed 2026-12-24** (`edit-link-tag.mjs`,
-1.15.1, [[Specification#What Edit link and Edit tag do, 2026-12-24]]), each only
-*selects* the link's inside or the tag's name in the editor and writes nothing.
+below). The two Edit rows had been left out as "no inline rename", and they are no
+rename at all: **probed and landed 2026-12-24** (`edit-link-tag.mjs`, 1.15.1,
+[[Specification#What Edit link and Edit tag do, 2026-12-24]]), each only *selects* the
+link's inside or the tag's name in the editor and writes nothing. **Still open**:
+*Start presentation*, whose absence empties the `view` section, so the capture's two
+consecutive separators are one here; the link rows *Open link in default browser*,
+*Copy URL* and *Create this file*; and a plugin's `file-menu` rows on a wikilink in the
+editor, where Obsidian fires `file-menu` and `editor-menu` both and Scoria asks for
+`editor-menu` alone ([[Specification#Where a plugin's menu rows land, 2026-12-24]]).
 
 The three submenus landed on 2026-11-16, once a probe had opened them: every row is the editor
 command of its name, checked byte for byte
@@ -2253,7 +2257,7 @@ the row UI and the mapping from a statement to a row, observed for every operato
 
 *medium, parity-gap, medium*
 
-**Landed 2026-11-01**: both headers, grips that reorder by drag, Add sort at the bottom appending a row that waits for its property, number directions, the group panel's empty row, *Manual* writing `groupOrder` and the group list with checkboxes and grips. **Still out**: *Hide all* in the group list, drawn faint, since an empty `groupOrder` is not representable. **Probed 2026-12-24** (`bases-cell-escape.mjs`, `s05`, 1.15.1, [[Specification#Leaving a Bases cell, its list keys and three panels, 2026-12-24]]): Hide all writes exactly that, `groupOrder: []`, and the table goes empty; the row then reads *Show all*. Picking *Manual* writes it as well, where Scoria writes the groups as they stand. So `groupOrder` wants the treatment `order` already has (absent and empty are two states), which also stops Scoria from dropping the key from a file that has it.
+**Landed 2026-11-01**: both headers, grips that reorder by drag, Add sort at the bottom appending a row that waits for its property, number directions, the group panel's empty row, *Manual* writing `groupOrder` and the group list with checkboxes and grips. **Landed 2026-12-24**, after a probe (`bases-cell-escape.mjs`, `s05`, 1.15.1, [[Specification#Leaving a Bases cell, its list keys and three panels, 2026-12-24]]): *Hide all* writes `groupOrder: []` and the table goes empty, the row then reads *Show all*, and picking *Manual* writes the empty list as well. An absent `groupOrder` and an empty one are two states now, as `order`'s are, so a file that has the empty one keeps it.
 
 **Obsidian.** Sort: header **Sort by**; each rule a `grip-vertical` handle, property combobox,
 direction combobox (**A → Z** / **Z → A**, **0 → 1** / **1 → 0** on numbers), `trash-2`; **Add
@@ -2294,9 +2298,9 @@ writes nothing. Once the name is set and the formula parses, the base gets a top
 `summaries: {name: formula}` and the column's summary becomes that name; a later rename moves the
 key in place. Escape goes back to the Summarize list, where the summary is listed by name among
 the built-ins. The same pass lets a panel hung from a summary row near the window's foot slide up
-to fit, as Obsidian's did, instead of being cut off below. **Still out**: the page header's
-`more-vertical` menu (**probed 2026-12-24**: one row, *Delete summary*, which leaves `summaries: {}` in the
-base and in the view, [[Specification#Leaving a Bases cell, its list keys and three panels, 2026-12-24]]), and whether Obsidian writes a half-typed
+to fit, as Obsidian's did, instead of being cut off below. The page header's
+`more-vertical` menu **landed 2026-12-24**: one row, *Delete summary*, which leaves `summaries: {}` in the
+base and in the view ([[Specification#Leaving a Bases cell, its list keys and three panels, 2026-12-24]]). **Still out**: whether Obsidian writes a half-typed
 formula -- Scoria writes each version that parses. The icon a custom summary's row wears is
 unsettled: the 2026-11-01 run drew `square-function` for `customMean` in most captures and
 `binary` in some, the 2026-11-04 run `binary` for `Doubled`.
@@ -2336,7 +2340,7 @@ out: it landed on 2026-11-16 once a probe had driven it, see
 
 **Landed 2026-12-24**: a list or tags cell edits as pills. A click, Enter, Delete or a typed
 character opens it as one pill per item with an empty input after them and the property's
-values suggested without the cell's own; Enter, a press outside or opening another cell appends
+values suggested without the cell's own; Enter, Escape, a press outside or opening another cell appends
 what was typed as one item (a picked suggestion likewise), in the block form `tags:\n  - rock\n  -
 newtag` the 2026-11-01 run read back, with the rest of the note's bytes kept; an empty input
 writes nothing. Each pill has its × and the empty input takes the two-press Backspace, both
@@ -2344,9 +2348,10 @@ writing at once and leaving `key:` when the last item goes, as the properties bl
 do. See [[Development#List cells as pills and a wrapping filter row, 2026-12-24]].
 **Probed 2026-12-24** (`bases-cell-escape.mjs`, 1.15.1,
 [[Specification#Leaving a Bases cell, its list keys and three panels, 2026-12-24]]): the ×, Backspace, the
-typed comma and Tab do what is built here. **Still open**, both now specified: **Escape in a list cell writes the
-typed item** (a text or number cell discards, as here), where Scoria loses it; and Enter and a clicked
-suggestion keep the cell open for the next item, where Scoria closes it. (A text cell does close on both.)
+typed comma and Tab do what is built here. Built from it the same day: **Escape in a list cell writes the
+typed item** (a text or number cell discards), and Enter and a clicked suggestion keep the cell open for the
+next item. (A text cell closes on both.) **Still open**: Enter in a text cell takes the first suggestion in
+Obsidian (`do` wrote `done`), where Scoria writes what was typed unless an arrow key picked one.
 
 **Obsidian.** The name cell is an `internal-link` (click opens the note in the leaf; right-click
 raises the file menu, with **Copy path ▸** as Obsidian URL / from vault folder / from system
@@ -2836,9 +2841,8 @@ and the raw run is `tools/obsidian-probe/results/2026-10-25-ui-rules.json`.
   too. All ten shapes are a fixture now. **Settled 2026-12-24**
   (`search-and.mjs`, 1.15.1, [[Specification#AND is a word, 2026-12-24]]):
   `AND` is not an operator but the word "and", trailing or not, and the zero
-  above was a vault whose `foo` notes hold no "and". **Still open**: Scoria's
-  special case for a trailing `AND` (`at_dangling_and` in `query.rs`) makes
-  `foo AND` match nothing even where the word is there, and should go.*
+  above was a vault whose `foo` notes hold no "and". Scoria's special case for
+  a trailing `AND` is gone since the same day.*
 - **The search collation tie is explained.** The sort is a *stable* sort on
   the basename over a file list already in **full-path descending** order:
   eight `apple` notes come back `zzz/`, `z/`, `m/n/`, `m/`, root, `a/b/c/`,
@@ -3092,9 +3096,10 @@ writes the cell** instead of discarding it, because Obsidian's typed text is alr
 discard could lose it. Driven on a scratch vault: Enter and Tab appended padded rows, Arrow Down put a
 typed character on the line after the table, Arrow Up on the line before it, a click on the paragraph
 below left typing working, and Escape kept `4w`. The re-pad on
-entering a cell was out then and is built since (`open_cell` calls `repad_table_at`). **Still out**: the re-pad *while
-typing*, which Obsidian does on every key ([[Specification#Typing into an empty table cell, 2026-12-24]]); and the
-table commands, which act on the buffer's caret and so do nothing for an open cell.
+entering a cell was out then and is built since (`open_cell`), and so is, since 2026-12-24, the re-pad *while
+typing*, on every key as in Obsidian ([[Specification#Typing into an empty table cell, 2026-12-24]]). The
+table commands act on an open cell too, the buffer's caret being in it. **Still out**: a table in a callout
+(not probed), whose cell is written when it is left, with no re-pad.
 
 **Obsidian.** The caret lives in the editor, inside the table's source; there is no separate cell
 field. Enter in the last row appends a row, Tab in the last cell appends a row, and the way out is
@@ -3119,9 +3124,8 @@ editing keys and the clipboard, painted through `inline_field` and renamed throu
 `rename_with_links`; an arrow key entering a table opens its first cell, and the caret follows the open
 cell. Driven on a scratch vault: a click put the caret mid-word and typing edited it, Escape restored
 it, Arrow Up selected it, Enter renamed the file, Arrow Down left it, and three Downs from above a table
-went blank line, header cell, first body cell. **Still out**: the reading view's inline title, Obsidian's
-behaviour when the title loses focus (a press elsewhere abandons it here). The re-pad on entering a table,
-out that day too, is built since.
+went blank line, header cell, first body cell. Out that day and built since: the reading view's inline title,
+the rename when the title loses the focus (both next), and the re-pad on entering a table.
 
 **Landed 2026-12-24**: the reading view's inline title is the same field, and a title that loses the focus
 renames the file in every mode, as Obsidian 1.15.1 does
@@ -3174,10 +3178,9 @@ re-padded as Obsidian's is) and opens the new row's first cell or the new column
 is where the probe found Obsidian's cursor. The bar is not a handle, so it also drops a handle's
 selection. Driven on a scratch vault over the socket: a click just past the last column wrote a fourth
 `|     |` column with the header cell open, a click just under the last row wrote `|     |     |     |     |`
-with its first cell open, and typing there landed in the file. **Still open**, seen in passing and
-**probed 2026-12-24** (`table-empty-cell.mjs`, 1.15.1, [[Specification#Typing into an empty table cell, 2026-12-24]]):
-typing `xy` into an empty cell here writes `|xy     |`, because the parser's span for an empty cell is
-zero-width at the cell's start and nothing re-pads after the key. Obsidian writes `| xy  |`: the text takes
+with its first cell open, and typing there landed in the file. Seen in passing, **probed and landed
+2026-12-24** (`table-empty-cell.mjs`, 1.15.1, [[Specification#Typing into an empty table cell, 2026-12-24]]):
+typing `xy` into an empty cell wrote `|xy     |` here and writes `| xy  |` now, as in Obsidian: the text takes
 the padding's place, and the whole table is re-padded as each key lands.
 
 Filed from `tools/obsidian-probe/table-handles.mjs`
@@ -3228,7 +3231,7 @@ gap, the grid as a column.
 endings and byte order mark kept, an unchanged note not written) and an editor that already holds
 the note taking the card's write as one step of its own history. *Reload page* is removed from the
 link card's list and recorded as a difference: Scoria has no web engine and its link card fetches
-nothing, so there is nothing to reload. No row of a canvas menu is marked not built any more; the custom colour swatch, the eighth of *Set color*, still is. Different
+nothing, so there is nothing to reload. No row of a canvas menu is marked not built any more, nor is the custom colour swatch (next). Different
 on purpose: a tab on the same note agrees with the card at each save rather than at each keystroke,
 and the title in the card is not a rename field. See
 [[Development#Editing a note in its canvas card, and Reload page, 2026-12-24]].

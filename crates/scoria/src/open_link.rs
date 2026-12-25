@@ -21,6 +21,7 @@ use gpui::{
     FontWeight, KeyBinding, SharedString, Window,
 };
 use serde_json::{json, Value};
+use std::time::{Duration, Instant};
 
 /// The schemes that open without a question.
 const OPENED: &[&str] = &["http", "https", "obsidian"];
@@ -245,6 +246,42 @@ impl PluginLink {
 
 const PLUGIN_TITLE: &str = "Run a plugin from this link?";
 
+/// How long the question about a plugin's link takes no answer but Cancel
+/// once it is up. It comes up unasked, in a window that may have been
+/// raised over a browser, under somebody's typing or a click already on its
+/// way: Left and Space, Shift+Tab and Enter, or a click where "Run plugin"
+/// landed would otherwise run the plugin before the question was seen.
+const HOLD: Duration = Duration::from_millis(1000);
+
+/// The wait before a question that came up unasked takes an answer.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct Hold {
+    until: Option<Instant>,
+}
+
+impl Hold {
+    fn from(now: Instant) -> Hold {
+        Hold {
+            until: Some(now + HOLD),
+        }
+    }
+
+    fn holding(&self, now: Instant) -> bool {
+        self.until.is_some_and(|until| now < until)
+    }
+
+    /// Whether a key or a click at `now` is taken. One that comes too soon
+    /// is not, and the wait starts again from it: keys still arriving are
+    /// still somebody's typing, however long they go on.
+    fn takes(&mut self, now: Instant) -> bool {
+        if self.holding(now) {
+            *self = Hold::from(now);
+            return false;
+        }
+        true
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Control {
     Always,
@@ -264,6 +301,8 @@ pub struct LinkQuestion {
     ticked: bool,
     /// What Enter and Space press.
     at: Control,
+    /// Set by a question that came up unasked ([`HOLD`]).
+    hold: Hold,
 }
 
 impl EventEmitter<LinkQuestionEvent> for LinkQuestion {}
@@ -286,17 +325,21 @@ impl LinkQuestion {
             plugin: None,
             ticked: false,
             at: Control::Cancel,
+            hold: Hold::default(),
         }
     }
 
     /// Asks whether a link may run a plugin, with the box clear and the
     /// keyboard on Cancel: the question comes up unasked, perhaps under
     /// somebody's typing, and an Enter meant for a note must not answer it.
+    /// Nor may the keys after it: for [`HOLD`] nothing but Cancel is taken.
     #[cfg_attr(not(feature = "plugins"), allow(dead_code))]
     pub fn open_plugin(&mut self, link: PluginLink, cx: &mut Context<Self>) {
         self.plugin = Some(link);
         self.ticked = false;
         self.at = Control::Cancel;
+        self.hold = Hold::from(Instant::now());
+        self.redraw_after_hold(cx);
         cx.notify();
     }
 
@@ -306,7 +349,31 @@ impl LinkQuestion {
         self.plugin = None;
         self.ticked = false;
         self.at = Control::Cancel;
+        // This one answers the person's own click on a link.
+        self.hold = Hold::default();
         cx.notify();
+    }
+
+    /// Draws the question again once the wait is over, so that what could
+    /// not be pressed stops looking so.
+    fn redraw_after_hold(&self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(HOLD + Duration::from_millis(20))
+                .await;
+            this.update(cx, |_, cx| cx.notify()).ok();
+        })
+        .detach();
+    }
+
+    /// Whether a key or a click that is not Cancel's is taken now
+    /// ([`Hold::takes`]).
+    fn takes(&mut self, cx: &mut Context<Self>) -> bool {
+        let taken = self.hold.takes(Instant::now());
+        if !taken {
+            self.redraw_after_hold(cx);
+        }
+        taken
     }
 
     fn remember(&self) -> bool {
@@ -368,6 +435,7 @@ impl LinkQuestion {
             "plugin": self.plugin.as_ref().map(|link| link.plugin.clone()),
             "checkbox": self.remember().then(|| self.always_label()),
             "checked": self.ticked,
+            "held": self.hold.holding(Instant::now()),
             "buttons": [self.open_label(), "Cancel"],
             "keyboard": match self.at {
                 Control::Always => "checkbox",
@@ -378,6 +446,9 @@ impl LinkQuestion {
     }
 
     fn step(&mut self, by: usize, cx: &mut Context<Self>) {
+        if !self.takes(cx) {
+            return;
+        }
         let controls = self.controls();
         let at = controls.iter().position(|c| *c == self.at).unwrap_or(0);
         self.at = controls[(at + by) % controls.len()];
@@ -385,6 +456,9 @@ impl LinkQuestion {
     }
 
     fn press(&mut self, control: Control, cx: &mut Context<Self>) {
+        if control != Control::Cancel && !self.takes(cx) {
+            return;
+        }
         match control {
             Control::Always => {
                 self.ticked = !self.ticked;
@@ -423,9 +497,11 @@ impl Render for LinkQuestion {
                 off
             }
         };
+        let held = self.hold.holding(Instant::now());
         let button = |id: &'static str, label: &'static str, control: Control| {
             div()
                 .id(id)
+                .when(held && control != Control::Cancel, |d| d.opacity(0.4))
                 .a11y_button(label)
                 .h(px(30.))
                 .px(px(14.))
@@ -446,6 +522,7 @@ impl Render for LinkQuestion {
             let label = self.always_label();
             div()
                 .id("link-question-always")
+                .when(held, |d| d.opacity(0.4))
                 .a11y_toggle_button(label.clone(), self.ticked)
                 .flex()
                 .items_center()
@@ -601,6 +678,34 @@ mod tests {
             ..link(&[])
         };
         assert!(none.text().contains("which may: post notices only."));
+    }
+
+    /// A question that came up unasked takes no key and no click but
+    /// Cancel's for a moment, and for as long after as they keep coming.
+    #[test]
+    fn a_question_nobody_asked_for_waits_before_it_takes_an_answer() {
+        let start = Instant::now();
+        let ms = |n: u64| start + Duration::from_millis(n);
+        // One the person asked for by clicking a link waits for nothing.
+        let mut none = Hold::default();
+        assert!(!none.holding(start) && none.takes(start));
+        // Left and Space typed blind as the question comes up: neither.
+        let mut hold = Hold::from(start);
+        assert!(hold.holding(ms(0)) && hold.holding(ms(999)));
+        assert!(!hold.takes(ms(100)));
+        assert!(!hold.takes(ms(250)));
+        // Each key too soon starts the wait again, so typing that goes on
+        // past the first second is still not an answer.
+        assert!(!hold.takes(ms(1200)));
+        assert!(!hold.takes(ms(2100)));
+        assert!(hold.holding(ms(3099)));
+        // Left alone for the whole wait, it answers.
+        assert!(!hold.holding(ms(3100)));
+        assert!(hold.takes(ms(3100)));
+        assert!(hold.takes(ms(3101)));
+        let mut hold = Hold::from(start);
+        assert!(hold.takes(start + HOLD));
+        assert!(HOLD >= Duration::from_millis(500));
     }
 
     const ASK: Verdict = Verdict::Ask { remember: true };

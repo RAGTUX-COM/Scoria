@@ -4282,10 +4282,11 @@ pub struct Workspace {
     #[cfg(feature = "plugins")]
     plugin_link: Option<plugin_link::PendingLink>,
     /// The plugins the person said links may run without being asked
-    /// again, by id. Kept in memory alone, and emptied when the vault
-    /// closes and whenever its plugins are loaded again.
+    /// again, by id, and the links each has run so since. Kept in memory
+    /// alone, and emptied when the vault closes and whenever its plugins
+    /// are loaded again.
     #[cfg(feature = "plugins")]
-    plugin_links_allowed: HashSet<String>,
+    plugin_links_allowed: HashMap<String, plugin_link::Leave>,
     focus_handle: FocusHandle,
     /// The keyboard of the right dock's Tags, All properties and Outline
     /// trees (whichever is on screen): Obsidian's active side leaf.
@@ -5555,7 +5556,7 @@ impl Workspace {
             #[cfg(feature = "plugins")]
             plugin_link: None,
             #[cfg(feature = "plugins")]
-            plugin_links_allowed: HashSet::new(),
+            plugin_links_allowed: HashMap::new(),
             focus_handle: cx.focus_handle(),
             dock_tree_focus: cx.focus_handle(),
             dock_tree_keyboard: false,

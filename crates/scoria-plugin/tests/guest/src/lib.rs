@@ -888,3 +888,46 @@ mod protocol {
 
     export!(Links);
 }
+
+/// A links' handler that changes a file and then does not answer `ok`,
+/// `guest-protocol-late.wasm`: the feature `protocol-late` built alone, as
+/// `protocol` is. The parameter `path` names the file it appends to, and
+/// `then` what follows the change: `spin` never returns, `crash` traps,
+/// `fail` answers an error, anything else answers `ok`.
+#[cfg(feature = "protocol-late")]
+mod protocol_late {
+    wit_bindgen::generate!({
+        inline: "
+            package scoria:test-guest-late-links;
+            world links {
+                import scoria:plugin/vault@0.1.0;
+                import scoria:plugin/workspace@0.1.0;
+                export scoria:plugin/protocol-handler@0.1.0;
+            }
+        ",
+        path: "../../wit",
+        world: "scoria:test-guest-late-links/links",
+        generate_all,
+    });
+    use exports::scoria::plugin::protocol_handler::Guest;
+
+    struct Links;
+
+    impl Guest for Links {
+        fn handle(_action: String, params: Vec<(String, String)>) -> Result<(), String> {
+            let get = |name: &str| {
+                let found = params.iter().find(|(key, _)| key == name);
+                found.map(|(_, value)| value.as_str())
+            };
+            super::append(get("path").ok_or("no path")?)?;
+            match get("then") {
+                Some("spin") => super::spin(),
+                Some("crash") => unreachable!("the link's trap after its change"),
+                Some("fail") => Err("failed after the change".into()),
+                _ => Ok(()),
+            }
+        }
+    }
+
+    export!(Links);
+}

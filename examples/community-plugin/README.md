@@ -232,7 +232,9 @@ entry is installed.
 - **A link is not the person.** Anything can open one: a web page, a mail, another program.
   So Scoria asks first, every time, showing the plugin, what its manifest lets it do and the
   link's parameters, with the keyboard on Cancel; the person may tick not to be asked again
-  for your plugin until the vault is closed or its plugins are loaded again. The toggle that
+  for your plugin until the vault is closed or its plugins are loaded again, which then lets
+  five links in any ten seconds run it and asks again at a sixth. For its first second the
+  question takes no answer but Cancel, so a key typed on into it runs nothing. The toggle that
   enables the plugin says it can "be started by links from web pages and other programs,
   after asking you". Obsidian asks nothing.
 - `params` are the link's, in the order written and percent-decoded: a key without `=` has an

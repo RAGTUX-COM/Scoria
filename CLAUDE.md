@@ -25,7 +25,7 @@ crates/scoria-markdown  OFM primitives
 crates/scoria-cache     CachedMetadata, LinkResolver
 crates/scoria-formats   FileKind, config types, canvas, base
 crates/scoria-commands  command registry, default hotkeys
-crates/scoria-plugin    the plugin host: WIT components on wasmtime, manifests and capabilities, budgets (no gpui); tests/guest.wasm and its five variants (guest-events, guest-settings, guest-plain, guest-workspace, guest-protocol) are built from tests/guest by `jig plugin-guest`; tests/guest-0.8.wasm is the released 0.8 guest and is never rebuilt
+crates/scoria-plugin    the plugin host: WIT components on wasmtime, manifests and capabilities, budgets (no gpui); tests/guest.wasm and its six variants (guest-events, guest-settings, guest-plain, guest-workspace, guest-protocol, guest-protocol-late) are built from tests/guest by `jig plugin-guest`; tests/guest-0.8.wasm is the released 0.8 guest and is never rebuilt
 crates/scoria-cli       the command line: flags and help, the file argument, the one-window-per-vault handover (no gpui)
 crates/scoria-search    search query grammar and matcher, fuzzy search, Excluded files
 crates/scoria-text      editor text model: buffer, selections, undo, edit plans, the Vim key bindings (no gpui)

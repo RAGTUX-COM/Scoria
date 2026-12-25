@@ -16358,7 +16358,16 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   list on a component that does not export `scoria:plugin/protocol-handler@0.1.0` (the world
   `plugin-protocol-handler`); the export is looked for only when the list is not empty. An
   action another loaded plugin already lists stops the later plugin, in the enabled list's
-  order, loading at all (Obsidian's rule for two plugins on one action is not observed).
+  order, loading at all. Obsidian 1.15.1 gives the action to the first as well: the second
+  plugin's `registerObsidianProtocolHandler` throws `Error: Action "<action>" is already
+  registered as a handler.`, as it does for `open`, and the link goes on reaching the first
+  (probed 2026-12-25, `tools/obsidian-probe/protocol-handlers.mjs`, `results/2026-12-25-protocol-handlers.json`;
+  the same run: the handler's object keeps the last of a repeated key, has `"true"` for a key
+  without `=`, leaves `+` alone and drops a `vault` naming the open vault; an action is matched
+  as written, `obsidian://Probe-A-Only` and an action nobody has both giving the notice
+  "Unrecognized URI action: <action>"; no question is asked before the handler runs; and a
+  `vault` no vault answers to raises the dialog "Vault not found. Unable to find a vault for
+  the URL <uri>", seen once in a screenshot, after which the window answered no CDP call).
   - *Which links.* `obsidian://<action>?…` or `scoria://…`, from the command line, a second
     `scoria`, or the control socket's `uri`. The action is lower-cased; the four Scoria answers
     itself are decided first; any other goes to the enabled plugin that lists it, and one nobody
@@ -16373,9 +16382,14 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
     link?", with the plugin's name and id, what its manifest grants, `obsidian://<action>` and
     a line per parameter (`key = value`; a control or direction character as `‹U+000A›`; past
     what is laid out, how many more and their bytes), **Run plugin** and **Cancel**, the
-    keyboard on Cancel. A box, "Do not ask again for <name> while this vault is open", lets
+    keyboard on Cancel. For one second after it comes up only Cancel is taken (Escape, Enter
+    or Space on Cancel, a click on it or outside): any other key or click is dropped and
+    starts the second again, and the control socket's `state` has `modal.held` true
+    meanwhile. A box, "Do not ask again for <name> while this vault is open", lets
     later links for that plugin run unasked until the vault is closed or the plugins are loaded
-    again; it is stored nowhere. While the question is up another plugin link is refused, not
+    again; it is stored nowhere, and it covers five links in any ten seconds: one more within
+    them withdraws it, with the notice "Community plugin: <id>: more than 5 links in 10
+    seconds, so links ask before they run it again", and that link is asked about. While the question is up another plugin link is refused, not
     queued. A link whose plugin was loaded again before the answer is not run.
   - *The call.* A command's: twenty ticks, `vault.read`, `vault.modify`, `data.load` and
     `data.save` as granted, applied when it returns `ok`, its notices and its error reported

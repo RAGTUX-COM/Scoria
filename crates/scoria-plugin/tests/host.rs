@@ -4,7 +4,8 @@
 //! `guest-settings.wasm` and `guest-plain.wasm` are the same guest built with
 //! one of them and with neither, `guest-workspace.wasm` with the vault's
 //! handler and the workspace events' and no tab, and `guest-protocol.wasm`
-//! with the links' handler alone. `guest-0.8.wasm` is
+//! with the links' handler alone (`guest-protocol-late.wasm` is one whose
+//! handler changes a file and then does not answer `ok`). `guest-0.8.wasm` is
 //! the same guest as releases 0.8.1 and 0.8.2 had it, byte for byte, and is
 //! never rebuilt: a component built for the world as it was then.
 //!
@@ -3413,4 +3414,164 @@ fn the_protocol_handler_world_is_in_the_wit() {
         .expect("the plugin world")
         .0;
     assert_eq!(plugin.matches("export ").count(), 5);
+}
+
+/// The guest whose links' handler changes a file and then spins, traps,
+/// fails or answers `ok`, as its parameter `then` says.
+const PROTOCOL_LATE: &[u8] = include_bytes!("guest-protocol-late.wasm");
+
+/// What a link's handler asked to change is made when it answers `ok` and
+/// at no other end: an error of its own, a trap and the time limit each
+/// leave the file on disk and the open note as they were.
+#[test]
+fn a_link_handler_that_does_not_answer_ok_changes_nothing() {
+    let scoria =
+        r#"{"apiVersion":1,"readVault":true,"writeVault":true,"protocolHandlers":["test-link"]}"#;
+    let (dir, mut runtime, errors) = with_component(PROTOCOL_LATE, scoria);
+    assert_eq!(errors, Vec::<String>::new());
+    std::fs::write(dir.path().join("Other.md"), "other\n").expect("Other.md");
+    let other = || std::fs::read_to_string(dir.path().join("Other.md")).expect("Other.md");
+    let link = |then: &str| params(&[("path", "Other.md"), ("then", then)]);
+    let failed = |runtime: &mut Runtime, then: &str, context: RunContext| {
+        runtime
+            .handle_link("test-link", link(then), context)
+            .expect("an answer")
+            .expect_err(then)
+    };
+    assert_eq!(
+        failed(&mut runtime, "fail", vault_only(&dir)),
+        "failed after the change"
+    );
+    assert_eq!(other(), "other\n");
+    let crash = failed(&mut runtime, "crash", vault_only(&dir));
+    assert!(crash.contains("the plugin stopped"), "{crash}");
+    assert_eq!(other(), "other\n");
+    let context = vault_only(&dir);
+    let spin = ticking(&mut runtime, |r| failed(r, "spin", context));
+    assert!(spin.contains("the link's handler"), "{spin}");
+    assert_eq!(other(), "other\n");
+    // The same handler answering `ok` is the one that writes, and the plugin
+    // started again after a trap and a limit is the one that answers.
+    let outcome = runtime
+        .handle_link("test-link", link("ok"), vault_only(&dir))
+        .expect("an answer")
+        .expect("ok");
+    assert_eq!(outcome.written, ["Other.md"]);
+    assert_eq!(other(), "other\nAppended by the test guest.\n");
+    // Nor is an open note handed an edit: there is no outcome to hold one.
+    let open = params(&[("path", "Note.md"), ("then", "crash")]);
+    assert!(runtime
+        .handle_link("test-link", open, in_vault(&dir, "one", true))
+        .expect("an answer")
+        .is_err());
+    // Without the grant the same links change nothing however they end.
+    drop(runtime);
+    let (dir, mut runtime, errors) = with_component(PROTOCOL_LATE, LINKS);
+    assert_eq!(errors, Vec::<String>::new());
+    std::fs::write(dir.path().join("Other.md"), "other\n").expect("Other.md");
+    for then in ["ok", "fail", "crash"] {
+        let error = failed(&mut runtime, then, vault_only(&dir));
+        assert!(error.contains("permission denied"), "{then}: {error}");
+        let text = std::fs::read_to_string(dir.path().join("Other.md")).expect("Other.md");
+        assert_eq!(text, "other\n");
+    }
+}
+
+/// Each bound of a link, exactly: at it the link is handed over, one past
+/// it the plugin is not called.
+#[test]
+fn a_links_bounds_are_exact() {
+    let (_dir, mut runtime) = protocol_guest(LINKS);
+    let mut given = |params: Vec<(String, String)>| {
+        let checked = runtime.check_link("test-link", &params).is_ok();
+        let handled = runtime
+            .handle_link("test-link", params, nothing())
+            .expect("an answer")
+            .is_ok();
+        assert_eq!(checked, handled, "the check and the call agree");
+        handled
+    };
+    let key = |bytes: usize| vec![("k".repeat(bytes), String::new())];
+    assert!(given(key(1)));
+    assert!(given(key(256)));
+    assert!(!given(key(257)));
+    assert!(!given(key(0)));
+    // A key's bytes, not its characters: 128 of two bytes are 256.
+    assert!(given(vec![("é".repeat(128), String::new())]));
+    assert!(!given(vec![("é".repeat(128) + "k", String::new())]));
+    let count = |n: usize| -> Vec<(String, String)> {
+        (0..n).map(|ix| (format!("k{ix}"), String::new())).collect()
+    };
+    assert!(given(count(64)));
+    assert!(!given(count(65)));
+    // The same key 65 times is 65 parameters.
+    assert!(!given(vec![("k".to_string(), String::new()); 65]));
+    let bytes = |n: usize| vec![("k".to_string(), "v".repeat(n - 1))];
+    assert!(given(bytes(64 * 1024)));
+    assert!(!given(bytes(64 * 1024 + 1)));
+    // An empty value is a value, and a NUL is refused wherever it stands.
+    assert!(given(params(&[("a", ""), ("b", "")])));
+    for (k, v) in [("\0", ""), ("a", "\0"), ("a\0b", "v"), ("a", "v\0")] {
+        assert!(!given(params(&[("ok", "1"), (k, v)])), "{k:?}={v:?}");
+    }
+    // None of that was a strike: the handler still answers.
+    assert!(given(Vec::new()));
+}
+
+/// An id that is no id is never looked for on the disk, so it is never
+/// "gone": not a path out of the plugins folder, not an absolute one, not
+/// one with a separator, a NUL or a dot in it, not one too long.
+#[test]
+fn only_a_well_formed_id_can_be_gone() {
+    let (dir, vault) = vault_with(ID, &manifest(ID, ALL));
+    // Where `plugins/../x/manifest.json` would land if `..` were followed:
+    // there is no such file, which must not read as "gone".
+    std::fs::create_dir_all(dir.path().join(".obsidian/x")).expect("a folder");
+    let long = "a".repeat(65);
+    for id in [
+        "",
+        ".",
+        "..",
+        "../x",
+        "../../etc",
+        "a/b",
+        "a\\b",
+        "/etc",
+        "/tmp/nothing-here",
+        "C:\\x",
+        "a\0b",
+        "a b",
+        "a.b",
+        ".hidden",
+        "-a",
+        "é",
+        &long,
+    ] {
+        assert!(!scoria_plugin::is_gone(&vault, id), "{id:?}");
+        let (runtime, errors) = load(&vault, &[id.to_string()], |_| false);
+        assert!(runtime.missing().is_empty(), "{id:?}");
+        assert_eq!(errors.len(), 1, "{id:?}: {errors:?}");
+    }
+    // A well-formed one with no folder is, a reserved name of Windows'
+    // among them, and one that is there is not.
+    for id in ["ghost", "nul", "CON", &"a".repeat(64)] {
+        assert!(scoria_plugin::is_gone(&vault, id), "{id}");
+    }
+    assert!(!scoria_plugin::is_gone(&vault, ID));
+    // A plugin folder that is a link out of the vault is followed nowhere.
+    #[cfg(unix)]
+    {
+        let outside = tempfile::tempdir().expect("a temp dir");
+        std::os::unix::fs::symlink(outside.path(), dir.path().join(".obsidian/plugins/linked"))
+            .expect("a link");
+        let vault = Vault::open(dir.path()).expect("a vault");
+        assert!(!scoria_plugin::is_gone(&vault, "linked"));
+        let (runtime, errors) = load(&vault, &["linked".to_string()], |_| false);
+        assert!(runtime.missing().is_empty());
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        let left = std::fs::read_dir(outside.path())
+            .expect("the folder")
+            .count();
+        assert_eq!(left, 0);
+    }
 }

@@ -172,10 +172,13 @@ fn decode(s: &str) -> String {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
-        if bytes[i] == b'%' && i + 2 < bytes.len() {
-            let hex = &s[i + 1..i + 3];
-            if let Ok(b) = u8::from_str_radix(hex, 16) {
-                out.push(b);
+        // Two hex digits and nothing else: `from_str_radix` would take a
+        // sign for the first (`%+A` as a line feed), and a slice of the
+        // text cut inside a character of more than one byte panics.
+        if let (b'%', Some(&[high, low])) = (bytes[i], bytes.get(i + 1..i + 3)) {
+            let digit = |b: u8| (b as char).to_digit(16);
+            if let (Some(high), Some(low)) = (digit(high), digit(low)) {
+                out.push((high * 16 + low) as u8);
                 i += 3;
                 continue;
             }
@@ -392,6 +395,112 @@ mod tests {
         }
         assert_eq!(unknown_action("clip"), "unknown obsidian:// action: clip");
         assert_eq!(unknown_action(&"é".repeat(10_000)).chars().count(), 93);
+    }
+
+    /// An action is named one way: the text between `//` and `?`, in any
+    /// case, with or without slashes after it. No other spelling comes out
+    /// as an action a manifest could list or as one of Scoria's own, so
+    /// none reaches a plugin or passes for `open`.
+    #[test]
+    fn only_the_plain_spelling_names_an_action() {
+        let action = |uri: &str| match parse(uri) {
+            Ok(Uri::Other { action, .. }) => Some(action),
+            Ok(_) => Some("one of Scoria's".to_string()),
+            Err(_) => None,
+        };
+        for clip in [
+            "obsidian://clip",
+            "scoria://clip",
+            "obsidian://CLIP?x=1",
+            "obsidian://Clip/",
+            "obsidian://clip///?a",
+            "  obsidian://clip\n",
+            "obsidian://clip?action=open&ACTION=search",
+            "obsidian://clip?x=1#fragment",
+        ] {
+            assert_eq!(action(clip).as_deref(), Some("clip"), "{clip}");
+        }
+        // What a manifest may list (`scoria_plugin`'s `valid_action`).
+        let listable = |action: &str| {
+            !action.is_empty()
+                && (action.bytes())
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"-_".contains(&b))
+        };
+        for other in [
+            "obsidian://user@clip",
+            "obsidian://user:pw@clip/",
+            "obsidian://clip:80",
+            "obsidian://clip#fragment",
+            "obsidian://clip#fragment?x=1",
+            "obsidian:///clip",
+            "obsidian://x/clip",
+            "obsidian://clip/x",
+            "obsidian://%63lip",
+            "obsidian://clip%20",
+            "obsidian://clip%00",
+            "obsidian://clip\0",
+            "obsidian://clip ?x=1",
+            "obsidian://c\u{200b}lip",
+            "obsidian://\u{ff43}lip",
+            "obsidian://cl\u{131}p",
+            "obsidian://clip\u{301}",
+            "obsidian://\u{202e}clip",
+            "obsidian://ope%6E?file=x",
+            "obsidian://open%20?file=x",
+            "obsidian://\u{ff4f}pen?file=x",
+            "obsidian://open\u{200d}?file=x",
+            "obsidian://new.?name=x",
+            "obsidian://",
+            "obsidian://?action=clip",
+            "obsidian://?clip",
+        ] {
+            let read = action(other).expect(other);
+            assert!(!listable(&read), "{other}: {read:?}");
+        }
+        // And these are no URI of Scoria's at all.
+        for none in [
+            "OBSIDIAN://clip",
+            "Obsidian://clip",
+            "obsidian:clip",
+            "obsidian:/clip",
+            "obsidian-x://clip",
+            "xobsidian://clip",
+            "https://obsidian://clip",
+            "\u{202e}obsidian://clip",
+        ] {
+            assert_eq!(action(none), None, "{none}");
+        }
+    }
+
+    /// A link is anybody's bytes: an escape that is not two hex digits is
+    /// left as written, wherever it stands, and bytes that are no UTF-8
+    /// come out as the replacement character.
+    #[test]
+    fn an_escape_that_is_not_one_is_left_as_written() {
+        for (written, decoded) in [
+            ("a%20b", "a b"),
+            ("%41", "A"),
+            ("%4", "%4"),
+            ("%", "%"),
+            ("%zz", "%zz"),
+            ("%+A", "%+A"),
+            ("%-1", "%-1"),
+            // The second "digit" is the first byte of a two-byte character.
+            ("%a\u{e9}", "%a\u{e9}"),
+            ("%\u{e9}", "%\u{e9}"),
+            ("x%\u{1f600}", "x%\u{1f600}"),
+            ("%00", "\0"),
+            ("%ff", "\u{fffd}"),
+            ("%c0%af", "\u{fffd}\u{fffd}"),
+            ("%e2%9c%93", "\u{2713}"),
+            ("a+b", "a+b"),
+            ("%2520", "%20"),
+        ] {
+            assert_eq!(decode(written), decoded, "{written}");
+        }
+        // And so a link with such an escape is read, not a crash.
+        assert!(parse("obsidian://open?file=%a\u{e9}").is_ok());
+        assert!(parse("obsidian://clip?%\u{e9}=%f\u{e9}").is_ok());
     }
 
     /// Every action Scoria acts on is one a plugin is refused.

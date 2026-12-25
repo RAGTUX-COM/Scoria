@@ -197,8 +197,9 @@ pub const RESERVED_LANGUAGES: &[&str] = &["mermaid", "query", "base"];
 /// `search`, `daily`), the rest of what Obsidian's help documents under
 /// "Obsidian URI" (`unique`, `choose-vault`, `hook-get-address`), and the
 /// three its community site links to (`show-plugin`, `show-theme`,
-/// `plugin-browser`). Whether Obsidian itself refuses a plugin one of them
-/// was not probed.
+/// `plugin-browser`). Obsidian 1.15.1 refuses a plugin `open` with "Action
+/// "open" is already registered as a handler." (probed 2026-12-25); the
+/// others were not tried.
 pub const RESERVED_ACTIONS: &[&str] = &[
     "open",
     "new",
@@ -3249,7 +3250,9 @@ impl Runtime {
     /// A handler that traps or runs past its limit is started anew, and
     /// after [`MAX_STRIKES`] such calls in a row it is called for no more
     /// links until the plugin is loaded again: a page that opens links in a
-    /// loop costs three time limits, not one for each. One that answers
+    /// loop costs three time limits, not one for each (how many links run
+    /// at all without the person's answer to each is the app's to bound).
+    /// One that answers
     /// that many in a row with an error of its own is still called, and
     /// its errors are shown no more: `None` is such an error.
     pub fn handle_link(

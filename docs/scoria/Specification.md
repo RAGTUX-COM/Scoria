@@ -859,6 +859,10 @@ row goes to the end of the line before the table, and Escape **writes** the cell
 Obsidian what was typed is already in the note. Any other caret move or a click that is not on a cell
 closes the field first, so the keys can never go to a cell the caret has left. A click into a cell re-pads
 the table as Obsidian's does (`open_cell`, `repad_table_at`). **Not matched:** the re-pad while typing, next.
+None of it moves the view unless the caret's row would be off screen, however tall the table is: a clicked
+cell stays under the pointer, and a key that opens a cell scrolls the least that shows its row
+([[Development#The view under a table cell, and composing in a field, 2026-12-24]]; Scoria's own rule, not
+probed in Obsidian).
 See [[UI parity backlog#The table cell keyboard is a field that never lets go]].
 
 ### Typing into an empty table cell, 2026-12-24
@@ -1976,10 +1980,13 @@ open the edit stays in it; when it closes (Escape, a press elsewhere) the
 editor is held until the workspace answers, and a refused write opens it
 again in its card with the edit, the caret and its history, the notice
 saying so (`CanvasView::note_close_settled`). Undoing back to what the card
-read, or copying the text out, is the way to let it close. The one way an
-edit refused at that moment is still lost is the canvas itself going away
-(its tab shows another file or closes, the vault closes), as a tab's
-refused buffer is, and the notice says that too.
+read, or copying the text out, is the way to let it close. The canvas
+keeps such an edit behind a file of another kind, and when its own file is
+deleted outside, by the rule for unsaved edits in
+[[#Observed Bases write behavior, Obsidian 1.14.5 (installer build 1.13.7)]]
+("An external rewrite"). It is still lost when another canvas opens in the
+tab, or the group or the vault closes, as a tab's refused buffer is, and a
+notice says so.
 
 **One buffer per note, by the save rather than by the keystroke.** Before
 the card opens, an editor that holds the note with unsaved edits is written
@@ -4991,6 +4998,18 @@ planted; the caret inside a rendered inline-code widget in Live Preview, which
 cannot be reached by offset; and behavior under Vim mode, on mobile, or with
 an IME composition in flight.
 
+### Composing text in a field
+
+Scoria's rule, not probed in Obsidian, whose fields are elements the browser composes in. Text an input
+method composes (Chinese, Japanese, Korean, a dead key's accent) goes to the field that is open, and to the
+document only when none is: the inline title, a table cell, a property's key, value or list item, in Live
+Preview, the File properties pane and the reading view alike. The next step of a composition replaces the
+last, the commit replaces the composition, and cancelling it leaves the text as it was. Any other edit or
+caret move ends it. A table cell's composition is written to the note as its keys are, all of them in the
+cell's one undo step; a property's reaches the note when the field commits, which is one step. The
+candidate window is told the field's caret (in the title, the text's own position). With only a
+property's type menu open in the pane or the reading view, typed and composed text goes nowhere.
+
 ## Observed attachment paste behavior, Obsidian 1.14.4
 
 Observed on 2026-10-18 with a throwaway plugin in a scratch vault, on Obsidian
@@ -7868,6 +7887,16 @@ content** — the external name and limit both survived. Nothing clobbers an
 outside edit; it is only canonicalized.
 That base held no unsaved edit; for one that does, see
 [[#Observed a file changed on disk under unsaved edits, Obsidian 1.15.1 (installer build 1.13.7)]].
+
+**Scoria, with edits not yet saved** (one rule for a note, a canvas and a
+base): the save is refused unless the file is the bytes the view last read or
+wrote, so an earlier save put back by another program counts as that program's
+write. The edits stay on screen and a notice says the file changed. If the file
+is deleted outside they stay too, under a line saying that nothing saves them,
+the file is not made again, and one that comes back is taken up again. They are
+kept behind a file of another kind, and dropped, with a notice naming the file,
+when another file of the same kind opens in that group or the group or the vault
+closes. There is no way yet to save them beside the other program's version.
 
 **Unprobed:** `bases:change-view` and `bases:add-item`; the *Summarize...*
 submenu (the row opens something that is not a `.menu`, so its options were not
@@ -15990,8 +16019,13 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
     again, and the plugin is started anew as after a command, with `rescan` the first thing its
     handler hears next. A plugin that could not be started again (*Budgets*, below) is started
     by its next delivery, as by any other call; if it still cannot be, the batch it would have
-    been given is lost in the same way. Three such deliveries in a row and the plugin hears no
+    been given is lost in the same way. Three such deliveries with none that succeeded between
+    them and the plugin hears no
     more events until it is loaded again; its commands, code blocks and settings tab stay.
+  - *A handler's own errors.* A handler that answers with an error has it shown as a notice. The
+    third with no success between them says that its event errors are not shown again until the
+    plugin is loaded again, and they are not, the handler still being called and what it does
+    when it succeeds still being made and shown. A trap or a missed limit is shown all the same.
   - *Loaded again.* When the plugins are loaded again or the vault is closed, the events still
     waiting and a round of deliveries still under way belong to what was loaded before. The
     round stops the next time it takes the runtime, before a handler is called: no plugin of the
@@ -16075,12 +16109,21 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   within its ticks it is started at its next call instead, and that call says why when it
   still cannot. The ticks are of the wall clock, so a machine too busy to run a plugin can
   make a healthy one miss them. A component is at most 8 MiB,
-  a note handed to one at most 2 MiB, a plugin's linear memory at most 32 MiB. One answer of a
+  a note handed to one at most 2 MiB, a plugin's linear memories and tables at most 32 MiB
+  together, in however many modules (a table's entry counts 8 bytes on a 64-bit machine, and one
+  table has at most 10,000): growth past it is refused as WebAssembly refuses it, `memory.grow`
+  answering -1, and a component that starts larger is not loaded. The changes one call asks for
+  with `vault.modify` come to at most 64 MiB, each file counted once, its new text and the text
+  it replaces (an open note its new text alone): past that `vault.modify` answers an error and
+  the whole call changes nothing, its earlier changes, its `data.json` and its suggest modal
+  included and even if it answers `ok`. One answer of a
   plugin's, or the arguments of one call it makes to the host, copies at most 32 MiB out of it,
   counted as wasmtime copies: a string a list names twice counts twice. Past that the call is a
   trap ("the plugin stopped: it handed over more than 32 MiB at once"), with what a trap brings
   wherever it happens; in `commands` or `code-blocks` the plugin is not loaded. The message of an
-  error a plugin answers with is cut to 4,096 bytes, the most a notice may have.
+  error a plugin answers with is cut to 4,096 bytes, the most a notice may have. Of the code
+  blocks answered, 512 are kept and 32 MiB, source and Markdown together, those longest unused
+  going first; the plugin is called again for one that is gone when a note with it is next built.
 - **Compiled code.** Kept outside the vault, in Scoria's configuration folder (the one
   `scoria.json` is in): `plugin-cache/<name>.cwasm`, the name the SHA-256 of the component's
   bytes and of what wasmtime's compiled code depends on, the file the SHA-256 of the code followed

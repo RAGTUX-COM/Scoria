@@ -1130,6 +1130,10 @@ pub(crate) struct TableHost {
     /// The row or column a handle press selected, and the drag in progress.
     pub select: Option<TableSelect>,
     pub drag: Option<TableDragView>,
+    /// Filled as a table is laid out: the window bounds of its rows, the
+    /// header first. The editor reads it after each table of its own, to
+    /// know where in the table's height a caret is.
+    pub rows: Rc<RefCell<Vec<Bounds<Pixels>>>>,
     pub on_action: TableHandler,
 }
 
@@ -4283,7 +4287,13 @@ impl<'a> Renderer<'a> {
                     .children(plus(TableAxis::Row))
                     .children(plus(TableAxis::Col))
                     .child({
+                        let laid_out = host.map(|h| h.rows.clone());
                         let grid = div()
+                            .when_some(laid_out, |d, slot| {
+                                d.on_children_prepainted(move |rows, _, _| {
+                                    *slot.borrow_mut() = rows;
+                                })
+                            })
                             .w(px(table_width))
                             .flex_shrink_0()
                             .flex()
@@ -4891,6 +4901,7 @@ impl<'a> Renderer<'a> {
         let t = self.theme;
         let before = &field.text[..field.cursor];
         let after = &field.text[field.cursor..];
+        let caret = field.caret.clone();
         div()
             .flex()
             .flex_row()
@@ -4906,7 +4917,11 @@ impl<'a> Renderer<'a> {
                     .w(px(1.))
                     .h(px(t.base_font_size))
                     .when(self.caret_shown, |d| d.bg(t.tokens.interactive_accent))
-                    .flex_shrink_0(),
+                    .flex_shrink_0()
+                    // The input method puts its candidate window here.
+                    .child(
+                        canvas(move |bounds, _, _| caret.set(bounds), |_, _, _, _| {}).size_full(),
+                    ),
             )
             .child(SharedString::from(after.to_string()))
             .into_any_element()

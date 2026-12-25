@@ -617,6 +617,43 @@ Checked by five tests in `scoria-cache` over the probe's own notes: the linker's
 `New`, the space rule for `Two#Words`, the own note's block with comments, single quotes and a
 flow list, the note linked only from a property, and the CRLF and byte-order-mark copies.
 
+### Unsaved canvas and base edits, 2026-12-24
+
+Three ways an open canvas or base could lose work, noticed in review of the dropped save. Each was run
+first in the debug build in a private headless sway over the control socket, on a scratch vault, a note
+beside it as the control:
+
+| Case | Before | Now |
+| --- | --- | --- |
+| Deleted outside under an unsaved edit | canvas and base let go of, the edit with them, no notice; the note kept its buffer | kept on screen under the note's line, not made again; put back, the file takes the edit |
+| The canvas and the note open in its card both deleted | the card's edit lost, with a notice | the canvas stays with the card open |
+| An earlier save put back outside | **base only**: the clean view went on showing the later save, and the next save, or one already waiting, wrote over the file. Canvas and note were right | the base reloads, or its save is refused |
+| Edits kept over an outside change, then a note opened and the canvas or base again | the edits gone; the last notice said they were "still here" | still there |
+| The same, then another canvas, base or note opened in place of it | the same | dropped, as before, and a notice says so |
+
+A card's note was not lost when only its canvas was deleted: letting go of the canvas writes it.
+
+- **Letting go** (`release_canvas`, `release_bases`) asks `keeps_edits`: edits that are in no file stay,
+  as `release_buffer` keeps a dirty buffer, unless the user deleted that file here. With nothing open,
+  `left_on_screen` picks the view that goes on being painted (`detached` names it, whatever its kind),
+  and `holds_screen` keeps one that is behind another file from being painted over it. Such a view's
+  save is still tried, against the same check, but no longer reports each refusal.
+- **The base's last eight saves** are gone. They were kept so that a late event for an older save would
+  not be taken for an outside write, but whoever compares reads the file at that moment, so an older
+  event finds the newest bytes: eight saves in 0.2 s were not reloaded over without them. The canvas
+  and the note only ever knew the last.
+- **Dropping** is named wherever a view takes another file, a group closes or the vault is left or
+  reloaded (`report_discarded`). Leaving a vault also empties the views, so that a file of the same
+  name in the next one cannot meet the last one's edits.
+
+Three tests hold the decisions; that the workspace asks them was driven only.
+
+**Open: a way out for kept edits.** Only undoing the other program's change lets them be saved. A copy
+beside the file, a merge or a question is a product decision and is not built, and what Obsidian does
+was not probed. **Not covered:** quitting drops refused edits and no one sees the notice; a base
+embedded in a note whose file is deleted; a kept canvas or base renamed in Scoria, whose view does not
+follow the rename as the editor does.
+
 ### The index's long readers, 2026-12-24
 
 The follow-up to [[#The index's locks, 2026-12-24]]: the long readers of the index made short,
@@ -926,7 +963,8 @@ shapes, selected what Obsidian selects and left the note unchanged on disk.
 **Still open.** *Open link in default browser*, *Copy URL* and *Create this file*, which the same
 menus hold in Obsidian, are not drawn. Link suggestions still do not open in a cell. Clicking into the
 ragged 300-row table scrolled to its end: the re-pad reveals the caret's line, which is folded
-into the table. Leaving a cell that was typed in reveals the same line. Both did so before.
+into the table. Leaving a cell that was typed in reveals the same line. Both did so before, and are
+fixed in [[#The view under a table cell, and composing in a field, 2026-12-24]].
 
 ### Dashes and callout icons in Export to PDF, 2026-12-24
 
@@ -1497,7 +1535,8 @@ seconds after the edit (2.4 s under the touches); the canvas and the base rewrit
 unsaved edit kept the edit on screen and the other program's bytes on disk, with two notices in
 twelve seconds, "unsaved edits kept" and then the refused save's; and a clean base rewritten outside
 still reloaded. An edit kept that way has no way into the file but undoing the other program's
-change, as in a canvas or a note: opening something else drops it, after the refusal's notice.
+change, as in a canvas or a note: opening something else drops it, after the refusal's notice (less
+of it since [[#Unsaved canvas and base edits, 2026-12-24]]).
 
 Two traps for the next probe. Chromium's colour popup hears nothing from CDP, and nothing from
 sway's own `cursor` commands on a seat with no pointer: Xwayland and `xdotool` reach it, from the
@@ -1901,6 +1940,77 @@ thirteen blocks and checks that each block's source is still the sample's. The p
 covers the two new grammars. Five unit tests cover the hook. Disabling the hook fails three of
 them plus the Prism and Obsidian corpora (javascript, js, jsx); running it after JSX's walk
 fails `jsx.templates` in both corpora and one unit test.
+
+### The view under a table cell, and composing in a field, 2026-12-24
+
+Two faults in the editor, both there in 0.8.2.
+
+**The view jumped to the end of a tall table.** A table's source lines are folded into its first
+one, which has the whole table's height; the others have none. `reveal_cursor` added those heights
+up to the caret's line, so for a caret in any cell it came to the table's foot, and when that was
+under the view it scrolled there. Opening a cell of a ragged table asked for a reveal (its re-pad
+went through `after_edit`), and so did leaving a cell that had been typed in, a drop of a dragged
+row and the "+" bars. Now:
+
+- The table's grid reports its rows' boxes as it is laid out (`TableHost::rows`), the editor keeps
+  them by the table's first line (`table_rows`), and `reveal_cursor` takes the caret's row from
+  them (`table_row_at`). `least_reveal` moves the view only for a row that is not fully on screen;
+  one taller than the view counts as on screen while any of it shows.
+- A click asks for no reveal of its own. Closing a cell asks for none either: the key that closed
+  it reveals the caret it moves. Where a click does write something first (a property field, a cell
+  in a callout), the reveal waits for the frame, when the caret is in the clicked cell.
+- With the row known, a key that opens a cell now follows it off the screen, and so does typing in
+  a cell the view was scrolled away from. Before, neither did.
+
+**Composed text went to the document.** The editor's input handler gave a commit to the open field
+but everything else to the buffer: `replace_and_mark_text_in_range`, `marked_text_range`,
+`selected_text_range`, `text_for_range`, `bounds_for_range` and `unmark_text` knew of no field, the
+inline title included, whose `marked` nothing in the editor set. So a composition in a property's
+value wrote its preedit into the frontmatter at the document's caret, the commit went to the field,
+and the preedit stayed behind: typing `漢字` over `kan` left `kantitle: old` in the note. In the File
+properties pane and the reading view the same happened, and with only a type menu open there even
+plain typing reached the note, since that handler is registered for the menu too.
+
+The title's half (`inline_field`) now works on a trait, `Composing`, that `Editing` and
+`properties::Field` implement, and the editor's handler asks `Editor::composing` for the open field
+before it looks at the buffer. `Field` gained its `marked` range, dropped by any other edit or caret
+move, and a `CaretBox` its clones share, which the caret element fills as it is laid out: that is
+where the candidate window goes, on every surface. With no field open and another surface's menu
+holding the keyboard, the handler answers nothing. The reading view's own title already used
+`inline_field` in full.
+
+**Driven** in debug builds from before and after, each in a private headless sway. A ragged table of
+300 rows, over the control socket (scroll in pixels into the table):
+
+| | Before | After |
+| --- | --- | --- |
+| click a cell at the top of the note | 9052 | 0 |
+| scrolled to 2884, click a cell | 9052 | 2884 |
+| type there, click another cell | 9052 | 2884 |
+| type, scroll on to 4884, click a cell | under the table | 4884 |
+| click the text above, a cell typed in | 9052 | 0 |
+| at 5448, drag a row two down | 9153 | 5448 |
+
+Then 40 times Arrow Down and 60 times Arrow Up in the cells, typing after scrolling 2000 px away,
+Enter on the last row, undo and Ctrl+Home, each with the caret's row on screen.
+
+The input method was a real one as far as the app can tell: a small client of sway's
+`input-method-v2` that set a preedit `ni`, then `に𝒳`, cancelled it, and committed `漢字` over `kan`,
+and then `wtype` for a dead acute and `e`. In a table cell, a property's value and key, a list's
+trailing input, the inline title, the pane's value and the reading view's value and title, the text
+landed in the field alone and the note held exactly what the field committed; before, all but the
+reading view's title wrote into the note. One Ctrl+Z took a cell's whole composition. The rectangle
+sent to the compositor (`set_cursor_rectangle`) was in the field. It follows the caret a step late,
+as in the document: gpui asks before the frame that draws the new text.
+
+**Unit tests.** `inline_field` runs a composition through the title and each kind of property field:
+UTF-16 ranges after multi-byte text, a commit with text on both sides, the three ways a platform
+cancels, a selection replaced, a key ending a composition; `editor` has a cell's composition against
+the note's bytes and its undo, and the row geometry of a 300-row table.
+
+**Not checked.** A real input method (fcitx, ibus), X11, macOS and Windows; a popout; a composition
+in a callout's table. The property fields still have no selection, and no composition is underlined
+anywhere.
 
 ### The index's locks, 2026-12-24
 
@@ -11055,6 +11165,71 @@ are in [[Specification#Scoria plugins (experimental)]].
   failed but `what_is_under_the_bound_is_refused_by_its_own_limit`, which
   says what must not change. `lift.wasm` is built by `jig plugin-guest`, which
   left the other guests byte for byte as they were. Not run in the app.
+
+### What a plugin may hold in all, 2026-12-25
+
+The four gaps [[#What a plugin may hand the host, 2026-12-24]] saw on the way
+and left, each made to happen before it was closed. All four were real. The
+limits are in [[Specification#Scoria plugins (experimental)]], their constants
+together at the top of `crates/scoria-plugin/src/lib.rs`.
+
+- **Memory was per memory.** The test guest with twelve modules added, each
+  with a memory of 31 MiB, loaded: 372 MiB. wasmtime's `StoreLimits` holds
+  each memory and each table to a limit, and only their number in all.
+  `Limits`, a `ResourceLimiter` of the host's own, adds up what it grants:
+  `MAX_MEMORY`, 32 MiB, is now for the plugin, tables included at a pointer
+  an entry (sixteen of 10,000 were 1.2 MiB more). The number of memories,
+  tables and instances (16) and a table's entries (10,000) are as they were.
+  Growth past a memory's own maximum is refused by the limiter, before it is
+  counted; wasmtime's `memory_grow_failed` is not used to give anything back,
+  since it is also called for growth the limiter was never asked about, which
+  a guest could use to be credited what it holds. While a plugin is started
+  again after a trap its old instance is still there, so for that moment the
+  two may have 64 MiB between them.
+- **Staged changes had no total.** A guest changing 40 files to 2 MiB each in
+  one command had all 80 MiB written. `MAX_STAGED` is 64 MiB of what the host
+  holds for the changes: the new texts, and the texts of the files they
+  replace, kept to be compared before the write (now shared with the call's
+  record of what it read, no longer a second copy). So one call may rewrite
+  32 MiB of notes, more than fits its 100 ms with the reading of them.
+  Refusing the one change was not enough: a plugin that ignores the answer
+  and returns `ok` would leave the vault half changed. The call fails whole
+  (`answered`), its `data.json` and its modal too. `data.save` keeps one
+  text of at most 2 MiB, the last, and needs no total.
+- **Code blocks were kept by number alone.** 40 answers of 2 MiB held 81 MiB.
+  `Blocks` keeps 512 and `MAX_PROCESSED_BYTES`, 32 MiB, sources, paths and
+  answers together, and drops those longest unused, where at 512 the whole
+  cache was emptied. Dropping one draws nothing: the plugin is asked only
+  while a note's model is built, which its text, its settings or its opening
+  brings about and an answer does not. A note of more than fits therefore
+  costs a call for each block that did not fit at each build, and no loop. A
+  block over 2 MiB is refused before the cache is looked at, and its source
+  is no longer kept.
+- **A handler's own errors were reported at every delivery.** The menus' rule
+  fits by half. Three with no success between them and the third says that
+  they are not shown again until the plugin is loaded again; but the plugin
+  goes on hearing its events, where a menu's rows stop being asked for. A
+  menu that fails has nothing to offer, while a handler that answers with an
+  error was given its events and may be stopped by something passing: it is
+  refused `vault.modify` of a note in reading view, and three saves with such
+  a note open would have ended it for the session. The silence is not lifted
+  by a success, or a handler that fails three times in four would nag still.
+  An error no longer starts the count of traps again either: a handler that
+  trapped and failed by turns would have been neither switched off nor quiet.
+- **Not changed, seen on the way.** The files a call *reads* are kept until it
+  returns, to tell a write over a file that has since changed, and have no
+  total but its time limit. A handler that returns `ok` while the host cannot
+  make its change (a read-only file) has that said at every delivery: each
+  names a file that was not written, so none is hidden.
+- Tests: `a_plugins_memories_have_one_limit_together` and
+  `a_handler_that_keeps_failing_is_said_so_three_times` in `tests/host.rs`,
+  `a_call_that_changes_too_much_in_all_changes_nothing` and
+  `the_code_blocks_kept_are_bounded_in_bytes` in `tests/lift.rs`, each of
+  which failed before, and three in `src/lib.rs` for the arithmetic.
+  `lift.wat` learnt to change many files and to answer with many bytes; the
+  other guests are untouched. The example plugin was built and its commands,
+  fence, handler and tab run through the host over 300 notes of 20 KB, with
+  the clock's ticks. Not run in the app.
 
 ## Spike gates
 

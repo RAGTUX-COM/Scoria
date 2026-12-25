@@ -4966,6 +4966,66 @@ pick. A name typed in another case than a key the note has (`status` beside `Sta
 written with Tab makes a second key, as it did before; Enter takes the first row instead
 (`Status2` in the probe's vault).
 
+## Observed leaving an open field, Obsidian 1.15.1
+
+Probed on 2026-12-25 with `tools/obsidian-probe/open-field-leave.mjs` (installer 1.13.7, a
+private headless sway; the window title read "Obsidian 1.15.1" before and after; results in
+`tools/obsidian-probe/results/2026-12-25-open-field-leave.json`). The note had four
+properties (text, number, list, checkbox), a table and a nested list.
+
+- **Shift+Tab in a property field goes to the row's other field**, and back: from `status`'s
+  value to its name, to its value, to its name, for as many presses as were made; from a
+  name to that row's value, a checkbox's too. It never leaves the row and never changes the
+  note's text. What was typed is written on the way: `draftX` typed and Shift+Tab left
+  `status: draftX`, `ratinXg` typed in a name renamed the key.
+- **Tab** from a name goes to its value, then over the rows themselves (each row's container
+  takes focus, not its fields), "Add property", and the document.
+- **A switch of mode writes the field**: `markdown:toggle-preview`, `editor:toggle-source` and
+  Ctrl+E each left `status: draftX` on disk at once.
+- **Save does not**: with `draftX` typed, `editor:save-file` and Ctrl+S left the file as it was
+  and the field open and focused.
+- **The window closed with a field open**: a property's value and a property's name typed and
+  not left are **lost** (the bytes unchanged at the next launch); a table cell's text is
+  saved (`| Q1  | 2   |`); a name typed in the inline title renames nothing.
+
+Not looked at: the File properties pane and the reading view's block, a Bases cell, a canvas
+card, and a field with an input method's composition open.
+
+**Scoria** (2026-12-25):
+
+- Shift+Tab in a property field writes it and opens the row's other field
+  (`properties::other_part`), in Live Preview's block, the reading view's and the File
+  properties pane. Before, it outdented the line the hidden caret was on -- a list value's
+  `  - rock` in the frontmatter became `- rock` -- and in the reading view and the pane it
+  typed a tab into the field. A new row's empty name stays where it is, as Tab leaves it.
+- A switch of mode writes the open property field and the open table cell first
+  (`Editor::commit_open_fields`, from `Workspace::set_mode` and `Editor::set_live_preview`).
+  The field used to stay open and unseen in Source mode, where typing went to it and not to
+  the note.
+- Save leaves the field open and unwritten, as Obsidian does.
+- **Quit writes every open field, which Obsidian does not**: a property's value or name, a
+  table cell in a callout (a cell elsewhere is in the buffer on every key already), a Bases
+  cell, the fields of a note in a canvas card and of a hover preview being edited
+  (`Workspace::on_quit`). A departure on purpose: nothing typed is dropped. A Bases cell
+  opened and not typed into writes nothing. The inline title is the exception and renames
+  nothing, as in Obsidian: a rename rewrites links in other files and is not started on the
+  way out. "Reload app without saving" writes none of it, as its name says.
+- A composition an input method still has open when a field is written is written as it
+  stands, once: what the input method sends afterwards for that composition -- its last
+  steps, and its commit -- is dropped (`inline_field::LeftComposition`). The commit is known
+  by its text being the last step's, or by a step having come since the field closed: `ni
+  hao` composed on and committed as `你好` is dropped whole. A commit of other text with no
+  step before it cannot be told from a key and is typed at the caret. Driven with a client of
+  sway's `input-method-v2` over a switch to Source mode and over a quit (`ni` composed in
+  `status`'s value left `status: draftni` each time); fcitx and ibus were not installed.
+- **A name another row has is not written**, by any way of leaving the field (Tab, Enter,
+  Shift+Tab, a click away, a switch of mode, a quit): a new row named `status` beside
+  `status: draft`, or `rating` renamed to `status` (`properties::takes_a_rows_name`). Tab and
+  Enter go on to the value of the row that has the name. Written, the new row emptied the
+  other's value and the rename left the key twice, which Obsidian reads as no properties at
+  all. A name in another case is another key and is written, as before. **Unprobed**: what
+  Obsidian's own field does with such a name.
+
 ## Observed auto-pair behavior, Obsidian 1.14.4
 
 Observed on 2026-10-18 with a throwaway plugin in a scratch vault, against

@@ -1,0 +1,300 @@
+{
+ "probe": "open-field-leave",
+ "startedAt": "2026-12-25T14:39:32.188Z",
+ "steps": {
+  "s01": {
+   "ok": true,
+   "walks": {
+    "from status value, shift-tab": {
+     "walk": [
+      "DIV.metadata-input-longtext [status] \"draft\"",
+      "INPUT.metadata-property-key-input [status] \"status\"",
+      "DIV.metadata-input-longtext [status] \"draft\"",
+      "INPUT.metadata-property-key-input [status] \"status\"",
+      "DIV.metadata-input-longtext [status] \"draft\"",
+      "INPUT.metadata-property-key-input [status] \"status\"",
+      "DIV.metadata-input-longtext [status] \"draft\"",
+      "INPUT.metadata-property-key-input [status] \"status\""
+     ],
+     "bytesSame": true
+    },
+    "from status value, tab": {
+     "walk": [
+      "DIV.metadata-input-longtext [status] \"draft\"",
+      "DIV.metadata-property [status] \"draft\"",
+      "DIV.metadata-property [rating] \"\"",
+      "DIV.metadata-property [topics] \"rockash\"",
+      "DIV.metadata-property [done] \"\"",
+      "DIV.metadata-add-button text-icon-button \"Add property\"",
+      "DIV.cm-content cm-lineWrapping (document) \"Body line. A B 1 2 - item - nested\"",
+      "DIV.cm-content cm-lineWrapping (document) \"Body line. A B 1 2 - item - nested\""
+     ],
+     "bytesSame": true
+    },
+    "from rating value, shift-tab": {
+     "walk": [
+      "INPUT.metadata-input metadata-input-number [rating] \"3\"",
+      "INPUT.metadata-property-key-input [rating] \"rating\"",
+      "INPUT.metadata-input metadata-input-number [rating] \"3\"",
+      "INPUT.metadata-property-key-input [rating] \"rating\"",
+      "INPUT.metadata-input metadata-input-number [rating] \"3\"",
+      "INPUT.metadata-property-key-input [rating] \"rating\"",
+      "INPUT.metadata-input metadata-input-number [rating] \"3\"",
+      "INPUT.metadata-property-key-input [rating] \"rating\""
+     ],
+     "bytesSame": true
+    },
+    "from rating value, tab": {
+     "walk": [
+      "INPUT.metadata-input metadata-input-number [rating] \"3\"",
+      "DIV.metadata-property [topics] \"rockash\"",
+      "DIV.metadata-property [done] \"\"",
+      "DIV.metadata-add-button text-icon-button \"Add property\"",
+      "DIV.cm-content cm-lineWrapping (document) \"Body line. A B 1 2 - item - nested\"",
+      "DIV.cm-content cm-lineWrapping (document) \"Body line. A B 1 2 - item - nested\"",
+      "DIV.cm-content cm-lineWrapping (document) \"Body line. A B 1 2 - item - nested\"",
+      "DIV.cm-content cm-lineWrapping (document) \"Body line. A B 1 2 - item - nested\""
+     ],
+     "bytesSame": true
+    },
+    "from rating name, shift-tab": {
+     "walk": [
+      "INPUT.metadata-property-key-input [rating] \"rating\"",
+      "INPUT.metadata-input metadata-input-number [rating] \"3\"",
+      "INPUT.metadata-property-key-input [rating] \"rating\"",
+      "INPUT.metadata-input metadata-input-number [rating] \"3\"",
+      "INPUT.metadata-property-key-input [rating] \"rating\"",
+      "INPUT.metadata-input metadata-input-number [rating] \"3\"",
+      "INPUT.metadata-property-key-input [rating] \"rating\"",
+      "INPUT.metadata-input metadata-input-number [rating] \"3\""
+     ],
+     "bytesSame": true
+    },
+    "from rating name, tab": {
+     "walk": [
+      "INPUT.metadata-property-key-input [rating] \"rating\"",
+      "INPUT.metadata-input metadata-input-number [rating] \"3\"",
+      "DIV.metadata-property [topics] \"rockash\"",
+      "DIV.metadata-property [done] \"\"",
+      "DIV.metadata-add-button text-icon-button \"Add property\"",
+      "DIV.cm-content cm-lineWrapping (document) \"Body line. A B 1 2 - item - nested\"",
+      "DIV.cm-content cm-lineWrapping (document) \"Body line. A B 1 2 - item - nested\"",
+      "DIV.cm-content cm-lineWrapping (document) \"Body line. A B 1 2 - item - nested\""
+     ],
+     "bytesSame": true
+    },
+    "from status name, shift-tab": {
+     "walk": [
+      "INPUT.metadata-property-key-input [status] \"status\"",
+      "DIV.metadata-input-longtext [status] \"draft\"",
+      "INPUT.metadata-property-key-input [status] \"status\"",
+      "DIV.metadata-input-longtext [status] \"draft\"",
+      "INPUT.metadata-property-key-input [status] \"status\"",
+      "DIV.metadata-input-longtext [status] \"draft\"",
+      "INPUT.metadata-property-key-input [status] \"status\"",
+      "DIV.metadata-input-longtext [status] \"draft\""
+     ],
+     "bytesSame": true
+    },
+    "from status name, tab": {
+     "walk": [
+      "INPUT.metadata-property-key-input [status] \"status\"",
+      "DIV.metadata-input-longtext [status] \"draft\"",
+      "DIV.metadata-property [status] \"draft\"",
+      "DIV.metadata-property [rating] \"\"",
+      "DIV.metadata-property [topics] \"rockash\"",
+      "DIV.metadata-property [done] \"\"",
+      "DIV.metadata-add-button text-icon-button \"Add property\"",
+      "DIV.cm-content cm-lineWrapping (document) \"Body line. A B 1 2 - item - nested\""
+     ],
+     "bytesSame": true
+    },
+    "from done name, shift-tab": {
+     "walk": [
+      "INPUT.metadata-property-key-input [done] \"done\"",
+      "INPUT.metadata-input-checkbox [done] \"on\"",
+      "INPUT.metadata-property-key-input [done] \"done\"",
+      "INPUT.metadata-input-checkbox [done] \"on\"",
+      "INPUT.metadata-property-key-input [done] \"done\"",
+      "INPUT.metadata-input-checkbox [done] \"on\"",
+      "INPUT.metadata-property-key-input [done] \"done\"",
+      "INPUT.metadata-input-checkbox [done] \"on\""
+     ],
+     "bytesSame": true
+    },
+    "from done name, tab": {
+     "walk": [
+      "INPUT.metadata-property-key-input [done] \"done\"",
+      "INPUT.metadata-input-checkbox [done] \"on\"",
+      "DIV.metadata-add-button text-icon-button \"Add property\"",
+      "DIV.cm-content cm-lineWrapping (document) \"Body line. A B 1 2 - item - nested\"",
+      "DIV.cm-content cm-lineWrapping (document) \"Body line. A B 1 2 - item - nested\"",
+      "DIV.cm-content cm-lineWrapping (document) \"Body line. A B 1 2 - item - nested\"",
+      "DIV.cm-content cm-lineWrapping (document) \"Body line. A B 1 2 - item - nested\"",
+      "DIV.cm-content cm-lineWrapping (document) \"Body line. A B 1 2 - item - nested\""
+     ],
+     "bytesSame": true
+    }
+   },
+   "typedThenShiftTab": {
+    "focus": "INPUT.metadata-property-key-input [status] \"status\"",
+    "bytes": "---\nstatus: draftX\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n"
+   },
+   "nameTypedThenShiftTab": {
+    "focus": "INPUT.metadata-input metadata-input-number [ratinxg] \"3\"",
+    "bytes": "---\nstatus: draft\nratinXg: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n"
+   },
+   "ms": 68474
+  },
+  "s02": {
+   "ok": true,
+   "markdown:toggle-preview": {
+    "before": "DIV.metadata-input-longtext [status] \"draftX\"",
+    "focusAfter": "DIV.markdown-preview-view markdown-rendered node-insert-event is-readable- \"NotePropertiesdraftXrockashAdd propertystatus: draftX rating\"",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Note.md",
+      "mode": "preview",
+      "active": true
+     }
+    ],
+    "bytesAt300ms": "---\nstatus: draftX\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt3s": "---\nstatus: draftX\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n"
+   },
+   "editor:toggle-source": {
+    "before": "DIV.metadata-input-longtext [status] \"draftX\"",
+    "focusAfter": "DIV.cm-content cm-lineWrapping (document) \"---status: draftXrating: 3topics: - rock - ashdone: true---B\"",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Note.md",
+      "mode": "source",
+      "active": true
+     }
+    ],
+    "bytesAt300ms": "---\nstatus: draftX\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt3s": "---\nstatus: draftX\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n"
+   },
+   "editor:save-file": {
+    "before": "DIV.metadata-input-longtext [status] \"draftX\"",
+    "focusAfter": "DIV.metadata-input-longtext [status] \"draftX\"",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Note.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "bytesAt300ms": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt3s": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n"
+   },
+   "Ctrl+E": {
+    "focusAfter": "DIV.markdown-preview-view markdown-rendered node-insert-event is-readable- \"NotePropertiesdraftXrockashAdd propertystatus: draftX rating\"",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Note.md",
+      "mode": "preview",
+      "active": true
+     }
+    ],
+    "bytes": "---\nstatus: draftX\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n"
+   },
+   "Ctrl+S": {
+    "focusAfter": "DIV.metadata-input-longtext [status] \"draftX\"",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Note.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "bytes": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n"
+   },
+   "ms": 34593
+  },
+  "s03-value": {
+   "ok": true,
+   "case": "value",
+   "focus": "DIV.metadata-input-longtext [status] \"draftQ\"",
+   "bytesBeforeQuit": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+   "filesBeforeQuit": [
+    "Note.md",
+    "Other.md"
+   ],
+   "quit": "ok",
+   "bytesAfterQuit": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+   "filesAfterQuit": [
+    "Note.md",
+    "Other.md"
+   ],
+   "ms": 5928
+  },
+  "s03-key": {
+   "ok": true,
+   "case": "key",
+   "focus": "INPUT.metadata-property-key-input [rating] \"ratinQg\"",
+   "bytesBeforeQuit": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+   "filesBeforeQuit": [
+    "Note.md",
+    "Other.md"
+   ],
+   "quit": "ok",
+   "bytesAfterQuit": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+   "filesAfterQuit": [
+    "Note.md",
+    "Other.md"
+   ],
+   "ms": 5888
+  },
+  "s03-cell": {
+   "ok": true,
+   "case": "cell",
+   "focus": "DIV.cm-content cm-lineWrapping (document) \"Q1\"",
+   "bytesBeforeQuit": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+   "filesBeforeQuit": [
+    "Note.md",
+    "Other.md"
+   ],
+   "quit": "ok",
+   "bytesAfterQuit": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| Q1  | 2   |\n\n- item\n\t- nested\n",
+   "filesAfterQuit": [
+    "Note.md",
+    "Other.md"
+   ],
+   "ms": 5996
+  },
+  "s03-title": {
+   "ok": true,
+   "case": "title",
+   "focus": "DIV.inline-title \"NoQte\"",
+   "bytesBeforeQuit": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+   "filesBeforeQuit": [
+    "Note.md",
+    "Other.md"
+   ],
+   "quit": "ok",
+   "bytesAfterQuit": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+   "filesAfterQuit": [
+    "Note.md",
+    "Other.md"
+   ],
+   "ms": 5768
+  }
+ },
+ "trust": null,
+ "windowAtStart": {
+  "title": "Note - vault-open-field-leave - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "windowAtEnd": {
+  "title": "Note - vault-open-field-leave - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T14:39:39.298Z"
+}

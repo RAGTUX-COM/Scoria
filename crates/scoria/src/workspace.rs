@@ -9623,6 +9623,14 @@ impl Workspace {
 
     pub fn set_mode(&mut self, mode: ViewMode, window: &mut Window, cx: &mut Context<Self>) {
         self.reset_preview(cx);
+        // A field open in the mode being left is written first, as Obsidian
+        // writes it (`open-field-leave.mjs`, `s02`): the view shown next is
+        // built from the note with it, and no field stays open unseen.
+        if mode != self.mode {
+            self.editor.update(cx, |e, cx| {
+                e.commit_open_fields(cx);
+            });
+        }
         if mode == ViewMode::Graph && self.mode != ViewMode::Graph {
             self.mode_before_graph = self.mode;
         }
@@ -18936,12 +18944,63 @@ impl Workspace {
             .update(cx, |s, cx| s.set_ribbon_hidden(items, cx));
     }
 
+    /// Text typed into a field of a note and not entered is written into
+    /// the note, in every editor there is, as the keyboard leaving the field
+    /// writes it ([`Editor::commit_open_fields`]): a property's name or
+    /// value, on whichever surface, and a table cell. The save that follows
+    /// then has it. Obsidian 1.15.1 loses what a property's field holds when
+    /// its window closes; here nothing typed is dropped by a quit
+    /// ([[Specification#Observed leaving an open field, Obsidian 1.15.1]]).
+    fn commit_open_fields(&mut self, cx: &mut Context<Self>) {
+        let mut editors: Vec<Entity<Editor>> =
+            self.groups.iter().map(|g| g.editor.clone()).collect();
+        editors.extend(
+            self.hover_preview
+                .shown
+                .iter()
+                .filter_map(|s| s.editing.clone()),
+        );
+        for editor in editors {
+            editor.update(cx, |e, cx| {
+                e.commit_open_fields(cx);
+            });
+        }
+        let canvases: Vec<Entity<CanvasView>> =
+            self.groups.iter().map(|g| g.canvas.clone()).collect();
+        for canvas in canvases {
+            canvas.update(cx, |c, cx| c.commit_open_fields(cx));
+        }
+    }
+
+    /// The cell open in each base is written to its note, as a press outside
+    /// the cell writes it. After the notes are saved: a note with unsaved
+    /// edits takes no cell, and the write is to the file. Made here and not
+    /// by the view's event, which would be heard once the vault had gone.
+    fn commit_open_cells(&mut self, cx: &mut Context<Self>) {
+        let mut views: Vec<Entity<BasesView>> =
+            self.groups.iter().map(|g| g.bases.clone()).collect();
+        views.extend(self.embed_views.all());
+        for view in views {
+            match view.update(cx, |b, cx| b.take_cell_edit(cx)) {
+                Some(crate::bases::edit::CellWrite::Typed { path, key, typed }) => {
+                    self.set_note_property(&view, path, key, typed, cx)
+                }
+                Some(crate::bases::edit::CellWrite::Value { path, key, value }) => {
+                    self.set_note_properties(&view, vec![(path, vec![(key, value)])], cx)
+                }
+                None => {}
+            }
+        }
+    }
+
     /// Everything that has to reach the disk before the app goes away: the
     /// note's unsaved edits and the layout. Edits their file cannot take go
     /// to a copy; false when one could not be written either, and the app
     /// has to stay ([`Self::rescue_all`]).
     pub fn on_quit(&mut self, cx: &mut Context<Self>) -> bool {
+        self.commit_open_fields(cx);
         self.flush_save(cx);
+        self.commit_open_cells(cx);
         self.flush_preview_save(cx);
         if !self.rescue_all(cx) {
             return false;

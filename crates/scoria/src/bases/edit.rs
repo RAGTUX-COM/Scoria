@@ -522,6 +522,23 @@ pub fn typed_change<'a>(opened: &str, typed: &'a str) -> Option<&'a str> {
     (typed != opened).then_some(typed)
 }
 
+/// What leaving an open cell writes to its note.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum CellWrite {
+    /// A text or number cell's text, read as the property's type.
+    Typed {
+        path: String,
+        key: String,
+        typed: String,
+    },
+    /// A list cell's items with the one typed after them.
+    Value {
+        path: String,
+        key: String,
+        value: Value,
+    },
+}
+
 /// A key that ends an item in a list cell's input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PillKey {
@@ -1781,30 +1798,39 @@ impl BasesView {
     /// cell, a press outside the field and opening another cell all come
     /// here; the keys of a list cell go to [`BasesView::list_cell_key`].
     pub(super) fn commit_cell_edit(&mut self, cx: &mut Context<Self>) {
-        let Some(edit) = self.editing.cell.take() else {
-            return;
-        };
-        let typed = match self.editing.field.as_ref() {
-            Some(field) => field.read(cx).text().to_string(),
-            None => return,
-        };
+        match self.take_cell_edit(cx) {
+            Some(CellWrite::Typed { path, key, typed }) => self.write_cell(&path, &key, &typed, cx),
+            Some(CellWrite::Value { path, key, value }) => {
+                self.write_cell_value(&path, &key, value, cx)
+            }
+            None => {}
+        }
+    }
+
+    /// Closes the open cell and hands back what it would write, unwritten:
+    /// [`BasesView::commit_cell_edit`] for a caller that has to make the
+    /// write itself and at once. The workspace does as the app or the vault
+    /// goes, when an event from here would be heard after the last save.
+    pub(crate) fn take_cell_edit(&mut self, cx: &mut Context<Self>) -> Option<CellWrite> {
+        let edit = self.editing.cell.take()?;
+        let typed = self.editing.field.as_ref()?.read(cx).text().to_string();
         self.editing.suggestions = false;
         self.editing.suggest = None;
+        cx.notify();
         match self.editing.pills.take() {
             // A list cell: what is typed in the input after the pills is one
             // more item, and an empty input writes nothing.
-            Some(pills) => {
-                if let Some(value) = add_pill(&pills.items, &typed) {
-                    self.write_cell_value(&edit.path, &edit.key, value, cx);
-                }
-            }
-            None => {
-                if let Some(typed) = typed_change(&self.editing.opened, &typed) {
-                    self.write_cell(&edit.path, &edit.key, typed, cx);
-                }
-            }
+            Some(pills) => add_pill(&pills.items, &typed).map(|value| CellWrite::Value {
+                path: edit.path,
+                key: edit.key,
+                value,
+            }),
+            None => typed_change(&self.editing.opened, &typed).map(|typed| CellWrite::Typed {
+                path: edit.path,
+                key: edit.key,
+                typed: typed.to_string(),
+            }),
         }
-        cx.notify();
     }
 
     /// The field closes and nothing more is written: Escape in a text or

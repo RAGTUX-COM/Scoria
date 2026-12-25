@@ -4592,8 +4592,14 @@ pub struct Workspace {
     last_loose: u64,
     /// The edits the last quit was refused for: their paths and text.
     given_up: Vec<(String, String)>,
+    /// When quitting or leaving the vault was last refused for those: asked
+    /// again at once (a second press, a key held down) it is refused again.
+    refused_at: Option<Instant>,
     /// Edits are being saved or copied because what holds them goes.
     rescuing: bool,
+    /// The copies [`Self::copy_away`] wrote, file and copy, until whoever
+    /// asked for them says whether the window stays to show their notices.
+    copied: Vec<(String, String)>,
     /// Edits that could be saved with another program's change, and wait.
     merge_waits: Vec<kept::MergeWait>,
     /// The keyboard's place while it is on a notice's buttons, and the
@@ -5688,7 +5694,9 @@ impl Workspace {
             loose: Vec::new(),
             last_loose: 0,
             given_up: Vec::new(),
+            refused_at: None,
             rescuing: false,
+            copied: Vec::new(),
             merge_waits: Vec::new(),
             notice_focus: cx.focus_handle(),
             notice_pick: None,
@@ -5786,6 +5794,7 @@ impl Workspace {
         // vault: the next one may have a file of the same name.
         self.loose.clear();
         self.given_up.clear();
+        self.refused_at = None;
         self.notices.keep_only(Vec::new());
         self.clear_buffer(cx);
         self.canvas.update(cx, |c, cx| c.release(cx));
@@ -6602,6 +6611,7 @@ impl Workspace {
             self.rebuild_commands(&state, None, cx);
         }
         self.embed_views.set_state(Some(state.clone()));
+        self.report_left_copies(cx);
         // The vault window comes back at the zoom it was left at.
         let level = zoom::load_level(&state.root);
         if level != self.zoom_level {
@@ -13340,7 +13350,7 @@ impl Workspace {
                         b.rename_path(&from, &to);
                     });
                 }
-                self.apply_rename(outcome, cx);
+                self.apply_rename(outcome, (from, to), cx);
             }
             Err(err) if self.modal == Modal::Prompt => {
                 self.prompt.update(cx, |p, cx| p.set_error(err, cx))
@@ -13351,12 +13361,20 @@ impl Workspace {
 
     /// Follows the open note and the history to their new paths, then
     /// refreshes everything the way a filesystem event would.
-    fn apply_rename(&mut self, outcome: RenameOutcome, cx: &mut Context<Self>) {
+    fn apply_rename(
+        &mut self,
+        outcome: RenameOutcome,
+        moved: (&str, &str),
+        cx: &mut Context<Self>,
+    ) {
         let renamed: HashMap<&str, &str> = outcome
             .renamed
             .iter()
             .map(|(a, b)| (a.as_str(), b.as_str()))
             .collect();
+        // Also where a file is that another program deleted, of which a
+        // view still holds edits: in no list, but in the folder that moved.
+        let after = |path: &str| kept::path_after(path, &renamed, moved);
         // A note's fold record follows it to its new path.
         if let Some(root) = self.state.as_ref().map(|s| s.root.clone()) {
             if let Some(store) = self.fold_store(&root) {
@@ -13366,40 +13384,38 @@ impl Workspace {
             }
         }
         for entry in &mut self.history {
-            if let Some(new) = renamed.get(entry.path.as_str()) {
-                entry.path = new.to_string();
+            if let Some(new) = after(&entry.path) {
+                entry.path = new;
             }
         }
         for tab in self.stashed_tabs_mut() {
             for entry in &mut tab.history {
-                if let Some(new) = renamed.get(entry.path.as_str()) {
-                    entry.path = new.to_string();
+                if let Some(new) = after(&entry.path) {
+                    entry.path = new;
                 }
             }
             if let Some(path) = tab.path.as_mut() {
-                if let Some(new) = renamed.get(path.as_str()) {
-                    *path = new.to_string();
+                if let Some(new) = after(path) {
+                    *path = new;
                 }
             }
         }
         // Every group's views follow the rename, the active one's included.
         for group in &self.groups {
             group.editor.update(cx, |e, _| {
-                if let Some(new) = renamed.get(e.name.as_ref()) {
-                    e.set_name(new.to_string());
+                if let Some(new) = after(e.name.as_ref()) {
+                    e.set_name(new);
                 }
             });
             group.reading.update(cx, |r, _| {
-                if let Some(new) = r.path.as_deref().and_then(|p| renamed.get(p)) {
-                    r.renamed(new);
+                if let Some(new) = r.path.as_deref().and_then(&after) {
+                    r.renamed(&new);
                 }
             });
         }
-        self.kept_renamed(&renamed, cx);
-        if let Some(current) = self.current.clone() {
-            if let Some(new) = renamed.get(current.as_str()) {
-                self.current = Some(new.to_string());
-            }
+        self.kept_renamed(&after, cx);
+        if let Some(new) = self.current.as_deref().and_then(&after) {
+            self.current = Some(new);
         }
         // Obsidian says nothing about the rename itself. It shows one
         // Notice, and only when links were rewritten:

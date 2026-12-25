@@ -1140,22 +1140,18 @@ impl CanvasView {
     }
 
     /// Files were renamed in Scoria: the canvas, and a note open in a card,
-    /// follow theirs with what they hold.
-    pub fn renamed(
-        &mut self,
-        renamed: &std::collections::HashMap<&str, &str>,
-        cx: &mut Context<Self>,
-    ) {
-        if let Some(new) = self.path.as_deref().and_then(|p| renamed.get(p)) {
-            self.path = Some(new.to_string());
+    /// follow theirs with what they hold, to where `after` says each is.
+    pub fn renamed(&mut self, after: &dyn Fn(&str) -> Option<String>, cx: &mut Context<Self>) {
+        if let Some(new) = self.path.as_deref().and_then(after) {
+            self.path = Some(new);
             self.cards.set_canvas_path(self.path.clone());
         }
         let cards = self.card_editor.iter_mut().chain(&mut self.closing_notes);
         for card in cards.chain(&mut self.refused_note) {
             if let Some(note) = card.note.as_mut() {
-                if let Some(new) = renamed.get(note.path.as_str()) {
-                    note.path = new.to_string();
-                    card.editor.update(cx, |e, _| e.set_name(new.to_string()));
+                if let Some(new) = after(note.path.as_str()) {
+                    note.path = new.clone();
+                    card.editor.update(cx, |e, _| e.set_name(new));
                 }
             }
         }

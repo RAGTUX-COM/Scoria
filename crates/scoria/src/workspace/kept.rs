@@ -196,6 +196,25 @@ fn is_under(path: &str, under: &str) -> bool {
             .is_some_and(|rest| rest.starts_with('/'))
 }
 
+/// Where the file at `path` is after a rename in Scoria, `None` when it is
+/// where it was. `renamed` lists the files that moved, and `moved` is what
+/// was renamed, from and to. A file another program deleted is in no list,
+/// but the edits kept of it belong beside where it was, and that folder is
+/// now the one under the new name: left at the old path, their copy would
+/// make the folder the user just renamed again.
+pub(super) fn path_after(
+    path: &str,
+    renamed: &HashMap<&str, &str>,
+    moved: (&str, &str),
+) -> Option<String> {
+    if let Some(new) = renamed.get(path) {
+        return Some(new.to_string());
+    }
+    let (from, to) = (moved.0.trim_matches('/'), moved.1.trim_matches('/'));
+    let rest = path.strip_prefix(from)?;
+    (from != to && rest.starts_with('/')).then(|| format!("{to}{rest}"))
+}
+
 /// How often a save may find the file changed again after merging.
 const MERGE_TRIES: usize = 3;
 
@@ -230,6 +249,93 @@ pub(super) struct MergeWait {
 fn just_written(path: &Path) -> bool {
     let changed = std::fs::metadata(path).and_then(|m| m.modified());
     changed.is_ok_and(|at| at.elapsed().is_ok_and(|past| past < STILL_WRITTEN))
+}
+
+/// How long after a refusal to quit or to leave the vault the same question
+/// is refused again. Longer than a keyboard waits before it repeats a key
+/// that is held down, and long enough for the notice to be on screen.
+const REFUSED_FOR: Duration = Duration::from_secs(1);
+
+/// Whether asking again to quit or to leave the vault goes through, with
+/// edits that can be written nowhere: only when the same edits were refused
+/// before (`same`), and that was not just now. Ctrl+Q pressed twice, or held
+/// down until the key repeats, asked a second time before the refusal was
+/// even drawn, and the edits went with the app unread.
+fn gives_way(same: bool, since_refused: Option<Duration>) -> bool {
+    same && since_refused.is_some_and(|since| since >= REFUSED_FOR)
+}
+
+/// Where the copies written as the vault at `root` was left are listed:
+/// `kept-copies/<vault id>.json` under Scoria's configuration folder, beside
+/// the fold records and never in the vault. The notice that names such a
+/// copy goes with the window, so the list is what says it again when the
+/// vault is opened next ([`Workspace::report_left_copies`]).
+fn left_copies_file(root: &Path) -> Option<PathBuf> {
+    let dir = scoria_vault::registry::config_dir()?;
+    let name = format!("{}.json", crate::fold::vault_id(root));
+    Some(dir.join("kept-copies").join(name))
+}
+
+/// The list in `file`: each file whose edits went to a copy, and the copy.
+/// A file that is missing or is something else lists nothing.
+fn left_copies(file: &Path) -> Vec<(String, String)> {
+    let bytes = std::fs::read(file).ok();
+    let list = bytes.and_then(|b| serde_json::from_slice(&b).ok());
+    list.unwrap_or_default()
+}
+
+/// Adds `copies` to the list in `file`, after those of an earlier leaving
+/// that have not been said yet.
+fn note_left_copies(file: &Path, copies: &[(String, String)]) -> std::io::Result<()> {
+    if copies.is_empty() {
+        return Ok(());
+    }
+    let mut all = left_copies(file);
+    all.extend(copies.iter().cloned());
+    if let Some(folder) = file.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    std::fs::write(file, serde_json::to_vec(&all)?)
+}
+
+/// The list in `file`, which is then forgotten: each copy is said once.
+fn take_left_copies(file: &Path) -> Vec<(String, String)> {
+    let all = left_copies(file);
+    std::fs::remove_file(file).ok();
+    all
+}
+
+/// What is said of a copy written as the vault was left.
+fn left_copy_message(path: &str, copy: &str) -> String {
+    format!(
+        "When this vault was last closed, your unsaved edits to “{path}” could not \
+         be saved in it. They are in “{copy}”."
+    )
+}
+
+/// How many copies get a notice each. More would push the first ones off
+/// the top of the window before anybody has read them.
+const LEFT_COPIES_SAID: usize = 5;
+
+/// The notices for `copies`, file and copy: one each, or one for all of
+/// them when they are many, which names the first few copies.
+fn left_copy_messages(copies: &[(String, String)]) -> Vec<String> {
+    if copies.len() <= LEFT_COPIES_SAID {
+        let one = |(path, copy): &(String, String)| left_copy_message(path, copy);
+        return copies.iter().map(one).collect();
+    }
+    let named = LEFT_COPIES_SAID - 1;
+    let names: Vec<String> = copies[..named]
+        .iter()
+        .map(|(_, copy)| format!("“{copy}”"))
+        .collect();
+    vec![format!(
+        "When this vault was last closed, your unsaved edits to {} files could not be \
+         saved in them. They are in copies beside them: {} and {} more.",
+        copies.len(),
+        names.join(", "),
+        copies.len() - named
+    )]
 }
 
 impl Workspace {
@@ -854,6 +960,8 @@ impl Workspace {
             }
         }
         self.rescuing = nested;
+        // The window stays, and the notices of these copies with it.
+        self.copied.clear();
         self.review_kept(cx);
     }
 
@@ -871,6 +979,7 @@ impl Workspace {
                     ),
                     cx,
                 );
+                self.copied.push((held.path.clone(), copy));
                 self.discard(held, cx);
                 None
             }
@@ -948,7 +1057,8 @@ impl Workspace {
     /// notice, when some of it could be written nowhere: whoever asked must
     /// not go on, and the edits are where they were. Asked again with the
     /// same edits still held, it gives up and answers true, or a full disk
-    /// would keep the app open for good.
+    /// would keep the app open for good; but not when it is asked again at
+    /// once ([`gives_way`]).
     pub(super) fn rescue_all(&mut self, cx: &mut Context<Self>) -> bool {
         let mut left = Vec::new();
         let nested = std::mem::replace(&mut self.rescuing, true);
@@ -959,8 +1069,10 @@ impl Workspace {
             }
         }
         self.rescuing = nested;
+        self.note_copies_for_next_time();
         self.review_kept(cx);
-        let asked_before = left == self.given_up;
+        let since = self.refused_at.map(|at| at.elapsed());
+        let asked_before = gives_way(left == self.given_up, since);
         if !left.is_empty() && !asked_before {
             let names: Vec<&str> = left.iter().map(|(path, _)| path.as_str()).collect();
             let names = names.join(", ");
@@ -970,6 +1082,9 @@ impl Workspace {
             );
         }
         let safe = left.is_empty() || asked_before;
+        // Every refusal starts the wait again, so a key that is held down
+        // never gets through.
+        self.refused_at = (!safe).then(Instant::now);
         self.given_up = left;
         safe
     }
@@ -995,7 +1110,43 @@ impl Workspace {
                 }
             }
         }
+        if safe {
+            self.note_copies_for_next_time();
+        }
         safe || self.rescue_all(cx)
+    }
+
+    /// The copies just written are named in notices of a window that is
+    /// about to go, or of a vault about to be left: they are listed outside
+    /// the vault, to be said when it opens next. A list that cannot be
+    /// written is done without; the copies are beside their files.
+    fn note_copies_for_next_time(&mut self) {
+        let copied = std::mem::take(&mut self.copied);
+        let file = self.state.as_ref().and_then(|s| left_copies_file(&s.root));
+        if let Some(file) = file {
+            note_left_copies(&file, &copied).ok();
+        }
+    }
+
+    /// The vault has opened: says which copies were written as it was last
+    /// left, by quitting among other ways, when nobody could read the
+    /// notice. One that is gone since is not named, and many are named in
+    /// one notice.
+    pub(super) fn report_left_copies(&mut self, cx: &mut Context<Self>) {
+        let Some(state) = self.state.clone() else {
+            return;
+        };
+        let Some(file) = left_copies_file(&state.root) else {
+            return;
+        };
+        // The list is outside the vault and anything may be in it: only a
+        // file in the vault is named, and no link.
+        let there = |copy: &str| state.vault().write_path(copy).is_ok_and(|at| at.is_file());
+        let mut copies = take_left_copies(&file);
+        copies.retain(|(_, copy)| there(copy));
+        for message in left_copy_messages(&copies) {
+            self.report(message, cx);
+        }
     }
 
     /// The file or folder at `path` was deleted in Scoria: edits made in it
@@ -1056,33 +1207,46 @@ impl Workspace {
         }
     }
 
-    /// Files were renamed in Scoria: what is unsaved follows them.
-    pub(super) fn kept_renamed(&mut self, renamed: &HashMap<&str, &str>, cx: &mut Context<Self>) {
+    /// Files were renamed in Scoria: what is unsaved follows them, to where
+    /// `after` says each file is now ([`path_after`]).
+    pub(super) fn kept_renamed(
+        &mut self,
+        after: &dyn Fn(&str) -> Option<String>,
+        cx: &mut Context<Self>,
+    ) {
         for group in &self.groups {
-            group.canvas.update(cx, |c, cx| c.renamed(renamed, cx));
+            group.canvas.update(cx, |c, cx| c.renamed(after, cx));
         }
         let mut bases: Vec<Entity<BasesView>> =
             self.groups.iter().map(|g| g.bases.clone()).collect();
         bases.extend(self.embed_views.all());
         for view in bases {
             view.update(cx, |b, _| {
-                if let Some(new) = b.path().and_then(|p| renamed.get(p)) {
-                    b.renamed(new);
+                if let Some(new) = b.path().and_then(after) {
+                    b.renamed(&new);
                 }
             });
         }
         for shown in &self.hover_preview.shown {
             if let Some(editor) = &shown.editing {
                 editor.update(cx, |e, _| {
-                    if let Some(new) = renamed.get(e.name.as_ref()) {
-                        e.set_name(new.to_string());
+                    if let Some(new) = after(e.name.as_ref()) {
+                        e.set_name(new);
                     }
                 });
             }
         }
         for loose in &mut self.loose {
-            if let Some(new) = renamed.get(loose.path.as_str()) {
-                loose.path = new.to_string();
+            if let Some(new) = after(&loose.path) {
+                loose.path = new;
+            }
+        }
+        // The line over a view whose file is gone names the file, and is
+        // how that view is found again.
+        let groups = self.groups.iter_mut().map(|g| &mut g.detached);
+        for detached in groups.chain([&mut self.detached]) {
+            if let Some(new) = detached.as_deref().and_then(after) {
+                *detached = Some(new.into());
             }
         }
     }
@@ -1309,6 +1473,115 @@ mod tests {
     fn a_folder_holds_what_is_in_it() {
         assert!(is_under("F/N.md", "F") && is_under("F/G/N.md", "F") && is_under("F.md", "F.md"));
         assert!(!is_under("Fa/N.md", "F") && !is_under("F.md", "F") && !is_under("F", "F/N.md"));
+    }
+
+    /// Edits kept of a canvas, a base or a note follow a rename in Scoria:
+    /// the file's own, its folder's, and its folder's when another program
+    /// deleted the file and no list names it.
+    #[test]
+    fn kept_edits_follow_a_rename_also_of_a_file_that_is_gone() {
+        let listed = [
+            ("F/In.canvas", "G/In.canvas"),
+            ("F/Sub/B.base", "G/Sub/B.base"),
+        ];
+        let renamed: HashMap<&str, &str> = listed.into_iter().collect();
+        let after = |path: &str| path_after(path, &renamed, ("F", "G"));
+        assert_eq!(after("F/In.canvas").as_deref(), Some("G/In.canvas"));
+        assert_eq!(after("F/Sub/B.base").as_deref(), Some("G/Sub/B.base"));
+        // Deleted by another program: in the vault's list no more.
+        assert_eq!(after("F/Gone.canvas").as_deref(), Some("G/Gone.canvas"));
+        assert_eq!(after("F/Sub/Gone.md").as_deref(), Some("G/Sub/Gone.md"));
+        // Not in that folder.
+        assert_eq!(after("Fa/In.canvas"), None);
+        assert_eq!(after("F.canvas"), None);
+        assert_eq!(after("Other/F/In.canvas"), None);
+        assert_eq!(after("F"), None);
+
+        // A move to another folder and to the vault's top.
+        let none = HashMap::new();
+        let moved = path_after("A/F/Gone.base", &none, ("A/F", "B/C/F"));
+        assert_eq!(moved.as_deref(), Some("B/C/F/Gone.base"));
+        let moved = path_after("A/F/Gone.base", &none, ("A/F/", "F"));
+        assert_eq!(moved.as_deref(), Some("F/Gone.base"));
+
+        // One file renamed takes nothing along that only begins like it.
+        let one: HashMap<&str, &str> = [("C.canvas", "D.canvas")].into_iter().collect();
+        let after = |path: &str| path_after(path, &one, ("C.canvas", "D.canvas"));
+        assert_eq!(after("C.canvas").as_deref(), Some("D.canvas"));
+        assert_eq!(after("C.canvas.md"), None);
+        assert_eq!(after("C 1.canvas"), None);
+    }
+
+    /// The copies written as a vault is left are listed outside it, said
+    /// once when it opens next and then forgotten.
+    #[test]
+    fn copies_written_at_quit_are_listed_until_they_are_said() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("kept-copies").join("0123.json");
+        let pair = |a: &str, b: &str| (a.to_string(), b.to_string());
+        assert!(take_left_copies(&file).is_empty());
+        // Nothing copied writes nothing.
+        note_left_copies(&file, &[]).unwrap();
+        assert!(!file.exists());
+
+        let first = [
+            pair("C.canvas", "C 1.canvas"),
+            pair("F/B.base", "F/B 1.base"),
+        ];
+        note_left_copies(&file, &first).unwrap();
+        // Left a second time before it was opened: both are still to say.
+        note_left_copies(&file, &[pair("N.md", "N 2.md")]).unwrap();
+        let mut all = first.to_vec();
+        all.push(pair("N.md", "N 2.md"));
+        assert_eq!(left_copies(&file), all);
+        assert_eq!(take_left_copies(&file), all);
+        assert!(!file.exists());
+        assert!(take_left_copies(&file).is_empty());
+
+        // A list that is something else says nothing and is cleared away.
+        std::fs::write(&file, "{").unwrap();
+        assert!(take_left_copies(&file).is_empty());
+        assert!(!file.exists());
+
+        let said = left_copy_message("F/B.base", "F/B 1.base");
+        assert!(said.contains("“F/B.base”") && said.contains("“F/B 1.base”"));
+    }
+
+    /// A few copies get a notice each; dozens would push the first off the
+    /// window, so they share one that counts them all.
+    #[test]
+    fn many_copies_written_at_quit_are_said_in_one_notice() {
+        let copies = |n: usize| -> Vec<(String, String)> {
+            (0..n)
+                .map(|i| (format!("N{i}.md"), format!("N{i} 1.md")))
+                .collect()
+        };
+        assert!(left_copy_messages(&[]).is_empty());
+        let few = left_copy_messages(&copies(LEFT_COPIES_SAID));
+        assert_eq!(few.len(), LEFT_COPIES_SAID);
+        assert_eq!(few[0], left_copy_message("N0.md", "N0 1.md"));
+
+        let many = left_copy_messages(&copies(40));
+        assert_eq!(many.len(), 1);
+        assert!(many[0].contains("to 40 files"));
+        assert!(many[0].contains("“N0 1.md”, “N1 1.md”, “N2 1.md”, “N3 1.md” and 36 more."));
+        assert!(!many[0].contains("N4 1.md"));
+    }
+
+    /// Quitting is refused once for edits that can be written nowhere, and
+    /// the second ask goes through. Not one that comes at once: Ctrl+Q
+    /// pressed twice or held down asked again before the notice was drawn.
+    #[test]
+    fn a_refused_quit_asked_again_at_once_is_refused_again() {
+        let ms = |n| Some(Duration::from_millis(n));
+        // Never refused, or other edits than were refused.
+        assert!(!gives_way(false, None) && !gives_way(true, None));
+        assert!(!gives_way(false, ms(60_000)));
+        // A second press in the same moment, and a held key's repeats.
+        assert!(!gives_way(true, ms(0)) && !gives_way(true, ms(40)));
+        assert!(!gives_way(true, ms(660)));
+        // Asked again by somebody who could read the notice.
+        assert!(gives_way(true, Some(REFUSED_FOR)) && gives_way(true, ms(5000)));
     }
 
     fn key(path: &str) -> KeptKey {

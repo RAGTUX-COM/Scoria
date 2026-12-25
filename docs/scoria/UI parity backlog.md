@@ -1913,10 +1913,13 @@ editor, where Obsidian fires `file-menu` and `editor-menu` both and Scoria asks 
 **Landed 2026-12-25**: the link rows *Open link in default browser*, *Copy URL* and *Create this
 file*, in the editor and the reading view
 ([[Specification#Open link in default browser, Copy URL and Create this file, 2026-12-25]]).
-**Still open** there: Obsidian asks before a link opens anything but `http`, `https` and
-`obsidian`, and ignores `javascript:` and `data:`, where Scoria hands every address to the system
-on a click and on the row alike; the rows on a reference link and on a link in a table's cell in
-Live Preview; the reading view's *Copy*.
+**Landed 2026-12-25**, on a probe of the same day (`external-link-question.mjs`): the question
+before a link opens anything but `http`, `https` and `obsidian`, for every address that comes from
+the vault, and a notice for `javascript:`, `data:` and what is no address
+([[Specification#The question before a link opens another application, 2026-12-25]]).
+**Still open** there: the rows on a reference link and on a link in a table's cell in Live Preview;
+the reading view's *Copy*; an address in a property or a base's cell, a link in Obsidian and plain
+text in Scoria; *Always open file:// links*, which needs Obsidian's list of what can run.
 
 The three submenus landed on 2026-11-16, once a probe had opened them: every row is the editor
 command of its name, checked byte for byte

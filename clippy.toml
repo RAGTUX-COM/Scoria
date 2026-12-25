@@ -1,0 +1,3 @@
+[[disallowed-methods]]
+path = "gpui::App::open_url"
+reason = "an address from the vault goes through Workspace::open_address, which asks first or refuses; allow this only for an address of Scoria's own"

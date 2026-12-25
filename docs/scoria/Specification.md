@@ -14398,6 +14398,7 @@ dropped and `a_(b)` is whole. Copying says "URL copied to your clipboard".
 and `foo` ask first, in a native box: "Open external link?", "This link will open an external application outside
 of Obsidian. Only proceed if you trust the source of this link.", the link, *Open Link* and *Cancel* (the
 default), and a checkbox "Always open mailto:// links". `javascript:` and `data:` do nothing and say nothing.
+More on the question in the next section.
 
 **Create this file** makes the empty file and opens it in the same tab, in the mode the editor was in, the caret at
 the start and the focus in it, with no notice. A bare name goes where `newFileLocation` says (the vault's top
@@ -14414,11 +14415,61 @@ rendered (`http://www.x`, not made `https`), and the created note opens in Live 
 ---, *Copy*, ---, *Copy URL*, then *Row*, *Column* and the sorts.
 
 **Scoria** has the three rows since 2026-12-25 in both editing modes and the reading view, with those addresses,
-files, modes and places. *Open link in default browser* takes the way a click on the link takes, which checks no
-scheme: nothing asks before `mailto` or `file`, and `javascript:` goes to the system's opener. *Create this file*
-says "Created …", as a click on the link does. **Not built:** the question before another application opens; the
-rows on a reference link and in a table's cell in Live Preview; the reading view's *Copy*. **Not probed:** *Copy*
-there, what *Open Link* in the box does, and a link in a callout or an embed.
+files, modes and places. *Open link in default browser* takes the way a click on the link takes, question
+included. *Create this file* says "Created …", as a click on the link does. **Not built:** the rows on a reference
+link and in a table's cell in Live Preview; the reading view's *Copy*. **Not probed:** *Copy* there, and the menu
+on a link in a callout or an embed.
+
+### The question before a link opens another application, 2026-12-25
+
+Obsidian 1.15.1 (`tools/obsidian-probe/external-link-question.mjs`, results in
+`tools/obsidian-probe/results/2026-12-25-external-link-question.json`), links clicked in the reading view, the
+opener and the native box replaced in the main process and the box answered by the script. The box's words are in
+the section above.
+
+**Its answers.** *Open Link* hands the address over as a browser writes it (`FOO:bar` as `foo:bar`), and the next
+click asks again. With the box ticked, links of that scheme open without a question from then on, in any case of
+its letters; other schemes still ask. *Cancel* opens nothing, and a tick then is not kept.
+
+**Where the choice is kept:** in `obsidian.json`, the app's own file beside the vault list, as
+`"openSchemes":{"foo":true,"mailto":true}`. Nothing in the vault or in the local storage changes. It is read at a
+start, so it holds for every vault. No way to take it back was looked for.
+
+**What asks, by address**
+
+| Address | Obsidian |
+| --- | --- |
+| `http`, `https`, `obsidian`, in any case; `https:e.com/x`; `https://a.com@e.com/` | opens at once |
+| `mailto`, `tel`, `ftp`, `ws`, `smb`, `ms-settings`, `web+foo`, `obsidian-x`, `foo`, in any case | asks |
+| `C:\x.exe`, `C:/x.exe` | asks, as the scheme `c` |
+| `javascript`, `vbscript`, `data`, in any case (the link has no address), `blob`, `about`, `view-source`, `chrome`, `app` | nothing, without a word |
+| `http:`, `1foo:bar`; a scheme with a tab, a line end, a space, a control character or a no-break space in or before it | the notice "Cannot open location “…”" |
+| `javascript%3Aalert(1)`, `//e.com/x`, `\\server\share` | a link into the vault: the note is made |
+
+A `U+202E` or a control character in the rest of the address is shown as its `%` escapes; an address of 3,000
+characters is cut to 200 in the box.
+
+**Files** have a second question without a box to tick: "Open file in another app?" for a file that is not there
+or is on another host, "Run executable file?" for a `.sh`, both also when `file` is always opened. A note, a text
+file and a folder inside the vault opened with no question at all. Which kinds count as executable, and an
+existing file outside the vault, were not probed. A `FILE:` in capitals did nothing.
+
+**Where it asks:** a link in a callout, a raw `<a>`, a linked image, a property and an item of a list property, a
+base's cells (a property, a list, `link()`), a bookmark of an address and a link in a canvas's text card. A
+canvas's link card shows the page itself; its menu's *Open external link* was not clicked.
+
+**Scoria** (`open_link::judge`, `Workspace::open_address`) does so since 2026-12-25 for every address that comes
+from the vault, with these differences:
+
+- The question is a modal of its own with "Scoria" for "Obsidian", and shows the address whole.
+- What Obsidian leaves without a word says "Cannot open location “…”" too.
+- `file:` and drive letters are asked about each time and have no box to tick, in place of the second question
+  and of the vault's files that open at once. *Always open file:// links* is therefore missing.
+- A scheme with hidden characters in or before it is asked about, without a box, where Obsidian refuses; a
+  refused scheme so disguised is refused.
+- The choice is `openSchemes` in `scoria.json`, Scoria's counterpart of `obsidian.json`.
+
+**Not built:** an address in a property or a base's cell is not a link in Scoria, so nothing there opens or asks.
 
 ### Where a plugin's menu rows land, 2026-12-24
 

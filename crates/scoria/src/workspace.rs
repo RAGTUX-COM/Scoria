@@ -1052,6 +1052,12 @@ pub struct RenameOutcome {
     pub stale: Vec<String>,
 }
 
+/// How long after a config file another program changed could not be
+/// parsed it is read once more before a notice says so
+/// ([`Workspace::reload_changed_configs`]): past the moment a writer in
+/// place has it half written.
+const CONFIG_SETTLE: Duration = Duration::from_millis(700);
+
 /// The config files the running app reads again when another program
 /// changes them, beside `appearance.json` and `command-palette.json`, which
 /// [`Workspace::files_changed`] already follows: the ones Obsidian 1.15.1
@@ -4669,6 +4675,10 @@ pub struct Workspace {
     /// "Manage workspace layouts", made the first time it opens.
     layouts_modal: Option<Entity<layouts::LayoutsModal>>,
     pending: Option<PendingOp>,
+    /// The bookmarks as they were when the Add or Edit bookmark prompt
+    /// opened: its item and its groups are named by position in that list
+    /// ([`Self::bookmarks_as_prompted`]).
+    prompted_bookmarks: Option<Vec<Bookmark>>,
     modal: Modal,
     /// Command ids run this session, most recent first.
     recent_commands: Vec<String>,
@@ -5977,6 +5987,7 @@ impl Workspace {
             release_notes_built: RefCell::new(None),
             layouts_modal: None,
             pending: None,
+            prompted_bookmarks: None,
             modal: Modal::None,
             recent_commands: Vec::new(),
             fold_store: None,
@@ -7976,15 +7987,36 @@ impl Workspace {
     /// the next change made here must start from what they say now.
     ///
     /// One that cannot be parsed keeps the values in hand and is named in
-    /// a notice: nothing is written over it until it parses.
+    /// a notice: nothing is written over it until it parses. Not at once,
+    /// though: a program that writes the file in place (Obsidian does) or
+    /// over a slow share has it half written for a moment, and a read in
+    /// that moment says nothing about the file. So it is read once more
+    /// [`CONFIG_SETTLE`] later, and only one still broken then is said.
     fn reload_changed_configs(
         &mut self,
         state: &Arc<VaultState>,
         paths: &[PathBuf],
         cx: &mut Context<Self>,
     ) {
+        let names: Vec<&'static str> = paths
+            .iter()
+            .filter_map(|p| state.config_changed_outside(p))
+            .collect();
+        self.reload_configs(state, names, true, cx);
+    }
+
+    /// [`Self::reload_changed_configs`] for the files `names`; `first` is
+    /// the read the watcher asked for, which a failure of is tried again.
+    fn reload_configs(
+        &mut self,
+        state: &Arc<VaultState>,
+        names: Vec<&'static str>,
+        first: bool,
+        cx: &mut Context<Self>,
+    ) {
         let mut changed = false;
-        for name in paths.iter().filter_map(|p| state.config_changed_outside(p)) {
+        let mut again = Vec::new();
+        for name in names {
             match state.reload_config(name) {
                 Ok(true) => {
                     changed = true;
@@ -7993,6 +8025,7 @@ impl Workspace {
                     }
                 }
                 Ok(false) => {}
+                Err(_) if first => again.push(name),
                 Err(err) => self.report(
                     format!(
                         "{name} was changed by another program and could not be read: {err}. Scoria keeps the settings it had and will not overwrite the file"
@@ -8006,6 +8039,23 @@ impl Workspace {
             self.refresh_vault_views(cx);
             cx.refresh_windows();
         }
+        if again.is_empty() {
+            return;
+        }
+        let of = state.clone();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(CONFIG_SETTLE).await;
+            this.update(cx, |ws, cx| {
+                // Another vault may have been opened meanwhile, and a file
+                // the watcher has read since is no longer behind.
+                if ws.state.as_ref().is_some_and(|s| Arc::ptr_eq(s, &of)) {
+                    again.retain(|name| of.vault().config_changed_outside(name));
+                    ws.reload_configs(&of, again, false, cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Whether `path` is one the theme is built from: `theme.css` under
@@ -13524,6 +13574,10 @@ impl Workspace {
                 let into = self.chosen_group(&groups, cx);
                 self.pending = None;
                 self.close_modal(window, cx);
+                // The top of the list is the same place in any list.
+                if !into.is_empty() && !self.bookmarks_as_prompted(cx) {
+                    return;
+                }
                 self.finish_bookmark(draft, into, value, cx);
             }
             // Save writes the title when it changed; left as it was, it
@@ -13532,6 +13586,9 @@ impl Workspace {
                 let into = self.chosen_group(&groups, cx);
                 self.pending = None;
                 self.close_modal(window, cx);
+                if !self.bookmarks_as_prompted(cx) {
+                    return;
+                }
                 self.finish_edit_bookmark(at, into, value, cx);
             }
         }
@@ -13547,6 +13604,9 @@ impl Workspace {
             Some(PendingOp::EditBookmark(at, _)) => {
                 self.pending = None;
                 self.close_modal(window, cx);
+                if !self.bookmarks_as_prompted(cx) {
+                    return;
+                }
                 self.change_bookmarks(cx, move |b| {
                     b.remove_at(&at);
                 });
@@ -13633,6 +13693,7 @@ impl Workspace {
         let groups = bookmark_groups(&state.bookmarks().items, None);
         let selected = groups.iter().position(|(at, _)| *at == into);
         let rows = bookmark_rows(fixed, &groups, selected);
+        self.prompted_bookmarks = Some(state.bookmarks().items.clone());
         self.open_prompt(
             PendingOp::AddBookmark(draft, groups.into_iter().map(|(at, _)| at).collect()),
             PromptSpec {
@@ -13740,6 +13801,7 @@ impl Workspace {
         let parent = &at[..at.len().saturating_sub(1)];
         let selected = groups.iter().position(|(g, _)| g.as_slice() == parent);
         let rows = bookmark_rows(fixed, &groups, selected);
+        self.prompted_bookmarks = Some(state.bookmarks().items.clone());
         self.open_prompt(
             PendingOp::EditBookmark(at, groups.into_iter().map(|(g, _)| g).collect()),
             PromptSpec {
@@ -13762,6 +13824,26 @@ impl Workspace {
 
     /// The group the open prompt's dropdown holds, by index path; the top
     /// level when it holds none.
+    /// Whether the bookmarks are still the list the Add or Edit bookmark
+    /// prompt was opened on. The prompt names its item and its groups by
+    /// position, and `bookmarks.json` is read again when another program
+    /// writes it: in a list that changed meanwhile the same positions are
+    /// other bookmarks, so nothing is done to it and a notice says why.
+    fn bookmarks_as_prompted(&mut self, cx: &mut Context<Self>) -> bool {
+        let then = self.prompted_bookmarks.take();
+        let same = match (&then, &self.state) {
+            (Some(then), Some(state)) => state.bookmarks().items == *then,
+            _ => true,
+        };
+        if !same {
+            self.report(
+                "bookmarks.json was changed by another program while this was open, so nothing was changed. Open it again to change the bookmarks as they are now",
+                cx,
+            );
+        }
+        same
+    }
+
     fn chosen_group(&self, groups: &[Vec<usize>], cx: &App) -> Vec<usize> {
         self.prompt
             .read(cx)
@@ -19284,9 +19366,10 @@ impl Workspace {
     }
 
     /// `workspace.json` written whole from the layout in hand
-    /// ([`Vault::write_workspace_json`]). A file that did not parse is
-    /// written over like any other, as Obsidian does, but not unseen: its
-    /// bytes are kept beside it and the window says where.
+    /// ([`Vault::write_workspace_json`]). A file that did not parse, now
+    /// or when this window read it, is written over like any other, as
+    /// Obsidian does, but not unseen: its bytes are kept beside it and the
+    /// window says where.
     fn write_layout_file(
         &mut self,
         state: &VaultState,
@@ -19297,7 +19380,7 @@ impl Workspace {
         if let Some(name) = aside {
             self.report(
                 format!(
-                    "workspace.json was not valid JSON. It is kept as {}/{name} and the layout was written anew",
+                    "workspace.json could not be read. What it held is kept as {}/{name} and the layout was written anew",
                     state.config_dir()
                 ),
                 cx,

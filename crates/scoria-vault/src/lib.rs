@@ -900,7 +900,11 @@ impl Vault {
                     }
                 }
             }
-            _ => (false, fresh.clone()),
+            // Not text at all (UTF-16 out of a Windows editor, a file cut
+            // inside a character): as little to be parsed, and as little
+            // to be written over with what the failed read left in hand.
+            Some(Err(_)) => return Err(VaultError::Unparseable(path)),
+            None => (false, fresh.clone()),
         };
         let text = serde_json::to_string_pretty(&merged).map_err(|source| VaultError::Json {
             path: path.clone(),
@@ -1127,9 +1131,9 @@ impl Vault {
     /// short leaves), which every other config write refuses to touch.
     ///
     /// Nothing is discarded unseen, though: the bytes of a file that does
-    /// not parse are first copied beside it as [`UNREADABLE_LAYOUT`]
-    /// (replacing an earlier copy), and that name is returned for the
-    /// caller to say. When the copy cannot be made the file is left alone
+    /// not parse, or that did not when it was last read here, are first
+    /// copied beside it as [`UNREADABLE_LAYOUT`] (replacing an earlier
+    /// copy), and that name is returned for the caller to say. When the copy cannot be made the file is left alone
     /// and the error returned. A layout equal to the file's writes nothing.
     pub fn write_workspace_json(
         &self,
@@ -1137,13 +1141,27 @@ impl Vault {
     ) -> Result<Option<&'static str>, VaultError> {
         const NAME: &str = "workspace.json";
         let path = self.write_path(&format!("{}/{NAME}", self.config_dir))?;
-        let unreadable = std::fs::read(&path).ok().filter(|raw| {
+        // `Some(false)` for a file that parses, `None` for one with
+        // nothing in it.
+        let broken = |raw: &[u8]| {
             let Ok(text) = std::str::from_utf8(raw) else {
-                return true;
+                return Some(true);
             };
             let body = text.strip_prefix('\u{feff}').unwrap_or(text);
-            !body.trim().is_empty() && serde_json::from_str::<serde_json::Value>(body).is_err()
+            (!body.trim().is_empty())
+                .then(|| serde_json::from_str::<serde_json::Value>(body).is_err())
+        };
+        // The last read here found a file that did not parse, so nothing of
+        // it is in `layout`. Whatever is there now is set aside like it,
+        // even when it parses: a writer caught half way at that read has
+        // finished since, and its layout would otherwise go unseen under
+        // the one a start without it made.
+        let unread = self.seen(NAME).is_some_and(|seen| {
+            seen.held.is_none() && seen.bytes.as_deref().and_then(broken) == Some(true)
         });
+        let unreadable = std::fs::read(&path)
+            .ok()
+            .filter(|raw| broken(raw).is_some_and(|broken| broken || unread));
         let mut aside = None;
         if let Some(raw) = unreadable {
             let copy = self.write_path(&format!("{}/{UNREADABLE_LAYOUT}", self.config_dir))?;
@@ -2241,6 +2259,64 @@ mod tests {
         );
         assert_eq!(std::fs::read_to_string(&copy).unwrap(), cut);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), written);
+    }
+
+    /// A layout that was half written when the vault was opened and whole
+    /// by the time this window's is saved: it was never read, so it is set
+    /// aside like the half the start found, not written over unseen.
+    #[test]
+    fn a_layout_that_did_not_parse_when_read_is_set_aside_though_it_parses_now() {
+        let dir = sample_vault();
+        let vault = Vault::open(dir.path()).unwrap();
+        let path = dir.path().join(".obsidian/workspace.json");
+        let copy = dir.path().join(".obsidian").join(UNREADABLE_LAYOUT);
+        let theirs = r#"{"main":{"id":"theirs","type":"split"},"active":"theirs"}"#;
+        std::fs::write(&path, &theirs[..25]).unwrap();
+        assert!(vault.workspace_json().is_err());
+        std::fs::write(&path, theirs).unwrap();
+        let layout = serde_json::json!({"main": {"id": "a"}, "active": "a"});
+        assert_eq!(
+            vault.write_workspace_json(&layout).unwrap(),
+            Some(UNREADABLE_LAYOUT)
+        );
+        assert_eq!(std::fs::read_to_string(&copy).unwrap(), theirs);
+        assert!(std::fs::read_to_string(&path).unwrap().contains("\"a\""));
+        // Read or written since, another program's layout is replaced
+        // whole and the copy stays as it is.
+        std::fs::write(&path, r#"{"main":{"id":"later"}}"#).unwrap();
+        assert_eq!(vault.write_workspace_json(&layout).unwrap(), None);
+        assert_eq!(std::fs::read_to_string(&copy).unwrap(), theirs);
+    }
+
+    /// A config file that is not UTF-8 read as an error and left defaults
+    /// in hand; a write of those must not replace it.
+    #[test]
+    fn a_config_file_that_is_not_text_is_refused_rather_than_replaced() {
+        let dir = sample_vault();
+        let vault = Vault::open(dir.path()).unwrap();
+        let path = dir.path().join(".obsidian/app.json");
+        // `{"vimMode":true}` as UTF-16 with its byte order mark.
+        let mut utf16 = vec![0xff, 0xfe];
+        utf16.extend(
+            "{\"vimMode\":true}"
+                .encode_utf16()
+                .flat_map(u16::to_le_bytes),
+        );
+        std::fs::write(&path, &utf16).unwrap();
+        assert!(vault.app_config().is_err());
+        let app = AppConfig {
+            show_line_number: Some(true),
+            ..AppConfig::default()
+        };
+        for whole in [false, true] {
+            let written = if whole {
+                vault.replace_config("app.json", &app)
+            } else {
+                vault.write_config("app.json", &app)
+            };
+            assert!(matches!(written, Err(VaultError::Unparseable(_))));
+            assert_eq!(std::fs::read(&path).unwrap(), utf16);
+        }
     }
 
     #[test]

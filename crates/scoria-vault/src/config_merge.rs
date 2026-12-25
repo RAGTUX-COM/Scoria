@@ -375,4 +375,224 @@ mod tests {
             json!([1, 2])
         );
     }
+
+    /// A small deterministic generator: the trees below are the same on
+    /// every run.
+    struct Rng(u64);
+
+    impl Rng {
+        fn next(&mut self, below: u64) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            self.0 % below
+        }
+
+        fn scalar(&mut self) -> Value {
+            match self.next(6) {
+                0 => json!(true),
+                1 => json!(self.next(4)),
+                2 => json!(format!("s{}", self.next(4))),
+                3 => Value::Null,
+                4 => json!(self.next(3) as f64 + 0.5),
+                _ => json!(format!("é\"\\/{}", self.next(2))),
+            }
+        }
+
+        fn tree(&mut self, depth: u32) -> Value {
+            match self.next(if depth == 0 { 1 } else { 4 }) {
+                0 => self.scalar(),
+                1 => {
+                    let mut map = Map::new();
+                    for _ in 0..self.next(4) {
+                        map.insert(format!("k{}", self.next(5)), self.tree(depth - 1));
+                    }
+                    Value::Object(map)
+                }
+                2 => Value::Array((0..self.next(4)).map(|_| self.tree(depth - 1)).collect()),
+                _ => Value::Array((0..self.next(5)).map(|_| self.scalar()).collect()),
+            }
+        }
+
+        /// `value` with a few keys and entries changed, added, removed or
+        /// moved, as a program editing the file would leave it.
+        fn edited(&mut self, value: &Value, depth: u32) -> Value {
+            match value {
+                Value::Object(map) => {
+                    let mut out = Map::new();
+                    for (key, child) in map {
+                        match self.next(6) {
+                            0 => {}
+                            1 => {
+                                out.insert(key.clone(), self.tree(depth));
+                            }
+                            2 => {
+                                out.insert(key.clone(), self.edited(child, depth));
+                            }
+                            _ => {
+                                out.insert(key.clone(), child.clone());
+                            }
+                        }
+                    }
+                    if self.next(3) == 0 {
+                        out.insert(format!("k{}", self.next(7)), self.tree(depth));
+                    }
+                    Value::Object(out)
+                }
+                Value::Array(list) => {
+                    let mut out = Vec::new();
+                    for child in list {
+                        match self.next(6) {
+                            0 => {}
+                            1 => out.push(self.edited(child, depth)),
+                            _ => out.push(child.clone()),
+                        }
+                    }
+                    if self.next(3) == 0 {
+                        let at = self.next(out.len() as u64 + 1) as usize;
+                        out.insert(at, self.tree(depth));
+                    }
+                    if self.next(5) == 0 {
+                        out.reverse();
+                    }
+                    Value::Array(out)
+                }
+                other if self.next(4) == 0 => {
+                    let _ = other;
+                    self.scalar()
+                }
+                other => other.clone(),
+            }
+        }
+    }
+
+    /// Every key of the maps on the way down `value`, by its path. Lists
+    /// are not gone into: an entry has no name to find it by.
+    fn key_paths(value: &Value, at: &str, out: &mut Vec<String>) {
+        if let Value::Object(map) = value {
+            for (key, child) in map {
+                let path = format!("{at}/{key}");
+                key_paths(child, &path, out);
+                out.push(path);
+            }
+        }
+    }
+
+    /// Whether a list anywhere in `value` holds one entry twice.
+    fn repeats(value: &Value) -> bool {
+        match value {
+            Value::Array(list) => {
+                list.iter().any(repeats)
+                    || (list.iter().enumerate())
+                        .any(|(i, a)| list[..i].iter().any(|b| same(a, b) || same_entry(a, b)))
+            }
+            Value::Object(map) => map.values().any(repeats),
+            _ => false,
+        }
+    }
+
+    /// `value` as a list of strings, booleans and nulls, when it is one.
+    fn plain(value: &Value) -> Option<&Vec<Value>> {
+        let list = value.as_array()?;
+        (list.iter())
+            .all(|v| v.is_string() || v.is_boolean() || v.is_null())
+            .then_some(list)
+    }
+
+    fn at_path<'a>(value: &'a Value, path: &str) -> Option<&'a Value> {
+        path.split('/')
+            .skip(1)
+            .try_fold(value, |v, key| v.as_object()?.get(key))
+    }
+
+    /// Random trees for the three sides. What must hold whatever they are:
+    /// no panic; a side that changed nothing leaves the other side's value;
+    /// no key of a map is lost that neither side took out; and, in lists
+    /// that hold each entry once, the same for entries, with the same
+    /// change merged in a second time changing nothing more.
+    #[test]
+    fn random_trees_keep_the_rules() {
+        let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
+        for round in 0..40_000 {
+            let base = rng.tree(3);
+            let theirs = rng.edited(&base, 2);
+            let mine = rng.edited(&base, 2);
+            for keep_missing in [false, true] {
+                let say = |what: &str| {
+                    format!("round {round}, keep_missing {keep_missing}: {what}\nbase {base}\ntheirs {theirs}\nmine {mine}")
+                };
+                // Nothing changed here: the file stands, byte for byte.
+                let same_side = three_way(&base, theirs.clone(), &base, keep_missing);
+                assert_eq!(text(&same_side), text(&theirs), "{}", say("mine is base"));
+                // Nothing changed there: a whole write is this side's value.
+                if !keep_missing {
+                    let whole = three_way(&base, base.clone(), &mine, false);
+                    assert_eq!(whole, mine, "{}", say("theirs is base"));
+                }
+                let merged = three_way(&base, theirs.clone(), &mine, keep_missing);
+                // It is JSON that reads back as itself.
+                let read: Value = serde_json::from_str(&text(&merged)).unwrap();
+                assert_eq!(read, merged, "{}", say("round trip"));
+                // A key that every side holds as a map all the way down is
+                // in the result unless one side took it out; so is a key
+                // only one side added beside it.
+                // Lists whose entries are each there once (pins, plugin
+                // ids, bookmarks): the same change merged in again changes
+                // nothing more, an entry either side added is there, and
+                // one this side took out is not. With an entry held twice
+                // "take one out" applied twice takes out both, so those
+                // are left to the rules above.
+                if !repeats(&base) && !repeats(&theirs) && !repeats(&mine) {
+                    let again = three_way(&base, merged.clone(), &mine, keep_missing);
+                    assert_eq!(again, merged, "{}", say("merged twice"));
+                    if let (Some(b), Some(t), Some(m), Some(r)) = (
+                        plain(&base),
+                        plain(&theirs),
+                        plain(&mine),
+                        merged.as_array(),
+                    ) {
+                        for x in t.iter().filter(|x| !b.contains(x) || m.contains(x)) {
+                            assert!(r.contains(x), "{}", say(&format!("{x} of theirs")));
+                        }
+                        for x in m.iter().filter(|x| !b.contains(x)) {
+                            assert!(r.contains(x), "{}", say(&format!("{x} of mine")));
+                        }
+                        for x in b.iter().filter(|x| !m.contains(x)) {
+                            assert!(!r.contains(x), "{}", say(&format!("{x} taken out")));
+                        }
+                    }
+                }
+                let mut paths = Vec::new();
+                key_paths(&theirs, "", &mut paths);
+                key_paths(&mine, "", &mut paths);
+                for path in paths {
+                    let parent = &path[..path.rfind('/').unwrap()];
+                    let maps = [&base, &theirs, &mine, &merged]
+                        .iter()
+                        .all(|side| at_path(side, parent).is_some_and(Value::is_object));
+                    if !maps {
+                        continue;
+                    }
+                    let had = at_path(&base, &path).is_some();
+                    let (there, here) = (at_path(&theirs, &path), at_path(&mine, &path));
+                    let expected = match (had, there.is_some(), here.is_some()) {
+                        // Added by either side.
+                        (false, _, _) => true,
+                        // Removed there and left alone here: gone.
+                        (true, false, true) => !same(at_path(&base, &path).unwrap(), here.unwrap()),
+                        // Removed here: gone from a whole write only.
+                        (true, true, false) => keep_missing,
+                        (true, false, false) => false,
+                        (true, true, true) => true,
+                    };
+                    assert_eq!(
+                        at_path(&merged, &path).is_some(),
+                        expected,
+                        "{}",
+                        say(&format!("key {path} in {merged}"))
+                    );
+                }
+            }
+        }
+    }
 }

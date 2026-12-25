@@ -14343,13 +14343,27 @@ not discard what the user may want to repair:
   the values in hand (Obsidian resets `app.json` and `types.json` to nothing) under the notice
   "*name* was changed by another program and could not be read: … Scoria keeps the settings it had
   and will not overwrite the file"; repaired from outside, it is read again and written as any
-  other. This is a deliberate difference: Obsidian's start replaces a cut `app.json` with `{}`.
+  other. The notice waits for a second read 700 ms after the first: a program that writes the file
+  in place has it half written for a moment, and one slow write (half the file, 400 ms, the rest)
+  raised the notice before this and none after. A file that is not UTF-8 at all (UTF-16 out of a
+  Windows editor) is refused the same way; until 2026-12-25 a write replaced it with the defaults
+  its failed read had left in hand. This is a deliberate difference: Obsidian's start replaces a
+  cut `app.json` with `{}`.
 - `workspace.json`, which only the apps write and nobody repairs by hand: written again, as in
   Obsidian, so that one cut file does not stop the layout from ever being saved; but its bytes are
   first copied beside it as `workspace.json.unreadable` (one copy, replaced by the next), the
   window says so at the start ("workspace.json could not be read: … The layout starts afresh, and
   the file is kept as .obsidian/workspace.json.unreadable when the layout is next saved") and again
-  when it is done. If the copy cannot be written, the file is left alone and the error shown.
+  when it is done. If the copy cannot be written, the file is left alone and the error shown. A
+  file that did not parse when the window read it and does by the time the layout is saved (a
+  writer caught half way at the start) was never read either, so it is copied the same way rather
+  than written over unseen.
+- *Bookmarks named by position.* The Bookmarks pane names an item by its place in the list, and
+  the list is read again under it now. A row being renamed, a row with its menu open and a row
+  being dragged follow the item to where another program's write moved it (driven: a bookmark put
+  first from outside while the first row was being renamed, and Enter renamed the outside one
+  before this); the Add and Edit bookmark prompts, which hold positions of their own, do nothing
+  to a list that changed while they were open and say so.
 
 Scoria writes these files in place too (`write_no_follow`: the same inode, a symbolic link
 refused). Writing through a temporary file and a rename would close the window in which a crash

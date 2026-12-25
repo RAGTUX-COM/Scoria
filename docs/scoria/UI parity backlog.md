@@ -1906,10 +1906,17 @@ rename at all: **probed and landed 2026-12-24** (`edit-link-tag.mjs`, 1.15.1,
 [[Specification#What Edit link and Edit tag do, 2026-12-24]]), each only *selects* the
 link's inside or the tag's name in the editor and writes nothing. **Still open**:
 *Start presentation*, whose absence empties the `view` section, so the capture's two
-consecutive separators are one here; the link rows *Open link in default browser*,
-*Copy URL* and *Create this file*; and a plugin's `file-menu` rows on a wikilink in the
+consecutive separators are one here; and a plugin's `file-menu` rows on a wikilink in the
 editor, where Obsidian fires `file-menu` and `editor-menu` both and Scoria asks for
 `editor-menu` alone ([[Specification#Where a plugin's menu rows land, 2026-12-24]]).
+
+**Landed 2026-12-25**: the link rows *Open link in default browser*, *Copy URL* and *Create this
+file*, in the editor and the reading view
+([[Specification#Open link in default browser, Copy URL and Create this file, 2026-12-25]]).
+**Still open** there: Obsidian asks before a link opens anything but `http`, `https` and
+`obsidian`, and ignores `javascript:` and `data:`, where Scoria hands every address to the system
+on a click and on the row alike; the rows on a reference link and on a link in a table's cell in
+Live Preview; the reading view's *Copy*.
 
 The three submenus landed on 2026-11-16, once a probe had opened them: every row is the editor
 command of its name, checked byte for byte

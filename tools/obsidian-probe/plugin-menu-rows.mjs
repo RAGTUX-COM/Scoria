@@ -12,6 +12,8 @@
 //        `editor.getSelection()`, `getCursor()` and `listSelections()` say as
 //        the event fires, and the same after the menu is up
 //   s04  the plugins loaded the other way round: the order again
+//   s05  (2026-12-25) an external link's and a dangling link's menu, in the
+//        editor and in the reading view
 //
 // Phases: fixtures | run
 import { probe, sleep } from './probe-lib.mjs';
@@ -30,7 +32,7 @@ module.exports = class extends Plugin {
 `;
 const manifest = (id) => JSON.stringify({ id, name: id, version: '0.1.0', minAppVersion: '1.0.0', description: 'Menu rows for a probe.', author: 'Scoria probe', isDesktopOnly: false }, null, 2) + '\n';
 const NOTE = 'First line with some words.\n\nSecond line with a [[Target]] link.\n\nThird line of plain words.\n';
-const files = { 'Note.md': NOTE, 'Target.md': 'target\n', 'Folder/In.md': 'in\n' };
+const files = { 'Note.md': NOTE, 'Target.md': 'target\n', 'Folder/In.md': 'in\n', 'Links.md': 'One [site](https://example.invalid/) link.\n\nOne [[Nowhere]] link.\n\nOne [[Target]] link.\n' };
 const config = { 'app.json': { livePreview: true }, 'community-plugins.json': ['probe-zz', 'probe-aa'] };
 for (const id of ['probe-aa', 'probe-zz']) { config[`plugins/${id}/main.js`] = main(id); config[`plugins/${id}/manifest.json`] = manifest(id); }
 
@@ -82,5 +84,10 @@ await p.step('s04', async (o) => {
   await ev(`await app.plugins.disablePlugin('probe-zz'); await app.plugins.disablePlugin('probe-aa'); window.__probe.loaded = []; await app.plugins.enablePlugin('probe-aa'); await app.plugins.enablePlugin('probe-zz'); return true;`);
   o.loaded = await ev(`return window.__probe.loaded;`); await sections(['action', 'probe-unknown', null]);
   await fileMenus(o);
+});
+await p.step('s05', async (o) => {
+  for (const [name, at] of [['external', [0, 6]], ['dangling', [2, 8]]]) { await p.open('Links.md'); await events(); o[name] = {}; await rightClick(...at); await menu(o[name]); await closeMenu(); }
+  await p.open('Links.md', 'preview');
+  for (const [name, sel] of [['external', 'a.external-link'], ['dangling', 'a.internal-link.is-unresolved'], ['resolved', 'a.internal-link:not(.is-unresolved)']]) { await events(); const r = o[`${name}Reading`] = {}; await c.rightClickElement(`.workspace-leaf.mod-active .markdown-reading-view ${sel}`); await sleep(600); await menu(r); await closeMenu(); }
 });
 await p.end();

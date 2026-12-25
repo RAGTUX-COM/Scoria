@@ -1,0 +1,1029 @@
+{
+ "probe": "plugin-menu-rows",
+ "startedAt": "2026-12-25T06:54:08.262Z",
+ "steps": {
+  "s05": {
+   "ok": true,
+   "external": {
+    "events": [
+     {
+      "id": "probe-zz",
+      "event": "editor-menu",
+      "selection": "",
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      },
+      "selections": [
+       {
+        "anchor": {
+         "line": 0,
+         "ch": 0
+        },
+        "head": {
+         "line": 0,
+         "ch": 0
+        }
+       }
+      ],
+      "file": "Links.md"
+     },
+     {
+      "id": "probe-aa",
+      "event": "editor-menu",
+      "selection": "",
+      "cursor": {
+       "line": 0,
+       "ch": 0
+      },
+      "selections": [
+       {
+        "anchor": {
+         "line": 0,
+         "ch": 0
+        },
+        "head": {
+         "line": 0,
+         "ch": 0
+        }
+       }
+      ],
+      "file": "Links.md"
+     }
+    ],
+    "rows": [
+     {
+      "title": "probe-zz title",
+      "icon": "lucide-star",
+      "section": "title"
+     },
+     {
+      "title": "probe-aa title",
+      "icon": "lucide-star",
+      "section": "title"
+     },
+     "---",
+     {
+      "title": "Open link in default browser",
+      "icon": "lucide-globe-2",
+      "section": "open"
+     },
+     {
+      "title": "probe-zz open",
+      "icon": "lucide-star",
+      "section": "open"
+     },
+     {
+      "title": "probe-aa open",
+      "icon": "lucide-star",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "probe-zz selection-link",
+      "icon": "lucide-star",
+      "section": "selection-link"
+     },
+     {
+      "title": "probe-aa selection-link",
+      "icon": "lucide-star",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "probe-zz selection",
+      "icon": "lucide-star",
+      "section": "selection"
+     },
+     {
+      "title": "probe-aa selection",
+      "icon": "lucide-star",
+      "section": "selection"
+     },
+     {
+      "title": "probe-zz selection.format",
+      "icon": "lucide-star",
+      "section": "selection.format"
+     },
+     {
+      "title": "probe-aa selection.format",
+      "icon": "lucide-star",
+      "section": "selection.format"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     },
+     {
+      "title": "probe-zz clipboard",
+      "icon": "lucide-star",
+      "section": "clipboard"
+     },
+     {
+      "title": "probe-aa clipboard",
+      "icon": "lucide-star",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy URL",
+      "icon": "lucide-link",
+      "section": "info"
+     },
+     {
+      "title": "probe-zz info",
+      "icon": "lucide-star",
+      "section": "info"
+     },
+     {
+      "title": "probe-aa info",
+      "icon": "lucide-star",
+      "section": "info"
+     },
+     "---",
+     {
+      "title": "probe-zz action",
+      "icon": "lucide-star",
+      "section": "action"
+     },
+     {
+      "title": "probe-aa action",
+      "icon": "lucide-star",
+      "section": "action"
+     },
+     "---",
+     {
+      "title": "probe-zz view",
+      "icon": "lucide-star",
+      "section": "view"
+     },
+     {
+      "title": "probe-aa view",
+      "icon": "lucide-star",
+      "section": "view"
+     },
+     "---",
+     {
+      "title": "probe-zz empty",
+      "icon": "lucide-star",
+      "section": ""
+     },
+     {
+      "title": "probe-zz none",
+      "icon": "lucide-star",
+      "section": null
+     },
+     {
+      "title": "probe-aa empty",
+      "icon": "lucide-star",
+      "section": ""
+     },
+     {
+      "title": "probe-aa none",
+      "icon": "lucide-star",
+      "section": null
+     },
+     "---",
+     {
+      "title": "probe-zz danger",
+      "icon": "lucide-star",
+      "section": "danger"
+     },
+     {
+      "title": "probe-aa danger",
+      "icon": "lucide-star",
+      "section": "danger"
+     },
+     "---",
+     {
+      "title": "probe-zz system",
+      "icon": "lucide-star",
+      "section": "system"
+     },
+     {
+      "title": "probe-aa system",
+      "icon": "lucide-star",
+      "section": "system"
+     },
+     "---",
+     {
+      "title": "probe-zz pane",
+      "icon": "lucide-star",
+      "section": "pane"
+     },
+     {
+      "title": "probe-aa pane",
+      "icon": "lucide-star",
+      "section": "pane"
+     },
+     "---",
+     {
+      "title": "probe-zz probe-unknown",
+      "icon": "lucide-star",
+      "section": "probe-unknown"
+     },
+     {
+      "title": "probe-aa probe-unknown",
+      "icon": "lucide-star",
+      "section": "probe-unknown"
+     }
+    ],
+    "outline": [
+     "probe-zz title",
+     "probe-aa title",
+     "---",
+     "Open link in default browser [open]",
+     "probe-zz open",
+     "probe-aa open",
+     "---",
+     "Add link [selection-link]",
+     "Add external link [selection-link]",
+     "probe-zz selection-link",
+     "probe-aa selection-link",
+     "---",
+     "Edit link [selection]",
+     "probe-zz selection",
+     "probe-aa selection",
+     "probe-zz selection.format",
+     "probe-aa selection.format",
+     "Paragraph [null]",
+     "Insert [null]",
+     "---",
+     "Cut [clipboard]",
+     "Copy [clipboard]",
+     "Paste [clipboard]",
+     "Paste as plain text [clipboard]",
+     "Select all [clipboard]",
+     "probe-zz clipboard",
+     "probe-aa clipboard",
+     "---",
+     "Copy URL [info]",
+     "probe-zz info",
+     "probe-aa info",
+     "---",
+     "probe-zz action",
+     "probe-aa action",
+     "---",
+     "probe-zz view",
+     "probe-aa view",
+     "---",
+     "probe-zz empty",
+     "probe-zz none",
+     "probe-aa empty",
+     "probe-aa none",
+     "---",
+     "probe-zz danger",
+     "probe-aa danger",
+     "---",
+     "probe-zz system",
+     "probe-aa system",
+     "---",
+     "probe-zz pane",
+     "probe-aa pane",
+     "---",
+     "probe-zz probe-unknown",
+     "probe-aa probe-unknown"
+    ]
+   },
+   "dangling": {
+    "events": [
+     {
+      "id": "probe-zz",
+      "event": "editor-menu",
+      "selection": "",
+      "cursor": {
+       "line": 0,
+       "ch": 6
+      },
+      "selections": [
+       {
+        "anchor": {
+         "line": 0,
+         "ch": 6
+        },
+        "head": {
+         "line": 0,
+         "ch": 6
+        }
+       }
+      ],
+      "file": "Links.md"
+     },
+     {
+      "id": "probe-aa",
+      "event": "editor-menu",
+      "selection": "",
+      "cursor": {
+       "line": 0,
+       "ch": 6
+      },
+      "selections": [
+       {
+        "anchor": {
+         "line": 0,
+         "ch": 6
+        },
+        "head": {
+         "line": 0,
+         "ch": 6
+        }
+       }
+      ],
+      "file": "Links.md"
+     }
+    ],
+    "rows": [
+     {
+      "title": "probe-zz title",
+      "icon": "lucide-star",
+      "section": "title"
+     },
+     {
+      "title": "probe-aa title",
+      "icon": "lucide-star",
+      "section": "title"
+     },
+     "---",
+     {
+      "title": "Create this file",
+      "icon": "lucide-file",
+      "section": "open"
+     },
+     {
+      "title": "probe-zz open",
+      "icon": "lucide-star",
+      "section": "open"
+     },
+     {
+      "title": "probe-aa open",
+      "icon": "lucide-star",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Add link",
+      "icon": "lucide-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "Add external link",
+      "icon": "lucide-external-link",
+      "section": "selection-link"
+     },
+     {
+      "title": "probe-zz selection-link",
+      "icon": "lucide-star",
+      "section": "selection-link"
+     },
+     {
+      "title": "probe-aa selection-link",
+      "icon": "lucide-star",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "Edit link",
+      "icon": "lucide-text-cursor-input",
+      "section": "selection"
+     },
+     {
+      "title": "probe-zz selection",
+      "icon": "lucide-star",
+      "section": "selection"
+     },
+     {
+      "title": "probe-aa selection",
+      "icon": "lucide-star",
+      "section": "selection"
+     },
+     {
+      "title": "probe-zz selection.format",
+      "icon": "lucide-star",
+      "section": "selection.format"
+     },
+     {
+      "title": "probe-aa selection.format",
+      "icon": "lucide-star",
+      "section": "selection.format"
+     },
+     {
+      "title": "Paragraph",
+      "icon": "lucide-pilcrow",
+      "section": null,
+      "submenu": true
+     },
+     {
+      "title": "Insert",
+      "icon": "lucide-list-plus",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Cut",
+      "icon": "lucide-scissors",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste",
+      "icon": "lucide-clipboard-check",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Paste as plain text",
+      "icon": "lucide-clipboard-type",
+      "section": "clipboard",
+      "disabled": true
+     },
+     {
+      "title": "Select all",
+      "icon": "lucide-box-select",
+      "section": "clipboard"
+     },
+     {
+      "title": "probe-zz clipboard",
+      "icon": "lucide-star",
+      "section": "clipboard"
+     },
+     {
+      "title": "probe-aa clipboard",
+      "icon": "lucide-star",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "probe-zz info",
+      "icon": "lucide-star",
+      "section": "info"
+     },
+     {
+      "title": "probe-aa info",
+      "icon": "lucide-star",
+      "section": "info"
+     },
+     "---",
+     {
+      "title": "probe-zz action",
+      "icon": "lucide-star",
+      "section": "action"
+     },
+     {
+      "title": "probe-aa action",
+      "icon": "lucide-star",
+      "section": "action"
+     },
+     "---",
+     {
+      "title": "probe-zz view",
+      "icon": "lucide-star",
+      "section": "view"
+     },
+     {
+      "title": "probe-aa view",
+      "icon": "lucide-star",
+      "section": "view"
+     },
+     "---",
+     {
+      "title": "probe-zz empty",
+      "icon": "lucide-star",
+      "section": ""
+     },
+     {
+      "title": "probe-zz none",
+      "icon": "lucide-star",
+      "section": null
+     },
+     {
+      "title": "probe-aa empty",
+      "icon": "lucide-star",
+      "section": ""
+     },
+     {
+      "title": "probe-aa none",
+      "icon": "lucide-star",
+      "section": null
+     },
+     "---",
+     {
+      "title": "probe-zz danger",
+      "icon": "lucide-star",
+      "section": "danger"
+     },
+     {
+      "title": "probe-aa danger",
+      "icon": "lucide-star",
+      "section": "danger"
+     },
+     "---",
+     {
+      "title": "probe-zz system",
+      "icon": "lucide-star",
+      "section": "system"
+     },
+     {
+      "title": "probe-aa system",
+      "icon": "lucide-star",
+      "section": "system"
+     },
+     "---",
+     {
+      "title": "probe-zz pane",
+      "icon": "lucide-star",
+      "section": "pane"
+     },
+     {
+      "title": "probe-aa pane",
+      "icon": "lucide-star",
+      "section": "pane"
+     },
+     "---",
+     {
+      "title": "probe-zz probe-unknown",
+      "icon": "lucide-star",
+      "section": "probe-unknown"
+     },
+     {
+      "title": "probe-aa probe-unknown",
+      "icon": "lucide-star",
+      "section": "probe-unknown"
+     }
+    ],
+    "outline": [
+     "probe-zz title",
+     "probe-aa title",
+     "---",
+     "Create this file [open]",
+     "probe-zz open",
+     "probe-aa open",
+     "---",
+     "Add link [selection-link]",
+     "Add external link [selection-link]",
+     "probe-zz selection-link",
+     "probe-aa selection-link",
+     "---",
+     "Edit link [selection]",
+     "probe-zz selection",
+     "probe-aa selection",
+     "probe-zz selection.format",
+     "probe-aa selection.format",
+     "Paragraph [null]",
+     "Insert [null]",
+     "---",
+     "Cut [clipboard]",
+     "Copy [clipboard]",
+     "Paste [clipboard]",
+     "Paste as plain text [clipboard]",
+     "Select all [clipboard]",
+     "probe-zz clipboard",
+     "probe-aa clipboard",
+     "---",
+     "probe-zz info",
+     "probe-aa info",
+     "---",
+     "probe-zz action",
+     "probe-aa action",
+     "---",
+     "probe-zz view",
+     "probe-aa view",
+     "---",
+     "probe-zz empty",
+     "probe-zz none",
+     "probe-aa empty",
+     "probe-aa none",
+     "---",
+     "probe-zz danger",
+     "probe-aa danger",
+     "---",
+     "probe-zz system",
+     "probe-aa system",
+     "---",
+     "probe-zz pane",
+     "probe-aa pane",
+     "---",
+     "probe-zz probe-unknown",
+     "probe-aa probe-unknown"
+    ]
+   },
+   "externalReading": {
+    "events": [],
+    "rows": [
+     {
+      "title": "Open link in default browser",
+      "icon": "lucide-globe-2",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "Copy URL",
+      "icon": "lucide-link",
+      "section": "info"
+     }
+    ],
+    "outline": [
+     "Open link in default browser [open]",
+     "---",
+     "Copy [clipboard]",
+     "---",
+     "Copy URL [info]"
+    ]
+   },
+   "danglingReading": {
+    "events": [],
+    "rows": [
+     {
+      "title": "Create this file",
+      "icon": "lucide-file",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard"
+     }
+    ],
+    "outline": [
+     "Create this file [open]",
+     "---",
+     "Copy [clipboard]"
+    ]
+   },
+   "resolvedReading": {
+    "events": [
+     {
+      "id": "probe-zz",
+      "event": "file-menu",
+      "path": "Target.md",
+      "source": "link-context-menu"
+     },
+     {
+      "id": "probe-aa",
+      "event": "file-menu",
+      "path": "Target.md",
+      "source": "link-context-menu"
+     }
+    ],
+    "rows": [
+     {
+      "title": "probe-zz title",
+      "icon": "lucide-star",
+      "section": "title"
+     },
+     {
+      "title": "probe-aa title",
+      "icon": "lucide-star",
+      "section": "title"
+     },
+     "---",
+     {
+      "title": "Open in new tab",
+      "icon": "lucide-file-plus",
+      "section": "open"
+     },
+     {
+      "title": "Open to the right",
+      "icon": "lucide-separator-vertical",
+      "section": "open"
+     },
+     {
+      "title": "Open in new window",
+      "icon": "lucide-picture-in-picture-2",
+      "section": "open"
+     },
+     {
+      "title": "probe-zz open",
+      "icon": "lucide-star",
+      "section": "open"
+     },
+     {
+      "title": "probe-aa open",
+      "icon": "lucide-star",
+      "section": "open"
+     },
+     "---",
+     {
+      "title": "Rename...",
+      "icon": "lucide-edit-3",
+      "section": "action"
+     },
+     {
+      "title": "Move file to...",
+      "icon": "lucide-folder-tree",
+      "section": "action"
+     },
+     {
+      "title": "Bookmark...",
+      "icon": "lucide-bookmark",
+      "section": "action"
+     },
+     {
+      "title": "probe-zz action",
+      "icon": "lucide-star",
+      "section": "action"
+     },
+     {
+      "title": "probe-aa action",
+      "icon": "lucide-star",
+      "section": "action"
+     },
+     "---",
+     {
+      "title": "Copy",
+      "icon": "lucide-copy",
+      "section": "clipboard"
+     },
+     {
+      "title": "probe-zz clipboard",
+      "icon": "lucide-star",
+      "section": "clipboard"
+     },
+     {
+      "title": "probe-aa clipboard",
+      "icon": "lucide-star",
+      "section": "clipboard"
+     },
+     "---",
+     {
+      "title": "probe-zz view",
+      "icon": "lucide-star",
+      "section": "view"
+     },
+     {
+      "title": "probe-aa view",
+      "icon": "lucide-star",
+      "section": "view"
+     },
+     "---",
+     {
+      "title": "probe-zz info",
+      "icon": "lucide-star",
+      "section": "info"
+     },
+     {
+      "title": "probe-aa info",
+      "icon": "lucide-star",
+      "section": "info"
+     },
+     "---",
+     {
+      "title": "probe-zz empty",
+      "icon": "lucide-star",
+      "section": ""
+     },
+     {
+      "title": "probe-zz none",
+      "icon": "lucide-star",
+      "section": null
+     },
+     {
+      "title": "probe-aa empty",
+      "icon": "lucide-star",
+      "section": ""
+     },
+     {
+      "title": "probe-aa none",
+      "icon": "lucide-star",
+      "section": null
+     },
+     "---",
+     {
+      "title": "probe-zz danger",
+      "icon": "lucide-star",
+      "section": "danger"
+     },
+     {
+      "title": "probe-aa danger",
+      "icon": "lucide-star",
+      "section": "danger"
+     },
+     "---",
+     {
+      "title": "Copy path",
+      "icon": "lucide-clipboard",
+      "section": null,
+      "submenu": true
+     },
+     "---",
+     {
+      "title": "Open in default app",
+      "icon": "lucide-arrow-up-right",
+      "section": "system"
+     },
+     {
+      "title": "Show in system explorer",
+      "icon": "lucide-arrow-up-right",
+      "section": "system"
+     },
+     {
+      "title": "Reveal file in navigation",
+      "icon": "lucide-folder-open",
+      "section": "system"
+     },
+     {
+      "title": "probe-zz system",
+      "icon": "lucide-star",
+      "section": "system"
+     },
+     {
+      "title": "probe-aa system",
+      "icon": "lucide-star",
+      "section": "system"
+     },
+     "---",
+     {
+      "title": "probe-zz pane",
+      "icon": "lucide-star",
+      "section": "pane"
+     },
+     {
+      "title": "probe-aa pane",
+      "icon": "lucide-star",
+      "section": "pane"
+     },
+     "---",
+     {
+      "title": "probe-zz selection",
+      "icon": "lucide-star",
+      "section": "selection"
+     },
+     {
+      "title": "probe-aa selection",
+      "icon": "lucide-star",
+      "section": "selection"
+     },
+     "---",
+     {
+      "title": "probe-zz selection-link",
+      "icon": "lucide-star",
+      "section": "selection-link"
+     },
+     {
+      "title": "probe-aa selection-link",
+      "icon": "lucide-star",
+      "section": "selection-link"
+     },
+     "---",
+     {
+      "title": "probe-zz selection.format",
+      "icon": "lucide-star",
+      "section": "selection.format"
+     },
+     {
+      "title": "probe-aa selection.format",
+      "icon": "lucide-star",
+      "section": "selection.format"
+     },
+     "---",
+     {
+      "title": "probe-zz probe-unknown",
+      "icon": "lucide-star",
+      "section": "probe-unknown"
+     },
+     {
+      "title": "probe-aa probe-unknown",
+      "icon": "lucide-star",
+      "section": "probe-unknown"
+     }
+    ],
+    "outline": [
+     "probe-zz title",
+     "probe-aa title",
+     "---",
+     "Open in new tab [open]",
+     "Open to the right [open]",
+     "Open in new window [open]",
+     "probe-zz open",
+     "probe-aa open",
+     "---",
+     "Rename... [action]",
+     "Move file to... [action]",
+     "Bookmark... [action]",
+     "probe-zz action",
+     "probe-aa action",
+     "---",
+     "Copy [clipboard]",
+     "probe-zz clipboard",
+     "probe-aa clipboard",
+     "---",
+     "probe-zz view",
+     "probe-aa view",
+     "---",
+     "probe-zz info",
+     "probe-aa info",
+     "---",
+     "probe-zz empty",
+     "probe-zz none",
+     "probe-aa empty",
+     "probe-aa none",
+     "---",
+     "probe-zz danger",
+     "probe-aa danger",
+     "---",
+     "Copy path [null]",
+     "---",
+     "Open in default app [system]",
+     "Show in system explorer [system]",
+     "Reveal file in navigation [system]",
+     "probe-zz system",
+     "probe-aa system",
+     "---",
+     "probe-zz pane",
+     "probe-aa pane",
+     "---",
+     "probe-zz selection",
+     "probe-aa selection",
+     "---",
+     "probe-zz selection-link",
+     "probe-aa selection-link",
+     "---",
+     "probe-zz selection.format",
+     "probe-aa selection.format",
+     "---",
+     "probe-zz probe-unknown",
+     "probe-aa probe-unknown"
+    ]
+   },
+   "ms": 6456
+  }
+ },
+ "trust": "Trust author and enable plugins",
+ "windowAtStart": {
+  "title": "New tab - v.Z0zF - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "windowAtEnd": {
+  "title": "Links - v.Z0zF - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T06:54:18.490Z"
+}

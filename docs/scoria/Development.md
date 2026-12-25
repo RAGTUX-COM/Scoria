@@ -685,6 +685,35 @@ notices read from the state dump and the copies from disk.
 **Left as it is.** The copy runs on the UI thread, as before. Folders linking to each other without a cycle
 can multiply, as in Obsidian. A copied folder gets the default permissions, its files their own.
 
+### The link rows of the right-click menus, 2026-12-25
+
+*Open link in default browser* and *Copy URL* on an external link or a bare address, *Create this file* on a link
+to a file that is not there. Order, icons and sections were on record; what each does was asked first
+(`tools/obsidian-probe/link-menu-rows.mjs` and `plugin-menu-rows.mjs` `s05`, 1.15.1,
+[[Specification#Open link in default browser, Copy URL and Create this file, 2026-12-25]]).
+
+**What changed.**
+
+- `Spot::OtherLink` stood for every link that names no file. `Spot::External` and `Spot::Dangling` now carry the
+  address or the link's text, and `Spot::of_link` decides, given only a way to resolve a link, so it is tested
+  without a window. `Target::External` and `Target::Dangling` are the reading view's two menus.
+- `Section::Info` holds *Copy URL*. It has `info`'s name and place, so `with_plugin_rows` puts a plugin's `info`
+  rows after it with no new case; *Copy path*, which has no section, keeps its rows above it.
+- The rows open and create by the paths a click takes: `follow_link` and `create_note_for`. The latter now makes a
+  `.base` for a link that names one, as it did for a canvas.
+- **The address was read wrong.** A click on `[p](https://e.com/a_(b))` opened `https://e.com/a_(b`, one on
+  `[s](<https://e.com/a b>)` stopped at the space, and `www.e.com` and `<a@e.com>` were opened without a scheme.
+  `link_span_at` now reads the destination with `edited_part`, which *Edit link* selects by, and `bare_address`
+  adds the scheme, for clicks as well as for the rows.
+
+**Checked.** Unit tests over the probe's own links: the menu each gets and the address, the rows' icons, sections
+and picks, the plugins' rows on both links. **Driven** in the debug build over the control socket in a private
+headless sway, with an `xdg-open` on the app's `PATH` that writes down what it is given: ten external links and
+thirteen others in Live Preview, Source mode and the reading view, every row clicked. The opener got the
+address and nothing else, the files were made where Obsidian makes them and opened in its modes with the keyboard
+in them, and unsaved typing in the note left behind was written. The clipboard's content was not seen: a headless
+seat gives the app no selection to own, so only the notice and the string handed over are checked.
+
 ### The index's long readers, 2026-12-24
 
 The follow-up to [[#The index's locks, 2026-12-24]]: the long readers of the index made short,
@@ -992,7 +1021,7 @@ typing. Edit link and Edit tag, right-clicked and picked in Live Preview and Sou
 shapes, selected what Obsidian selects and left the note unchanged on disk.
 
 **Still open.** *Open link in default browser*, *Copy URL* and *Create this file*, which the same
-menus hold in Obsidian, are not drawn. Link suggestions still do not open in a cell. Clicking into the
+menus hold in Obsidian, came the day after ([[#The link rows of the right-click menus, 2026-12-25]]). Link suggestions still do not open in a cell. Clicking into the
 ragged 300-row table scrolled to its end: the re-pad reveals the caret's line, which is folded
 into the table. Leaving a cell that was typed in reveals the same line. Both did so before, and are
 fixed in [[#The view under a table cell, and composing in a field, 2026-12-24]].

@@ -14369,8 +14369,56 @@ dangling link with *Create this file*, each then the text rows. **Not observed:*
 where the probe's right click landed beside the embed and raised the margin's menu (*Readable line length*,
 *Line numbers*, *Inline title*).
 
-**Scoria** draws both rows since 2026-12-24, on the same links and tags, and they select the same. **Not
-built:** *Open link in default browser* and *Create this file*, nor *Copy URL*, an external link's last row.
+**Scoria** draws both rows since 2026-12-24, on the same links and tags, and they select the same. The link rows
+around them followed on 2026-12-25, below.
+
+### Open link in default browser, Copy URL and Create this file, 2026-12-25
+
+Obsidian 1.15.1 (`tools/obsidian-probe/link-menu-rows.mjs`, results in
+`tools/obsidian-probe/results/2026-12-25-link-menu-rows.json`), each row clicked, with the system's opener
+replaced so that nothing opened. Live Preview and Source mode agree.
+
+| Row | Icon | Section | Where |
+| --- | --- | --- | --- |
+| Open link in default browser | `lucide-globe-2` | `open` | first, on an external link or a bare address |
+| Copy URL | `lucide-link` | `info` | last, on the same |
+| Create this file | `lucide-file` | `open` | first, on a link to a file that is not there |
+
+**Which links.** The first two are there for every scheme tried: `https`, `http`, `mailto`, `obsidian`, `file`,
+`tel`, `ftp`, `foo`, `javascript` and `data`; for `<…>`, `www.…`, a mail address, a reference link (`[ref][r]`,
+which has neither *Edit link* nor *Format*) and, in Source mode, an image's address. *Create this file* is there
+for a wikilink, an alias, a heading in a missing note, a Markdown link, an embed (Source mode) and `[x](/a/b)`;
+not for `[[#No such heading]]`.
+
+**The address** opened and copied is the one a browser makes of the text: `https://example.invalid` gets its
+closing slash, a space is `%20`, `é` is `%C3%A9`, `www.x` is `https://www.x/`, `<a@x>` is `mailto:a@x`, a title is
+dropped and `a_(b)` is whole. Copying says "URL copied to your clipboard".
+
+**Opening** hands `http`, `https` and `obsidian` addresses to the system at once. `mailto`, `file`, `tel`, `ftp`
+and `foo` ask first, in a native box: "Open external link?", "This link will open an external application outside
+of Obsidian. Only proceed if you trust the source of this link.", the link, *Open Link* and *Cancel* (the
+default), and a checkbox "Always open mailto:// links". `javascript:` and `data:` do nothing and say nothing.
+
+**Create this file** makes the empty file and opens it in the same tab, in the mode the editor was in, the caret at
+the start and the focus in it, with no notice. A bare name goes where `newFileLocation` says (the vault's top
+when the folder of `newFileFolderPath` is not there), one with a folder in it to that path from the top, making
+the folder. `[[Headed#Part]]` makes `Headed.md`, `[md](Mark%20down.md)` `Mark down.md`, `[[Draw.canvas]]` and
+`[[Data.base]]` an empty canvas and base, `[[pic.png]]` the note `pic.png.md`, and `[x](/etc/hostname)` the vault's
+`etc/hostname.md`. `[md](../Up.md)` and `[[Bad:name]]` make nothing and say why.
+
+**The reading view** has the same rows on the same links: *Open link in default browser*, ---, *Copy*
+(`clipboard`), ---, *Copy URL*; and *Create this file*, ---, *Copy*. There the address copied is the link's as
+rendered (`http://www.x`, not made `https`), and the created note opens in Live Preview.
+
+**A link in a table's cell** in Live Preview puts its rows above the table's own: *Open link in default browser*,
+---, *Copy*, ---, *Copy URL*, then *Row*, *Column* and the sorts.
+
+**Scoria** has the three rows since 2026-12-25 in both editing modes and the reading view, with those addresses,
+files, modes and places. *Open link in default browser* takes the way a click on the link takes, which checks no
+scheme: nothing asks before `mailto` or `file`, and `javascript:` goes to the system's opener. *Create this file*
+says "Created …", as a click on the link does. **Not built:** the question before another application opens; the
+rows on a reference link and in a table's cell in Live Preview; the reading view's *Copy*. **Not probed:** *Copy*
+there, what *Open Link* in the box does, and a link in a callout or an embed.
 
 ### Where a plugin's menu rows land, 2026-12-24
 
@@ -14402,6 +14450,11 @@ plugin's own rows keep the order it added them in.
 on the one menu, so a plugin that listens to both has rows from both. The other sources seen are
 `file-explorer-context-menu`, `more-options` and `tab-header`.
 
+**On an external and on a dangling link** (2026-12-25, `s05`, results in
+`tools/obsidian-probe/results/2026-12-25-plugin-menu-rows-links.json`) the editor fires `editor-menu` alone, and
+`open` rows go after *Open link in default browser* or *Create this file*, `info` rows after *Copy URL*. In the
+reading view neither link's menu fires any event a file menu's plugin hears.
+
 **What `editor-menu` sees after a right click outside the selection**: the *old* selection and caret. With
 `First line` selected and a click three lines down, `getSelection()` in the handler is `First line` and the
 cursor its end; by the time the menu is drawn the caret is at the click and nothing is selected. With nothing
@@ -14411,9 +14464,11 @@ mode where the handler saw the new caret and no selection.
 
 **Scoria** (`file_menu::with_plugin_rows`) places the rows so since 2026-12-24, several plugins' in the order of
 `scoria-community-plugins.json`, and an editor target carries the selection from before the click. **Not
-matched:** on a wikilink in the editor only `editor-menu` is asked for, not `file-menu`. **Not probed:** the
-menus of a link in reading view, a search result, a Bases row and the Links panes, which take the Files view's
-order, and a right click that selects a misspelled word, where the plugin is told the selection before it.
+matched:** on a wikilink in the editor only `editor-menu` is asked for, not `file-menu`; and on a link to a file in
+the reading view Obsidian has the `info` rows after `view`'s and *Copy path* on its own after `danger` (`s05`),
+where Scoria takes the Files view's order. **Not probed:** the menus of a search result, a Bases row and the Links
+panes, which take that order too, and a right click that selects a misspelled word, where the plugin is told the
+selection before it.
 
 ### The editor menu's submenus
 

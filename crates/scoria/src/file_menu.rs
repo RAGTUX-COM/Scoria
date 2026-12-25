@@ -339,6 +339,11 @@ pub enum Pick {
     /// "Copy" on a rendered link: the link's words as drawn, on the
     /// clipboard ([`Target::Rendered`]).
     CopyLinkText,
+    /// A row Obsidian's menu has and Scoria does not carry out: drawn
+    /// greyed with [`crate::canvas::menu::NOT_YET`] in its tooltip, and a
+    /// click on it neither closes the menu nor does anything, as the canvas
+    /// menus draw theirs.
+    NotBuilt,
     /// "Create this file": the note the menu's dangling link names, where a
     /// click on the link makes it.
     CreateFile,
@@ -656,14 +661,17 @@ pub enum Target {
         backlinks: Option<bool>,
         linked: bool,
     },
-    /// A right click on a sidebar tab whose leaf can be closed and opened
-    /// again by its command (`file-properties`, `footnotes`; `kind` is the
-    /// view type). Obsidian 1.15.1's menu there is Close, Pin, Link with
-    /// tab..., Move to new window and the two splits
-    /// (`tools/obsidian-probe/results/2026-11-15-file-properties.json`,
-    /// `s04`); Scoria runs Close alone, since a sidebar leaf is neither
-    /// pinned, linked, moved nor split here, and a menu draws no dead row.
-    SideTab { kind: &'static str },
+    /// A right click on a sidebar tab (`kind` is its view type), with
+    /// Obsidian 1.15.1's rows for that pane
+    /// (`tools/obsidian-probe/results/2026-12-25-side-tab-menu.json`, `t01`;
+    /// [`side_tab_items`]). `shown` is whether the tab is the one its dock
+    /// shows, which is when the two splits are listed; `pinned` names the
+    /// Pin row.
+    SideTab {
+        kind: &'static str,
+        shown: bool,
+        pinned: bool,
+    },
 }
 
 /// What a Bookmarks pane row stands for, as far as its menu is concerned:
@@ -1260,7 +1268,11 @@ pub fn items(target: &Target) -> Vec<Item> {
             linked,
             ..
         } => tab_items(path, *ix, *tabs, *pinned, *active, *backlinks, *linked),
-        Target::SideTab { .. } => vec![item("Close", "x", S::Close, P::CloseTab)],
+        Target::SideTab {
+            kind,
+            shown,
+            pinned,
+        } => side_tab_items(kind, *shown, *pinned),
         Target::Note { path, backlinks } => note_items(path, *backlinks),
         Target::Leaf { graph } => {
             let mut rows = vec![
@@ -1399,6 +1411,71 @@ fn export_image_row(path: &str) -> Option<Item> {
 /// as image** after Bookmark... is the view header's row, which that probe
 /// recorded here too. Copy path opens its submenu of three and Open linked view its
 /// own, the view header's rows ([`copy_path_row`], [`linked_view_row`]).
+/// A sidebar tab's menu (Obsidian 1.15.1, `side-tab-menu.mjs` `t01`).
+///
+/// Files, Search and Tags have Close alone, in every state. Bookmarks,
+/// Backlinks, Outgoing links, All properties, Outline, File properties and
+/// Footnotes have Close, ---, Pin, Link with tab..., ---, Move to new
+/// window, and on the tab their dock shows Split right, which Obsidian
+/// draws disabled, and Split down.
+///
+/// Close is run for every pane. Pin is run where a pin is only the flag and
+/// the icon, on Bookmarks and All properties; a pinned Backlinks or Outline
+/// keeps the note it had while the others move on, and a linked one follows
+/// its tab, and Scoria's panes show the active note only. A dock pane cannot
+/// leave for a window of its own or share its dock with a second group
+/// either. Those rows are listed and marked [`Pick::NotBuilt`]. The local
+/// graph's tab has the same rows and Copy screenshot after them (probe of
+/// the local graph, [[Specification#Menus and controls]]), which is left
+/// out here as it is from the graph's More options: Scoria cannot capture a
+/// view's pixels.
+fn side_tab_items(kind: &str, shown: bool, pinned: bool) -> Vec<Item> {
+    use Pick as P;
+    use Section as S;
+    let mut out = vec![item("Close", "x", S::Close, P::CloseTab)];
+    if matches!(kind, "file-explorer" | "search" | "tag") {
+        return out;
+    }
+    let not_built = |mut row: Item| {
+        row.pick = P::NotBuilt;
+        row.disabled = true;
+        row
+    };
+    let pin = item(
+        if pinned { "Unpin" } else { "Pin" },
+        "pin",
+        S::Pane,
+        P::TogglePin,
+    );
+    let keeps_a_note = !matches!(kind, "bookmarks" | "all-properties");
+    out.push(if keeps_a_note { not_built(pin) } else { pin });
+    out.push(not_built(item(
+        "Link with tab...",
+        "link",
+        S::Pane,
+        P::LinkWithTab,
+    )));
+    out.push(not_built(item(
+        "Move to new window",
+        "picture-in-picture",
+        S::Open,
+        P::MoveToNewWindow,
+    )));
+    if shown {
+        // Disabled in Obsidian too: a click on it did nothing (`t05`).
+        let mut right = item("Split right", "separator-vertical", S::Open, P::SplitRight);
+        right.disabled = true;
+        out.push(right);
+        out.push(not_built(item(
+            "Split down",
+            "separator-horizontal",
+            S::Open,
+            P::SplitDown,
+        )));
+    }
+    out
+}
+
 fn tab_items(
     path: &str,
     ix: usize,
@@ -2059,6 +2136,11 @@ pub fn describe(menu: &Menu) -> Value {
         .filter(|i| i.disabled)
         .map(|i| i.label.to_string())
         .collect();
+    let not_built: Vec<String> = items
+        .iter()
+        .filter(|i| i.pick == Pick::NotBuilt)
+        .map(|i| i.label.to_string())
+        .collect();
     let mut value = json!({
         "target": target,
         "path": menu.target.path(),
@@ -2067,6 +2149,13 @@ pub fn describe(menu: &Menu) -> Value {
         "disabled": disabled,
         "submenu": menu.submenu.row.is_some(),
     });
+    // The rows Scoria lists and does not carry out, where a menu has any.
+    if !not_built.is_empty() {
+        value["not_built"] = json!(not_built);
+    }
+    if let Target::SideTab { kind, .. } = &menu.target {
+        value["kind"] = json!(kind);
+    }
     // The open submenu's rows, so a harness that hovered one can read it.
     if let Some(row) = menu.submenu.row.and_then(|ix| items.get(ix)) {
         value["submenu_items"] = json!(row
@@ -2183,6 +2272,9 @@ pub fn render<V: 'static>(
             .py_1()
             .text_color(color)
             .when(item.disabled, |d| d.text_color(faded))
+            .when(pick == Pick::NotBuilt, |d| {
+                d.tooltip(crate::canvas::menu::tooltip(crate::canvas::menu::NOT_YET))
+            })
             .when(!item.disabled, |d| {
                 d.cursor_pointer()
                     .hover(|s| s.bg(theme.tokens.background_modifier_hover))
@@ -2539,17 +2631,95 @@ mod tests {
     use super::*;
     use gpui::AssetSource;
 
-    /// A sidebar tab a command makes (File properties, Footnotes): Close,
-    /// the first row of Obsidian's menu there, alone -- Pin, Link with tab,
-    /// Move to new window and the splits are not run in a sidebar here.
+    /// Every sidebar tab's menu, row for row as Obsidian 1.15.1 drew it
+    /// (`side-tab-menu.mjs` `t01`), and which rows Scoria runs.
     #[test]
-    fn a_closable_side_tabs_menu_is_close_alone() {
-        for kind in ["file-properties", "footnotes"] {
-            let target = Target::SideTab { kind };
-            assert_eq!(drawn(&target), ["Close"]);
-            assert_eq!(items(&target)[0].pick, Pick::CloseTab);
-            assert_eq!(target.path(), "");
+    fn a_side_tabs_menu_has_obsidians_rows_for_its_pane() {
+        let side = |kind, shown, pinned| Target::SideTab {
+            kind,
+            shown,
+            pinned,
+        };
+        for kind in ["file-explorer", "search", "tag"] {
+            for shown in [false, true] {
+                let target = side(kind, shown, false);
+                assert_eq!(drawn(&target), ["Close"], "{kind}");
+                assert_eq!(items(&target)[0].pick, Pick::CloseTab);
+                assert_eq!(target.path(), "");
+            }
         }
+        let panes = [
+            "bookmarks",
+            "backlink",
+            "outgoing-link",
+            "all-properties",
+            "outline",
+            "file-properties",
+            "footnotes",
+            "localgraph",
+        ];
+        for kind in panes {
+            assert_eq!(
+                drawn(&side(kind, false, false)),
+                [
+                    "Close",
+                    "---",
+                    "Pin",
+                    "Link with tab...",
+                    "---",
+                    "Move to new window"
+                ],
+                "{kind}, not the tab shown"
+            );
+            let rows = items(&side(kind, true, false));
+            assert_eq!(
+                drawn_items(&rows),
+                [
+                    "Close",
+                    "---",
+                    "Pin",
+                    "Link with tab...",
+                    "---",
+                    "Move to new window",
+                    "Split right",
+                    "Split down",
+                ],
+                "{kind}, the tab shown"
+            );
+            let icons: Vec<_> = rows.iter().map(|r| (r.icon, r.section.name())).collect();
+            assert_eq!(
+                icons,
+                [
+                    ("x", "close"),
+                    ("pin", "pane"),
+                    ("link", "pane"),
+                    ("picture-in-picture", "open"),
+                    ("separator-vertical", "open"),
+                    ("separator-horizontal", "open"),
+                ]
+            );
+            // Close runs everywhere; Pin where a pin is only the flag.
+            let pin_runs = matches!(kind, "bookmarks" | "all-properties");
+            let picks: Vec<_> = rows.iter().map(|r| (r.pick, r.disabled)).collect();
+            assert_eq!(
+                picks,
+                [
+                    (Pick::CloseTab, false),
+                    if pin_runs {
+                        (Pick::TogglePin, false)
+                    } else {
+                        (Pick::NotBuilt, true)
+                    },
+                    (Pick::NotBuilt, true),
+                    (Pick::NotBuilt, true),
+                    // Obsidian's own disabled row.
+                    (Pick::SplitRight, true),
+                    (Pick::NotBuilt, true),
+                ],
+                "{kind}"
+            );
+        }
+        assert_eq!(drawn(&side("bookmarks", true, true))[2], "Unpin");
     }
 
     /// [[Specification#The file explorer's context menus]], the file-row

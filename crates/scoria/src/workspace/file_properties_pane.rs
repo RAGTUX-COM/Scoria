@@ -212,33 +212,21 @@ impl Workspace {
                 });
                 RightTab::LocalGraph
             }
-            _ => return,
+            // One of the panes a fresh vault's docks hold.
+            _ => return self.close_side_pane(kind, window, cx),
         };
         if self.right_tab == tab {
             if let Some(next) = tab_after_close(tab, |t| self.pane_enabled(t)) {
                 self.select_right_tab(next, cx);
             }
         }
+        // The dock's last tab: the dock collapses, as Obsidian's did.
+        if self.dock_is_empty(false) {
+            self.right_visible = false;
+        }
         if self.file_properties_focus.is_focused(window) {
             self.focus_main(window, cx);
         }
-        cx.notify();
-    }
-
-    /// A right click on a closable sidebar tab: its menu at the click.
-    pub(super) fn open_side_tab_menu(
-        &mut self,
-        kind: &'static str,
-        position: gpui::Point<Pixels>,
-        cx: &mut Context<Self>,
-    ) {
-        self.file_menu = Some(file_menu::Menu {
-            position,
-            submenu: Default::default(),
-            plugin_rows: Vec::new(),
-            anchor: Anchor::TopLeft,
-            target: file_menu::Target::SideTab { kind },
-        });
         cx.notify();
     }
 

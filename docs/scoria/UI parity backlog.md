@@ -2037,6 +2037,16 @@ header still held only the local-graph and mode buttons.
 window opens; then the two remaining controls, each after a probe of what its menu holds.
 
 
+### A sidebar tab's menu runs Close and, on two panes, Pin
+
+**Landed 2026-12-25**, on a probe of the same day (`side-tab-menu.mjs`): every sidebar tab has
+Obsidian's menu for its pane; *Close* is run for all of them, with the pane's command bringing it
+back, an emptied dock and `workspace.json` following; *Pin* on Bookmarks and All properties
+([[Specification#A sidebar tab's menu, 2026-12-25]]). **Still open:** *Pin* on the panes that
+follow a note (it must keep the note it had), *Link with tab...*, *Move to new window* and *Split
+down* on a sidebar tab, all drawn greyed; Mod+W in a side pane other than File properties; a
+dock's tabs in the order the file gives them, and dragging a tab between docks.
+
 ### History back and forward restore the file but not the mode or the scroll
 
 *medium, parity-gap, medium*

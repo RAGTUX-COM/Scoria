@@ -614,7 +614,8 @@ Show in system explorer, Reveal file in navigation (`system`), the danger pair, 
 tab's menu stops after Split down; a popout's tab has the same menu as the vault window's,
 Move to new window included (it moves the tab into a fresh window). A sidebar tab has Close,
 Pin, Link with tab..., Move to new window, Split right (disabled) and Split down; the Files
-view's has Close alone.
+view's has Close alone. Every pane's menu and what its rows do:
+[[Specification#A sidebar tab's menu, 2026-12-25]].
 
 **A right click does not make the tab active**, and an inactive tab's menu is short: the close
 rows, Pin, Link with tab..., Move to new window — no splits and no file rows.
@@ -14526,6 +14527,76 @@ from the vault, with these differences:
 
 An address in a property or in a base's cell is a link since 2026-12-25 (the section above) and asks as a link in
 the note does.
+
+### A sidebar tab's menu, 2026-12-25
+
+Obsidian 1.15.1 at the start and the end of the run (`tools/obsidian-probe/side-tab-menu.mjs`, results in
+`tools/obsidian-probe/results/2026-12-25-side-tab-menu.json`), a fresh vault with File properties opened by its
+command and a `footnotes` leaf put in the dock; the Footnotes plugin was off, so that leaf was an unknown view.
+
+**The rows**
+
+| Pane | The tab its group shows | Another tab of the group |
+| --- | --- | --- |
+| Files, Search, Tags | *Close* | *Close* |
+| Bookmarks, Backlinks, Outgoing links, All properties, Outline, File properties, the unknown view | *Close*, ---, *Pin*, *Link with tab...*, ---, *Move to new window*, *Split right* (disabled), *Split down* | *Close*, ---, *Pin*, *Link with tab...*, ---, *Move to new window* |
+
+*Close* is `lucide-x` in `close`; *Pin* (`lucide-pin`) and *Link with tab...* (`lucide-link`) are in `pane`; *Move
+to new window* (`lucide-picture-in-picture`), *Split right* (`lucide-separator-vertical`) and *Split down*
+(`lucide-separator-horizontal`) in `open`. Whether the pane is the active leaf changes nothing. A pinned tab reads
+*Unpin*, a linked one *Unlink tab*.
+
+**Close** takes the leaf out of its group. The group then shows the tab that was after it (each close in the run
+was of a group's first or last tab; one in the middle was not tried), the note stays the active leaf and the focus
+is the body's. The pane's command (`file-explorer:open`, `global-search:open`, `bookmarks:open`, `backlink:open`,
+`outgoing-links:open`, `tag-pane:open`, `properties:open`, `outline:open`, `properties:open-local`) makes the leaf
+again, **last** in the dock's tab group, shows it, expands the dock and makes it active; with the leaf there it
+only reveals it. The last tab closed, the dock collapses with `"children": []`; expanded, it says "The sidebar is
+empty, try dragging a tab here." (`div.workspace-sidedock-empty-state`), and a pane's command then makes a new tab
+group in it. Mod+W with an unpinned side pane the active leaf closes it.
+
+**Pin** writes `"pinned": true` twice in the leaf, after `type` and after the view's inner `state`; the header gains
+a `workspace-tab-header-status-icon mod-pinned` (`lucide-pin`, "Unpin") and loses its close button. A pinned
+Backlinks or Outline takes the note's name into its title ("Backlinks for Alpha", "Outline of Alpha") and **keeps
+that note** when another is opened; a pinned Bookmarks only carries the flag. *Close* closes a pinned side tab all
+the same, *Unpin* takes both keys out, and a click on the pin of the tab shown unpins. All properties' *Pin* was
+not clicked.
+
+**Split right** is disabled and a click on it does nothing. **Split down** makes a second tab group below the
+first in the dock, each half its height, holding a new leaf of the same view, which becomes active; that one tab's
+menu was read as *Close* alone, and *Close* takes the group away again.
+
+**Move to new window** takes the leaf out of the dock into `floating` (a `window` holding a `tabs` group), where
+it is drawn with a view header; the pane's command then adds no leaf to the dock, and closing the window
+discards the leaf.
+
+**Link with tab...** asks for a tab; a press on a note's tab gives the side leaf a `"group"` after its `state`, a
+`mod-linked` icon ("Unlink tab") and the note's name in its title. A linked Outline stayed on its note while an
+unlinked Backlinks followed the note opened in another tab; *Unlink tab* took `group` out and it followed again.
+
+**A quit** writes the docks as they stand: a closed pane has no leaf, a pinned one its two keys, and `currentTab` is
+left out when it is 0.
+
+**Scoria** since 2026-12-25 has the menu on every sidebar tab, the local graph's included, with these rows and
+icons by pane and by whether the tab is shown.
+
+- *Close* is run for every pane: the tab goes, the dock shows a neighbour (the one before it in the right dock, as
+  File properties' close did on 2026-11-15; the one after it in the left), the keyboard is the note's, and the
+  pane's command brings it back and shows it. A dock left with no tab collapses and says the same words when
+  expanded. On a quit `workspace.json` loses the closed panes' leaves, an emptied dock has `"children": []`, and a
+  pane made again is written last in the dock's first tab group; a file whose docks lack a pane's leaf is read as
+  that pane closed, while its plugin is on.
+- *Pin* and *Unpin* are run on Bookmarks and All properties, where a pin is the flag alone: the two keys in the
+  places above, read back at the next start, and a pin over the tab's corner that unpins on a click (its place in
+  an icon-only header was not measured).
+- **Not built**, drawn greyed with "not in Scoria yet" in the tooltip and inert, as the canvas menus draw theirs:
+  *Pin* on Backlinks, Outgoing links, Outline, File properties, Footnotes and the local graph, because a pinned
+  pane keeps its own note and Scoria's panes show the active one; *Link with tab...*, for the same reason; *Move
+  to new window*, because a popout holds tab groups and not a dock's pane; *Split down*, because a dock is one tab
+  group. *Split right* is disabled as in Obsidian.
+- Differences: Scoria draws a dock's tabs in one fixed order, so a pane made again returns to its place on screen
+  while its leaf is written last; the leaf is written at the quit and not at the command; the local graph's *Copy
+  screenshot* is left out; Mod+W closes File properties alone among the side panes.
 
 ### Where a plugin's menu rows land, 2026-12-24
 

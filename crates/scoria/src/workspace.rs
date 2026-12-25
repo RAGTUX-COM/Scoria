@@ -4330,10 +4330,10 @@ pub struct Workspace {
     mode_before_graph: ViewMode,
     mode: ViewMode,
     current: Option<String>,
-    /// The note whose file went away while its buffer was still on screen.
-    /// The text stays — it may hold edits that exist nowhere else — but it
-    /// is no longer backed by a file, so the main area says so and nothing
-    /// writes it back.
+    /// The note, canvas or base whose file went away while its view was
+    /// still on screen. What it holds stays — it may be edits that exist
+    /// nowhere else — but it is no longer backed by a file, so the main area
+    /// says so and nothing writes it back.
     detached: Option<SharedString>,
     history: Vec<HistoryEntry>,
     history_ix: usize,
@@ -5661,6 +5661,12 @@ impl Workspace {
         for id in ids {
             self.close_group(id, false, cx);
         }
+        // Whatever the group left still keeps is of this vault: the next
+        // one may have a file of the same name.
+        self.report_group_discards(self.active_group, cx);
+        self.clear_buffer(cx);
+        self.canvas.update(cx, |c, cx| c.release(cx));
+        self.bases.update(cx, |b, cx| b.release(cx));
         self.windows.clear();
         self.closed_tabs.clear();
         self.detached = None;
@@ -7487,6 +7493,19 @@ impl Workspace {
                     for tab in self.stashed_tabs_mut() {
                         if tab.path.as_deref() == Some(path.as_str()) {
                             tab.path = None;
+                        }
+                    }
+                    // A canvas or a base another group shows stays there
+                    // with what it could not save, as the active one's does.
+                    for (ix, group) in self.groups.iter_mut().enumerate() {
+                        let (canvas, bases) = (group.canvas.read(cx), group.bases.read(cx));
+                        let shown = group.tabs.get(group.active_tab);
+                        if ix != self.active_group
+                            && shown.is_some_and(|t| t.path.is_none())
+                            && (canvas.path() == Some(path) && canvas.holds_unsaved(cx)
+                                || bases.path() == Some(path) && bases.is_dirty())
+                        {
+                            group.detached = Some(path.clone().into());
                         }
                     }
                 }
@@ -9546,33 +9565,16 @@ impl Workspace {
                 self.save_folds(&prev, cx);
             }
         }
-        if let Some(gone) = self.detached.take() {
-            // The buffer was kept because its edits exist nowhere else. There
-            // is no file to save them to, and resurrecting one the user
-            // deleted would be worse, so the least this can do on the way out
-            // is name what it is dropping rather than drop it in silence.
-            let lost = {
-                let e = self.editor.read(cx);
-                e.is_dirty() && e.name.as_ref() != path
-            };
-            if lost {
-                self.report(
-                    format!(
-                        "Discarded the unsaved edits in {gone}; nothing was saving that buffer"
-                    ),
-                    cx,
-                );
-            }
-        }
+        self.detached = None;
         self.explorer.update(cx, |e, cx| e.follow(path, cx));
         self.graph
             .update(cx, |g, cx| g.set_current(Some(path.to_string()), cx));
         let kind = FileKind::from_path(path);
         if kind != FileKind::Canvas {
-            self.release_canvas(cx);
+            self.release_canvas(None, cx);
         }
         if kind != FileKind::Base {
-            self.release_bases(cx);
+            self.release_bases(None, cx);
         }
         if kind != FileKind::Pdf {
             self.release_pdf(cx);
@@ -9603,6 +9605,10 @@ impl Workspace {
                         }
                         Reshow::Reload => self.canvas.update(cx, |c, cx| c.reload(&text, cx)),
                         Reshow::Load => {
+                            if dirty {
+                                let held = self.canvas.read(cx).path().map(str::to_string);
+                                self.report_discarded(held, cx);
+                            }
                             // Where the tab last looked, when it was restored
                             // from the layout for this very file.
                             let view_state = self
@@ -9650,6 +9656,10 @@ impl Workspace {
                         }
                         Reshow::Reload => self.bases.update(cx, |b, cx| b.reload(&text, cx)),
                         Reshow::Load => {
+                            if dirty {
+                                let held = self.bases.read(cx).path().map(str::to_string);
+                                self.report_discarded(held, cx);
+                            }
                             let state = state.clone();
                             self.bases
                                 .update(cx, |b, cx| b.load(path, &text, state, cx));
@@ -9717,6 +9727,10 @@ impl Workspace {
                     } else if same {
                         self.editor.update(cx, |e, cx| e.reload(text, cx));
                     } else {
+                        if dirty {
+                            let held = self.editor.read(cx).name.to_string();
+                            self.report_discarded(Some(held), cx);
+                        }
                         // Live Preview asks again when it opens the note;
                         // the hidden editor of a reading view does not.
                         let ask = opening && self.mode == ViewMode::LivePreview;
@@ -9814,9 +9828,9 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.report(format!("Could not read {path}: {err}"), cx);
-        self.current = previous.filter(|p| p.as_str() != path);
-        match self.current.clone() {
+        match previous.filter(|p| p.as_str() != path) {
             Some(back) => {
+                self.current = Some(back.clone());
                 self.explorer.update(cx, |e, cx| e.follow(&back, cx));
                 self.graph.update(cx, |g, cx| g.set_current(Some(back), cx));
             }
@@ -9824,21 +9838,81 @@ impl Workspace {
         }
     }
 
-    /// Lets go of the canvas on screen, if any. Its edits were flushed by
-    /// whoever is changing the file (every route in calls `flush_save`
-    /// first); what is left is data describing a file that is no longer
-    /// the one shown, and `main_view` would keep painting it.
-    fn release_canvas(&mut self, cx: &mut Context<Self>) {
-        if self.canvas.read(cx).path().is_some() {
+    /// Lets go of the canvas, if any, on the way into a file of another
+    /// kind or none. Its edits were flushed by whoever is changing the file
+    /// (every route in calls `flush_save` first), so one that still holds
+    /// any was refused its save, or its file is gone: they exist nowhere
+    /// else, and it keeps them as [`Workspace::release_buffer`] keeps a
+    /// dirty buffer. `deleted` is the file the user just deleted here, whose
+    /// edits go with it.
+    fn release_canvas(&mut self, deleted: Option<&str>, cx: &mut Context<Self>) {
+        let canvas = self.canvas.read(cx);
+        if keeps_edits(canvas.path(), canvas.holds_unsaved(cx), deleted) {
+            return;
+        }
+        if canvas.path().is_some() {
             self.canvas.update(cx, |c, cx| c.release(cx));
         }
     }
 
-    /// Lets go of the base on screen, if any, the way `release_canvas` lets
-    /// go of a canvas. Nothing is flushed first: the view never writes.
-    fn release_bases(&mut self, cx: &mut Context<Self>) {
-        if self.bases.read(cx).path().is_some() {
+    /// Lets go of the base, if any, the way `release_canvas` lets go of a
+    /// canvas.
+    fn release_bases(&mut self, deleted: Option<&str>, cx: &mut Context<Self>) {
+        let bases = self.bases.read(cx);
+        if keeps_edits(bases.path(), bases.is_dirty(), deleted) {
+            return;
+        }
+        if bases.path().is_some() {
             self.bases.update(cx, |b, cx| b.release(cx));
+        }
+    }
+
+    /// Nothing is open now: marks which of the views still holding
+    /// something stays on screen, as belonging to no file. `was` is the
+    /// file on screen until now.
+    fn settle_detached(&mut self, was: Option<&str>, cx: &App) {
+        let kept = [
+            self.canvas.read(cx).path().map(str::to_string),
+            self.bases.read(cx).path().map(str::to_string),
+            Some(self.editor.read(cx).name.to_string()).filter(|name| !name.is_empty()),
+        ];
+        self.detached = left_on_screen(was, kept).map(Into::into);
+    }
+
+    /// Unsaved edits are about to go: `held` is the file they were made in.
+    /// There is nowhere to save them (the file changed underneath them, or
+    /// is gone), so the least this can do is name what it is dropping
+    /// rather than drop it in silence.
+    fn report_discarded(&mut self, held: Option<String>, cx: &mut Context<Self>) {
+        if let Some(held) = held {
+            self.report(
+                format!("Discarded the unsaved edits in {held}; nothing was saving them"),
+                cx,
+            );
+        }
+    }
+
+    /// Group `ix` closes: names each file whose unsaved edits go with it.
+    fn report_group_discards(&mut self, ix: usize, cx: &mut Context<Self>) {
+        let group = &self.groups[ix];
+        let (editor, canvas, bases) = (
+            group.editor.read(cx),
+            group.canvas.read(cx),
+            group.bases.read(cx),
+        );
+        let lost = [
+            (editor.is_dirty() && !editor.name.is_empty()).then(|| editor.name.to_string()),
+            canvas
+                .path()
+                .filter(|_| canvas.holds_unsaved(cx))
+                .map(str::to_string),
+            bases
+                .path()
+                .filter(|_| bases.is_dirty())
+                .map(str::to_string),
+        ];
+        for held in lost {
+            self.report_discarded(held, cx);
         }
     }
 
@@ -9928,7 +10002,8 @@ impl Workspace {
     /// pane, graph or history entry may keep describing a file that is not
     /// there. `keep_buffer` is for a file that went away underneath the app,
     /// where the text on screen may hold edits that exist nowhere else; it
-    /// stays, marked as saved nowhere, rather than being thrown away.
+    /// stays, marked as saved nowhere, rather than being thrown away. So
+    /// does a canvas or a base, when it does hold such edits.
     fn detach_current(
         &mut self,
         keep_buffer: bool,
@@ -9936,14 +10011,23 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.save_task = None;
+        let was = self.current.clone();
+        let deleted = was.as_deref().filter(|_| !keep_buffer);
         if keep_buffer {
-            let name = self.editor.read(cx).name.clone();
-            self.detached = (!name.is_empty()).then_some(name);
+            // The timer that went may have been a card's note's, whose file
+            // can still be there: what can be written is.
+            self.flush_card_notes(cx);
         } else {
-            self.clear_buffer(cx);
+            // A buffer kept behind the deleted file is another note's.
+            let editor = self.editor.read(cx);
+            let held = Some(editor.name.as_ref()).filter(|name| !name.is_empty());
+            if !keeps_edits(held, editor.is_dirty(), deleted) {
+                self.clear_buffer(cx);
+            }
         }
-        self.release_canvas(cx);
-        self.release_bases(cx);
+        self.release_canvas(deleted, cx);
+        self.release_bases(deleted, cx);
+        self.settle_detached(was.as_deref(), cx);
         self.release_pdf(cx);
         self.reading.update(cx, |r, cx| {
             r.set_note(
@@ -12271,8 +12355,12 @@ impl Workspace {
                 return;
             }
         };
+        // A base kept behind another file, or whose own is gone, was refused
+        // out loud once: saying so again at every save would be noise.
+        let kept_behind = *view == self.bases && self.current.as_deref() != Some(path.as_str());
         match std::fs::read_to_string(&absolute) {
             Ok(on_disk) if view.read(cx).matches_file(&on_disk) => {}
+            _ if kept_behind => return,
             Ok(_) => {
                 self.report(
                     format!("{path} changed on disk; not overwritten, your edits are still here"),
@@ -12320,8 +12408,11 @@ impl Workspace {
                 return;
             }
         };
+        // As for a base: one kept behind another file was refused once.
+        let kept_behind = self.current.as_deref() != Some(path.as_str());
         match std::fs::read_to_string(&absolute) {
             Ok(on_disk) if self.canvas.read(cx).matches_file(&on_disk) => {}
+            _ if kept_behind => return,
             Ok(_) => {
                 self.report(
                     format!("{path} changed on disk; not overwritten, your edits are still here"),
@@ -13755,9 +13846,10 @@ impl Workspace {
             .as_deref()
             .is_some_and(|p| shown_as_embed(FileKind::from_path(p)));
         let has_buffer = !self.editor.read(cx).name.is_empty();
-        let canvas =
-            self.current.is_some() && self.canvas.read(cx).path() == self.current.as_deref();
-        let bases = self.current.is_some() && self.bases.read(cx).path() == self.current.as_deref();
+        let detached = self.detached.as_ref().map(|d| d.as_ref());
+        let on_screen = |held| holds_screen(held, self.current.as_deref(), detached);
+        let canvas = on_screen(self.canvas.read(cx).path());
+        let bases = on_screen(self.bases.read(cx).path());
         let pdf = self.current.is_some() && self.pdf.read(cx).path() == self.current.as_deref();
         Self::main_view_for(self.mode, has_note, image, has_buffer, canvas, bases, pdf)
     }
@@ -14676,9 +14768,10 @@ impl Workspace {
             .as_deref()
             .is_some_and(|p| shown_as_embed(FileKind::from_path(p)));
         let has_buffer = !view.editor.read(cx).name.is_empty();
-        let canvas =
-            view.current.is_some() && view.canvas.read(cx).path() == view.current.as_deref();
-        let bases = view.current.is_some() && view.bases.read(cx).path() == view.current.as_deref();
+        let detached = view.detached.as_ref().map(|d| d.as_ref());
+        let on_screen = |held| holds_screen(held, view.current.as_deref(), detached);
+        let canvas = on_screen(view.canvas.read(cx).path());
+        let bases = on_screen(view.bases.read(cx).path());
         let pdf = view.current.is_some() && view.pdf.read(cx).path() == view.current.as_deref();
         if let Some(version) = view
             .tabs
@@ -14698,8 +14791,17 @@ impl Workspace {
             return element;
         }
         match Self::main_view_for(view.mode, has_note, image, has_buffer, canvas, bases, pdf) {
-            MainView::Canvas => view.canvas.clone().into_any_element(),
-            MainView::Bases => view.bases.clone().into_any_element(),
+            // With a file open, `detached` is a buffer kept behind it.
+            MainView::Canvas => Self::render_detachable(
+                view.canvas.clone(),
+                view.detached.clone().filter(|_| view.current.is_none()),
+                theme,
+            ),
+            MainView::Bases => Self::render_detachable(
+                view.bases.clone(),
+                view.detached.clone().filter(|_| view.current.is_none()),
+                theme,
+            ),
             MainView::Pdf => view.pdf.clone().into_any_element(),
             MainView::Graph if self.graph_group() == Some(view.id) => {
                 self.graph.clone().into_any_element()
@@ -14713,7 +14815,9 @@ impl Workspace {
                 .child("The graph is open in another pane")
                 .into_any_element(),
             MainView::Reading | MainView::ReleaseNotes => view.reading.clone().into_any_element(),
-            MainView::Editor => Self::render_editor(&view.editor, view.detached.clone(), theme),
+            MainView::Editor => {
+                Self::render_detachable(view.editor.clone(), view.detached.clone(), theme)
+            }
             MainView::Empty => match view.current.as_deref() {
                 Some(path) => Self::render_unsupported_file(path, theme),
                 None => self.render_empty_tab(theme, cx),
@@ -14721,16 +14825,17 @@ impl Workspace {
         }
     }
 
-    /// The editor, under a line naming the file it lost if its buffer is no
-    /// longer backed by one. The user has to be told; the alternative is
-    /// typing into a buffer that is never written and never mentioned.
-    fn render_editor(
-        editor: &Entity<Editor>,
+    /// The editor, a canvas or a base, under a line naming the file it lost
+    /// if what it holds is no longer backed by one. The user has to be told;
+    /// the alternative is typing into a buffer that is never written and
+    /// never mentioned.
+    fn render_detachable(
+        view: impl IntoElement,
         detached: Option<SharedString>,
         theme: &Theme,
     ) -> gpui::AnyElement {
         let Some(name) = detached else {
-            return editor.clone().into_any_element();
+            return view.into_any_element();
         };
         div()
             .flex()
@@ -14750,12 +14855,7 @@ impl Workspace {
                          and nothing saves it"
                     )),
             )
-            .child(
-                div()
-                    .flex_1()
-                    .overflow_hidden()
-                    .child(editor.clone().into_any_element()),
-            )
+            .child(div().flex_1().overflow_hidden().child(view))
             .into_any_element()
     }
 
@@ -14928,9 +15028,14 @@ impl Workspace {
     /// A buffer with unsaved edits nowhere else stays, marked as saved
     /// nowhere, the way a file that went away leaves it.
     fn show_empty(&mut self, state: &Arc<VaultState>, cx: &mut Context<Self>) {
+        let was = self
+            .current
+            .clone()
+            .or_else(|| self.detached.as_ref().map(|d| d.to_string()));
         self.release_buffer(cx);
-        self.release_canvas(cx);
-        self.release_bases(cx);
+        self.release_canvas(None, cx);
+        self.release_bases(None, cx);
+        self.settle_detached(was.as_deref(), cx);
         self.release_pdf(cx);
         self.reading.update(cx, |r, cx| {
             r.set_note(
@@ -16540,6 +16645,7 @@ impl Workspace {
                 self.remember_closed(i, tab);
             }
         }
+        self.report_group_discards(ix, cx);
         let window = in_window.map(|wix| self.windows[wix].id);
         let mut parent = self.tree(window).path_to(id).unwrap_or_default();
         parent.pop();
@@ -24289,6 +24395,28 @@ fn last_note_to_focus<'a>(leaves: impl Iterator<Item = LastNoteLeaf<'a>>) -> Opt
     (last.shown && last.mode.is_editing()).then_some(last.group)
 }
 
+/// Whether a canvas or a base holding `held` is let go of or keeps what it
+/// holds, when a file of another kind opens or its own goes away: edits in
+/// no file stay, unless they were made in the file the user just `deleted`.
+fn keeps_edits(held: Option<&str>, unsaved: bool, deleted: Option<&str>) -> bool {
+    unsaved && held.is_some() && held != deleted
+}
+
+/// Which file's view stays on screen when nothing is open any more, of
+/// those still `kept`: the one that was there, or else the first.
+fn left_on_screen(was: Option<&str>, kept: [Option<String>; 3]) -> Option<String> {
+    let mut kept: Vec<String> = kept.into_iter().flatten().collect();
+    let ix = kept.iter().position(|k| Some(k.as_str()) == was);
+    (!kept.is_empty()).then(|| kept.swap_remove(ix.unwrap_or(0)))
+}
+
+/// Whether the canvas or the base holding `held` is what a group shows: the
+/// open file's, or with none open the one whose file went away. One kept
+/// behind another file is not.
+fn holds_screen(held: Option<&str>, current: Option<&str>, detached: Option<&str>) -> bool {
+    held.is_some() && held == current.or(detached)
+}
+
 /// What a canvas or a base does with the bytes `show_file` just read. The
 /// editor's rule: the view keeps what it has when the file is what it last
 /// read or wrote (its own save coming back through the watcher), keeps
@@ -24358,6 +24486,44 @@ mod tests {
         for (matches, dirty) in [(true, true), (true, false), (false, true), (false, false)] {
             assert_eq!(Reshow::of(false, matches, dirty), Reshow::Load);
         }
+    }
+
+    /// A canvas or a base keeps edits that are in no file, whatever takes it
+    /// off the screen, except the user deleting the file they were made in;
+    /// one with nothing unsaved is let go of.
+    #[test]
+    fn a_view_let_go_of_keeps_edits_that_are_in_no_file() {
+        assert!(keeps_edits(Some("C.canvas"), true, None));
+        assert!(keeps_edits(Some("C.canvas"), true, Some("Note.md")));
+        assert!(!keeps_edits(Some("C.canvas"), true, Some("C.canvas")));
+        assert!(!keeps_edits(Some("C.canvas"), false, None));
+        assert!(!keeps_edits(None, true, None));
+    }
+
+    /// Deleted outside, the view that was on screen stays there, not one
+    /// kept behind it; and a view kept behind an open file is not painted
+    /// over it.
+    #[test]
+    fn the_view_whose_file_went_away_stays_on_screen() {
+        let kept = || [Some("C.canvas".into()), Some("B.base".into()), None];
+        assert_eq!(
+            left_on_screen(Some("B.base"), kept()).as_deref(),
+            Some("B.base")
+        );
+        assert_eq!(
+            left_on_screen(Some("Gone.md"), kept()).as_deref(),
+            Some("C.canvas")
+        );
+        assert_eq!(left_on_screen(Some("C.canvas"), [None, None, None]), None);
+
+        let (canvas, base) = (Some("C.canvas"), Some("B.base"));
+        assert!(holds_screen(canvas, canvas, None));
+        assert!(holds_screen(canvas, None, canvas));
+        assert!(!holds_screen(canvas, Some("Note.md"), None));
+        assert!(!holds_screen(canvas, Some("Note.md"), canvas));
+        assert!(!holds_screen(canvas, None, base));
+        assert!(!holds_screen(canvas, None, None));
+        assert!(!holds_screen(None, None, None));
     }
 
     /// The save waiting when a file is shown again is not dropped, also when

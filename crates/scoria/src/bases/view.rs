@@ -110,17 +110,27 @@ pub enum BasesEvent {
     OpenDaily { date: chrono::NaiveDate },
 }
 
+/// The bytes a base's view last read from its file or wrote to it.
+///
+/// The last only, never an earlier save's: whoever compares has read the file
+/// now, so a late watcher event for an older save still finds the newest
+/// bytes. An older save's bytes on disk were put back by another program
+/// (sync, a git checkout), and the next save must not write over them.
+#[derive(Default)]
+struct LastKnown(String);
+
+impl LastKnown {
+    fn is(&self, on_disk: &str) -> bool {
+        self.0 == on_disk
+    }
+}
+
 pub struct BasesView {
     focus: FocusHandle,
     path: Option<String>,
     /// The bytes the view last read, so the workspace can tell its own write
     /// coming back through the watcher from somebody else's.
-    source: String,
-    /// The last few saves' bytes. A watcher event can arrive after a later
-    /// save has landed -- live writes from the Add summary page save as
-    /// fast as a formula parses -- and an older save of the view's own must
-    /// not read as somebody else's edit and be reloaded over the newer one.
-    recent_saves: std::collections::VecDeque<String>,
+    source: LastKnown,
     /// Which of the base's views is showing, by index into `base.views`.
     view_ix: usize,
     /// The file as it parsed, which is both what the layouts read their own
@@ -173,8 +183,7 @@ impl BasesView {
         BasesView {
             focus: cx.focus_handle(),
             path: None,
-            source: String::new(),
-            recent_saves: std::collections::VecDeque::new(),
+            source: LastKnown::default(),
             view_ix: 0,
             base: None,
             table: None,
@@ -204,13 +213,12 @@ impl BasesView {
             self.folds.clear();
         }
         self.path = Some(path.to_string());
-        self.source = text.to_string();
+        self.source = LastKnown(text.to_string());
         self.state = Some(state);
         // A different file starts on its first view, as opening one does,
         // and carries none of the last one's unsaved state.
         self.view_ix = 0;
         self.dirty = false;
-        self.recent_saves.clear();
         self.cell_history.clear();
         self.toolbar = super::toolbar::ToolbarState::default();
         self.editing = super::edit::EditState::default();
@@ -226,7 +234,7 @@ impl BasesView {
     /// unsaved: the workspace keeps a dirty one as it is and says the file
     /// changed, and the save then leaves the outside edit alone.
     pub fn reload(&mut self, text: &str, cx: &mut Context<Self>) {
-        self.source = text.to_string();
+        self.source = LastKnown(text.to_string());
         self.dirty = false;
         self.editing = super::edit::EditState::default();
         self.resolve(cx);
@@ -239,7 +247,7 @@ impl BasesView {
         self.table = None;
         self.layout = Layout::default();
         self.error = None;
-        self.source.clear();
+        self.source = LastKnown::default();
         self.state = None;
         self.dirty = false;
         self.cell_history.clear();
@@ -310,9 +318,10 @@ impl BasesView {
         }
     }
 
-    /// Whether the bytes on disk are the ones the view read.
+    /// Whether `text`, just read from the file, is what the view last read
+    /// or wrote: see [`LastKnown`].
     pub fn matches_file(&self, text: &str) -> bool {
-        self.source == text || self.recent_saves.iter().any(|saved| saved == text)
+        self.source.is(text)
     }
 
     /// Whether the view holds a change the disk does not.
@@ -330,12 +339,7 @@ impl BasesView {
     /// The save landed: these are now the bytes on disk, so the watcher event
     /// that follows is the view's own write rather than somebody else's.
     pub fn mark_saved(&mut self, text: String) {
-        const KEEP: usize = 8;
-        if self.recent_saves.len() == KEEP {
-            self.recent_saves.pop_front();
-        }
-        self.recent_saves.push_back(text.clone());
-        self.source = text;
+        self.source = LastKnown(text);
         self.dirty = false;
     }
 
@@ -344,7 +348,7 @@ impl BasesView {
     /// Obsidian does: the query is the error object, and nothing is drawn but
     /// the banner.
     fn resolve(&mut self, cx: &mut Context<Self>) {
-        let resolved = rows::resolve(&self.source);
+        let resolved = rows::resolve(&self.source.0);
         self.base = resolved.base;
         self.error = resolved.error;
         // A base with no views has one default view, so index 0 is always
@@ -948,6 +952,19 @@ impl Render for BasesView {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An earlier save put back on disk is another program's write (the last
+    /// eight were taken for a late echo until 2026-12-24, and written over).
+    #[test]
+    fn an_earlier_save_put_back_is_not_the_views_own() {
+        let mut known = LastKnown::default();
+        for saved in ["one", "two", "three"] {
+            known = LastKnown(saved.to_string());
+        }
+        assert!(known.is("three"));
+        assert!(!known.is("two"));
+        assert!(!known.is("one"));
+    }
 
     #[test]
     fn a_base_that_does_not_parse_has_a_message_and_no_table() {

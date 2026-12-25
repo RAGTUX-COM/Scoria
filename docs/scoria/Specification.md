@@ -1976,10 +1976,13 @@ open the edit stays in it; when it closes (Escape, a press elsewhere) the
 editor is held until the workspace answers, and a refused write opens it
 again in its card with the edit, the caret and its history, the notice
 saying so (`CanvasView::note_close_settled`). Undoing back to what the card
-read, or copying the text out, is the way to let it close. The one way an
-edit refused at that moment is still lost is the canvas itself going away
-(its tab shows another file or closes, the vault closes), as a tab's
-refused buffer is, and the notice says that too.
+read, or copying the text out, is the way to let it close. The canvas
+keeps such an edit behind a file of another kind, and when its own file is
+deleted outside, by the rule for unsaved edits in
+[[#Observed Bases write behavior, Obsidian 1.14.5 (installer build 1.13.7)]]
+("An external rewrite"). It is still lost when another canvas opens in the
+tab, or the group or the vault closes, as a tab's refused buffer is, and a
+notice says so.
 
 **One buffer per note, by the save rather than by the keystroke.** Before
 the card opens, an editor that holds the note with unsaved edits is written
@@ -7865,7 +7868,19 @@ rule the published schema does not state.
 reloaded the view within four seconds (the renamed view was in the live query),
 and the close that followed wrote the canonical form **of the external
 content** — the external name and limit both survived. Nothing clobbers an
-outside edit; it is only canonicalized.
+outside edit; it is only canonicalized. The base held no unsaved edit when it
+was rewritten: what Obsidian does with one, in a base, a canvas or a note, has
+not been probed.
+
+**Scoria, with edits not yet saved** (one rule for a note, a canvas and a
+base): the save is refused unless the file is the bytes the view last read or
+wrote, so an earlier save put back by another program counts as that program's
+write. The edits stay on screen and a notice says the file changed. If the file
+is deleted outside they stay too, under a line saying that nothing saves them,
+the file is not made again, and one that comes back is taken up again. They are
+kept behind a file of another kind, and dropped, with a notice naming the file,
+when another file of the same kind opens in that group or the group or the vault
+closes. There is no way yet to save them beside the other program's version.
 
 **Unprobed:** `bases:change-view` and `bases:add-item`; the *Summarize...*
 submenu (the row opens something that is not a `.menu`, so its options were not

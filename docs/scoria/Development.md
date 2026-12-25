@@ -581,8 +581,16 @@ a probe *input* the 3756-note walk picked up from this repository. It quotes a s
 what the writer writes; `in_obsidians_base_form` cannot see an unneeded quote, and teaching it
 would mean the harness judging plainness with the writer's own rule.
 
-Still not covered by any vault here: BOM and CRLF notes a person made (the 60-note vault has
-neither), and a vault with files missing where links point beyond the fixture's.
+No vault here has BOM or CRLF notes a person made (the 60-note vault has neither), nor files
+missing where links point beyond the small fixture's. Both shapes are fixtures now instead:
+`crates/scoria-text/tests/real-shapes`, fifteen notes committed byte for byte and spelled out in
+its `build.sh` (Notepad's mark with CRLF and no final ending, a mark before a properties block,
+CRLF in a block, a table, a fence and a callout, endings that change mid-file, lone carriage
+returns, a classic Mac file, and a hub of links to one note by four cases and to files that are
+not there). The harness walks them with every other note and holds a task toggle, a property
+edit, a table cell edit and three renames over them to the bytes each may change; none lost a
+byte. They are built to what those editors write, not taken from a vault someone lived in, so
+what is left of the issue is runs over more real vaults.
 
 ### Heading rename in properties, 2026-12-24
 

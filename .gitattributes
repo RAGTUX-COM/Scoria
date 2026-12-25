@@ -14,6 +14,11 @@ crates/scoria-markdown/tests/corpus/** -text
 crates/scoria-formats/tests/base/** -text
 crates/scoria-formats/tests/canvas/** -text
 
+# The round-trip harness's real shapes are the bytes a person's editor wrote:
+# byte order marks, CRLF, mixed endings, lone carriage returns and notes that
+# end without a newline.
+crates/scoria-text/tests/real-shapes/** -text
+
 # The corpus's expected renderings are generated test data; without this Linguist
 # counts their HTML ahead of the Rust and GitHub files the repository as an HTML project.
 crates/scoria-markdown/tests/corpus/expected/** linguist-generated

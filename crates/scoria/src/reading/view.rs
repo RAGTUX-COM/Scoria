@@ -446,14 +446,11 @@ pub(crate) fn word_at(text: &str, offset: usize) -> Range<usize> {
     start..end
 }
 
-/// The largest char boundary at or below `at`, so an offset that came from
-/// a hit test against a shaped string can never slice a run apart.
+/// The start of the grapheme cluster at or below `at`, so an offset that
+/// came from a hit test against a shaped string can never slice a run
+/// apart, nor a selection end split an accent from its letter or an emoji.
 fn floor_boundary(text: &str, at: usize) -> usize {
-    let mut at = at.min(text.len());
-    while at > 0 && !text.is_char_boundary(at) {
-        at -= 1;
-    }
-    at
+    scoria_text::floor_grapheme_boundary(text, at)
 }
 
 /// One end of a selection, for the control socket's state dump.

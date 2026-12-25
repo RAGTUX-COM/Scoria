@@ -39,6 +39,7 @@ with the command inventory and bundle evidence.
 | Reading view tables follow HTML automatic layout: a column is as wide as its widest cell, never narrower than its longest word, and the slack is shared when the note is narrower; fenced code never wraps | `scoria::reading::view` |
 | Source editor: the buffer holds `\n`; a save restores the file's BOM and its dominant `\r\n` ending; a file whose endings disagree is written back verbatim until it is edited; autosave two seconds after the last edit, on Ctrl+S, on navigation, on leaving source mode and on close; only the open note is written | `scoria-text::FileText`, `scoria::workspace::Workspace::flush_save` |
 | Writer round trips: opening a note and saving it changes no bytes, every editing command undoes back to the file's bytes, typing changes only the bytes at the cursor, a property write stays inside its block, and a config file read and written back is unchanged | `scoria-text/tests/writer_roundtrip.rs` (ratchet) |
+| The caret never splits a grapheme cluster: every placement (click, drag, Up/Down and Page Up/Down with the goal x, the socket, Find all, a reload) and every motion (the arrows, word and line motion, Vim's motions and goal column) lands on a cluster boundary, line ends included; Backspace and Delete take a whole cluster; see "The caret and grapheme clusters" | `scoria-text::floor_grapheme_boundary` and its siblings, `TextBuffer::clamp_col`, `snap_col`, `clamp_sel` |
 | Smart lists: Enter continues quote markers, bullets, numbering (following siblings renumber) and task checkboxes, clears an empty item and outdents an empty nested one; Tab and Shift+Tab indent and outdent list items with a tab or `tabSize` spaces per `useTab`, and the ordered items they unsettle renumber: an item follows its previous sibling at its depth, one with none restarts at 1 | `scoria::lists` |
 | Auto-pairing, as the rows under "Observed auto-pair behavior" record it: `(`, `[` and `{` close unless a word character follows; `"`, `'`, `` ` ``, `*` and `_` close only after a space or the start of the text at end of line; `<`, `~`, `=`, `$` and `%` never close; a second quote or marker skips while a second bracket nests; a typed closer skips only over one the editor planted; Backspace between an empty pair takes both; every pair character but `<` wraps a selection, and the opener and its closer are one undo step | `scoria-text::autopair` |
 | Live Preview: markers of a construct are hidden unless the cursor or selection touches it; headings scaled by level, a closed ATX heading's trailing `#` run hidden with the opening one and a setext underline row hidden and laid out at body size; wikilinks show their alias, or their target with each subpath separator rendered as ` > ` (`Note > Heading`, `Note > ^blockid`, a leading `#` dropped), markdown links their text; tasks render as checkboxes that toggle on click; quotes as a bar per level; callouts fold the type into the title; comments and block ids hidden; inline math loses its dollars; a click on a rendered link follows it, Ctrl+click in Source mode too | `scoria::preview`, `scoria::editor` |
@@ -8904,6 +8905,49 @@ which is the editor Obsidian's Live Preview and Source mode are. Built on
 - **`SCORIA_CARET_BLINK`** overrides the cycle in milliseconds; `0` keeps
   every caret solid. It is an environment variable rather than a key in
   `app.json`, which has no such key.
+
+## The caret and grapheme clusters, 2026-12-24
+
+Not probed in Obsidian: CodeMirror 6, which Obsidian's editor is, moves
+the cursor by grapheme cluster (its public `findClusterBreak`), and a
+browser's hit test puts a click on a cluster's edge. Scoria's rule, built
+on 2026-12-24 (see
+[[Development#The caret never splits a grapheme cluster, 2026-12-24]]):
+
+- **A caret, and each end of a selection, sits on a grapheme-cluster
+  boundary** (Unicode's extended clusters): never between a letter and its
+  combining marks, inside Hangul jamo or a Devanagari conjunct, between
+  the halves of a flag, before a skin-tone modifier, inside a keycap, or
+  after a joiner in a family emoji. Both sides of every line break are
+  boundaries, the start and end of the text too; a line that kept a lone
+  `\r` before its CRLF ending (`line\r\r\n`) ends between the `\r` and the
+  `\n`, though Unicode makes `\r\n` one cluster.
+- **Placement snaps.** A click, a drag, Up/Down, Page Up/Down, add cursor
+  above/below and a goal column carried between lines land on the edge of
+  the cluster under the pointer or the goal x that is nearer (its start on
+  a tie, or when the other edge is on another wrapped row). Anything else
+  that places a caret by offset (the control socket's `set_selection`, a
+  jump, a reload, an input method's caret) goes to the start of the
+  cluster it fell inside; a selection placed by offset (Alt+click, Find
+  all, the socket) grows outwards to take its clusters whole and keeps its
+  direction. A single Find match stays exactly the matched bytes, so Find
+  next and Replace keep stepping through matches.
+- **Motion steps by cluster**: Left/Right and their Shift forms, Ctrl or
+  Alt + arrow (a cluster is classed by its first code point, so an accent
+  stays in its word), Home/End and the row edges, and in Vim `h`, `l`,
+  `w`, `b`, `e`, `ge`, `f`/`t`, the text objects and the goal column `j`
+  and `k` keep, which is counted in clusters.
+- **Backspace and Delete take one whole cluster**, as they have since
+  wave 8 of the UI parity backlog (Backspace leaving a bare `e` or half a
+  flag in the note was the bug then); CodeMirror's Backspace takes one code
+  point of some clusters, which Scoria deliberately does not. The single-line
+  fields (the inline title, the view-header title, rename rows, the boxed
+  inputs) step and place by cluster too, but their Backspace and Delete
+  still take one character, as they did.
+- **After an edit** a caret the edit left inside a cluster (a letter typed
+  in front of a stray combining mark) comes to rest at the cluster's end,
+  so the next letter follows it.
+- **The reading view's selection** snaps its ends to a cluster's start.
 
 ## Vim marks, from codemirror-vim's source
 

@@ -2142,6 +2142,31 @@ fn rows_that_are_wrong_slow_or_trap_add_nothing_and_three_in_a_row_end_it() {
     assert!(runtime.run(&id("read-other"), vault_only(&dir)).is_ok());
 }
 
+/// Rows the host cannot draw count toward the three like a trap, a good
+/// answer between them starting the count again, so a plugin that is only
+/// ever wrong does not post a notice at every menu for good.
+#[test]
+fn rows_that_cannot_be_drawn_three_menus_in_a_row_end_it() {
+    let (dir, mut runtime) = with_other(DATA_AND_VAULT, b"before\n");
+    let bad = |runtime: &mut Runtime| {
+        let rows = asked(runtime, &file("Bad.md"), &vault_only(&dir));
+        assert!(rows.items.is_empty());
+        assert_eq!(rows.errors.len(), 1, "{:?}", rows.errors);
+        assert!(rows.errors[0].contains("needs an id"), "{:?}", rows.errors);
+        rows.errors[0].contains("it adds no more menu rows until it is loaded again")
+    };
+    assert_eq!([bad(&mut runtime), bad(&mut runtime)], [false, false]);
+    let rows = asked(&mut runtime, &file("Other.md"), &vault_only(&dir));
+    assert_eq!(rows.items.len(), 5);
+    assert_eq!([(); 3].map(|()| bad(&mut runtime)), [false, false, true]);
+    for path in ["Bad.md", "Other.md"] {
+        let rows = asked(&mut runtime, &file(path), &vault_only(&dir));
+        assert!(rows.items.is_empty() && rows.errors.is_empty());
+    }
+    assert!(!runtime.wants_menus());
+    assert!(runtime.run(&id("read-other"), vault_only(&dir)).is_ok());
+}
+
 #[test]
 fn a_component_without_the_menus_export_adds_no_rows() {
     for component in [PLAIN, SETTINGS_ONLY, EVENTS_ONLY, GUEST_0_8] {

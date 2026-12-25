@@ -10695,6 +10695,84 @@ to the file menu and the editor's menu (Obsidian's `file-menu` and
     answer many entries that alias one large string; that is true of
     `commands` and `display` already and was not tried here.
 
+### What a plugin may hand the host, 2026-12-24
+
+The two suspicions the second review of
+[[#Menu rows and suggest modals, 2026-12-24]] left open, settled. The limits
+are in [[Specification#Scoria plugins (experimental)]].
+
+- **Host memory: real, up to four times the guest's limit.** wasmtime 48.0.11
+  does cap what it lifts: `Store::set_hostcall_fuel`, one allowance per
+  crossing (an export's answer, or one host call's arguments), taken for each
+  string's bytes and each list's elements as they are copied. Its default is
+  128 MiB, the host never set it, and a guest has 32 MiB. Measured with a
+  guest of 24 MiB written by hand (`tests/lift/lift.wat`: lists whose entries
+  all point at one 1 MiB string), as the most the calling thread had
+  allocated during the call, in MiB:
+
+  | crossing | asked for | before | after |
+  | --- | --- | --- | --- |
+  | `commands`, 64 names | 64 | 65 | 32, not loaded |
+  | `code-blocks`, 64 languages | 64 | 64 | 31, not loaded |
+  | `menus.items`, 100 rows | 100 | 101 | 32, trap |
+  | `settings.display`, 64 rows | 64 | 65 | 32, trap |
+  | `suggest.open`, 64 items | 64 | 65 | 32, trap |
+  | `suggest.open`, 200 items | 200 | 128, trap | 32, trap |
+  | `vault.modify`, path and text | 40 | 41 | 21, trap |
+  | `data.save` | 20 | 21 | 21, refused |
+  | `notice` | 20 | 21 | 21, dropped |
+
+  The memory was given back when the call returned. A single string cannot
+  outgrow the guest, so `data.save` and `notice` never could. An event
+  handler has no list to answer with, but reaches the same imports. The copy
+  is also time no epoch interrupts, on the window's thread for a menu: 100
+  rows took 60 ms in a release build, and take 18 ms now, the restart
+  included.
+- **The bound** is that fuel, set to `MAX_MEMORY` (32 MiB, the same constant
+  as the memory's limit) on every store, a restarted one's too. It is
+  a trap, so everything a trap already does follows: the notice, the restart,
+  a strike for a menu or a handler. The one number was preferred to a smaller
+  one per export: the largest answer the limits allow, 10,000 suggestions of
+  2 KiB, is 20 MiB, and a call under the bound but over a limit is still told
+  which limit. wasmtime's error has no public type, so `stopped` knows it by
+  its words; the tests fail if a new wasmtime changes them, and the user
+  would then read wasmtime's. A guest whose strings are UTF-16 or Latin-1 is
+  counted by its own bytes, which can be half as many as the host's.
+- **An error's message was unbounded, and a code block's was kept.** The
+  `string` of a `result<_, string>` had no limit of Scoria's: a 20 MiB one
+  went to a notice whole, and `Runtime::process` keeps up to 512 answers, so
+  ten such blocks held 201 MiB. It is cut to 4,096 bytes, a notice's limit
+  (`message`), for `run`, `click`, `choose`, `change`, `handle` and
+  `process`. A name refused by a check (a row's id, icon or section, a
+  setting's id, a fence language) is quoted by its first 64 characters rather
+  than whole (`quoted`).
+- **Rows that fail the check are a strike.** They count with traps and
+  missed budgets toward the three, a good answer between them starting the
+  count again, and the third notice says the plugin adds no more menu rows
+  until it is loaded again. This reverses "no strike: the plugin answered":
+  what the count is for is a plugin that fails every menu, and the user
+  cannot tell the two apart. The plugin is not started again for it, since
+  its instance is sound.
+- **The same in events and settings.** A settings tab that fails its check
+  shows the reason in the tab, when Settings opens and after a change; it
+  posts no notice, so nothing nags and nothing is counted. An event handler
+  has no answer to check. One that returns an error of its own is reported at
+  every delivery and is no strike, as before: the message is the plugin's to
+  the user. For the maintainer, since it can nag as the rows did.
+- **Not changed, seen on the way.** wasmtime applies the 32 MiB to each
+  linear memory, and a store may have 16, so by its documentation a component
+  of several modules may have 512 MiB; that wants a limiter of the host's own
+  that adds them up. The changes a call stages (`vault.modify`, 2 MiB a file)
+  have no total, only the time limit and the number of files the vault has.
+  The code blocks kept (512) may hold 2 MiB of Markdown each. None was tried.
+- Tests: `crates/scoria-plugin/tests/lift.rs` (four, with an allocator that
+  counts), `rows_that_cannot_be_drawn_three_menus_in_a_row_end_it` in
+  `tests/host.rs`, `what_a_plugin_said_is_cut_before_it_is_repeated` in
+  `src/lib.rs`. With the fuel, the strike and the cut taken out again, each
+  failed but `what_is_under_the_bound_is_refused_by_its_own_limit`, which
+  says what must not change. `lift.wasm` is built by `jig plugin-guest`, which
+  left the other guests byte for byte as they were. Not run in the app.
+
 ## Spike gates
 
 The [[Specification]] sets three gates before any reader or writer work starts.

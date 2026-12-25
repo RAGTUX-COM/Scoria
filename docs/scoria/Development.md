@@ -617,6 +617,43 @@ Checked by five tests in `scoria-cache` over the probe's own notes: the linker's
 `New`, the space rule for `Two#Words`, the own note's block with comments, single quotes and a
 flow list, the note linked only from a property, and the CRLF and byte-order-mark copies.
 
+### Unsaved canvas and base edits, 2026-12-24
+
+Three ways an open canvas or base could lose work, noticed in review of the dropped save. Each was run
+first in the debug build in a private headless sway over the control socket, on a scratch vault, a note
+beside it as the control:
+
+| Case | Before | Now |
+| --- | --- | --- |
+| Deleted outside under an unsaved edit | canvas and base let go of, the edit with them, no notice; the note kept its buffer | kept on screen under the note's line, not made again; put back, the file takes the edit |
+| The canvas and the note open in its card both deleted | the card's edit lost, with a notice | the canvas stays with the card open |
+| An earlier save put back outside | **base only**: the clean view went on showing the later save, and the next save, or one already waiting, wrote over the file. Canvas and note were right | the base reloads, or its save is refused |
+| Edits kept over an outside change, then a note opened and the canvas or base again | the edits gone; the last notice said they were "still here" | still there |
+| The same, then another canvas, base or note opened in place of it | the same | dropped, as before, and a notice says so |
+
+A card's note was not lost when only its canvas was deleted: letting go of the canvas writes it.
+
+- **Letting go** (`release_canvas`, `release_bases`) asks `keeps_edits`: edits that are in no file stay,
+  as `release_buffer` keeps a dirty buffer, unless the user deleted that file here. With nothing open,
+  `left_on_screen` picks the view that goes on being painted (`detached` names it, whatever its kind),
+  and `holds_screen` keeps one that is behind another file from being painted over it. Such a view's
+  save is still tried, against the same check, but no longer reports each refusal.
+- **The base's last eight saves** are gone. They were kept so that a late event for an older save would
+  not be taken for an outside write, but whoever compares reads the file at that moment, so an older
+  event finds the newest bytes: eight saves in 0.2 s were not reloaded over without them. The canvas
+  and the note only ever knew the last.
+- **Dropping** is named wherever a view takes another file, a group closes or the vault is left or
+  reloaded (`report_discarded`). Leaving a vault also empties the views, so that a file of the same
+  name in the next one cannot meet the last one's edits.
+
+Three tests hold the decisions; that the workspace asks them was driven only.
+
+**Open: a way out for kept edits.** Only undoing the other program's change lets them be saved. A copy
+beside the file, a merge or a question is a product decision and is not built, and what Obsidian does
+was not probed. **Not covered:** quitting drops refused edits and no one sees the notice; a base
+embedded in a note whose file is deleted; a kept canvas or base renamed in Scoria, whose view does not
+follow the rename as the editor does.
+
 ### The index's long readers, 2026-12-24
 
 The follow-up to [[#The index's locks, 2026-12-24]]: the long readers of the index made short,
@@ -1497,7 +1534,8 @@ seconds after the edit (2.4 s under the touches); the canvas and the base rewrit
 unsaved edit kept the edit on screen and the other program's bytes on disk, with two notices in
 twelve seconds, "unsaved edits kept" and then the refused save's; and a clean base rewritten outside
 still reloaded. An edit kept that way has no way into the file but undoing the other program's
-change, as in a canvas or a note: opening something else drops it, after the refusal's notice.
+change, as in a canvas or a note: opening something else drops it, after the refusal's notice (less
+of it since [[#Unsaved canvas and base edits, 2026-12-24]]).
 
 Two traps for the next probe. Chromium's colour popup hears nothing from CDP, and nothing from
 sway's own `cursor` commands on a seat with no pointer: Xwayland and `xdotool` reach it, from the

@@ -4054,6 +4054,15 @@ impl CanvasView {
         self.scene.is_dirty() && self.error.is_none()
     }
 
+    /// Whether anything here is in no file: the canvas's own edits, or a
+    /// card's edit of its note not yet written, or refused.
+    pub fn holds_unsaved(&self, cx: &App) -> bool {
+        self.is_dirty()
+            || self.note_write(cx).is_some()
+            || !self.closing_notes.is_empty()
+            || self.refused_note.is_some()
+    }
+
     /// The bytes to write, as Obsidian would write them.
     pub fn to_json(&self) -> String {
         self.scene.to_json()

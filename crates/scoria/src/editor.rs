@@ -603,12 +603,6 @@ struct Shaped {
 }
 
 impl Shaped {
-    /// How far below a row's top its text's baseline is.
-    fn baseline(&self) -> Pixels {
-        let l = &self.line.unwrapped_layout;
-        self.lift / 2. + (self.row_height - l.ascent - l.descent) / 2. + l.ascent
-    }
-
     /// Where the text is painted from, given where the line is: lowered by
     /// half the lift, gpui centring the rest.
     fn text_origin(&self, origin: Point<Pixels>) -> Point<Pixels> {
@@ -8296,29 +8290,15 @@ fn shape_display(
         row_height += extra;
     }
     // A line with a picture in it grows to hold the picture standing on
-    // its baseline, as CodeMirror's line grows around Obsidian's inline
-    // image embed: the room under the baseline stays, the picture rises
-    // above it, and every wrapped row of the line shares the height, as
-    // they do for a formula.
-    let mut lift = px(0.);
-    if !display.images.is_empty() {
-        let layout = &line.unwrapped_layout;
-        let below =
-            row_height - ((row_height - layout.ascent - layout.descent) / 2. + layout.ascent);
-        // A missing image's box stands on the row's foot, not the baseline.
-        let need = display
-            .images
-            .iter()
-            .map(|i| match i.picture.source {
-                preview::PictureSource::Missing(_) => px(i.picture.height),
-                _ => px(i.picture.height) + below,
-            })
-            .fold(px(0.), |a, b| a.max(b));
-        if need > row_height {
-            lift = need - row_height;
-            row_height += lift;
-        }
-    }
+    // the row's foot, as CodeMirror's line grows around Obsidian's inline
+    // image embed (`vertical-align: bottom`): the line is as tall as the
+    // picture, the text stands at its foot, and every wrapped row of the
+    // line shares the height, as they do for a formula.
+    let lift = px(picture_lift(
+        f32::from(row_height),
+        display.images.iter().map(|i| i.picture.height),
+    ));
+    row_height += lift;
     Shaped {
         display,
         line,
@@ -8326,6 +8306,20 @@ fn shape_display(
         lift,
         rtl,
     }
+}
+
+/// How much taller than its text row a Live Preview line grows for the
+/// pictures in it: the tallest picture stands on the row's foot, so the
+/// row becomes exactly as tall as it, and a picture no taller than the row
+/// grows nothing. Obsidian 1.15.1's inline image embed in a `cm-line` is
+/// `vertical-align: bottom`: a 60 px picture makes a 24 px line 60 tall,
+/// its foot 6 px under the text's baseline, and a 10 px one leaves the
+/// line 24 tall with its foot on the line's foot
+/// ([[Specification#Image embeds in headings, table cells and callout
+/// titles, Obsidian 1.15.1]]).
+fn picture_lift(row_height: f32, pictures: impl IntoIterator<Item = f32>) -> f32 {
+    let tallest = pictures.into_iter().fold(0f32, f32::max);
+    (tallest - row_height).max(0.)
 }
 
 struct EditorElement {
@@ -8963,8 +8957,8 @@ impl Element for EditorElement {
                     scroll_px = lead + (height - rh).max(px(0.));
                     y = bounds.origin.y - scroll_px + lead;
                 }
-                // Each picture over its placeholder, its foot on the
-                // baseline of the row it is on. A click goes through it to
+                // Each picture over its placeholder, its foot on the foot
+                // of the row it is on. A click goes through it to
                 // the line, landing at one end of its source and revealing
                 // it, as a click on inline math does.
                 for image in &shaped.display.images {
@@ -8972,7 +8966,7 @@ impl Element for EditorElement {
                     let (w, h) = (px(image.picture.width), px(image.picture.height));
                     let (foot, mut element) = match &image.picture.source {
                         preview::PictureSource::File(path) => (
-                            y + start.y + shaped.baseline(),
+                            y + start.y + rh,
                             gpui::img(path.clone())
                                 .w(w)
                                 .h(h)
@@ -8980,7 +8974,7 @@ impl Element for EditorElement {
                                 .into_any_element(),
                         ),
                         preview::PictureSource::Url(url) => (
-                            y + start.y + shaped.baseline(),
+                            y + start.y + rh,
                             gpui::img(gpui::SharedUri::from(url.clone()))
                                 .w(w)
                                 .h(h)
@@ -9916,6 +9910,21 @@ mod tests {
         assert!(selected_title_field(None, false, "Untitled.md").is_none());
         assert!(selected_title_field(Some("Untitled"), true, "Untitled.md").is_none());
         assert!(selected_title_field(None, true, "Board.canvas").is_none());
+    }
+
+    /// A Live Preview line grows to exactly the height of its tallest
+    /// picture, which stands on the row's foot, not to the picture plus the
+    /// room under the baseline; a picture shorter than the row grows
+    /// nothing. Obsidian 1.15.1: a 60 px picture in a 24 px paragraph line
+    /// makes it 60, a 100 x 50 one in an `##` line (28.07 px) makes it 50,
+    /// a 20 x 10 one leaves the line 24.
+    #[test]
+    fn a_live_preview_line_is_as_tall_as_its_tallest_picture() {
+        assert_eq!(picture_lift(24., [60.]), 36.);
+        assert_eq!(24. + picture_lift(24., [10., 60., 50.]), 60.);
+        assert_eq!(28. + picture_lift(28., [50.]), 50.);
+        assert_eq!(picture_lift(24., [10.]), 0.);
+        assert_eq!(picture_lift(24., []), 0.);
     }
 
     /// Another text's spans can end inside a character of this line's; the

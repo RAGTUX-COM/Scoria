@@ -4997,7 +4997,16 @@ fn view_subscriptions(
                     target,
                     text,
                     position,
-                } => this.open_reading_menu(target.clone(), text.as_deref(), *position, cx),
+                    table,
+                } => {
+                    this.open_reading_menu(target.clone(), text.as_deref(), *position, cx);
+                    if let Some(spot) = table {
+                        this.add_table_rows(*spot, *position, cx);
+                    }
+                }
+                EditorEvent::TableMenu { position, spot } => {
+                    this.add_table_rows(*spot, *position, cx)
+                }
                 EditorEvent::ContextMenu {
                     position,
                     selection,
@@ -9368,8 +9377,8 @@ impl Workspace {
         }
         // Obsidian's table commands are check callbacks: hidden outside Live
         // Preview, and hidden when the one asked for has nothing to do --
-        // "Move row up" is not offered in the first body row (1.15.0, the
-        // palette on the gate vault, 2026-11-08).
+        // "Move row up" is not offered in the header, nor "Move row down" in
+        // the last row (1.15.1, `table-menu.mjs` `t09`).
         if let Some(cmd) = TableCommand::from_id(id) {
             return self.mode.is_editing() && self.editor.read(cx).table_command_applies(cmd);
         }
@@ -20390,6 +20399,38 @@ impl Workspace {
         cx.notify();
     }
 
+    /// A right click in a table's cell: the table's rows under the menu
+    /// the click has just raised on the cell's link, or under the editor's
+    /// rows where the cell's field is open, or alone
+    /// ([`file_menu::Target::Table`]).
+    fn add_table_rows(
+        &mut self,
+        spot: file_menu::TableSpot,
+        position: gpui::Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        let raised = self.file_menu.take().filter(|m| m.position == position);
+        let (under, plugin_rows) = match raised {
+            Some(menu) => (Some(Box::new(menu.target)), menu.plugin_rows),
+            None if spot.open => {
+                let click = file_menu::EditorClick {
+                    spot: file_menu::Spot::Text,
+                    selection: String::new(),
+                    selected: false,
+                    spelling: None,
+                    checks: file_menu::MenuChecks::default(),
+                };
+                (Some(Box::new(file_menu::Target::Editor(click))), Vec::new())
+            }
+            None => (None, Vec::new()),
+        };
+        let target = file_menu::Target::Table { spot, under };
+        let mut menu = file_menu::Menu::new(position, Anchor::TopLeft, target);
+        menu.plugin_rows = plugin_rows;
+        self.file_menu = Some(menu);
+        cx.notify();
+    }
+
     /// "Create this file" on a dangling link: the file a click on the link
     /// makes, open in this tab. From the reading view it opens to be
     /// written in, from the editor in the mode it was in (Obsidian 1.15.1,
@@ -20423,6 +20464,18 @@ impl Workspace {
             }
             return self.file_menu_pick(pick, on, window, cx);
         }
+        // A table cell's menu: its own rows run on the cell, and the rest
+        // are those of what the cell's click was on.
+        if let file_menu::Target::Table { spot, under } = target {
+            if let Pick::Table(cmd) = pick {
+                self.focus_main(window, cx);
+                self.editor
+                    .update(cx, |e, cx| e.table_menu_command(spot, cmd, window, cx));
+            } else if let Some(under) = under {
+                self.file_menu_pick(pick, under, window, cx);
+            }
+            return;
+        }
         let path = target.path().to_string();
         match pick {
             Pick::CloseTab | Pick::TogglePin
@@ -20437,6 +20490,8 @@ impl Workspace {
             }
             // Drawn greyed and never clickable.
             Pick::NotBuilt => {}
+            // Run above: only a table cell's menu has the rows.
+            Pick::Table(_) => {}
             Pick::CloseTab
             | Pick::CloseOthers
             | Pick::CloseAfter

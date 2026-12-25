@@ -740,14 +740,16 @@ in raw source mode it never does, so **Obsidian's table commands are a Live
 Preview feature**; the 186 runs where the check passed are what is recorded
 here.
 
-**Move row up in the first body row, Obsidian 1.15.0.** Seen on the gate vault on 2026-11-08
+**Move row up in the first body row.** Seen on the gate vault on 2026-11-08 on Obsidian 1.15.0
 (a person at the palette, not a probe): in Live Preview with the caret in the first body row's
-first cell, the palette's `move row` lists only *Table: Move row down*. The command's check
-fails there, so a first body row never changes places with the header. Scoria matches since
-2026-11-09: `table::apply` refuses it, and the palette lists a table command only when it would
-write something (`table::applies`), so a last row's Move row down, a first column's Move column
-left and a last column's Move column right are hidden on the same rule, which is inferred from
-this one observation rather than seen.
+first cell, the palette's `move row` lists only *Table: Move row down*. A probe of 1.15.1 on
+2026-12-25 saw the other thing (`table-menu.mjs` `t01`, `t06`, `t09`): the cell's menu has *Move row
+up* in the first body row, the command's check passes there, and both swap the row with the header,
+the delimiter row staying put, as the 1.14.4 runs had recorded. The same probe saw the rest of the
+rule: *Move row up* is missing in the header alone, *Move row down* in the last row, *Move column
+left* in the first column and *Move column right* in the last. Scoria followed the 1.15.0
+observation from 2026-11-09 and follows the probe since 2026-12-25: `table::apply` refuses those
+four, and the palette lists a table command only when it would write something (`table::applies`).
 
 Any table command **rewrites the whole table**, not the row or column it
 was asked about. The written form is the same every time:
@@ -771,13 +773,13 @@ What each command does, with the cursor in some cell:
 | Command | Effect |
 | --- | --- |
 | `table-row-before`, `table-row-after` | an empty row above or below |
-| `table-row-up`, `table-row-down` | swap with the row the other side. The 1.14.4 runs recorded the first body row swapping with the **header**, delimiter staying put; **1.15.0 does not offer `table-row-up` there** — see below |
+| `table-row-up`, `table-row-down` | swap with the row the other side. The first body row swaps with the **header**, delimiter staying put (1.14.4, and 1.15.1 on 2026-12-25; see above for what was seen on 1.15.0) |
 | `table-row-copy` | the row again, directly below |
-| `table-row-delete` | the row; deleting the header promotes the next row into it |
-| `table-col-before`, `table-col-after` | an empty column either side, alignment `None` |
+| `table-row-delete` | the row; deleting the header promotes the next row into it, and deleting the only row removes the table, its lines left empty (1.15.1, `table-menu.mjs` `t06`, `t09`) |
+| `table-col-before`, `table-col-after` | an empty column either side, aligned as the column the caret is in (1.15.1, `t03`, `t09`: `--:` beside a right-aligned column) |
 | `table-col-left`, `table-col-right` | swap with the column the other side, alignment travelling with it |
 | `table-col-copy` | the column again, directly to the right, alignment included |
-| `table-col-delete` | the column and its alignment |
+| `table-col-delete` | the column and its alignment; deleting the only column removes the table (1.15.1, `t06`, `t09`) |
 | `table-col-align-left/center/right` | the column's alignment, and every cell in it re-padded |
 
 `editor:insert-table` is the one command that is not about an existing
@@ -14954,15 +14956,95 @@ the first raised stays up. *Copy* copies the words of the link that was clicked,
 paragraph go to one address. A line is a definition where the whole note parses it as one: `[x]: y` in a code
 block or after a paragraph's text is no link. In a block Live Preview renders, a right click on a tag, on a
 footnote's number or on an address with no scheme of two letters or more (`a:b`, `C:\x.exe`) raises no link menu
-and is the editor's, with its text menu, as before. Differences: a table has no *Row*, *Column*
-and sort rows of its own in Scoria, so a cell's link menu ends where the link's rows end; a click on a link in a
-table's cell in Live Preview, with Ctrl or without, opens the cell's field and does not follow the link; a
+and is the editor's, with its text menu, as before. A cell's link menu has the table's rows under it and a click
+on a cell's link follows it since 2026-12-25 ([[#A table cell's menu, its sorts and its links, 2026-12-25]]).
+Differences: a
 reference with no definition keeps *Format* in its menu; a second definition of a label the note already defines
 is not a link where it stands; a property's link has no pencil, and is followed on the press rather than
 the release; a list's item has the link's two rows without *Edit*, *Copy* and *Remove from list*; a property's
 link whose scheme is one letter has no link menu; a middle click on a property's link opens it only when the button is
 held across a frame, as a hand holds it; in a base only the table layout's cells are links, and a list cell's
 pills are not.
+
+### A table cell's menu, its sorts and its links, 2026-12-25
+
+Obsidian 1.15.1 at the start and the end of the run (`tools/obsidian-probe/table-menu.mjs`, results in
+`tools/obsidian-probe/results/2026-12-25-table-menu.json`), the opener replaced as above, in Live Preview.
+
+**The menu.** A right click in a cell whose field is shut raises the table's rows and nothing else, on plain
+words, bold text, a tag and an embed alike, and leaves the caret where it was:
+
+| Row | Icon | Section |
+| --- | --- | --- |
+| *Row* (a submenu) | `lucide-table` | `table` |
+| *Column* (a submenu) | `lucide-table` | `table` |
+| --- | | |
+| *Sort by column (A to Z)* | `lucide-arrow-down-az` | `table-sort` |
+| *Sort by column (Z to A)* | `lucide-arrow-up-za` | `table-sort` |
+
+*Row*: *Add row above* (`lucide-panel-top-close`), *Add row below* (`lucide-panel-bottom-close`), both
+`table-add`; ---; *Move row up* (`lucide-arrow-up`), *Move row down* (`lucide-arrow-down`), `table-move`; ---;
+*Duplicate row* (`lucide-copy`), *Delete row* (`lucide-trash-2`), `table-modify`. *Column*: *Add column to the
+left* (`lucide-panel-left-close`), *Add column to the right* (`lucide-panel-right-close`); ---; *Move column left*
+(`lucide-arrow-left`), *Move column right* (`lucide-arrow-right`); ---; *Align left*, *Align center*, *Align
+right* (`lucide-align-left`, `-center`, `-right`, `table-align`); ---; *Duplicate column*, *Delete column*.
+
+No row is ever disabled. A move with nowhere to go is left out: *Move row up* in the header, *Move row down* in
+the last row (in the header, when it is the only row), *Move column left* in the first column, *Move column
+right* in the last; with both of a pair gone their separator goes too. Every other row is there everywhere,
+*Delete column* in a table of one column and *Delete row* on a header alone included.
+
+Each submenu row writes what the table command of its name writes
+([[#Observed table editing behavior, Obsidian 1.14.4]]), as one undo step, and leaves the cell the caret is in
+open for typing; the three alignments open no cell. *Delete row* leaves the columns as wide as the deleted row
+had made them, where every other row re-pads to the cells that are left.
+
+**In a cell whose field is open**, a right click inside it has the editor's rows first (*Add link*, *Add external
+link*, ---, *Format*, *Paragraph* and *Insert*, the last two disabled, ---, *Cut*, *Copy*, *Paste*, *Paste as plain
+text*, *Select all*; *Search for “…”* and *Extract current selection...* with a selection), then the table's. A
+right click on another cell while one is open has the table's rows alone. On a footnote's number in a cell the
+menu is the editor's without *Format*, *Delete footnote and reference*, then the table's. **The reading view**
+has no menu on a cell, and **Source mode** has the editor's own with no table rows.
+
+**The sorts** have no command id. One sorts the body rows by the column of the cell the menu was opened on; the
+header stays, also when the click was in it. The whole table is written again as any table command writes it,
+also when the rows were in order already or there is a header alone; the alignment row is kept; the caret stays
+at the same row and column, its cell open; one undo takes it back; a second sort the same way changes nothing.
+The order is that of `localeCompare` with `numeric` and `sensitivity: "base"`, applied to **the cell's text as
+drawn**, and stable in both directions, so equal cells keep their order under *Z to A* too:
+
+- digits compare as numbers (`2`, `03`, `10`), letters without case or accents (`A`, `a`, `b`, `B`; `ä`, `a`,
+  `é`, `e`), punctuation before digits before letters, and an empty cell first (last under *Z to A*);
+- `-1`, `1.5`, `1e3`, `2`, `2 kg`, `03`, `10`, `apple`, `Banana`; `10/02/2024`, `2023-12-01`, `2024-1-9`,
+  `2024-01-10`: no number is read past its digits, and no date at all;
+- `` `a` ``, `**b**`, `[[c]]`, `[d](x)`, `*e*`, `~~f~~`, `==g==` sort as `a` to `g`; `[[m#n]]` as `m > n`, `&amp;l`
+  as `&l`, `\*k` as `*k`, `%%x%%j` as `j`, `$g$` as its typeset letter, `i[^1]` as `i1`, `<br>p` first (a line
+  break), `![[Other]]` by the embedded note's drawn content.
+
+**A link in a cell.** A click on an external link, a wikilink, a bare address or a link to a note that is not
+there follows it, with Ctrl, Shift or Alt held too, and the cell is not opened; a middle click follows it (a
+note in a new tab); a double click follows it twice. A click on a tag opens Search on `tag:#tag`. A click
+beside the words, on a footnote's number (plain text in a cell, `note1`) or on an embed opens the cell with the
+caret at the click. A press on a link that is let go elsewhere follows nothing and opens the cell it was let
+go in; a drag that starts on a link opens the cell. With another cell's field open and a letter typed in it, a
+click on a link follows the link, and the letter is in the note and on disk. A link's menu in a cell is the
+link's rows, then the table's; on a link to a file *Copy path* and the system rows come after the table's.
+
+**Scoria** since 2026-12-25 has the menu in Live Preview with those rows, icons (Lucide's own files) and
+omissions, under a link's rows and under the open field's, and none in the reading view or Source mode; the sorts
+(`TableCommand::SortAscending`, `SortDescending`, `table::collate`); and a cell's links followed as above through
+the workspace's own link path, a field that is open written first. Differences: *Delete row* narrows the columns
+to the rows that are left; a press on a cell's link that is let go elsewhere, or dragged, opens no cell; an embed
+of a note in a cell is drawn as a link to the note, so a click follows it and a right click has the link's rows
+above the table's; the editor's rows in an open field's menu are listed greyed and none runs, a selection's two
+rows are not listed, and the two separators between a link's or the field's rows and the table's are drawn as
+one; a footnote's number in a cell has the table's rows alone; a table inside a callout or a quote has neither the menu nor the
+links, a press on a link in its cell opening the cell as any press there does (a middle click follows the link); the sort reads Scoria's own rendering of a cell,
+so math sorts by its source, an embed by its link's words, a picture by its place rather than Obsidian's message
+for one that is missing, and letters with accents outside Latin-1 and Latin Extended-A and B, and punctuation
+outside ASCII, sort by code point. Not probed: where a plugin's rows land in a cell's menu, which Scoria puts
+by [[#Where a plugin's menu rows land, 2026-12-24]] with the table's two sections after `info`; and the column
+the "+" bar beside a table appends, which stays unaligned.
 
 ### The question before a link opens another application, 2026-12-25
 

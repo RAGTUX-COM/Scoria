@@ -1043,6 +1043,27 @@ pub enum TableAction {
     /// A click on the "+" bar under the table (`Row`) or to its right
     /// (`Col`): an empty line is appended there.
     Append { table: usize, axis: TableAxis },
+    /// A left press on a link in a cell: the press is the link's, which is
+    /// followed when it is let go, and the cell is not opened. Whatever
+    /// field is open is left as on any click away from it (Obsidian 1.15.1,
+    /// `link-places.mjs` `p02`, `table-menu.mjs` `t05`, `t08`). The cell is
+    /// named as [`TableAction::Edit`] names it, for a table that is not a
+    /// block of the note itself (one in a callout or a quote): its widget
+    /// takes the press and shows its source, so the link's text is gone
+    /// before the button is let go, and the press opens the cell as it did.
+    LinkPress {
+        span: Range<usize>,
+        cell: Option<(usize, usize, usize)>,
+    },
+    /// A middle press on a link in a cell: it opens in a new tab.
+    LinkInNewTab(LinkTarget),
+    /// A right press landed in this cell, at `position`: the menu it raises
+    /// carries the table's rows. `cell` is where the table's first cell
+    /// starts, the row and the column.
+    Menu {
+        cell: (usize, usize, usize),
+        position: Point<Pixels>,
+    },
 }
 
 /// Whether a handle moves a row or a column.
@@ -3282,6 +3303,25 @@ pub(crate) struct Renderer<'a> {
     /// host's [`crate::caret::CaretBlink`] decides; the caret keeps its
     /// width when it is off, so the text beside it does not move.
     caret_shown: bool,
+    /// Set while a cell of a table Live Preview edits is being built: the
+    /// text in it hands a press on one of its links to the cell.
+    cell_press: RefCell<Option<CellPress>>,
+}
+
+/// A cell's side of a press on a link inside it. The link's text sees the
+/// press first and sets `link`; the cell, which sees it next, then leaves
+/// its field shut.
+#[derive(Clone)]
+struct CellPress {
+    link: Rc<Cell<bool>>,
+    on_action: TableHandler,
+}
+
+/// Whether a press on `link` in a table's cell is the link's rather than
+/// the cell's. A footnote's number is not: Obsidian draws it as plain text
+/// in a cell, and a click on it opens the cell (`table-menu.mjs` `t08`).
+pub(crate) fn cell_link_takes_press(link: &LinkTarget) -> bool {
+    !matches!(link, LinkTarget::Footnote(_))
 }
 
 impl<'a> Renderer<'a> {
@@ -3315,6 +3355,7 @@ impl<'a> Renderer<'a> {
             available: available.max(100.),
             chrome: crate::gutter::Chrome::default(),
             caret_shown: true,
+            cell_press: RefCell::new(None),
         }
     }
 
@@ -4047,6 +4088,15 @@ impl<'a> Renderer<'a> {
                     // The cell being typed into shows the text in hand with
                     // a caret, the way a property row's field does.
                     let editing = open.filter(|(at, _)| *at == (row, ix)).map(|(_, f)| f);
+                    // A cell that can be clicked into leaves a press on one
+                    // of its links to the link.
+                    *self.cell_press.borrow_mut() = match (host, &span, editing) {
+                        (Some(host), Some(_), None) => Some(CellPress {
+                            link: Rc::new(Cell::new(false)),
+                            on_action: host.on_action.clone(),
+                        }),
+                        _ => None,
+                    };
                     // `th` and `td`: `--table-border-width` lines in
                     // `--table-border-color`, the header in
                     // `--table-header-color` at `--table-header-weight`
@@ -4080,6 +4130,8 @@ impl<'a> Renderer<'a> {
                             Some(field) => d.child(self.property_field(field, false)),
                             None => d.child(self.rich(text)),
                         });
+                    // What the cell's links told it of the press, if any.
+                    let link_press = self.cell_press.borrow_mut().take().map(|p| p.link);
                     if handles {
                         let id = table_id.unwrap_or(0);
                         let host = host.expect("handles are only drawn with a host");
@@ -4283,15 +4335,34 @@ impl<'a> Renderer<'a> {
                             drawn = drawn.child(make(TableAxis::Row, row));
                         }
                     }
-                    // A cell is clicked into, the way a property row is.
+                    // A cell is clicked into, the way a property row is; a
+                    // press on a link in it is the link's. A right press
+                    // names the cell before anything acts on it, so the
+                    // menu that follows has the table's rows.
                     match (host, span) {
                         (Some(host), Some(span)) => {
                             let on_action = host.on_action.clone();
+                            let on_menu = host.on_action.clone();
                             drawn
                                 .cursor_text()
+                                .capture_any_mouse_down(move |event, window, cx| {
+                                    let cell = table_id.map(|first| (first, row, ix));
+                                    if let (MouseButton::Right, Some(cell)) = (event.button, cell) {
+                                        let position = event.position;
+                                        on_menu(TableAction::Menu { cell, position }, window, cx);
+                                    }
+                                })
                                 .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                                     let cell = table_id.map(|first| (first, row, ix));
                                     let span = span.clone();
+                                    if link_press.as_ref().is_some_and(|p| p.replace(false)) {
+                                        on_action(
+                                            TableAction::LinkPress { span, cell },
+                                            window,
+                                            cx,
+                                        );
+                                        return;
+                                    }
                                     on_action(TableAction::Edit { span, cell }, window, cx);
                                 })
                                 .into_any_element()
@@ -6025,7 +6096,9 @@ impl<'a> Renderer<'a> {
         let press = (text.id >= crate::properties::PROPERTY_ID_BASE
             && self.properties_host.is_some_and(|h| h.edits_rows))
         .then(|| self.on_link.clone());
-        if (on_menu.is_none() && hover.is_none() && press.is_none()) || links.is_empty() {
+        let cell = self.cell_press.borrow().clone();
+        let idle = on_menu.is_none() && hover.is_none() && press.is_none() && cell.is_none();
+        if idle || links.is_empty() {
             return child;
         }
         // Each link's words as drawn, for its Copy row: by its place in the
@@ -6048,6 +6121,7 @@ impl<'a> Renderer<'a> {
             ahead,
             hover,
             press,
+            cell,
         }
         .into_any_element()
     }
@@ -6367,6 +6441,9 @@ struct LinkMenu {
     /// What follows a link on a left press, where the text stands in a
     /// box that would take the press for itself (a property's value).
     press: Option<LinkHandler>,
+    /// The table cell the text stands in, where Live Preview would open
+    /// the cell on a press: a press on a link is told to it instead.
+    cell: Option<CellPress>,
 }
 
 /// Each link's words as drawn, in the order the text holds its links.
@@ -6499,6 +6576,30 @@ impl Element for LinkMenu {
                 }
             });
         }
+        if let Some(cell) = self.cell.clone() {
+            let (hitbox, layout, links) = (hitbox.clone(), layout.clone(), links.clone());
+            window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+                if phase != DispatchPhase::Bubble || !hitbox.is_hovered(window) {
+                    return;
+                }
+                let at = layout.glyph_at(event.position);
+                let link = at.and_then(|at| links.iter().find(|(range, _)| range.contains(&at)));
+                let Some((_, target)) = link.filter(|(_, l)| cell_link_takes_press(l)) else {
+                    return;
+                };
+                match event.button {
+                    // The text under this follows the link when the button
+                    // is let go on it; the cell only has to stay shut.
+                    MouseButton::Left => cell.link.set(true),
+                    // That text would follow it in this tab.
+                    MouseButton::Middle => {
+                        cx.stop_propagation();
+                        (cell.on_action)(TableAction::LinkInNewTab(target.clone()), window, cx);
+                    }
+                    _ => {}
+                }
+            });
+        }
         let Some(on_menu) = self.on_menu.clone() else {
             return;
         };
@@ -6542,6 +6643,20 @@ mod tests {
         selected_ranges, selected_text, shown_title, with_selection, word_at, Field, NoteCell,
         OpenCell, ReadingPos, Remap, HEADER_TOP, LINE_HEIGHT,
     };
+
+    /// A press on a link in a table's cell is the link's, and the cell
+    /// stays shut: an address, a note, a tag. A footnote's number is the
+    /// cell's (Obsidian 1.15.1, `table-menu.mjs` `t05`, `t08`).
+    #[test]
+    fn a_press_on_a_cells_link_is_the_links_but_for_a_footnote() {
+        use super::{cell_link_takes_press, LinkTarget};
+        assert!(cell_link_takes_press(&LinkTarget::External(
+            "https://e.com".into()
+        )));
+        assert!(cell_link_takes_press(&LinkTarget::Internal("Other".into())));
+        assert!(cell_link_takes_press(&LinkTarget::Tag("tag".into())));
+        assert!(!cell_link_takes_press(&LinkTarget::Footnote(1)));
+    }
 
     /// Copy in a link's menu copies that link's words: two links to one
     /// address each have their own, also where the links were laid out

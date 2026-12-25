@@ -1923,10 +1923,10 @@ the vault, and a notice for `javascript:`, `data:` and what is no address
 and on a link in a table's cell in Live Preview; the reading view's *Copy*; an address in a property
 or a base's cell as a link that opens through the same question
 ([[Specification#Links in a cell, by reference, in a property and in a base, 2026-12-25]]).
-**Still open** there: *Always open file:// links*, which needs Obsidian's list of what can run; a
-table's own *Row*, *Column* and sort rows, which Scoria's menu on a cell does not have at all; a
-click on a link in a table's cell in Live Preview, which opens the cell's field in Scoria and the
-link in Obsidian; the pencil beside a property's link, the menu on one whose scheme is a single
+**Landed 2026-12-25**, on `table-menu.mjs`: a table's own *Row*, *Column* and sort rows, and a click
+on a link in a table's cell in Live Preview, which follows the link
+([[Specification#A table cell's menu, its sorts and its links, 2026-12-25]]).
+**Still open** there: *Always open file:// links*, which needs Obsidian's list of what can run; the pencil beside a property's link, the menu on one whose scheme is a single
 letter, and the *Edit*, *Copy* and *Remove from list* rows of a list item.
 
 The three submenus landed on 2026-11-16, once a probe had opened them: every row is the editor
@@ -3190,6 +3190,11 @@ recorded as such in [[Specification#Observed table editing behavior, Obsidian 1.
 
 **Obsidian.** 1.15.0, Live Preview, caret in the first body row: the palette offers *Table: Move row
 down* and no *Move row up*. The check fails, so the row stays under the header.
+
+**Turned back 2026-12-25**: a probe of 1.15.1 (`table-menu.mjs` `t01`, `t06`, `t09`) found *Move row up*
+in the first body row's menu, the command's check passing there, and both swapping the row with the
+header, so Scoria swaps them again
+([[Specification#A table cell's menu, its sorts and its links, 2026-12-25]]).
 
 **Scoria.** `table::apply` swapped the first body row with the header, as the 1.14.4 plugin probe had
 recorded, and the palette offered the command anywhere in a table.

@@ -365,6 +365,15 @@ pub enum EditorEvent {
         target: LinkTarget,
         text: Option<String>,
         position: Point<Pixels>,
+        /// The table cell the link is in, whose rows go under the link's.
+        table: Option<crate::file_menu::TableSpot>,
+    },
+    /// A right click in a table's cell, off any link: the table's own
+    /// rows, under the editor's where the cell's field is open. The caret
+    /// stays where it was.
+    TableMenu {
+        position: Point<Pixels>,
+        spot: crate::file_menu::TableSpot,
     },
     /// A right click in the text: the caret has been placed already (a
     /// click inside the selection keeps it), and the workspace turns this
@@ -715,6 +724,30 @@ impl VisibleLine {
     fn height(&self) -> Pixels {
         self.row_height * self.rows as f32
     }
+}
+
+/// The painted line a point `y` below the element's top is on, the row of
+/// it, and whether the point is on the line at all: one above the first
+/// line or below the last still names a row, so the caret has somewhere to
+/// go. `None` when nothing was painted, and when the line found is not one
+/// of the note's `lines` any more: the layout is the last frame's, and a
+/// mouse event can arrive after the note was replaced by a shorter one (or
+/// lost lines to an edit) and before the next paint. Shaping a line the
+/// buffer does not have is an index out of bounds.
+fn hit_row(visible: &[VisibleLine], y: Pixels, lines: usize) -> Option<(VisibleLine, usize, bool)> {
+    let first = *visible.first()?;
+    let hit = match visible
+        .iter()
+        .find(|v| y >= v.top && y < v.top + v.height())
+    {
+        Some(v) => (*v, ((y - v.top) / v.row_height).floor() as usize, true),
+        None if y < first.top => (first, 0, false),
+        None => {
+            let last = *visible.last()?;
+            (last, last.rows.saturating_sub(1), false)
+        }
+    };
+    (hit.0.line < lines).then_some(hit)
 }
 
 /// One line shaped for the screen, with the mapping between its source
@@ -1197,6 +1230,9 @@ pub struct Editor {
     /// progress, drawn by the table widget.
     table_select: Option<TableSelect>,
     table_drag: Option<TableDragView>,
+    /// The cell a right press has just landed in, and where: the table
+    /// widget names it before the press reaches whatever raises a menu.
+    table_menu: Option<(Point<Pixels>, (usize, usize, usize))>,
     /// The note's inline title while it is being edited: Obsidian's
     /// `.inline-title` is a field in its resting state, entered by a click or
     /// by Arrow Up from the first line.
@@ -1382,6 +1418,7 @@ impl Editor {
             menu_at: 0,
             table_select: None,
             table_drag: None,
+            table_menu: None,
             title_edit: None,
             title_blur: None,
             title_layout: Rc::new(RefCell::new(None)),
@@ -3105,6 +3142,8 @@ impl Editor {
             .iter()
             .find(|v| y >= v.top && y < v.top + v.height())
             .map(|v| v.line)
+            // The last frame's line may be past a note that has shrunk.
+            .filter(|line| *line < self.line_count())
     }
 
     /// Forgets the link the pointer was last reported on (page preview).
@@ -5642,7 +5681,8 @@ impl Editor {
         })
     }
 
-    /// Resolves a window point against the last frame's layout.
+    /// Resolves a window point against the last frame's layout. `None`
+    /// where that frame's line is no longer in the note ([`hit_row`]).
     fn display_hit(&self, window: &mut Window, position: Point<Pixels>) -> Option<Hit> {
         let layout = &self.layout;
         if layout.line_height <= px(0.) || layout.visible.is_empty() {
@@ -5653,18 +5693,7 @@ impl Editor {
         // A point above the first line or below the last still names a row,
         // so the caret has somewhere to go, but it is on no line of text:
         // `on_line` carries that down to the glyph.
-        let (vl, row, on_line) = match layout
-            .visible
-            .iter()
-            .find(|v| y >= v.top && y < v.top + v.height())
-        {
-            Some(v) => (*v, ((y - v.top) / v.row_height).floor() as usize, true),
-            None if y < layout.visible[0].top => (layout.visible[0], 0, false),
-            None => {
-                let last = *layout.visible.last()?;
-                (last, last.rows - 1, false)
-            }
-        };
+        let (vl, row, on_line) = hit_row(&layout.visible, y, self.line_count())?;
         let shaped = self.shape(window, vl.line)?;
         let display = shaped.display_index_at(x, row);
         let glyph = if on_line {
@@ -6798,6 +6827,37 @@ impl Editor {
                 self.append_table_line(table, axis, cx);
                 return;
             }
+            // A press on a cell's link is a click away from any open field,
+            // which is written, and opens no cell. In a table that is not
+            // the note's own block (one in a callout or a quote) the press
+            // also puts the caret in the block's source, which is shown
+            // instead before the link can be followed: there the press
+            // opens the cell, as it did before links took presses.
+            TableAction::LinkPress { span, cell } => {
+                let own = cell
+                    .is_some_and(|(first, ..)| table::table_at(self.buf.text(), first).is_some());
+                if !own {
+                    (span, cell)
+                } else {
+                    self.table_select = None;
+                    self.commit_property_field(None, cx);
+                    self.commit_table_field(None, cx, None);
+                    cx.notify();
+                    return;
+                }
+            }
+            TableAction::LinkInNewTab(target) => {
+                self.table_select = None;
+                self.commit_property_field(None, cx);
+                self.commit_table_field(None, cx, None);
+                cx.emit(EditorEvent::OpenLinkInNewTab(target));
+                cx.notify();
+                return;
+            }
+            TableAction::Menu { cell, position } => {
+                self.table_menu = Some((position, cell));
+                return;
+            }
         };
         // A click on a cell ends a handle's selection.
         self.table_select = None;
@@ -7363,6 +7423,83 @@ impl Editor {
         true
     }
 
+    /// The table cell the right press at `position` landed in, as the
+    /// table's menu wants it; `None` for a press anywhere else.
+    fn take_table_spot(&mut self, position: Point<Pixels>) -> Option<crate::file_menu::TableSpot> {
+        let (at, (first, row, col)) = self.table_menu.take()?;
+        if at != position {
+            return None;
+        }
+        let mut cell = table::table_at(self.buf.text(), first)?;
+        if row >= cell.table.rows.len() || col >= cell.table.columns() {
+            return None;
+        }
+        (cell.row, cell.col) = (row, col);
+        let open = self
+            .open_cell_place()
+            .is_some_and(|p| p.is_table_of(first) && (p.row, p.col) == (row, col));
+        Some(crate::file_menu::TableSpot {
+            table: first,
+            row,
+            col,
+            row_up: table::applies(&cell, TableCommand::RowUp),
+            row_down: table::applies(&cell, TableCommand::RowDown),
+            col_left: table::applies(&cell, TableCommand::ColLeft),
+            col_right: table::applies(&cell, TableCommand::ColRight),
+            open,
+        })
+    }
+
+    /// A row of a table cell's menu: `cmd` run on the cell the menu was
+    /// opened on, as one undo step that puts the caret back where it was.
+    /// An open field is written first, and afterwards the cell the caret
+    /// is left in is open, but for an alignment, which opens none (Obsidian 1.15.1,
+    /// `table-menu.mjs` `t03`, `t04`). `false` when the table is no longer
+    /// where the menu found it.
+    pub fn table_menu_command(
+        &mut self,
+        spot: &crate::file_menu::TableSpot,
+        cmd: TableCommand,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        // Writing an open field can move the table: a property's value of
+        // the note's own block above it, or a cell of a callout's table,
+        // is in the note only now. The table is followed to where it went,
+        // or the row would run on whatever stands where it was.
+        let block = self.properties().map(|p| p.block);
+        let before = self.buf.len();
+        let in_note =
+            self.property_field.is_some() && self.property_surface == PropertySurface::Note;
+        self.commit_property_field(Some(window), cx);
+        let mut first = spot.table;
+        if in_note {
+            first = properties::offset_after_commit(first, block, before, self.buf.len());
+        }
+        if let Some(moved) = self.commit_table_field(Some(window), cx, Some(first..first)) {
+            first = moved.start;
+        }
+        self.table_select = None;
+        let cell = table::table_at(self.buf.text(), first)
+            .and_then(|at| at.cells.get(spot.row)?.get(spot.col).cloned());
+        let Some(cell) = cell else {
+            return false;
+        };
+        if !self.buf.table_command_at(cell.start, cmd) {
+            cx.notify();
+            return false;
+        }
+        self.after_edit(Some(window), cx);
+        let aligns = matches!(
+            cmd,
+            TableCommand::AlignLeft | TableCommand::AlignCenter | TableCommand::AlignRight
+        );
+        if !aligns {
+            self.ensure_cell_at_caret(false, cx);
+        }
+        true
+    }
+
     /// A right click in the text: it places the caret and raises the
     /// editor's context menu, which is the workspace's to draw.
     ///
@@ -7385,6 +7522,13 @@ impl Editor {
             return;
         }
         window.focus(&self.focus_handle, cx);
+        // In a table's cell the menu is the table's, and the caret stays.
+        if let Some(spot) = self.take_table_spot(event.position) {
+            let position = event.position;
+            cx.emit(EditorEvent::TableMenu { position, spot });
+            cx.notify();
+            return;
+        }
         let Some(at) = self.offset_at_point(window, event.position) else {
             return;
         };
@@ -9481,11 +9625,13 @@ impl Element for EditorElement {
             .with_widget_menu(Rc::new({
                 let entity = entity.clone();
                 move |target, text, position, _window, cx| {
-                    entity.update(cx, |_, cx| {
+                    entity.update(cx, |e, cx| {
+                        let table = e.take_table_spot(position);
                         cx.emit(EditorEvent::LinkMenu {
                             target,
                             text,
                             position,
+                            table,
                         })
                     });
                 }
@@ -10832,6 +10978,36 @@ fn table_row_box(rows: &[(Pixels, Pixels)], line: usize, line_height: Pixels) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A mouse move that arrives after the note was replaced by a shorter
+    /// one and before the next paint is resolved against the last frame's
+    /// lines: a line the note no longer has is no hit, where shaping it
+    /// was an index out of bounds in `TextBuffer::line_range`.
+    #[test]
+    fn a_point_on_a_line_the_note_no_longer_has_is_no_hit() {
+        let line = |line: usize| VisibleLine {
+            line,
+            top: px(20.) * line as f32,
+            rows: 2,
+            row_height: px(10.),
+        };
+        let painted: Vec<VisibleLine> = (0..6).map(line).collect();
+        // As painted: line 4's second row, and the rows above and below.
+        let on =
+            |y: f32, lines| hit_row(&painted, px(y), lines).map(|(v, row, on)| (v.line, row, on));
+        assert_eq!(on(95., 6), Some((4, 1, true)));
+        assert_eq!(on(-5., 6), Some((0, 0, false)));
+        assert_eq!(on(500., 6), Some((5, 1, false)));
+        // The note is three lines now: its own lines still hit, the lines
+        // it lost do not, on them or below them.
+        assert_eq!(on(45., 3), Some((2, 0, true)));
+        assert_eq!(on(95., 3), None);
+        assert_eq!(on(500., 3), None);
+        // Nothing painted, and a line painted with no rows.
+        assert_eq!(hit_row(&[], px(5.), 3).map(|h| h.1), None);
+        let flat = [VisibleLine { rows: 0, ..line(0) }];
+        assert_eq!(hit_row(&flat, px(50.), 1).map(|h| h.1), Some(0));
+    }
 
     /// In Vim's visual block mode only the moving corner shows a cursor:
     /// the block's other lines had one each, on the character after the

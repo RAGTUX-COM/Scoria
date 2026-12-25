@@ -71,6 +71,7 @@ pub mod java;
 pub mod javascript;
 pub mod jolie;
 pub mod jq;
+pub mod js_templates;
 pub mod json5;
 pub mod jsonp;
 pub mod jsstacktrace;

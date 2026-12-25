@@ -1,0 +1,5 @@
+// N4JS extends JavaScript: does its copy hold the tagged templates?
+export public class View {
+    public render(): string { return html`<p class="x">${this.name}</p>`; }
+}
+const style = css`p { color: ${c}; }`;

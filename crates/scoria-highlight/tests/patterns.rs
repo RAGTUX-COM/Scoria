@@ -9,7 +9,7 @@
 
 use scoria_highlight::compiled::compile;
 use scoria_highlight::languages::templating::PLACEHOLDERS;
-use scoria_highlight::languages::LANGUAGES;
+use scoria_highlight::languages::{js_templates, LANGUAGES};
 
 #[test]
 fn every_pattern_compiles() {
@@ -20,6 +20,10 @@ fn every_pattern_compiles() {
     // The markup a templating hook switches to: Latte's is its own, and
     // reached from no language.
     stack.extend(PLACEHOLDERS.iter().map(|t| t.markup));
+    // The two grammars the js-templates hook builds, reached from no
+    // language either.
+    stack.push(&js_templates::FIND_INTERPOLATION);
+    stack.push(&js_templates::SPLIT_INTERPOLATION);
     for t in PLACEHOLDERS {
         seen += 1;
         let source = t.pattern.concat();
@@ -75,5 +79,12 @@ fn the_language_table_is_unambiguous() {
             "{name} does not resolve"
         );
         assert_eq!(name, name.to_ascii_lowercase(), "{name} is not lowercase");
+    }
+    // A name the js-templates hook is keyed on resolves too.
+    for name in js_templates::LANGUAGES {
+        assert!(
+            scoria_highlight::languages::grammar(name).is_some(),
+            "the js-templates hook runs for {name}, which does not resolve"
+        );
     }
 }

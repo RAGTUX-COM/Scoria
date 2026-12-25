@@ -1,0 +1,14 @@
+const Button = styled.button`
+  color: ${(props) => props.color};
+  border: 2px solid;
+`;
+
+export function Page({ user }) {
+  const banner = html`<p>Hello ${user.name}, if "quoted"</p>`;
+  return (
+    <Layout>
+      <Button color="red">Save</Button>
+      {md`# ${user.name}`}
+    </Layout>
+  );
+}

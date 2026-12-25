@@ -2754,7 +2754,7 @@ installed themes.
 dropped at zero themes as Obsidian drops it, but the button does nothing and the row carries the
 "not in Scoria yet" tag. Same reasoning as "Manage".
 
-### Syntax highlighting covers the 171 names Obsidian highlights, js-templates aside
+### Syntax highlighting covers the 171 names Obsidian highlights
 
 *low, missing-feature, small*
 
@@ -2763,8 +2763,18 @@ dropped at zero themes as Obsidian drops it, but the button does nothing and the
 to 184 under 247 with the `markup-templating` and XQuery hooks; what follows is the gap that
 remains. See [[Development#Syntax highlighting, 2026-11-02]],
 [[Development#Syntax highlighting breadth, 2026-11-04]],
-[[Development#Syntax highlighting's long tail, 2026-12-24]] and
-[[Development#The templating hooks and the flair names, 2026-12-24]].
+[[Development#Syntax highlighting's long tail, 2026-12-24]],
+[[Development#The templating hooks and the flair names, 2026-12-24]] and
+[[Development#Tagged templates, against Obsidian 1.15.1, 2026-12-24]].
+
+**Landed 2026-12-24**: the `js-templates` hook. A tagged template in a `javascript`, `js` or
+`jsx` block (`` css`…` ``, `` styled.h1`…` ``, `` html`…` ``, `` el.innerHTML = `…` ``,
+`` svg`…` ``, `` gql`…` ``, `` sql`…` ``) is highlighted in its tag's language with each `${…}`
+as JavaScript, as Obsidian 1.15.1 does
+([[Specification#Tagged templates, Obsidian 1.15.1]]). The probe also showed what Prism's own
+load order got wrong: in Obsidian `md`/`markdown` is no tag, TypeScript and TSX highlight no
+tagged template at all, and GraphQL's descriptions hold no Markdown. `tools/prism-port` now
+loads in Obsidian's order and all thirteen probed blocks match byte for byte.
 
 **Obsidian.** Of 201 language names the 2026-11-02 probe tried, 171 produced tokens —
 effectively Prism's whole component set, including every common language and a long tail of
@@ -2784,11 +2794,12 @@ probe rendered are byte for byte what Scoria renders. A fence whose language is 
 renders plain, which is exactly what Obsidian does for a name Prism has no grammar for, so the
 gap shows as missing colour rather than as wrong colour.
 
-**Fix.** The one hook that changes colour in a ported language and is not ported is
-`js-templates`, which highlights the body of a tagged template (`` html`…` ``, `` css`…` ``,
-`` sql`…` ``) in the language its tag names — Scoria paints that body uncoloured. It is not a
-placeholder swap but a tokenizer of its own over the template's interpolations, so it did not
-fall out of the `markup-templating` port. Fourteen names of the 2026-11-02 plain list have a
+**Fix.** Every hook that changes colour in a ported language is ported. GraphQL's is not, but
+it only adds aliases no rule styles to a `mutation`'s variables and fields, so a block with a
+`mutation` differs from Obsidian's in its HTML and not in its colour. An entity's `title` decodes
+only `amp`, `lt`, `gt`, `quot` and numeric references, where the browser decodes every named one
+(`&copy;` is titled `©` in Obsidian); that is the HTML too, and only the corpus reads it.
+Fourteen names of the 2026-11-02 plain list have a
 Prism grammar Scoria has not ported and were never given a sample that would show whether
 Obsidian colours them: asciidoc, aspnet, bbcode, haml, http, javadoc, javastacktrace, jsdoc,
 phpdoc, rest, robotframework, t4-cs, velocity and xeora; a probe with real samples comes first.

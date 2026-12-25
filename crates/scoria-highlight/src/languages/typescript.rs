@@ -29,60 +29,11 @@ pub static TYPESCRIPT: Grammar = Grammar::new(&[
     e("hashbang", &[pa(&[r"^#!.*"], GR, &["comment"])]),
     e(
         "template-string",
-        &[
-            pi(
-                &[
-                    r"((?:\b(?:styled(?:\([^)]*\))?(?:\s*\.\s*\w+(?:\([^)]*\))*)*|css(?:\s*\.\s*(?:global|",
-                    r"resolve))?|createGlobalStyle|keyframes))\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|",
-                    r"\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
-                ],
-                LB | GR,
-                &TYPESCRIPT_TEMPLATE_STRING_1,
-            ),
-            pi(
-                &[
-                    r"((?:\bhtml|\.\s*(?:inner|outer)HTML\s*\+?=)\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|",
-                    r"\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
-                ],
-                LB | GR,
-                &TYPESCRIPT_TEMPLATE_STRING_2,
-            ),
-            pi(
-                &[
-                    r"((?:\bsvg)\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
-                ],
-                LB | GR,
-                &TYPESCRIPT_TEMPLATE_STRING_3,
-            ),
-            pi(
-                &[
-                    r"((?:\b(?:markdown|md))\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|",
-                    r"(?!\$\{)[^\\`])*`",
-                ],
-                LB | GR,
-                &TYPESCRIPT_TEMPLATE_STRING_4,
-            ),
-            pi(
-                &[
-                    r"((?:\b(?:gql|graphql(?:\s*\.\s*experimental)?))\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|",
-                    r"\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
-                ],
-                LB | GR,
-                &TYPESCRIPT_TEMPLATE_STRING_5,
-            ),
-            pi(
-                &[
-                    r"((?:\bsql)\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
-                ],
-                LB | GR,
-                &TYPESCRIPT_TEMPLATE_STRING_6,
-            ),
-            pi(
-                &[r"`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`"],
-                GR,
-                &TYPESCRIPT_TEMPLATE_STRING_7,
-            ),
-        ],
+        &[pi(
+            &[r"`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`"],
+            GR,
+            &TYPESCRIPT_TEMPLATE_STRING,
+        )],
     ),
     e(
         "string-property",
@@ -227,50 +178,20 @@ pub(super) static TYPESCRIPT_DOC_COMMENT: Grammar = Grammar::new(&[
     e("punctuation", &[p(&[r"[{}]"])]),
 ]);
 
-pub(super) static TYPESCRIPT_TEMPLATE_STRING_1: Grammar = Grammar::new(&[
-    e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
-    e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["css"])]),
-]);
-
-pub(super) static TYPESCRIPT_TEMPLATE_STRING_2: Grammar = Grammar::new(&[
-    e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
-    e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["html"])]),
-]);
-
-pub(super) static TYPESCRIPT_TEMPLATE_STRING_3: Grammar = Grammar::new(&[
-    e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
-    e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["svg"])]),
-]);
-
-pub(super) static TYPESCRIPT_TEMPLATE_STRING_4: Grammar = Grammar::new(&[
-    e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
-    e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["markdown"])]),
-]);
-
-pub(super) static TYPESCRIPT_TEMPLATE_STRING_5: Grammar = Grammar::new(&[
-    e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
-    e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["graphql"])]),
-]);
-
-pub(super) static TYPESCRIPT_TEMPLATE_STRING_6: Grammar = Grammar::new(&[
-    e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
-    e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["sql"])]),
-]);
-
-pub(super) static TYPESCRIPT_TEMPLATE_STRING_7: Grammar = Grammar::new(&[
+pub(super) static TYPESCRIPT_TEMPLATE_STRING: Grammar = Grammar::new(&[
     e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
     e(
         "interpolation",
         &[pi(
             &[r"((?:^|[^\\])(?:\\{2})*)\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}"],
             LB,
-            &TYPESCRIPT_TEMPLATE_STRING_7_INTERPOLATION,
+            &TYPESCRIPT_TEMPLATE_STRING_INTERPOLATION,
         )],
     ),
     e("string", &[p(&[r"[\s\S]+"])]),
 ]);
 
-pub(super) static TYPESCRIPT_TEMPLATE_STRING_7_INTERPOLATION: Grammar = Grammar::with_rest(
+pub(super) static TYPESCRIPT_TEMPLATE_STRING_INTERPOLATION: Grammar = Grammar::with_rest(
     &[e(
         "interpolation-punctuation",
         &[pa(&[r"^\$\{|\}$"], 0, &["punctuation"])],
@@ -298,60 +219,11 @@ pub(super) static TYPESCRIPT_CLASS_NAME: Grammar = Grammar::new(&[
     e("hashbang", &[pa(&[r"^#!.*"], GR, &["comment"])]),
     e(
         "template-string",
-        &[
-            pi(
-                &[
-                    r"((?:\b(?:styled(?:\([^)]*\))?(?:\s*\.\s*\w+(?:\([^)]*\))*)*|css(?:\s*\.\s*(?:global|",
-                    r"resolve))?|createGlobalStyle|keyframes))\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|",
-                    r"\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
-                ],
-                LB | GR,
-                &TYPESCRIPT_CLASS_NAME_TEMPLATE_STRING_1,
-            ),
-            pi(
-                &[
-                    r"((?:\bhtml|\.\s*(?:inner|outer)HTML\s*\+?=)\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|",
-                    r"\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
-                ],
-                LB | GR,
-                &TYPESCRIPT_CLASS_NAME_TEMPLATE_STRING_2,
-            ),
-            pi(
-                &[
-                    r"((?:\bsvg)\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
-                ],
-                LB | GR,
-                &TYPESCRIPT_CLASS_NAME_TEMPLATE_STRING_3,
-            ),
-            pi(
-                &[
-                    r"((?:\b(?:markdown|md))\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|",
-                    r"(?!\$\{)[^\\`])*`",
-                ],
-                LB | GR,
-                &TYPESCRIPT_CLASS_NAME_TEMPLATE_STRING_4,
-            ),
-            pi(
-                &[
-                    r"((?:\b(?:gql|graphql(?:\s*\.\s*experimental)?))\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|",
-                    r"\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
-                ],
-                LB | GR,
-                &TYPESCRIPT_CLASS_NAME_TEMPLATE_STRING_5,
-            ),
-            pi(
-                &[
-                    r"((?:\bsql)\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
-                ],
-                LB | GR,
-                &TYPESCRIPT_CLASS_NAME_TEMPLATE_STRING_6,
-            ),
-            pi(
-                &[r"`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`"],
-                GR,
-                &TYPESCRIPT_CLASS_NAME_TEMPLATE_STRING_7,
-            ),
-        ],
+        &[pi(
+            &[r"`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`"],
+            GR,
+            &TYPESCRIPT_CLASS_NAME_TEMPLATE_STRING,
+        )],
     ),
     e(
         "string-property",
@@ -469,57 +341,26 @@ pub(super) static TYPESCRIPT_CLASS_NAME_DOC_COMMENT: Grammar = Grammar::new(&[
     e("punctuation", &[p(&[r"[{}]"])]),
 ]);
 
-pub(super) static TYPESCRIPT_CLASS_NAME_TEMPLATE_STRING_1: Grammar = Grammar::new(&[
-    e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
-    e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["css"])]),
-]);
-
-pub(super) static TYPESCRIPT_CLASS_NAME_TEMPLATE_STRING_2: Grammar = Grammar::new(&[
-    e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
-    e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["html"])]),
-]);
-
-pub(super) static TYPESCRIPT_CLASS_NAME_TEMPLATE_STRING_3: Grammar = Grammar::new(&[
-    e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
-    e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["svg"])]),
-]);
-
-pub(super) static TYPESCRIPT_CLASS_NAME_TEMPLATE_STRING_4: Grammar = Grammar::new(&[
-    e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
-    e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["markdown"])]),
-]);
-
-pub(super) static TYPESCRIPT_CLASS_NAME_TEMPLATE_STRING_5: Grammar = Grammar::new(&[
-    e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
-    e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["graphql"])]),
-]);
-
-pub(super) static TYPESCRIPT_CLASS_NAME_TEMPLATE_STRING_6: Grammar = Grammar::new(&[
-    e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
-    e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["sql"])]),
-]);
-
-pub(super) static TYPESCRIPT_CLASS_NAME_TEMPLATE_STRING_7: Grammar = Grammar::new(&[
+pub(super) static TYPESCRIPT_CLASS_NAME_TEMPLATE_STRING: Grammar = Grammar::new(&[
     e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
     e(
         "interpolation",
         &[pi(
             &[r"((?:^|[^\\])(?:\\{2})*)\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}"],
             LB,
-            &TYPESCRIPT_CLASS_NAME_TEMPLATE_STRING_7_INTERPOLATION,
+            &TYPESCRIPT_CLASS_NAME_TEMPLATE_STRING_INTERPOLATION,
         )],
     ),
     e("string", &[p(&[r"[\s\S]+"])]),
 ]);
 
-pub(super) static TYPESCRIPT_CLASS_NAME_TEMPLATE_STRING_7_INTERPOLATION: Grammar =
-    Grammar::with_rest(
-        &[e(
-            "interpolation-punctuation",
-            &[pa(&[r"^\$\{|\}$"], 0, &["punctuation"])],
-        )],
-        &TYPESCRIPT_CLASS_NAME,
-    );
+pub(super) static TYPESCRIPT_CLASS_NAME_TEMPLATE_STRING_INTERPOLATION: Grammar = Grammar::with_rest(
+    &[e(
+        "interpolation-punctuation",
+        &[pa(&[r"^\$\{|\}$"], 0, &["punctuation"])],
+    )],
+    &TYPESCRIPT_CLASS_NAME,
+);
 
 pub(super) static TYPESCRIPT_CLASS_NAME_REGEX: Grammar = Grammar::new(&[
     e(

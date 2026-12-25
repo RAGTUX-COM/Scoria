@@ -1,0 +1,3 @@
+@main[]
+$title[Parser]
+<script>const rule = css`li { color: ${c}; }`;</script>

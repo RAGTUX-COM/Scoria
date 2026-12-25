@@ -586,6 +586,15 @@ pub(super) static MARKDOWN_SCRIPT_INCLUDED_CDATA: Grammar = Grammar::new(&[
 
 pub(super) static MARKDOWN_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT: Grammar = Grammar::new(&[
     e(
+        "doc-comment",
+        &[pai(
+            &[r"(^|[^\\])/\*\*[^/][\s\S]*?(?:\*/|$)"],
+            LB,
+            &["comment"],
+            &MARKDOWN_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_DOC_COMMENT,
+        )],
+    ),
+    e(
         "comment",
         &[
             pf(&[r"(^|[^\\])/\*[\s\S]*?(?:\*/|$)"], LB | GR),
@@ -595,11 +604,52 @@ pub(super) static MARKDOWN_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT: Grammar = 
     e("hashbang", &[pa(&[r"^#!.*"], GR, &["comment"])]),
     e(
         "template-string",
-        &[pi(
-            &[r"`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`"],
-            GR,
-            &MARKDOWN_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING,
-        )],
+        &[
+            pi(
+                &[
+                    r"((?:\b(?:styled(?:\([^)]*\))?(?:\s*\.\s*\w+(?:\([^)]*\))*)*|css(?:\s*\.\s*(?:global|",
+                    r"resolve))?|createGlobalStyle|keyframes))\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|",
+                    r"\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
+                ],
+                LB | GR,
+                &MARKDOWN_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_1,
+            ),
+            pi(
+                &[
+                    r"((?:\bhtml|\.\s*(?:inner|outer)HTML\s*\+?=)\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|",
+                    r"\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
+                ],
+                LB | GR,
+                &MARKDOWN_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_2,
+            ),
+            pi(
+                &[
+                    r"((?:\bsvg)\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
+                ],
+                LB | GR,
+                &MARKDOWN_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_3,
+            ),
+            pi(
+                &[
+                    r"((?:\b(?:gql|graphql(?:\s*\.\s*experimental)?))\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|",
+                    r"\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
+                ],
+                LB | GR,
+                &MARKDOWN_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_4,
+            ),
+            pi(
+                &[
+                    r"((?:\bsql)\s*)`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`",
+                ],
+                LB | GR,
+                &MARKDOWN_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_5,
+            ),
+            pi(
+                &[r"`(?:\\[\s\S]|\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}|(?!\$\{)[^\\`])*`"],
+                GR,
+                &MARKDOWN_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_6,
+            ),
+        ],
     ),
     e(
         "string-property",
@@ -753,7 +803,56 @@ pub(super) static MARKDOWN_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT: Grammar = 
     e("punctuation", &[p(&[r"[{}\[\];(),.:]"])]),
 ]);
 
-pub(super) static MARKDOWN_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING: Grammar =
+pub(super) static MARKDOWN_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_DOC_COMMENT: Grammar =
+    Grammar::new(&[
+        e(
+            "parameter",
+            &[pf(
+                &[r"(?m)(^[\t ]*(?:/{3}|\*|/\*\*)\s*@(?:arg|arguments|param)\s+)\w+"],
+                LB,
+            )],
+        ),
+        e(
+            "keyword",
+            &[pf(
+                &[r"(?m)(^[\t ]*(?:/{3}|\*|/\*\*)\s*|\{)@[a-z][a-zA-Z-]+\b"],
+                LB,
+            )],
+        ),
+        e("punctuation", &[p(&[r"[{}]"])]),
+    ]);
+
+pub(super) static MARKDOWN_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_1: Grammar =
+    Grammar::new(&[
+        e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
+        e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["css"])]),
+    ]);
+
+pub(super) static MARKDOWN_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_2: Grammar =
+    Grammar::new(&[
+        e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
+        e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["html"])]),
+    ]);
+
+pub(super) static MARKDOWN_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_3: Grammar =
+    Grammar::new(&[
+        e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
+        e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["svg"])]),
+    ]);
+
+pub(super) static MARKDOWN_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_4: Grammar =
+    Grammar::new(&[
+        e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
+        e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["graphql"])]),
+    ]);
+
+pub(super) static MARKDOWN_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_5: Grammar =
+    Grammar::new(&[
+        e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
+        e("embedded-code", &[pa(&[r"[\s\S]+"], 0, &["sql"])]),
+    ]);
+
+pub(super) static MARKDOWN_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_6: Grammar =
     Grammar::new(&[
         e("template-punctuation", &[pa(&[r"^`|`$"], 0, &["string"])]),
         e(
@@ -761,13 +860,13 @@ pub(super) static MARKDOWN_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_ST
             &[pi(
                 &[r"((?:^|[^\\])(?:\\{2})*)\$\{(?:[^{}]|\{(?:[^{}]|\{[^}]*\})*\})+\}"],
                 LB,
-                &MARKDOWN_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_INTERPOLATION,
+                &MARKDOWN_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_6_INTERPOLATION,
             )],
         ),
         e("string", &[p(&[r"[\s\S]+"])]),
     ]);
 
-pub(super) static MARKDOWN_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_INTERPOLATION: Grammar = Grammar::with_rest(
+pub(super) static MARKDOWN_SCRIPT_INCLUDED_CDATA_LANGUAGE_JAVASCRIPT_TEMPLATE_STRING_6_INTERPOLATION: Grammar = Grammar::with_rest(
     &[
     e("interpolation-punctuation", &[pa(&[r"^\$\{|\}$"], 0, &["punctuation"])]),
     ],
@@ -844,12 +943,13 @@ pub(super) static MARKDOWN_STYLE_INCLUDED_CDATA_LANGUAGE_CSS: Grammar = Grammar:
     ),
     e(
         "selector",
-        &[pf(
+        &[pi(
             &[
                 r#"(^|[{}\s])[^{}\s](?:[^{};"'\s]|\s+(?![\s{])|(?:"(?:\\(?:\r\n|[\s\S])|[^"\\\r\n])*"|"#,
                 r"'(?:\\(?:\r\n|[\s\S])|[^'\\\r\n])*'))*(?=\s*\{)",
             ],
             LB,
+            &MARKDOWN_STYLE_INCLUDED_CDATA_LANGUAGE_CSS_ATRULE_SELECTOR_FUNCTION_ARGUMENT,
         )],
     ),
     e(
@@ -857,6 +957,15 @@ pub(super) static MARKDOWN_STYLE_INCLUDED_CDATA_LANGUAGE_CSS: Grammar = Grammar:
         &[pf(
             &[r#"(?:"(?:\\(?:\r\n|[\s\S])|[^"\\\r\n])*"|'(?:\\(?:\r\n|[\s\S])|[^'\\\r\n])*')"#],
             GR,
+        )],
+    ),
+    e(
+        "variable",
+        &[pf(
+            &[
+                r"(?i)(^|[^-\w\xA0-\x{FFFF}])--(?!\s)[-_a-z\xA0-\x{FFFF}](?:(?!\s)[-\w\xA0-\x{FFFF}])*",
+            ],
+            LB,
         )],
     ),
     e(
@@ -869,6 +978,49 @@ pub(super) static MARKDOWN_STYLE_INCLUDED_CDATA_LANGUAGE_CSS: Grammar = Grammar:
         )],
     ),
     e("important", &[p(&[r"(?i)!important\b"])]),
+    e("operator", &[pf(&[r"(\s)[+\-*/](?=\s)"], LB)]),
+    e("hexcode", &[pa(&[r"(?i)\B#[\da-f]{3,8}\b"], 0, &["color"])]),
+    e(
+        "color",
+        &[
+            pf(
+                &[
+                    r"(?i)(^|[^\w-])(?:AliceBlue|AntiqueWhite|Aqua|Aquamarine|Azure|Beige|Bisque|Black|",
+                    r"BlanchedAlmond|Blue|BlueViolet|Brown|BurlyWood|CadetBlue|Chartreuse|Chocolate|Coral|",
+                    r"CornflowerBlue|Cornsilk|Crimson|Cyan|DarkBlue|DarkCyan|DarkGoldenRod|DarkGr[ae]y|DarkGreen|",
+                    r"DarkKhaki|DarkMagenta|DarkOliveGreen|DarkOrange|DarkOrchid|DarkRed|DarkSalmon|DarkSeaGreen|",
+                    r"DarkSlateBlue|DarkSlateGr[ae]y|DarkTurquoise|DarkViolet|DeepPink|DeepSkyBlue|DimGr[ae]y|",
+                    r"DodgerBlue|FireBrick|FloralWhite|ForestGreen|Fuchsia|Gainsboro|GhostWhite|Gold|GoldenRod|",
+                    r"Gr[ae]y|Green|GreenYellow|HoneyDew|HotPink|IndianRed|Indigo|Ivory|Khaki|Lavender|",
+                    r"LavenderBlush|LawnGreen|LemonChiffon|LightBlue|LightCoral|LightCyan|LightGoldenRodYellow|",
+                    r"LightGr[ae]y|LightGreen|LightPink|LightSalmon|LightSeaGreen|LightSkyBlue|LightSlateGr[ae]y|",
+                    r"LightSteelBlue|LightYellow|Lime|LimeGreen|Linen|Magenta|Maroon|MediumAquaMarine|MediumBlue|",
+                    r"MediumOrchid|MediumPurple|MediumSeaGreen|MediumSlateBlue|MediumSpringGreen|MediumTurquoise|",
+                    r"MediumVioletRed|MidnightBlue|MintCream|MistyRose|Moccasin|NavajoWhite|Navy|OldLace|Olive|",
+                    r"OliveDrab|Orange|OrangeRed|Orchid|PaleGoldenRod|PaleGreen|PaleTurquoise|PaleVioletRed|",
+                    r"PapayaWhip|PeachPuff|Peru|Pink|Plum|PowderBlue|Purple|RebeccaPurple|Red|RosyBrown|",
+                    r"RoyalBlue|SaddleBrown|Salmon|SandyBrown|SeaGreen|SeaShell|Sienna|Silver|SkyBlue|SlateBlue|",
+                    r"SlateGr[ae]y|Snow|SpringGreen|SteelBlue|Tan|Teal|Thistle|Tomato|Transparent|Turquoise|",
+                    r"Violet|Wheat|White|WhiteSmoke|Yellow|YellowGreen)(?![\w-])",
+                ],
+                LB,
+            ),
+            pi(
+                &[
+                    r"(?i)\b(?:hsl|rgb)\(\s*\d{1,3}\s*,\s*\d{1,3}%?\s*,\s*\d{1,3}%?\s*\)\B|\b(?:hsl|",
+                    r"rgb)a\(\s*\d{1,3}\s*,\s*\d{1,3}%?\s*,\s*\d{1,3}%?\s*,\s*(?:0|0?\.\d+|1)\s*\)\B",
+                ],
+                0,
+                &MARKDOWN_STYLE_INCLUDED_CDATA_LANGUAGE_CSS_COLOR_2,
+            ),
+        ],
+    ),
+    e("entity", &[p(&[r"(?i)\\[\da-f]{1,8}"])]),
+    e("unit", &[pf(&[r"(\b\d+)(?:%|[a-z]+(?![\w-]))"], LB)]),
+    e(
+        "number",
+        &[pf(&[r"(^|[^\w.-])-?(?:\d+(?:\.\d+)?|\.\d+)"], LB)],
+    ),
     e(
         "function",
         &[pf(&[r"(?i)(^|[^-a-z0-9])[-a-z0-9]+(?=\()"], LB)],
@@ -881,12 +1033,13 @@ pub(super) static MARKDOWN_STYLE_INCLUDED_CDATA_LANGUAGE_CSS_ATRULE: Grammar = G
         e("rule", &[p(&[r"^@[\w-]+"])]),
         e(
             "selector-function-argument",
-            &[pa(
+            &[pai(
                 &[
                     r"(\bselector\s*\(\s*(?![\s)]))(?:[^()\s]|\s+(?![\s)])|\((?:[^()]|\([^()]*\))*\))+(?=\s*\))",
                 ],
                 LB,
                 &["selector"],
+                &MARKDOWN_STYLE_INCLUDED_CDATA_LANGUAGE_CSS_ATRULE_SELECTOR_FUNCTION_ARGUMENT,
             )],
         ),
         e(
@@ -896,6 +1049,35 @@ pub(super) static MARKDOWN_STYLE_INCLUDED_CDATA_LANGUAGE_CSS_ATRULE: Grammar = G
     ],
     &MARKDOWN_STYLE_INCLUDED_CDATA_LANGUAGE_CSS,
 );
+
+pub(super) static MARKDOWN_STYLE_INCLUDED_CDATA_LANGUAGE_CSS_ATRULE_SELECTOR_FUNCTION_ARGUMENT: Grammar = Grammar::new(&[
+    e("pseudo-element", &[p(&[r":(?:after|before|first-letter|first-line|selection)|::[-\w]+"])]),
+    e("pseudo-class", &[p(&[r":[-\w]+"])]),
+    e("class", &[p(&[r"\.[-\w]+"])]),
+    e("id", &[p(&[r"#[-\w]+"])]),
+    e("attribute", &[pi(&[r#"\[(?:[^\[\]"']|("|')(?:\\(?:\r\n|[\s\S])|(?!\1)[^\\\r\n])*\1)*\]"#], GR, &MARKDOWN_STYLE_INCLUDED_CDATA_LANGUAGE_CSS_ATRULE_SELECTOR_FUNCTION_ARGUMENT_ATTRIBUTE)]),
+    e("n-th", &[pi(&[r"(\(\s*)[+-]?\d*[\dn](?:\s*[+-]\s*\d+)?(?=\s*\))"], LB, &MARKDOWN_STYLE_INCLUDED_CDATA_LANGUAGE_CSS_ATRULE_SELECTOR_FUNCTION_ARGUMENT_N_TH_1), pf(&[r"(?i)(\(\s*)(?:even|odd)(?=\s*\))"], LB)]),
+    e("combinator", &[p(&[r">|\+|~|\|\|"])]),
+    e("punctuation", &[p(&[r"[(),]"])]),
+]);
+
+pub(super) static MARKDOWN_STYLE_INCLUDED_CDATA_LANGUAGE_CSS_ATRULE_SELECTOR_FUNCTION_ARGUMENT_ATTRIBUTE: Grammar = Grammar::new(&[
+    e("punctuation", &[p(&[r"^\[|\]$"])]),
+    e("case-sensitivity", &[pa(&[r"(?i)(\s)[si]$"], LB, &["keyword"])]),
+    e("namespace", &[pi(&[r"^(\s*)(?:(?!\s)[-*\w\xA0-\x{FFFF}])*\|(?!=)"], LB, &MARKDOWN_STYLE_INCLUDED_CDATA_LANGUAGE_CSS_ATRULE_SELECTOR_FUNCTION_ARGUMENT_ATTRIBUTE_NAMESPACE)]),
+    e("attr-name", &[pf(&[r"^(\s*)(?:(?!\s)[-\w\xA0-\x{FFFF}])+"], LB)]),
+    e("attr-value", &[p(&[r#"("|')(?:\\(?:\r\n|[\s\S])|(?!\1)[^\\\r\n])*\1"#]), pf(&[r"(=\s*)(?:(?!\s)[-\w\xA0-\x{FFFF}])+(?=\s*$)"], LB)]),
+    e("operator", &[p(&[r"[|\~*^$]?="])]),
+]);
+
+pub(super) static MARKDOWN_STYLE_INCLUDED_CDATA_LANGUAGE_CSS_ATRULE_SELECTOR_FUNCTION_ARGUMENT_ATTRIBUTE_NAMESPACE: Grammar = Grammar::new(&[
+    e("punctuation", &[p(&[r"\|$"])]),
+]);
+
+pub(super) static MARKDOWN_STYLE_INCLUDED_CDATA_LANGUAGE_CSS_ATRULE_SELECTOR_FUNCTION_ARGUMENT_N_TH_1: Grammar = Grammar::new(&[
+    e("number", &[p(&[r"[\dn]+"])]),
+    e("operator", &[p(&[r"[+-]"])]),
+]);
 
 pub(super) static MARKDOWN_STYLE_INCLUDED_CDATA_LANGUAGE_CSS_URL: Grammar = Grammar::new(&[
     e("function", &[p(&[r"(?i)^url"])]),
@@ -908,6 +1090,16 @@ pub(super) static MARKDOWN_STYLE_INCLUDED_CDATA_LANGUAGE_CSS_URL: Grammar = Gram
             &["url"],
         )],
     ),
+]);
+
+pub(super) static MARKDOWN_STYLE_INCLUDED_CDATA_LANGUAGE_CSS_COLOR_2: Grammar = Grammar::new(&[
+    e("unit", &[pf(&[r"(\b\d+)(?:%|[a-z]+(?![\w-]))"], LB)]),
+    e(
+        "number",
+        &[pf(&[r"(^|[^\w.-])-?(?:\d+(?:\.\d+)?|\.\d+)"], LB)],
+    ),
+    e("function", &[p(&[r"[\w-]+(?=\()"])]),
+    e("punctuation", &[p(&[r"[(),]"])]),
 ]);
 
 pub(super) static MARKDOWN_TAG: Grammar = Grammar::new(&[

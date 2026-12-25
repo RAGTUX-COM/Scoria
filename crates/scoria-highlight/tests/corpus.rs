@@ -12,7 +12,13 @@
 //! copy is loaded — with that order it reproduces every Obsidian sample
 //! above byte for byte — and renders the longer samples in
 //! `tools/prism-port/samples/`, one per ported language. It is what holds
-//! the languages the Obsidian probe has no sample for.
+//! the languages the Obsidian probe has no sample for. A key with a dot in
+//! it (`js.templates`) is one more sample for the name before the dot.
+//!
+//! `tools/obsidian-probe/results/2026-12-24-js-templates.json` is Obsidian
+//! 1.15.1's rendering of those samples with a variant (tagged templates in
+//! JavaScript and its relatives, Markdown in a GraphQL description and in
+//! a `<script>` in Markdown), read by `tools/obsidian-probe/js-templates.mjs`.
 //!
 //! A language with no grammar yet is listed as unported rather than failed,
 //! so a corpus can hold more samples than the crate has languages.
@@ -45,7 +51,7 @@ fn check(name: &str, corpus: &BTreeMap<String, Sample>) -> Vec<String> {
     let mut checked = Vec::new();
     let mut wrong = Vec::new();
     for (lang, sample) in corpus {
-        let Some(nodes) = tokenize_language(&sample.source, lang) else {
+        let Some(nodes) = tokenize_language(&sample.source, name_of(lang)) else {
             unported.push(lang.clone());
             continue;
         };
@@ -90,6 +96,65 @@ fn the_ported_languages_match_prism() {
     check("Prism", &prism());
 }
 
+/// The name a corpus key is a sample for: `js.templates` is one for `js`.
+fn name_of(key: &str) -> &str {
+    key.split('.').next().unwrap_or(key)
+}
+
+/// The blocks Obsidian 1.15.1 rendered from the variant samples, as the
+/// js-templates probe recorded them: one `code` element per note.
+fn js_templates_probe() -> BTreeMap<String, Sample> {
+    #[derive(serde::Deserialize)]
+    struct Block {
+        text: String,
+        html: String,
+    }
+    let all: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../tools/obsidian-probe/results/2026-12-24-js-templates.json"
+    ))
+    .expect("the probe's results parse");
+    let blocks: BTreeMap<String, Vec<Block>> =
+        serde_json::from_value(all["jsTemplates"]["run"]["steps"]["highlight"].clone())
+            .expect("the probe recorded its blocks");
+    blocks
+        .into_iter()
+        .map(|(key, mut b)| {
+            assert_eq!(b.len(), 1, "{key} rendered {} blocks", b.len());
+            let b = b.remove(0);
+            (
+                key,
+                Sample {
+                    source: b.text,
+                    html: b.html,
+                },
+            )
+        })
+        .collect()
+}
+
+/// Tagged templates render as Obsidian 1.15.1 renders them: highlighted
+/// in JavaScript and JSX, left a plain template string in TypeScript and
+/// TSX, an uncoloured `embedded-code` token in the languages that hold a
+/// copy of JavaScript but run no hook; and GraphQL's descriptions carry no
+/// Markdown. Every block the probe rendered is checked, and every one is
+/// a Prism sample too, so the two corpora agree on them.
+#[test]
+fn tagged_templates_match_obsidian() {
+    let probe = js_templates_probe();
+    let checked = check("Obsidian 1.15.1", &probe);
+    assert_eq!(checked.len(), probe.len(), "a probed name is not ported");
+    let prism = prism();
+    for (key, sample) in &probe {
+        let ours = prism
+            .get(key)
+            .unwrap_or_else(|| panic!("{key} is not a Prism sample"));
+        assert_eq!(
+            ours.source, sample.source,
+            "{key}'s sample changed since the probe ran"
+        );
+    }
+}
+
 /// No language is ported without a sample to hold it to: each one in the
 /// table has a Prism sample under its own id.
 #[test]
@@ -108,7 +173,11 @@ fn every_ported_language_has_a_prism_sample() {
 /// fails this was recorded wrong and would make the tests above a lie.
 #[test]
 fn every_sample_s_html_carries_its_own_source() {
-    for (lang, sample) in obsidian().into_iter().chain(prism()) {
+    for (lang, sample) in obsidian()
+        .into_iter()
+        .chain(prism())
+        .chain(js_templates_probe())
+    {
         let text = strip_tags(&sample.html);
         assert_eq!(
             text, sample.source,

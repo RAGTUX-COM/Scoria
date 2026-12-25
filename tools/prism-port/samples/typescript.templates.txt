@@ -1,0 +1,14 @@
+interface User { id: number; name: string }
+
+export async function load(db: Db, id: number): Promise<User[]> {
+  const rows = await db.query<User>(sql`
+    SELECT u.id, u.name
+    FROM users AS u
+    WHERE u.id = ${id} -- one user
+    ORDER BY u.name DESC
+  `);
+  return rows;
+}
+
+const USER: DocumentNode = gql`query { user(id: ${1 + 1}) { name } }`;
+const Wrapper = styled.section<{ wide: boolean }>`width: ${(p) => (p.wide ? "100%" : "50%")};`;

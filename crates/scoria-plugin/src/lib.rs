@@ -117,6 +117,16 @@ const CHECK_EPOCHS: u64 = 2;
 const RUN_EPOCHS: u64 = 20;
 const MAX_COMPONENT: usize = 8 * 1024 * 1024;
 const MAX_NOTE: usize = 2 * 1024 * 1024;
+/// A plugin's linear memory, and the most one crossing from it to the host --
+/// what an export returns, or the arguments of one host call -- may copy
+/// into the host's: a list can name one string many times, so without a
+/// bound of its own a crossing outgrows the memory it came from. wasmtime
+/// counts it as it copies, before any of the limits below can be checked,
+/// and traps past it; its own default is 128 MiB. The largest answer these
+/// limits allow a suggest modal, 20 MiB, fits.
+const MAX_MEMORY: usize = 32 * 1024 * 1024;
+/// A notice, and the message of an error a plugin answers with.
+const MAX_MESSAGE: usize = 4096;
 /// A plugin's fence languages, and the code-block results kept per runtime.
 const MAX_LANGUAGES: usize = 16;
 const MAX_PROCESSED: usize = 512;
@@ -596,7 +606,7 @@ impl Host {
             permissions,
             data_path: String::new(),
             limits: StoreLimitsBuilder::new()
-                .memory_size(32 * 1024 * 1024)
+                .memory_size(MAX_MEMORY)
                 .table_elements(10_000)
                 .instances(16)
                 .tables(16)
@@ -756,7 +766,7 @@ impl scoria::plugin::metadata::Host for Host {
 }
 impl scoria::plugin::workspace::Host for Host {
     fn notice(&mut self, message: String) {
-        if self.call.is_some() && self.notices.len() < 8 && message.len() <= 4096 {
+        if self.call.is_some() && self.notices.len() < 8 && message.len() <= MAX_MESSAGE {
             self.notices.push(message);
         }
     }
@@ -778,6 +788,25 @@ impl suggest_world::scoria::plugin::suggest::Host for Host {
         }
         call.suggest = Some(checked_suggest(modal)?);
         Ok(())
+    }
+}
+
+/// The message of an error a plugin answered with, cut to [`MAX_MESSAGE`]
+/// bytes: it is shown as a notice or in a block's place, and a block's is
+/// kept.
+fn message(text: String) -> String {
+    if text.len() <= MAX_MESSAGE {
+        return text;
+    }
+    format!("{}…", &text[..text.floor_char_boundary(MAX_MESSAGE)])
+}
+
+/// A name a plugin gave that may be anything, quoted to be told what is
+/// wrong with it: its first 64 characters.
+fn quoted(name: &str) -> String {
+    match name.char_indices().nth(64) {
+        Some((end, _)) => format!("{:?}…", &name[..end]),
+        None => format!("{name:?}"),
     }
 }
 
@@ -1072,7 +1101,7 @@ fn checked_settings(settings: Vec<Setting>) -> Result<Vec<Setting>, String> {
         let row = if setting.id.is_empty() {
             format!("setting {}", ix + 1)
         } else {
-            format!("setting {:?}", setting.id)
+            format!("setting {}", quoted(&setting.id))
         };
         if setting.name.len() > MAX_SETTING_NAME || setting.desc.len() > MAX_SETTING_DESC {
             return Err(format!("{row}: its name or description is too long"));
@@ -1197,7 +1226,7 @@ fn checked_menu_items(items: Vec<MenuItem>) -> Result<Vec<MenuItem>, String> {
         return Err(format!("more than {MAX_MENU_ITEMS} menu rows"));
     }
     for (ix, item) in items.iter().enumerate() {
-        let row = format!("menu row {:?}", item.id);
+        let row = format!("menu row {}", quoted(&item.id));
         if !valid_id(&item.id) {
             return Err(format!(
                 "menu row {}: it needs an id of letters, digits, - and _",
@@ -1214,12 +1243,15 @@ fn checked_menu_items(items: Vec<MenuItem>) -> Result<Vec<MenuItem>, String> {
         }
         if !valid_menu_name(&item.icon, &[]) {
             return Err(format!(
-                "{row}: {:?} is not a Lucide icon's name",
-                item.icon
+                "{row}: {} is not a Lucide icon's name",
+                quoted(&item.icon)
             ));
         }
         if !valid_menu_name(&item.section, b"_.") {
-            return Err(format!("{row}: {:?} is not a section's name", item.section));
+            return Err(format!(
+                "{row}: {} is not a section's name",
+                quoted(&item.section)
+            ));
         }
     }
     Ok(items)
@@ -1267,9 +1299,9 @@ struct Loaded {
     /// The menu the plugin was last asked about and the rows it answered,
     /// which a click is checked against.
     menu: Option<(Target, Vec<MenuItem>)>,
-    /// Menus in a row whose rows trapped or ran out of time, and whether
-    /// that reached [`MAX_STRIKES`]: the plugin is then asked about no
-    /// more menus until it is loaded again.
+    /// Menus in a row whose rows trapped, ran out of time or could not be
+    /// drawn, and whether that reached [`MAX_STRIKES`]: the plugin is then
+    /// asked about no more menus until it is loaded again.
     menu_strikes: u8,
     menus_off: bool,
     /// The suggest modal open for the plugin and the ids of its items,
@@ -1402,6 +1434,7 @@ fn instantiate(
     let mut store = Store::new(engine, host);
     store.limiter(|host| &mut host.limits);
     store.epoch_deadline_trap();
+    store.set_hostcall_fuel(MAX_MEMORY);
     arm(&mut store, RUN_EPOCHS);
     let instance = pre
         .instance_pre()
@@ -1525,7 +1558,18 @@ fn stopped(error: &wasmtime::Error, what: &str) -> String {
     match error.downcast_ref::<wasmtime::Trap>() {
         Some(wasmtime::Trap::Interrupt) => format!("{what} ran past its time limit"),
         Some(trap) => format!("the plugin stopped: {trap}"),
-        None => format!("the plugin stopped: {}", error.root_cause()),
+        None => {
+            let cause = error.root_cause().to_string();
+            // wasmtime's error for a crossing past the store's hostcall fuel
+            // has no public type; were its words to change, they are shown.
+            if cause.starts_with("too much data is being copied") {
+                return format!(
+                    "the plugin stopped: it handed over more than {} MiB at once",
+                    MAX_MEMORY / (1024 * 1024)
+                );
+            }
+            format!("the plugin stopped: {cause}")
+        }
     }
 }
 
@@ -1719,7 +1763,7 @@ fn load_one(
     arm(&mut store, RUN_EPOCHS);
     let guest_commands = instance
         .call_commands(&mut store)
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| stopped(&e, "listing its commands"))?;
     if guest_commands.len() > 64 {
         return Err("too many plugin commands".into());
     }
@@ -1742,14 +1786,15 @@ fn load_one(
     arm(&mut store, RUN_EPOCHS);
     let languages = instance
         .call_code_blocks(&mut store)
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| stopped(&e, "listing its code-block languages"))?;
     if languages.len() > MAX_LANGUAGES {
         return Err("too many code-block languages".into());
     }
     for (ix, language) in languages.iter().enumerate() {
         if !valid_language(language) || languages[..ix].contains(language) {
             return Err(format!(
-                "invalid or duplicate code-block language {language:?}"
+                "invalid or duplicate code-block language {}",
+                quoted(language)
             ));
         }
         if RESERVED_LANGUAGES.contains(&language.as_str()) {
@@ -1889,7 +1934,7 @@ impl Loaded {
         };
         host.clear();
         match result {
-            Ok(answer) => answer?,
+            Ok(answer) => answer.map_err(message)?,
             Err(error) => {
                 self.restart();
                 return Err(stopped(&error, what));
@@ -1954,10 +1999,12 @@ impl Loaded {
                 })
             }
         };
-        let items = match asked {
+        // Rows that cannot be drawn count like a call that did not come
+        // back: each is a menu the plugin failed and a notice about it.
+        let items = match asked.and_then(checked_menu_items) {
             Ok(items) => {
                 self.menu_strikes = 0;
-                checked_menu_items(items)
+                Ok(items)
             }
             Err(mut message) => {
                 self.menu_strikes += 1;
@@ -2263,7 +2310,7 @@ impl Runtime {
                 Ok(Ok(markdown)) if markdown.len() > MAX_NOTE => {
                     Err("the plugin's Markdown is larger than 2 MiB".into())
                 }
-                Ok(answer) => answer,
+                Ok(answer) => answer.map_err(message),
                 Err(error) => {
                     p.restart();
                     Err(match error.downcast_ref::<wasmtime::Trap>() {
@@ -2465,7 +2512,7 @@ impl Runtime {
             Ok((Ok(()),)) => p.inbox.strikes = 0,
             Ok((Err(error),)) => {
                 p.inbox.strikes = 0;
-                return delivery(events, Err(error));
+                return delivery(events, Err(message(error)));
             }
             Err(error) => {
                 p.restart();
@@ -2538,7 +2585,7 @@ impl Runtime {
         };
         host.clear();
         match result {
-            Ok(answer) => answer?,
+            Ok(answer) => answer.map_err(message)?,
             Err(error) => {
                 p.restart();
                 return Err(failure(&error));
@@ -2568,11 +2615,11 @@ impl Runtime {
 
     /// The rows the plugins add to a menu opened on `target`, asked of each
     /// plugin that exports `menus` and may read what the menu is on, in the
-    /// order they were loaded, each under a check's time limit. A plugin that
-    /// fails, traps or runs out of time adds no rows, and is said in
-    /// `errors`; one that does so three menus in a row is asked about no
-    /// more until it is loaded again. Nothing is changed while they are
-    /// asked.
+    /// order they were loaded, each under a check's time limit. A plugin
+    /// that traps, runs out of time or answers rows that cannot be drawn adds
+    /// none, and is said in `errors`; one that does so three menus in a row
+    /// is asked about no more until it is loaded again. Nothing is changed
+    /// while they are asked.
     pub fn menu_items(&mut self, target: &Target, context: &RunContext) -> MenuRows {
         let mut rows = MenuRows::default();
         for id in &self.order {
@@ -2754,7 +2801,7 @@ impl Runtime {
         };
         host.clear();
         match result {
-            Ok(answer) => answer?,
+            Ok(answer) => answer.map_err(message)?,
             Err(error) => {
                 p.restart();
                 return Err(stopped(&error, "the setting's change"));
@@ -3040,6 +3087,25 @@ mod tests {
             let error = checked_menu_items(rows).expect_err(why);
             assert!(error.contains(why), "{error}");
         }
+    }
+    /// A refused name is quoted in the notice, not copied whole into it.
+    #[test]
+    fn what_a_plugin_said_is_cut_before_it_is_repeated() {
+        let long = "\u{1}é".repeat(100_000);
+        let refused = [
+            checked_menu_items(vec![menu_item("a", "A", &long, "")]).unwrap_err(),
+            checked_menu_items(vec![menu_item("a", "A", "", &long)]).unwrap_err(),
+            checked_settings(vec![setting(&long, Control::Toggle(true))]).unwrap_err(),
+        ];
+        for error in refused {
+            assert!(error.len() < 1024, "{}", error.len());
+        }
+        assert_eq!(quoted("a b"), "\"a b\"");
+        assert_eq!(message("no".into()), "no");
+        let cut = message("é".repeat(MAX_MESSAGE));
+        assert_eq!(cut.len(), MAX_MESSAGE + '…'.len_utf8());
+        // Not on a character's boundary: cut before it.
+        assert!(message(format!("a{}", "é".repeat(MAX_MESSAGE))).ends_with("é…"));
     }
     #[test]
     fn a_suggest_modal_is_checked_and_opened_by_a_command_only() {

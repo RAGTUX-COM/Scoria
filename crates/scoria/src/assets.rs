@@ -47,6 +47,7 @@ macro_rules! icons {
 
 icons!(
     "align-left",
+    "align-start-vertical",
     "archive",
     "arrow-down",
     "arrow-down-left",
@@ -229,6 +230,8 @@ icons!(
     // icon (`svg.vault`, no `lucide-` class) and Scoria as Lucide's `vault`.
     "hard-drive",
     "vault",
+    // The editor menu's Edit link and Edit tag rows (2026-12-24).
+    "text-cursor-input",
 );
 
 /// The logo, the one bundled asset that is not a monochrome icon. It is

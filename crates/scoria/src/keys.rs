@@ -168,7 +168,18 @@ mod tests {
                 }
                 // Ctrl+Y and Ctrl+Arrow are not Mod's: they have their own
                 // Mac keys, checked below.
-                if ["y", "left", "right", "shift-left", "shift-right"].contains(&rest)
+                // The reading view's Ctrl+Shift+Up and Down go a line; the
+                // Mac's Cmd+Shift+Down is the end of the note.
+                if [
+                    "y",
+                    "left",
+                    "right",
+                    "shift-left",
+                    "shift-right",
+                    "shift-up",
+                    "shift-down",
+                ]
+                .contains(&rest)
                     || rest.starts_with("backspace")
                     || rest.starts_with("delete")
                 {

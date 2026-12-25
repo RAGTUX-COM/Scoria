@@ -418,8 +418,11 @@ fn colors_parse_presets_hex_and_reject_garbage() {
         Color::Hex(0xff00ab),
         "case does not matter"
     );
+    assert_eq!(Color::parse(Some("#0f0")), Color::Hex(0x00ff00));
+    assert_eq!(Color::parse(Some("#aBc")), Color::Hex(0xaabbcc));
     for bad in [
-        "0", "7", "9", "", " 1", "red", "#abc", "#gggggg", "#ff00000", "ff0000",
+        "0", "7", "9", "", " 1", "red", "#abcd", "#ggg", "#+12", "#gggggg", "#+12345", "#ff00000",
+        "ff0000",
     ] {
         assert_eq!(Color::parse(Some(bad)), Color::Default, "{bad:?}");
     }
@@ -1449,6 +1452,70 @@ fn set_selection_color_colours_nodes_and_edges_and_default_clears() {
     assert_eq!(scene.node("a").and_then(|n| n.color.as_deref()), None);
     assert_eq!(scene.edge("ab").and_then(|e| e.color.as_deref()), None);
     assert!(!scene.to_json().contains("color"));
+}
+
+/// The 2026-12-24 probe's objects and what the custom colour wrote on each:
+/// `color` after a card's geometry, before a group's and an edge's label. A
+/// key Obsidian does not know, the short hex and the upper case one stay as
+/// they are on every line the pick was not for.
+#[test]
+fn a_custom_colour_changes_nothing_else_in_the_file() {
+    const LINES: [&str; 5] = [
+        r##"{"id":"g1","type":"group","x":-40,"y":560,"width":520,"height":260,"label":"Group"}"##,
+        r##"{"id":"t1","type":"text","text":"plain","kept":{"a":1},"x":0,"y":0,"width":250,"height":120}"##,
+        r##"{"id":"t3","type":"text","text":"hex","x":800,"y":0,"width":250,"height":120,"color":"#AbC123"}"##,
+        r##"{"id":"t4","type":"text","text":"short","x":1200,"y":0,"width":250,"height":120,"color":"#0f0"}"##,
+        r##"{"id":"e1","fromNode":"t1","fromSide":"right","toNode":"t3","toSide":"left","label":"kept"}"##,
+    ];
+    let file = |l: &[&str]| {
+        format!(
+            "{{\n\t\"nodes\":[\n\t\t{}\n\t],\n\t\"edges\":[\n\t\t{}\n\t],\n\t\"future\":true\n}}",
+            l[..4].join(",\n\t\t"),
+            l[4]
+        )
+    };
+    let start = Scene::new(Canvas::from_json(&file(&LINES)).unwrap()).to_json();
+    // `t1` holds an object, which Obsidian breaks over lines: the edit is
+    // checked against Scoria's own unedited save of the file.
+    let picked = |ids: &[&str], edges: &[&str]| {
+        let mut scene = Scene::new(Canvas::from_json(&file(&LINES)).unwrap());
+        scene.selection = Selection {
+            nodes: ids.iter().map(|s| s.to_string()).collect(),
+            edges: edges.iter().map(|s| s.to_string()).collect(),
+        };
+        let before = scene.selection_colors();
+        // A drag: every colour on the way shows, one step is made.
+        scene.begin();
+        for v in [0xe8bbbb, 0xc96464, 0xb63535] {
+            scene.set_selection_color(Color::Hex(v));
+        }
+        scene.commit();
+        let after = scene.to_json();
+        assert_eq!(scene.undo_depth(), 1);
+        // Escape: the colours as the file spelled them.
+        scene.begin();
+        scene.set_colors(&before);
+        scene.commit();
+        assert_eq!(scene.to_json(), start);
+        after
+    };
+    let group = LINES[0].replace(r#""label""#, r##""color":"#b63535","label""##);
+    assert_eq!(picked(&["g1"], &[]), start.replace(LINES[0], &group));
+    let hex = LINES[2].replace("#AbC123", "#b63535");
+    assert_eq!(picked(&["t3"], &[]), start.replace(LINES[2], &hex));
+    let short = LINES[3].replace("#0f0", "#b63535");
+    let edge = LINES[4].replace(r#""label""#, r##""color":"#b63535","label""##);
+    assert_eq!(
+        picked(&["t4"], &["e1"]),
+        start.replace(LINES[3], &short).replace(LINES[4], &edge)
+    );
+    // The uncoloured card: `color` after its height.
+    let plain = picked(&["t1"], &[]);
+    assert_eq!(plain.matches("#b63535").count(), 1);
+    let gained = plain
+        .replace(",\n\t\t\t\"color\":\"#b63535\"", "")
+        .replace(",\"color\":\"#b63535\"", "");
+    assert_eq!(gained, start);
 }
 
 #[test]
@@ -2677,6 +2744,37 @@ fn swap_file_rewrites_the_file_in_place_and_drops_the_subpath() {
     let mut scene = Scene::new(Canvas::from_json(&menus2_text(&MENUS2)).unwrap());
     scene.swap_file("f1", "Other.md");
     assert_eq!(scene.edge("e1").unwrap().from_node, "f1");
+}
+
+/// The 2026-12-24 probe's six images over a 260 by 195 card: each fits the
+/// box the old one had, one undo step with the swap, nothing else moved.
+#[test]
+fn a_swapped_image_card_takes_its_new_images_proportions() {
+    for (image, w, h) in [
+        ((400, 100), 260, 65),
+        ((100, 400), 49, 195),
+        ((80, 80), 195, 195),
+        ((7, 3), 260, 111),
+        ((1900, 700), 260, 96),
+        ((65, 48), 260, 192),
+    ] {
+        writes(
+            4,
+            &format!(
+                r##"{{"id":"f7","type":"file","file":"img/new.png","x":3000,"y":0,"width":{w},"height":{h}}}"##
+            ),
+            |s| {
+                s.swap_file("f7", "img/new.png");
+                s.fit_to_image("f7", image);
+            },
+        );
+    }
+    // An image whose size could not be read leaves the card as it was.
+    let mut scene = Scene::new(Canvas::from_json(&menus2_text(&MENUS2)).unwrap());
+    let before = scene.canvas.clone();
+    scene.fit_to_image("f7", (0, 48));
+    scene.fit_to_image("g1", (10, 10));
+    assert_eq!(scene.canvas, before);
 }
 
 #[test]

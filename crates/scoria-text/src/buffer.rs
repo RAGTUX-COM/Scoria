@@ -15,7 +15,7 @@ use crate::table;
 use scoria_markdown::HighlightColor;
 use std::ops::Range;
 use std::time::{Duration, Instant};
-use unicode_segmentation::GraphemeCursor;
+use unicode_segmentation::{GraphemeCursor, UnicodeSegmentation};
 
 /// Typing or deleting within this of the previous step of the same kind
 /// joins its undo group.
@@ -80,6 +80,23 @@ impl Cursors {
     pub fn positions(&self) -> Vec<(usize, usize)> {
         self.sels.iter().map(|s| (s.anchor, s.head)).collect()
     }
+}
+
+/// How many bytes `a` and `b` share at the start, and at the end of what is
+/// left, both on character boundaries.
+fn common_ends(a: &str, b: &str) -> (usize, usize) {
+    let same = |(x, y): &(u8, u8)| x == y;
+    let mut start = a.bytes().zip(b.bytes()).take_while(same).count();
+    while !(a.is_char_boundary(start) && b.is_char_boundary(start)) {
+        start -= 1;
+    }
+    let (a, b) = (&a[start..], &b[start..]);
+    let ends = a.bytes().rev().zip(b.bytes().rev());
+    let mut end = ends.take_while(same).count();
+    while !(a.is_char_boundary(a.len() - end) && b.is_char_boundary(b.len() - end)) {
+        end -= 1;
+    }
+    (start, end)
 }
 
 /// What kind of step an edit is, for grouping the undo history.
@@ -1044,6 +1061,67 @@ impl TextBuffer {
         self.record(recorded, kind, before);
     }
 
+    /// Replaces the text of `range` with `new` and puts the cursor at
+    /// `cursor`, as part of one growing undo step: every call since the
+    /// history was `base` steps deep is undone together, whatever time
+    /// passed between them. What typing in a table cell writes, where each
+    /// key rewrites the table around the cell.
+    ///
+    /// `range` has to be what the previous call wrote; when it is not, a
+    /// step of its own is recorded. The step keeps the first text and the
+    /// last, not one copy a key, and goes away when they are the same.
+    pub fn rewrite(&mut self, range: Range<usize>, new: &str, cursor: usize, base: usize) {
+        let before = self.cursors();
+        let current = &self.text[range.clone()];
+        let (keep, tail) = common_ends(current, new);
+        let changed = range.start + keep..range.end - tail;
+        let middle = &new[keep..new.len() - tail];
+        let joins = self.history.undo.len() == base + 1
+            && matches!(
+                self.history.undo[base].edits.as_slice(),
+                [e] if e.at == range.start && e.new.len() == range.len()
+            );
+        let old = (!joins).then(|| current.to_string());
+        self.marks.map(std::iter::once((
+            changed.start,
+            changed.len(),
+            middle.len(),
+        )));
+        self.text.replace_range(changed, middle);
+        self.rebuild_lines();
+        self.planted.clear();
+        self.install_cursors(
+            Cursors {
+                sels: vec![Sel::at(cursor)],
+                primary: 0,
+            },
+            false,
+        );
+        self.marked = None;
+        self.dirty = true;
+        if let Some(old) = old {
+            let edit = Edit {
+                at: range.start,
+                old,
+                new: new.to_string(),
+            };
+            self.record(vec![edit], EditKind::Other, before);
+            return;
+        }
+        self.history.redo.clear();
+        let after = self.cursors();
+        let group = &mut self.history.undo[base];
+        let edit = &mut group.edits[0];
+        edit.new.clear();
+        edit.new.push_str(new);
+        let undone = edit.old == edit.new;
+        group.after = after;
+        group.at = Instant::now();
+        if undone {
+            self.history.undo.pop();
+        }
+    }
+
     /// Records one step's edits (in the order they were applied). A typing
     /// or deleting step that starts exactly where the previous one of the
     /// same kind ended, within [`UNDO_GROUP`], joins its group.
@@ -1690,6 +1768,55 @@ impl TextBuffer {
     }
 }
 
+/// What a Unicode word segment is to a word motion: `None` for white space,
+/// else whether it is a word rather than punctuation.
+fn segment_is_word(segment: &str) -> Option<bool> {
+    if segment.chars().all(char::is_whitespace) {
+        return None;
+    }
+    Some(segment.contains(|c: char| c.is_alphanumeric() || c == '_'))
+}
+
+/// Where Ctrl+Shift+Right goes from `at` in rendered text: the end of the
+/// word it is in or before, or of the run of punctuation there, the white
+/// space between passed over; the end of the text when there is neither.
+/// Words are Unicode's, so `five's`, `a_b` and `3.14` are one each. The
+/// editor's own word motion is [`TextBuffer::word_right`].
+pub fn next_word_end(text: &str, at: usize) -> usize {
+    let mut ahead = text
+        .split_word_bound_indices()
+        .map(|(start, s)| (start + s.len(), segment_is_word(s)))
+        .filter(|(end, _)| *end > at)
+        .skip_while(|(_, word)| word.is_none());
+    match ahead.next() {
+        None => text.len(),
+        Some((end, Some(false))) => ahead
+            .take_while(|(_, word)| *word == Some(false))
+            .last()
+            .map_or(end, |(end, _)| end),
+        Some((end, _)) => end,
+    }
+}
+
+/// [`next_word_end`] the other way: the start of the word or the run of
+/// punctuation `at` is in or after.
+pub fn prev_word_start(text: &str, at: usize) -> usize {
+    let mut behind = text
+        .split_word_bound_indices()
+        .rev()
+        .map(|(start, s)| (start, segment_is_word(s)))
+        .filter(|(start, _)| *start < at)
+        .skip_while(|(_, word)| word.is_none());
+    match behind.next() {
+        None => 0,
+        Some((start, Some(false))) => behind
+            .take_while(|(_, word)| *word == Some(false))
+            .last()
+            .map_or(start, |(start, _)| start),
+        Some((start, _)) => start,
+    }
+}
+
 /// The start of the grapheme cluster before `at`, or `at` itself at the
 /// start of the text. Deletion and caret motion step by cluster because a
 /// combining accent, a regional-indicator flag pair and a zero-width-joiner
@@ -1880,6 +2007,34 @@ mod tests {
         assert_eq!(char_class('['), 2);
     }
 
+    /// The stops Obsidian 1.15.1's reading view made in this line, pressing
+    /// Ctrl+Shift+Right from its start
+    /// (`reading-selection-and-title.mjs`, `s1a`).
+    #[test]
+    fn a_word_motion_over_rendered_text_makes_the_stops_obsidian_makes() {
+        let text = "one, two -- three (four) five's a_b 3.14 end";
+        let mut at = 0;
+        let stops: Vec<usize> = std::iter::from_fn(|| {
+            at = next_word_end(text, at);
+            Some(at)
+        })
+        .take(13)
+        .collect();
+        assert_eq!(stops, [3, 4, 8, 11, 17, 19, 23, 24, 31, 35, 40, 44, 44]);
+        // From inside a word, its own end.
+        assert_eq!(next_word_end(text, 13), 17);
+        // And Ctrl+Shift+Left from inside `end`.
+        let mut at = 43;
+        let stops: Vec<usize> = std::iter::from_fn(|| {
+            at = prev_word_start(text, at);
+            Some(at)
+        })
+        .take(13)
+        .collect();
+        assert_eq!(stops, [41, 36, 32, 25, 23, 19, 18, 12, 9, 5, 3, 0, 0]);
+        assert_eq!(next_word_end("", 0), 0);
+    }
+
     #[test]
     fn file_text_round_trips_bom_and_line_endings() {
         for raw in [
@@ -1968,6 +2123,33 @@ mod tests {
             assert!(!buf.is_dirty());
             assert_eq!(buf.head, 0);
         }
+    }
+
+    #[test]
+    fn rewrites_since_one_depth_are_one_undo_step() {
+        let mut buf = TextBuffer::from_file("a |é| z");
+        buf.set_cursor(0, None);
+        buf.insert_all("x", EditKind::Typing);
+        let base = buf.undo_depth();
+        // The common ends are cut on character boundaries: é and è share
+        // their first byte.
+        buf.rewrite(3..7, "|è|", 4, base);
+        assert_eq!(buf.text(), "xa |è| z");
+        buf.rewrite(3..7, "|èü  |", 8, base);
+        buf.rewrite(3..11, "|èüa |", 9, base);
+        assert_eq!(buf.text(), "xa |èüa | z");
+        assert_eq!((buf.head, buf.undo_depth()), (9, base + 1));
+        assert!(buf.undo());
+        assert_eq!(buf.text(), "xa |é| z");
+        assert!(buf.redo());
+        assert_eq!(buf.text(), "xa |èüa | z");
+        // Back to where it began, there is nothing to undo.
+        buf.rewrite(3..11, "|é|", 4, base);
+        assert_eq!((buf.text(), buf.undo_depth()), ("xa |é| z", base));
+        // Text it did not write is a step of its own.
+        buf.rewrite(3..7, "|b|", 4, base);
+        buf.rewrite(0..1, "y", 1, base);
+        assert_eq!((buf.text(), buf.undo_depth()), ("ya |b| z", base + 2));
     }
 
     #[test]

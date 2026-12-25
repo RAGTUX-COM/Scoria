@@ -70,8 +70,24 @@ pub fn bind_keys(cx: &mut App) {
 /// on macOS, where Cmd+arrow goes to an end and Ctrl+A and Ctrl+E are the
 /// field's own ends too.
 pub(crate) fn keys() -> Vec<crate::keys::Key> {
-    use crate::keys::key;
     let ctx = Some("TextInput");
+    let mut keys = field_keys(ctx);
+    // Obsidian swallows Ctrl+E inside a text input: it neither moves the
+    // caret to the end of the field nor toggles reading view (see
+    // [[Specification#Ctrl+E inside a text input does nothing]]). Binding
+    // it to End was a divergence, and leaving it unbound is another --
+    // the chord would reach the workspace and toggle the mode -- so the
+    // field eats it. The chord is `markdown:toggle-preview`'s Mod+E, so
+    // on macOS it is Cmd+E, and Ctrl+E is the Mac's End below.
+    keys.push(crate::keys::key("mod-e", Swallow, ctx));
+    keys
+}
+
+/// The editing keys of a one-line field, in the key context `ctx`: what an
+/// input has, and what a note's inline title has beside it, which is no
+/// input and leaves Mod+E to the workspace.
+pub(crate) fn field_keys(ctx: Option<&'static str>) -> Vec<crate::keys::Key> {
+    use crate::keys::key;
     vec![
         key("left", Left, ctx),
         key("right", Right, ctx),
@@ -100,14 +116,6 @@ pub(crate) fn keys() -> Vec<crate::keys::Key> {
         key("mac:alt-shift-left", SelectWordLeft, ctx),
         key("mac:alt-shift-right", SelectWordRight, ctx),
         key("mod-a", SelectAll, ctx),
-        // Obsidian swallows Ctrl+E inside a text input: it neither moves the
-        // caret to the end of the field nor toggles reading view (see
-        // [[Specification#Ctrl+E inside a text input does nothing]]). Binding
-        // it to End was a divergence, and leaving it unbound is another --
-        // the chord would reach the workspace and toggle the mode -- so the
-        // field eats it. The chord is `markdown:toggle-preview`'s Mod+E, so
-        // on macOS it is Cmd+E, and Ctrl+E is the Mac's End above.
-        key("mod-e", Swallow, ctx),
         key("backspace", Backspace, ctx),
         key("delete", Delete, ctx),
         key("pc:ctrl-backspace", DeleteWordBackward, ctx),

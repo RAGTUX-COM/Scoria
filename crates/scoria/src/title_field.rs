@@ -42,6 +42,37 @@ pub fn byte_to_utf16(text: &str, byte: usize) -> usize {
         .sum()
 }
 
+/// A name typed into a note's inline title, on its way to the workspace,
+/// which owns renames: the same one for the editing modes and the reading
+/// view, since Obsidian's title does the same thing in both
+/// ([[Specification#The 2026-12-24 pass: the reading view's selection, and the inline title's blur]]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TitleRename {
+    /// The note the title was opened over. A blur can be the opening of
+    /// another note, so by the time this is heard the current file may no
+    /// longer be the one to rename.
+    pub from: String,
+    /// The typed name, trimmed; it can be empty.
+    pub name: String,
+    /// Enter, rather than the title losing the keyboard. A name that cannot
+    /// be taken keeps the field open with the reason after Enter, and is
+    /// dropped without a word after a blur.
+    pub entered: bool,
+}
+
+impl TitleRename {
+    /// What leaving the title of `from`, which read `was`, with `typed` in
+    /// it asks for: nothing when the name is the one the file has.
+    pub fn new(from: &str, was: &str, typed: &str, entered: bool) -> Option<TitleRename> {
+        let name = typed.trim();
+        (name != was).then(|| TitleRename {
+            from: from.to_string(),
+            name: name.to_string(),
+            entered,
+        })
+    }
+}
+
 /// The title being typed into: the text on screen and the selection in it.
 /// The caret is the selection's head, so a field with nothing selected has
 /// `cursor == anchor`.
@@ -264,6 +295,27 @@ impl TitleField {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Obsidian 1.15.1: a title left as it was renames nothing whether Enter
+    /// or a blur ends it, spaces around the name do not count, and an empty
+    /// one is a name to refuse rather than an unchanged one (Enter keeps the
+    /// field open over it, a blur puts the old name back).
+    #[test]
+    fn leaving_a_title_asks_for_a_rename_only_when_the_name_changed() {
+        for entered in [true, false] {
+            assert_eq!(TitleRename::new("a/Old.md", "Old", "Old", entered), None);
+            assert_eq!(TitleRename::new("a/Old.md", "Old", " Old ", entered), None);
+            let asked = TitleRename::new("a/Old.md", "Old", "  Padded name ", entered)
+                .expect("a changed name");
+            assert_eq!(asked.from, "a/Old.md");
+            assert_eq!(asked.name, "Padded name");
+            assert_eq!(asked.entered, entered);
+            let empty = TitleRename::new("Old.md", "Old", "   ", entered).expect("an empty name");
+            assert_eq!(empty.name, "");
+            // A change of case alone is a change.
+            assert!(TitleRename::new("Old.md", "Old", "OLD", entered).is_some());
+        }
+    }
 
     /// The gesture the probe recorded: `Props` clicked at offset 3 and
     /// typed `X` reads `ProXps`, and nothing but the field has changed --

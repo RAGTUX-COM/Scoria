@@ -153,9 +153,6 @@ pub struct BasesView {
     pub(super) kanban: super::kanban::KanbanState,
     pub(super) toolbar: super::toolbar::ToolbarState,
     pub(super) editing: super::edit::EditState,
-    /// The suggestions the open cell's list last drew, in order, so Enter
-    /// can take the keyboard's pick without the app context the list needs.
-    pub(super) editing_shown: Vec<String>,
     /// The table's cell edits, for Ctrl+Z and Ctrl+Shift+Z: kept while the
     /// view shows this base, dropped when it shows another file or none.
     pub(super) cell_history: super::undo::CellHistory,
@@ -194,7 +191,6 @@ impl BasesView {
             kanban: super::kanban::KanbanState::default(),
             toolbar: super::toolbar::ToolbarState::default(),
             editing: super::edit::EditState::default(),
-            editing_shown: Vec::new(),
             cell_history: super::undo::CellHistory::default(),
             folds: std::collections::HashMap::new(),
         }
@@ -226,9 +222,9 @@ impl BasesView {
     /// Obsidian reloads the live query from the new bytes and keeps the view
     /// the leaf was on (the external rewrite of the fixture came back with its
     /// renamed view already in the query), so the index is kept here too and
-    /// only clamped if the rewrite dropped views. An outside edit is never
-    /// clobbered: the view takes the new bytes and its own unsaved change
-    /// goes with them.
+    /// only clamped if the rewrite dropped views. Only for a view with nothing
+    /// unsaved: the workspace keeps a dirty one as it is and says the file
+    /// changed, and the save then leaves the outside edit alone.
     pub fn reload(&mut self, text: &str, cx: &mut Context<Self>) {
         self.source = text.to_string();
         self.dirty = false;
@@ -267,9 +263,14 @@ impl BasesView {
             return;
         }
         self.state = Some(state);
-        // A base the view has edited but not yet saved must not be re-parsed
-        // from the bytes on disk: the edit is in `base`, not in `source`.
-        if self.dirty {
+        // A parsed base is kept rather than read again from `source`. An
+        // edit not yet saved is only in `base`; and after a save the model
+        // still knows where a key it added belongs, which the text does not:
+        // a `summaries` read from a file is written first, so parsing the
+        // view's own write moved the key on the next one. Obsidian leaves it
+        // after `filters` across the page's writes
+        // (`2026-12-24-bases-cell-escape.json`, s06).
+        if self.base.is_some() {
             self.resolve_table();
             self.rebuild();
             cx.notify();
@@ -846,6 +847,18 @@ fn apply_search(table: &mut Table, needle: &str) {
 impl Render for BasesView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.global::<Theme>().clone();
+        // A list cell stays open over its own writes, and one of them can
+        // take the row out of the view: the keyboard then goes back to the
+        // table rather than to a field that is no longer drawn.
+        if self.editing.cell.is_none()
+            && self
+                .editing
+                .field
+                .as_ref()
+                .is_some_and(|field| field.focus_handle(cx).is_focused(window))
+        {
+            self.focus_view(window, cx);
+        }
         self.table_state.view_focused = self.focus.is_focused(window);
         let body: Vec<AnyElement> = if let Some(message) = self.error.clone() {
             vec![self.render_error(true, &message, &theme)]

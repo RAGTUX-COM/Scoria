@@ -48,6 +48,7 @@ use crate::theme::{
     Theme, FONT_UI_SMALL, FONT_UI_SMALLER, HEADER_HEIGHT, ICON_SIZE, RIBBON_WIDTH, SIDEBAR_WIDTH,
     TAB_CURVE,
 };
+use crate::title_field::TitleRename;
 use crate::tree;
 use crate::vaults::VaultManager;
 use crate::watch;
@@ -3109,6 +3110,13 @@ struct GroupView {
     pdf: Entity<PdfView>,
 }
 
+/// The view whose inline title a rename was typed into: Enter leaves its
+/// field open until the name is known to be one the file can take.
+enum TitleHost {
+    Editor(Entity<Editor>),
+    Reading(Entity<ReadingView>),
+}
+
 /// The view-header title being renamed in place.
 ///
 /// Obsidian's `.view-header-title` is editable in its resting state, so a
@@ -4398,10 +4406,10 @@ pub struct Workspace {
     title_blink: crate::caret::CaretBlink,
     /// The header title being renamed in place, if any.
     title_edit: Option<TitleEdit>,
-    /// A name the note's inline title asked the file to take, waiting for a
-    /// frame: the subscription that hears it has no window, and a rename may
-    /// raise the "Update links?" prompt.
-    pending_title_rename: Option<String>,
+    /// The names inline titles asked their files to take, with the view each
+    /// was typed into, waiting for a frame: the subscription that hears one
+    /// has no window, and a rename may raise the "Update links?" prompt.
+    pending_title_renames: Vec<(TitleRename, TitleHost)>,
     /// What an editor's slash popup asked for, waiting for a frame for the
     /// same reason: the palette's check callbacks and the commands need the
     /// window.
@@ -4667,6 +4675,12 @@ fn view_subscriptions(
                     hover.clone(),
                     cx,
                 ),
+                ReadingEvent::RenameTo(rename) => {
+                    this.pending_title_renames
+                        .push((rename.clone(), TitleHost::Reading(reading.clone())));
+                    cx.notify();
+                }
+                ReadingEvent::Notice(text) => this.report(text.clone(), cx),
                 ReadingEvent::OpenLink(target) => this.follow_link(target.clone(), cx),
                 ReadingEvent::OpenLinkInNewTab(target) => {
                     this.link_in_new_tab = true;
@@ -4750,8 +4764,9 @@ fn view_subscriptions(
                         this.ask_plugin_rows(Some(asked), cx);
                     }
                 }
-                EditorEvent::RenameTo(value) => {
-                    this.pending_title_rename = Some(value.clone());
+                EditorEvent::RenameTo(rename) => {
+                    this.pending_title_renames
+                        .push((rename.clone(), TitleHost::Editor(editor.clone())));
                     cx.notify();
                 }
                 EditorEvent::Reported(message) => this.report(message.clone(), cx),
@@ -5155,7 +5170,10 @@ impl Workspace {
                         this.follow_link(target.clone(), cx)
                     }
                     // Nothing there links to a note, so nothing previews.
-                    ReadingEvent::ContextMenu { .. } | ReadingEvent::Hover(_) => {}
+                    ReadingEvent::ContextMenu { .. }
+                    | ReadingEvent::Hover(_)
+                    | ReadingEvent::RenameTo(_)
+                    | ReadingEvent::Notice(_) => {}
                 },
             ),
             cx.subscribe_in(
@@ -5512,7 +5530,7 @@ impl Workspace {
             title_focus: cx.focus_handle(),
             title_blink: crate::caret::CaretBlink::default(),
             title_edit: None,
-            pending_title_rename: None,
+            pending_title_renames: Vec::new(),
             pending_slash: Vec::new(),
             pending_attachments: Vec::new(),
             running_from_slash: false,
@@ -6857,8 +6875,8 @@ impl Workspace {
     /// becomes a file card at the middle of the canvas. The rows that act
     /// on a card or group take theirs back to it: *Set background* the
     /// vault's images (1.15.1 offered `pic.png`, `img/bg.png` and
-    /// `img/second.jpg` for `p`, and not `Plan.md`), *Swap file...* every
-    /// file a card can show, and the two *Narrow to...* the card's note's
+    /// `img/second.jpg` for `p`, and not `Plan.md`), *Swap file...* the
+    /// notes for a note's card and the media for any other, and the two *Narrow to...* the card's note's
     /// own headings or blocks ([`crate::canvas::CanvasView::narrow_rows`]).
     fn open_canvas_file_chooser(
         &mut self,
@@ -6870,21 +6888,17 @@ impl Workspace {
         let Some(state) = self.state.clone() else {
             return;
         };
+        // *Swap file...* offers a note's card the notes and any other card
+        // the media.
+        let notes = kind == FilePick::Note
+            || (kind == FilePick::Swap && self.canvas.read(cx).swapping_note());
         let wanted = |k: FileKind| match kind {
-            FilePick::Note => k == FileKind::Markdown,
-            FilePick::Media => matches!(
+            FilePick::Note | FilePick::Swap if notes => k == FileKind::Markdown,
+            FilePick::Note | FilePick::Media | FilePick::Swap => matches!(
                 k,
                 FileKind::Image | FileKind::Pdf | FileKind::Audio | FileKind::Video
             ),
             FilePick::Background => k == FileKind::Image,
-            FilePick::Swap => matches!(
-                k,
-                FileKind::Markdown
-                    | FileKind::Image
-                    | FileKind::Pdf
-                    | FileKind::Audio
-                    | FileKind::Video
-            ),
             FilePick::Heading | FilePick::Block => false,
         };
         let rows: Vec<ChooserRow> = match kind {
@@ -9526,6 +9540,7 @@ impl Workspace {
     fn show_file(&mut self, path: &str, state: &Arc<VaultState>, cx: &mut Context<Self>) {
         let opening = std::mem::take(&mut self.opening_note);
         let previous = self.current.replace(path.to_string());
+        let reshown = previous.as_deref() == Some(path);
         if let Some(prev) = previous.clone() {
             if prev != path {
                 self.save_folds(&prev, cx);
@@ -9574,45 +9589,42 @@ impl Workspace {
                             cx,
                         )
                     });
-                    self.release_buffer(cx);
-                    // The same rule as the editor's: the view keeps its
-                    // scene when the file is what it last read or wrote
-                    // (its own save coming back through the watcher), keeps
-                    // unsaved edits when the file changed underneath them,
-                    // and reloads otherwise.
-                    let (same, matches, dirty) = {
+                    let waiting = self.release_buffer_for(reshown, cx);
+                    let (reshow, dirty) = {
                         let c = self.canvas.read(cx);
-                        (c.path() == Some(path), c.matches_file(&text), c.is_dirty())
+                        let same = c.path() == Some(path);
+                        let dirty = c.is_dirty();
+                        (Reshow::of(same, c.matches_file(&text), dirty), dirty)
                     };
-                    if same && matches {
-                        // Own write or an unrelated event.
-                    } else if same && dirty {
-                        self.report(format!("{path} changed on disk; unsaved edits kept"), cx);
-                    } else if same {
-                        self.canvas.update(cx, |c, cx| c.reload(&text, cx));
-                    } else {
-                        // Where the tab last looked, when it was restored
-                        // from the layout for this very file.
-                        let view_state = self
-                            .tabs
-                            .get(self.active_tab)
-                            .filter(|t| t.path.as_deref() == Some(path))
-                            .and_then(|t| CanvasView::viewport_from_json(t.view_state.as_ref()));
-                        let state = state.clone();
-                        self.canvas
-                            .update(cx, |c, cx| c.load(path, &text, view_state, state, cx));
+                    match reshow {
+                        Reshow::Keep => {}
+                        Reshow::KeepEdits => {
+                            self.report(format!("{path} changed on disk; unsaved edits kept"), cx)
+                        }
+                        Reshow::Reload => self.canvas.update(cx, |c, cx| c.reload(&text, cx)),
+                        Reshow::Load => {
+                            // Where the tab last looked, when it was restored
+                            // from the layout for this very file.
+                            let view_state = self
+                                .tabs
+                                .get(self.active_tab)
+                                .filter(|t| t.path.as_deref() == Some(path))
+                                .and_then(|t| {
+                                    CanvasView::viewport_from_json(t.view_state.as_ref())
+                                });
+                            let state = state.clone();
+                            self.canvas
+                                .update(cx, |c, cx| c.load(path, &text, view_state, state, cx));
+                        }
                     }
+                    self.resume_save(waiting, reshow, dirty, cx);
                     self.status = path.to_string().into();
                 }
                 Err(err) => self.unreadable(path, previous, &err, state, cx),
             },
-            // A base is drawn by its own view, the way a canvas is. It is
-            // read-only in this cut -- Obsidian writes a base only on an
-            // edit, or on the close that follows one (see
-            // [[Specification#Observed Bases write behavior, Obsidian 1.14.5
-            // (installer build 1.13.7)]]) -- so there are no unsaved edits
-            // to keep, and the canvas arm's three cases collapse to two:
-            // the bytes the view already read, and somebody else's write.
+            // A base is drawn by its own view, the way a canvas is, and
+            // comes back through the watcher by the same rule: it is edited
+            // here (the toolbar, "Add view"), so it can hold unsaved edits.
             FileKind::Base => match std::fs::read_to_string(state.vault().absolute(path)) {
                 Ok(text) => {
                     // Nothing of a note may show through: the reading view
@@ -9624,22 +9636,26 @@ impl Workspace {
                             cx,
                         )
                     });
-                    self.release_buffer(cx);
-                    let same = {
+                    let waiting = self.release_buffer_for(reshown, cx);
+                    let (reshow, dirty) = {
                         let b = self.bases.read(cx);
-                        (b.path() == Some(path)).then(|| b.matches_file(&text))
+                        let same = b.path() == Some(path);
+                        let dirty = b.is_dirty();
+                        (Reshow::of(same, b.matches_file(&text), dirty), dirty)
                     };
-                    match same {
-                        // Its own read coming back through the watcher, or
-                        // an unrelated event: the view has these bytes.
-                        Some(true) => {}
-                        Some(false) => self.bases.update(cx, |b, cx| b.reload(&text, cx)),
-                        None => {
+                    match reshow {
+                        Reshow::Keep => {}
+                        Reshow::KeepEdits => {
+                            self.report(format!("{path} changed on disk; unsaved edits kept"), cx)
+                        }
+                        Reshow::Reload => self.bases.update(cx, |b, cx| b.reload(&text, cx)),
+                        Reshow::Load => {
                             let state = state.clone();
                             self.bases
                                 .update(cx, |b, cx| b.load(path, &text, state, cx));
                         }
                     }
+                    self.resume_save(waiting, reshow, dirty, cx);
                     self.status = path.to_string().into();
                 }
                 Err(err) => self.unreadable(path, previous, &err, state, cx),
@@ -9862,6 +9878,37 @@ impl Workspace {
             return;
         }
         self.clear_buffer(cx);
+    }
+
+    /// [`Workspace::release_buffer`] for a file shown again, or another one
+    /// shown. The one autosave timer waits for whatever is unsaved: the
+    /// canvas, a note edited in one of its cards, a base. A file shown again
+    /// (its own save's echo, another program's write) lets go of none of
+    /// those, so the save that was waiting is handed back for
+    /// [`Workspace::resume_save`]; `None` when another file opens, whose
+    /// route in flushed what the last one held.
+    fn release_buffer_for(&mut self, reshown: bool, cx: &mut Context<Self>) -> Option<Task<()>> {
+        let waiting = self.save_task.take().filter(|_| reshown);
+        self.release_buffer(cx);
+        waiting
+    }
+
+    /// Lets the save a re-show interrupted go on waiting, or starts one for
+    /// edits none was waiting for ([`Reshow::save_after`]).
+    fn resume_save(
+        &mut self,
+        waiting: Option<Task<()>>,
+        reshow: Reshow,
+        dirty: bool,
+        cx: &mut Context<Self>,
+    ) {
+        match reshow.save_after(waiting.is_some(), dirty) {
+            // The same timer, not a new one: a file touched again and again
+            // would put a restarted save off for as long as that went on.
+            SaveAfter::GoOnWaiting => self.save_task = waiting,
+            SaveAfter::Schedule => self.schedule_save(cx),
+            SaveAfter::Nothing => {}
+        }
     }
 
     /// Empties the editor and forgets what it was showing. Keeping the bytes
@@ -11626,7 +11673,9 @@ impl Workspace {
         // Only the new note's own title: had it failed to open, the
         // editor would still hold the note that was there before.
         let titled = self.current.as_deref() == Some(path.as_str())
-            && (self.editor.update(cx, |e, cx| e.enter_title_from_above(cx))
+            && (self
+                .editor
+                .update(cx, |e, cx| e.enter_title_from_above(window, cx))
                 || self.enter_view_title(window, cx));
         if !titled {
             self.start_rename(&path, window, cx);
@@ -12801,7 +12850,9 @@ impl Workspace {
                 self.open_file(copy.clone(), None, cx);
                 if self.current.as_deref() == Some(copy.as_str())
                     && self.main_view(cx) == MainView::Editor
-                    && self.editor.update(cx, |e, cx| e.enter_title_from_above(cx))
+                    && self
+                        .editor
+                        .update(cx, |e, cx| e.enter_title_from_above(window, cx))
                 {
                     self.focus_main(window, cx);
                 }
@@ -13329,7 +13380,11 @@ impl Workspace {
         match state.rename(from, to, update_links) {
             Ok(outcome) => {
                 self.pending = None;
-                self.close_modal(window, cx);
+                // Only the rename's own prompt: an inline title is left by
+                // opening the quick switcher too, which stays up over it.
+                if self.modal == Modal::Prompt {
+                    self.close_modal(window, cx);
+                }
                 // Bookmarks follow the file, as Obsidian's do — whatever
                 // the links did (2026-11-07 `bookmarks-rename`).
                 if state.bookmarks().has_path_under(from) {
@@ -13340,7 +13395,10 @@ impl Workspace {
                 }
                 self.apply_rename(outcome, cx);
             }
-            Err(err) => self.prompt.update(cx, |p, cx| p.set_error(err, cx)),
+            Err(err) if self.modal == Modal::Prompt => {
+                self.prompt.update(cx, |p, cx| p.set_error(err, cx))
+            }
+            Err(err) => self.report(err, cx),
         }
     }
 
@@ -13386,7 +13444,7 @@ impl Workspace {
             });
             group.reading.update(cx, |r, _| {
                 if let Some(new) = r.path.as_deref().and_then(|p| renamed.get(p)) {
-                    r.path = Some(new.to_string());
+                    r.renamed(new);
                 }
             });
         }
@@ -14538,22 +14596,37 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Enter in the note's own inline title: the open file takes the typed
-    /// name through the path the view-header title and the rename prompt use,
-    /// so the same validator and the same link rewrite apply. A name the
-    /// filesystem would refuse is reported and nothing moves.
+    /// A note's own inline title was left with another name in it: the file
+    /// takes it through the path the view-header title and the rename prompt
+    /// use, so the same validator and the same link rewrite apply. A name
+    /// that cannot be taken (empty, refused by the file system, another
+    /// file's) keeps the field open and says why after Enter, and goes
+    /// without a word after a blur, as Obsidian's does.
     fn rename_from_inline_title(
         &mut self,
-        value: &str,
+        rename: TitleRename,
+        host: TitleHost,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(from) = self.current.clone() else {
+        let Some(state) = self.state.clone() else {
             return;
         };
-        match self.renamed_path(&from, value.trim()) {
-            Ok(to) => self.rename_with_links(&from, &to, window, cx),
-            Err(err) => self.report(err, cx),
+        let to = self
+            .renamed_path(&rename.from, &rename.name)
+            .and_then(|to| state.check_rename(&rename.from, &to).map(|()| to));
+        match to {
+            Ok(to) => {
+                if rename.entered {
+                    match host {
+                        TitleHost::Editor(e) => e.update(cx, |e, cx| e.close_title(window, cx)),
+                        TitleHost::Reading(r) => r.update(cx, |r, cx| r.close_title(cx)),
+                    }
+                }
+                self.rename_with_links(&rename.from, &to, window, cx);
+            }
+            Err(err) if rename.entered => self.report(err, cx),
+            Err(_) => {}
         }
     }
 
@@ -19162,7 +19235,9 @@ impl Workspace {
         if self.reading.focus_handle(cx).is_focused(window) {
             // A field in the block (a click, Add alias, Add property),
             // which takes typed text into the editor that holds the note.
-            return if self.reading.read(cx).property_field(cx).is_some() {
+            return if self.reading.read(cx).title_open() {
+                "reading-title-field"
+            } else if self.reading.read(cx).property_field(cx).is_some() {
                 "reading-field"
             } else {
                 "reading"
@@ -19756,8 +19831,8 @@ impl Workspace {
     /// A right click in the editor, which has placed the caret already: the
     /// editor's context menu, at the click. What it landed in decides the
     /// rows — a wikilink that names a file wraps the file menu around them,
-    /// a tag reads as a tag, and everything else (plain text, an external
-    /// link, a dangling wikilink) is the plain menu.
+    /// a tag or another link has its Edit row, and everything else is the
+    /// plain menu.
     #[allow(clippy::too_many_arguments)]
     fn open_editor_menu(
         &mut self,
@@ -19771,14 +19846,14 @@ impl Workspace {
     ) {
         let spot = match link {
             // A link to a note that is not there yet names no file for
-            // Rename, Move or Copy path to act on, so it reads as text.
+            // Rename, Move or Copy path to act on.
             Some(LinkTarget::Internal(body)) => match self.link_path(&body) {
                 Some(path) => file_menu::Spot::Link(path),
-                None => file_menu::Spot::Text,
+                None => file_menu::Spot::OtherLink,
             },
+            Some(LinkTarget::External(_)) => file_menu::Spot::OtherLink,
             Some(LinkTarget::Tag(tag)) => file_menu::Spot::Tag(tag),
-            // An external link raised the plain menu in the probe, and a
-            // footnote reference was not probed; both read as text.
+            // A footnote reference was not probed; it reads as text.
             _ => file_menu::Spot::Text,
         };
         self.file_menu = Some(file_menu::Menu {
@@ -19910,6 +19985,9 @@ impl Workspace {
             Pick::AddExternalLink => self
                 .editor
                 .update(cx, |e, cx| e.insert_link(LinkSyntax::Markdown, window, cx)),
+            Pick::EditLink => self
+                .editor
+                .update(cx, |e, cx| e.select_clicked_link(window, cx)),
             // The text the row was labelled with, which is the selection as
             // it stood at the click -- not whatever is selected now, which
             // the click may have taken away.
@@ -23682,9 +23760,9 @@ impl Render for Workspace {
         self.sync_local_graph_tabs(cx);
         self.sync_linked_views(cx);
         self.stamp_live_note();
-        if let Some(value) = self.pending_title_rename.take() {
+        for (rename, host) in std::mem::take(&mut self.pending_title_renames) {
             cx.defer_in(window, move |this, window, cx| {
-                this.rename_from_inline_title(&value, window, cx)
+                this.rename_from_inline_title(rename, host, window, cx)
             });
         }
         for (editor, run) in std::mem::take(&mut self.pending_slash) {
@@ -24211,9 +24289,96 @@ fn last_note_to_focus<'a>(leaves: impl Iterator<Item = LastNoteLeaf<'a>>) -> Opt
     (last.shown && last.mode.is_editing()).then_some(last.group)
 }
 
+/// What a canvas or a base does with the bytes `show_file` just read. The
+/// editor's rule: the view keeps what it has when the file is what it last
+/// read or wrote (its own save coming back through the watcher), keeps
+/// unsaved edits when the file changed underneath them, and reloads
+/// otherwise.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Reshow {
+    /// The view shows another file, or none: it loads this one.
+    Load,
+    /// The file is what the view last read or wrote.
+    Keep,
+    /// The file changed under unsaved edits: they stay, and a notice says so.
+    KeepEdits,
+    /// The file changed and the view held nothing unsaved.
+    Reload,
+}
+
+/// What becomes of the autosave once a file has been shown again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SaveAfter {
+    /// The save that was waiting keeps its timer.
+    GoOnWaiting,
+    /// None was waiting: one is started.
+    Schedule,
+    Nothing,
+}
+
+impl Reshow {
+    fn of(same: bool, matches: bool, dirty: bool) -> Reshow {
+        match (same, matches, dirty) {
+            (false, _, _) => Reshow::Load,
+            (true, true, _) => Reshow::Keep,
+            (true, false, true) => Reshow::KeepEdits,
+            (true, false, false) => Reshow::Reload,
+        }
+    }
+
+    /// A save that was `waiting` goes on, whatever the view itself holds: it
+    /// may be for a note edited in a canvas card, which the canvas's own
+    /// `dirty` says nothing about. One is started only for edits the next
+    /// save can write; over a file changed on disk it would be refused, and
+    /// say so again at every event.
+    fn save_after(self, waiting: bool, dirty: bool) -> SaveAfter {
+        if waiting {
+            SaveAfter::GoOnWaiting
+        } else if self == Reshow::Keep && dirty {
+            SaveAfter::Schedule
+        } else {
+            SaveAfter::Nothing
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A canvas's or a base's file shown again: its own bytes change
+    /// nothing, somebody else's replace a clean view and never unsaved
+    /// edits (a base's were replaced until 2026-12-24).
+    #[test]
+    fn a_file_shown_again_keeps_unsaved_edits() {
+        assert_eq!(Reshow::of(true, true, false), Reshow::Keep);
+        assert_eq!(Reshow::of(true, true, true), Reshow::Keep);
+        assert_eq!(Reshow::of(true, false, true), Reshow::KeepEdits);
+        assert_eq!(Reshow::of(true, false, false), Reshow::Reload);
+        for (matches, dirty) in [(true, true), (true, false), (false, true), (false, false)] {
+            assert_eq!(Reshow::of(false, matches, dirty), Reshow::Load);
+        }
+    }
+
+    /// The save waiting when a file is shown again is not dropped, also when
+    /// the view itself is clean (a note edited in a canvas card); and edits
+    /// over a file changed on disk start no save of their own, which would
+    /// be refused with a notice each time.
+    #[test]
+    fn a_waiting_save_outlives_the_file_being_shown_again() {
+        for reshow in [Reshow::Keep, Reshow::KeepEdits, Reshow::Reload] {
+            for dirty in [true, false] {
+                assert_eq!(reshow.save_after(true, dirty), SaveAfter::GoOnWaiting);
+            }
+        }
+        assert_eq!(Reshow::Keep.save_after(false, true), SaveAfter::Schedule);
+        assert_eq!(Reshow::Keep.save_after(false, false), SaveAfter::Nothing);
+        assert_eq!(
+            Reshow::KeepEdits.save_after(false, true),
+            SaveAfter::Nothing
+        );
+        assert_eq!(Reshow::Reload.save_after(false, false), SaveAfter::Nothing);
+    }
 
     /// A tab a link opens goes right after the active one, and with
     /// "Always focus new tabs" off it is a tab holding the file that has

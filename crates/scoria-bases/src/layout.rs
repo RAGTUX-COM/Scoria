@@ -757,32 +757,60 @@ pub fn remove_formula(base: &mut Base, name: &str) {
         {
             view.group_by = None;
         }
-        view.summaries.retain(|k, _| !same_property(k, &id));
+        view.remove_summaries(|k| same_property(k, &id));
     }
     base.properties.retain(|k, _| !same_property(k, &id));
 }
 
 /// `groupOrder`: the groups the view shows, in order, a `None` naming the
-/// no-value group as a YAML `null`. `None` removes the key, which the model
-/// holds as an empty list — so `Some(vec![])` removes it too, and no
-/// group-hiding-all state is representable; **unprobed** whether Obsidian
-/// ever writes an empty one.
+/// no-value group as an empty entry. `None` removes the key;
+/// `Some(vec![])` writes `groupOrder: []`, no group shown, which is what
+/// picking *Manual* and *Hide all* write (observed on 1.15.1,
+/// `2026-12-24-bases-cell-escape.json`, s05).
 pub fn set_group_order(view: &mut View, keys: Option<Vec<Option<String>>>) {
-    view.group_order = keys
-        .unwrap_or_default()
-        .into_iter()
-        .map(|k| match k {
-            Some(s) => Value::String(s),
-            None => Value::Null,
-        })
-        .collect();
+    view.group_order = keys.map(|keys| {
+        keys.into_iter()
+            .map(|k| match k {
+                Some(s) => Value::String(s),
+                None => Value::Null,
+            })
+            .collect()
+    });
+}
+
+/// The group panel's *Manual*: `groupOrder: []` at once, every group
+/// unticked and the table empty, `groupBy` untouched (observed, s05
+/// `manualBase`). A view that is manual already keeps its order.
+pub fn set_manual_group(view: &mut View) {
+    view.group_order.get_or_insert_with(Vec::new);
+}
+
+/// The Add summary page's *Delete summary*: the formula leaves the base's
+/// own `summaries` and, where the view sets it for `column`, the view's.
+///
+/// Observed on 1.15.1 (`2026-12-24-bases-cell-escape.json`, s06): both maps
+/// stay behind, empty, as `summaries: {}`. **Unprobed**: another column or
+/// view set to the same summary, which is left as it is.
+pub fn delete_summary(base: &mut Base, view_ix: usize, column: &str, name: &str) {
+    if let Some(map) = base.summaries.as_mut() {
+        map.shift_remove(name);
+    }
+    if let Some(map) = base
+        .views
+        .get_mut(view_ix)
+        .and_then(|v| v.summaries.as_mut())
+    {
+        map.retain(|id, set| !(same_property(id, column) && set == name));
+    }
 }
 
 /// Whether the group panel's direction reads *Manual*: the state in which
 /// `groupOrder` is present. The file keeps `direction: ASC` beside it
 /// (observed, s26 `hideColumn`), so the direction field alone cannot say.
+/// An empty one counts: a base reopened with `groupOrder: []` still reads
+/// *Manual* (observed on 1.15.1, s05 `reopenedPanel`).
 pub fn is_manual_group(view: &View) -> bool {
-    !view.group_order.is_empty()
+    view.group_order.is_some()
 }
 
 /// A number as Obsidian writes one: integral values bare (`cardSize: 630`,
@@ -1425,7 +1453,7 @@ mod tests {
     }
 
     #[test]
-    fn set_group_order_writes_a_null_for_the_no_value_group_and_none_drops_it() {
+    fn set_group_order_writes_an_empty_entry_for_the_no_value_group_and_none_drops_it() {
         let mut base = Base::from_yaml(
             "views:\n  - type: kanban\n    name: Board\n    groupBy:\n      property: status\n      direction: ASC\n    order:\n      - file.name\n",
         )
@@ -1444,10 +1472,69 @@ mod tests {
         // the direction stays `ASC`.
         assert_eq!(
             base.to_yaml(),
-            "views:\n  - type: kanban\n    name: Board\n    groupBy:\n      property: status\n      direction: ASC\n    groupOrder:\n      - todo\n      - null\n      - doing\n    order:\n      - file.name\n"
+            "views:\n  - type: kanban\n    name: Board\n    groupBy:\n      property: status\n      direction: ASC\n    groupOrder:\n      - todo\n      - \n      - doing\n    order:\n      - file.name\n"
         );
         set_group_order(&mut base.views[0], None);
         assert!(!is_manual_group(&base.views[0]));
         assert!(!base.to_yaml().contains("groupOrder"));
+    }
+
+    /// The probe's own `Grouped.base` through *Manual*, a tick and *Hide
+    /// all*, byte for byte (`2026-12-24-bases-cell-escape.json`, s05).
+    #[test]
+    fn manual_a_tick_and_hide_all_write_the_observed_files() {
+        let file = |order: &str| {
+            format!(
+                "filters:\n  and:\n    - file.inFolder(\"cells\")\nviews:\n  - type: table\n    name: Table\n    groupBy:\n      property: status\n      direction: ASC\n{order}    order:\n      - file.name\n      - status\n      - price\n      - items\n    sort:\n      - property: file.name\n        direction: ASC\n"
+            )
+        };
+        let mut base = Base::from_yaml(&file("")).unwrap();
+        set_manual_group(&mut base.views[0]);
+        assert_eq!(base.to_yaml(), file("    groupOrder: []\n"));
+        assert!(is_manual_group(&base.views[0]));
+        set_group_order(&mut base.views[0], Some(vec![Some("doing".into())]));
+        assert_eq!(base.to_yaml(), file("    groupOrder:\n      - doing\n"));
+        // Manual picked again keeps the order there is.
+        set_manual_group(&mut base.views[0]);
+        assert_eq!(base.to_yaml(), file("    groupOrder:\n      - doing\n"));
+        set_group_order(&mut base.views[0], Some(Vec::new()));
+        assert_eq!(base.to_yaml(), file("    groupOrder: []\n"));
+        // An edit of another key writes the empty list back.
+        set_limit(&mut base.views[0], Some(3));
+        assert!(base.to_yaml().contains("    groupOrder: []\n"));
+    }
+
+    /// *Delete summary* on the probe's filled page, byte for byte (s06).
+    #[test]
+    fn delete_summary_leaves_the_observed_empty_maps() {
+        let head = "filters:\n  and:\n    - file.inFolder(\"cells\")\n";
+        let view = "views:\n  - type: table\n    name: Table\n    order:\n      - file.name\n      - status\n      - price\n      - items\n    sort:\n      - property: file.name\n        direction: ASC\n";
+        // The page's own write, as the run made it: the file had neither key
+        // when it was opened.
+        let mut base = Base::from_yaml(&format!("{head}{view}")).unwrap();
+        let entry = |k: &str, v: &str| Some([(k.to_string(), v.to_string())].into_iter().collect());
+        base.summaries = entry("Doubled", "values.length");
+        base.views[0].summaries = entry("price", "Doubled");
+        assert_eq!(
+            base.to_yaml(),
+            format!("{head}summaries:\n  Doubled: values.length\n{view}    summaries:\n      price: Doubled\n")
+        );
+        delete_summary(&mut base, 0, "note.price", "Doubled");
+        assert_eq!(
+            base.to_yaml(),
+            format!("{head}summaries: {{}}\n{view}    summaries: {{}}\n")
+        );
+        // The other entries of both maps stay, as does a column set to
+        // something else.
+        let kept = format!(
+            "summaries:\n  Other: values.length\n{head}{view}    summaries:\n      price: Sum\n"
+        );
+        let mut base = Base::from_yaml(&kept.replace(
+            "  Other: values.length\n",
+            "  Other: values.length\n  Doubled: values.length\n",
+        ))
+        .unwrap();
+        delete_summary(&mut base, 0, "price", "Doubled");
+        assert_eq!(base.to_yaml(), kept);
     }
 }

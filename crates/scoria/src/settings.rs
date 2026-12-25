@@ -28,6 +28,7 @@
 //! doing — pretending it changes something here is not.
 
 use crate::assets::{logo, DISPLAY_FONT_FAMILY};
+use crate::colour_picker::{normalize_hex, ColourPicker, Hsv, PICKER_SQUARE};
 use crate::palette::hotkey_chip;
 use crate::plugin_tab::{
     dropdown_label, interned, shown_number, slider_cells, PluginControl, PluginRow, PluginTab,
@@ -41,12 +42,11 @@ use crate::workspace::{
     VaultState, WindowCorners, Workspace,
 };
 use gpui::{
-    actions, canvas, deferred, div, hsla, linear_color_stop, linear_gradient, point, prelude::*,
-    px, size, uniform_list, App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable,
-    FontWeight, Hsla, KeyBinding, KeyDownEvent, Keystroke, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, Pixels, Point, Rgba, ScrollHandle, ScrollStrategy, SharedString,
-    Subscription, Task, UniformListScrollHandle, WeakEntity, Window, WindowBounds, WindowHandle,
-    WindowOptions,
+    actions, deferred, div, point, prelude::*, px, size, uniform_list, App, Bounds, Context,
+    Entity, EventEmitter, FocusHandle, Focusable, FontWeight, KeyBinding, KeyDownEvent, Keystroke,
+    MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollHandle, ScrollStrategy,
+    SharedString, Subscription, Task, UniformListScrollHandle, WeakEntity, Window, WindowBounds,
+    WindowHandle, WindowOptions,
 };
 use scoria_commands::{hotkey_label, keystroke, Command};
 use scoria_formats::config::{
@@ -734,7 +734,7 @@ impl TextField {
 /// colour dialog that writes a lowercase `#rrggbb`, and its "Restore
 /// default" writes the empty string rather than dropping the key (probed
 /// 2026-11-02). GPUI raises no colour dialog, so the swatch opens
-/// Scoria's own picker ([`AccentPicker`]), which carries this field for a hex
+/// Scoria's own picker ([`crate::colour_picker`]), which carries this field for a hex
 /// typed in; what lands in the file is the same.
 const ACCENT_COLOR: TextField = TextField {
     key: "accentColor",
@@ -743,165 +743,10 @@ const ACCENT_COLOR: TextField = TextField {
     read: |state| state.appearance().accent_color.clone().unwrap_or_default(),
     write: |state, value| {
         let mut next = state.appearance().clone();
-        next.accent_color = Some(normalize_accent(value));
+        next.accent_color = Some(normalize_hex(value));
         SettingChange::Appearance(next)
     },
 };
-
-/// What the accent field stores for what was typed: a `#rrggbb` in lower
-/// case, `#rgb` expanded to it, and anything else — the empty field
-/// included — the empty string, which is what Obsidian's "Restore default"
-/// writes and what it reads as "no accent set".
-fn normalize_accent(typed: &str) -> String {
-    let text = typed.trim().trim_start_matches('#');
-    let hex = match text.len() {
-        3 => text.chars().flat_map(|c| [c, c]).collect::<String>(),
-        6 => text.to_string(),
-        _ => return String::new(),
-    };
-    if !hex.chars().all(|c| c.is_ascii_hexdigit()) {
-        return String::new();
-    }
-    format!("#{}", hex.to_ascii_lowercase())
-}
-
-/// A colour the way the accent picker holds it: hue in degrees, then
-/// saturation and value in `0..=1`, which is the square's geometry — left
-/// to right is saturation, top to bottom is value falling to black.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Hsv {
-    h: f32,
-    s: f32,
-    v: f32,
-}
-
-impl Hsv {
-    fn of_rgb(r: f32, g: f32, b: f32) -> Hsv {
-        let max = r.max(g).max(b);
-        let min = r.min(g).min(b);
-        let d = max - min;
-        let h = if d < 1e-6 {
-            0.
-        } else if max == r {
-            60. * (((g - b) / d).rem_euclid(6.))
-        } else if max == g {
-            60. * ((b - r) / d + 2.)
-        } else {
-            60. * ((r - g) / d + 4.)
-        };
-        let s = if max < 1e-6 { 0. } else { d / max };
-        Hsv { h, s, v: max }
-    }
-
-    /// From a `#rrggbb`, as [`normalize_accent`] writes it; `None` for
-    /// anything else, the empty "no accent set" included.
-    fn of_hex(hex: &str) -> Option<Hsv> {
-        let hex = normalize_accent(hex);
-        if hex.is_empty() {
-            return None;
-        }
-        let byte = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok();
-        let (r, g, b) = (byte(1)?, byte(3)?, byte(5)?);
-        Some(Hsv::of_rgb(
-            r as f32 / 255.,
-            g as f32 / 255.,
-            b as f32 / 255.,
-        ))
-    }
-
-    fn of_hsla(c: Hsla) -> Hsv {
-        let rgb = c.to_rgb();
-        Hsv::of_rgb(rgb.r, rgb.g, rgb.b)
-    }
-
-    fn rgb(self) -> (f32, f32, f32) {
-        let c = self.v * self.s;
-        let hp = (self.h.rem_euclid(360.)) / 60.;
-        let x = c * (1. - ((hp % 2.) - 1.).abs());
-        let (r, g, b) = match hp as u32 {
-            0 => (c, x, 0.),
-            1 => (x, c, 0.),
-            2 => (0., c, x),
-            3 => (0., x, c),
-            4 => (x, 0., c),
-            _ => (c, 0., x),
-        };
-        let m = self.v - c;
-        (r + m, g + m, b + m)
-    }
-
-    /// The `#rrggbb` the file gets.
-    fn hex(self) -> String {
-        let (r, g, b) = self.rgb();
-        let byte = |v: f32| (v * 255.).round().clamp(0., 255.) as u8;
-        format!("#{:02x}{:02x}{:02x}", byte(r), byte(g), byte(b))
-    }
-
-    fn hsla(self) -> Hsla {
-        let (r, g, b) = self.rgb();
-        Rgba { r, g, b, a: 1. }.into()
-    }
-
-    /// The hue at full saturation and value: the square's right edge.
-    fn pure(self) -> Hsla {
-        hsla(self.h / 360., 1., 0.5, 1.)
-    }
-}
-
-/// Which part of the picker a press began on, and so what the drag moves.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum PickerPart {
-    Square,
-    Bar,
-}
-
-/// The accent picker open under the swatch: the colour it shows, which
-/// the drag moves before the file is written, and where its two controls
-/// were painted, so a drag that leaves them still maps to them.
-#[derive(Debug)]
-struct AccentPicker {
-    hsv: Hsv,
-    /// The stored hex the colour was read from, so a write that lands
-    /// from elsewhere (the hex field, "Restore default") is picked up on
-    /// the next render and a drag's own write is not.
-    from: String,
-    drag: Option<PickerPart>,
-    square: Bounds<Pixels>,
-    bar: Bounds<Pixels>,
-}
-
-impl AccentPicker {
-    /// For the stored value, or `fallback` - the theme's own accent - when
-    /// nothing is stored.
-    fn new(stored: &str, fallback: Hsla) -> AccentPicker {
-        AccentPicker {
-            hsv: Hsv::of_hex(stored).unwrap_or_else(|| Hsv::of_hsla(fallback)),
-            from: normalize_accent(stored),
-            drag: None,
-            square: Bounds::default(),
-            bar: Bounds::default(),
-        }
-    }
-}
-
-/// The square's width and height, and the hue bar's height, in pixels.
-const PICKER_SQUARE: (f32, f32) = (200., 140.);
-const PICKER_BAR: f32 = 12.;
-
-/// Saturation and value for a point over (or past) the square.
-fn square_pick(square: Bounds<Pixels>, at: Point<Pixels>) -> (f32, f32) {
-    let s = ((at.x - square.origin.x) / square.size.width).clamp(0., 1.);
-    let down = ((at.y - square.origin.y) / square.size.height).clamp(0., 1.);
-    (s, 1. - down)
-}
-
-/// Hue in degrees for a point over (or past) the bar.
-fn bar_pick(bar: Bounds<Pixels>, at: Point<Pixels>) -> f32 {
-    let along = ((at.x - bar.origin.x) / bar.size.width).clamp(0., 1.);
-    // The bar runs 0 to 360, and its right edge is red again: hold the
-    // pick a hair short so the far edge is not the same hue as the near.
-    (along * 360.).min(359.)
-}
 
 /// The presets under the square: the theme's own accent first, written as
 /// the empty "no accent set", then the marks' inks (`docs/scoria/Scoria.md`,
@@ -2781,7 +2626,7 @@ pub struct SettingsView {
     /// accent picker is a popover like the dropdowns, under the accent key.
     menu: Option<&'static str>,
     /// The accent picker's own state while `menu` is the accent key.
-    picker: Option<AccentPicker>,
+    picker: Option<ColourPicker>,
     /// Which window corners the panel's columns round, read off the window
     /// each render: the nav takes the bottom-left, the content the
     /// bottom-right, under the frame's title row.
@@ -5749,7 +5594,7 @@ impl SettingsView {
         };
         let accent = cx.global::<Theme>().tokens.interactive_accent;
         let stored = (ACCENT_COLOR.read)(&state);
-        self.picker = Some(AccentPicker::new(&stored, accent));
+        self.picker = Some(ColourPicker::new(&stored, accent));
         // The field closes any menu; the picker is the menu, so it is
         // named after the field is up.
         self.edit_field(ACCENT_COLOR, window, cx);
@@ -5764,7 +5609,7 @@ impl SettingsView {
             return;
         };
         if let Some(picker) = &mut self.picker {
-            picker.from = normalize_accent(&hex);
+            picker.from = normalize_hex(&hex);
         }
         self.field
             .update(cx, |input, cx| input.set_text(hex.clone(), cx));
@@ -5776,29 +5621,10 @@ impl SettingsView {
         cx.notify();
     }
 
-    /// A press on the square or the bar: the colour moves to the point at
-    /// once and follows the mouse until it is let go.
-    fn picker_press(&mut self, part: PickerPart, at: Point<Pixels>, cx: &mut Context<Self>) {
-        if let Some(picker) = &mut self.picker {
-            picker.drag = Some(part);
-        }
-        self.picker_move(at, cx);
-    }
-
     fn picker_move(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let Some(picker) = &mut self.picker else {
-            return;
-        };
-        match picker.drag {
-            Some(PickerPart::Square) => {
-                let (s, v) = square_pick(picker.square, at);
-                picker.hsv.s = s;
-                picker.hsv.v = v;
-            }
-            Some(PickerPart::Bar) => picker.hsv.h = bar_pick(picker.bar, at),
-            None => return,
+        if self.picker.as_mut().is_some_and(|p| p.drag_to(at)) {
+            cx.notify();
         }
-        cx.notify();
     }
 
     /// Letting go is the write: one file per pick rather than one per
@@ -5838,113 +5664,13 @@ impl SettingsView {
             return div().into_any_element();
         };
         let hsv = picker.hsv;
-        let (w, h) = PICKER_SQUARE;
-        let view = cx.entity().clone();
-        let square_bounds = view.clone();
-        let bar_bounds = view;
-        let black = hsla(0., 0., 0., 1.);
-        let clear = hsla(0., 0., 0., 0.);
-        let white = hsla(0., 0., 1., 1.);
-        let ring = div()
-            .absolute()
-            .size(px(12.))
-            .rounded_full()
-            .border_2()
-            .border_color(white)
-            .shadow_sm()
-            .left(px(hsv.s * w - 6.))
-            .top(px((1. - hsv.v) * h - 6.));
-        let square = div()
-            .id("settings-accent-square")
-            .relative()
-            .w(px(w))
-            .h(px(h))
-            .rounded_sm()
-            .overflow_hidden()
-            .bg(linear_gradient(
-                90.,
-                linear_color_stop(white, 0.),
-                linear_color_stop(hsv.pure(), 1.),
-            ))
-            .cursor(gpui::CursorStyle::Crosshair)
-            .child(div().absolute().inset_0().bg(linear_gradient(
-                180.,
-                linear_color_stop(clear, 0.),
-                linear_color_stop(black, 1.),
-            )))
-            .child(
-                canvas(
-                    move |bounds, _, cx| {
-                        square_bounds.update(cx, |this, _| {
-                            if let Some(p) = &mut this.picker {
-                                p.square = bounds;
-                            }
-                        })
-                    },
-                    |_, _, _, _| {},
-                )
-                .absolute()
-                .inset_0(),
-            )
-            .child(ring)
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, e: &MouseDownEvent, _, cx| {
-                    cx.stop_propagation();
-                    this.picker_press(PickerPart::Square, e.position, cx)
-                }),
-            );
-        let bar = div()
-            .id("settings-accent-bar")
-            .relative()
-            .w(px(w))
-            .h(px(PICKER_BAR))
-            .rounded_sm()
-            .overflow_hidden()
-            .flex()
-            .flex_row()
-            .cursor(gpui::CursorStyle::Crosshair)
-            // Six two-stop runs make the wheel: gpui's gradient takes two
-            // colours, and red to red through five more is six of them.
-            .children((0..6).map(|i| {
-                div().flex_1().h_full().bg(linear_gradient(
-                    90.,
-                    linear_color_stop(hsla(i as f32 / 6., 1., 0.5, 1.), 0.),
-                    linear_color_stop(hsla((i + 1) as f32 / 6., 1., 0.5, 1.), 1.),
-                ))
-            }))
-            .child(
-                canvas(
-                    move |bounds, _, cx| {
-                        bar_bounds.update(cx, |this, _| {
-                            if let Some(p) = &mut this.picker {
-                                p.bar = bounds;
-                            }
-                        })
-                    },
-                    |_, _, _, _| {},
-                )
-                .absolute()
-                .inset_0(),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .top(px(-1.))
-                    .w(px(4.))
-                    .h(px(PICKER_BAR + 2.))
-                    .rounded_sm()
-                    .border_2()
-                    .border_color(white)
-                    .left(px((hsv.h / 360. * w - 2.).clamp(0., w - 4.))),
-            )
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, e: &MouseDownEvent, _, cx| {
-                    cx.stop_propagation();
-                    this.picker_press(PickerPart::Bar, e.position, cx)
-                }),
-            );
+        let (w, _) = PICKER_SQUARE;
+        let [square, bar] = picker.controls(
+            "settings-accent",
+            |this: &mut SettingsView| this.picker.as_mut(),
+            |_, cx| cx.notify(),
+            cx,
+        );
         let presets = div().flex().flex_row().flex_wrap().gap_1().children(
             PICKER_PRESETS.iter().enumerate().map(|(ix, (name, hex))| {
                 let colour = Hsv::of_hex(hex)
@@ -7886,8 +7612,8 @@ impl Render for SettingsView {
         if self.menu == Some(ACCENT_COLOR.key) {
             if let (Some(picker), Some(state)) = (&mut self.picker, &self.state) {
                 let stored = (ACCENT_COLOR.read)(state);
-                if picker.drag.is_none() && picker.from != normalize_accent(&stored) {
-                    *picker = AccentPicker::new(&stored, theme.tokens.interactive_accent);
+                if picker.drag.is_none() && picker.from != normalize_hex(&stored) {
+                    *picker = ColourPicker::new(&stored, theme.tokens.interactive_accent);
                     // The hex field follows too, or dismissing the picker
                     // would commit the value it was showing before.
                     self.field
@@ -10206,11 +9932,11 @@ mod tests {
     /// than dropping the key.
     #[test]
     fn the_accent_row_stores_a_hex_and_restores_to_empty() {
-        assert_eq!(normalize_accent("#E11D48"), "#e11d48");
-        assert_eq!(normalize_accent("e11d48"), "#e11d48");
-        assert_eq!(normalize_accent(" #f0a "), "#ff00aa");
+        assert_eq!(normalize_hex("#E11D48"), "#e11d48");
+        assert_eq!(normalize_hex("e11d48"), "#e11d48");
+        assert_eq!(normalize_hex(" #f0a "), "#ff00aa");
         for bad in ["", "   ", "#12345", "rebeccapurple", "#gggggg"] {
-            assert_eq!(normalize_accent(bad), "", "{bad}");
+            assert_eq!(normalize_hex(bad), "", "{bad}");
         }
         let (dir, mut state) = vault_with_css();
         state
@@ -10237,57 +9963,11 @@ mod tests {
         assert!(crate::theme::accent_swatch("").is_none());
     }
 
-    /// The picker's colour model: a hex round-trips through it, the
-    /// square and the bar map a point to the channel each one moves, and a
-    /// picker opened on "no accent set" starts from the theme's own.
+    /// Every preset is a hex the file can hold, or the empty default.
     #[test]
-    fn the_accent_picker_maps_points_to_colours() {
-        for hex in [
-            "#be4f2d", "#ff5721", "#000000", "#ffffff", "#8a5cf6", "#00ff80",
-        ] {
-            let hsv = Hsv::of_hex(hex).unwrap();
-            assert_eq!(hsv.hex(), hex);
-        }
-        assert_eq!(Hsv::of_hex(""), None);
-        assert_eq!(Hsv::of_hex("nope"), None);
-        let brick = Hsv::of_hex("#be4f2d").unwrap();
-        assert!((brick.h - 14.).abs() < 1., "{}", brick.h);
-
-        let square = Bounds::new(gpui::point(px(10.), px(20.)), size(px(200.), px(100.)));
-        assert_eq!(square_pick(square, gpui::point(px(10.), px(20.))), (0., 1.));
-        assert_eq!(
-            square_pick(square, gpui::point(px(210.), px(120.))),
-            (1., 0.)
-        );
-        assert_eq!(
-            square_pick(square, gpui::point(px(110.), px(70.))),
-            (0.5, 0.5)
-        );
-        // Past the edges the pick stays on them.
-        assert_eq!(
-            square_pick(square, gpui::point(px(-50.), px(500.))),
-            (0., 0.)
-        );
-        let bar = Bounds::new(gpui::point(px(0.), px(0.)), size(px(360.), px(12.)));
-        assert_eq!(bar_pick(bar, gpui::point(px(90.), px(6.))), 90.);
-        assert_eq!(bar_pick(bar, gpui::point(px(9999.), px(6.))), 359.);
-
-        let fallback = hsla(14. / 360., 0.62, 0.46, 1.);
-        let fresh = AccentPicker::new("", fallback);
-        assert_eq!(fresh.hex_for_test(), "#be4f2d");
-        assert_eq!(fresh.from, "");
-        let set = AccentPicker::new("#E11D48", fallback);
-        assert_eq!(set.hex_for_test(), "#e11d48");
-        assert_eq!(set.from, "#e11d48");
-        // Every preset is a hex the file can hold, or the empty default.
+    fn the_accent_presets_are_hexes() {
         for (_, hex) in PICKER_PRESETS {
             assert!(hex.is_empty() || Hsv::of_hex(hex).is_some(), "{hex}");
-        }
-    }
-
-    impl AccentPicker {
-        fn hex_for_test(&self) -> String {
-            self.hsv.hex()
         }
     }
 

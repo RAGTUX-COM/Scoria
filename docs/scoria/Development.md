@@ -484,52 +484,43 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
 | Accessibility | started 2026-12-24: gpui 0.3.0's AccessKit tree read and checked through AT-SPI, Obsidian 1.15.1's tree probed twice; the ribbon and the pane headers' buttons have roles, names and a click, every text field is a text field with its text, caret and the focus, and the panes' trees are trees with the keyboard's row as the focus; the note, the tabs, the modals and the suggestion lists are still silent, and on Linux AccessKit's adapter drops a row's level, expanded state and set size, see [[#Accessibility, the focus and the trees, 2026-12-24]], [[#Accessibility, the ribbon first, 2026-12-24]], [[Accessibility]] and [[Specification#Observed accessibility tree, Obsidian 1.15.1]] |
 
-### Backlinks and Outgoing links keyboard, 2026-12-24
+### Image embeds in headings, cells and callout titles, 2026-12-24
 
-The backlog's last open half of "Backlinks and Outgoing are flat per-occurrence lists" was
-keyboard navigation of the rows: Down did nothing in either pane, where Tags, All properties
-and Outline walk their trees. Nobody had looked at what Obsidian does there, so the probe came
-first (`tools/obsidian-probe/backlinks-outgoing-keys.mjs`, Obsidian 1.15.1 in a private
-headless sway with its own `--user-data-dir` and `updateDisabled`, the version read from the
-window title at the start and the end of each session; see
-[[Specification#Observed Backlinks and Outgoing links keyboard, Obsidian 1.15.1]]). The answer
-is that there is nothing to walk: neither pane has a `keydown` listener or a scope, no row ever
-takes `has-focus`, and every arrow, Home, End, PageUp, PageDown, Enter and Space with the pane
-active reached the `body` unprevented and did nothing. Collapsing is by the mouse only. The
-Backlinks pane's search field does not reach the rows either. What the panes do have is a
-keyboard *position*: a click on the dock tab, the empty space or a section header makes the
-pane the active leaf and takes the keyboard away from the note (the arrows no longer move the
-caret), and Escape makes the note active again with its caret where it was. A file, link or
-match row's click opens the note with its editor focused, a match on its own position.
+GitHub issue #57's last unmeasured cases: an image embed in a heading, a table cell and a
+callout's title. Scoria had drawn the picture there since 2026-12-11, on the strength of the
+corpus's `<p>` rather than a measurement. The truth on `main` first, as tests over the reading
+model, Live Preview's widgets and a heading's Live Preview line: `![[pic.png]]`,
+`![[pic.png|100]]`, `![alt](pic.png)` and `![](https://…)` were already each the picture, at
+its own or hinted size, in every one of the three places and in both views, and a heading that
+is only a picture was the picture.
 
-So the change is small and mostly a matter of where the keyboard sits. Scoria left it on the
-workspace root after such a click, where Down was already unhandled but Escape did nothing.
-`panes::pane_key` now says, for a pane holding the keyboard, what each key bound to the dock's
-tree handle does: `PaneKeyboard::Tree` (the three trees, unchanged) walks, clicks and lets
-Escape go; `PaneKeyboard::Inert` (Backlinks and Outgoing links) lets every key go
-(`cx.propagate()`, so `keys` still answers `handled: false`) and sends Escape to the note. The
-two panes' lists are wrapped in `dock_tree`, `dock_tree_on_screen` counts them, the tab's click
-focuses the handle through the existing `focus_dock_tree`, `TreeEscape` is bound to `escape` in
-the `DockTree` context, and `keyboard_is_parked` treats the handle in an inert pane as parked,
-so a row that opens a note still hands the keyboard to it. No ring is drawn, since nothing ever
-moves one.
+**The probe.** `tools/obsidian-probe/embeds-headings-cells.mjs` on Obsidian 1.15.1 (the window
+title at the start and the end of the run) in a private headless sway with its own data folder
+(`updateDisabled`), raw results in `results/2026-12-24-embeds-headings-cells.json`, see
+[[Specification#Image embeds in headings, table cells and callout titles, Obsidian 1.15.1]].
+Obsidian agrees with Scoria everywhere but one place: the reading view, the table widget and the
+callout widget stand the picture's foot on the text's baseline, and a cell's `\|100` is the
+sized picture while an unescaped `|` cuts the cell, as Scoria's parser does. But in a Live
+Preview **line** -- a heading's and a paragraph's alike -- the picture is `vertical-align:
+bottom`: its foot is on the line's foot, the text's baseline the room under a baseline above it,
+and the line exactly as tall as the picture (60 for a 60 px picture in a 24 px line, a 10 px one
+leaving the line 24). Scoria stood it on the baseline and grew the line by that room too (66).
 
-**Checked.** Two tests in `panes.rs` pin the key table for both kinds of pane. Driven once in
-the running app (debug build, the probe's own five notes, the same headless sway, over the
-control socket with mouse down and up a frame apart): from the editor on `Target.md`, a click
-on the Backlinks tab put the keyboard in `DockTree` (`tree_keyboard: true`); Down, Up, End,
-Enter and Space answered `handled: false` with the caret unmoved; Escape answered `handled:
-true` and the focus was the editor's at the same offset, the next Down the editor's. A click on
-Linked mentions folded it and took the keyboard the same way, and Escape gave it back. A click
-on the match `First link to [[Target]].` opened `Alpha.md` at line 2, column 14 with the editor
-focused, Obsidian's own position. The Outgoing links tab and its Links header did the same, and
-its Alpha row opened Alpha with the editor focused. The Outline still walks (Down handled, the
-ring on row 0) and its Escape still goes nowhere.
+**The change.** `shape_display` grows a line with pictures to the tallest picture's height
+(`picture_lift`), and the paint stands every picture on the row's foot, as the missing-image
+box already stood. Held by `a_live_preview_line_is_as_tall_as_its_tallest_picture`, with
+`every_image_spelling_is_a_picture_in_headings_cells_and_callout_titles`,
+`live_preview_pictures_in_headings_cells_and_callout_titles` and
+`a_heading_line_draws_every_image_spelling` pinning what was already right.
 
-**Open.** Tab: in Obsidian it walks the browser's tab order into the note's header buttons,
-which Scoria has no counterpart for. The probe's s04 and s05 steps (keys on each kind of row)
-never reached a row, because no row can be reached; they stay in the script for the day a
-version adds a ring.
+**Checked in the app**, a debug build on the probe's fixture vault in a private headless sway,
+screenshots by grim: in Live Preview the paragraph's, the headings' and the 20 x 10 picture's
+feet on the line's foot with the words standing a little above it, the table's pictures on the
+baseline; in the reading view every picture's foot on the baseline. The remote image was not
+served during that run, and the callouts were below the fold of both screenshots. **Not
+checked**: Windows and macOS; a note embed in a heading or a cell (still the link to it, not
+probed); Live Preview still grows every wrapped row of a line with a picture, where Obsidian
+grows only the row it is on.
 
 ### The round-trip harness over every vault here, 2026-12-24
 
@@ -1237,6 +1228,53 @@ Every consumer was checked, each with a test that failed before the change:
   mark), a plugin's `vault.read` (mark taken off) and `vault.modify` (put back).
 
 Recorded in [[Specification#Observed Obsidian behavior]] under the byte order mark.
+
+### Backlinks and Outgoing links keyboard, 2026-12-24
+
+The backlog's last open half of "Backlinks and Outgoing are flat per-occurrence lists" was
+keyboard navigation of the rows: Down did nothing in either pane, where Tags, All properties
+and Outline walk their trees. Nobody had looked at what Obsidian does there, so the probe came
+first (`tools/obsidian-probe/backlinks-outgoing-keys.mjs`, Obsidian 1.15.1 in a private
+headless sway with its own `--user-data-dir` and `updateDisabled`, the version read from the
+window title at the start and the end of each session; see
+[[Specification#Observed Backlinks and Outgoing links keyboard, Obsidian 1.15.1]]). The answer
+is that there is nothing to walk: neither pane has a `keydown` listener or a scope, no row ever
+takes `has-focus`, and every arrow, Home, End, PageUp, PageDown, Enter and Space with the pane
+active reached the `body` unprevented and did nothing. Collapsing is by the mouse only. The
+Backlinks pane's search field does not reach the rows either. What the panes do have is a
+keyboard *position*: a click on the dock tab, the empty space or a section header makes the
+pane the active leaf and takes the keyboard away from the note (the arrows no longer move the
+caret), and Escape makes the note active again with its caret where it was. A file, link or
+match row's click opens the note with its editor focused, a match on its own position.
+
+So the change is small and mostly a matter of where the keyboard sits. Scoria left it on the
+workspace root after such a click, where Down was already unhandled but Escape did nothing.
+`panes::pane_key` now says, for a pane holding the keyboard, what each key bound to the dock's
+tree handle does: `PaneKeyboard::Tree` (the three trees, unchanged) walks, clicks and lets
+Escape go; `PaneKeyboard::Inert` (Backlinks and Outgoing links) lets every key go
+(`cx.propagate()`, so `keys` still answers `handled: false`) and sends Escape to the note. The
+two panes' lists are wrapped in `dock_tree`, `dock_tree_on_screen` counts them, the tab's click
+focuses the handle through the existing `focus_dock_tree`, `TreeEscape` is bound to `escape` in
+the `DockTree` context, and `keyboard_is_parked` treats the handle in an inert pane as parked,
+so a row that opens a note still hands the keyboard to it. No ring is drawn, since nothing ever
+moves one.
+
+**Checked.** Two tests in `panes.rs` pin the key table for both kinds of pane. Driven once in
+the running app (debug build, the probe's own five notes, the same headless sway, over the
+control socket with mouse down and up a frame apart): from the editor on `Target.md`, a click
+on the Backlinks tab put the keyboard in `DockTree` (`tree_keyboard: true`); Down, Up, End,
+Enter and Space answered `handled: false` with the caret unmoved; Escape answered `handled:
+true` and the focus was the editor's at the same offset, the next Down the editor's. A click on
+Linked mentions folded it and took the keyboard the same way, and Escape gave it back. A click
+on the match `First link to [[Target]].` opened `Alpha.md` at line 2, column 14 with the editor
+focused, Obsidian's own position. The Outgoing links tab and its Links header did the same, and
+its Alpha row opened Alpha with the editor focused. The Outline still walks (Down handled, the
+ring on row 0) and its Escape still goes nowhere.
+
+**Open.** Tab: in Obsidian it walks the browser's tab order into the note's header buttons,
+which Scoria has no counterpart for. The probe's s04 and s05 steps (keys on each kind of row)
+never reached a row, because no row can be reached; they stay in the script for the day a
+version adds a ring.
 
 ### Clicks and selection in right-to-left reading-view paragraphs, 2026-12-24
 

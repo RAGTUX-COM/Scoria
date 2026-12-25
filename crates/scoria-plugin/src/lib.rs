@@ -111,6 +111,9 @@ const SETTINGS_INTERFACE: &str = "scoria:plugin/settings@0.1.0";
 const MENUS_INTERFACE: &str = "scoria:plugin/menus@0.1.0";
 const SUGGEST_HANDLER_INTERFACE: &str = "scoria:plugin/suggest-handler@0.1.0";
 
+pub mod restricted;
+pub use restricted::Restricted;
+
 const EPOCH_TICK: Duration = Duration::from_millis(5);
 // Relative epochs, not exact wall-clock deadlines: scheduling can add jitter.
 const CHECK_EPOCHS: u64 = 2;

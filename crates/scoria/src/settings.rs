@@ -4818,7 +4818,7 @@ impl SettingsView {
                     .filter(|p| p.api_version == 1)
                 {
                     let grants = permissions.grants();
-                    let description = format!(
+                    let mut description = format!(
                         "{} · Scoria WASM · May: {}",
                         m.description,
                         if grants.is_empty() {
@@ -4827,6 +4827,11 @@ impl SettingsView {
                             grants.join(", ")
                         }
                     );
+                    // The toggle still writes Scoria's list; what holds
+                    // the plugin back is Obsidian's switch, so say so.
+                    if let Some(held_back) = state.restricted().message() {
+                        description.push_str(&format!(" · {held_back}"));
+                    }
                     items.push(toggle(
                         &title,
                         &description,

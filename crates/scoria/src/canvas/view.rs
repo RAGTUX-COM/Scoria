@@ -17,6 +17,7 @@
 use crate::assets::icon;
 use crate::canvas::cards::{self, Cards, TaskOrigin};
 use crate::canvas::menu::{self, ListItem};
+use crate::colour_picker::{normalize_hex, ColourPicker, PICKER_SQUARE};
 use crate::editor::{Editor, EditorEvent};
 use crate::file_menu::{CopyAs, Pick};
 use crate::reading::TaskMarker;
@@ -101,6 +102,11 @@ const MENU_RISE: f32 = 10.0;
 /// The colour swatches of the "Set color" picker.
 const SWATCH: f32 = 18.0;
 const PALETTE_GAP: f32 = 6.0;
+/// The eight of them in their box, its padding and border included.
+const PALETTE_WIDTH: f32 = 8.0 * SWATCH + 9.0 * PALETTE_GAP + 2.0;
+/// The custom colour's box: the picker's square, its padding and border,
+/// and the height of its three rows.
+const CUSTOM_BOX: (f32, f32) = (PICKER_SQUARE.0 + 26.0, 230.0);
 /// Space a group made around a selection leaves around its members, in
 /// canvas units. OBSERVE.
 const GROUP_PADDING: f64 = 40.0;
@@ -355,6 +361,11 @@ pub struct CanvasView {
     edge_label_hits: std::cell::RefCell<Vec<(String, Bounds<Pixels>)>>,
     /// The "Set color" swatches are open under the floating menu.
     palette_open: bool,
+    /// The custom colour's picker, under those swatches.
+    custom: Option<CustomColour>,
+    /// That picker went, and its field with the keyboard: the next render
+    /// gives the keyboard back to the canvas.
+    refocus: bool,
     /// Where each group's label pill was painted this frame, in window
     /// pixels, so a press on it selects the group (its body is background).
     label_hits: std::cell::RefCell<Vec<(String, Bounds<Pixels>)>>,
@@ -461,6 +472,21 @@ struct LabelEdit {
     _subscription: Subscription,
 }
 
+/// The custom colour's picker, open from the eighth swatch of *Set color*.
+/// A pick shows on the selection as it is made and is one undo step once the
+/// button is let go; Enter or a press elsewhere shuts it, Escape shuts it
+/// with the colours it opened on.
+struct CustomColour {
+    picker: ColourPicker,
+    /// The hex as text; it has the keyboard while the picker is open.
+    input: Entity<TextInput>,
+    focus: bool,
+    /// What it was opened for, and the colours that had.
+    selection: Selection,
+    before: Vec<(String, Option<String>)>,
+    _subscription: Subscription,
+}
+
 impl EventEmitter<CanvasEvent> for CanvasView {}
 
 impl Focusable for CanvasView {
@@ -516,6 +542,8 @@ impl CanvasView {
             row_origin: std::cell::Cell::new(None),
             edge_label_hits: std::cell::RefCell::new(Vec::new()),
             palette_open: false,
+            custom: None,
+            refocus: false,
             label_hits: std::cell::RefCell::new(Vec::new()),
             card_editor: None,
             guides: Vec::new(),
@@ -1200,6 +1228,10 @@ impl CanvasView {
     fn clear_selection(&mut self, _: &ClearSelection, _: &mut Window, cx: &mut Context<Self>) {
         // An open context menu goes first, one layer per press.
         self.pending_connect = None;
+        if self.custom.is_some() {
+            self.cancel_custom(cx);
+            return;
+        }
         if self.context_menu.take().is_some() | self.popup.take().is_some() {
             cx.notify();
             return;
@@ -1484,6 +1516,15 @@ impl CanvasView {
         self.scene.node(id)?.file.clone()
     }
 
+    /// Whether *Swap file...* was asked for on a note's card: its list is
+    /// the vault's notes, and an image card's never holds one (1.15.1).
+    pub fn swapping_note(&self) -> bool {
+        self.pending_target
+            .as_ref()
+            .and_then(|(_, id)| self.scene.node(id))
+            .is_some_and(menu_lists::is_note)
+    }
+
     /// *Narrow to heading...*'s and *Narrow to block...*'s rows (1.15.1):
     /// *Show entire file* first, its note the card's path, then the note's
     /// headings with their level (`H2`) or its blocks in document order,
@@ -1567,7 +1608,18 @@ impl CanvasView {
         self.scene.begin();
         match pick {
             FilePick::Background => self.scene.set_group_background(&id, Some(value)),
-            FilePick::Swap => self.scene.swap_file(&id, value),
+            FilePick::Swap => {
+                self.scene.swap_file(&id, value);
+                // An image is fitted to the box the old one had, its size
+                // read from the header, as one undo step with the swap.
+                let image = (FileKind::from_path(value) == FileKind::Image)
+                    .then_some(self.state.as_ref())
+                    .flatten()
+                    .and_then(|s| image::image_dimensions(s.vault().absolute(value)).ok());
+                if let Some(image) = image {
+                    self.scene.fit_to_image(&id, image);
+                }
+            }
             FilePick::Heading | FilePick::Block => self.scene.set_subpath(&id, subpath.as_deref()),
             FilePick::Note | FilePick::Media => {}
         }
@@ -2264,6 +2316,12 @@ impl CanvasView {
 
     fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus_handle, cx);
+        // A press outside the custom colour's picker shuts it and does
+        // nothing else: the selection stays (observed).
+        if self.custom.is_some() {
+            self.accept_custom(cx);
+            return;
+        }
         // The reader has the canvas now: a later resize keeps their view.
         self.open_fit.settle();
         let local = self.local(event.position);
@@ -2704,6 +2762,183 @@ impl CanvasView {
         self.scene.set_selection_color(color);
         self.scene.commit();
         self.edited(cx);
+    }
+
+    /// A press on the eighth swatch: the picker, on the selection's own
+    /// custom colour or else on black, as Obsidian's control opens.
+    fn open_custom(&mut self, cx: &mut Context<Self>) {
+        if !self.editable() || self.custom.is_some() {
+            return;
+        }
+        let stored = match self.shared_color() {
+            Some(color @ Color::Hex(_)) => color.to_file(),
+            _ => None,
+        }
+        .unwrap_or_else(|| "#000000".into());
+        let input = cx.new(|cx| {
+            let mut input = TextInput::new("#rrggbb", cx);
+            input.set_text(stored.clone(), cx);
+            input.select_all(cx);
+            input
+        });
+        let subscription = cx.subscribe(&input, |this, _, event: &InputEvent, cx| match event {
+            InputEvent::Submit => this.accept_custom(cx),
+            InputEvent::Cancel => this.cancel_custom(cx),
+            _ => {}
+        });
+        self.custom = Some(CustomColour {
+            picker: ColourPicker::new(&stored, gpui::black()),
+            input,
+            focus: true,
+            selection: self.scene.selection.clone(),
+            before: self.scene.selection_colors(),
+            _subscription: subscription,
+        });
+        cx.notify();
+    }
+
+    /// The colour every selected object shares, which Obsidian marks
+    /// `is-active` (the default swatch on an uncoloured selection).
+    fn shared_color(&self) -> Option<Color> {
+        let colors = self.scene.selection_colors();
+        let mut colors = colors.iter().map(|(_, c)| Color::parse(c.as_deref()));
+        let first = colors.next()?;
+        colors.all(|c| c == first).then_some(first)
+    }
+
+    /// The picker stands somewhere else: the selection takes the colour at
+    /// once, inside the undo step the release closes.
+    fn custom_picked(&mut self, cx: &mut Context<Self>) {
+        let Some(custom) = &mut self.custom else {
+            return;
+        };
+        if let Some(hex) = custom.picker.take_pick() {
+            custom
+                .input
+                .update(cx, |input, cx| input.set_text(hex.clone(), cx));
+            self.scene.begin();
+            self.scene.set_selection_color(Color::parse(Some(&hex)));
+        }
+        cx.notify();
+    }
+
+    /// The pointer moved with the picker open: whether the picker took it.
+    fn custom_drag(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) -> bool {
+        let Some(custom) = &mut self.custom else {
+            return false;
+        };
+        if event.pressed_button != Some(MouseButton::Left) {
+            // Let go outside the window.
+            self.custom_release(cx);
+            return false;
+        }
+        if !custom.picker.drag_to(event.position) {
+            return false;
+        }
+        self.custom_picked(cx);
+        true
+    }
+
+    /// The button let go: what the drag picked is one undo step, and the
+    /// file is saved as after any other edit.
+    fn custom_release(&mut self, cx: &mut Context<Self>) {
+        let dragged = self.custom.as_mut().and_then(|c| c.picker.drag.take());
+        if dragged.is_some() {
+            self.scene.commit();
+            self.edited(cx);
+        }
+    }
+
+    /// Enter, or a press elsewhere: the picker goes, and the swatches, and
+    /// a hex typed since the last pick is one more.
+    fn accept_custom(&mut self, cx: &mut Context<Self>) {
+        self.custom_release(cx);
+        let Some(custom) = self.custom.take() else {
+            return;
+        };
+        self.palette_open = false;
+        self.refocus = true;
+        let hex = normalize_hex(custom.input.read(cx).text());
+        if !hex.is_empty() && hex != custom.picker.from {
+            self.set_color(Color::parse(Some(&hex)), cx);
+        }
+        cx.notify();
+    }
+
+    /// Escape: every object has the colour it had when the picker opened,
+    /// spelled as it was. Obsidian leaves the control's opening value
+    /// instead, so that a red card picked over and escaped from turns
+    /// black; Scoria does not write a colour nobody chose.
+    fn cancel_custom(&mut self, cx: &mut Context<Self>) {
+        self.custom_release(cx);
+        if let Some(custom) = self.custom.take() {
+            self.refocus = true;
+            self.scene.begin();
+            self.scene.set_colors(&custom.before);
+            self.scene.commit();
+            self.edited(cx);
+        }
+        cx.notify();
+    }
+
+    /// The picker's box: under the swatches, inside the view.
+    fn render_custom(&self, theme: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let custom = self.custom.as_ref()?;
+        let row = self.row_origin.get()? - self.bounds.origin;
+        let (width, height) = CUSTOM_BOX;
+        let (view_w, view_h) = (
+            f32::from(self.bounds.size.width),
+            f32::from(self.bounds.size.height),
+        );
+        let items = menu_lists::floating_row(&self.scene, self.read_only).len();
+        // From the eighth swatch rightwards, as the browser's popup hangs.
+        let right_of_row = f32::from(row.x) + (menu::icon_row_width(items) + PALETTE_WIDTH) / 2.0;
+        let left = (right_of_row - SWATCH - PALETTE_GAP).clamp(0.0, (view_w - width).max(0.0));
+        let below = f32::from(row.y) + menu::icon_row_height() + SWATCH + 4.0 * PALETTE_GAP;
+        let top = below.min(view_h - height).max(0.0);
+        let [square, bar] = custom.picker.controls(
+            "canvas-custom",
+            |this: &mut CanvasView| this.custom.as_mut().map(|c| &mut c.picker),
+            |this, cx| this.custom_picked(cx),
+            cx,
+        );
+        Some(
+            div()
+                .id("canvas-custom-picker")
+                .occlude()
+                .absolute()
+                .left(px(left))
+                .top(px(top))
+                .w(px(width))
+                .flex()
+                .flex_col()
+                .gap_2()
+                .p_3()
+                .bg(theme.tokens.background_secondary)
+                .border_1()
+                .border_color(theme.tokens.background_modifier_border)
+                .rounded_md()
+                .shadow_lg()
+                .child(square)
+                .child(bar)
+                .child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap_2()
+                        .child(div().flex_1().min_w_0().child(custom.input.clone()))
+                        .child(
+                            div()
+                                .size(px(22.))
+                                .rounded_full()
+                                .bg(custom.picker.hsv.hsla())
+                                .border_1()
+                                .border_color(theme.tokens.background_modifier_border),
+                        ),
+                )
+                .into_any_element(),
+        )
     }
 
     // ---- painting ----
@@ -3581,11 +3816,19 @@ impl CanvasView {
         let width = menu::icon_row_width(items.len());
         let height = menu::icon_row_height();
         let view_w = f32::from(self.bounds.size.width);
+        // The swatches are wider than most rows; both are centred on the
+        // selection, so opening them does not move the row.
+        let palette = self.palette_open && !self.read_only;
+        let across = if palette {
+            width.max(PALETTE_WIDTH)
+        } else {
+            width
+        };
         let left =
-            ((r.x + r.width / 2.0) as f32 - width / 2.0).clamp(0.0, (view_w - width).max(0.0));
+            ((r.x + r.width / 2.0) as f32 - across / 2.0).clamp(0.0, (view_w - across).max(0.0));
         let top = (r.y as f32 - MENU_RISE - height).max(0.0);
         self.row_origin.set(Some(point(
-            self.bounds.origin.x + px(left),
+            self.bounds.origin.x + px(left + (across - width) / 2.0),
             self.bounds.origin.y + px(top),
         )));
         let mut column = div()
@@ -3597,24 +3840,8 @@ impl CanvasView {
             .items_center()
             .gap(px(PALETTE_GAP))
             .child(menu::icon_row("canvas-menu", &items, theme, cx));
-        if self.palette_open && !self.read_only {
-            // The colour every selected object shares, which Obsidian marks
-            // `is-active` (the default swatch on an uncoloured selection).
-            let colors: Vec<Color> = nodes
-                .iter()
-                .filter_map(|id| self.scene.node(id))
-                .map(|n| Color::parse(n.color.as_deref()))
-                .chain(
-                    edges
-                        .iter()
-                        .filter_map(|id| self.scene.edge(id))
-                        .map(|e| Color::parse(e.color.as_deref())),
-                )
-                .collect();
-            let active = colors
-                .first()
-                .copied()
-                .filter(|c| colors.iter().all(|x| x == c));
+        if palette {
+            let active = self.shared_color();
             let swatch = |ix: usize,
                           color: Color,
                           fill_color: Hsla,
@@ -3666,18 +3893,45 @@ impl CanvasView {
                 let c = theme.canvas.preset(n).unwrap_or(theme.canvas.card_border);
                 row = row.child(swatch(n as usize, Color::Preset(n), c, theme, cx));
             }
-            // The eighth, `canvas-color-picker-custom`: a colour of one's
-            // own, which needs a picker Scoria does not have yet. Drawn
-            // hollow and inert.
+            // The eighth, `canvas-color-picker-custom`: the selection's own
+            // colour when it has one that is no preset, a colour wheel when
+            // not. It opens the picker.
+            let own = match active {
+                Some(Color::Hex(v)) => Some(Hsla::from(gpui::rgb(v))),
+                _ => None,
+            };
+            let t = &theme.tokens;
+            let wheel = [
+                t.color_red,
+                t.color_yellow,
+                t.color_green,
+                t.color_blue,
+                t.color_purple,
+            ];
             row = row.child(
                 div()
                     .id("canvas-swatch-custom")
                     .w(px(SWATCH))
                     .h(px(SWATCH))
                     .rounded_full()
+                    .cursor_pointer()
                     .border_2()
-                    .border_color(theme.tokens.text_faint)
-                    .tooltip(menu::tooltip(format!("Custom color\n({})", menu::NOT_YET))),
+                    .border_color(if own.is_some() {
+                        t.text_normal
+                    } else {
+                        t.background_primary
+                    })
+                    .map(|d| match own {
+                        Some(own) => d.bg(own),
+                        None => d.child(
+                            canvas(
+                                |_, _, _| {},
+                                move |b, _, window, _| paint_wheel(b, &wheel, window),
+                            )
+                            .size_full(),
+                        ),
+                    })
+                    .on_click(cx.listener(|this, _, _, cx| this.open_custom(cx))),
             );
             column = column.child(row);
         }
@@ -3901,6 +4155,8 @@ impl CanvasView {
                 LabelTarget::Edge(id) => json!({"edge": id, "text": e.input.read(cx).text()}),
                 LabelTarget::Group(id) => json!({"group": id, "text": e.input.read(cx).text()}),
             }),
+            "palette": self.palette_open,
+            "custom_color": self.custom.as_ref().map(|c| c.picker.hsv.hex()),
             "pending_rect": self.pending_rect.map(|r| [r.x, r.y, r.width, r.height]),
         })
     }
@@ -3914,6 +4170,22 @@ impl Render for CanvasView {
             let handle = edit.input.focus_handle(cx);
             window.focus(&handle, cx);
         }
+        // The picker is for the selection it opened on, under its swatches.
+        if self.custom.as_ref().is_some_and(|c| {
+            !self.palette_open || self.read_only || c.selection != self.scene.selection
+        }) {
+            self.custom_release(cx);
+            self.custom = None;
+            self.refocus = true;
+        }
+        if std::mem::take(&mut self.refocus) {
+            window.focus(&self.focus_handle, cx);
+        }
+        if let Some(custom) = self.custom.as_mut().filter(|c| c.focus) {
+            custom.focus = false;
+            let handle = custom.input.focus_handle(cx);
+            window.focus(&handle, cx);
+        }
         let theme = cx.global::<Theme>().clone();
         let entity = cx.entity();
         let paint_entity = entity.clone();
@@ -3922,6 +4194,7 @@ impl Render for CanvasView {
         let context = self.render_context_menu(&theme, cx);
         let card_menu = (error.is_none()).then(|| self.render_card_menu(&theme, cx));
         let label_edit = self.render_label_edit(&theme);
+        let custom = self.render_custom(&theme, cx);
         div()
             .key_context("CanvasView")
             .track_focus(&self.focus_handle)
@@ -3990,6 +4263,9 @@ impl Render for CanvasView {
                             }
                             let over = hb.is_hovered(window);
                             e.update(cx, |v, cx| {
+                                if v.custom_drag(event, cx) {
+                                    return;
+                                }
                                 if over || v.drag.is_some() {
                                     v.mouse_move(event, cx);
                                 } else if v.hovered.take().is_some() {
@@ -4000,7 +4276,10 @@ impl Render for CanvasView {
                         let e = paint_entity.clone();
                         window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
                             if phase == DispatchPhase::Bubble {
-                                e.update(cx, |v, cx| v.mouse_up(event, cx));
+                                e.update(cx, |v, cx| {
+                                    v.custom_release(cx);
+                                    v.mouse_up(event, cx)
+                                });
                             }
                         });
                         let e = paint_entity.clone();
@@ -4057,11 +4336,47 @@ impl Render for CanvasView {
             .children(label_edit)
             .children(card_menu)
             .child(self.render_controls(&theme, cx))
+            .children(custom)
             .children(context)
     }
 }
 
 // ---- helpers ------------------------------------------------------------------
+
+/// The custom colour's swatch before there is one: `stops` round a disc
+/// from the top clockwise and back to the first, as `conic-gradient` runs
+/// them. gpui has no such gradient, so it is drawn as thin wedges.
+fn paint_wheel(b: Bounds<Pixels>, stops: &[Hsla], window: &mut Window) {
+    const WEDGES: usize = 40;
+    let radius = b.size.width / 2.0;
+    let centre = b.center();
+    let rim = |k: usize| {
+        let a = k as f32 / WEDGES as f32 * std::f32::consts::TAU;
+        point(centre.x + radius * a.sin(), centre.y - radius * a.cos())
+    };
+    for k in 0..WEDGES {
+        let along = (k as f32 + 0.5) / WEDGES as f32 * stops.len() as f32;
+        let (ix, t) = (along as usize, along.fract());
+        let from = stops[ix].to_rgb();
+        let to = stops[(ix + 1) % stops.len()].to_rgb();
+        let mix = |a: f32, b: f32| a + (b - a) * t;
+        let color = gpui::Rgba {
+            r: mix(from.r, to.r),
+            g: mix(from.g, to.g),
+            b: mix(from.b, to.b),
+            a: 1.0,
+        };
+        let mut builder = PathBuilder::fill();
+        builder.move_to(centre);
+        builder.line_to(rim(k));
+        // Into the next wedge, which covers it: no seam shows between.
+        builder.line_to(rim(if k + 1 < WEDGES { k + 2 } else { k + 1 }));
+        builder.close();
+        if let Ok(path) = builder.build() {
+            window.paint_path(path, color);
+        }
+    }
+}
 
 /// The top left corner of a card of `size` made at the end of a connector
 /// that left a card's `side` and was dropped at `at`: the new card's facing
@@ -4214,6 +4529,40 @@ fn paint_label(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every button of the floating row has its icon in the binary, by the
+    /// name it asks for: a missing one draws an empty button.
+    #[test]
+    fn the_floating_rows_icons_are_bundled() {
+        use menu_lists::*;
+        for row in [
+            REMOVE,
+            SET_COLOR,
+            ZOOM,
+            EDIT,
+            EDIT_NOTE,
+            LINE_DIRECTION,
+            REMOVE_LABEL,
+            EDIT_LABEL,
+            CREATE_GROUP,
+            ALIGN,
+            SET_BACKGROUND,
+            EDIT_BACKGROUND,
+        ] {
+            assert!(
+                crate::assets::bundled_icon(row.icon).is_some(),
+                "{}: {}",
+                row.label,
+                row.icon
+            );
+        }
+        // Obsidian's DOM says `lucide-align-start-vertical` and
+        // `lucide-edit`, the older name of `square-pen` (1.15.1).
+        assert_eq!(ALIGN.icon, "align-start-vertical");
+        for edit in [EDIT, EDIT_NOTE, EDIT_LABEL] {
+            assert_eq!(edit.icon, "square-pen");
+        }
+    }
 
     /// The quick settings' *Snap to grid* through the vault's own write
     /// path, as `toggle_snap` runs it: a vault with no `canvas.json` gets

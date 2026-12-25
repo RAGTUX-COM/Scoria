@@ -222,9 +222,9 @@ impl BasesView {
     /// Obsidian reloads the live query from the new bytes and keeps the view
     /// the leaf was on (the external rewrite of the fixture came back with its
     /// renamed view already in the query), so the index is kept here too and
-    /// only clamped if the rewrite dropped views. An outside edit is never
-    /// clobbered: the view takes the new bytes and its own unsaved change
-    /// goes with them.
+    /// only clamped if the rewrite dropped views. Only for a view with nothing
+    /// unsaved: the workspace keeps a dirty one as it is and says the file
+    /// changed, and the save then leaves the outside edit alone.
     pub fn reload(&mut self, text: &str, cx: &mut Context<Self>) {
         self.source = text.to_string();
         self.dirty = false;

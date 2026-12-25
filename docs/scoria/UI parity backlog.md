@@ -3189,6 +3189,13 @@ done: an image card fitting itself to a swapped image's proportions. Seen in pas
 floating-row icons for Align and Edit label are `align-start-vertical` and `edit`, where Scoria draws
 `align-left` and `pencil`.
 
+**Landed 2026-12-24**: both. A swapped image card shrinks to its new image's proportions inside the
+box it had, in one undo step with the swap, and *Swap file...* lists notes for a note's card and
+media for any other. Align draws `align-start-vertical`, and Edit and Edit label `square-pen`, the
+name Lucide now gives `edit`. See [[Specification#Observed the canvas's custom colour and a swapped image, Obsidian 1.15.1]]. Remains: Obsidian also fits an image card when the canvas opens, and its
+icons for Line direction and Remove label are `arrow-right` and `x-square`, where Scoria draws
+`arrow-left-right` and `type`.
+
 **Obsidian** (1.14.5 and 1.15.1 agree). *Set background* picks an image and writes `background`;
 *Edit background* then replaces, removes, or styles it (*Keep aspect ratio* also resizes the group).
 *Swap file...* rewrites `file` and drops `subpath`; the two *Narrow to...* write a `subpath`, giving
@@ -3209,6 +3216,13 @@ nothing, so there is nothing to reload. No row of a canvas menu is marked not bu
 on purpose: a tab on the same note agrees with the card at each save rather than at each keystroke,
 and the title in the card is not a rename field. See
 [[Development#Editing a note in its canvas card, and Reload page, 2026-12-24]].
+
+**Landed 2026-12-24, the custom colour**: the eighth swatch is a colour wheel, or the selection's
+own custom colour, and opens the accent colour's picker. It writes what Obsidian writes,
+`"color":"#rrggbb"` in a preset's place, the card following the drag. Different on purpose: Escape
+puts back the colours the objects had, where Obsidian writes `#000000` over a preset. Remains: no
+eye dropper, and which swatch is marked when the selected objects differ. See
+[[Development#The canvas's custom colour, a swapped image and two icons, 2026-12-24]].
 
 **Obsidian** (1.15.1, `tools/obsidian-probe/canvas-card-edit.mjs`,
 [[Specification#Observed editing a note in its canvas card, Obsidian 1.15.1]]). *Edit* on a Markdown

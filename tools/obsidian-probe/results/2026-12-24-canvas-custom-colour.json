@@ -1,0 +1,3016 @@
+{
+ "canvasCustomColour": {
+  "fixtures": {
+   "startedAt": "2026-12-25T03:52:26.295Z",
+   "steps": {
+    "fixtures": {
+     "ok": true,
+     "ms": 28,
+     "file": "{\n\t\"nodes\":[\n\t\t{\"id\":\"g1\",\"type\":\"group\",\"x\":-40,\"y\":560,\"width\":520,\"height\":260,\"label\":\"Group\"},\n\t\t{\"id\":\"t1\",\"type\":\"text\",\"text\":\"plain\",\"x\":0,\"y\":0,\"width\":250,\"height\":120,\"kept\":{\"a\":1}},\n\t\t{\"id\":\"t2\",\"type\":\"text\",\"text\":\"red\",\"x\":400,\"y\":0,\"width\":250,\"height\":120,\"color\":\"1\"},\n\t\t{\"id\":\"t3\",\"type\":\"text\",\"text\":\"hex\",\"x\":800,\"y\":0,\"width\":250,\"height\":120,\"color\":\"#AbC123\"},\n\t\t{\"id\":\"t4\",\"type\":\"text\",\"text\":\"short\",\"x\":1200,\"y\":0,\"width\":250,\"height\":120,\"color\":\"#0f0\"},\n\t\t{\"id\":\"iwide\",\"type\":\"file\",\"file\":\"pic.png\",\"x\":0,\"y\":1000,\"width\":260,\"height\":195},\n\t\t{\"id\":\"itall\",\"type\":\"file\",\"file\":\"pic.png\",\"x\":400,\"y\":1000,\"width\":260,\"height\":195},\n\t\t{\"id\":\"isquare\",\"type\":\"file\",\"file\":\"pic.png\",\"x\":800,\"y\":1000,\"width\":260,\"height\":195},\n\t\t{\"id\":\"ismall\",\"type\":\"file\",\"file\":\"pic.png\",\"x\":1200,\"y\":1000,\"width\":260,\"height\":195},\n\t\t{\"id\":\"ibig\",\"type\":\"file\",\"file\":\"pic.png\",\"x\":1600,\"y\":1000,\"width\":260,\"height\":195},\n\t\t{\"id\":\"inote\",\"type\":\"file\",\"file\":\"pic.png\",\"x\":2000,\"y\":1000,\"width\":260,\"height\":195},\n\t\t{\"id\":\"inear\",\"type\":\"file\",\"file\":\"pic.png\",\"x\":2400,\"y\":1000,\"width\":260,\"height\":195},\n\t\t{\"id\":\"n2i\",\"type\":\"file\",\"file\":\"Other.md\",\"x\":3000,\"y\":1000,\"width\":300,\"height\":260},\n\t\t{\"id\":\"hand\",\"type\":\"file\",\"file\":\"pic.png\",\"x\":3400,\"y\":1000,\"width\":300,\"height\":320}\n\t],\n\t\"edges\":[\n\t\t{\"id\":\"e1\",\"fromNode\":\"t1\",\"fromSide\":\"right\",\"toNode\":\"t2\",\"toSide\":\"left\",\"label\":\"kept\"}\n\t]\n}"
+    }
+   },
+   "order": [
+    "fixtures"
+   ],
+   "elapsedMs": 28
+  },
+  "run": {
+   "startedAt": "2026-12-25T03:52:27.945Z",
+   "steps": {
+    "open": {
+     "ok": true,
+     "ms": 2521,
+     "changedByOpening": {
+      "removed": [
+       "\t\t{\"id\":\"t1\",\"type\":\"text\",\"text\":\"plain\",\"x\":0,\"y\":0,\"width\":250,\"height\":120,\"kept\":{\"a\":1}},",
+       "\t\t{\"id\":\"hand\",\"type\":\"file\",\"file\":\"pic.png\",\"x\":3400,\"y\":1000,\"width\":300,\"height\":320}"
+      ],
+      "added": [
+       "\t\t{",
+       "\t\t\t\"id\":\"t1\",",
+       "\t\t\t\"type\":\"text\",",
+       "\t\t\t\"text\":\"plain\",",
+       "\t\t\t\"kept\":{\"a\":1},",
+       "\t\t\t\"x\":0,",
+       "\t\t\t\"y\":0,",
+       "\t\t\t\"width\":250,",
+       "\t\t\t\"height\":120",
+       "\t\t},",
+       "\t\t{\"id\":\"hand\",\"type\":\"file\",\"file\":\"pic.png\",\"x\":3400,\"y\":1000,\"width\":300,\"height\":225}"
+      ]
+     },
+     "history": {
+      "current": 0,
+      "len": 1
+     },
+     "win": {
+      "w": 1600,
+      "h": 1000,
+      "sx": 0,
+      "sy": 0,
+      "dpr": 1
+     }
+    },
+    "swatches": {
+     "ok": true,
+     "ms": 8858,
+     "t1": {
+      "rowCls": "canvas-submenu",
+      "items": [
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item is-active",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(192, 192, 192)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "rgb(192, 192, 192) 0px 0px 0px 2px",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-1",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(233, 49, 71)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-2",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(236, 117, 0)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-3",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(224, 172, 0)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-4",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(8, 185, 78)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-5",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(0, 191, 188)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-6",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(120, 82, 238)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item canvas-color-picker-custom",
+        "style": "--canvas-color: #000000;",
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgba(0, 0, 0, 0)",
+        "bgImage": "conic-gradient(rgb(233, 49, 71), rgb(224, 172, 0), rgb(8, 185, 78), rgb(8, 109, 221), rgb(120, 82, 238), rgb(233, 49, 71))",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": {
+         "type": "color",
+         "value": "#000000",
+         "cls": "",
+         "opacity": "0",
+         "w": 24,
+         "h": 20
+        }
+       }
+      ]
+     },
+     "t2": {
+      "rowCls": "canvas-submenu",
+      "items": [
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(192, 192, 192)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item is-active mod-canvas-color-1",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(233, 49, 71)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "rgb(233, 49, 71) 0px 0px 0px 2px",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-2",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(236, 117, 0)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-3",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(224, 172, 0)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-4",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(8, 185, 78)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-5",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(0, 191, 188)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-6",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(120, 82, 238)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item canvas-color-picker-custom",
+        "style": "--canvas-color: #000000;",
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgba(0, 0, 0, 0)",
+        "bgImage": "conic-gradient(rgb(233, 49, 71), rgb(224, 172, 0), rgb(8, 185, 78), rgb(8, 109, 221), rgb(120, 82, 238), rgb(233, 49, 71))",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": {
+         "type": "color",
+         "value": "#000000",
+         "cls": "",
+         "opacity": "0",
+         "w": 24,
+         "h": 20
+        }
+       }
+      ]
+     },
+     "t3": {
+      "rowCls": "canvas-submenu",
+      "items": [
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(192, 192, 192)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-1",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(233, 49, 71)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-2",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(236, 117, 0)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-3",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(224, 172, 0)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-4",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(8, 185, 78)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-5",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(0, 191, 188)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-6",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(120, 82, 238)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item canvas-color-picker-custom is-active",
+        "style": "--canvas-color: #abc123;",
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(171, 193, 35)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "rgb(171, 193, 35) 0px 0px 0px 2px",
+        "radius": "12px",
+        "input": {
+         "type": "color",
+         "value": "#abc123",
+         "cls": "",
+         "opacity": "0",
+         "w": 24,
+         "h": 20
+        }
+       }
+      ]
+     },
+     "t4": {
+      "rowCls": "canvas-submenu",
+      "items": [
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(192, 192, 192)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-1",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(233, 49, 71)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-2",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(236, 117, 0)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-3",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(224, 172, 0)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-4",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(8, 185, 78)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-5",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(0, 191, 188)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-6",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(120, 82, 238)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item canvas-color-picker-custom is-active",
+        "style": "--canvas-color: #00ff00;",
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(0, 255, 0)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "rgb(0, 255, 0) 0px 0px 0px 2px",
+        "radius": "12px",
+        "input": {
+         "type": "color",
+         "value": "#00ff00",
+         "cls": "",
+         "opacity": "0",
+         "w": 24,
+         "h": 20
+        }
+       }
+      ]
+     },
+     "e1": {
+      "rowCls": "canvas-submenu",
+      "items": [
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item is-active",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(192, 192, 192)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "rgb(192, 192, 192) 0px 0px 0px 2px",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-1",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(233, 49, 71)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-2",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(236, 117, 0)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-3",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(224, 172, 0)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-4",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(8, 185, 78)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-5",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(0, 191, 188)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-6",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(120, 82, 238)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item canvas-color-picker-custom",
+        "style": "--canvas-color: #000000;",
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgba(0, 0, 0, 0)",
+        "bgImage": "conic-gradient(rgb(233, 49, 71), rgb(224, 172, 0), rgb(8, 185, 78), rgb(8, 109, 221), rgb(120, 82, 238), rgb(233, 49, 71))",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": {
+         "type": "color",
+         "value": "#000000",
+         "cls": "",
+         "opacity": "0",
+         "w": 24,
+         "h": 20
+        }
+       }
+      ]
+     },
+     "g1": {
+      "rowCls": "canvas-submenu",
+      "items": [
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item is-active",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(192, 192, 192)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "rgb(192, 192, 192) 0px 0px 0px 2px",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-1",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(233, 49, 71)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-2",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(236, 117, 0)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-3",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(224, 172, 0)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-4",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(8, 185, 78)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-5",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(0, 191, 188)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-6",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(120, 82, 238)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item canvas-color-picker-custom",
+        "style": "--canvas-color: #000000;",
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgba(0, 0, 0, 0)",
+        "bgImage": "conic-gradient(rgb(233, 49, 71), rgb(224, 172, 0), rgb(8, 185, 78), rgb(8, 109, 221), rgb(120, 82, 238), rgb(233, 49, 71))",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": {
+         "type": "color",
+         "value": "#000000",
+         "cls": "",
+         "opacity": "0",
+         "w": 24,
+         "h": 20
+        }
+       }
+      ]
+     },
+     "mixed": {
+      "rowCls": "canvas-submenu",
+      "items": [
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(192, 192, 192)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-1",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(233, 49, 71)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-2",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(236, 117, 0)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-3",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(224, 172, 0)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-4",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(8, 185, 78)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-5",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(0, 191, 188)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item mod-canvas-color-6",
+        "style": null,
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(120, 82, 238)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "none",
+        "radius": "12px",
+        "input": null
+       },
+       {
+        "tag": "DIV",
+        "cls": "canvas-color-picker-item canvas-color-picker-custom is-active",
+        "style": "--canvas-color: #abc123;",
+        "label": null,
+        "w": 24,
+        "h": 24,
+        "bg": "rgb(171, 193, 35)",
+        "bgImage": "none",
+        "border": "2px solid rgb(255, 255, 255)",
+        "shadow": "rgb(171, 193, 35) 0px 0px 0px 2px",
+        "radius": "12px",
+        "input": {
+         "type": "color",
+         "value": "#abc123",
+         "cls": "",
+         "opacity": "0",
+         "w": 24,
+         "h": 20
+        }
+       }
+      ]
+     }
+    },
+    "mixed-and-icons": {
+     "ok": true,
+     "ms": 8905,
+     "active": {
+      "t1+t2": [
+       "canvas-color-picker-item is-active mod-canvas-color-1"
+      ],
+      "t2+t1": [],
+      "t2+t3": [
+       "canvas-color-picker-item canvas-color-picker-custom is-active"
+      ],
+      "t3+t2": [],
+      "t1+t3": [
+       "canvas-color-picker-item canvas-color-picker-custom is-active"
+      ],
+      "t3+t1": []
+     },
+     "icons": {
+      "text": [
+       [
+        "Remove",
+        "svg-icon lucide-trash-2"
+       ],
+       [
+        "Set color",
+        "svg-icon lucide-palette"
+       ],
+       [
+        "Zoom to selection\n(Shift + 2)",
+        "svg-icon zoom-to-selection"
+       ],
+       [
+        "Edit",
+        "svg-icon lucide-edit"
+       ]
+      ],
+      "group": [
+       [
+        "Remove",
+        "svg-icon lucide-trash-2"
+       ],
+       [
+        "Set color",
+        "svg-icon lucide-palette"
+       ],
+       [
+        "Zoom to selection\n(Shift + 2)",
+        "svg-icon zoom-to-selection"
+       ],
+       [
+        "Align",
+        "svg-icon lucide-align-start-vertical"
+       ],
+       [
+        "Edit label",
+        "svg-icon lucide-edit"
+       ],
+       [
+        "Set background",
+        "svg-icon lucide-image"
+       ]
+      ],
+      "edge": [
+       [
+        "Remove",
+        "svg-icon lucide-trash-2"
+       ],
+       [
+        "Set color",
+        "svg-icon lucide-palette"
+       ],
+       [
+        "Zoom to selection\n(Shift + 2)",
+        "svg-icon zoom-to-selection"
+       ],
+       [
+        "Line direction",
+        "svg-icon lucide-arrow-right"
+       ],
+       [
+        "Remove label",
+        "svg-icon lucide-x-square"
+       ],
+       [
+        "Edit label",
+        "svg-icon lucide-edit"
+       ]
+      ],
+      "several": [
+       [
+        "Remove",
+        "svg-icon lucide-trash-2"
+       ],
+       [
+        "Set color",
+        "svg-icon lucide-palette"
+       ],
+       [
+        "Zoom to selection\n(Shift + 2)",
+        "svg-icon zoom-to-selection"
+       ],
+       [
+        "Create group",
+        "svg-icon create-group"
+       ],
+       [
+        "Align",
+        "svg-icon lucide-align-start-vertical"
+       ]
+      ],
+      "note": [
+       [
+        "Remove",
+        "svg-icon lucide-trash-2"
+       ],
+       [
+        "Set color",
+        "svg-icon lucide-palette"
+       ],
+       [
+        "Zoom to selection\n(Shift + 2)",
+        "svg-icon zoom-to-selection"
+       ],
+       [
+        "Edit",
+        "svg-icon lucide-edit"
+       ]
+      ],
+      "image": [
+       [
+        "Remove",
+        "svg-icon lucide-trash-2"
+       ],
+       [
+        "Set color",
+        "svg-icon lucide-palette"
+       ],
+       [
+        "Zoom to selection\n(Shift + 2)",
+        "svg-icon zoom-to-selection"
+       ]
+      ]
+     }
+    },
+    "warm-up": {
+     "ok": true,
+     "ms": 3882,
+     "log": [
+      {
+       "t": 25,
+       "what": "click",
+       "value": "#000000",
+       "trusted": true
+      }
+     ],
+     "state": {
+      "menu": true,
+      "row": true,
+      "input": "#000000",
+      "colorInputs": 1,
+      "focus": "INPUT."
+     },
+     "diff": {
+      "removed": [],
+      "added": []
+     }
+    },
+    "drag": {
+     "ok": true,
+     "ms": 16965,
+     "h0": {
+      "current": 2,
+      "len": 3
+     },
+     "opened": {
+      "state": {
+       "menu": true,
+       "row": true,
+       "input": "#000000",
+       "colorInputs": 1,
+       "focus": "INPUT."
+      },
+      "log": [
+       {
+        "t": 8,
+        "what": "click",
+        "value": "#000000",
+        "trusted": true
+       }
+      ],
+      "data": {
+       "id": "t1",
+       "type": "text",
+       "text": "plain",
+       "kept": {
+        "a": 1
+       },
+       "x": 0,
+       "y": 0,
+       "width": 250,
+       "height": 120
+      }
+     },
+     "midDrag": {
+      "data": {
+       "id": "t1",
+       "type": "text",
+       "text": "plain",
+       "kept": {
+        "a": 1
+       },
+       "x": 0,
+       "y": 0,
+       "width": 250,
+       "height": 120,
+       "color": "#b63535"
+      },
+      "history": {
+       "current": 3,
+       "len": 4
+      },
+      "swatches": {
+       "tag": "DIV",
+       "cls": "canvas-color-picker-item canvas-color-picker-custom",
+       "style": "--canvas-color: #000000;",
+       "label": null,
+       "w": 24,
+       "h": 24,
+       "bg": "rgba(0, 0, 0, 0)",
+       "bgImage": "conic-gradient(rgb(233, 49, 71), rgb(224, 172, 0), rgb(8, 185, 78), rgb(8, 109, 221), rgb(120, 82, 238), rgb(233, 49, 71))",
+       "border": "2px solid rgb(255, 255, 255)",
+       "shadow": "rgb(218, 218, 218) 0px 0px 0px 2px",
+       "radius": "12px",
+       "input": {
+        "type": "color",
+        "value": "#b63535",
+        "cls": "",
+        "opacity": "0",
+        "w": 24,
+        "h": 20
+       }
+      },
+      "log": [
+       {
+        "t": 8,
+        "what": "click",
+        "value": "#000000",
+        "trusted": true
+       },
+       {
+        "t": 1927,
+        "what": "input",
+        "value": "#e8bbbb",
+        "trusted": true
+       },
+       {
+        "t": 1931,
+        "what": "card",
+        "color": "#e8bbbb"
+       },
+       {
+        "t": 2100,
+        "what": "input",
+        "value": "#e2abab",
+        "trusted": true
+       },
+       {
+        "t": 2102,
+        "what": "card",
+        "color": "#e2abab"
+       },
+       {
+        "t": 2168,
+        "what": "input",
+        "value": "#dd9c9c",
+        "trusted": true
+       },
+       {
+        "t": 2170,
+        "what": "card",
+        "color": "#dd9c9c"
+       },
+       {
+        "t": 2235,
+        "what": "input",
+        "value": "#d88d8d",
+        "trusted": true
+       },
+       {
+        "t": 2240,
+        "what": "card",
+        "color": "#d88d8d"
+       },
+       {
+        "t": 2301,
+        "what": "input",
+        "value": "#d27f7f",
+        "trusted": true
+       },
+       {
+        "t": 2310,
+        "what": "card",
+        "color": "#d27f7f"
+       },
+       {
+        "t": 2371,
+        "what": "input",
+        "value": "#ce6f6f",
+        "trusted": true
+       },
+       {
+        "t": 2380,
+        "what": "card",
+        "color": "#ce6f6f"
+       },
+       {
+        "t": 2438,
+        "what": "input",
+        "value": "#c96464",
+        "trusted": true
+       },
+       {
+        "t": 2441,
+        "what": "card",
+        "color": "#c96464"
+       },
+       {
+        "t": 2505,
+        "what": "input",
+        "value": "#c25656",
+        "trusted": true
+       },
+       {
+        "t": 2510,
+        "what": "card",
+        "color": "#c25656"
+       },
+       {
+        "t": 2573,
+        "what": "input",
+        "value": "#bd4c4c",
+        "trusted": true
+       },
+       {
+        "t": 2580,
+        "what": "card",
+        "color": "#bd4c4c"
+       },
+       {
+        "t": 2640,
+        "what": "input",
+        "value": "#ba4040",
+        "trusted": true
+       },
+       {
+        "t": 2642,
+        "what": "card",
+        "color": "#ba4040"
+       },
+       {
+        "t": 2706,
+        "what": "input",
+        "value": "#b63535",
+        "trusted": true
+       },
+       {
+        "t": 2710,
+        "what": "card",
+        "color": "#b63535"
+       }
+      ]
+     },
+     "inputs": 12,
+     "held": {
+      "changed": true,
+      "afterMs": 1006,
+      "diff": {
+       "removed": [
+        "\t\t\t\"height\":120"
+       ],
+       "added": [
+        "\t\t\t\"height\":120,",
+        "\t\t\t\"color\":\"#b63535\""
+       ]
+      }
+     },
+     "released": {
+      "data": {
+       "id": "t1",
+       "type": "text",
+       "text": "plain",
+       "kept": {
+        "a": 1
+       },
+       "x": 0,
+       "y": 0,
+       "width": 250,
+       "height": 120,
+       "color": "#b63535"
+      },
+      "history": {
+       "current": 3,
+       "len": 4
+      },
+      "state": {
+       "menu": true,
+       "row": true,
+       "input": "#b63535",
+       "colorInputs": 1,
+       "focus": "INPUT."
+      }
+     },
+     "releasedWrite": {
+      "changed": false,
+      "diff": {
+       "removed": [],
+       "added": []
+      }
+     },
+     "second": {
+      "data": {
+       "id": "t1",
+       "type": "text",
+       "text": "plain",
+       "kept": {
+        "a": 1
+       },
+       "x": 0,
+       "y": 0,
+       "width": 250,
+       "height": 120,
+       "color": "#35b6b4"
+      },
+      "history": {
+       "current": 4,
+       "len": 5
+      }
+     },
+     "secondWrite": {
+      "changed": true,
+      "afterMs": 1458,
+      "diff": {
+       "removed": [
+        "\t\t\t\"color\":\"#b63535\""
+       ],
+       "added": [
+        "\t\t\t\"color\":\"#35b6b4\""
+       ]
+      }
+     },
+     "closed": {
+      "data": {
+       "id": "t1",
+       "type": "text",
+       "text": "plain",
+       "kept": {
+        "a": 1
+       },
+       "x": 0,
+       "y": 0,
+       "width": 250,
+       "height": 120,
+       "color": "#35b6b4"
+      },
+      "history": {
+       "current": 5,
+       "len": 6
+      },
+      "state": {
+       "menu": true,
+       "row": false,
+       "input": null,
+       "colorInputs": 0,
+       "focus": "BODY.mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars theme-light show-inline-title is-floating-nav auto-full-screen show-ribbon show-view-header is-focused is-maximized"
+      },
+      "selection": [
+       "t1"
+      ]
+     },
+     "closedWrite": {
+      "changed": false,
+      "diff": {
+       "removed": [],
+       "added": []
+      }
+     },
+     "log": [
+      {
+       "t": 8,
+       "what": "click",
+       "value": "#000000",
+       "trusted": true
+      },
+      {
+       "t": 1927,
+       "what": "input",
+       "value": "#e8bbbb",
+       "trusted": true
+      },
+      {
+       "t": 1931,
+       "what": "card",
+       "color": "#e8bbbb"
+      },
+      {
+       "t": 2100,
+       "what": "input",
+       "value": "#e2abab",
+       "trusted": true
+      },
+      {
+       "t": 2102,
+       "what": "card",
+       "color": "#e2abab"
+      },
+      {
+       "t": 2168,
+       "what": "input",
+       "value": "#dd9c9c",
+       "trusted": true
+      },
+      {
+       "t": 2170,
+       "what": "card",
+       "color": "#dd9c9c"
+      },
+      {
+       "t": 2235,
+       "what": "input",
+       "value": "#d88d8d",
+       "trusted": true
+      },
+      {
+       "t": 2240,
+       "what": "card",
+       "color": "#d88d8d"
+      },
+      {
+       "t": 2301,
+       "what": "input",
+       "value": "#d27f7f",
+       "trusted": true
+      },
+      {
+       "t": 2310,
+       "what": "card",
+       "color": "#d27f7f"
+      },
+      {
+       "t": 2371,
+       "what": "input",
+       "value": "#ce6f6f",
+       "trusted": true
+      },
+      {
+       "t": 2380,
+       "what": "card",
+       "color": "#ce6f6f"
+      },
+      {
+       "t": 2438,
+       "what": "input",
+       "value": "#c96464",
+       "trusted": true
+      },
+      {
+       "t": 2441,
+       "what": "card",
+       "color": "#c96464"
+      },
+      {
+       "t": 2505,
+       "what": "input",
+       "value": "#c25656",
+       "trusted": true
+      },
+      {
+       "t": 2510,
+       "what": "card",
+       "color": "#c25656"
+      },
+      {
+       "t": 2573,
+       "what": "input",
+       "value": "#bd4c4c",
+       "trusted": true
+      },
+      {
+       "t": 2580,
+       "what": "card",
+       "color": "#bd4c4c"
+      },
+      {
+       "t": 2640,
+       "what": "input",
+       "value": "#ba4040",
+       "trusted": true
+      },
+      {
+       "t": 2642,
+       "what": "card",
+       "color": "#ba4040"
+      },
+      {
+       "t": 2706,
+       "what": "input",
+       "value": "#b63535",
+       "trusted": true
+      },
+      {
+       "t": 2710,
+       "what": "card",
+       "color": "#b63535"
+      },
+      {
+       "t": 2970,
+       "what": "history",
+       "current": 3
+      },
+      {
+       "t": 8555,
+       "what": "input",
+       "value": "#35b6b4",
+       "trusted": true
+      },
+      {
+       "t": 8560,
+       "what": "card",
+       "color": "#35b6b4"
+      },
+      {
+       "t": 8820,
+       "what": "history",
+       "current": 4
+      },
+      {
+       "t": 10737,
+       "what": "change",
+       "value": "#35b6b4",
+       "trusted": true
+      },
+      {
+       "t": 10737,
+       "what": "blur",
+       "value": "#35b6b4",
+       "trusted": true
+      },
+      {
+       "t": 11000,
+       "what": "history",
+       "current": 5
+      }
+     ],
+     "logAtClose": 27,
+     "wholeDiff": {
+      "removed": [
+       "\t\t\t\"height\":120"
+      ],
+      "added": [
+       "\t\t\t\"height\":120,",
+       "\t\t\t\"color\":\"#35b6b4\""
+      ]
+     }
+    },
+    "undo": {
+     "ok": true,
+     "ms": 2018,
+     "res": [
+      {
+       "color": "#35b6b4",
+       "history": {
+        "current": 4,
+        "len": 6
+       }
+      },
+      {
+       "color": "#b63535",
+       "history": {
+        "current": 3,
+        "len": 6
+       }
+      },
+      {
+       "color": null,
+       "history": {
+        "current": 2,
+        "len": 6
+       }
+      },
+      {
+       "color": null,
+       "history": {
+        "current": 1,
+        "len": 6
+       }
+      },
+      {
+       "color": null,
+       "history": {
+        "current": 0,
+        "len": 6
+       }
+      },
+      {
+       "color": null,
+       "history": {
+        "current": 0,
+        "len": 6
+       }
+      }
+     ],
+     "equalsStart": false,
+     "diffFromStart": {
+      "removed": [
+       "\t\t{\"id\":\"t1\",\"type\":\"text\",\"text\":\"plain\",\"x\":0,\"y\":0,\"width\":250,\"height\":120,\"kept\":{\"a\":1}},",
+       "\t\t{\"id\":\"hand\",\"type\":\"file\",\"file\":\"pic.png\",\"x\":3400,\"y\":1000,\"width\":300,\"height\":320}"
+      ],
+      "added": [
+       "\t\t{",
+       "\t\t\t\"id\":\"t1\",",
+       "\t\t\t\"type\":\"text\",",
+       "\t\t\t\"text\":\"plain\",",
+       "\t\t\t\"kept\":{\"a\":1},",
+       "\t\t\t\"x\":0,",
+       "\t\t\t\"y\":0,",
+       "\t\t\t\"width\":250,",
+       "\t\t\t\"height\":120",
+       "\t\t},",
+       "\t\t{\"id\":\"hand\",\"type\":\"file\",\"file\":\"pic.png\",\"x\":3400,\"y\":1000,\"width\":300,\"height\":225}"
+      ]
+     }
+    },
+    "escape-after-pick": {
+     "ok": true,
+     "ms": 5690,
+     "start": "1",
+     "h0": {
+      "current": 0,
+      "len": 6
+     },
+     "h1": {
+      "current": 2,
+      "len": 3
+     },
+     "color": "#000000",
+     "state": {
+      "menu": true,
+      "row": true,
+      "input": "#000000",
+      "colorInputs": 1,
+      "focus": "INPUT."
+     },
+     "selection": [
+      "t2"
+     ],
+     "log": [
+      {
+       "t": 5,
+       "what": "click",
+       "value": "#000000",
+       "trusted": true
+      },
+      {
+       "t": 1936,
+       "what": "input",
+       "value": "#9a3c3c",
+       "trusted": true
+      },
+      {
+       "t": 1940,
+       "what": "card",
+       "color": "#9a3c3c"
+      },
+      {
+       "t": 2200,
+       "what": "history",
+       "current": 1
+      },
+      {
+       "t": 2415,
+       "what": "input",
+       "value": "#000000",
+       "trusted": true
+      },
+      {
+       "t": 2417,
+       "what": "card",
+       "color": "#000000"
+      },
+      {
+       "t": 2680,
+       "what": "history",
+       "current": 2
+      }
+     ],
+     "diff": {
+      "removed": [
+       "\t\t{\"id\":\"t2\",\"type\":\"text\",\"text\":\"red\",\"x\":400,\"y\":0,\"width\":250,\"height\":120,\"color\":\"1\"},"
+      ],
+      "added": [
+       "\t\t{\"id\":\"t2\",\"type\":\"text\",\"text\":\"red\",\"x\":400,\"y\":0,\"width\":250,\"height\":120,\"color\":\"#000000\"},"
+      ]
+     },
+     "afterMs": 1055
+    },
+    "enter-after-pick": {
+     "ok": true,
+     "ms": 5686,
+     "start": "#000000",
+     "h0": {
+      "current": 2,
+      "len": 3
+     },
+     "h1": {
+      "current": 4,
+      "len": 5
+     },
+     "color": "#cd8e8e",
+     "state": {
+      "menu": true,
+      "row": false,
+      "input": null,
+      "colorInputs": 0,
+      "focus": "BODY.mod-linux is-frameless is-hidden-frameless obsidian-app styled-scrollbars theme-light show-inline-title is-floating-nav auto-full-screen show-ribbon show-view-header is-focused is-maximized"
+     },
+     "selection": [
+      "t2"
+     ],
+     "log": [
+      {
+       "t": 5,
+       "what": "click",
+       "value": "#000000",
+       "trusted": true
+      },
+      {
+       "t": 1933,
+       "what": "input",
+       "value": "#cd8e8e",
+       "trusted": true
+      },
+      {
+       "t": 1940,
+       "what": "card",
+       "color": "#cd8e8e"
+      },
+      {
+       "t": 2200,
+       "what": "history",
+       "current": 3
+      },
+      {
+       "t": 2407,
+       "what": "change",
+       "value": "#cd8e8e",
+       "trusted": true
+      },
+      {
+       "t": 2407,
+       "what": "blur",
+       "value": "#cd8e8e",
+       "trusted": true
+      },
+      {
+       "t": 2670,
+       "what": "history",
+       "current": 4
+      }
+     ],
+     "diff": {
+      "removed": [
+       "\t\t{\"id\":\"t2\",\"type\":\"text\",\"text\":\"red\",\"x\":400,\"y\":0,\"width\":250,\"height\":120,\"color\":\"#000000\"},"
+      ],
+      "added": [
+       "\t\t{\"id\":\"t2\",\"type\":\"text\",\"text\":\"red\",\"x\":400,\"y\":0,\"width\":250,\"height\":120,\"color\":\"#cd8e8e\"},"
+      ]
+     },
+     "afterMs": 1054
+    },
+    "escape-untouched": {
+     "ok": true,
+     "ms": 8025,
+     "start": null,
+     "h0": {
+      "current": 4,
+      "len": 5
+     },
+     "h1": {
+      "current": 4,
+      "len": 5
+     },
+     "color": null,
+     "state": {
+      "menu": true,
+      "row": true,
+      "input": "#000000",
+      "colorInputs": 1,
+      "focus": "INPUT."
+     },
+     "selection": [
+      "t1"
+     ],
+     "log": [
+      {
+       "t": 4,
+       "what": "click",
+       "value": "#000000",
+       "trusted": true
+      }
+     ],
+     "diff": {
+      "removed": [],
+      "added": []
+     },
+     "afterMs": 4012
+    },
+    "outside-untouched": {
+     "ok": true,
+     "ms": 8434,
+     "start": null,
+     "h0": {
+      "current": 4,
+      "len": 5
+     },
+     "h1": {
+      "current": 4,
+      "len": 5
+     },
+     "color": null,
+     "state": {
+      "menu": true,
+      "row": true,
+      "input": "#000000",
+      "colorInputs": 1,
+      "focus": "INPUT."
+     },
+     "selection": [
+      "t1"
+     ],
+     "log": [
+      {
+       "t": 5,
+       "what": "click",
+       "value": "#000000",
+       "trusted": true
+      }
+     ],
+     "diff": {
+      "removed": [],
+      "added": []
+     },
+     "afterMs": 4016
+    },
+    "hex-card": {
+     "ok": true,
+     "ms": 5691,
+     "start": "#AbC123",
+     "h0": {
+      "current": 4,
+      "len": 5
+     },
+     "h1": {
+      "current": 6,
+      "len": 7
+     },
+     "color": "#abc123",
+     "state": {
+      "menu": true,
+      "row": true,
+      "input": "#abc123",
+      "colorInputs": 1,
+      "focus": "INPUT."
+     },
+     "selection": [
+      "t3"
+     ],
+     "log": [
+      {
+       "t": 4,
+       "what": "click",
+       "value": "#abc123",
+       "trusted": true
+      },
+      {
+       "t": 1933,
+       "what": "input",
+       "value": "#d9fa05",
+       "trusted": true
+      },
+      {
+       "t": 1940,
+       "what": "card",
+       "color": "#d9fa05"
+      },
+      {
+       "t": 2200,
+       "what": "history",
+       "current": 5
+      },
+      {
+       "t": 2413,
+       "what": "input",
+       "value": "#abc123",
+       "trusted": true
+      },
+      {
+       "t": 2415,
+       "what": "card",
+       "color": "#abc123"
+      },
+      {
+       "t": 2680,
+       "what": "history",
+       "current": 6
+      }
+     ],
+     "diff": {
+      "removed": [
+       "\t\t{\"id\":\"t3\",\"type\":\"text\",\"text\":\"hex\",\"x\":800,\"y\":0,\"width\":250,\"height\":120,\"color\":\"#AbC123\"},"
+      ],
+      "added": [
+       "\t\t{\"id\":\"t3\",\"type\":\"text\",\"text\":\"hex\",\"x\":800,\"y\":0,\"width\":250,\"height\":120,\"color\":\"#abc123\"},"
+      ]
+     },
+     "afterMs": 1055
+    },
+    "others": {
+     "ok": true,
+     "ms": 16160,
+     "e1": {
+      "h0": {
+       "current": 6,
+       "len": 7
+      },
+      "h1": {
+       "current": 8,
+       "len": 9
+      },
+      "diff": {
+       "removed": [
+        "\t\t{\"id\":\"e1\",\"fromNode\":\"t1\",\"fromSide\":\"right\",\"toNode\":\"t2\",\"toSide\":\"left\",\"label\":\"kept\"}"
+       ],
+       "added": [
+        "\t\t{\"id\":\"e1\",\"fromNode\":\"t1\",\"fromSide\":\"right\",\"toNode\":\"t2\",\"toSide\":\"left\",\"color\":\"#000000\",\"label\":\"kept\"}"
+       ]
+      },
+      "log": [
+       {
+        "t": 5,
+        "what": "click",
+        "value": "#000000",
+        "trusted": true
+       },
+       {
+        "t": 1936,
+        "what": "input",
+        "value": "#811818",
+        "trusted": true
+       },
+       {
+        "t": 1940,
+        "what": "card",
+        "color": "#811818"
+       },
+       {
+        "t": 2200,
+        "what": "history",
+        "current": 7
+       },
+       {
+        "t": 2416,
+        "what": "input",
+        "value": "#000000",
+        "trusted": true
+       },
+       {
+        "t": 2418,
+        "what": "card",
+        "color": "#000000"
+       },
+       {
+        "t": 2680,
+        "what": "history",
+        "current": 8
+       }
+      ]
+     },
+     "g1": {
+      "h0": {
+       "current": 9,
+       "len": 10
+      },
+      "h1": {
+       "current": 11,
+       "len": 12
+      },
+      "diff": {
+       "removed": [
+        "\t\t{\"id\":\"g1\",\"type\":\"group\",\"x\":-40,\"y\":560,\"width\":520,\"height\":260,\"label\":\"Group\"},"
+       ],
+       "added": [
+        "\t\t{\"id\":\"g1\",\"type\":\"group\",\"x\":-40,\"y\":560,\"width\":520,\"height\":260,\"color\":\"#000000\",\"label\":\"Group\"},"
+       ]
+      },
+      "log": [
+       {
+        "t": 5,
+        "what": "click",
+        "value": "#000000",
+        "trusted": true
+       },
+       {
+        "t": 1936,
+        "what": "input",
+        "value": "#811818",
+        "trusted": true
+       },
+       {
+        "t": 1941,
+        "what": "card",
+        "color": "#811818"
+       },
+       {
+        "t": 2200,
+        "what": "history",
+        "current": 10
+       },
+       {
+        "t": 2418,
+        "what": "input",
+        "value": "#000000",
+        "trusted": true
+       },
+       {
+        "t": 2421,
+        "what": "card",
+        "color": "#000000"
+       },
+       {
+        "t": 2680,
+        "what": "history",
+        "current": 11
+       }
+      ]
+     },
+     "t1+t4+e1": {
+      "h0": {
+       "current": 11,
+       "len": 12
+      },
+      "h1": {
+       "current": 13,
+       "len": 14
+      },
+      "diff": {
+       "removed": [
+        "\t\t\t\"height\":120",
+        "\t\t{\"id\":\"t4\",\"type\":\"text\",\"text\":\"short\",\"x\":1200,\"y\":0,\"width\":250,\"height\":120,\"color\":\"#0f0\"},"
+       ],
+       "added": [
+        "\t\t\t\"height\":120,",
+        "\t\t\t\"color\":\"#000000\"",
+        "\t\t{\"id\":\"t4\",\"type\":\"text\",\"text\":\"short\",\"x\":1200,\"y\":0,\"width\":250,\"height\":120,\"color\":\"#000000\"},"
+       ]
+      },
+      "log": [
+       {
+        "t": 7,
+        "what": "click",
+        "value": "#000000",
+        "trusted": true
+       },
+       {
+        "t": 1934,
+        "what": "input",
+        "value": "#811818",
+        "trusted": true
+       },
+       {
+        "t": 1940,
+        "what": "card",
+        "color": "#811818"
+       },
+       {
+        "t": 2200,
+        "what": "history",
+        "current": 12
+       },
+       {
+        "t": 2413,
+        "what": "input",
+        "value": "#000000",
+        "trusted": true
+       },
+       {
+        "t": 2418,
+        "what": "card",
+        "color": "#000000"
+       },
+       {
+        "t": 2680,
+        "what": "history",
+        "current": 13
+       }
+      ]
+     }
+    },
+    "preset-over-custom": {
+     "ok": true,
+     "ms": 3421,
+     "state": {
+      "menu": true,
+      "row": false,
+      "input": null,
+      "colorInputs": 0,
+      "focus": "DIV.canvas-wrapper node-insert-event"
+     },
+     "diff": {
+      "removed": [
+       "\t\t{\"id\":\"t3\",\"type\":\"text\",\"text\":\"hex\",\"x\":800,\"y\":0,\"width\":250,\"height\":120,\"color\":\"#abc123\"},"
+      ],
+      "added": [
+       "\t\t{\"id\":\"t3\",\"type\":\"text\",\"text\":\"hex\",\"x\":800,\"y\":0,\"width\":250,\"height\":120,\"color\":\"4\"},"
+      ]
+     }
+    },
+    "swap-wide": {
+     "ok": true,
+     "ms": 8699,
+     "typedE": [
+      "near.png",
+      "wide.png",
+      "square.png"
+     ],
+     "picked": [
+      "wide.png"
+     ],
+     "was": {
+      "id": "iwide",
+      "type": "file",
+      "file": "pic.png",
+      "x": 0,
+      "y": 1000,
+      "width": 260,
+      "height": 195
+     },
+     "seen": [
+      {
+       "t": 10,
+       "d": {
+        "id": "iwide",
+        "type": "file",
+        "file": "wide.png",
+        "x": 0,
+        "y": 1000,
+        "width": 260,
+        "height": 195
+       },
+       "h": {
+        "current": 14,
+        "len": 15
+       }
+      },
+      {
+       "t": 27,
+       "d": {
+        "id": "iwide",
+        "type": "file",
+        "file": "wide.png",
+        "x": 0,
+        "y": 1000,
+        "width": 260,
+        "height": 65
+       },
+       "h": {
+        "current": 15,
+        "len": 16
+       }
+      }
+     ],
+     "now": {
+      "id": "iwide",
+      "type": "file",
+      "file": "wide.png",
+      "x": 0,
+      "y": 1000,
+      "width": 260,
+      "height": 65
+     },
+     "h0": {
+      "current": 14,
+      "len": 15
+     },
+     "h1": {
+      "current": 15,
+      "len": 16
+     },
+     "undoneByOne": true,
+     "undone": {
+      "id": "iwide",
+      "type": "file",
+      "file": "pic.png",
+      "x": 0,
+      "y": 1000,
+      "width": 260,
+      "height": 195
+     },
+     "diff": {
+      "removed": [
+       "\t\t{\"id\":\"iwide\",\"type\":\"file\",\"file\":\"pic.png\",\"x\":0,\"y\":1000,\"width\":260,\"height\":195},"
+      ],
+      "added": [
+       "\t\t{\"id\":\"iwide\",\"type\":\"file\",\"file\":\"wide.png\",\"x\":0,\"y\":1000,\"width\":260,\"height\":65},"
+      ]
+     }
+    },
+    "swap-tall": {
+     "ok": true,
+     "ms": 8669,
+     "typedE": [
+      "near.png",
+      "wide.png",
+      "square.png"
+     ],
+     "picked": [
+      "tall.png"
+     ],
+     "was": {
+      "id": "itall",
+      "type": "file",
+      "file": "pic.png",
+      "x": 400,
+      "y": 1000,
+      "width": 260,
+      "height": 195
+     },
+     "seen": [
+      {
+       "t": 3,
+       "d": {
+        "id": "itall",
+        "type": "file",
+        "file": "tall.png",
+        "x": 400,
+        "y": 1000,
+        "width": 260,
+        "height": 195
+       },
+       "h": {
+        "current": 15,
+        "len": 16
+       }
+      },
+      {
+       "t": 20,
+       "d": {
+        "id": "itall",
+        "type": "file",
+        "file": "tall.png",
+        "x": 400,
+        "y": 1000,
+        "width": 260,
+        "height": 195
+       },
+       "h": {
+        "current": 16,
+        "len": 17
+       }
+      },
+      {
+       "t": 35,
+       "d": {
+        "id": "itall",
+        "type": "file",
+        "file": "tall.png",
+        "x": 400,
+        "y": 1000,
+        "width": 49,
+        "height": 195
+       },
+       "h": {
+        "current": 16,
+        "len": 17
+       }
+      }
+     ],
+     "now": {
+      "id": "itall",
+      "type": "file",
+      "file": "tall.png",
+      "x": 400,
+      "y": 1000,
+      "width": 49,
+      "height": 195
+     },
+     "h0": {
+      "current": 15,
+      "len": 16
+     },
+     "h1": {
+      "current": 16,
+      "len": 17
+     },
+     "undoneByOne": true,
+     "undone": {
+      "id": "itall",
+      "type": "file",
+      "file": "pic.png",
+      "x": 400,
+      "y": 1000,
+      "width": 260,
+      "height": 195
+     },
+     "diff": {
+      "removed": [
+       "\t\t{\"id\":\"itall\",\"type\":\"file\",\"file\":\"pic.png\",\"x\":400,\"y\":1000,\"width\":260,\"height\":195},"
+      ],
+      "added": [
+       "\t\t{\"id\":\"itall\",\"type\":\"file\",\"file\":\"tall.png\",\"x\":400,\"y\":1000,\"width\":49,\"height\":195},"
+      ]
+     }
+    },
+    "swap-square": {
+     "ok": true,
+     "ms": 8758,
+     "typedE": [
+      "near.png",
+      "wide.png",
+      "square.png"
+     ],
+     "picked": [
+      "square.png"
+     ],
+     "was": {
+      "id": "isquare",
+      "type": "file",
+      "file": "pic.png",
+      "x": 800,
+      "y": 1000,
+      "width": 260,
+      "height": 195
+     },
+     "seen": [
+      {
+       "t": 6,
+       "d": {
+        "id": "isquare",
+        "type": "file",
+        "file": "square.png",
+        "x": 800,
+        "y": 1000,
+        "width": 260,
+        "height": 195
+       },
+       "h": {
+        "current": 16,
+        "len": 17
+       }
+      },
+      {
+       "t": 22,
+       "d": {
+        "id": "isquare",
+        "type": "file",
+        "file": "square.png",
+        "x": 800,
+        "y": 1000,
+        "width": 195,
+        "height": 195
+       },
+       "h": {
+        "current": 17,
+        "len": 18
+       }
+      }
+     ],
+     "now": {
+      "id": "isquare",
+      "type": "file",
+      "file": "square.png",
+      "x": 800,
+      "y": 1000,
+      "width": 195,
+      "height": 195
+     },
+     "h0": {
+      "current": 16,
+      "len": 17
+     },
+     "h1": {
+      "current": 17,
+      "len": 18
+     },
+     "undoneByOne": true,
+     "undone": {
+      "id": "isquare",
+      "type": "file",
+      "file": "pic.png",
+      "x": 800,
+      "y": 1000,
+      "width": 260,
+      "height": 195
+     },
+     "diff": {
+      "removed": [
+       "\t\t{\"id\":\"isquare\",\"type\":\"file\",\"file\":\"pic.png\",\"x\":800,\"y\":1000,\"width\":260,\"height\":195},"
+      ],
+      "added": [
+       "\t\t{\"id\":\"isquare\",\"type\":\"file\",\"file\":\"square.png\",\"x\":800,\"y\":1000,\"width\":195,\"height\":195},"
+      ]
+     }
+    },
+    "swap-small": {
+     "ok": true,
+     "ms": 8708,
+     "typedE": [
+      "near.png",
+      "wide.png",
+      "square.png"
+     ],
+     "picked": [
+      "small.png"
+     ],
+     "was": {
+      "id": "ismall",
+      "type": "file",
+      "file": "pic.png",
+      "x": 1200,
+      "y": 1000,
+      "width": 260,
+      "height": 195
+     },
+     "seen": [
+      {
+       "t": 8,
+       "d": {
+        "id": "ismall",
+        "type": "file",
+        "file": "small.png",
+        "x": 1200,
+        "y": 1000,
+        "width": 260,
+        "height": 195
+       },
+       "h": {
+        "current": 17,
+        "len": 18
+       }
+      },
+      {
+       "t": 24,
+       "d": {
+        "id": "ismall",
+        "type": "file",
+        "file": "small.png",
+        "x": 1200,
+        "y": 1000,
+        "width": 260,
+        "height": 111
+       },
+       "h": {
+        "current": 18,
+        "len": 19
+       }
+      }
+     ],
+     "now": {
+      "id": "ismall",
+      "type": "file",
+      "file": "small.png",
+      "x": 1200,
+      "y": 1000,
+      "width": 260,
+      "height": 111
+     },
+     "h0": {
+      "current": 17,
+      "len": 18
+     },
+     "h1": {
+      "current": 18,
+      "len": 19
+     },
+     "undoneByOne": true,
+     "undone": {
+      "id": "ismall",
+      "type": "file",
+      "file": "pic.png",
+      "x": 1200,
+      "y": 1000,
+      "width": 260,
+      "height": 195
+     },
+     "diff": {
+      "removed": [
+       "\t\t{\"id\":\"ismall\",\"type\":\"file\",\"file\":\"pic.png\",\"x\":1200,\"y\":1000,\"width\":260,\"height\":195},"
+      ],
+      "added": [
+       "\t\t{\"id\":\"ismall\",\"type\":\"file\",\"file\":\"small.png\",\"x\":1200,\"y\":1000,\"width\":260,\"height\":111},"
+      ]
+     }
+    },
+    "swap-big": {
+     "ok": true,
+     "ms": 8625,
+     "typedE": [
+      "near.png",
+      "wide.png",
+      "square.png"
+     ],
+     "picked": [
+      "big.png"
+     ],
+     "was": {
+      "id": "ibig",
+      "type": "file",
+      "file": "pic.png",
+      "x": 1600,
+      "y": 1000,
+      "width": 260,
+      "height": 195
+     },
+     "seen": [
+      {
+       "t": 3,
+       "d": {
+        "id": "ibig",
+        "type": "file",
+        "file": "big.png",
+        "x": 1600,
+        "y": 1000,
+        "width": 260,
+        "height": 195
+       },
+       "h": {
+        "current": 18,
+        "len": 19
+       }
+      },
+      {
+       "t": 20,
+       "d": {
+        "id": "ibig",
+        "type": "file",
+        "file": "big.png",
+        "x": 1600,
+        "y": 1000,
+        "width": 260,
+        "height": 96
+       },
+       "h": {
+        "current": 19,
+        "len": 20
+       }
+      }
+     ],
+     "now": {
+      "id": "ibig",
+      "type": "file",
+      "file": "big.png",
+      "x": 1600,
+      "y": 1000,
+      "width": 260,
+      "height": 96
+     },
+     "h0": {
+      "current": 18,
+      "len": 19
+     },
+     "h1": {
+      "current": 19,
+      "len": 20
+     },
+     "undoneByOne": true,
+     "undone": {
+      "id": "ibig",
+      "type": "file",
+      "file": "pic.png",
+      "x": 1600,
+      "y": 1000,
+      "width": 260,
+      "height": 195
+     },
+     "diff": {
+      "removed": [
+       "\t\t{\"id\":\"ibig\",\"type\":\"file\",\"file\":\"pic.png\",\"x\":1600,\"y\":1000,\"width\":260,\"height\":195},"
+      ],
+      "added": [
+       "\t\t{\"id\":\"ibig\",\"type\":\"file\",\"file\":\"big.png\",\"x\":1600,\"y\":1000,\"width\":260,\"height\":96},"
+      ]
+     }
+    },
+    "swap-near": {
+     "ok": true,
+     "ms": 8671,
+     "typedE": [
+      "near.png",
+      "wide.png",
+      "square.png"
+     ],
+     "picked": [
+      "near.png"
+     ],
+     "was": {
+      "id": "inear",
+      "type": "file",
+      "file": "pic.png",
+      "x": 2400,
+      "y": 1000,
+      "width": 260,
+      "height": 195
+     },
+     "seen": [
+      {
+       "t": 3,
+       "d": {
+        "id": "inear",
+        "type": "file",
+        "file": "near.png",
+        "x": 2400,
+        "y": 1000,
+        "width": 260,
+        "height": 195
+       },
+       "h": {
+        "current": 19,
+        "len": 20
+       }
+      },
+      {
+       "t": 19,
+       "d": {
+        "id": "inear",
+        "type": "file",
+        "file": "near.png",
+        "x": 2400,
+        "y": 1000,
+        "width": 260,
+        "height": 192
+       },
+       "h": {
+        "current": 20,
+        "len": 21
+       }
+      }
+     ],
+     "now": {
+      "id": "inear",
+      "type": "file",
+      "file": "near.png",
+      "x": 2400,
+      "y": 1000,
+      "width": 260,
+      "height": 192
+     },
+     "h0": {
+      "current": 19,
+      "len": 20
+     },
+     "h1": {
+      "current": 20,
+      "len": 21
+     },
+     "undoneByOne": true,
+     "undone": {
+      "id": "inear",
+      "type": "file",
+      "file": "pic.png",
+      "x": 2400,
+      "y": 1000,
+      "width": 260,
+      "height": 195
+     },
+     "diff": {
+      "removed": [
+       "\t\t{\"id\":\"inear\",\"type\":\"file\",\"file\":\"pic.png\",\"x\":2400,\"y\":1000,\"width\":260,\"height\":195},"
+      ],
+      "added": [
+       "\t\t{\"id\":\"inear\",\"type\":\"file\",\"file\":\"near.png\",\"x\":2400,\"y\":1000,\"width\":260,\"height\":192},"
+      ]
+     }
+    },
+    "swap-image-to-note": {
+     "ok": true,
+     "ms": 3630,
+     "typedE": [
+      "near.png",
+      "wide.png",
+      "square.png"
+     ],
+     "picked": []
+    },
+    "swap-note-to-image": {
+     "ok": true,
+     "ms": 8683,
+     "typedE": [
+      "Other"
+     ],
+     "picked": [
+      "wide.pngEnter to create"
+     ],
+     "was": {
+      "id": "n2i",
+      "type": "file",
+      "file": "Other.md",
+      "x": 3000,
+      "y": 1000,
+      "width": 300,
+      "height": 260
+     },
+     "seen": [
+      {
+       "t": 23,
+       "d": {
+        "id": "n2i",
+        "type": "file",
+        "file": "wide.png.md",
+        "x": 3000,
+        "y": 1000,
+        "width": 300,
+        "height": 260
+       },
+       "h": {
+        "current": 20,
+        "len": 21
+       }
+      },
+      {
+       "t": 263,
+       "d": {
+        "id": "n2i",
+        "type": "file",
+        "file": "wide.png.md",
+        "x": 3000,
+        "y": 1000,
+        "width": 300,
+        "height": 260
+       },
+       "h": {
+        "current": 21,
+        "len": 22
+       }
+      }
+     ],
+     "now": {
+      "id": "n2i",
+      "type": "file",
+      "file": "wide.png.md",
+      "x": 3000,
+      "y": 1000,
+      "width": 300,
+      "height": 260
+     },
+     "h0": {
+      "current": 20,
+      "len": 21
+     },
+     "h1": {
+      "current": 21,
+      "len": 22
+     },
+     "undoneByOne": true,
+     "undone": {
+      "id": "n2i",
+      "type": "file",
+      "file": "Other.md",
+      "x": 3000,
+      "y": 1000,
+      "width": 300,
+      "height": 260
+     },
+     "diff": {
+      "removed": [
+       "\t\t{\"id\":\"n2i\",\"type\":\"file\",\"file\":\"Other.md\",\"x\":3000,\"y\":1000,\"width\":300,\"height\":260},"
+      ],
+      "added": [
+       "\t\t{\"id\":\"n2i\",\"type\":\"file\",\"file\":\"wide.png.md\",\"x\":3000,\"y\":1000,\"width\":300,\"height\":260},"
+      ]
+     }
+    },
+    "swap-back-to-note": {
+     "ok": true,
+     "ms": 8545,
+     "typedE": [
+      "Other",
+      "wide.png"
+     ],
+     "picked": [
+      "Other"
+     ],
+     "was": {
+      "id": "n2i",
+      "type": "file",
+      "file": "wide.png.md",
+      "x": 3000,
+      "y": 1000,
+      "width": 300,
+      "height": 260
+     },
+     "seen": [
+      {
+       "t": 3,
+       "d": {
+        "id": "n2i",
+        "type": "file",
+        "file": "Other.md",
+        "x": 3000,
+        "y": 1000,
+        "width": 300,
+        "height": 260
+       },
+       "h": {
+        "current": 21,
+        "len": 22
+       }
+      },
+      {
+       "t": 263,
+       "d": {
+        "id": "n2i",
+        "type": "file",
+        "file": "Other.md",
+        "x": 3000,
+        "y": 1000,
+        "width": 300,
+        "height": 260
+       },
+       "h": {
+        "current": 22,
+        "len": 23
+       }
+      }
+     ],
+     "now": {
+      "id": "n2i",
+      "type": "file",
+      "file": "Other.md",
+      "x": 3000,
+      "y": 1000,
+      "width": 300,
+      "height": 260
+     },
+     "h0": {
+      "current": 21,
+      "len": 22
+     },
+     "h1": {
+      "current": 22,
+      "len": 23
+     },
+     "undoneByOne": true,
+     "undone": {
+      "id": "n2i",
+      "type": "file",
+      "file": "wide.png.md",
+      "x": 3000,
+      "y": 1000,
+      "width": 300,
+      "height": 260
+     },
+     "diff": {
+      "removed": [
+       "\t\t{\"id\":\"n2i\",\"type\":\"file\",\"file\":\"wide.png.md\",\"x\":3000,\"y\":1000,\"width\":300,\"height\":260},"
+      ],
+      "added": [
+       "\t\t{\"id\":\"n2i\",\"type\":\"file\",\"file\":\"Other.md\",\"x\":3000,\"y\":1000,\"width\":300,\"height\":260},"
+      ]
+     }
+    },
+    "swap-hand": {
+     "ok": true,
+     "ms": 8755,
+     "typedE": [
+      "near.png",
+      "wide.png",
+      "square.png"
+     ],
+     "picked": [
+      "square.png"
+     ],
+     "was": {
+      "id": "hand",
+      "type": "file",
+      "file": "pic.png",
+      "x": 3400,
+      "y": 1000,
+      "width": 300,
+      "height": 225
+     },
+     "seen": [
+      {
+       "t": 3,
+       "d": {
+        "id": "hand",
+        "type": "file",
+        "file": "square.png",
+        "x": 3400,
+        "y": 1000,
+        "width": 300,
+        "height": 225
+       },
+       "h": {
+        "current": 22,
+        "len": 23
+       }
+      },
+      {
+       "t": 19,
+       "d": {
+        "id": "hand",
+        "type": "file",
+        "file": "square.png",
+        "x": 3400,
+        "y": 1000,
+        "width": 225,
+        "height": 225
+       },
+       "h": {
+        "current": 23,
+        "len": 24
+       }
+      }
+     ],
+     "now": {
+      "id": "hand",
+      "type": "file",
+      "file": "square.png",
+      "x": 3400,
+      "y": 1000,
+      "width": 225,
+      "height": 225
+     },
+     "h0": {
+      "current": 22,
+      "len": 23
+     },
+     "h1": {
+      "current": 23,
+      "len": 24
+     },
+     "undoneByOne": true,
+     "undone": {
+      "id": "hand",
+      "type": "file",
+      "file": "pic.png",
+      "x": 3400,
+      "y": 1000,
+      "width": 300,
+      "height": 225
+     },
+     "diff": {
+      "removed": [
+       "\t\t{\"id\":\"hand\",\"type\":\"file\",\"file\":\"pic.png\",\"x\":3400,\"y\":1000,\"width\":300,\"height\":225}"
+      ],
+      "added": [
+       "\t\t{\"id\":\"hand\",\"type\":\"file\",\"file\":\"square.png\",\"x\":3400,\"y\":1000,\"width\":225,\"height\":225}"
+      ]
+     }
+    }
+   },
+   "order": [
+    "open",
+    "swatches",
+    "mixed-and-icons",
+    "warm-up",
+    "drag",
+    "undo",
+    "escape-after-pick",
+    "enter-after-pick",
+    "escape-untouched",
+    "outside-untouched",
+    "hex-card",
+    "others",
+    "preset-over-custom",
+    "swap-wide",
+    "swap-tall",
+    "swap-square",
+    "swap-small",
+    "swap-big",
+    "swap-near",
+    "swap-image-to-note",
+    "swap-note-to-image",
+    "swap-back-to-note",
+    "swap-hand"
+   ],
+   "elapsedMs": 178058,
+   "versionAtStart": "New tab - vault-r6 - Obsidian 1.15.1 | obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+   "versionAtEnd": "Colour - vault-r6 - Obsidian 1.15.1 | obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36"
+  }
+ }
+}

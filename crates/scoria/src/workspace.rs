@@ -764,10 +764,10 @@ impl SharedPlugins {
     /// -- are the old runtime's: the plugins loaded since, or another
     /// vault's, are not told of them, and no handler is called to write to
     /// a file on their account.
-    fn deliver(
+    fn deliver<E: Into<scoria_plugin::Happened>>(
         &self,
         generation: u64,
-        waiting: Vec<scoria_plugin::Event>,
+        waiting: Vec<E>,
         context: &scoria_plugin::RunContext,
     ) -> Option<(Vec<scoria_plugin::Delivery>, bool)> {
         let loaded = || {
@@ -932,11 +932,54 @@ struct PluginEvents {
     /// Whether any loaded plugin listens: when none does, nothing is kept.
     wanted: bool,
     /// What happened since the last delivery took its events.
-    waiting: Vec<scoria_plugin::Event>,
+    waiting: Vec<scoria_plugin::Happened>,
+    /// Whether a loaded plugin listens for `file-open` or
+    /// `active-leaf-change`: when none does, the active leaf is not watched.
+    workspace: bool,
+    /// The active leaf the plugins were last told of, `None` inside for a
+    /// window with none; `None` until they have been told of any, as when
+    /// they have just been loaded.
+    leaf: Option<Option<ToldLeaf>>,
     /// A delivery is under way on a background thread.
     delivering: bool,
     /// The runtime still holds events the last delivery left for the next.
     more: bool,
+}
+
+/// A leaf as the plugins were told of it: which tab of which group, and
+/// what `active-leaf-change` says of it.
+#[cfg(feature = "plugins")]
+#[derive(Debug, Clone, PartialEq)]
+struct ToldLeaf {
+    group: u64,
+    tab: u64,
+    leaf: scoria_plugin::Leaf,
+}
+
+/// What the plugins are told when the active leaf is `now` and they were
+/// last told `told`, in the order Obsidian 1.15.1 fires them
+/// ([[Specification#Observed workspace events, Obsidian 1.15.1]]):
+/// `active-leaf-change` when the tab, its view or its file is another, and
+/// after it `file-open` when the file is another or none. Two tabs on one
+/// file, gone from one to the other, are a change of leaf and no file
+/// opened; at the start a leaf without a file is told alone, there being no
+/// file that stopped being the active one.
+#[cfg(feature = "plugins")]
+fn workspace_events(
+    told: Option<&Option<ToldLeaf>>,
+    now: &Option<ToldLeaf>,
+) -> Vec<scoria_plugin::WorkspaceEvent> {
+    use scoria_plugin::WorkspaceEvent;
+    let file = |leaf: &Option<ToldLeaf>| leaf.as_ref().and_then(|l| l.leaf.file.clone());
+    let mut events = Vec::new();
+    if told != Some(now) {
+        let leaf = now.as_ref().map(|l| l.leaf.clone());
+        events.push(WorkspaceEvent::ActiveLeafChange(leaf));
+    }
+    if told.and_then(file) != file(now) {
+        events.push(WorkspaceEvent::FileOpen(file(now)));
+    }
+    events
 }
 
 impl Changes {
@@ -2606,6 +2649,28 @@ struct Tab {
     /// in a link follows the file of the other tab in it
     /// ([`local_graph_tab`]). Read from and written to every leaf.
     link: Option<String>,
+    /// Which tab this is, for the session: what tells a plugin's
+    /// `active-leaf-change` one tab from another on the same file.
+    serial: TabSerial,
+}
+
+/// A number a tab is made with and keeps while it lives, wherever it is
+/// moved. Every one equals every other: two tabs are the same tab to a
+/// comparison when the rest of them is, as before tabs had it.
+#[derive(Debug, Clone, Copy)]
+struct TabSerial(#[cfg_attr(not(feature = "plugins"), allow(dead_code))] u64);
+
+impl TabSerial {
+    fn next() -> Self {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        TabSerial(NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+    }
+}
+
+impl PartialEq for TabSerial {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
 }
 
 impl Tab {
@@ -2621,6 +2686,7 @@ impl Tab {
             doc_backlinks: DocBacklinks::default(),
             note_stamp: 0,
             link: None,
+            serial: TabSerial::next(),
         }
     }
 
@@ -5853,6 +5919,10 @@ impl Workspace {
         // listens for `resolved` hears it once now: its cue to look the
         // vault over, as Obsidian's fires when its first indexing is done.
         let wanted = runtime.wants_events();
+        // And one that listens for the workspace's hears what the active
+        // leaf and file are, as Obsidian's does when its layout is ready:
+        // nothing has been told yet, so the next paint tells it.
+        let workspace = runtime.wants_workspace_events();
         self.plugin_menus = runtime.wants_menus();
         self.native_plugins.replace(runtime);
         // A menu's rows and a suggest modal belong to the runtime that
@@ -5862,7 +5932,8 @@ impl Workspace {
         self.plugin_suggest = None;
         self.plugin_events = PluginEvents {
             wanted,
-            waiting: Vec::from_iter(wanted.then_some(scoria_plugin::Event::Resolved)),
+            waiting: Vec::from_iter(wanted.then_some(scoria_plugin::Event::Resolved.into())),
+            workspace,
             ..PluginEvents::default()
         };
         for error in errors {
@@ -5958,7 +6029,68 @@ impl Workspace {
         if !self.plugin_events.wanted {
             return;
         }
-        self.plugin_events.waiting.extend(plugin_events(changes));
+        // The leaf the plugins were told of follows its file to a new
+        // name: Obsidian fires neither workspace event for a rename.
+        if let Some(Some(told)) = &mut self.plugin_events.leaf {
+            for (old, new) in &changes.renamed {
+                if told.leaf.file.as_deref() == Some(old.as_str()) {
+                    told.leaf.file = Some(new.clone());
+                }
+            }
+        }
+        let events = plugin_events(changes).into_iter().map(Into::into);
+        self.plugin_events.waiting.extend(events);
+        let this = cx.entity();
+        cx.defer(move |cx| this.update(cx, |ws, cx| ws.deliver_plugin_events(cx)));
+    }
+
+    /// The active group's active tab as a plugin is told of it: its view's
+    /// type, which is the one `workspace.json` gets, and its file.
+    #[cfg(feature = "plugins")]
+    fn active_leaf(&self) -> Option<ToldLeaf> {
+        let mut tab = self.tabs.get(self.active_tab)?.clone();
+        tab.path = self.current.clone();
+        tab.mode = self.mode;
+        // The graph takes a note's tab and keeps the note behind it, to go
+        // back to: while it is up the tab is the graph's and has no file.
+        if self.mode == ViewMode::Graph {
+            tab.path = None;
+        }
+        let view_type = leaf_json(&tab)
+            .pointer("/state/type")
+            .and_then(Value::as_str)
+            .unwrap_or("empty")
+            .to_string();
+        Some(ToldLeaf {
+            group: self.active_group_id(),
+            tab: tab.serial.0,
+            leaf: scoria_plugin::Leaf {
+                view_type,
+                file: tab.path,
+            },
+        })
+    }
+
+    /// Tells the plugins that listen for `file-open` and
+    /// `active-leaf-change` when the active leaf is no longer the one they
+    /// were told of. Run at every paint, as [`Self::stamp_live_note`] is:
+    /// whatever one gesture did to tabs and files on the way is one change,
+    /// from what was on screen to what is, so a note opened in a new tab is
+    /// one `active-leaf-change` where Obsidian fires two alike. The events
+    /// wait behind whatever the vault's changes queued before this paint.
+    #[cfg(feature = "plugins")]
+    fn watch_active_leaf(&mut self, cx: &mut Context<Self>) {
+        if !self.plugin_events.workspace || self.state.is_none() {
+            return;
+        }
+        let now = self.active_leaf();
+        let events = workspace_events(self.plugin_events.leaf.as_ref(), &now);
+        self.plugin_events.leaf = Some(now);
+        if events.is_empty() {
+            return;
+        }
+        let events = events.into_iter().map(Into::into);
+        self.plugin_events.waiting.extend(events);
         let this = cx.entity();
         cx.defer(move |cx| this.update(cx, |ws, cx| ws.deliver_plugin_events(cx)));
     }
@@ -14996,6 +15128,7 @@ impl Workspace {
             doc_backlinks,
             note_stamp,
             link,
+            serial: slot.map_or_else(TabSerial::next, |t| t.serial),
         };
         match self.tabs.get_mut(self.active_tab) {
             Some(slot) => *slot = tab,
@@ -15527,6 +15660,7 @@ impl Workspace {
                 .unwrap_or_default(),
             note_stamp: 0,
             link: None,
+            serial: TabSerial::next(),
         }
     }
 
@@ -15545,6 +15679,7 @@ impl Workspace {
             doc_backlinks: DocBacklinks::default(),
             note_stamp: 0,
             link: None,
+            serial: TabSerial::next(),
         }
     }
 
@@ -22982,6 +23117,7 @@ fn tab_from_leaf(
                 doc_backlinks: DocBacklinks::read(inner),
                 note_stamp: 0,
                 link: None,
+                serial: TabSerial::next(),
             }
         }
         (Some("empty"), None) => Tab {
@@ -23916,6 +24052,8 @@ impl Render for Workspace {
         self.sync_local_graph_tabs(cx);
         self.sync_linked_views(cx);
         self.stamp_live_note();
+        #[cfg(feature = "plugins")]
+        self.watch_active_leaf(cx);
         for (rename, host) in std::mem::take(&mut self.pending_title_renames) {
             cx.defer_in(window, move |this, window, cx| {
                 this.rename_from_inline_title(rename, host, window, cx)
@@ -25494,6 +25632,7 @@ mod tests {
             doc_backlinks: DocBacklinks::default(),
             note_stamp: 0,
             link: None,
+            serial: TabSerial::next(),
         };
         assert_eq!(leaf_json(&tab), read);
     }
@@ -25512,6 +25651,7 @@ mod tests {
             doc_backlinks: DocBacklinks::default(),
             note_stamp: 0,
             link: None,
+            serial: TabSerial::next(),
         };
         let written = leaf_json(&tab);
         assert_eq!(written["id"], read["id"]);
@@ -25543,6 +25683,7 @@ mod tests {
             doc_backlinks: DocBacklinks::default(),
             note_stamp: 0,
             link: None,
+            serial: TabSerial::next(),
         };
         let written = leaf_json(&tab);
         assert_eq!(written["state"]["type"], json!("canvas"));
@@ -25577,6 +25718,7 @@ mod tests {
             doc_backlinks: DocBacklinks::default(),
             note_stamp: 0,
             link: None,
+            serial: TabSerial::next(),
         };
         let written = leaf_json(&tab);
         assert_eq!(written["state"]["type"], json!("bases"));
@@ -25621,6 +25763,7 @@ mod tests {
             doc_backlinks: DocBacklinks::default(),
             note_stamp: 0,
             link: None,
+            serial: TabSerial::next(),
         };
         let audio = leaf_json(&tab("tone.mp3"));
         assert_eq!(audio["state"]["type"], json!("audio"));
@@ -25654,6 +25797,7 @@ mod tests {
             doc_backlinks: DocBacklinks::default(),
             note_stamp: 0,
             link: None,
+            serial: TabSerial::next(),
         };
         let written = leaf_json(&tab);
         assert_eq!(written["state"]["type"], json!("pdf"));
@@ -25733,6 +25877,7 @@ mod tests {
             doc_backlinks: DocBacklinks::default(),
             note_stamp: 0,
             link: None,
+            serial: TabSerial::next(),
         };
         let written = leaf_json(&tab);
         let id = written["id"].as_str().unwrap();
@@ -27308,6 +27453,85 @@ mod tests {
                 from: 5,
                 to: 5,
             }))
+        );
+    }
+
+    /// The two workspace events as Obsidian 1.15.1 fired them in
+    /// `tools/obsidian-probe/workspace-events.mjs`: the leaf before the
+    /// file, the file only when it is another, and nothing for what leaves
+    /// the active leaf as it was.
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn a_change_of_the_active_leaf_is_obsidians_two_events() {
+        use scoria_plugin::WorkspaceEvent::{ActiveLeafChange, FileOpen};
+        let leaf = |group, tab, view: &str, file: Option<&str>| {
+            Some(ToldLeaf {
+                group,
+                tab,
+                leaf: scoria_plugin::Leaf {
+                    view_type: view.to_string(),
+                    file: file.map(String::from),
+                },
+            })
+        };
+        let change = |view: &str, file: Option<&str>| {
+            ActiveLeafChange(Some(scoria_plugin::Leaf {
+                view_type: view.to_string(),
+                file: file.map(String::from),
+            }))
+        };
+        let open = |file: &str| FileOpen(Some(file.to_string()));
+        let a = leaf(1, 1, "markdown", Some("A.md"));
+        // At the start: the leaf, and its file if it has one.
+        assert_eq!(
+            workspace_events(None, &a),
+            [change("markdown", Some("A.md")), open("A.md")]
+        );
+        let empty = leaf(1, 1, "empty", None);
+        assert_eq!(workspace_events(None, &empty), [change("empty", None)]);
+        // Nothing moved: a paint, a mode switched, a click in the note.
+        assert_eq!(workspace_events(Some(&a), &a), []);
+        // Another file in the same tab, and a canvas in it.
+        let b = leaf(1, 1, "markdown", Some("B.md"));
+        assert_eq!(
+            workspace_events(Some(&a), &b),
+            [change("markdown", Some("B.md")), open("B.md")]
+        );
+        let canvas = leaf(1, 1, "canvas", Some("Board.canvas"));
+        assert_eq!(
+            workspace_events(Some(&b), &canvas),
+            [change("canvas", Some("Board.canvas")), open("Board.canvas")]
+        );
+        // Another tab, or another group, on the same file: no file opened.
+        for twin in [
+            leaf(1, 2, "markdown", Some("A.md")),
+            leaf(2, 1, "markdown", Some("A.md")),
+        ] {
+            assert_eq!(
+                workspace_events(Some(&a), &twin),
+                [change("markdown", Some("A.md"))]
+            );
+        }
+        // A view without a file after one with: the file is none.
+        for (view, tab) in [("graph", 1), ("empty", 2)] {
+            assert_eq!(
+                workspace_events(Some(&a), &leaf(1, tab, view, None)),
+                [change(view, None), FileOpen(None)]
+            );
+        }
+        // An empty tab closed for another empty one, and a note opened in it.
+        assert_eq!(
+            workspace_events(Some(&empty), &leaf(1, 2, "empty", None)),
+            [change("empty", None)]
+        );
+        assert_eq!(
+            workspace_events(Some(&empty), &a),
+            [change("markdown", Some("A.md")), open("A.md")]
+        );
+        // No leaf at all.
+        assert_eq!(
+            workspace_events(Some(&a), &None),
+            [ActiveLeafChange(None), FileOpen(None)]
         );
     }
 

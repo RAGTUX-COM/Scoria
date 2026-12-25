@@ -205,9 +205,9 @@ pub struct Permissions {
     /// `data.load` and `data.save` of the plugin's own `data.json`.
     #[serde(default)]
     pub plugin_data: bool,
-    /// The events the plugin's handler is called for, by Obsidian's names
-    /// ([`EVENT_NAMES`]). They need `readVault`, or `readActiveNote` to hear
-    /// of the active note alone.
+    /// The events the plugin's handlers are called for, by Obsidian's names
+    /// ([`EVENT_NAMES`] and [`WORKSPACE_EVENT_NAMES`]). They need
+    /// `readVault`, or `readActiveNote` to hear of the active note alone.
     #[serde(default)]
     pub events: Vec<String>,
 }
@@ -229,14 +229,21 @@ impl Permissions {
         if self.plugin_data {
             out.push("keep its settings");
         }
-        if !self.events.is_empty() {
+        if self.lists(EVENT_NAMES) {
             out.push(if self.read_vault {
                 "run when files change"
             } else {
                 "run when the active note changes"
             });
         }
+        if self.lists(WORKSPACE_EVENT_NAMES) {
+            out.push("run when you switch tabs or files");
+        }
         out
+    }
+    /// Whether the manifest lists an event among `names`.
+    fn lists(&self, names: &[&str]) -> bool {
+        (self.events.iter()).any(|event| names.contains(&event.as_str()))
     }
 }
 #[derive(Deserialize)]
@@ -464,7 +471,98 @@ enum Strand {
 }
 const STRANDS: [Strand; 3] = [Strand::File, Strand::Record, Strand::Links];
 
-type Handler = TypedFunc<(Vec<Event>,), (Result<(), String>,)>;
+/// A handler of events of one kind: the `handle` of its interface.
+type HandlerOf<E> = TypedFunc<(Vec<E>,), (Result<(), String>,)>;
+type Handler = HandlerOf<Event>;
+
+/// The workspace events a manifest may list under `scoria.events` beside
+/// the vault's: Obsidian's names for `workspace.on`.
+pub const WORKSPACE_EVENT_NAMES: &[&str] = &["file-open", "active-leaf-change"];
+
+/// The export a plugin that lists a workspace event must have: the
+/// `workspace-events` interface and its `handle`. An interface of its own
+/// rather than two more cases of [`Event`], which every component built
+/// with an event handler has the nine cases of: they would all stop loading.
+const WORKSPACE_EVENTS_INTERFACE: &str = "scoria:plugin/workspace-events@0.1.0";
+
+/// A leaf of the workspace as a plugin is told of it: the world's `leaf`.
+#[derive(ComponentType, Lower, Clone, Debug, PartialEq, Eq, Hash)]
+#[component(record)]
+pub struct Leaf {
+    /// Obsidian's `view.getViewType()`: `markdown`, `canvas`, `graph`, `empty`.
+    #[component(name = "view-type")]
+    pub view_type: String,
+    /// The view's file, vault-relative; none for a view without one.
+    pub file: Option<String>,
+}
+
+/// Something that happened in the workspace: the world's `workspace-event`,
+/// its cases in the world's order.
+#[derive(ComponentType, Lower, Clone, Debug, PartialEq, Eq, Hash)]
+#[component(variant)]
+pub enum WorkspaceEvent {
+    #[component(name = "file-open")]
+    FileOpen(Option<String>),
+    #[component(name = "active-leaf-change")]
+    ActiveLeafChange(Option<Leaf>),
+    /// Not one a manifest lists: workspace events were lost.
+    #[component(name = "rescan")]
+    Rescan,
+}
+
+impl WorkspaceEvent {
+    /// The name a manifest subscribes to it by.
+    pub fn name(&self) -> &'static str {
+        match self {
+            WorkspaceEvent::FileOpen(_) => "file-open",
+            WorkspaceEvent::ActiveLeafChange(_) => "active-leaf-change",
+            WorkspaceEvent::Rescan => "rescan",
+        }
+    }
+    /// The file it names, if it names one.
+    pub fn path(&self) -> Option<&str> {
+        match self {
+            WorkspaceEvent::FileOpen(file) => file.as_deref(),
+            WorkspaceEvent::ActiveLeafChange(leaf) => leaf.as_ref()?.file.as_deref(),
+            WorkspaceEvent::Rescan => None,
+        }
+    }
+}
+
+type WorkspaceHandler = HandlerOf<WorkspaceEvent>;
+
+/// Something a plugin may be told of, of either kind: what the app queues,
+/// in the order it happened.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Happened {
+    Vault(Event),
+    Workspace(WorkspaceEvent),
+}
+impl From<Event> for Happened {
+    fn from(event: Event) -> Self {
+        Happened::Vault(event)
+    }
+}
+impl From<WorkspaceEvent> for Happened {
+    fn from(event: WorkspaceEvent) -> Self {
+        Happened::Workspace(event)
+    }
+}
+
+/// What one call hands over: a run of the queue that is all of one kind,
+/// for that kind's handler.
+enum Batch {
+    Vault(Vec<Event>),
+    Workspace(Vec<WorkspaceEvent>),
+}
+impl Batch {
+    fn len(&self) -> usize {
+        match self {
+            Batch::Vault(events) => events.len(),
+            Batch::Workspace(events) => events.len(),
+        }
+    }
+}
 
 /// What one call of a plugin's event handler came to.
 #[derive(Debug)]
@@ -480,7 +578,7 @@ pub struct Delivery {
 #[derive(Default)]
 struct Inbox {
     /// Each with the number it was queued under.
-    queue: VecDeque<(u64, Event)>,
+    queue: VecDeque<(u64, Happened)>,
     /// The last event waiting in each history of each file, and its number:
     /// an event that only repeats it is not queued again, and one that
     /// differs is, so the last event waiting about a file is always the
@@ -496,6 +594,8 @@ struct Inbox {
     /// back -- and the handler has not been told: its next batch starts
     /// with [`Event::Rescan`].
     rescan: bool,
+    /// The same of workspace events and [`WorkspaceEvent::Rescan`].
+    workspace_rescan: bool,
     /// Deliveries that ended in a trap or past the time limit since the
     /// last that succeeded.
     strikes: u8,
@@ -1430,6 +1530,8 @@ struct Loaded {
     languages: Vec<String>,
     /// The event handler, for a plugin whose manifest lists events.
     handler: Option<Handler>,
+    /// The workspace events' handler, for one whose manifest lists those.
+    workspace_handler: Option<WorkspaceHandler>,
     inbox: Inbox,
 }
 // One ticker per loaded runtime, not per plugin. Dropping the runtime stops
@@ -1561,6 +1663,7 @@ struct Started {
     store: Store<Host>,
     settings: Option<tab::Guest>,
     handler: Option<Handler>,
+    workspace_handler: Option<WorkspaceHandler>,
     menus: Option<menu_world::Guest>,
     suggest_handler: Option<suggest_world::Guest>,
 }
@@ -1584,7 +1687,8 @@ fn instantiate(
     data_path: &str,
     exports: Exports,
 ) -> Result<Started, String> {
-    let wants_events = !permissions.events.is_empty();
+    let wants_events = permissions.lists(EVENT_NAMES);
+    let wants_workspace = permissions.lists(WORKSPACE_EVENT_NAMES);
     let mut host = Host::new(permissions);
     host.data_path = data_path.to_string();
     host.can_suggest = exports.suggest.is_some();
@@ -1616,7 +1720,15 @@ fn instantiate(
         None => None,
     };
     let handler = match wants_events {
-        true => Some(event_handler(&instance, &mut store)?),
+        true => Some(event_handler(&instance, &mut store, EVENTS_INTERFACE)?),
+        false => None,
+    };
+    let workspace_handler = match wants_workspace {
+        true => Some(event_handler(
+            &instance,
+            &mut store,
+            WORKSPACE_EVENTS_INTERFACE,
+        )?),
         false => None,
     };
     Ok(Started {
@@ -1624,19 +1736,31 @@ fn instantiate(
         store,
         settings,
         handler,
+        workspace_handler,
         menus,
         suggest_handler,
     })
 }
 
-/// The `events` interface's `handle`, of a component that exports it with
-/// the world's types.
-fn event_handler(instance: &Instance, store: &mut Store<Host>) -> Result<Handler, String> {
+/// The `handle` of the `events` or the `workspace-events` interface, of a
+/// component that exports it with the world's types.
+fn event_handler<E>(
+    instance: &Instance,
+    store: &mut Store<Host>,
+    name: &str,
+) -> Result<HandlerOf<E>, String>
+where
+    E: Lower + ComponentType,
+{
     let missing = || {
-        format!("the manifest lists events but the component does not export {EVENTS_INTERFACE}")
+        let which = match name == EVENTS_INTERFACE {
+            true => "events",
+            false => "workspace events",
+        };
+        format!("the manifest lists {which} but the component does not export {name}")
     };
     let interface = instance
-        .get_export_index(&mut *store, None, EVENTS_INTERFACE)
+        .get_export_index(&mut *store, None, name)
         .ok_or_else(missing)?;
     let handle = instance
         .get_export_index(&mut *store, Some(&interface), EVENTS_HANDLER)
@@ -1891,7 +2015,9 @@ fn load_one(
     let suggest_at = suggest_indices(&component, &pre)?;
     let events = &manifest.scoria.events;
     for (ix, name) in events.iter().enumerate() {
-        if !EVENT_NAMES.contains(&name.as_str()) || events[..ix].contains(name) {
+        let known =
+            EVENT_NAMES.contains(&name.as_str()) || WORKSPACE_EVENT_NAMES.contains(&name.as_str());
+        if !known || events[..ix].contains(name) {
             return Err(format!("unknown or repeated event {name:?}"));
         }
     }
@@ -1904,6 +2030,7 @@ fn load_one(
         mut store,
         settings,
         handler,
+        workspace_handler,
         menus,
         suggest_handler,
     } = instantiate(
@@ -1980,6 +2107,7 @@ fn load_one(
         commands,
         languages,
         handler,
+        workspace_handler,
         inbox: Inbox::default(),
     })
 }
@@ -2021,6 +2149,7 @@ impl Loaded {
                 self.store = started.store;
                 self.settings = started.settings;
                 self.handler = started.handler;
+                self.workspace_handler = started.workspace_handler;
                 self.menus = started.menus;
                 self.suggest_handler = started.suggest_handler;
                 self.stopped = None;
@@ -2214,11 +2343,15 @@ impl Loaded {
     /// out of time on it, or the plugin could not be started to be given
     /// it. The next batch starts with [`Event::Rescan`], and after
     /// [`MAX_STRIKES`] in a row the plugin hears no more events. Returns
-    /// `message` with that added when it is so.
-    fn strike(&mut self, mut message: String) -> String {
+    /// `message` with that added when it is so. `workspace` says which of
+    /// the two handlers the batch was for, and so which is owed the rescan.
+    fn strike(&mut self, mut message: String, workspace: bool) -> String {
         self.inbox.strikes += 1;
-        self.inbox.rescan = true;
-        if self.inbox.strikes >= MAX_STRIKES || self.handler.is_none() {
+        match workspace {
+            true => self.inbox.workspace_rescan = true,
+            false => self.inbox.rescan = true,
+        }
+        if self.inbox.strikes >= MAX_STRIKES || !self.hears() {
             self.inbox = Inbox {
                 off: true,
                 ..Inbox::default()
@@ -2250,23 +2383,57 @@ impl Loaded {
         self.permissions.events.iter().any(|n| n == event.name())
     }
 
-    /// Up to [`MAX_BATCH`] of the waiting events this delivery may hand over.
+    /// Whether the plugin has a handler of either kind.
+    fn hears(&self) -> bool {
+        self.handler.is_some() || self.workspace_handler.is_some()
+    }
+
+    /// Up to [`MAX_BATCH`] of the waiting events this delivery may hand over,
+    /// all for one handler: the vault's events up to the first workspace
+    /// event that waits behind them, or the other way round, so the two
+    /// handlers are called in the order things happened.
     /// Without `readVault` only the active note's are; and a write's events
     /// are left out when the file still holds what this plugin's handler
     /// last wrote there, so a handler is not called for its own change.
-    fn next_batch(&mut self, context: &RunContext) -> Vec<Event> {
+    fn next_batch(&mut self, context: &RunContext) -> Option<Batch> {
         let now = Instant::now();
         self.inbox
             .own
             .retain(|_, (_, at)| now.duration_since(*at) < OWN_WRITE);
         let mut batch = Vec::new();
-        let rescan = std::mem::take(&mut self.inbox.rescan);
+        let mut workspace = Vec::new();
+        // A handler that is not there is owed nothing.
+        self.inbox.rescan &= self.handler.is_some();
+        self.inbox.workspace_rescan &= self.workspace_handler.is_some();
+        let room = MAX_BATCH - usize::from(self.inbox.rescan || self.inbox.workspace_rescan);
         // Whether each file this plugin wrote still holds that, read once.
         let mut still_own: HashMap<String, bool> = HashMap::new();
         let mut echoed = false;
-        while batch.len() + usize::from(rescan) < MAX_BATCH {
-            let Some((number, event)) = self.inbox.queue.pop_front() else {
+        while batch.len() + workspace.len() < room {
+            let other = match self.inbox.queue.front() {
+                None => break,
+                Some((_, Happened::Vault(_))) => !workspace.is_empty(),
+                Some((_, Happened::Workspace(_))) => !batch.is_empty(),
+            };
+            if other {
                 break;
+            }
+            let Some((number, happened)) = self.inbox.queue.pop_front() else {
+                break;
+            };
+            let event = match happened {
+                Happened::Vault(event) => event,
+                Happened::Workspace(event) => {
+                    // A plugin that may read the active note alone is told
+                    // of that note and of leaves that show no file.
+                    let hidden = !self.permissions.read_vault
+                        && event.path().is_some()
+                        && event.path() != context.active.as_deref();
+                    if !hidden {
+                        workspace.push(event);
+                    }
+                    continue;
+                }
             };
             if let Some(strand) = event.strand() {
                 if (self.inbox.latest.get(&strand)).is_some_and(|(last, _)| *last == number) {
@@ -2299,15 +2466,25 @@ impl Loaded {
         if echoed && batch.iter().all(|event| *event == Event::Resolved) {
             batch.clear();
         }
-        if rescan {
-            batch.insert(0, Event::Rescan);
-        }
         for (path, own) in still_own {
             if !own {
                 self.inbox.own.remove(&path);
             }
         }
-        batch
+        // What was lost is said first, to the handler that lost it; a
+        // rescan with no events behind it is a batch of its own.
+        if workspace.is_empty() {
+            if std::mem::take(&mut self.inbox.rescan) {
+                batch.insert(0, Event::Rescan);
+            }
+            if !batch.is_empty() {
+                return Some(Batch::Vault(batch));
+            }
+        }
+        if std::mem::take(&mut self.inbox.workspace_rescan) {
+            workspace.insert(0, WorkspaceEvent::Rescan);
+        }
+        (!workspace.is_empty()).then_some(Batch::Workspace(workspace))
     }
 }
 
@@ -2536,9 +2713,14 @@ impl Runtime {
     /// Whether any loaded plugin hears events. When none does, nothing
     /// needs to be queued or delivered.
     pub fn wants_events(&self) -> bool {
-        self.plugins
-            .values()
-            .any(|p| p.handler.is_some() && !p.inbox.off)
+        self.plugins.values().any(|p| p.hears() && !p.inbox.off)
+    }
+
+    /// Whether any loaded plugin hears workspace events
+    /// ([`WORKSPACE_EVENT_NAMES`]): when none does, the app need not watch
+    /// its active leaf for them.
+    pub fn wants_workspace_events(&self) -> bool {
+        (self.plugins.values()).any(|p| p.workspace_handler.is_some() && !p.inbox.off)
     }
 
     /// Queues what happened for every plugin subscribed to it. Cheap, and
@@ -2548,13 +2730,37 @@ impl Runtime {
     /// made, deleted and made again is `create`, `delete`, `create`, and
     /// the last event a handler is given about a file is what last happened
     /// to it. `resolved`, which names no file, is for `readVault` only.
-    pub fn queue_events(&mut self, events: impl IntoIterator<Item = Event>) {
-        let events: Vec<Event> = events.into_iter().collect();
+    ///
+    /// A workspace event waits in the same queue, in its place among the
+    /// vault's, and is never left out as a repeat: two tabs on one file,
+    /// gone to and come back from, are two changes of the active leaf.
+    pub fn queue_events<E: Into<Happened>>(&mut self, events: impl IntoIterator<Item = E>) {
+        let events: Vec<Happened> = events.into_iter().map(Into::into).collect();
         for p in self.plugins.values_mut() {
-            if p.handler.is_none() || p.inbox.off {
+            if !p.hears() || p.inbox.off {
                 continue;
             }
-            for event in &events {
+            for happened in &events {
+                let event = match happened {
+                    Happened::Vault(event) => event,
+                    Happened::Workspace(event) => {
+                        let listed = (p.permissions.events.iter()).any(|n| n == event.name());
+                        if !listed || p.workspace_handler.is_none() {
+                            continue;
+                        }
+                        if p.inbox.queue.len() >= MAX_PENDING {
+                            p.inbox.dropped += 1;
+                            p.inbox.workspace_rescan = true;
+                            continue;
+                        }
+                        p.inbox.queued += 1;
+                        (p.inbox.queue).push_back((p.inbox.queued, happened.clone()));
+                        continue;
+                    }
+                };
+                if p.handler.is_none() {
+                    continue;
+                }
                 // An event the plugin does not list still waits with the
                 // rest when it is about a file the plugin's handler wrote:
                 // it is never handed over, but it is how the `resolved`
@@ -2598,7 +2804,7 @@ impl Runtime {
                 if let Some(strand) = strand {
                     p.inbox.latest.insert(strand, (number, event.clone()));
                 }
-                p.inbox.queue.push_back((number, event.clone()));
+                (p.inbox.queue).push_back((number, Happened::Vault(event.clone())));
             }
         }
     }
@@ -2607,7 +2813,10 @@ impl Runtime {
     pub fn pending_events(&self) -> Vec<String> {
         self.plugins
             .iter()
-            .filter(|(_, p)| !p.inbox.queue.is_empty() || p.inbox.dropped > 0 || p.inbox.rescan)
+            .filter(|(_, p)| {
+                let owed = p.inbox.rescan || p.inbox.workspace_rescan;
+                !p.inbox.queue.is_empty() || p.inbox.dropped > 0 || owed
+            })
             .map(|(id, _)| id.clone())
             .collect()
     }
@@ -2626,7 +2835,9 @@ impl Runtime {
     /// hears no more events.
     pub fn deliver_events(&mut self, plugin: &str, context: RunContext) -> Option<Delivery> {
         let p = self.plugins.get_mut(plugin)?;
-        p.handler?;
+        if !p.hears() {
+            return None;
+        }
         let batch = p.next_batch(&context);
         let dropped = std::mem::take(&mut p.inbox.dropped);
         let overflow = (dropped > 0)
@@ -2638,19 +2849,19 @@ impl Runtime {
                 result,
             })
         };
-        if batch.is_empty() {
+        let Some(batch) = batch else {
             return delivery(0, Err(overflow?));
-        }
+        };
         let events = batch.len();
+        let workspace = matches!(batch, Batch::Workspace(_));
         // A plugin left stopped by its last trap is started here, as at any
         // other call, and the handler is the new instance's. One that still
         // cannot be started has lost the batch like one that trapped on it:
         // a round that only waited would be called for again without end.
-        let handler = match p.started() {
-            Ok(()) => p.handler,
-            Err(error) => return delivery(events, Err(p.strike(error))),
-        };
-        let handler = handler?;
+        if let Err(error) = p.started() {
+            return delivery(events, Err(p.strike(error, workspace)));
+        }
+        let (handler, workspace_handler) = (p.handler, p.workspace_handler);
         let RunContext {
             active,
             open,
@@ -2670,7 +2881,10 @@ impl Runtime {
             phase: Phase::Events,
             ..Call::default()
         });
-        let result = handler.call(&mut p.store, (batch,));
+        let result = match batch {
+            Batch::Vault(batch) => handler?.call(&mut p.store, (batch,)),
+            Batch::Workspace(batch) => workspace_handler?.call(&mut p.store, (batch,)),
+        };
         let host = p.store.data_mut();
         let call = host.call.take();
         let data_path = host.data_path.clone();
@@ -2690,7 +2904,7 @@ impl Runtime {
                     }
                     _ => failure(&error),
                 };
-                return delivery(events, Err(p.strike(message)));
+                return delivery(events, Err(p.strike(message, workspace)));
             }
         }
         if let Some(call) = call {
@@ -3056,6 +3270,32 @@ mod tests {
                 "read the vault",
                 "keep its settings",
                 "run when files change"
+            ]
+        );
+        // The workspace's events are said in words of their own, beside the
+        // vault's or alone.
+        let leaves = Permissions {
+            events: vec!["modify".into(), "file-open".into()],
+            ..permissions(true, false, false)
+        };
+        assert_eq!(
+            leaves.grants(),
+            [
+                "read the active note",
+                "run when the active note changes",
+                "run when you switch tabs or files"
+            ]
+        );
+        let leaves = Permissions {
+            events: vec!["active-leaf-change".into()],
+            ..permissions(false, false, true)
+        };
+        assert_eq!(
+            leaves.grants(),
+            [
+                "read the vault",
+                "edit the vault",
+                "run when you switch tabs or files"
             ]
         );
         // A tab is not a key of the manifest: the export says it.

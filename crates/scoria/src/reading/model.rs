@@ -1008,7 +1008,11 @@ pub fn build_widgets(
             // The properties block is a widget so Live Preview can draw it as
             // an editable table instead of raw YAML.
             BlockKind::Yaml { .. } => true,
-            BlockKind::Table { .. } | BlockKind::Math { .. } => true,
+            // An indented table stays lines, as in Obsidian's Live Preview.
+            BlockKind::Table { .. } => {
+                scoria_text::table::edited_in_place(doc.source, block.span.start)
+            }
+            BlockKind::Math { .. } => true,
             // A rendered fence (see `fence_widget`); any other stays lines.
             BlockKind::CodeBlock { .. } => {
                 if let Some(built) = fence_widget(&mut b, block) {
@@ -4909,6 +4913,70 @@ mod tests {
     fn widgets(src: &str, vault: &dyn EmbedSource) -> Vec<Widget> {
         let doc = parse(src);
         build_widgets("Self.md", &doc, vault, BuildOptions::default())
+    }
+
+    /// An embed of a note in a cell of a table Live Preview edits is the
+    /// note, drawn in the cell, and no link: nothing of the cell's text
+    /// follows anywhere, so a press on the embed opens the cell and a right
+    /// click has the table's rows alone, in a callout's table too
+    /// (Obsidian 1.15.1, `table-menu.mjs` `t05`, `t08`; the note's content
+    /// in the cell, `embeds-odd-places.mjs`). A link beside it stays one.
+    /// The reading view and a heading have the same embed.
+    #[test]
+    fn an_embed_in_a_live_preview_cell_is_no_link() {
+        let cells = |block: &RBlock| match block {
+            RBlock::Table { rows, .. } => rows[0].clone(),
+            RBlock::Callout { children, .. } => match &children[0] {
+                RBlock::Table { rows, .. } => rows[0].clone(),
+                other => panic!("{other:?}"),
+            },
+            other => panic!("{other:?}"),
+        };
+        let is_the_note = |text: &RichText| {
+            assert_eq!(text.text, "\u{fffc}");
+            assert!(text.links.is_empty(), "{text:?}");
+            let [(_, embed)] = text.images.as_slice() else {
+                panic!("one embed: {text:?}")
+            };
+            assert_eq!(embed.link, "Other");
+            assert!(matches!(embed.kind, EmbedKind::Note { .. }), "{embed:?}");
+        };
+        let src = "| a | b |\n| - | - |\n| ![[Other]] | [[Other]] |\n\n> [!note] T\n> | a | b |\n> | - | - |\n> | ![[Other]] | [[Other]] |\n\n# ![[Other]]\n";
+        let w = widgets(src, &stub());
+        for block in [&w[0].block, &w[1].block] {
+            let row = cells(block);
+            is_the_note(&row[0]);
+            assert_eq!(
+                row[1].links,
+                vec![(0..5, LinkTarget::Internal("Other".to_string()))]
+            );
+        }
+        let reading = build("Self.md", src, &stub());
+        is_the_note(&cells(&reading.blocks[0])[0]);
+        let RBlock::Heading { text, .. } = &reading.blocks[2] else {
+            panic!("{:?}", reading.blocks[2])
+        };
+        is_the_note(text);
+    }
+
+    /// Obsidian 1.15.1, `table-callout-leftovers.mjs` `l05`: a table
+    /// indented by one to three spaces stays lines of text in Live
+    /// Preview, and the reading view draws it as the table it is.
+    #[test]
+    fn live_preview_leaves_an_indented_table_as_lines() {
+        for pad in [" ", "  ", "   "] {
+            let src = format!("Start.\n\n{pad}| a | b |\n{pad}| - | - |\n{pad}| 1 | 2 |\n\nEnd.\n");
+            assert!(widgets(&src, &stub()).is_empty(), "{pad:?}");
+            let reading = build("Self.md", &src, &stub());
+            assert!(
+                reading
+                    .blocks
+                    .iter()
+                    .any(|b| matches!(b, RBlock::Table { .. })),
+                "{pad:?}"
+            );
+        }
+        assert_eq!(widgets("Start.\n\n| a |\n| - |\n", &stub()).len(), 1);
     }
 
     /// A note embed that shares its line with words is a Live Preview

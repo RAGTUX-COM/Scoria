@@ -71,6 +71,7 @@ impl Workspace {
             .map(|s| pdf_settings(s.app().pdf_export_settings.as_ref()))
             .unwrap_or_default();
         let name = basename(&path);
+        self.make_way(Modal::PdfExport, window, cx);
         self.pdf_export
             .update(cx, |m, cx| m.open(name, settings, cx));
         self.modal = Modal::PdfExport;
@@ -180,6 +181,7 @@ impl Workspace {
         };
         let canvas = view.scene.canvas.clone();
         let area = view.view_area();
+        self.make_way(Modal::ImageExport, window, cx);
         self.image_export
             .update(cx, |m, cx| m.open(basename(&path), canvas, area, cx));
         self.modal = Modal::ImageExport;

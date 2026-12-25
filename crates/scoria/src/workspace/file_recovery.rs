@@ -24,7 +24,7 @@ const DAY_MS: f64 = 24.0 * 60.0 * MINUTE_MS;
 
 /// The modal while it is up.
 pub(super) struct RecoveryState {
-    view: Entity<RecoveryModal>,
+    pub(super) view: Entity<RecoveryModal>,
     _subscription: Subscription,
 }
 
@@ -205,6 +205,7 @@ impl Workspace {
         // What is on screen counts: the open note's unsaved edits are saved
         // first, so a snapshot they are due for is in the list.
         self.flush_save(cx);
+        self.make_way(Modal::FileRecovery, window, cx);
         let snapshots_state = state.clone();
         let source = Source {
             paths: state.snapshot_paths(),
@@ -249,7 +250,7 @@ impl Workspace {
         }
     }
 
-    fn close_recovery(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn close_recovery(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.recovery = None;
         if self.modal == Modal::FileRecovery {
             self.close_modal(window, cx);

@@ -677,6 +677,26 @@ pub fn link_takeovers(before: &[LinkOwner], now: &[LinkOwner]) -> Vec<LinkTakeov
     out
 }
 
+/// The most actions whose last plugin is remembered ([`remember_link_owners`]).
+const MAX_REMEMBERED_OWNERS: usize = 4096;
+
+/// Who last had each link action, kept across loads: `now`, the owners as
+/// the plugins are loaded, is written over `known`, and an action nobody
+/// has now keeps the plugin that had it last. Comparing each load with the
+/// one before alone ([`link_takeovers`] of two loads' owners) misses an
+/// action that changes hands across two of them: the plugin that had it is
+/// turned off, so that for a while nobody has it, and at a later load
+/// another plugin lists it. `known` is what [`link_takeovers`] is given as
+/// `before` instead. It is bounded: past [`MAX_REMEMBERED_OWNERS`] actions
+/// the ones remembered longest that nobody has now are forgotten.
+pub fn remember_link_owners(known: &mut Vec<LinkOwner>, now: &[LinkOwner]) {
+    known.retain(|k| !now.iter().any(|n| n.action == k.action));
+    known.extend(now.iter().cloned());
+    if known.len() > MAX_REMEMBERED_OWNERS {
+        known.drain(..known.len() - MAX_REMEMBERED_OWNERS);
+    }
+}
+
 /// How a plugin's link handler has done, as [`Inbox`] keeps it of an event
 /// handler: calls in a row that trapped or ran out of time, calls in a row
 /// it answered with an error, and what each came to at [`MAX_STRIKES`].
@@ -3254,6 +3274,13 @@ impl Runtime {
             p.conclude(call, &data_path, &mut outcome);
         }
         Ok(outcome)
+    }
+
+    /// Every loaded plugin's id with its manifest's name, in the order they
+    /// were loaded: for the app to say whose words a notice is.
+    pub fn names(&self) -> impl Iterator<Item = (&str, &str)> {
+        (self.order.iter())
+            .filter_map(|id| Some((id.as_str(), self.plugins.get(id)?.name.as_str())))
     }
 
     /// The plugin that answers `obsidian://<action>`, if one that is loaded

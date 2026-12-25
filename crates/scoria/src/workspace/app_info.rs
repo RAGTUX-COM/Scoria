@@ -31,6 +31,7 @@ impl Workspace {
                 snippets: 0,
             },
         };
+        self.make_way(Modal::DebugInfo, window, cx);
         self.close_editor_suggest(cx);
         self.debug_info.update(cx, |m, cx| m.open(&info, cx));
         self.modal = Modal::DebugInfo;

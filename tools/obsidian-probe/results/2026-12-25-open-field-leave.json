@@ -283,6 +283,595 @@
     "Other.md"
    ],
    "ms": 5768
+  },
+  "s04": {
+   "ok": true,
+   "value, workspace:close": {
+    "before": "DIV.metadata-input-longtext [status] \"draftQ\"",
+    "focusAfter": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app sty \"New tab - vault-open-field-leave - Obsidian 1.15.1 (function\"",
+    "leaves": [
+     {
+      "type": "empty",
+      "file": null,
+      "mode": null,
+      "active": true
+     }
+    ],
+    "bytesAt300ms": "---\nstatus: draftQ\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt3s": "---\nstatus: draftQ\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "value, Ctrl+W": {
+    "before": "DIV.metadata-input-longtext [status] \"draftQ\"",
+    "focusAfter": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app sty \"New tab - vault-open-field-leave - Obsidian 1.15.1 (function\"",
+    "leaves": [
+     {
+      "type": "empty",
+      "file": null,
+      "mode": null,
+      "active": true
+     }
+    ],
+    "bytesAt300ms": "---\nstatus: draftQ\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt3s": "---\nstatus: draftQ\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "key, workspace:close": {
+    "before": "INPUT.metadata-property-key-input [rating] \"ratinQg\"",
+    "focusAfter": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app sty \"New tab - vault-open-field-leave - Obsidian 1.15.1 (function\"",
+    "leaves": [
+     {
+      "type": "empty",
+      "file": null,
+      "mode": null,
+      "active": true
+     }
+    ],
+    "bytesAt300ms": "---\nstatus: draft\nratinQg: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt3s": "---\nstatus: draft\nratinQg: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "key, Ctrl+W": {
+    "before": "INPUT.metadata-property-key-input [rating] \"ratinQg\"",
+    "focusAfter": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app sty \"New tab - vault-open-field-leave - Obsidian 1.15.1 (function\"",
+    "leaves": [
+     {
+      "type": "empty",
+      "file": null,
+      "mode": null,
+      "active": true
+     }
+    ],
+    "bytesAt300ms": "---\nstatus: draft\nratinQg: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt3s": "---\nstatus: draft\nratinQg: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "cell, workspace:close": {
+    "before": "DIV.cm-content cm-lineWrapping (document) \"Q1\"",
+    "focusAfter": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app sty \"New tab - vault-open-field-leave - Obsidian 1.15.1 (function\"",
+    "leaves": [
+     {
+      "type": "empty",
+      "file": null,
+      "mode": null,
+      "active": true
+     }
+    ],
+    "bytesAt300ms": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| Q1  | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt3s": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| Q1  | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "cell, Ctrl+W": {
+    "before": "DIV.cm-content cm-lineWrapping (document) \"Q1\"",
+    "focusAfter": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app sty \"New tab - vault-open-field-leave - Obsidian 1.15.1 (function\"",
+    "leaves": [
+     {
+      "type": "empty",
+      "file": null,
+      "mode": null,
+      "active": true
+     }
+    ],
+    "bytesAt300ms": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| Q1  | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt3s": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| Q1  | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "ms": 49463
+  },
+  "s05": {
+   "ok": true,
+   "value, leaf.openFile": {
+    "before": "DIV.metadata-input-longtext [status] \"draftQ\"",
+    "focusAfter": "DIV.cm-content cm-lineWrapping (document) \"Other.\"",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Other.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "bytesAt300ms": "---\nstatus: draftQ\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt3s": "---\nstatus: draftQ\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "value, quick switcher": {
+    "before": "DIV.metadata-input-longtext [status] \"draftQ\"",
+    "focusAfter": "DIV.cm-content cm-lineWrapping (document) \"Other.\"",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Other.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "bytesAt300ms": "---\nstatus: draftQ\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt3s": "---\nstatus: draftQ\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "key, leaf.openFile": {
+    "before": "INPUT.metadata-property-key-input [rating] \"ratinQg\"",
+    "focusAfter": "DIV.cm-content cm-lineWrapping (document) \"Other.\"",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Other.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "bytesAt300ms": "---\nstatus: draft\nratinQg: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt3s": "---\nstatus: draft\nratinQg: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "key, quick switcher": {
+    "before": "INPUT.metadata-property-key-input [rating] \"ratinQg\"",
+    "focusAfter": "DIV.cm-content cm-lineWrapping (document) \"Other.\"",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Other.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "bytesAt300ms": "---\nstatus: draft\nratinQg: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt3s": "---\nstatus: draft\nratinQg: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "cell, leaf.openFile": {
+    "before": "DIV.cm-content cm-lineWrapping (document) \"Q1\"",
+    "focusAfter": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app sty \"Other - vault-open-field-leave - Obsidian 1.15.1 (function (\"",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Other.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "bytesAt300ms": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| Q1  | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt3s": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| Q1  | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "cell, quick switcher": {
+    "before": "DIV.cm-content cm-lineWrapping (document) \"Q1\"",
+    "focusAfter": "BODY.theme-dark mod-linux is-frameless is-hidden-frameless obsidian-app sty \"Other - vault-open-field-leave - Obsidian 1.15.1 (function (\"",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Other.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "bytesAt300ms": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| Q1  | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt3s": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| Q1  | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "ms": 44978
+  },
+  "s06": {
+   "ok": true,
+   "value, workspace:next-tab": {
+    "before": "DIV.metadata-input-longtext [status] \"draftQ\"",
+    "focusAfter": "DIV.cm-content cm-lineWrapping (document) \"Other.\"",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Note.md",
+      "mode": "live",
+      "active": false
+     },
+     {
+      "type": "markdown",
+      "file": "Other.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "bytesAt300ms": "---\nstatus: draftQ\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt3s": "---\nstatus: draftQ\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "value, Ctrl+Tab": {
+    "before": "DIV.metadata-input-longtext [status] \"draftQ\"",
+    "focusAfter": "DIV.cm-content cm-lineWrapping (document) \"Other.\"",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Note.md",
+      "mode": "live",
+      "active": false
+     },
+     {
+      "type": "markdown",
+      "file": "Other.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "bytesAt300ms": "---\nstatus: draftQ\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt3s": "---\nstatus: draftQ\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "value, click on the other tab": {
+    "before": "DIV.metadata-input-longtext [status] \"draftQ\"",
+    "focusAfter": "DIV.cm-content cm-lineWrapping (document) \"Other.\"",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Note.md",
+      "mode": "live",
+      "active": false
+     },
+     {
+      "type": "markdown",
+      "file": "Other.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "bytesAt300ms": "---\nstatus: draftQ\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt3s": "---\nstatus: draftQ\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "key, workspace:next-tab": {
+    "before": "INPUT.metadata-property-key-input [rating] \"ratinQg\"",
+    "focusAfter": "DIV.cm-content cm-lineWrapping (document) \"Other.\"",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Note.md",
+      "mode": "live",
+      "active": false
+     },
+     {
+      "type": "markdown",
+      "file": "Other.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "bytesAt300ms": "---\nstatus: draft\nratinQg: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt3s": "---\nstatus: draft\nratinQg: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "key, Ctrl+Tab": {
+    "before": "INPUT.metadata-property-key-input [rating] \"ratinQg\"",
+    "focusAfter": "DIV.cm-content cm-lineWrapping (document) \"Other.\"",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Note.md",
+      "mode": "live",
+      "active": false
+     },
+     {
+      "type": "markdown",
+      "file": "Other.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "bytesAt300ms": "---\nstatus: draft\nratinQg: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt3s": "---\nstatus: draft\nratinQg: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "key, click on the other tab": {
+    "before": "INPUT.metadata-property-key-input [rating] \"ratinQg\"",
+    "focusAfter": "DIV.cm-content cm-lineWrapping (document) \"Other.\"",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Note.md",
+      "mode": "live",
+      "active": false
+     },
+     {
+      "type": "markdown",
+      "file": "Other.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "bytesAt300ms": "---\nstatus: draft\nratinQg: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt3s": "---\nstatus: draft\nratinQg: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "cell, workspace:next-tab": {
+    "before": "DIV.cm-content cm-lineWrapping (document) \"Q1\"",
+    "focusAfter": "DIV.cm-content cm-lineWrapping (document) \"Other.\"",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Note.md",
+      "mode": "live",
+      "active": false
+     },
+     {
+      "type": "markdown",
+      "file": "Other.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "bytesAt300ms": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| Q1  | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt3s": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| Q1  | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "cell, Ctrl+Tab": {
+    "before": "DIV.cm-content cm-lineWrapping (document) \"Q1\"",
+    "focusAfter": "DIV.cm-content cm-lineWrapping (document) \"Other.\"",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Note.md",
+      "mode": "live",
+      "active": false
+     },
+     {
+      "type": "markdown",
+      "file": "Other.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "bytesAt300ms": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| Q1  | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt3s": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| Q1  | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "cell, click on the other tab": {
+    "before": "DIV.cm-content cm-lineWrapping (document) \"Q1\"",
+    "focusAfter": "DIV.cm-content cm-lineWrapping (document) \"Other.\"",
+    "leaves": [
+     {
+      "type": "markdown",
+      "file": "Note.md",
+      "mode": "live",
+      "active": false
+     },
+     {
+      "type": "markdown",
+      "file": "Other.md",
+      "mode": "live",
+      "active": true
+     }
+    ],
+    "bytesAt300ms": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| Q1  | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt3s": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| Q1  | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "ms": 69693
+  },
+  "s07": {
+   "ok": true,
+   "value, workspace:close-window": {
+    "before": "DIV.metadata-input-longtext \"draftQ\"",
+    "bytesBefore": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt300ms": "---\nstatus: draftQ\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "windows": 1,
+    "leaves": [
+     {
+      "type": "empty",
+      "file": null,
+      "mode": null,
+      "active": true
+     }
+    ],
+    "bytesAt3s": "---\nstatus: draftQ\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "value, window.close()": {
+    "before": "DIV.metadata-input-longtext \"draftQ\"",
+    "bytesBefore": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt300ms": "---\nstatus: draftQ\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "windows": 1,
+    "leaves": [
+     {
+      "type": "empty",
+      "file": null,
+      "mode": null,
+      "active": true
+     }
+    ],
+    "bytesAt3s": "---\nstatus: draftQ\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "key, workspace:close-window": {
+    "before": "INPUT.metadata-property-key-input \"ratinQg\"",
+    "bytesBefore": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt300ms": "---\nstatus: draft\nratinQg: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "windows": 1,
+    "leaves": [
+     {
+      "type": "empty",
+      "file": null,
+      "mode": null,
+      "active": true
+     }
+    ],
+    "bytesAt3s": "---\nstatus: draft\nratinQg: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "key, window.close()": {
+    "before": "INPUT.metadata-property-key-input \"ratinQg\"",
+    "bytesBefore": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt300ms": "---\nstatus: draft\nratinQg: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "windows": 1,
+    "leaves": [
+     {
+      "type": "empty",
+      "file": null,
+      "mode": null,
+      "active": true
+     }
+    ],
+    "bytesAt3s": "---\nstatus: draft\nratinQg: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "cell, workspace:close-window": {
+    "before": "DIV.cm-content cm-lineWrapping \"Q1\"",
+    "bytesBefore": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt300ms": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| Q1  | 2   |\n\n- item\n\t- nested\n",
+    "windows": 1,
+    "leaves": [
+     {
+      "type": "empty",
+      "file": null,
+      "mode": null,
+      "active": true
+     }
+    ],
+    "bytesAt3s": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| Q1  | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "cell, window.close()": {
+    "before": "DIV.cm-content cm-lineWrapping \"Q1\"",
+    "bytesBefore": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| 1   | 2   |\n\n- item\n\t- nested\n",
+    "bytesAt300ms": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| Q1  | 2   |\n\n- item\n\t- nested\n",
+    "windows": 1,
+    "leaves": [
+     {
+      "type": "empty",
+      "file": null,
+      "mode": null,
+      "active": true
+     }
+    ],
+    "bytesAt3s": "---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n  - ash\ndone: true\n---\nBody line.\n\n| A   | B   |\n| --- | --- |\n| Q1  | 2   |\n\n- item\n\t- nested\n",
+    "changed": true,
+    "files": [
+     "Note.md",
+     "Other.md"
+    ]
+   },
+   "ms": 58927
   }
  },
  "trust": null,
@@ -296,5 +885,20 @@
   "installer": "obsidian/1.13.7",
   "platform": "linux"
  },
- "finishedAt": "2026-12-25T14:39:39.298Z"
+ "finishedAt": "2026-12-25T14:39:39.298Z",
+ "laterRun": {
+  "steps": "s04 to s07",
+  "startedAt": "2026-12-25T17:48:30.885Z",
+  "finishedAt": "2026-12-25T17:52:16.414Z",
+  "windowAtStart": {
+   "title": "New tab - vault-open-field-leave - Obsidian 1.15.1",
+   "installer": "obsidian/1.13.7",
+   "platform": "linux"
+  },
+  "windowAtEnd": {
+   "title": "New tab - vault-open-field-leave - Obsidian 1.15.1",
+   "installer": "obsidian/1.13.7",
+   "platform": "linux"
+  }
+ }
 }

@@ -1556,6 +1556,127 @@ fn a_handler_that_keeps_trapping_gets_no_more_events() {
     assert!(runtime.wants_events());
 }
 
+/// A handler that answers every event with an error of its own is said to
+/// have failed three times and then no more, and goes on being called: it
+/// was given its events, and what it cannot do now it may do later.
+#[test]
+fn a_handler_that_keeps_failing_is_said_so_three_times() {
+    let grants = listening(r#""readVault":true,"writeVault":true"#);
+    let (dir, mut runtime) = with_other(&grants, b"a\n");
+    let mut tell = |path: &str| {
+        runtime.queue_events([modify(path)]);
+        runtime.deliver_events(ID, vault_only(&dir))
+    };
+    // Two failures with one that worked after them are not three in a row.
+    for path in ["Fail.md", "Fail.md"] {
+        let error = tell(path).expect("said").result.expect_err("fails");
+        assert_eq!(error, "the handler failed");
+    }
+    assert!(tell("A.md").expect("called").result.is_ok());
+    for round in 1..=3 {
+        let error = tell("Fail.md").expect("said").result.expect_err("fails");
+        assert!(error.starts_with("the handler failed"), "{error}");
+        assert_eq!(error.contains("not shown again"), round == 3, "{error}");
+    }
+    for _ in 0..5 {
+        assert!(tell("Fail.md").is_none());
+    }
+    // Still called, and heard when it works; the errors stay unsaid.
+    let outcome = tell("B.md").expect("called").result.expect("works");
+    assert_eq!(outcome.notices, ["events: modify B.md"]);
+    assert!(tell("Fail.md").is_none());
+    // A trap is another matter: it is said, and three end the events.
+    // Errors between the traps do not make them fewer.
+    for round in 1..=3 {
+        let error = tell("Crash.md").expect("said").result.expect_err("traps");
+        assert_eq!(error.contains("no more events"), round == 3, "{error}");
+        assert!(tell("Fail.md").is_none());
+    }
+    assert!(!runtime.wants_events());
+}
+
+/// `component` with a core module of its own added for each of `modules`: a
+/// memory of so many pages, which its start function grows by so many more,
+/// trapping if it may not.
+fn with_memories(component: &[u8], modules: &[(u32, u32)]) -> Vec<u8> {
+    /// LEB128 with a zero group to spare, so it reads the same signed.
+    fn leb(n: u32) -> [u8; 4] {
+        let group = |at: u32| ((n >> at) & 0x7f) as u8 | 0x80;
+        [group(0), group(7), group(14), 0]
+    }
+    fn section(id: u8, body: &[u8]) -> Vec<u8> {
+        [&[id][..], &leb(body.len() as u32), body].concat()
+    }
+    // How many core modules the component has: its sections with id 1.
+    let (mut at, mut index) = (8, 0);
+    while at < component.len() {
+        index += u32::from(component[at] == 1);
+        at += 1;
+        let (mut size, mut shift) = (0, 0);
+        loop {
+            let byte = component[at];
+            at += 1;
+            size |= usize::from(byte & 0x7f) << shift;
+            shift += 7;
+            if byte & 0x80 == 0 {
+                break;
+            }
+        }
+        at += size;
+    }
+    let mut out = component.to_vec();
+    for (pages, more) in modules {
+        // No locals; i32.const more, memory.grow, i32.const -1, i32.eq,
+        // if, unreachable, end, end.
+        let grow = [
+            &[0, 0x41][..],
+            &leb(*more),
+            &[0x40, 0, 0x41, 0x7f, 0x46, 0x04, 0x40, 0, 0x0b, 0x0b],
+        ]
+        .concat();
+        let module = [
+            b"\0asm\x01\0\0\0".to_vec(),
+            section(1, &[1, 0x60, 0, 0]),
+            section(3, &[1, 0]),
+            section(5, &[&[1, 0][..], &leb(*pages)].concat()),
+            section(8, &[0]),
+            section(10, &[&[1][..], &leb(grow.len() as u32), &grow].concat()),
+        ]
+        .concat();
+        out.extend(section(1, &module));
+        out.extend(section(2, &[&[1, 0][..], &leb(index), &[0]].concat()));
+        index += 1;
+    }
+    out
+}
+
+/// A plugin's memories come to 32 MiB together, in however many modules and
+/// whether they start at their size or grow to it.
+#[test]
+fn a_plugins_memories_have_one_limit_together() {
+    let load = |modules: &[(u32, u32)]| {
+        let (_dir, runtime, errors) = with_component(&with_memories(GUEST, modules), ALL);
+        assert_eq!(runtime.commands().count() == 0, !errors.is_empty());
+        errors
+    };
+    // 25 MiB in one, and in two halves, beside the guest's own.
+    assert_eq!(load(&[(1, 400)]), Vec::<String>::new());
+    assert_eq!(load(&[(200, 0), (1, 200)]), Vec::<String>::new());
+    // Twelve of 31 MiB each, which are 372 MiB.
+    let errors = load(&[(496, 0); 12]);
+    assert!(
+        errors.len() == 1 && errors[0].contains("exceeds memory limits"),
+        "{errors:?}"
+    );
+    // Growth is refused as `memory.grow` refuses it, with -1, on which the
+    // module traps.
+    let errors = load(&[(1, 300), (1, 300)]);
+    assert!(
+        errors.len() == 1 && errors[0].contains("wasm"),
+        "{errors:?}"
+    );
+}
+
 #[test]
 fn a_handler_keeps_its_count_in_data_json() {
     let (dir, mut runtime) = loaded(&listening(r#""readVault":true,"pluginData":true"#));

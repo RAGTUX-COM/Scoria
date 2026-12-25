@@ -15859,8 +15859,13 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
     again, and the plugin is started anew as after a command, with `rescan` the first thing its
     handler hears next. A plugin that could not be started again (*Budgets*, below) is started
     by its next delivery, as by any other call; if it still cannot be, the batch it would have
-    been given is lost in the same way. Three such deliveries in a row and the plugin hears no
+    been given is lost in the same way. Three such deliveries with none that succeeded between
+    them and the plugin hears no
     more events until it is loaded again; its commands, code blocks and settings tab stay.
+  - *A handler's own errors.* A handler that answers with an error has it shown as a notice. The
+    third with no success between them says that its event errors are not shown again until the
+    plugin is loaded again, and they are not, the handler still being called and what it does
+    when it succeeds still being made and shown. A trap or a missed limit is shown all the same.
   - *Loaded again.* When the plugins are loaded again or the vault is closed, the events still
     waiting and a round of deliveries still under way belong to what was loaded before. The
     round stops the next time it takes the runtime, before a handler is called: no plugin of the
@@ -15944,12 +15949,21 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   within its ticks it is started at its next call instead, and that call says why when it
   still cannot. The ticks are of the wall clock, so a machine too busy to run a plugin can
   make a healthy one miss them. A component is at most 8 MiB,
-  a note handed to one at most 2 MiB, a plugin's linear memory at most 32 MiB. One answer of a
+  a note handed to one at most 2 MiB, a plugin's linear memories and tables at most 32 MiB
+  together, in however many modules (a table's entry counts 8 bytes on a 64-bit machine, and one
+  table has at most 10,000): growth past it is refused as WebAssembly refuses it, `memory.grow`
+  answering -1, and a component that starts larger is not loaded. The changes one call asks for
+  with `vault.modify` come to at most 64 MiB, each file counted once, its new text and the text
+  it replaces (an open note its new text alone): past that `vault.modify` answers an error and
+  the whole call changes nothing, its earlier changes, its `data.json` and its suggest modal
+  included and even if it answers `ok`. One answer of a
   plugin's, or the arguments of one call it makes to the host, copies at most 32 MiB out of it,
   counted as wasmtime copies: a string a list names twice counts twice. Past that the call is a
   trap ("the plugin stopped: it handed over more than 32 MiB at once"), with what a trap brings
   wherever it happens; in `commands` or `code-blocks` the plugin is not loaded. The message of an
-  error a plugin answers with is cut to 4,096 bytes, the most a notice may have.
+  error a plugin answers with is cut to 4,096 bytes, the most a notice may have. Of the code
+  blocks answered, 512 are kept and 32 MiB, source and Markdown together, those longest unused
+  going first; the plugin is called again for one that is gone when a note with it is next built.
 - **Compiled code.** Kept outside the vault, in Scoria's configuration folder (the one
   `scoria.json` is in): `plugin-cache/<name>.cwasm`, the name the SHA-256 of the component's
   bytes and of what wasmtime's compiled code depends on, the file the SHA-256 of the code followed

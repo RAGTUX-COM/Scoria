@@ -11056,6 +11056,71 @@ are in [[Specification#Scoria plugins (experimental)]].
   says what must not change. `lift.wasm` is built by `jig plugin-guest`, which
   left the other guests byte for byte as they were. Not run in the app.
 
+### What a plugin may hold in all, 2026-12-25
+
+The four gaps [[#What a plugin may hand the host, 2026-12-24]] saw on the way
+and left, each made to happen before it was closed. All four were real. The
+limits are in [[Specification#Scoria plugins (experimental)]], their constants
+together at the top of `crates/scoria-plugin/src/lib.rs`.
+
+- **Memory was per memory.** The test guest with twelve modules added, each
+  with a memory of 31 MiB, loaded: 372 MiB. wasmtime's `StoreLimits` holds
+  each memory and each table to a limit, and only their number in all.
+  `Limits`, a `ResourceLimiter` of the host's own, adds up what it grants:
+  `MAX_MEMORY`, 32 MiB, is now for the plugin, tables included at a pointer
+  an entry (sixteen of 10,000 were 1.2 MiB more). The number of memories,
+  tables and instances (16) and a table's entries (10,000) are as they were.
+  Growth past a memory's own maximum is refused by the limiter, before it is
+  counted; wasmtime's `memory_grow_failed` is not used to give anything back,
+  since it is also called for growth the limiter was never asked about, which
+  a guest could use to be credited what it holds. While a plugin is started
+  again after a trap its old instance is still there, so for that moment the
+  two may have 64 MiB between them.
+- **Staged changes had no total.** A guest changing 40 files to 2 MiB each in
+  one command had all 80 MiB written. `MAX_STAGED` is 64 MiB of what the host
+  holds for the changes: the new texts, and the texts of the files they
+  replace, kept to be compared before the write (now shared with the call's
+  record of what it read, no longer a second copy). So one call may rewrite
+  32 MiB of notes, more than fits its 100 ms with the reading of them.
+  Refusing the one change was not enough: a plugin that ignores the answer
+  and returns `ok` would leave the vault half changed. The call fails whole
+  (`answered`), its `data.json` and its modal too. `data.save` keeps one
+  text of at most 2 MiB, the last, and needs no total.
+- **Code blocks were kept by number alone.** 40 answers of 2 MiB held 81 MiB.
+  `Blocks` keeps 512 and `MAX_PROCESSED_BYTES`, 32 MiB, sources, paths and
+  answers together, and drops those longest unused, where at 512 the whole
+  cache was emptied. Dropping one draws nothing: the plugin is asked only
+  while a note's model is built, which its text, its settings or its opening
+  brings about and an answer does not. A note of more than fits therefore
+  costs a call for each block that did not fit at each build, and no loop. A
+  block over 2 MiB is refused before the cache is looked at, and its source
+  is no longer kept.
+- **A handler's own errors were reported at every delivery.** The menus' rule
+  fits by half. Three with no success between them and the third says that
+  they are not shown again until the plugin is loaded again; but the plugin
+  goes on hearing its events, where a menu's rows stop being asked for. A
+  menu that fails has nothing to offer, while a handler that answers with an
+  error was given its events and may be stopped by something passing: it is
+  refused `vault.modify` of a note in reading view, and three saves with such
+  a note open would have ended it for the session. The silence is not lifted
+  by a success, or a handler that fails three times in four would nag still.
+  An error no longer starts the count of traps again either: a handler that
+  trapped and failed by turns would have been neither switched off nor quiet.
+- **Not changed, seen on the way.** The files a call *reads* are kept until it
+  returns, to tell a write over a file that has since changed, and have no
+  total but its time limit. A handler that returns `ok` while the host cannot
+  make its change (a read-only file) has that said at every delivery: each
+  names a file that was not written, so none is hidden.
+- Tests: `a_plugins_memories_have_one_limit_together` and
+  `a_handler_that_keeps_failing_is_said_so_three_times` in `tests/host.rs`,
+  `a_call_that_changes_too_much_in_all_changes_nothing` and
+  `the_code_blocks_kept_are_bounded_in_bytes` in `tests/lift.rs`, each of
+  which failed before, and three in `src/lib.rs` for the arithmetic.
+  `lift.wat` learnt to change many files and to answer with many bytes; the
+  other guests are untouched. The example plugin was built and its commands,
+  fence, handler and tab run through the host over 300 notes of 20 KB, with
+  the clock's ticks. Not run in the app.
+
 ## Spike gates
 
 The [[Specification]] sets three gates before any reader or writer work starts.

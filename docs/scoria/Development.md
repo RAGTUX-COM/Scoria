@@ -485,60 +485,43 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
 | Accessibility | started 2026-12-24: gpui 0.3.0's AccessKit tree read and checked through AT-SPI, Obsidian 1.15.1's tree probed twice; the ribbon and the pane headers' buttons have roles, names and a click, every text field is a text field with its text, caret and the focus, and the panes' trees are trees with the keyboard's row as the focus; the note, the tabs, the modals and the suggestion lists are still silent, and on Linux AccessKit's adapter drops a row's level, expanded state and set size, see [[#Accessibility, the focus and the trees, 2026-12-24]], [[#Accessibility, the ribbon first, 2026-12-24]], [[Accessibility]] and [[Specification#Observed accessibility tree, Obsidian 1.15.1]] |
 
-### Properties edited in reading view, 2026-12-24
+### Image embeds in headings, cells and callout titles, 2026-12-24
 
-The reading view's properties block was read-only but for a pill's × and Add alias's field.
-Obsidian's is the same live widget as Live Preview's
-([[Specification#Observed properties-in-reading-view behavior, Obsidian 1.14.4]]): key inputs,
-value fields, the type icon's menu and "Add property". Now Scoria's is too, with no second
-implementation:
+GitHub issue #57's last unmeasured cases: an image embed in a heading, a table cell and a
+callout's title. Scoria had drawn the picture there since 2026-12-11, on the strength of the
+corpus's `<p>` rather than a measurement. The truth on `main` first, as tests over the reading
+model, Live Preview's widgets and a heading's Live Preview line: `![[pic.png]]`,
+`![[pic.png|100]]`, `![alt](pic.png)` and `![](https://…)` were already each the picture, at
+its own or hinted size, in every one of the three places and in both views, and a heading that
+is only a picture was the picture.
 
-- **One widget, one write.** `Editor::reading_properties_host` builds the reading view's
-  `PropertiesHost` the way `pane_properties_host` builds the File properties pane's, every click
-  going to `Editor::surface_property_action` (the pane's handler, generalised over
-  `PropertySurface`) with `PropertySurface::Reading`, and from there to the editor's own
-  `property_action`. The bytes come from `properties::buffer_edits`, now the one function every
-  surface ends in (`scoria_formats::properties::plan`, or a new block over a note with none).
-- **Pairing.** The workspace hands each group's reading view its editor as it makes the two
-  (`ReadingView::attach_property_editor`), so the field, its keys (`pane_field_keys`), typed text
-  and Escape already built for Add alias's field work for every field. The host is only built
-  while the editor holds the note the view shows (`reading_edits_note`); otherwise the block is
-  read-only, as before.
-- **Writing.** The editor's `Edited` already rebuilt the reading view from the buffer and saved
-  at once in reading view (`reading_follows_pane_edit`), so no new event was needed. A click on
-  an affordance takes the keyboard into the view and stops there, or the view's own press handler
-  took it for a click away and wrote the field just opened.
-- **Commands.** `markdown:add-metadata-property` in reading view opens its row in the block under
-  "visible" and in the File properties pane otherwise, where Add alias goes (inferred for this
-  command). `editor:toggle-fold-properties` already folded the reading view's own block; the fold
-  is handed across on a mode switch and kept per note in the fold store, as the spec has it.
-- **A CRLF bug in the shared path.** A property added to a CRLF note with no block made the block
-  with `\r\n` inside the `\n`-ended buffer, which the save wrote back as `\r\r\n`. Now `\n`.
+**The probe.** `tools/obsidian-probe/embeds-headings-cells.mjs` on Obsidian 1.15.1 (the window
+title at the start and the end of the run) in a private headless sway with its own data folder
+(`updateDisabled`), raw results in `results/2026-12-24-embeds-headings-cells.json`, see
+[[Specification#Image embeds in headings, table cells and callout titles, Obsidian 1.15.1]].
+Obsidian agrees with Scoria everywhere but one place: the reading view, the table widget and the
+callout widget stand the picture's foot on the text's baseline, and a cell's `\|100` is the
+sized picture while an unescaped `|` cuts the cell, as Scoria's parser does. But in a Live
+Preview **line** -- a heading's and a paragraph's alike -- the picture is `vertical-align:
+bottom`: its foot is on the line's foot, the text's baseline the room under a baseline above it,
+and the line exactly as tall as the picture (60 for a 60 px picture in a 24 px line, a 10 px one
+leaving the line 24). Scoria stood it on the baseline and grew the line by that room too (66).
 
-**Tests**: nine in `properties.rs` (`reading_*` and `a_new_block_takes_the_files_line_endings`)
-run a reading-view edit end to end through a `TextBuffer` -- the file loaded, rows built, a field
-typed and committed, `buffer_edits` applied, the file contents written -- over a block with a
-comment, keys out of order, double and single quotes, a checkbox and a block list, each with and
-without a BOM and in LF and CRLF: a value edit, a key rename in place, a retype to List, a
-checkbox, Add property (`demo:` then `demo: hello`, an unnamed row writing nothing), a pill, the
-menu's Remove and an untouched field each change exactly their own line. Two in `workspace.rs`
-pin the command's routing and the editor-holds-the-note gate.
+**The change.** `shape_display` grows a line with pictures to the tallest picture's height
+(`picture_lift`), and the paint stands every picture on the row's foot, as the missing-image
+box already stood. Held by `a_live_preview_line_is_as_tall_as_its_tallest_picture`, with
+`every_image_spelling_is_a_picture_in_headings_cells_and_callout_titles`,
+`live_preview_pictures_in_headings_cells_and_callout_titles` and
+`a_heading_line_draws_every_image_spelling` pinning what was already right.
 
-**Driven** in the debug build over the control socket in a private headless sway
-(`tools/atspi-probe/session.sh` with its own runtime directory) on a throwaway vault whose
-`Note A.md` had a BOM and CRLF endings, a comment, `link: "[[Note B]]"` and `quoted: 'single'`:
-a click past `alpha-note`, ` edited` typed (file unchanged), a click on the body (file
-`zebra: alpha-note edited`); the `count` key clicked, End, `9` and a click away (`count9: 3` in
-place); Add property, `demo`, Enter (`demo:` written, focus in the value), `hello` and a click
-away (`demo: hello`); the type glyph's menu and its submenu drawn, List picked (`Status:` and
-`  - draft`, `types.json` gaining `"Status": "multitext"`); a pill's × (`tags:` then `  - two`);
-`zzz` then Escape in a value (file unchanged, keyboard left in the view); the checkbox
-(`done: false`); `editor:toggle-fold-properties` folding the block; and
-`markdown:add-metadata-property`, `viacmd`, Enter, `x`, Tab (`viacmd: x`). Every read kept the
-BOM, every `\r\n`, the comment and both quoting styles.
-
-**Not done**: the × at the end of each row is Live Preview's, where Obsidian has Remove in the
-type menu only; the key-suggestion popup a new row opens in Obsidian is not built in either view.
+**Checked in the app**, a debug build on the probe's fixture vault in a private headless sway,
+screenshots by grim: in Live Preview the paragraph's, the headings' and the 20 x 10 picture's
+feet on the line's foot with the words standing a little above it, the table's pictures on the
+baseline; in the reading view every picture's foot on the baseline. The remote image was not
+served during that run, and the callouts were below the fold of both screenshots. **Not
+checked**: Windows and macOS; a note embed in a heading or a cell (still the link to it, not
+probed); Live Preview still grows every wrapped row of a line with a picture, where Obsidian
+grows only the row it is on.
 
 ### The round-trip harness over every vault here, 2026-12-24
 
@@ -916,6 +899,61 @@ whatever the keyboard does.
   from `dbus-run-session`. The desktop's `IsEnabled` read `false` before and after.
 - **A `run-block.sh` run under `NIXOS_OZONE_WL=1` leaves its Obsidian running**, and a fresh
   data directory updates itself; both are in `tools/obsidian-probe/README.md`'s traps.
+
+### Properties edited in reading view, 2026-12-24
+
+The reading view's properties block was read-only but for a pill's × and Add alias's field.
+Obsidian's is the same live widget as Live Preview's
+([[Specification#Observed properties-in-reading-view behavior, Obsidian 1.14.4]]): key inputs,
+value fields, the type icon's menu and "Add property". Now Scoria's is too, with no second
+implementation:
+
+- **One widget, one write.** `Editor::reading_properties_host` builds the reading view's
+  `PropertiesHost` the way `pane_properties_host` builds the File properties pane's, every click
+  going to `Editor::surface_property_action` (the pane's handler, generalised over
+  `PropertySurface`) with `PropertySurface::Reading`, and from there to the editor's own
+  `property_action`. The bytes come from `properties::buffer_edits`, now the one function every
+  surface ends in (`scoria_formats::properties::plan`, or a new block over a note with none).
+- **Pairing.** The workspace hands each group's reading view its editor as it makes the two
+  (`ReadingView::attach_property_editor`), so the field, its keys (`pane_field_keys`), typed text
+  and Escape already built for Add alias's field work for every field. The host is only built
+  while the editor holds the note the view shows (`reading_edits_note`); otherwise the block is
+  read-only, as before.
+- **Writing.** The editor's `Edited` already rebuilt the reading view from the buffer and saved
+  at once in reading view (`reading_follows_pane_edit`), so no new event was needed. A click on
+  an affordance takes the keyboard into the view and stops there, or the view's own press handler
+  took it for a click away and wrote the field just opened.
+- **Commands.** `markdown:add-metadata-property` in reading view opens its row in the block under
+  "visible" and in the File properties pane otherwise, where Add alias goes (inferred for this
+  command). `editor:toggle-fold-properties` already folded the reading view's own block; the fold
+  is handed across on a mode switch and kept per note in the fold store, as the spec has it.
+- **A CRLF bug in the shared path.** A property added to a CRLF note with no block made the block
+  with `\r\n` inside the `\n`-ended buffer, which the save wrote back as `\r\r\n`. Now `\n`.
+
+**Tests**: nine in `properties.rs` (`reading_*` and `a_new_block_takes_the_files_line_endings`)
+run a reading-view edit end to end through a `TextBuffer` -- the file loaded, rows built, a field
+typed and committed, `buffer_edits` applied, the file contents written -- over a block with a
+comment, keys out of order, double and single quotes, a checkbox and a block list, each with and
+without a BOM and in LF and CRLF: a value edit, a key rename in place, a retype to List, a
+checkbox, Add property (`demo:` then `demo: hello`, an unnamed row writing nothing), a pill, the
+menu's Remove and an untouched field each change exactly their own line. Two in `workspace.rs`
+pin the command's routing and the editor-holds-the-note gate.
+
+**Driven** in the debug build over the control socket in a private headless sway
+(`tools/atspi-probe/session.sh` with its own runtime directory) on a throwaway vault whose
+`Note A.md` had a BOM and CRLF endings, a comment, `link: "[[Note B]]"` and `quoted: 'single'`:
+a click past `alpha-note`, ` edited` typed (file unchanged), a click on the body (file
+`zebra: alpha-note edited`); the `count` key clicked, End, `9` and a click away (`count9: 3` in
+place); Add property, `demo`, Enter (`demo:` written, focus in the value), `hello` and a click
+away (`demo: hello`); the type glyph's menu and its submenu drawn, List picked (`Status:` and
+`  - draft`, `types.json` gaining `"Status": "multitext"`); a pill's × (`tags:` then `  - two`);
+`zzz` then Escape in a value (file unchanged, keyboard left in the view); the checkbox
+(`done: false`); `editor:toggle-fold-properties` folding the block; and
+`markdown:add-metadata-property`, `viacmd`, Enter, `x`, Tab (`viacmd: x`). Every read kept the
+BOM, every `\r\n`, the comment and both quoting styles.
+
+**Not done**: the × at the end of each row is Live Preview's, where Obsidian has Remove in the
+type menu only; the key-suggestion popup a new row opens in Obsidian is not built in either view.
 
 ### Editing a note in its canvas card, and Reload page, 2026-12-24
 

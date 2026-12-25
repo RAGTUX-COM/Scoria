@@ -128,6 +128,8 @@ mod plugin_link;
 mod plugin_text;
 mod release_notes;
 mod sudden_exit;
+#[cfg(unix)]
+pub use sudden_exit::copy_noted_unsaved;
 pub use sudden_exit::install_panic_hook;
 
 // Start presentation: the note as slides over the whole window.

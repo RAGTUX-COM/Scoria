@@ -18055,6 +18055,16 @@ next launch restored the tab with the typing.
   edits that neither their file nor a copy beside it can take, the edits go to a copy under
   Scoria's configuration folder (`kept-copies/<vault id>/`), which the next launch names. Obsidian
   has no such case: it writes over the file.
+- **A signal the main thread does not take in ten seconds ends the process all the same**
+  (`end_unanswered` in `main.rs`, a thread of its own): the app hangs, and nothing would save. The
+  unsaved text as the panic hook last knew it goes to copies first, and the process then dies of the
+  signal itself (its default action), as it did before signals were heard. Not while a file of the
+  vault is being written (`scoria_vault::write_in_flight`), and never once the main thread has
+  taken the signal: a save that is slow is waited for. Driven 2026-12-25 with `workspace.json`
+  replaced by a named pipe nobody writes to, which the layout's write then reads for good: SIGTERM
+  ended the app 10.1 s later, the typing was in `A 1.md` and the next launch named it; blocked
+  inside the write instead (the pipe unread), the app was still there 14 s later and exited with
+  success once the pipe was read.
 - **A panic on the main thread** writes each unsaved text, as of at most a quarter of a second
   before, to the copy a kept edit takes (`Name 1.ext` beside its file, the file untouched), and the
   next launch names the copies. What a property's field or a base's cell holds unentered is not in

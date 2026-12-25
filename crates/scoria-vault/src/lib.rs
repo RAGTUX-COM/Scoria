@@ -145,12 +145,39 @@ fn no_sync_here(err: &std::io::Error) -> bool {
         || err.raw_os_error().is_some_and(|n| by_number.contains(&n))
 }
 
+/// How many [`write_whole`]s are between emptying a file and its last byte.
+static WRITING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Whether a file of the vault is being written at this moment, on any
+/// thread: the process must not be ended now by anything that can wait, or
+/// the file is left cut short.
+pub fn write_in_flight() -> bool {
+    WRITING.load(std::sync::atomic::Ordering::SeqCst) > 0
+}
+
+/// One write under way, counted until it is dropped.
+struct Writing;
+
+impl Writing {
+    fn start() -> Writing {
+        WRITING.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Writing
+    }
+}
+
+impl Drop for Writing {
+    fn drop(&mut self) {
+        WRITING.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
 /// How [`write_whole`] waits for the bytes, when it does: the file's own
 /// `sync_data`, or a test's stand-in that fails.
 type Sync<'a> = &'a dyn Fn(&std::fs::File) -> std::io::Result<()>;
 
 fn write_whole(path: &Path, bytes: &[u8], sync: Option<Sync>) -> std::io::Result<()> {
     use std::io::Write;
+    let _writing = Writing::start();
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create(true).truncate(true);
     #[cfg(unix)]
@@ -1183,6 +1210,8 @@ mod tests {
         let counts: Sync = &|file| {
             asked.set(asked.get() + 1);
             assert_eq!(file.metadata().unwrap().len(), 5);
+            // Until the write answers it is one nothing may cut short.
+            assert!(write_in_flight());
             Ok(())
         };
         write_whole(&path, b"mine\n", Some(counts)).unwrap();

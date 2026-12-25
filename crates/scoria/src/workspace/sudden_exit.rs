@@ -8,7 +8,9 @@
 //!   compositor's connection closing on Linux. gpui runs the app's quit
 //!   observers for each, and they call [`Workspace::on_termination`]: the
 //!   quit's own save, and for edits it would have refused to go without, a
-//!   copy outside the vault ([`write_rescue`]).
+//!   copy outside the vault ([`write_rescue`]). A signal the main thread
+//!   does not take is answered by a thread of `main.rs`, which ends the
+//!   process after [`copy_noted_unsaved`].
 //! - **a kill or a power cut**, which runs nothing: `workspace.json` is
 //!   written within [`LAYOUT_WRITE_DELAY`] of a change instead of only on
 //!   the way out ([`Workspace::arm_unasked_writes`]).
@@ -49,7 +51,7 @@ static UNSAVED: parking_lot::Mutex<Option<Unsaved>> = parking_lot::Mutex::new(No
 /// and not the app, whose views still hold their text.
 static MAIN_THREAD: OnceLock<std::thread::ThreadId> = OnceLock::new();
 
-/// The hook writes once: a second panic is one from the unwinding.
+/// The copies are written once: a second panic is one from the unwinding.
 static HOOK_RAN: AtomicBool = AtomicBool::new(false);
 
 /// Before the panic message: unsaved text goes to copies. Called once, on
@@ -58,21 +60,31 @@ pub fn install_panic_hook() {
     MAIN_THREAD.set(std::thread::current().id()).ok();
     let default = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        let on_main = MAIN_THREAD.get() == Some(&std::thread::current().id());
-        if on_main && !HOOK_RAN.swap(true, Ordering::SeqCst) {
-            // Taken out, so the lock is not held while files are written.
-            let unsaved = UNSAVED.try_lock().and_then(|mut slot| slot.take());
-            if let Some(unsaved) = unsaved {
-                use std::io::Write;
-                for (path, copy) in write_rescue(&unsaved) {
-                    // Not `eprintln!`, which panics when stderr is closed.
-                    let said = format!("scoria: unsaved edits to “{path}” are in “{copy}”");
-                    let _ = writeln!(std::io::stderr(), "{said}");
-                }
-            }
+        if MAIN_THREAD.get() == Some(&std::thread::current().id()) {
+            copy_noted_unsaved();
         }
         default(info);
     }));
+}
+
+/// Writes the unsaved text as the main thread last noted it to copies
+/// ([`write_rescue`]) and says where on stderr. Once for the process, and
+/// from any thread: the panic hook's, or the one that ends an app whose main
+/// thread no longer answers a signal (`main.rs`). Neither can ask the views.
+pub fn copy_noted_unsaved() {
+    use std::io::Write;
+    if HOOK_RAN.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    // Taken out, so the lock is not held while files are written.
+    let Some(unsaved) = UNSAVED.try_lock().and_then(|mut slot| slot.take()) else {
+        return;
+    };
+    for (path, copy) in write_rescue(&unsaved) {
+        // Not `eprintln!`, which panics when stderr is closed.
+        let said = format!("scoria: unsaved edits to “{path}” are in “{copy}”");
+        let _ = writeln!(std::io::stderr(), "{said}");
+    }
 }
 
 /// Where a copy goes that the vault itself cannot take (it is read-only, or

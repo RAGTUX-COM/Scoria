@@ -261,7 +261,11 @@ impl ListEdit {
     /// `tags: []`, and the key is not deleted. The flow `[]` stays the form
     /// [`render_entry`] gives a value that *is* an empty list, which is how a
     /// vault's own `k: []` survives an edit to another row.
-    fn value(&self, text: &str) -> Value {
+    ///
+    /// A Bases list cell writes through this too
+    /// ([`crate::bases::edit::add_pill`], [`crate::bases::edit::remove_pill`]):
+    /// its pills are the same `multi-select-container` widget.
+    pub fn value(&self, text: &str) -> Value {
         let mut items = self.items.clone();
         let typed = text.trim();
         if typed.is_empty() {

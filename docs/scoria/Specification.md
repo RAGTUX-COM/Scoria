@@ -8182,6 +8182,45 @@ except *Add summary* (the cell selection landed later, see
 [[#Observed Bases cell selection, Obsidian 1.15.1]]); `round(digits)`,
 which the fixture's `customMean` statement uses, is accepted by the engine.
 
+**A list or tags cell edits as pills** (`s24` `cells.tags`, `s25`). The
+cell's markup is the properties block's own widget —
+`bases-table-cell bases-metadata-value metadata-property-value` around a
+`multi-select-container` of `multi-select-pill`s (each a
+`multi-select-pill-content` and a `multi-select-pill-remove-button` with a
+`lucide-x`) and a trailing `multi-select-input[contenteditable]`. A click on
+the `tags` cell of `tags:\n  - rock` put the focus in that input, empty and
+nothing selected, ringed the cell, and opened the
+`suggestion-container mod-property-value` with `glass`, `trip`, `volcanic`
+(the vault's other tags, `rock` left out). Typing `newtag` emptied the list;
+Enter drew a second pill, left the cell (the active element was `body`) and
+wrote `tags:\n  - rock\n  - newtag` with every other byte of the note as it
+was. Delete on a focused list cell opened the input with the list showing and
+wrote nothing; typing `7` on one opened the input holding it. Since
+2026-12-24 Scoria does the same: the pills with the field after them, the
+list without the cell's own items, Enter (or a press outside, or opening
+another cell) appending what was typed as **one** item — commas and all, the
+properties block's rule — in the block form, an empty input writing nothing,
+and the write going through the same planner as the properties block, so the
+rest of the frontmatter keeps its bytes. The × and the two-press Backspace
+(the first selects the last pill, the second removes it and writes; the last
+removed leaves `tags:`) are the properties block's recorded gestures
+([[#The property pills]]), built on the strength of the shared widget: no run
+pressed either in a Bases cell. **Unprobed in a cell**: the ×, Backspace,
+a comma typed (Scoria keeps it in the item), Tab while editing, a click on a
+suggestion (Scoria adds it and leaves, as Enter on it does), and Escape with
+text typed — `s25` typed `7` on a focused `kinds` cell, pressed Escape and
+the note **had** changed (`typeOnFocusedFileChanged`), but what was written
+was not captured; Scoria still discards the text on Escape.
+
+**A filter row's pills wrap** in Scoria since 2026-12-24: the value box of a
+list row (`contains any of`, `has tag`) grows a line instead of pushing the
+input past its right edge. The record does not show Obsidian with more than
+one pill in a row — the fixture's one list row held `rock` alone — so how
+Obsidian lays out three or four is **unprobed**; what it does record is a
+`.filter-rhs-container` with `min-height: 28px` (a floor, not a height),
+`gap: 4px` and `overflow: hidden`, and a `.filter-row` that centres its
+children.
+
 The same record settled the **kanban** (`s10`, `s20`, `s26`): a 280 px
 column on `#232323` with an 8 px radius, a 46 px header holding the
 `bases-group-heading` (property and value), a `bases-kanban-column-count`

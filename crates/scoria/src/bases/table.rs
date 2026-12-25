@@ -225,6 +225,7 @@ impl BasesView {
                 .is_some_and(|row| row.file.path == edit.path);
             if !still_there {
                 self.editing.cell = None;
+                self.editing.pills = None;
             }
         }
         // A write from a paste or a Delete comes back as a rebuild, and
@@ -653,7 +654,7 @@ impl BasesView {
                     if let Some(field) = field.clone() {
                         // `.bases-td:focus-within`: the cell's active ground
                         // inside the `--bases-table-cell-shadow-focus` ring.
-                        return box_
+                        let ringed = box_
                             .px(px(0.))
                             .border_2()
                             .border_color(crate::theme::ring(
@@ -663,8 +664,11 @@ impl BasesView {
                             .on_mouse_down_out(
                                 cx.listener(|this, _, _, cx| this.commit_cell_edit(cx)),
                             )
-                            .child(self.measure(CELL_KEY))
-                            .child(field);
+                            .child(self.measure(CELL_KEY));
+                        return match self.editing.pills.clone() {
+                            Some(pills) => self.render_open_pills(ringed, pills, field, ix, c, theme, cx),
+                            None => ringed.child(field),
+                        };
                     }
                 }
                 // `.bases-table-selection`: the accent at a tenth over every
@@ -871,6 +875,87 @@ impl BasesView {
                 }
             }))
             .into_any_element()
+    }
+}
+
+impl BasesView {
+    /// A list or tags cell open for editing: Obsidian's
+    /// `multi-select-container`, one `multi-select-pill` per item with its
+    /// `multi-select-pill-remove-button` (a `lucide-x`, always drawn), then
+    /// the `multi-select-input` — here the cell's field — which holds the
+    /// focus (observed, `s24` `cells.tags`). The pill a first Backspace
+    /// selected is drawn in the focus ring, as the properties block draws
+    /// its own.
+    #[allow(clippy::too_many_arguments)]
+    fn render_open_pills(
+        &self,
+        ringed: gpui::Stateful<gpui::Div>,
+        pills: crate::bases::edit::CellPills,
+        field: gpui::Entity<crate::text_input::TextInput>,
+        line: usize,
+        column: usize,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        let pill_row = pills
+            .items
+            .iter()
+            .enumerate()
+            .map(|(i, item)| {
+                div()
+                    .flex_shrink_0()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap(px(4.))
+                    .px(px(6.))
+                    .h(px(20.))
+                    .rounded(px(4.))
+                    .bg(theme.tokens.pill_background)
+                    .border_1()
+                    .border_color(if pills.selected == Some(i) {
+                        theme.tokens.background_modifier_border_focus
+                    } else {
+                        theme.tokens.pill_border_color
+                    })
+                    .text_size(px(FONT_UI_SMALL))
+                    .text_color(theme.tokens.pill_color)
+                    .child(SharedString::from(item.clone()))
+                    .child(
+                        div()
+                            .id(SharedString::from(format!(
+                                "bases-cell-pill-remove-{line}-{column}-{i}"
+                            )))
+                            .flex_shrink_0()
+                            .flex()
+                            .items_center()
+                            .cursor_pointer()
+                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                cx.stop_propagation();
+                                this.remove_cell_pill(i, window, cx);
+                            }))
+                            .child(crate::assets::icon(
+                                "x",
+                                12.,
+                                theme.tokens.pill_color_remove,
+                            )),
+                    )
+            })
+            .collect::<Vec<_>>();
+        ringed
+            .px(px(CELL_PAD - 2.))
+            .gap(px(4.))
+            // In a column too narrow for every pill the row is pinned at its
+            // end, so the input and the pills nearest it stay in sight and
+            // the first ones run out of the cell's left edge.
+            .justify_end()
+            .capture_action(cx.listener(Self::pill_backspace_action))
+            // A click on the pills' own ground is inside the cell: it keeps
+            // the cell open rather than reopening it.
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .children(pill_row)
+            .child(div().flex_1().flex_shrink_0().min_w(px(40.)).child(field))
     }
 }
 

@@ -1326,6 +1326,68 @@ One thing to know when running a probe on a fresh `USER_DATA_DIR` on Linux: give
 day updated itself to 1.16.2 and deleted the 1.15.1 asar it had been given; its numbers were the
 same as 1.15.1's, but the run was thrown away and done again.
 
+### List cells as pills and a wrapping filter row, 2026-12-24
+
+Two Bases entries of [[UI parity backlog]], built to the 2026-11-01 record
+(`tools/obsidian-probe/results/2026-11-01-bases-ui.json`, `s24` `cells.tags`, `s25`; its
+screenshots are not in this checkout).
+
+**A list or tags cell edits as pills.** It had opened as its comma-joined text in the one cell
+field. Now a click, Enter, Delete or a typed character opens it as the run saw: one pill per item
+and the field after them, empty and focused, with the property's values suggested less the
+cell's own (`glass`, `trip`, `volcanic` beside `rock`). Enter, a press outside or opening another
+cell appends what was typed as one item, and Enter leaves the cell. The pick of a suggestion goes
+in whole and commits the same way. An empty input writes nothing. The value goes as a built
+`Value::List`, never as joined text, through `BasesEvent::SetProperties` and so `write_values`,
+the planner the properties block uses, with the workspace's buffer guard and the table's undo
+step. The model is the properties block's own: `ListEdit::value` (now `pub`) for what an add or a
+remove writes, `pill_step` for the two-press Backspace, and the filter's `value_suggestions` for
+the list. The new pieces are in `bases/edit.rs` (`pill_items`, `add_pill`, `remove_pill`,
+`pill_backspace`, `EditState::pills`) and `bases/table.rs` (`render_open_pills`, whose Backspace
+is caught with `capture_action` before the field's own). The pills are drawn there in the
+properties block's tokens rather than shared with it: the reading view's pill is built on its
+rich text and its action sink.
+
+Tests: the run's own `Andesite.md` gets `newtag` typed after `rock` and must come out as the run
+read it back, byte for byte. A BOM, CRLF note with a comment, odd spacing, a flow list holding a
+comma, a quoted scalar and a nested map keeps every byte outside `tags` through an add and then a
+remove. A typed `d, e` stays one item. The last pill removed leaves `tags:`. A missing, empty,
+`[]` or scalar key opens as pills, a mapping does not. Backspace selects, then removes. The
+suggestions leave out the cell's pills.
+
+**Not observed in a cell**, and so either the properties block's behaviour or left as it was:
+the × and Backspace (the properties block's record, on the strength of the identical markup); a
+typed comma (kept in the item); Tab while editing; whether a clicked suggestion leaves the cell
+(it does, as before); and Escape with text typed. `s25` typed `7` on a focused `kinds` cell,
+pressed Escape, and the note had changed, but the run did not save what it wrote, so Escape still
+discards. The old comment that said the change came "on Enter" was wrong about the key and is
+corrected.
+
+**The filter row wraps.** A list row's value box (`.filter-rhs-container`) is a wrapping flex
+row now, and the box and its row have a 28 px floor rather than a fixed height, so a third or
+fourth pill starts a new line with the input instead of pushing it out of the box. Rows of other
+kinds keep their fixed box. Obsidian with several pills in one row was never captured, so this is
+a reading, resting on the recorded `min-height: 28px`.
+
+**Driven.** I ran the debug build over the control socket in a private headless sway
+(`tools/atspi-probe/session.sh`, its own runtime folder) on a throwaway copy of
+`docs/scoria-demo`. In that copy, `Rocks.base`'s first view showed `tags` and `minerals` and had
+a five-tag `file.hasTag` filter. Clicking Andesite's `minerals` cell opened three pills with
+`alkali feldspar`, `olivine` and `quartz` suggested. Typing `garnet, red` and pressing Enter
+added the single line `  - garnet, red` and left the cell. Two Backspaces in the reopened, empty
+input selected that pill, then removed it, and the note was byte-identical to the original.
+Clicking a pill's × on Rhyolite took out exactly one line and kept the cell open. Ctrl+Z on the
+table then put the note back byte for byte. The filter panel drew the five pills over four lines
+inside the value box, with the input after the last pill. One fix came from driving it: in a
+column too narrow for its pills, the open cell pinned the pills at the start, so the input sat
+past the cell's right edge, out of sight. The row is now pinned at its end, so the input and the
+pills nearest it stay visible.
+
+The backlog's stale "Still out: shift-click cell selection with Copy, Paste, Undo and Redo" is
+corrected: that landed 2026-11-16
+([[#Bases cell selection and the Search result menu, 2026-11-16]],
+[[#Bases cell undo, 2026-11-16]]).
+
 ### File recovery's folded diff, 2026-12-24
 
 The Parity gate's D37: Obsidian's Show changes folds the lines that did not change ("8 lines

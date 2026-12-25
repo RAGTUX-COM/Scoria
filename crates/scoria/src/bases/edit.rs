@@ -326,6 +326,87 @@ pub fn write_values(text: &str, values: &[(String, Value)]) -> Option<String> {
     Some(out)
 }
 
+// ---------------------------------------------------------------------------
+// A list cell's pills
+// ---------------------------------------------------------------------------
+
+/// The items a list or tags cell opens with as pills: the note's own stored
+/// value, one pill per item. A missing key or an empty one opens with none;
+/// a scalar sitting in a list column is one pill, as the properties block
+/// shows it. `None` for a value the pills cannot hold without losing it (a
+/// nested mapping, a block scalar: [`Value::Other`]), which keeps the old
+/// single text field.
+///
+/// Observed (`2026-11-01` `s24` `cells.tags`): a click on the `tags` cell of
+/// `tags:\n  - rock` drew one `multi-select-pill` (`rock`) and an empty
+/// `multi-select-input` after it, which took the focus.
+pub fn pill_items(stored: Option<&Value>) -> Option<Vec<String>> {
+    match stored {
+        None | Some(Value::Empty) => Some(Vec::new()),
+        Some(Value::List(items)) => Some(items.clone()),
+        Some(Value::Other(_)) => None,
+        Some(scalar) => {
+            let text = scalar.display();
+            Some(if text.is_empty() {
+                Vec::new()
+            } else {
+                vec![text]
+            })
+        }
+    }
+}
+
+/// The value a pill typed into the input after `items` writes: the list
+/// with the typed text appended as **one** item, through the properties
+/// block's own [`ListEdit`](crate::properties::ListEdit). `None` when
+/// nothing was typed.
+///
+/// Observed (`s24` `cells.tags.afterEnter`): typing `newtag` and pressing
+/// Enter wrote `tags:\n  - rock\n  - newtag` — the block form, every other
+/// key as it was — and drew a second pill.
+pub fn add_pill(items: &[String], typed: &str) -> Option<Value> {
+    if typed.trim().is_empty() {
+        return None;
+    }
+    Some(
+        crate::properties::ListEdit {
+            items: items.to_vec(),
+            index: items.len(),
+        }
+        .value(typed),
+    )
+}
+
+/// The value a pill's remove control (or the second Backspace) writes: the
+/// list without the item at `index`, and an emptied list as `key:` with no
+/// value, which is what the properties block's pills write
+/// ([[Specification#The property pills]]). `None` for an index the list
+/// does not have.
+pub fn remove_pill(items: &[String], index: usize) -> Option<Value> {
+    (index < items.len()).then(|| {
+        crate::properties::ListEdit {
+            items: items.to_vec(),
+            index,
+        }
+        .value("")
+    })
+}
+
+/// What a Backspace in a list cell's input means, given what is typed there
+/// and the pill an earlier press selected: the properties block's own
+/// two-press gesture ([`crate::properties::pill_step`]), the first press
+/// selecting the last pill and the second removing it.
+pub fn pill_backspace(
+    items: &[String],
+    typed: &str,
+    selected: Option<usize>,
+) -> crate::properties::PillStep {
+    let mut field = crate::properties::Field::item(String::new(), items.to_vec(), items.len());
+    field.text = typed.to_string();
+    field.cursor = typed.len();
+    crate::properties::pill_step(&field, selected)
+}
+
 /// The width a header drag leaves a column at: the pointer, measured from
 /// the column's own left edge, floored at [`MIN_COLUMN_WIDTH`].
 ///
@@ -382,6 +463,18 @@ pub struct EditState {
     /// suggestion list hangs under the cell's box, which is measured only
     /// once the cell has painted.
     pub frame_asked: bool,
+    /// Set while the open cell is a list or tags cell, which edits as pills
+    /// with the field as the input after them rather than as one text.
+    pub pills: Option<CellPills>,
+}
+
+/// A list or tags cell open as pills: the items the note holds, kept here
+/// so that each add or remove writes the whole list at once, and the pill a
+/// first Backspace selected.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CellPills {
+    pub items: Vec<String>,
+    pub selected: Option<usize>,
 }
 
 /// The anchor key the open cell records its box under, so the suggestion
@@ -403,6 +496,10 @@ impl EditState {
             })),
             "suggestions": self.suggestions,
             "suggest": self.suggest,
+            "pills": self.pills.as_ref().map(|p| json!({
+                "items": p.items,
+                "selected": p.selected,
+            })),
             "menu": self.menu.as_ref().map(|menu| json!({
                 "column": menu.column,
                 "id": menu.id,
@@ -900,6 +997,11 @@ impl BasesView {
                 InputEvent::Changed => {
                     this.editing.suggestions = true;
                     this.editing.suggest = None;
+                    // Typing is not the second Backspace: a pill the first
+                    // one selected loses the selection.
+                    if let Some(pills) = this.editing.pills.as_mut() {
+                        pills.selected = None;
+                    }
                     cx.notify();
                 }
                 InputEvent::Down => this.move_suggestion(1, cx),
@@ -932,13 +1034,32 @@ impl BasesView {
             return;
         };
         let (path, key, fallback) = found;
-        let shown = self
-            .note_text(&path)
-            .and_then(|text| {
-                scoria_cache::note_properties(&text)
-                    .and_then(|props| props.get(&key).map(|p| p.value.display()))
-            })
-            .unwrap_or(fallback);
+        use scoria_bases::rule::PropertyKind;
+        let kind = self.note_kind(&key);
+        // `None` when the note cannot be read; `Some(None)` when it can and
+        // does not hold the key.
+        let stored: Option<Option<Value>> = self.note_text(&path).map(|text| {
+            scoria_cache::note_properties(&text)
+                .and_then(|props| props.get(&key).map(|p| p.value.clone()))
+        });
+        // A list or tags cell edits as pills, the field being the empty
+        // input after them (observed, `s24` `cells.tags.afterClick`: the
+        // focus in an empty `multi-select-input`, nothing selected).
+        self.editing.pills = match (kind, &stored) {
+            (PropertyKind::List | PropertyKind::Tags, Some(stored)) => pill_items(stored.as_ref())
+                .map(|items| CellPills {
+                    items,
+                    selected: None,
+                }),
+            _ => None,
+        };
+        let shown = match &self.editing.pills {
+            Some(_) => String::new(),
+            None => stored
+                .flatten()
+                .map(|value| value.display())
+                .unwrap_or(fallback),
+        };
         let field = self.cell_field(window, cx);
         // Observed (`s24` `escapeEdit`): typing `9.9` into a cell holding
         // `2.7` left `9.9`, so the value opens selected and typing replaces
@@ -950,8 +1071,6 @@ impl BasesView {
         window.focus(&field.focus_handle(cx), cx);
         // A text or list cell opens with its suggestions showing; a number
         // or a date has none to show.
-        use scoria_bases::rule::PropertyKind;
-        let kind = self.note_kind(&key);
         self.editing.suggestions = matches!(
             kind,
             PropertyKind::Text | PropertyKind::List | PropertyKind::Tags | PropertyKind::Unknown
@@ -1052,8 +1171,11 @@ impl BasesView {
     }
 
     /// A printable key on the cursor: the editor opens holding that
-    /// character (observed, `s25` `typeOnFocused`: typing on a focused list
-    /// cell opened its input and the file changed on Enter).
+    /// character (observed, `s25` `typeOnFocused`: typing `7` on a focused
+    /// list cell opened its `multi-select-input`). The run then pressed
+    /// **Escape**, not Enter, and the note had changed
+    /// (`typeOnFocusedFileChanged`); what it wrote was not captured, so
+    /// Escape here still discards the typed text. **Unprobed.**
     pub(super) fn type_into_focused(
         &mut self,
         text: &str,
@@ -1088,7 +1210,8 @@ impl BasesView {
     // ----- the suggestion list -----------------------------------------------
 
     /// The part of the field a suggestion completes: the whole text for a
-    /// text property, the item after the last comma for a list.
+    /// text property and for a list's pill input, the item after the last
+    /// comma for a list edited as text.
     fn suggestion_prefix(&self, cx: &Context<Self>) -> String {
         let text = self
             .editing
@@ -1096,6 +1219,9 @@ impl BasesView {
             .as_ref()
             .map(|f| f.read(cx).text().to_string())
             .unwrap_or_default();
+        if self.editing.pills.is_some() {
+            return text.trim().to_string();
+        }
         let key = self
             .editing
             .cell
@@ -1123,15 +1249,16 @@ impl BasesView {
             return Vec::new();
         }
         let prefix = self.suggestion_prefix(cx).to_lowercase();
-        self.values_of(&cell.key)
-            .iter()
-            .filter(|v| {
-                let lower = v.to_lowercase();
-                prefix.is_empty() || (lower.contains(&prefix) && lower != prefix)
-            })
-            .take(MAX_SUGGESTIONS)
-            .cloned()
-            .collect()
+        let taken: &[String] = self
+            .editing
+            .pills
+            .as_ref()
+            .map_or(&[], |p| p.items.as_slice());
+        // The filter's value field narrows the same way, without the
+        // pills it has. Observed for the cell (`s24` `cells.tags`): the
+        // `tags` cell of a note tagged `rock` listed `glass`, `trip`,
+        // `volcanic`, `rock` left out; with `newtag` typed it was gone.
+        super::toolbar_filter::value_suggestions(self.values_of(&cell.key), &prefix, taken)
     }
 
     /// The keyboard-selected suggestion, as the list last drew it.
@@ -1168,10 +1295,13 @@ impl BasesView {
             .map(|c| c.key.clone())
             .unwrap_or_default();
         use scoria_bases::rule::PropertyKind;
-        let is_list = matches!(
-            self.note_kind(&key),
-            PropertyKind::List | PropertyKind::Tags
-        );
+        // A list open as pills takes the pick into its input whole, and the
+        // commit after it makes the pill.
+        let is_list = self.editing.pills.is_none()
+            && matches!(
+                self.note_kind(&key),
+                PropertyKind::List | PropertyKind::Tags
+            );
         let text = field.read(cx).text().to_string();
         let next = if is_list {
             let mut items: Vec<String> = text.split(',').map(|s| s.trim().to_string()).collect();
@@ -1285,16 +1415,91 @@ impl BasesView {
         };
         self.editing.suggestions = false;
         self.editing.suggest = None;
-        self.write_cell(&edit.path, &edit.key, &typed, cx);
+        match self.editing.pills.take() {
+            // A list cell: what is typed in the input after the pills is one
+            // more item, and an empty input writes nothing.
+            Some(pills) => {
+                if let Some(value) = add_pill(&pills.items, &typed) {
+                    self.write_cell_value(&edit.path, &edit.key, value, cx);
+                }
+            }
+            None => self.write_cell(&edit.path, &edit.key, &typed, cx),
+        }
         cx.notify();
     }
 
-    /// Escape: the note is not written and the field closes.
+    /// Escape: the note is not written and the field closes. A pill removed
+    /// while the cell was open was written when it went, and stays gone.
     pub(super) fn cancel_cell_edit(&mut self, cx: &mut Context<Self>) {
         self.editing.suggestions = false;
         self.editing.suggest = None;
+        self.editing.pills = None;
         if self.editing.cell.take().is_some() {
             cx.notify();
+        }
+    }
+
+    /// A pill's remove control: the item goes from the note at once and the
+    /// cell stays open on the rest, as the properties block's pill drops at
+    /// once ([[Specification#The property pills]]).
+    pub(super) fn remove_cell_pill(
+        &mut self,
+        index: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(edit) = self.editing.cell.as_ref() else {
+            return;
+        };
+        let (path, key) = (edit.path.clone(), edit.key.clone());
+        let Some(pills) = self.editing.pills.as_mut() else {
+            return;
+        };
+        let Some(value) = remove_pill(&pills.items, index) else {
+            return;
+        };
+        pills.items.remove(index);
+        pills.selected = None;
+        self.write_cell_value(&path, &key, value, cx);
+        if let Some(field) = self.editing.field.clone() {
+            window.focus(&field.focus_handle(cx), cx);
+        }
+        cx.notify();
+    }
+
+    /// Backspace in a list cell's input, caught before the field's own: in
+    /// an empty input the first press selects the last pill and the second
+    /// removes it; with text typed it is the field's character delete.
+    pub(super) fn pill_backspace_action(
+        &mut self,
+        _: &crate::text_input::Backspace,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::properties::PillStep;
+        let Some(pills) = self.editing.pills.as_ref() else {
+            return;
+        };
+        let typed = self
+            .editing
+            .field
+            .as_ref()
+            .map(|f| f.read(cx).text().to_string())
+            .unwrap_or_default();
+        match pill_backspace(&pills.items, &typed, pills.selected) {
+            PillStep::Text => {}
+            PillStep::Select(ix) => {
+                if let Some(pills) = self.editing.pills.as_mut() {
+                    pills.selected = Some(ix);
+                }
+                cx.stop_propagation();
+                cx.notify();
+            }
+            PillStep::Remove(ix) => {
+                cx.stop_propagation();
+                self.remove_cell_pill(ix, window, cx);
+            }
+            PillStep::Nothing => cx.stop_propagation(),
         }
     }
 
@@ -1347,6 +1552,17 @@ impl BasesView {
     /// resolved again from the index.
     fn write_cell(&mut self, path: &str, key: &str, typed: &str, cx: &mut Context<Self>) {
         self.set_property(path, key, typed, cx);
+    }
+
+    /// The same write with the value already built, for a list cell's
+    /// pills: a list read back from joined text would split an item that
+    /// holds a comma, so the items go as they are, through
+    /// [`write_values`] (the workspace's guard and the table's undo step
+    /// are the ones a paste takes).
+    fn write_cell_value(&mut self, path: &str, key: &str, value: Value, cx: &mut Context<Self>) {
+        cx.emit(super::view::BasesEvent::SetProperties {
+            rows: vec![(path.to_string(), vec![(key.to_string(), value)])],
+        });
     }
 }
 
@@ -1749,5 +1965,134 @@ mod tests {
             None,
             "an unchanged value writes nothing"
         );
+    }
+
+    // ----- a list cell's pills -------------------------------------------------
+
+    /// The note the 2026-11-01 run edited (`s24` `cells.tags`), byte for byte.
+    const ANDESITE: &str = "---\ntitle: Andesite\nrating: 3\ndue: 2026-02-28\ndone: false\nkinds:\n  - intermediate\nrelated: \"[[Basalt]]\"\ntags:\n  - rock\nstatus: doing\ndensity: 2.7\ncover: \"[[red.png]]\"\n---\n\n# Andesite\n\nIntermediate.\n";
+
+    fn pills_of(text: &str, key: &str) -> Option<Vec<String>> {
+        let props = scoria_cache::note_properties(text);
+        pill_items(props.as_ref().and_then(|p| p.get(key)).map(|p| &p.value))
+    }
+
+    /// Typing `newtag` after the `rock` pill and pressing Enter wrote exactly
+    /// the file the run read back (`s24` `cells.tags.afterEnter.file`).
+    #[test]
+    fn a_pill_typed_into_the_tags_cell_writes_the_observed_file() {
+        let items = pills_of(ANDESITE, "tags").expect("a list");
+        assert_eq!(items, vec!["rock".to_string()]);
+        let value = add_pill(&items, "newtag").expect("a pill was typed");
+        let out = write_values(ANDESITE, &[("tags".into(), value)]).expect("one edit");
+        assert_eq!(
+            out,
+            "---\ntitle: Andesite\nrating: 3\ndue: 2026-02-28\ndone: false\nkinds:\n  - intermediate\nrelated: \"[[Basalt]]\"\ntags:\n  - rock\n  - newtag\nstatus: doing\ndensity: 2.7\ncover: \"[[red.png]]\"\n---\n\n# Andesite\n\nIntermediate.\n"
+        );
+    }
+
+    /// Everything outside the edited entry keeps its bytes: a comment, a
+    /// flow list in another key, odd spacing, CRLF endings and a BOM.
+    #[test]
+    fn a_list_cell_edit_leaves_the_rest_of_the_frontmatter_bytes_alone() {
+        let head = "\u{feff}---\r\ntitle:   Odd  spacing   # kept\r\naliases: [One, \"Two, with comma\"]\r\n";
+        let tail = "status: 'quoted'\r\nnested:\r\n  a: 1\r\n---\r\nBody\r\n";
+        let text = format!("{head}tags:\r\n  - rock\r\n{tail}");
+        let items = pills_of(&text, "tags").expect("a list");
+        let value = add_pill(&items, "glass").expect("typed");
+        let out = write_values(&text, &[("tags".into(), value)]).expect("one edit");
+        assert_eq!(
+            out,
+            format!("{head}tags:\r\n  - rock\r\n  - glass\r\n{tail}")
+        );
+        // And a removal touches the same entry only.
+        let items = pills_of(&out, "tags").expect("a list");
+        let value = remove_pill(&items, 0).expect("the first pill");
+        let out = write_values(&out, &[("tags".into(), value)]).expect("one edit");
+        assert_eq!(out, format!("{head}tags:\r\n  - glass\r\n{tail}"));
+    }
+
+    /// What is typed is one item, comma or not: a pill never re-splits.
+    #[test]
+    fn a_typed_pill_is_one_item_and_the_others_keep_theirs() {
+        let text = "---\nkinds:\n  - \"a, b\"\n  - c\n---\n";
+        let items = pills_of(text, "kinds").expect("a list");
+        assert_eq!(items, vec!["a, b".to_string(), "c".to_string()]);
+        let value = add_pill(&items, "d, e").expect("typed");
+        assert_eq!(
+            value,
+            Value::List(vec!["a, b".into(), "c".into(), "d, e".into()])
+        );
+        let out = write_values(text, &[("kinds".into(), value)]).expect("one edit");
+        // The edited entry is rewritten whole, in the properties writer's
+        // form: a comma needs no quotes in a block sequence item.
+        assert_eq!(out, "---\nkinds:\n  - a, b\n  - c\n  - d, e\n---\n");
+        assert_eq!(
+            pills_of(&out, "kinds"),
+            Some(vec!["a, b".into(), "c".into(), "d, e".into()]),
+            "and it reads back as the same three items"
+        );
+    }
+
+    #[test]
+    fn an_empty_input_adds_nothing() {
+        assert_eq!(add_pill(&["rock".into()], ""), None);
+        assert_eq!(add_pill(&["rock".into()], "   "), None);
+    }
+
+    /// The last pill removed keeps the key with no value, as the
+    /// properties block's pills do (`tags:`, not `tags: []`).
+    #[test]
+    fn removing_the_last_pill_keeps_the_key_empty() {
+        let text = "---\ntags:\n  - rock\nstatus: doing\n---\nbody\n";
+        let value = remove_pill(&["rock".into()], 0).expect("the pill");
+        assert_eq!(value, Value::Empty);
+        let out = write_values(text, &[("tags".into(), value)]).expect("one edit");
+        assert_eq!(out, "---\ntags:\nstatus: doing\n---\nbody\n");
+        assert_eq!(remove_pill(&["rock".into()], 1), None, "no such pill");
+    }
+
+    /// A missing key, an empty one and a scalar open as pills; a value the
+    /// pills would lose does not.
+    #[test]
+    fn what_a_list_cell_opens_with() {
+        assert_eq!(pills_of("---\nother: 1\n---\n", "tags"), Some(vec![]));
+        assert_eq!(pills_of("---\ntags:\n---\n", "tags"), Some(vec![]));
+        assert_eq!(pills_of("---\ntags: []\n---\n", "tags"), Some(vec![]));
+        assert_eq!(
+            pills_of("---\ntags: rock\n---\n", "tags"),
+            Some(vec!["rock".to_string()])
+        );
+        assert_eq!(pill_items(Some(&Value::Other("a: 1".into()))), None);
+        // A key the note lacks is added after its last entry.
+        let value = add_pill(&[], "rock").expect("typed");
+        let out = write_values("---\nother: 1\n---\n", &[("tags".into(), value)]).expect("edit");
+        assert_eq!(out, "---\nother: 1\ntags:\n  - rock\n---\n");
+    }
+
+    /// Backspace in the empty input: the first press selects the last pill,
+    /// the second removes it; with text typed it is a character delete.
+    #[test]
+    fn backspace_selects_then_removes_a_pill() {
+        use crate::properties::PillStep;
+        let items = vec!["rock".to_string(), "glass".to_string()];
+        assert_eq!(pill_backspace(&items, "", None), PillStep::Select(1));
+        assert_eq!(pill_backspace(&items, "", Some(1)), PillStep::Remove(1));
+        assert_eq!(pill_backspace(&items, "gl", None), PillStep::Text);
+        assert_eq!(pill_backspace(&[], "", None), PillStep::Nothing);
+    }
+
+    /// The list leaves out the cell's own pills (`s24`: `rock` not listed).
+    #[test]
+    fn the_suggestions_leave_out_the_pills_the_cell_has() {
+        let values: Vec<String> = ["glass", "rock", "trip", "volcanic"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let shown = crate::bases::toolbar_filter::value_suggestions(&values, "", &["rock".into()]);
+        assert_eq!(shown, vec!["glass", "trip", "volcanic"]);
+        let shown =
+            crate::bases::toolbar_filter::value_suggestions(&values, "newtag", &["rock".into()]);
+        assert!(shown.is_empty());
     }
 }

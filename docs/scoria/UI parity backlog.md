@@ -2153,6 +2153,14 @@ element id, which left a click on the second row's field dead. **Still out**: th
 not wrap, so a third or fourth pill pushes the field out of the expression box (its list then
 hangs past the box's right edge).
 
+**Landed 2026-12-24**: the pill row wraps. A list row's value box grows a line for the pills
+that do not fit, with the input after the last of them, so the field and its suggestion list
+stay inside the box at any count. The rows of every other kind keep their one-line box. **Still
+out**: how Obsidian itself lays out three or four pills, which no run captured (the fixture's
+list row held one); the wrap stands on the recorded `min-height: 28px` floor of
+`.filter-rhs-container` and is this build's reading, see
+[[Specification#What building the rest of the Bases view settled, 2026-10-25]].
+
 **Obsidian.** A 520 px panel of two collapsible sections, **All views** and **This view**, each
 with a count flair. A group is a header select — **All the following are true** (`and`), **Any of
 the following are true** (`or`), **None of the following are true** (`not`) — and rows reading
@@ -2267,6 +2275,25 @@ the editor without clearing. The docs add shift-click cell selection with Copy, 
 Redo, which the probe did not drive.
 
 **Landed 2026-11-01**: the name cell is a link with the file menu on a right click; a frontmatter cell opens its editor in the 2 px accent ring with the value selected, a text or list cell with the property's values suggested under it (Up, Down, Enter, click; Escape closes the list, then the cell), a list cell drawn as pills, a date cell with *Open daily note* on hover, a checkbox written on click; `file.*` and formula cells take no click. The keyboard: an invisible cursor moved by Tab, Shift+Tab and the arrows, Enter and Delete opening the cell (a formula's Edit formula page), typing opening it with the character. **Still out**: shift-click cell selection with Copy, Paste, Undo and Redo, which the probe never drove; a list cell edits as its comma-joined text rather than as pills with an input.
+
+**Corrected 2026-12-24**: the shift-click cell selection with Copy, Paste, Undo and Redo is not
+out: it landed on 2026-11-16 once a probe had driven it, see
+[[Development#Bases cell selection and the Search result menu, 2026-11-16]] and
+[[Development#Bases cell undo, 2026-11-16]].
+
+**Landed 2026-12-24**: a list or tags cell edits as pills. A click, Enter, Delete or a typed
+character opens it as one pill per item with an empty input after them and the property's
+values suggested without the cell's own; Enter, a press outside or opening another cell appends
+what was typed as one item (a picked suggestion likewise), in the block form `tags:\n  - rock\n  -
+newtag` the 2026-11-01 run read back, with the rest of the note's bytes kept; an empty input
+writes nothing. Each pill has its × and the empty input takes the two-press Backspace, both
+writing at once and leaving `key:` when the last item goes, as the properties block's pills
+do. See [[Development#List cells as pills and a wrapping filter row, 2026-12-24]].
+**Still out**, all unprobed in a cell: the × and Backspace themselves (built from the properties
+block's record, the cell's markup being the same widget); a typed comma (kept in the item);
+Tab while editing; whether a clicked suggestion leaves the cell (it does here); and Escape with
+text typed, after which the run found the note changed without capturing what it wrote (here
+Escape still discards the text).
 
 **Scoria.** One shared `TextInput` for text, number, date and list alike (a list is edited as its
 joined text); checkbox clicks write; Enter commits, Escape cancels. No row or cell menu, no

@@ -71,9 +71,10 @@ pub enum BasesEvent {
         key: String,
         value: String,
     },
-    /// A paste or a Delete over a range of cells: in each row's note
-    /// `path`, set every `(key, value)` in one write, with the values as
-    /// they are (see [`crate::bases::edit::write_values`]). Written by the
+    /// A paste or a Delete over a range of cells, or a pill added to or
+    /// removed from a list cell: in each row's note `path`, set every
+    /// `(key, value)` in one write, with the values as they are (see
+    /// [`crate::bases::edit::write_values`]). Written by the
     /// workspace for the reason [`BasesEvent::SetProperty`] is, and one
     /// step of the table's undo history however many notes it wrote.
     SetProperties {

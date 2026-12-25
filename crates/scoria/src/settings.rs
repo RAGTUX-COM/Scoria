@@ -29,6 +29,7 @@
 
 use crate::a11y::Accessible;
 use crate::assets::{logo, DISPLAY_FONT_FAMILY};
+use crate::chooser::{Chooser, ChooserEvent, Row as ChooserRow};
 use crate::colour_picker::{normalize_hex, ColourPicker, Hsv, PICKER_SQUARE};
 use crate::palette::hotkey_chip;
 use crate::plugin_tab::{
@@ -54,9 +55,9 @@ use scoria_formats::config::{
     js_number, FileRecoveryConfig, FILE_RECOVERY_DEFAULT_INTERVAL, FILE_RECOVERY_DEFAULT_KEEP_DAYS,
 };
 use scoria_formats::config::{
-    AppConfig, AppearanceConfig, BacklinkConfig, CanvasConfig, CorePlugins, DailyNotesConfig,
-    Hotkey, Hotkeys, NoteComposerConfig, PagePreviewConfig, SwitcherConfig, TemplatesConfig,
-    WebviewerConfig, ZkPrefixerConfig, CORE_PLUGINS, DAILY_NOTE_DEFAULT_FORMAT,
+    AppConfig, AppearanceConfig, BacklinkConfig, CanvasConfig, CommandPaletteConfig, CorePlugins,
+    DailyNotesConfig, Hotkey, Hotkeys, NoteComposerConfig, PagePreviewConfig, SwitcherConfig,
+    TemplatesConfig, WebviewerConfig, ZkPrefixerConfig, CORE_PLUGINS, DAILY_NOTE_DEFAULT_FORMAT,
     WEBVIEWER_DEFAULT_SEARCH_URL, ZK_PREFIXER_DEFAULT_FORMAT,
 };
 use scoria_search::{fuzzy_match, fuzzy_match_path};
@@ -1482,6 +1483,9 @@ pub enum SettingChange {
     Templates(TemplatesConfig),
     /// `backlink.json`: the Backlinks tab's one toggle.
     Backlink(BacklinkConfig),
+    /// `command-palette.json`: the Command palette tab's pinned commands,
+    /// after one was added, removed or moved.
+    CommandPalette(CommandPaletteConfig),
     /// `canvas.json`: the Canvas tab's four dropdowns and two toggles.
     Canvas(CanvasConfig),
     /// `page-preview.json`: the Page preview tab's ten toggles.
@@ -1524,6 +1528,7 @@ impl SettingChange {
             SettingChange::DailyNotes(_) => "daily-notes.json",
             SettingChange::Templates(_) => "templates.json",
             SettingChange::Backlink(_) => "backlink.json",
+            SettingChange::CommandPalette(_) => "command-palette.json",
             SettingChange::Canvas(_) => "canvas.json",
             SettingChange::PagePreview(_) => "page-preview.json",
             SettingChange::NoteComposer(_) => "note-composer.json",
@@ -2148,6 +2153,124 @@ fn font_choices(
     (typed, rows)
 }
 
+/// The Command palette tab, whose rows are the pinned commands.
+const PINS_TAB: Tab = Tab::Plugin("command-palette");
+
+/// The payload of a pinned command's drag handle, drawn under the pointer
+/// as the command's name.
+#[derive(Debug, Clone)]
+struct PinMove {
+    id: String,
+    name: SharedString,
+}
+
+impl Render for PinMove {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.global::<Theme>();
+        div()
+            .px_3()
+            .py_1()
+            .rounded_sm()
+            .bg(theme.tokens.background_secondary)
+            .border_1()
+            .border_color(theme.tokens.background_modifier_border)
+            .text_size(px(14.))
+            .text_color(theme.tokens.text_normal)
+            .child(self.name.clone())
+    }
+}
+
+/// What the keyboard is on in the Command palette tab: the heading's "+",
+/// a pinned command's row or that row's Delete. Obsidian 1.15.1's Tab went
+/// from the "+" to the first row, its Delete, the next row and so on; the
+/// drag handle is `tabindex="-1"` and is skipped.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum PinFocus {
+    Add,
+    Row(String),
+    Delete(String),
+}
+
+/// The pinned commands the Command palette tab lists, in the file's order:
+/// each id's command by name. A pin whose command is not registered (its
+/// core plugin is off) has no row, as in Obsidian 1.15.1, and stays in the
+/// file until its command is back (`s08`).
+fn pinned_rows(pinned: &[String], commands: &[Command]) -> Vec<(String, SharedString)> {
+    pinned
+        .iter()
+        .filter_map(|id| {
+            let command = commands.iter().find(|c| &c.id == id)?;
+            Some((id.clone(), command.name.clone().into()))
+        })
+        .collect()
+}
+
+/// What "Add a command..." offers: every command with a name, in the
+/// registry's order and under its palette name, whether or not it could
+/// run now, and without the ones already pinned (`s02`, `s04`).
+fn pin_candidates<'a>(
+    commands: impl Iterator<Item = &'a Command>,
+    pinned: &[String],
+) -> Vec<ChooserRow> {
+    commands
+        .filter(|c| (c.is_named() || c.custom) && !pinned.contains(&c.id))
+        .map(|c| ChooserRow {
+            label: c.name.clone(),
+            value: c.id.clone(),
+            flair: None,
+        })
+        .collect()
+}
+
+/// One change to the pinned commands: `edit` over `command-palette.json`
+/// as it is on disk now, not over the pins in hand, so a pin Obsidian or a
+/// sync wrote since is not written away. The change to make when `edit`
+/// made one. When it made none the pins in hand are brought up to the
+/// file's, so a row the file no longer has goes from the tab instead of
+/// staying there with a Delete that does nothing. A file that cannot be
+/// read (not JSON, or a `pinned` that is not a list of ids) is not to be
+/// rewritten from nothing: the error is the notice to raise.
+fn pin_edit(
+    state: &VaultState,
+    edit: impl FnOnce(&mut CommandPaletteConfig) -> bool,
+) -> Result<Option<SettingChange>, String> {
+    let unreadable = |err: String| format!("command-palette.json could not be read: {err}");
+    let mut config = state
+        .vault()
+        .command_palette_config()
+        .map_err(|e| unreadable(e.to_string()))?;
+    if edit(&mut config) {
+        return Ok(Some(SettingChange::CommandPalette(config)));
+    }
+    state.reload_palette().map_err(unreadable)?;
+    Ok(None)
+}
+
+/// Where Tab (or Shift+Tab, `back`) takes the keyboard in the Command
+/// palette tab from `focus`, over the rows `ids`: the "+", then each row
+/// and its Delete in turn, and out of the list past either end.
+fn pin_tab_stop(focus: Option<&PinFocus>, ids: &[String], back: bool) -> Option<PinFocus> {
+    let mut stops = vec![PinFocus::Add];
+    for id in ids {
+        stops.push(PinFocus::Row(id.clone()));
+        stops.push(PinFocus::Delete(id.clone()));
+    }
+    let at = focus.and_then(|f| stops.iter().position(|s| s == f));
+    let next = match (at, back) {
+        (None, false) => Some(0),
+        (None, true) => stops.len().checked_sub(1),
+        (Some(at), false) => Some(at + 1),
+        (Some(at), true) => at.checked_sub(1),
+    };
+    next.and_then(|ix| stops.get(ix).cloned())
+}
+
+/// The row `step` rows below (or above) the row `id`, if there is one.
+fn pin_neighbour(ids: &[String], id: &str, step: isize) -> Option<String> {
+    let at = ids.iter().position(|i| i == id)?;
+    ids.get(at.checked_add_signed(step)?).cloned()
+}
+
 /// The payload of an applied font row's drag handle, drawn under the
 /// pointer as the family's name in its own face.
 #[derive(Debug, Clone)]
@@ -2655,6 +2778,12 @@ pub struct SettingsView {
     adding_exclusion: bool,
     /// The highlighted row of the form's suggestions.
     exclusion_selected: usize,
+    /// The Command palette tab's "Add a command..." suggester, up over the
+    /// panel while `adding_pin`.
+    pin_chooser: Entity<Chooser>,
+    adding_pin: bool,
+    /// What the keyboard is on in the Command palette tab.
+    pin_focus: Option<PinFocus>,
     /// The dropdown whose [`Typed::local`] option was picked, by the key it
     /// writes: a pick the file cannot hold (the Daily notes tab's "Custom"),
     /// kept here so the rows it reveals stay until another option is picked.
@@ -2701,7 +2830,23 @@ impl SettingsView {
         let confirm = cx.new(Prompt::new);
         let file_search = cx.new(|cx| TextInput::new("Search...", cx));
         let exclusion_input = cx.new(|cx| TextInput::new("", cx));
+        let pin_chooser = cx.new(Chooser::new);
         let subscriptions = vec![
+            // A pick is pinned after the pins there are; either way the
+            // suggester goes and the "+" has the keyboard again, as in
+            // Obsidian (`s03`).
+            cx.subscribe(&pin_chooser, |this, _, event: &ChooserEvent, cx| {
+                if !this.adding_pin {
+                    return;
+                }
+                this.adding_pin = false;
+                this.pin_focus = Some(PinFocus::Add);
+                if let ChooserEvent::Chosen(id) = event {
+                    let id = id.clone();
+                    this.edit_pins(cx, |config| config.pin(&id));
+                }
+                cx.notify();
+            }),
             // Enter takes the highlighted suggestion, as Obsidian's did: the
             // `+ typed` row once nothing else matches, else a folder.
             cx.subscribe(
@@ -2816,6 +2961,9 @@ impl SettingsView {
             exclusion_input,
             adding_exclusion: false,
             exclusion_selected: 0,
+            pin_chooser,
+            adding_pin: false,
+            pin_focus: None,
             ribbon_hidden: None,
             plugin_tabs: Vec::new(),
             plugin_open: None,
@@ -2972,6 +3120,8 @@ impl SettingsView {
         // the tab it belongs to.
         self.page = None;
         self.adding_exclusion = false;
+        self.adding_pin = false;
+        self.pin_focus = None;
         // A filter typed last time would otherwise be what the next thing
         // typed appends to.
         self.hotkey_search
@@ -3020,11 +3170,30 @@ impl SettingsView {
         } else {
             Value::Null
         };
+        // The Command palette tab: the pinned rows with their ids, what the
+        // keyboard is on, and the "Add a command..." suggester while it is up.
+        let pins = if self.tab == PINS_TAB && self.page.is_none() {
+            let listed = self.pin_rows();
+            json!({
+                "rows": listed.iter().map(|(_, name)| name.as_ref()).collect::<Vec<_>>(),
+                "ids": listed.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(),
+                "focus": match &self.pin_focus {
+                    None => Value::Null,
+                    Some(PinFocus::Add) => json!("add"),
+                    Some(PinFocus::Row(id)) => json!(format!("row {id}")),
+                    Some(PinFocus::Delete(id)) => json!(format!("delete {id}")),
+                },
+                "adding": self.adding_pin.then(|| self.pin_chooser.read(cx).describe(rows, cx)),
+            })
+        } else {
+            Value::Null
+        };
         json!({
             "tab": self.tab.id(),
             "page": self.page.map(Page::title),
             "font_page": font_page,
             "ribbon_page": ribbon_page,
+            "pins": pins,
             "menu": self.menu,
             "editing": self.editing.map(|field| field.key),
             "hotkey_search": self.hotkey_search.read(cx).text(),
@@ -3110,6 +3279,7 @@ impl SettingsView {
         // the user, so leaving the tab is one of the moments that writes.
         self.dismiss_open_controls(cx);
         self.tab = tab;
+        self.pin_focus = None;
         self.items_scroll.set_offset(point(px(0.), px(0.)));
         // A page belongs to the tab that opened it.
         self.page = None;
@@ -3118,6 +3288,14 @@ impl SettingsView {
     }
 
     fn close_action(&mut self, _: &Close, window: &mut Window, cx: &mut Context<Self>) {
+        // Escape in the "Add a command..." suggester closes that alone.
+        if self.adding_pin {
+            self.adding_pin = false;
+            self.pin_focus = Some(PinFocus::Add);
+            self.focus_tab(window, cx);
+            cx.notify();
+            return;
+        }
         if self.adding_exclusion {
             self.close_exclusion_form(cx);
             self.focus_tab(window, cx);
@@ -3166,6 +3344,303 @@ impl SettingsView {
                 cx.notify();
             }
         }
+    }
+
+    // ----- the Command palette tab's pinned commands --------------------------
+
+    /// The tab's rows: the pinned commands that are registered, id and name.
+    fn pin_rows(&self) -> Vec<(String, SharedString)> {
+        match self.state.as_ref() {
+            Some(state) => pinned_rows(&state.palette().pinned, &self.all_commands),
+            None => Vec::new(),
+        }
+    }
+
+    /// Reads `command-palette.json` as it stands, lets `edit` change the
+    /// pins, and asks the workspace to write it when `edit` says it did
+    /// ([`pin_edit`]). Obsidian wrote the file within a tenth of a second
+    /// of every add, Delete and drop (`s03`). A file that cannot be read is
+    /// left as it is and a notice says so.
+    fn edit_pins(
+        &mut self,
+        cx: &mut Context<Self>,
+        edit: impl FnOnce(&mut CommandPaletteConfig) -> bool,
+    ) {
+        let Some(state) = self.state.clone() else {
+            return;
+        };
+        match pin_edit(&state, edit) {
+            Ok(Some(change)) => cx.emit(SettingsEvent::Changed(Box::new(change))),
+            Ok(None) => {}
+            Err(message) => cx.emit(SettingsEvent::Report(message)),
+        }
+        cx.notify();
+    }
+
+    /// The heading's "+": the suggester over every command not pinned yet,
+    /// its field empty and focused.
+    fn open_pin_chooser(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(state) = self.state.clone() else {
+            return;
+        };
+        self.dismiss_open_controls(cx);
+        let pinned = state.palette().pinned.clone();
+        let registry = cx.global::<Commands>().0.clone();
+        let rows = pin_candidates(registry.iter(), &pinned);
+        self.adding_pin = true;
+        self.pin_chooser.update(cx, |chooser, cx| {
+            chooser.open(
+                rows,
+                "Select a command...",
+                "No commands found.",
+                window,
+                cx,
+            )
+        });
+        cx.notify();
+    }
+
+    /// The keys of the Command palette tab, as Obsidian 1.15.1 answered
+    /// them (`s06`, `s09`): Tab and Shift+Tab walk the "+", the rows and
+    /// their Deletes; on a row, Down and Up go to the next row, Alt+Down and
+    /// Alt+Up move the row itself and keep the keyboard on it, and Enter
+    /// goes to its Delete; Enter and Space press the "+" or a Delete.
+    /// Whether the key was one of them.
+    fn pin_key(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let stroke = &event.keystroke;
+        let m = &stroke.modifiers;
+        let plain = !m.control && !m.alt && !m.shift && !m.platform;
+        let alt_only = m.alt && !m.control && !m.shift && !m.platform;
+        let ids: Vec<String> = self.pin_rows().into_iter().map(|(id, _)| id).collect();
+        match (stroke.key.as_str(), self.pin_focus.clone()) {
+            ("tab", focus) if !m.control && !m.alt && !m.platform => {
+                self.pin_focus = pin_tab_stop(focus.as_ref(), &ids, m.shift);
+            }
+            (key @ ("down" | "up"), Some(PinFocus::Row(id))) if plain || alt_only => {
+                let step = if key == "down" { 1 } else { -1 };
+                if let Some(other) = pin_neighbour(&ids, &id, step) {
+                    if alt_only {
+                        self.edit_pins(cx, |config| config.move_pin(&id, &other));
+                    } else {
+                        self.pin_focus = Some(PinFocus::Row(other));
+                    }
+                }
+            }
+            ("enter", Some(PinFocus::Row(id))) if plain => {
+                self.pin_focus = Some(PinFocus::Delete(id));
+            }
+            ("enter" | "space", Some(PinFocus::Delete(id))) if plain => {
+                self.pin_focus = None;
+                self.edit_pins(cx, |config| config.unpin(&id));
+            }
+            ("enter" | "space", Some(PinFocus::Add)) if plain => {
+                self.open_pin_chooser(window, cx);
+            }
+            _ => return false,
+        }
+        cx.notify();
+        true
+    }
+
+    /// The Command palette tab as Obsidian 1.15.1 draws it
+    /// (`2026-12-25-command-palette-pins.json`): the heading "Pinned
+    /// commands" with a `lucide-plus` "Add a command..." at its end, then a
+    /// row per pinned command with a `lucide-x` "Delete" and a `lucide-menu`
+    /// "Drag to rearrange" handle, or "No commands found.". A handle dropped
+    /// on a row puts its command where that row's is; dropped over the
+    /// heading it goes first and under the last row last. Obsidian shuffles
+    /// the rows while the handle is held and draws each command's icon
+    /// before its name; here the row under the pointer is lit and the move
+    /// is made at the drop, and the commands have no icons yet.
+    fn render_pins(&self, theme: &Theme, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+        let t = &theme.tokens;
+        let rows = self.pin_rows();
+        let focus = self.pin_focus.clone();
+        let hover = t.background_modifier_hover;
+        let ring = t.interactive_accent;
+        let control = |id: SharedString, icon: &'static str, label: &'static str, focused: bool| {
+            div()
+                .id(id)
+                .flex()
+                .flex_shrink_0()
+                .items_center()
+                .justify_center()
+                .size(px(26.))
+                .rounded_sm()
+                .border_1()
+                .border_color(if focused {
+                    ring
+                } else {
+                    gpui::transparent_black()
+                })
+                .hover(move |s| s.bg(hover))
+                .tooltip(crate::canvas::menu::tooltip(label))
+                .child(crate::assets::icon(icon, 16., t.icon_color))
+        };
+        let first = rows.first().map(|(id, _)| id.clone());
+        let last = rows.last().map(|(id, _)| id.clone());
+        let add = control(
+            "settings-pins-add".into(),
+            "plus",
+            "Add a command...",
+            focus == Some(PinFocus::Add),
+        )
+        .cursor_pointer()
+        .on_click(cx.listener(|this, _, window, cx| {
+            cx.stop_propagation();
+            if this.click_dismissed_a_popover(cx) {
+                return;
+            }
+            this.open_pin_chooser(window, cx);
+        }));
+        let mut heading = div()
+            .id("settings-pins-heading")
+            .flex()
+            .flex_row()
+            .items_center()
+            .justify_between()
+            .pt_5()
+            .pb_1()
+            .child(
+                div()
+                    .text_size(px(15.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(t.text_normal)
+                    .child("Pinned commands"),
+            )
+            .child(add);
+        if let Some(first) = first {
+            heading = heading.on_drop(cx.listener(move |this, drag: &PinMove, _, cx| {
+                let id = drag.id.clone();
+                this.edit_pins(cx, |config| config.move_pin(&id, &first));
+            }));
+        }
+        let mut list = div()
+            .id("settings-pins")
+            .overflow_y_scroll()
+            .track_scroll(&self.items_scroll)
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(heading);
+        if rows.is_empty() {
+            // `.setting-item.mod-empty-state`.
+            list = list.child(
+                div()
+                    .py(px(10.))
+                    .border_t_1()
+                    .border_color(t.background_modifier_border)
+                    .text_size(px(14.))
+                    .text_color(t.text_normal)
+                    .child("No commands found."),
+            );
+        }
+        for (ix, (id, name)) in rows.iter().enumerate() {
+            let row_focused = focus == Some(PinFocus::Row(id.clone()));
+            let delete_focused = focus == Some(PinFocus::Delete(id.clone()));
+            let drag = PinMove {
+                id: id.clone(),
+                name: name.clone(),
+            };
+            let (click_id, drop_id, delete_id) = (id.clone(), id.clone(), id.clone());
+            let delete = control(
+                SharedString::from(format!("settings-pin-delete-{ix}")),
+                "x",
+                "Delete",
+                delete_focused,
+            )
+            .cursor_pointer()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                cx.stop_propagation();
+                if this.click_dismissed_a_popover(cx) {
+                    return;
+                }
+                let id = delete_id.clone();
+                this.pin_focus = None;
+                this.edit_pins(cx, |config| config.unpin(&id));
+            }));
+            let handle = control(
+                SharedString::from(format!("settings-pin-drag-{ix}")),
+                "menu",
+                "Drag to rearrange",
+                false,
+            )
+            .cursor_grab()
+            .on_drag(drag, |drag, _, _, cx| cx.new(|_| drag.clone()));
+            list = list.child(
+                div()
+                    .id(("settings-pin", ix))
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .gap_4()
+                    .py(px(6.))
+                    .px(px(4.))
+                    .border_1()
+                    .border_color(if row_focused {
+                        ring
+                    } else {
+                        gpui::transparent_black()
+                    })
+                    .rounded_sm()
+                    .drag_over::<PinMove>(move |s, _, _, _| s.bg(hover))
+                    .on_drop(cx.listener(move |this, drag: &PinMove, _, cx| {
+                        let (id, onto) = (drag.id.clone(), drop_id.clone());
+                        this.edit_pins(cx, |config| config.move_pin(&id, &onto));
+                    }))
+                    // A click on the row gives it the keyboard, as a click
+                    // on Obsidian's `tabindex="-1"` row does.
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        if this.click_dismissed_a_popover(cx) {
+                            return;
+                        }
+                        this.pin_focus = Some(PinFocus::Row(click_id.clone()));
+                        this.focus_tab(window, cx);
+                        cx.notify();
+                    }))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_size(px(14.))
+                            .text_color(t.text_normal)
+                            .whitespace_nowrap()
+                            .overflow_hidden()
+                            .text_ellipsis()
+                            .child(name.clone()),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap_1()
+                            .flex_shrink_0()
+                            .child(delete)
+                            .child(handle),
+                    ),
+            );
+        }
+        if let Some(last) = last {
+            // Under the last row: a handle let go here goes last (`s06`).
+            list = list.child(
+                div()
+                    .id("settings-pins-end")
+                    .flex_1()
+                    .min_h(px(48.))
+                    .on_drop(cx.listener(move |this, drag: &PinMove, _, cx| {
+                        let id = drag.id.clone();
+                        this.edit_pins(cx, |config| config.move_pin(&id, &last));
+                    })),
+            );
+        }
+        list
     }
 
     // ----- the file suggester ------------------------------------------------
@@ -3491,6 +3966,18 @@ impl SettingsView {
 
     /// The chord pressed while capturing, as the binding for that command.
     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.capturing.is_none()
+            && self.tab == PINS_TAB
+            && self.page.is_none()
+            && !self.adding_pin
+            && self.menu.is_none()
+            && self.editing.is_none()
+        {
+            if self.pin_key(event, window, cx) {
+                cx.stop_propagation();
+            }
+            return;
+        }
         let Some(id) = self.capturing.clone() else {
             return;
         };
@@ -4510,19 +4997,18 @@ impl SettingsView {
                 }
                 items
             }
+            // The pinned commands, for the state dump: the tab itself is
+            // drawn by `render_pins`, with the "+", each row's Delete and
+            // its drag handle. A pin whose command is not registered has
+            // no row (Obsidian 1.15.1, `s08`).
             "command-palette" => {
-                let registry = commands;
+                let rows = pinned_rows(&state.palette().pinned, commands);
                 let mut items = vec![heading("Pinned commands")];
-                if state.palette.pinned.is_empty() {
+                if rows.is_empty() {
                     items.push(item("No commands found.", "", Control::None));
                 }
-                for id in &state.palette.pinned {
-                    let name = registry
-                        .iter()
-                        .find(|c| &c.id == id)
-                        .map(|c| c.name.clone())
-                        .unwrap_or_else(|| id.clone());
-                    items.push(item(&name, id, Control::None));
+                for (id, name) in &rows {
+                    items.push(item(name, id, Control::None));
                 }
                 items
             }
@@ -7635,6 +8121,15 @@ impl Render for SettingsView {
         if !self.confirming && self.confirm.focus_handle(cx).contains_focused(window, cx) {
             self.focus_tab(window, cx);
         }
+        // And the "Add a command..." suggester once it has gone.
+        if !self.adding_pin
+            && self
+                .pin_chooser
+                .focus_handle(cx)
+                .contains_focused(window, cx)
+        {
+            self.focus_tab(window, cx);
+        }
         // And for the file suggester's box, which any click that closes a
         // popover takes away with `menu`.
         if self
@@ -7681,6 +8176,9 @@ impl Render for SettingsView {
             Some(Page::ExcludedFiles) => self.render_excluded_page(&theme, cx).into_any_element(),
             Some(Page::RibbonMenu) => self.render_ribbon_page(&theme, cx).into_any_element(),
             None if tab == Tab::Hotkeys => self.render_hotkeys(&theme, cx).into_any_element(),
+            None if tab == PINS_TAB && self.state.is_some() => {
+                self.render_pins(&theme, cx).into_any_element()
+            }
             None => {
                 let items = self.items(tab);
                 let mut list = div()
@@ -7887,6 +8385,25 @@ impl Render for SettingsView {
                         .bg(theme.tokens.background_modifier_cover)
                         .on_click(|_, _, cx| cx.stop_propagation())
                         .child(self.confirm.clone()),
+                )
+            })
+            // "Add a command...": Obsidian's prompt, raised over the window
+            // that was last active, which a click on the "+" makes this one.
+            .when(self.adding_pin, |d| {
+                d.child(
+                    div()
+                        .id("settings-pin-chooser")
+                        .occlude()
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .flex_row()
+                        .justify_center()
+                        .items_start()
+                        .pt(px(80.))
+                        .bg(theme.tokens.background_modifier_cover)
+                        .on_click(|_, _, cx| cx.stop_propagation())
+                        .child(self.pin_chooser.clone()),
                 )
             })
     }
@@ -8445,6 +8962,249 @@ mod tests {
             );
         }
         std::fs::read_to_string(dir.path().join(".obsidian").join(file)).unwrap()
+    }
+
+    /// The Command palette tab lists the pinned commands by name in the
+    /// file's order and leaves out a pin nothing registers; "Add a
+    /// command..." offers every named command in the registry's order but
+    /// the pinned ones (Obsidian 1.15.1, `s02`, `s04`, `s08`).
+    #[test]
+    fn the_command_palette_tab_lists_registered_pins_and_offers_the_rest() {
+        let registry = scoria_commands::CommandRegistry::with_known_ids();
+        let commands: Vec<Command> = registry.iter().cloned().collect();
+        let pinned = vec![
+            "switcher:open".to_string(),
+            "no-such:command".to_string(),
+            "editor:toggle-bold".to_string(),
+        ];
+        let rows = pinned_rows(&pinned, &commands);
+        assert_eq!(
+            rows,
+            [
+                (
+                    "switcher:open".to_string(),
+                    SharedString::from("Quick switcher: Open quick switcher")
+                ),
+                (
+                    "editor:toggle-bold".to_string(),
+                    SharedString::from("Toggle bold")
+                ),
+            ]
+        );
+        let all = pin_candidates(registry.iter(), &[]);
+        let offered = pin_candidates(registry.iter(), &pinned);
+        assert_eq!(all.len(), offered.len() + 2);
+        assert!(!offered.iter().any(|r| r.value == "switcher:open"));
+        assert!(!offered.iter().any(|r| r.value == "editor:toggle-bold"));
+        // The registry's order, which is Obsidian's registration order, and
+        // each row under its palette name.
+        assert_eq!(all[0].label, "Save current file");
+        assert_eq!(all[0].value, "editor:save-file");
+        let order: Vec<&str> = all.iter().map(|r| r.value.as_str()).collect();
+        let named: Vec<&str> = registry
+            .iter()
+            .filter(|c| c.is_named())
+            .map(|c| c.id.as_str())
+            .collect();
+        assert_eq!(order, named);
+        // The tab's rows in the state dump: the same list, and the empty
+        // state's wording.
+        let (dir, state) = vault();
+        assert_eq!(
+            SettingsView::plugin_items(&state, &commands, "command-palette", None)
+                .iter()
+                .map(|i| i.name.to_string())
+                .collect::<Vec<_>>(),
+            ["Pinned commands", "No commands found."]
+        );
+        std::fs::write(
+            dir.path().join(".obsidian/command-palette.json"),
+            r#"{"pinned":["switcher:open","no-such:command","editor:toggle-bold"]}"#,
+        )
+        .unwrap();
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+        assert_eq!(
+            SettingsView::plugin_items(&state, &commands, "command-palette", None)
+                .iter()
+                .map(|i| i.name.to_string())
+                .collect::<Vec<_>>(),
+            [
+                "Pinned commands",
+                "Quick switcher: Open quick switcher",
+                "Toggle bold"
+            ]
+        );
+    }
+
+    /// The tab's keyboard order, as Obsidian's Tab walked it (`s06`): the
+    /// "+", then each row and its Delete; and a row's neighbours for the
+    /// arrows.
+    #[test]
+    fn the_command_palette_tab_walks_the_plus_the_rows_and_their_deletes() {
+        let ids = vec!["a".to_string(), "b".to_string()];
+        let mut focus = None;
+        let mut seen = Vec::new();
+        for _ in 0..6 {
+            focus = pin_tab_stop(focus.as_ref(), &ids, false);
+            seen.push(focus.clone());
+        }
+        assert_eq!(
+            seen,
+            [
+                Some(PinFocus::Add),
+                Some(PinFocus::Row("a".into())),
+                Some(PinFocus::Delete("a".into())),
+                Some(PinFocus::Row("b".into())),
+                Some(PinFocus::Delete("b".into())),
+                None,
+            ]
+        );
+        assert_eq!(
+            pin_tab_stop(None, &ids, true),
+            Some(PinFocus::Delete("b".into()))
+        );
+        assert_eq!(pin_tab_stop(Some(&PinFocus::Add), &ids, true), None);
+        assert_eq!(
+            pin_tab_stop(Some(&PinFocus::Row("b".into())), &ids, true),
+            Some(PinFocus::Delete("a".into()))
+        );
+        // A row that has gone starts over at the "+".
+        assert_eq!(
+            pin_tab_stop(Some(&PinFocus::Row("gone".into())), &ids, false),
+            Some(PinFocus::Add)
+        );
+        assert_eq!(pin_tab_stop(None, &[], false), Some(PinFocus::Add));
+        assert_eq!(pin_neighbour(&ids, "a", 1), Some("b".to_string()));
+        assert_eq!(pin_neighbour(&ids, "b", -1), Some("a".to_string()));
+        assert_eq!(pin_neighbour(&ids, "a", -1), None);
+        assert_eq!(pin_neighbour(&ids, "b", 1), None);
+        assert_eq!(pin_neighbour(&ids, "gone", 1), None);
+    }
+
+    /// A pin added, moved and removed through
+    /// [`VaultState::apply_setting`] leaves Obsidian 1.15.1's bytes in
+    /// `command-palette.json` (`s03`, `s06`, `s09`), and the state the
+    /// palette reads follows each write.
+    #[test]
+    fn pinned_commands_are_written_and_read_back_by_the_palette() {
+        let (dir, state) = vault();
+        let path = dir.path().join(".obsidian/command-palette.json");
+        let apply = |edit: &dyn Fn(&mut CommandPaletteConfig) -> bool| {
+            let mut config = state.vault().command_palette_config().unwrap();
+            assert!(edit(&mut config));
+            state
+                .apply_setting(&SettingChange::CommandPalette(config))
+                .unwrap();
+            std::fs::read_to_string(&path).unwrap()
+        };
+        assert!(!path.exists());
+        assert_eq!(
+            apply(&|c| c.pin("editor:toggle-bold")),
+            "{\n  \"pinned\": [\n    \"editor:toggle-bold\"\n  ]\n}"
+        );
+        assert_eq!(
+            apply(&|c| c.pin("switcher:open")),
+            "{\n  \"pinned\": [\n    \"editor:toggle-bold\",\n    \"switcher:open\"\n  ]\n}"
+        );
+        assert_eq!(
+            state.palette().pinned,
+            ["editor:toggle-bold", "switcher:open"]
+        );
+        assert_eq!(
+            apply(&|c| c.move_pin("switcher:open", "editor:toggle-bold")),
+            "{\n  \"pinned\": [\n    \"switcher:open\",\n    \"editor:toggle-bold\"\n  ]\n}"
+        );
+        assert_eq!(
+            state.palette().pinned,
+            ["switcher:open", "editor:toggle-bold"]
+        );
+        assert_eq!(
+            apply(&|c| c.unpin("switcher:open")),
+            "{\n  \"pinned\": [\n    \"editor:toggle-bold\"\n  ]\n}"
+        );
+        assert_eq!(apply(&|c| c.unpin("editor:toggle-bold")), "{}");
+        assert!(state.palette().pinned.is_empty());
+        assert_eq!(
+            SettingChange::CommandPalette(CommandPaletteConfig::default()).file(),
+            "command-palette.json"
+        );
+    }
+
+    /// `command-palette.json` written from outside while the tab still
+    /// lists the pins it read: a Delete on a row the file no longer has,
+    /// and an add of a command the file already pins, write nothing and
+    /// leave the tab and the palette with the file's pins, not with a row
+    /// whose Delete does nothing; a change that does apply is made over the
+    /// file's pins, so the one written from outside is kept.
+    #[test]
+    fn a_pin_edit_follows_a_file_written_from_outside() {
+        let (dir, state) = vault();
+        let path = dir.path().join(".obsidian/command-palette.json");
+        let change = pin_edit(&state, |c| c.pin("editor:toggle-bold"))
+            .unwrap()
+            .unwrap();
+        state.apply_setting(&change).unwrap();
+        assert_eq!(state.palette().pinned, ["editor:toggle-bold"]);
+        let outside = "\u{feff}{\"zzz\":1,\"pinned\":[\"switcher:open\",\"editor:save-file\"]}\r\n";
+        std::fs::write(&path, outside).unwrap();
+        // Delete on the row that is still drawn.
+        let nothing = pin_edit(&state, |c| c.unpin("editor:toggle-bold"));
+        assert!(matches!(nothing, Ok(None)));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), outside);
+        assert_eq!(
+            state.palette().pinned,
+            ["switcher:open", "editor:save-file"]
+        );
+        // The watcher's reading of the same file changes nothing more.
+        assert_eq!(state.reload_palette(), Ok(false));
+        std::fs::write(&path, r#"{"pinned":["editor:save-file"]}"#).unwrap();
+        assert_eq!(state.reload_palette(), Ok(true));
+        assert_eq!(state.palette().pinned, ["editor:save-file"]);
+        // An add over a file that has gained a pin keeps that pin.
+        std::fs::write(&path, r#"{"pinned":["editor:save-file","graph:open"]}"#).unwrap();
+        let change = pin_edit(&state, |c| c.pin("editor:toggle-bold"))
+            .unwrap()
+            .unwrap();
+        state.apply_setting(&change).unwrap();
+        assert_eq!(
+            state.palette().pinned,
+            ["editor:save-file", "graph:open", "editor:toggle-bold"]
+        );
+    }
+
+    /// A `command-palette.json` nobody can read as pins (not JSON, a
+    /// `pinned` that is not a list, a list holding a number) is left byte
+    /// for byte, the pins in hand stay, and the change is refused with the
+    /// words of a notice rather than dropped without one.
+    #[test]
+    fn a_pin_edit_over_an_unreadable_file_says_so_and_writes_nothing() {
+        let (dir, state) = vault();
+        let path = dir.path().join(".obsidian/command-palette.json");
+        let change = pin_edit(&state, |c| c.pin("editor:toggle-bold"))
+            .unwrap()
+            .unwrap();
+        state.apply_setting(&change).unwrap();
+        for body in [
+            "{not json",
+            r#"{"pinned":"editor:toggle-bold","k":1}"#,
+            r#"{"pinned":["editor:toggle-bold",5]}"#,
+        ] {
+            std::fs::write(&path, body).unwrap();
+            for edit in [
+                (&|c: &mut CommandPaletteConfig| c.pin("switcher:open")) as &dyn Fn(&mut _) -> bool,
+                &|c: &mut CommandPaletteConfig| c.unpin("editor:toggle-bold"),
+                &|c: &mut CommandPaletteConfig| c.unpin("no-such:command"),
+            ] {
+                let refused = pin_edit(&state, edit).unwrap_err();
+                assert!(
+                    refused.starts_with("command-palette.json could not be read: "),
+                    "{refused}"
+                );
+            }
+            assert!(state.reload_palette().is_err());
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), body);
+            assert_eq!(state.palette().pinned, ["editor:toggle-bold"]);
+        }
     }
 
     /// The Backlinks tab: one toggle, off by default, writing

@@ -710,7 +710,8 @@ pub struct VaultState {
     recovery: std::sync::Mutex<scoria_vault::recovery::SnapshotStore>,
     webviewer: RwLock<WebviewerConfig>,
     pub plugin_manifests: Vec<PluginManifest>,
-    pub palette: CommandPaletteConfig,
+    /// `command-palette.json`: the pinned commands, which Settings changes.
+    palette: RwLock<CommandPaletteConfig>,
     /// `types.json`: the type assigned to each property name.
     property_types: RwLock<PropertyTypes>,
     /// `bookmarks.json`, the Bookmarks plugin's items.
@@ -1176,7 +1177,7 @@ impl VaultState {
             recovery: std::sync::Mutex::new(recovery),
             webviewer: RwLock::new(webviewer),
             plugin_manifests,
-            palette,
+            palette: RwLock::new(palette),
             property_types: RwLock::new(property_types),
             bookmarks: RwLock::new(bookmarks),
             unreadable_configs: unreadable,
@@ -1286,6 +1287,34 @@ impl VaultState {
         self.switcher.read().unwrap_or_else(|e| e.into_inner())
     }
 
+    /// `command-palette.json` as last read or written: the pinned ids.
+    pub fn palette(&self) -> RwLockReadGuard<'_, CommandPaletteConfig> {
+        self.palette.read().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Reads `command-palette.json` again and takes its pins when they are
+    /// not the ones in hand, which is `true`: Obsidian, a sync or another
+    /// window wrote the file. A file that cannot be read keeps the pins in
+    /// hand and is the error.
+    pub fn reload_palette(&self) -> Result<bool, String> {
+        let fresh = self
+            .vault()
+            .command_palette_config()
+            .map_err(|e| e.to_string())?;
+        let mut held = self.palette.write().unwrap_or_else(|e| e.into_inner());
+        if *held == fresh {
+            return Ok(false);
+        }
+        *held = fresh;
+        Ok(true)
+    }
+
+    /// Whether `path` is this vault's `command-palette.json`.
+    fn is_palette_file(&self, path: &Path) -> bool {
+        path.strip_prefix(self.root.join(self.config_dir()))
+            .is_ok_and(|rel| rel == Path::new("command-palette.json"))
+    }
+
     pub fn backlink(&self) -> RwLockReadGuard<'_, BacklinkConfig> {
         self.backlink.read().unwrap_or_else(|e| e.into_inner())
     }
@@ -1377,6 +1406,14 @@ impl VaultState {
             SettingChange::Backlink(config) => {
                 self.write_config("backlink.json", config)?;
                 *self.backlink.write().unwrap_or_else(|e| e.into_inner()) = config.clone();
+            }
+            // Not the merge the others get: the last pin removed has to
+            // take the `pinned` key out of the file.
+            SettingChange::CommandPalette(config) => {
+                self.vault()
+                    .write_command_palette(config)
+                    .map_err(|e| e.to_string())?;
+                *self.palette.write().unwrap_or_else(|e| e.into_inner()) = config.clone();
             }
             SettingChange::Canvas(config) => {
                 // Every write of Obsidian's carries both snap keys.
@@ -7644,6 +7681,14 @@ impl Workspace {
         if paths.iter().any(|p| Self::is_theme_file(&state, p)) {
             self.reload_theme(cx);
         }
+        // The pinned commands written from outside (Obsidian, a sync,
+        // another window on the vault) are the pins from then on, in the
+        // palette and in Settings: Obsidian's tab showed a pin written into
+        // the file while it ran. A file that does not parse keeps the pins
+        // in hand until Settings is asked to change them, which says so.
+        if paths.iter().any(|p| state.is_palette_file(p)) && state.reload_palette() == Ok(true) {
+            cx.refresh_windows();
+        }
         let of = state.clone();
         cx.spawn(async move |this, cx| {
             let changes = cx
@@ -8020,7 +8065,7 @@ impl Workspace {
         let pinned: Vec<String> = self
             .state
             .as_ref()
-            .map(|s| s.palette.pinned.clone())
+            .map(|s| s.palette().pinned.clone())
             .unwrap_or_default();
         // The palette is what the check callbacks decide, so the list is
         // built with the keyboard where it is now: opening the palette
@@ -8058,7 +8103,7 @@ impl Workspace {
             pinned: self
                 .state
                 .as_ref()
-                .map(|s| s.palette.pinned.clone())
+                .map(|s| s.palette().pinned.clone())
                 .unwrap_or_default(),
             recent: self.recent_commands.clone(),
         }

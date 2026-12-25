@@ -419,7 +419,7 @@ browse their real vault with no missing content. Passed 2026-10-16, see
 | Quick switcher | done: fuzzy over names, aliases and paths, recent files first, unresolved targets shown as not created; Enter on one creates the note |
 | Graph | done: global and local graphs, filters, color groups, forces and display settings from `graph.json`; zoom, pan, drag, hover, click opens |
 | Command palette | done: Obsidian's command names and hotkeys, pinned commands from `command-palette.json`, this session's recent commands first; lists only the commands Scoria can run |
-| Settings, read-only | done: General, Appearance, Interface, Editor, Files and links, Hotkeys, Core plugins, Community plugins and the Quick switcher and Command palette plugin tabs, every value from `.obsidian/`; nothing is written |
+| Settings, read-only | done: General, Appearance, Interface, Editor, Files and links, Hotkeys, Core plugins, Community plugins and the Quick switcher and Command palette plugin tabs, every value from `.obsidian/`; nothing was written in this phase (the tabs write since phase 3, and the Command palette tab adds, removes and reorders its pinned commands since 2026-12-25, see [[Specification#Observed pinned commands in Settings, Obsidian 1.15.1]]) |
 
 ## Writer (phase 3)
 

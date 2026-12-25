@@ -67,7 +67,7 @@ with the command inventory and bundle evidence.
 | Canvas view: the dot grid, cards, groups, edges, labels and controls drawn as Obsidian 1.14.4 draws them; pan, zoom, selection, moving, resizing, drawing edges, typing into a card, the menus and the keyboard, saving through the canvas writer; the leaf's `viewState`, see [[#Observed canvas view behavior, Obsidian 1.14.4 (installer build 1.13.7)]] | `scoria::canvas`, `scoria-canvas` |
 | Bases top-level keys and recursive filters | `scoria-formats::base` |
 | Command ids, palette names and default hotkeys as Obsidian 1.14.4 registers them; `hotkeys.json` entries replace the defaults and an empty list unbinds; labels read `Ctrl + Shift + F` (`⇧⌘F` on macOS, where `Mod` is Cmd; see [[#Keys on macOS]]) | `scoria-commands`, `scoria::keys` |
-| Command palette: fuzzy over names, pinned ids from `command-palette.json` first (in the file's order), then this session's recent commands, then by name; commands that cannot run are not listed | `scoria::palette`, `scoria-suggest::slash::rank_commands` |
+| Command palette: fuzzy over names, pinned ids from `command-palette.json` first (in the file's order), then this session's recent commands, then by name; commands that cannot run are not listed. Settings → Command palette adds, removes and reorders the pins and writes the file as Obsidian 1.15.1 does (see [[#Observed pinned commands in Settings, Obsidian 1.15.1]]) | `scoria::palette`, `scoria-suggest::slash::rank_commands`, `scoria::settings`, `scoria-formats::config` |
 | Slash commands: `/` at a line start or after whitespace opens the palette's list in the editor, fuzzy matched, at most 100 rows; Enter takes the `/query` out and runs the command, one undo step with it (see [[#Observed Slash commands, Obsidian 1.15.0]]) | `scoria-suggest::slash`, `scoria::suggest` |
 | Settings tabs, rows and defaults as Obsidian 1.14.4 shows them, and the Daily notes and Templates tabs as 1.14.5 does (see [[#Observed Daily notes and Templates tabs, Obsidian 1.14.5]]); `switcher.json`, `command-palette.json`, `daily-notes.json`, `templates.json` and plugin manifests round-trip | `scoria::settings`, `scoria-formats::config` |
 | Settings toggles write: a click sets the key Obsidian writes in `app.json`, `appearance.json`, `switcher.json`, `core-plugins.json` or `community-plugins.json`, changing nothing else in the file, and the running app follows what it can (readable line length, smart lists, indentation, properties in document, strict line breaks, show all file types); a vault with no `core-plugins.json` gets the whole default map rather than a one-key file | `scoria::settings`, `scoria::workspace::Workspace::change_setting` |
@@ -13273,6 +13273,131 @@ commands too.
   digits in a query (`/(`, `/#`); several cursors.
 - Whether the list is rebuilt on every keystroke (the check callbacks asked again) or once per
   `/`. Scoria builds it once per `/`, and again whenever the popup reopens.
+
+## Observed pinned commands in Settings, Obsidian 1.15.1
+
+`tools/obsidian-probe/command-palette-pins.mjs`, run 2026-12-25 in a private headless sway with its
+own data folder (`"updateDisabled": true`; the window title read "Obsidian 1.15.1" at the first step
+and the last, installer build 1.13.7), raw results in
+`tools/obsidian-probe/results/2026-12-25-command-palette-pins.json`. Settings is a window of its own
+in 1.15, so the tab was read and clicked through that window's own CDP target, with real clicks, a
+real mouse drag and real keys.
+
+**The tab** is one `setting-group mod-list`: a heading row "Pinned commands" with a `lucide-plus`
+clickable icon at its end (`aria-label` and tooltip **"Add a command..."**, `tabindex="0"`), an
+empty and hidden `setting-group-search`, and the rows. With nothing pinned there is one row,
+`mod-empty-state`, reading **"No commands found."**, and the group is `mod-no-icon`. A pinned
+command's row is 40 px tall: the command's own icon (`setting-item-icon`: `lucide-bold` for Toggle
+bold, `lucide-git-fork` for the graph), its name as the palette's field would match it ("Toggle
+bold", "Graph view: Open graph view"), no description, then a `lucide-x` clickable icon **"Delete"**
+(`tabindex="0"`) and a `lucide-menu` clickable icon **"Drag to rearrange"** (`mod-drag-handle`,
+`tabindex="-1"`). Both show their label as a tooltip on hover; the name and the icon show none.
+
+**Adding.** A click on the "+" (Enter or Space on it too) raises a prompt, the suggester the palette
+is: a field with the placeholder **"Select a command..."**, focused, and plain one-line rows, no
+hotkeys, no pin mark, no footer. It rises in the window `activeWindow` names: the Settings window
+after the tab was opened there, the vault window once that one had been brought forward. With an empty query it lists **every registered command in
+registration order** ("Save current file", "Download attachments for current file", "Follow link
+under cursor", …), whether or not it could run now (the palette itself listed 65 of the 204 with no
+note open), each under its palette name with the plugin's prefix as text ("Quick switcher: Open
+quick switcher"), the first hundred of them; scrolling to the end added none. **A command already
+pinned is not listed**: after Toggle bold was pinned, `toggle bold` matched nothing ("No commands
+found."). A query is fuzzy matched and ranked as the palette ranks it (`bold`: Toggle bold,
+"Bookmarks: Bookmark block under cursor...", "Backlinks: Toggle backlinks in document", "Bases: Copy
+table to clipboard"), the matched letters in `suggestion-highlight`. Down and Up move the selection
+and Up from the first row goes to the last. Enter or a click on a row pins that command **after the
+pins already there**, closes the prompt and leaves the keyboard on the "+". With nothing matching
+the list reads "No commands found." and Enter leaves the prompt open. Escape closes the prompt
+alone; Settings stays.
+
+**Removing.** A click on a row's Delete, or Enter or Space with the Delete focused, removes that pin
+at once: no question is asked, and the focus is left on the tab's container.
+
+**Reordering.** Pressing the handle and moving reorders the rows as the pointer goes: the row held
+is hidden (`drag-ghost-hidden`), a `drag-reorder-ghost` follows the pointer, and the other rows
+close up around the gap. Let go over a row, the pin takes that row's place (first handle let go over
+the third row: `[a, b, c, d, e]` becomes `[b, c, a, d, e]`; last handle over the first row: first).
+Let go below the list it goes last, above the list first; a 4 px move changes nothing, and dragging
+a row by its name does nothing at all. Escape while the handle was held closed the Settings window
+and left the order as it was. From the keyboard, Tab from the "+" reaches each row and then its
+Delete in turn (the handle is skipped); with a **row** focused, Down and Up move the focus to the
+next row, **Alt+Down and Alt+Up move the row** one place and keep the focus on it, Enter moves the
+focus to the row's Delete, and Ctrl, Shift and Ctrl+Shift with an arrow, and Space, change nothing.
+On a focused handle no key moved anything.
+
+**The file.** Nothing is written until the first pin, which creates `command-palette.json` (the
+write was on disk 6 ms after Enter; every later add, Delete and drop rewrote it as promptly):
+
+```json
+{
+  "pinned": [
+    "editor:toggle-bold"
+  ]
+}
+```
+
+two-space indentation, no final newline, ids in the tab's order. **Deleting the last pin removes the
+key**: the file is then `{}`, not `"pinned": []`, and it is not deleted. A file that had other keys,
+`{"zzz":1,"pinned":["editor:toggle-bold"],"aaa":{"b":2}}` written from outside while the app ran,
+was read (the tab showed the pin) and left as it was until a pin changed; the add then rewrote it
+whole in Obsidian's layout with **the keys in the order they had**, `zzz`, `pinned`, `aaa`, and
+deleting both pins left `zzz` and `aaa`.
+
+**A pin whose command is gone.** With `graph:open` pinned and the Graph view core plugin switched
+off, the tab **does not list it** (four rows for five ids, at once and after Settings was reopened),
+the palette does not either, and **the file keeps it**: an add appended after all five ids, and
+deleting a listed row removed that id alone. A drag moves within the whole list, the unlisted id
+included: `[bold, graph:open, switcher, …]` with bold let go over the switcher's row became
+`[graph:open, switcher, bold, …]`, which is bold moved from its place in the file to the
+switcher's. Switched on again, the plugin's command was back in the tab where the file had it.
+
+**The palette.** With an empty query the pinned commands that can run come first, in the file's
+order, each with a `lucide-pin` in `suggestion-flair` after its hotkey; the rest follow by name.
+Typing ranks every command by its match alone: `open` listed "Open help", "Open settings" and four
+more before "Graph view: Open graph view", pinned, which kept its pin mark.
+
+**Scoria.** `CommandPaletteConfig::{pin, unpin, move_pin, file_value}` (`scoria-formats`) are the
+list and the file, asserted against the bytes above; `Vault::write_command_palette` writes them and
+`VaultState::apply_setting` hands the palette the new pins, so the next palette or slash popup
+lists them. The tab (`SettingsView::render_pins`) has the "+", which opens the app's chooser over
+the Settings panel with every named command in the registry's order but the pinned ones; a row per
+pin whose command is registered with Delete and the drag handle; "No commands found."; and the
+keys above (Tab and Shift+Tab over the "+", the rows and their Deletes, Down and Up, Alt+Down and
+Alt+Up, Enter, Space). A click on a row gives it the keyboard. The control socket's
+`state.modal.pins` carries the rows, their ids, what the keyboard is on and the suggester's rows
+while it is up. Driven in the debug build in a private headless sway, in the Settings window and as
+the modal in the vault window: the probe's own adds, drops, Alt+arrows and Deletes in its order,
+`command-palette.json` equal to Obsidian's bytes after each one, the `zzz`/`aaa` file and a pin
+nothing registers included.
+
+**A file changed from outside.** Every change is made over the file as it is on disk at that
+moment, not over the pins in hand, so a pin Obsidian or a sync wrote since Scoria read the file is
+kept. The vault's watcher reads `command-palette.json` again when it changes
+(`VaultState::reload_palette`), and the tab, the palette and the slash popup list its pins from
+then on; a Delete or an add that finds nothing to change in the file (the row's pin is gone from
+it, or the command is pinned there already) writes nothing and brings the tab up to the file. A file
+that cannot be read as pins (not JSON, a `"pinned"` that is not a list, a list holding something
+other than a string) is left byte for byte: the tab keeps the pins it had and a change raises the
+notice "command-palette.json could not be read: …", as one that cannot be written (a read-only
+file, a symbolic link) raises "command-palette.json could not be written: …" and leaves the pins as
+they were. Driven with the file rewritten under the open tab.
+
+### Not settled: pinned commands in Settings
+- Scoria moves the pin when the handle is let go, with the row under the pointer lit and the
+  command's name under the pointer; Obsidian shuffles the rows as the pointer moves. A handle let
+  go over the heading goes first and under the last row last; let go anywhere else outside the
+  rows it does nothing, where Obsidian takes the nearest end.
+- The rows have no command icons: Scoria's registry does not carry them.
+- The chooser lists every match rather than the first hundred, does not wrap from the first row to
+  the last, and closes on Enter when nothing matches, where Obsidian's stays open. Its ranking
+  within a query is Scoria's matcher's, as in the slash popup ([[#Not settled: Slash commands]]).
+- Alt+Down and Alt+Up beside a pin the tab does not list: Scoria moves the row to the next listed
+  row's place in the file, as a drop there does; Obsidian was not probed with an unlisted pin
+  between two rows from the keyboard.
+- Whether Obsidian reads a `command-palette.json` changed from outside at other times than the
+  one the probe caught (2.5 s after the write, Settings shut), and what a duplicated id or a
+  `"pinned"` that is not a list does. Scoria follows the file whenever it changes and refuses to
+  change one it cannot read (above); a duplicated id is two rows, and its Delete removes both.
 
 ## Observed Mermaid diagrams, Obsidian 1.15.1
 

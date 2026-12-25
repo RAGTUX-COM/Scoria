@@ -282,15 +282,19 @@ impl Vault {
     /// and `Name 1`, `Name 2`, ... for a folder, whose name is never split
     /// on a dot.
     ///
-    /// A folder copy takes every regular file under it, the ones whose names
-    /// start with a dot included, and copies its bytes verbatim; no link in a
-    /// note is rewritten (Obsidian 1.15.1,
-    /// [[Specification#Copying a folder, 2026-12-24]]). A folder whose name
-    /// starts with a dot was not in that run, and is left out as the scanner
-    /// leaves it out; a symbolic link is neither followed nor copied. The copy
-    /// is a sibling of the original, so it can never land inside the folder
-    /// it is copying, and nothing that is already there is written over.
-    pub fn duplicate(&mut self, path: &str) -> Result<(String, Vec<FileChange>), OpError> {
+    /// A folder copy takes every file and folder under it, the ones whose
+    /// names start with a dot included, and copies the bytes verbatim; no
+    /// link in a note is rewritten (Obsidian 1.15.1,
+    /// [[Specification#Copying a folder, 2026-12-24]]). A symbolic link
+    /// becomes a copy of what it points at, as there, but only inside the
+    /// vault and never into a folder being copied: the others are left out
+    /// and named in [`Copied::left_out`]. The copy is a sibling of the
+    /// original, so it can never land inside the folder it is copying, and
+    /// nothing that is already there is written over.
+    ///
+    /// A folder copy that fails half way keeps what it had written, which is
+    /// then in the changes, and says why in [`Copied::stopped`].
+    pub fn duplicate(&mut self, path: &str) -> Result<Copied, OpError> {
         let path = path.trim_matches('/');
         // Not `entry_path`: a link would be copied as what it points at,
         // which may be outside the vault.
@@ -306,16 +310,32 @@ impl Vault {
         };
         let target = self.available_path(folder, stem, ext);
         let to_abs = self.write_path(&target)?;
-        let copied = if meta.is_dir() {
-            copy_folder(&from_abs, &to_abs)
+        let mut left_out = Vec::new();
+        let stopped = if meta.is_dir() {
+            std::fs::create_dir(&to_abs).map_err(io("create folder", &to_abs))?;
+            FolderCopy::new(&self.root, &to_abs)
+                .and_then(|mut copy| {
+                    let copied = copy.fill(&from_abs, &to_abs, "");
+                    left_out = copy.left_out;
+                    copied
+                })
+                .err()
         } else {
-            copy_new(&from_abs, &to_abs).map_err(io("copy", &from_abs))
+            if let Err(err) = copy_new(&from_abs, &to_abs) {
+                self.refresh_path(&to_abs);
+                return Err(io("copy", &from_abs)(err));
+            }
+            None
         };
         // Whatever landed before a failure is on disk, and the list has to
         // say so either way.
         let changes = self.refresh_path(&to_abs);
-        copied?;
-        Ok((target, changes))
+        Ok(Copied {
+            path: target,
+            changes,
+            left_out,
+            stopped,
+        })
     }
 
     /// Writes `bytes` as a new attachment `stem.ext` in `folder`, creating
@@ -507,42 +527,172 @@ fn copy_new(from: &Path, to: &Path) -> std::io::Result<()> {
     copy.set_permissions(source.metadata()?.permissions())
 }
 
-/// Copies the folder `from` to `to`, which must not exist: every regular
-/// file and folder under it, but for folders whose names start with a dot,
-/// with links neither followed nor copied. Every file's bytes are copied as
-/// they are. (The trash's `copy_tree` below is the other thing: it takes
-/// everything, because a trashed folder must come back whole.)
-fn copy_folder(from: &Path, to: &Path) -> Result<(), OpError> {
-    let walker = walkdir::WalkDir::new(from)
-        .follow_links(false)
-        .into_iter()
-        .filter_entry(|e| {
-            let hidden = e.depth() > 0 && e.file_name().to_string_lossy().starts_with('.');
-            !(hidden && e.file_type().is_dir())
-        });
-    for entry in walker {
-        let entry = entry.map_err(|e| OpError::Io {
-            action: "read",
-            path: e
-                .path()
-                .map(Path::to_path_buf)
-                .unwrap_or_else(|| from.to_path_buf()),
-            source: e
-                .into_io_error()
-                .unwrap_or_else(|| std::io::Error::other("walk")),
-        })?;
-        let rel = entry
-            .path()
-            .strip_prefix(from)
-            .expect("entry under the folder");
-        let dest = to.join(rel);
-        if entry.file_type().is_dir() {
-            std::fs::create_dir(&dest).map_err(io("create folder", &dest))?;
-        } else if entry.file_type().is_file() {
-            copy_new(entry.path(), &dest).map_err(io("copy", entry.path()))?;
+/// What [`Vault::duplicate`] made.
+#[derive(Debug)]
+pub struct Copied {
+    /// The copy's vault path.
+    pub path: String,
+    /// The changes the index needs.
+    pub changes: Vec<FileChange>,
+    /// What of a folder is not in its copy, in the order it was met.
+    pub left_out: Vec<LeftOut>,
+    /// Why a folder's copy ended before its end; what it had written by
+    /// then is there.
+    pub stopped: Option<OpError>,
+}
+
+/// An entry a folder's copy goes without: its path in the folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LeftOut {
+    pub path: String,
+    pub why: WhyLeftOut,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WhyLeftOut {
+    /// A link to something outside the vault.
+    OutsideVault,
+    /// A link that points at nothing.
+    Broken,
+    /// A link to a folder that holds the link, or the folder being copied.
+    Cycle,
+    /// Neither a file nor a folder: a pipe, a socket, a device.
+    Special,
+}
+
+impl WhyLeftOut {
+    fn words(self) -> &'static str {
+        match self {
+            WhyLeftOut::OutsideVault => "a link out of the vault",
+            WhyLeftOut::Broken => "a broken link",
+            WhyLeftOut::Cycle => "a link back to a folder around it",
+            WhyLeftOut::Special => "not a file or folder",
         }
     }
-    Ok(())
+}
+
+impl Copied {
+    /// What the user has to be told of a copy that is not whole, or `None`
+    /// for one that is: why it stopped, and what it goes without, the first
+    /// three by name and the rest counted.
+    pub fn shortfall(&self) -> Option<String> {
+        const NAMED: usize = 3;
+        let name = self.path.rsplit('/').next().unwrap_or(&self.path);
+        let mut out = String::new();
+        if let Some(err) = &self.stopped {
+            out = format!(
+                "\u{201c}{name}\u{201d} is incomplete: the copy stopped. {}",
+                err.user_message()
+            );
+        }
+        if !self.left_out.is_empty() {
+            let mut parts: Vec<String> = self
+                .left_out
+                .iter()
+                .take(NAMED)
+                .map(|l| format!("{} ({})", l.path, l.why.words()))
+                .collect();
+            if self.left_out.len() > NAMED {
+                parts.push(format!("{} more", self.left_out.len() - NAMED));
+            }
+            let last = parts.pop().unwrap_or_default();
+            let list = match parts.is_empty() {
+                true => last,
+                false => format!("{} and {last}", parts.join(", ")),
+            };
+            if !out.is_empty() {
+                out.push(' ');
+            }
+            out.push_str(&format!("Not copied to \u{201c}{name}\u{201d}: {list}."));
+        }
+        (!out.is_empty()).then_some(out)
+    }
+}
+
+/// A folder's copy as it is made. (The trash's `copy_tree` below is the
+/// other thing: it takes everything, because a trashed folder must come back
+/// whole.)
+struct FolderCopy {
+    /// The vault and the copy with every link in their paths resolved, to
+    /// hold a link's target against.
+    vault: PathBuf,
+    copy: PathBuf,
+    /// The folders being copied, outermost first, resolved the same way.
+    open: Vec<PathBuf>,
+    left_out: Vec<LeftOut>,
+}
+
+impl FolderCopy {
+    /// `to`, the copy, is there already, and empty.
+    fn new(vault: &Path, to: &Path) -> Result<FolderCopy, OpError> {
+        let real = |path: &Path| path.canonicalize().map_err(io("read", path));
+        Ok(FolderCopy {
+            vault: real(vault)?,
+            copy: real(to)?,
+            open: Vec::new(),
+            left_out: Vec::new(),
+        })
+    }
+
+    /// Copies what is in the folder `from` into the empty folder `to`, by
+    /// name. `rel` is where `from` stands in the folder being copied, `""`
+    /// or ending in `/`.
+    fn fill(&mut self, from: &Path, to: &Path, rel: &str) -> Result<(), OpError> {
+        self.open
+            .push(from.canonicalize().map_err(io("read", from))?);
+        let mut entries = std::fs::read_dir(from)
+            .and_then(|entries| entries.collect::<Result<Vec<_>, _>>())
+            .map_err(io("read", from))?;
+        entries.sort_by_key(|e| e.file_name());
+        for entry in entries {
+            let mut source = entry.path();
+            let mut kind = entry.file_type().map_err(io("read", &source))?;
+            let dest = to.join(entry.file_name());
+            let path = format!("{rel}{}", entry.file_name().to_string_lossy());
+            if kind.is_symlink() {
+                match self.behind(&source) {
+                    Ok((real, behind)) => (source, kind) = (real, behind),
+                    Err(why) => {
+                        self.left_out.push(LeftOut { path, why });
+                        continue;
+                    }
+                }
+            }
+            if kind.is_dir() {
+                std::fs::create_dir(&dest).map_err(io("create folder", &dest))?;
+                self.fill(&source, &dest, &format!("{path}/"))?;
+            } else if kind.is_file() {
+                copy_new(&source, &dest).map_err(io("copy", &source))?;
+            } else {
+                let why = WhyLeftOut::Special;
+                self.left_out.push(LeftOut { path, why });
+            }
+        }
+        self.open.pop();
+        Ok(())
+    }
+
+    /// The file or folder the link `link` ends at, with no link left in its
+    /// path, when it is one to copy in the link's place.
+    fn behind(&self, link: &Path) -> Result<(PathBuf, std::fs::FileType), WhyLeftOut> {
+        let real = link.canonicalize().map_err(|_| WhyLeftOut::Broken)?;
+        // The copy was not there when the link was made: it pointed at
+        // nothing.
+        if real.starts_with(&self.copy) {
+            return Err(WhyLeftOut::Broken);
+        }
+        if !real.starts_with(&self.vault) {
+            return Err(WhyLeftOut::OutsideVault);
+        }
+        // A folder around one that is being copied leads back into it, and
+        // one around the copy into what is being written; the copy stands
+        // beside the outermost, so the first test covers both.
+        if self.open.iter().any(|open| open.starts_with(&real)) {
+            return Err(WhyLeftOut::Cycle);
+        }
+        let meta = std::fs::symlink_metadata(&real).map_err(|_| WhyLeftOut::Broken)?;
+        Ok((real, meta.file_type()))
+    }
 }
 
 /// Moves `abs` to the freedesktop.org trash (`$XDG_DATA_HOME/Trash`), writing
@@ -792,6 +942,8 @@ mod tests {
         fs::write(r.join("Sub/Empty/.keep"), "k").unwrap();
         fs::create_dir(r.join("Sub/.git")).unwrap();
         fs::write(r.join("Sub/.git/config"), "g").unwrap();
+        fs::create_dir_all(r.join("Sub/Deep/.a/.b")).unwrap();
+        fs::write(r.join("Sub/Deep/.a/.b/x"), "x").unwrap();
         v.rescan().unwrap();
         let originals = [
             "Sub/S.md",
@@ -804,7 +956,9 @@ mod tests {
             .map(|p| fs::read(r.join(p)).unwrap())
             .collect();
 
-        let (copy, changes) = v.duplicate("Sub").unwrap();
+        let made = v.duplicate("Sub").unwrap();
+        assert_eq!(made.shortfall(), None, "a whole copy has nothing to say");
+        let (copy, changes) = (made.path, made.changes);
         assert_eq!(copy, "Sub 1");
         assert!(
             !copy.starts_with("Sub/"),
@@ -816,10 +970,8 @@ mod tests {
             assert_eq!(&fs::read(r.join(p)).unwrap(), bytes, "{p} was touched");
         }
         assert_eq!(fs::read(r.join("Sub 1/Empty/.keep")).unwrap(), b"k");
-        assert!(
-            !r.join("Sub 1/.git").exists(),
-            "a dot folder's copy was not observed, and none is made"
-        );
+        assert_eq!(fs::read(r.join("Sub 1/.git/config")).unwrap(), b"g");
+        assert_eq!(fs::read(r.join("Sub 1/Deep/.a/.b/x")).unwrap(), b"x");
         let mut added: Vec<&str> = changes
             .iter()
             .map(|c| {
@@ -845,20 +997,21 @@ mod tests {
             "the original holds what it held"
         );
 
-        let (second, _) = v.duplicate("Sub").unwrap();
+        let second = v.duplicate("Sub").unwrap().path;
         assert_eq!(second, "Sub 2", "the next free number");
         assert!(r.join("Sub 2/Deep/D.md").is_file());
-        let (nested, _) = v.duplicate("Sub/Deep").unwrap();
+        let nested = v.duplicate("Sub/Deep").unwrap().path;
         assert_eq!(nested, "Sub/Deep 1", "a nested folder copies beside itself");
         assert!(r.join("Sub/Deep 1/D.md").is_file());
     }
 
-    /// A copy reads no link's target and writes over nothing: a link in the
-    /// folder is left out, a link asked for by name is refused, and one
-    /// standing where the copy would go stops it, its target untouched.
+    /// A copy never reads outside the vault and writes over nothing: a link
+    /// out of it is left out and named, a link asked for by name is refused,
+    /// and one standing where the copy would go stops it, its target
+    /// untouched.
     #[cfg(unix)]
     #[test]
-    fn a_copy_follows_no_link_and_overwrites_nothing() {
+    fn a_copy_follows_no_link_out_of_the_vault_and_overwrites_nothing() {
         use std::os::unix::fs::symlink;
         let (dir, mut v) = vault();
         let r = dir.path();
@@ -867,7 +1020,12 @@ mod tests {
         fs::write(&secret, "secret").unwrap();
         symlink(&secret, r.join("Sub/link.md")).unwrap();
         symlink(outside.path(), r.join("Sub/linked")).unwrap();
-        v.duplicate("Sub").unwrap();
+        let made = v.duplicate("Sub").unwrap();
+        assert_eq!(
+            made.shortfall().unwrap(),
+            "Not copied to \u{201c}Sub 1\u{201d}: link.md (a link out of the vault) \
+             and linked (a link out of the vault)."
+        );
         assert!(r.join("Sub 1/S.md").is_file());
         assert!(fs::symlink_metadata(r.join("Sub 1/link.md")).is_err());
         assert!(fs::symlink_metadata(r.join("Sub 1/linked")).is_err());
@@ -885,20 +1043,136 @@ mod tests {
         assert_eq!(fs::read(r.join("Sub/S.md")).unwrap(), b"s");
     }
 
+    /// A link inside the vault becomes a copy of what it points at, as in
+    /// Obsidian 1.15.1 (`folder-copy-hidden.mjs`, 2026-12-25); one that
+    /// would lead back into the folder, into the copy or nowhere is left out.
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_copy_takes_what_an_inner_link_points_at_and_ends_at_a_cycle() {
+        use std::os::unix::fs::symlink;
+        let (dir, mut v) = vault();
+        let r = dir.path();
+        let outside = tempfile::tempdir().unwrap();
+        fs::write(outside.path().join("o.md"), "o").unwrap();
+        fs::write(r.join("Inbox/I.md"), "i").unwrap();
+        // Reached only through the link to its folder.
+        symlink(outside.path(), r.join("Inbox/away")).unwrap();
+        symlink("../Sub/Deep", r.join("Inbox/back")).unwrap();
+        for (target, link) in [
+            ("../A.md", "a-file.md"),
+            ("../Inbox", "b-folder"),
+            ("nowhere.md", "c-broken.md"),
+            ("..", "Deep/d-parent"),
+            (".", "e-self"),
+            ("../..", "Deep/f-root"),
+            ("../Sub 1", "g-the-copy"),
+            ("h-loop", "h-loop"),
+        ] {
+            symlink(target, r.join("Sub").join(link)).unwrap();
+        }
+        let made = v.duplicate("Sub").unwrap();
+        assert!(made.stopped.is_none());
+        let left: Vec<(&str, WhyLeftOut)> = made
+            .left_out
+            .iter()
+            .map(|l| (l.path.as_str(), l.why))
+            .collect();
+        assert_eq!(
+            left,
+            [
+                ("Deep/d-parent", WhyLeftOut::Cycle),
+                ("Deep/f-root", WhyLeftOut::Cycle),
+                ("b-folder/away", WhyLeftOut::OutsideVault),
+                ("b-folder/back/d-parent", WhyLeftOut::Cycle),
+                ("b-folder/back/f-root", WhyLeftOut::Cycle),
+                ("c-broken.md", WhyLeftOut::Broken),
+                ("e-self", WhyLeftOut::Cycle),
+                ("g-the-copy", WhyLeftOut::Broken),
+                ("h-loop", WhyLeftOut::Broken),
+            ]
+        );
+        assert!(
+            made.shortfall().unwrap().ends_with(" and 6 more."),
+            "{:?}",
+            made.shortfall()
+        );
+        for (path, text) in [
+            ("Sub 1/a-file.md", "a"),
+            ("Sub 1/b-folder/I.md", "i"),
+            ("Sub 1/b-folder/back/D.md", "d"),
+        ] {
+            assert_eq!(fs::read_to_string(r.join(path)).unwrap(), text, "{path}");
+            assert!(paths(&v).contains(&path), "{path} is listed");
+        }
+        let links = walkdir::WalkDir::new(r.join("Sub 1"))
+            .into_iter()
+            .filter(|e| e.as_ref().unwrap().path_is_symlink())
+            .count();
+        assert_eq!(links, 0, "the copy holds no link of its own");
+        assert_eq!(fs::read_link(r.join("Sub/e-self")).unwrap(), Path::new("."));
+    }
+
+    /// A pipe is no file to copy, and reading one would never end.
+    #[cfg(unix)]
+    #[test]
+    fn a_pipe_in_a_folder_is_left_out_and_named() {
+        let (dir, mut v) = vault();
+        let pipe = dir.path().join("Sub/pipe");
+        let c = std::ffi::CString::new(pipe.to_str().unwrap()).unwrap();
+        assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
+        let made = v.duplicate("Sub").unwrap();
+        assert_eq!(
+            made.shortfall().unwrap(),
+            "Not copied to \u{201c}Sub 1\u{201d}: pipe (not a file or folder)."
+        );
+    }
+
+    /// A file that cannot be read stops the copy. What is there by then
+    /// stays and is listed, and the message says the copy is not whole.
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_copy_that_stops_half_way_says_so_and_lists_what_it_wrote() {
+        use std::os::unix::fs::PermissionsExt;
+        let (dir, mut v) = vault();
+        let r = dir.path();
+        let locked = r.join("Sub/T.md");
+        fs::write(&locked, "t").unwrap();
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+        if fs::read(&locked).is_ok() {
+            return; // run as root, who can read it
+        }
+        let made = v.duplicate("Sub").unwrap();
+        assert_eq!(
+            made.shortfall().unwrap(),
+            "\u{201c}Sub 1\u{201d} is incomplete: the copy stopped. \
+             Could not copy T.md: permission was denied."
+        );
+        let written = ["Sub 1/Deep/D.md", "Sub 1/S.md"];
+        let added: Vec<&str> = made.changes.iter().map(|c| c.path()).collect();
+        assert_eq!(added, written);
+        assert!(written.iter().all(|p| paths(&v).contains(p)));
+        assert!(!r.join("Sub 1/pic.png").exists());
+        assert_eq!(fs::read(r.join("Sub/S.md")).unwrap(), b"s");
+    }
+
     /// A file's copy puts the number before the extension; a folder's name
     /// is never split on a dot.
     #[test]
     fn a_file_copy_numbers_the_stem() {
         let (dir, mut v) = vault();
         let r = dir.path();
-        let (copy, changes) = v.duplicate("Sub/S.md").unwrap();
+        let Copied {
+            path: copy,
+            changes,
+            ..
+        } = v.duplicate("Sub/S.md").unwrap();
         assert_eq!(copy, "Sub/S 1.md");
         assert_eq!(changes, vec![FileChange::Added("Sub/S 1.md".into())]);
         assert_eq!(fs::read(r.join("Sub/S 1.md")).unwrap(), b"s");
-        assert_eq!(v.duplicate("Sub/S.md").unwrap().0, "Sub/S 2.md");
-        assert_eq!(v.duplicate("Sub/pic.png").unwrap().0, "Sub/pic 1.png");
+        assert_eq!(v.duplicate("Sub/S.md").unwrap().path, "Sub/S 2.md");
+        assert_eq!(v.duplicate("Sub/pic.png").unwrap().path, "Sub/pic 1.png");
         fs::create_dir(r.join("v1.0")).unwrap();
-        assert_eq!(v.duplicate("v1.0").unwrap().0, "v1.0 1");
+        assert_eq!(v.duplicate("v1.0").unwrap().path, "v1.0 1");
         assert!(matches!(
             v.duplicate("Missing.md"),
             Err(OpError::NotFound(p)) if p == "Missing.md"

@@ -441,8 +441,10 @@ it is Obsidian Sync's and Scoria has no store for it.
   [[Specification#Copying a folder, 2026-12-24]]): it rewrites none, so the bytes match.
   Since 2026-12-24 the new folder's row goes into inline rename, files whose names start with a dot are
   copied too, and a note's copy opens with its inline title focused and selected, all as in Obsidian.
-  **Still open**: a *folder* whose name starts with a dot is left out of the copy without a word (as is
-  a symbolic link); what Obsidian does with either was not probed.
+  **Landed 2026-12-25**, on a probe of the same day (`folder-copy-hidden.mjs`): folders whose names start
+  with a dot are copied, a link is copied as what it points at when that is in the vault, and what is left
+  out (a link out of the vault, a broken one, one back into the folder) or a copy that stopped half way is
+  said in a notice, where Obsidian says nothing.
 - *Open in new window* (2026-11-09) is drawn on every menu that had it, since the popout windows
   exist (multi-window step 3, see [[Development#Multi-window, the design, 2026-11-09]]), and
   `open-link-in-new-window` runs.
@@ -1904,10 +1906,17 @@ rename at all: **probed and landed 2026-12-24** (`edit-link-tag.mjs`, 1.15.1,
 [[Specification#What Edit link and Edit tag do, 2026-12-24]]), each only *selects* the
 link's inside or the tag's name in the editor and writes nothing. **Still open**:
 *Start presentation*, whose absence empties the `view` section, so the capture's two
-consecutive separators are one here; the link rows *Open link in default browser*,
-*Copy URL* and *Create this file*; and a plugin's `file-menu` rows on a wikilink in the
+consecutive separators are one here; and a plugin's `file-menu` rows on a wikilink in the
 editor, where Obsidian fires `file-menu` and `editor-menu` both and Scoria asks for
 `editor-menu` alone ([[Specification#Where a plugin's menu rows land, 2026-12-24]]).
+
+**Landed 2026-12-25**: the link rows *Open link in default browser*, *Copy URL* and *Create this
+file*, in the editor and the reading view
+([[Specification#Open link in default browser, Copy URL and Create this file, 2026-12-25]]).
+**Still open** there: Obsidian asks before a link opens anything but `http`, `https` and
+`obsidian`, and ignores `javascript:` and `data:`, where Scoria hands every address to the system
+on a click and on the row alike; the rows on a reference link and on a link in a table's cell in
+Live Preview; the reading view's *Copy*.
 
 The three submenus landed on 2026-11-16, once a probe had opened them: every row is the editor
 command of its name, checked byte for byte

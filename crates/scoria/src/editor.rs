@@ -439,6 +439,21 @@ fn edited_part(kind: HighlightKind, t: &str) -> Option<Range<usize>> {
     }
 }
 
+/// The address a bare URL or an autolink written `t` goes to: its scheme put
+/// in front where the text has none, `https:` before a `www.` name and
+/// `mailto:` before a mail address (Obsidian 1.15.1's editor,
+/// `link-menu-rows.mjs`; its reading view has `http:` before `www.`).
+fn bare_address(t: &str) -> String {
+    let t = t.trim_matches(|c| c == '<' || c == '>');
+    if scoria_markdown::html::has_scheme(t) {
+        t.to_string()
+    } else if t.contains('@') {
+        format!("mailto:{t}")
+    } else {
+        format!("https://{t}")
+    }
+}
+
 /// The commands a slash popup offers: the palette's list as it stands when
 /// the `/` was typed, with `command-palette.json`'s pins and the session's
 /// recent commands that order it.
@@ -5491,12 +5506,9 @@ impl Editor {
                 }
                 HighlightKind::Link => {
                     // `[text](dest "title")`; reference links are not followed.
-                    let Some(open) = t.rfind("](") else {
+                    let Some(dest) = edited_part(s.kind, t).and_then(|part| t.get(part)) else {
                         continue;
                     };
-                    let dest = t[open + 2..].trim_end_matches(')');
-                    let dest = dest.split_whitespace().next().unwrap_or(dest);
-                    let dest = dest.trim_matches(|c| c == '<' || c == '>');
                     if scoria_markdown::html::is_vault_destination(dest) {
                         LinkTarget::Internal(
                             scoria_markdown::html::percent_decode(dest).into_owned(),
@@ -5505,9 +5517,7 @@ impl Editor {
                         LinkTarget::External(dest.to_string())
                     }
                 }
-                HighlightKind::Url => {
-                    LinkTarget::External(t.trim_matches(|c| c == '<' || c == '>').to_string())
-                }
+                HighlightKind::Url => LinkTarget::External(bare_address(t)),
                 HighlightKind::Tag => LinkTarget::Tag(t.trim_start_matches('#').to_string()),
                 _ => continue,
             };
@@ -10420,6 +10430,19 @@ mod tests {
     /// The selection `edit-link-tag.json` records for each shape (`s02`),
     /// and the ones a destination can be written in.
     #[test]
+    fn a_bare_address_gets_the_scheme_obsidian_gives_it() {
+        for (text, address) in [
+            ("https://e.com/x", "https://e.com/x"),
+            ("<https://e.com/x>", "https://e.com/x"),
+            ("www.e.com", "https://www.e.com"),
+            ("<a@e.com>", "mailto:a@e.com"),
+            ("<mailto:a@e.com>", "mailto:a@e.com"),
+        ] {
+            assert_eq!(bare_address(text), address);
+        }
+    }
+
+    #[test]
     fn edit_link_and_edit_tag_select_what_one_would_retype() {
         use HighlightKind as K;
         for (kind, source, selected) in [
@@ -10444,6 +10467,14 @@ mod tests {
         ] {
             let part = edited_part(kind, source).expect(source);
             assert_eq!(&source[part], selected, "{source}");
+        }
+        // What a click opens and the menu copies is the same part.
+        for (source, dest) in [
+            ("[p](https://e.com/a_(b))", "https://e.com/a_(b)"),
+            ("[s](<https://e.com/a b>)", "https://e.com/a b"),
+            ("[t](https://e.com/t \"A (b) title\")", "https://e.com/t"),
+        ] {
+            assert_eq!(&source[edited_part(K::Link, source).unwrap()], dest);
         }
         assert_eq!(edited_part(K::Link, "[text][reference]"), None);
         assert_eq!(edited_part(K::Strong, "**bold**"), None);

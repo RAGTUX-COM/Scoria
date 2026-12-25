@@ -1639,14 +1639,16 @@ impl VaultState {
     }
 
     /// Copies a file or folder next to itself (`Name 1.ext`, `Name 1`) and
-    /// indexes the copy.
-    pub fn duplicate(&self, path: &str) -> Result<(String, Changes), String> {
-        let (target, files) = self
+    /// indexes the copy. The [`Copied`](scoria_vault::ops::Copied) comes
+    /// back without its changes, which are in the [`Changes`].
+    pub fn duplicate(&self, path: &str) -> Result<(scoria_vault::ops::Copied, Changes), String> {
+        let mut copied = self
             .vault
             .write()
             .duplicate(path)
             .map_err(|e| e.user_message())?;
-        Ok((target, self.absorb(files)))
+        let files = std::mem::take(&mut copied.changes);
+        Ok((copied, self.absorb(files)))
     }
 
     /// The rewrites a rename would need, without doing anything:
@@ -12622,13 +12624,12 @@ impl Workspace {
     fn new_note_file(&mut self, name: &str, cx: &mut Context<Self>) -> Option<String> {
         let state = self.state.clone()?;
         let mut path = state.new_note_path(name, self.current.as_deref());
-        // A dangling link that names a canvas makes the canvas, empty, as
-        // "“Missing.canvas” is not created yet. Click to create." offers
-        // (OBSERVE: the file Obsidian writes for it; the embed's words were
-        // observed, the click was not).
-        if FileKind::from_path(name) == FileKind::Canvas {
-            if let Some(canvas) = path.strip_suffix(".md") {
-                path = canvas.to_string();
+        // A dangling link that names a canvas or a base makes that, empty;
+        // any other name makes a note, `pic.png.md` for `pic.png` (Obsidian
+        // 1.15.1's "Create this file", `link-menu-rows.mjs` `s02`).
+        if matches!(FileKind::from_path(name), FileKind::Canvas | FileKind::Base) {
+            if let Some(named) = path.strip_suffix(".md") {
+                path = named.to_string();
             }
         }
         match state.create_note(&path, "") {
@@ -12925,8 +12926,11 @@ impl Workspace {
         };
         let is_folder = state.vault().absolute(path).is_dir();
         match state.duplicate(path) {
-            // Nothing is reported for a copy that worked.
-            Ok((copy, changes)) if is_folder => {
+            // Nothing is reported for a whole copy. One that goes without
+            // something says what, where Obsidian says nothing, and one that
+            // stopped half way is not offered for renaming
+            // (`folder-copy-hidden.mjs`, 2026-12-25).
+            Ok((copied, changes)) if is_folder => {
                 // An empty folder's copy changes no file, and
                 // `after_changes` would leave the tree as it was.
                 if changes.files.is_empty() {
@@ -12934,9 +12938,15 @@ impl Workspace {
                 } else {
                     self.after_changes(changes, cx);
                 }
-                self.name_new_folder(&copy, window, cx);
+                if copied.stopped.is_none() {
+                    self.name_new_folder(&copied.path, window, cx);
+                }
+                if let Some(shortfall) = copied.shortfall() {
+                    self.report(shortfall, cx);
+                }
             }
-            Ok((copy, changes)) => {
+            Ok((copied, changes)) => {
+                let copy = copied.path;
                 self.after_changes(changes, cx);
                 self.open_file(copy.clone(), None, cx);
                 if self.current.as_deref() == Some(copy.as_str())
@@ -19937,8 +19947,8 @@ impl Workspace {
     /// A right click in the editor, which has placed the caret already: the
     /// editor's context menu, at the click. What it landed in decides the
     /// rows — a wikilink that names a file wraps the file menu around them,
-    /// a tag or another link has its Edit row, and everything else is the
-    /// plain menu.
+    /// a tag or another link has its Edit row, an external and a dangling
+    /// link rows of their own besides, and everything else is the plain menu.
     #[allow(clippy::too_many_arguments)]
     fn open_editor_menu(
         &mut self,
@@ -19950,18 +19960,7 @@ impl Workspace {
         checks: file_menu::MenuChecks,
         cx: &mut Context<Self>,
     ) {
-        let spot = match link {
-            // A link to a note that is not there yet names no file for
-            // Rename, Move or Copy path to act on.
-            Some(LinkTarget::Internal(body)) => match self.link_path(&body) {
-                Some(path) => file_menu::Spot::Link(path),
-                None => file_menu::Spot::OtherLink,
-            },
-            Some(LinkTarget::External(_)) => file_menu::Spot::OtherLink,
-            Some(LinkTarget::Tag(tag)) => file_menu::Spot::Tag(tag),
-            // A footnote reference was not probed; it reads as text.
-            _ => file_menu::Spot::Text,
-        };
+        let spot = file_menu::Spot::of_link(link, |link| self.link_path(link));
         self.file_menu = Some(file_menu::Menu {
             position,
             submenu: Default::default(),
@@ -19978,23 +19977,40 @@ impl Workspace {
         cx.notify();
     }
 
-    /// A right click on a link in the reading view: the file menu, the one
-    /// menu that view raises. A link to a note that is not there yet names
-    /// no file, so it raises nothing rather than a menu of rows that would
-    /// act on nothing.
+    /// A right click on a link in the reading view, the one menu that view
+    /// raises: the file menu on a link to a file, and on an external or a
+    /// dangling link the rows the editor's menu has for it. No plugin is
+    /// asked for rows on those two, as in Obsidian (`plugin-menu-rows.mjs`
+    /// `s05`): there is no file to name.
     fn open_reading_menu(
         &mut self,
         target: LinkTarget,
         position: gpui::Point<Pixels>,
         cx: &mut Context<Self>,
     ) {
-        let LinkTarget::Internal(body) = target else {
+        match file_menu::Target::of_reading(target, |link| self.link_path(link)) {
+            Some(file_menu::Target::Linked(path)) => self.open_file_menu(path, position, cx),
+            Some(target) => {
+                self.file_menu = Some(file_menu::Menu::new(position, Anchor::TopLeft, target));
+                cx.notify();
+            }
+            None => {}
+        }
+    }
+
+    /// "Create this file" on a dangling link: the file a click on the link
+    /// makes, open in this tab. From the reading view it opens to be
+    /// written in, from the editor in the mode it was in (Obsidian 1.15.1,
+    /// `link-menu-rows.mjs` `s02`, `s04`). One that has come since the menu
+    /// opened is opened.
+    fn create_linked_file(&mut self, link: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if self.link_path(link).is_some() {
+            self.follow_link(LinkTarget::Internal(link.to_string()), cx);
             return;
-        };
-        let Some(path) = self.link_path(&body) else {
-            return;
-        };
-        self.open_file_menu(path, position, cx);
+        }
+        let name = scoria_markdown::parse_linktext(link).path.to_string();
+        let edit = (self.mode == ViewMode::Reading).then_some(window);
+        self.create_note_for(&name, edit, cx);
     }
 
     /// What a pick on that menu does: the handlers the explorer's events
@@ -20094,6 +20110,22 @@ impl Workspace {
             Pick::EditLink => self
                 .editor
                 .update(cx, |e, cx| e.select_clicked_link(window, cx)),
+            Pick::OpenLinkInBrowser => {
+                if let Some(url) = target.link() {
+                    self.follow_link(LinkTarget::External(url.to_string()), cx);
+                }
+            }
+            Pick::CopyUrl => {
+                if let Some(url) = target.link() {
+                    cx.write_to_clipboard(ClipboardItem::new_string(url.to_string()));
+                    self.report("URL copied to your clipboard", cx);
+                }
+            }
+            Pick::CreateFile => {
+                if let Some(link) = target.link() {
+                    self.create_linked_file(link, window, cx);
+                }
+            }
             // The text the row was labelled with, which is the selection as
             // it stood at the click -- not whatever is selected now, which
             // the click may have taken away.
@@ -27900,7 +27932,7 @@ mod tests {
         );
         assert!(state.cache().file("Deep/Also Missing.md").is_some());
         assert!(state.vault().folders().contains(&"Deep".to_string()));
-        let (copy, _) = state.duplicate("A.md").unwrap();
+        let copy = state.duplicate("A.md").unwrap().0.path;
         assert_eq!(copy, "A 1.md");
         assert_eq!(
             fs::read_to_string(dir.path().join("A 1.md")).unwrap(),

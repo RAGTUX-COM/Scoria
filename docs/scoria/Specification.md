@@ -3339,6 +3339,66 @@ Live Preview's `div.image-wrapper` and in the reading view). So a failed load
 is not blank: the alt is what the reader sees. A 200 loads once per session;
 the 404 was requested again when the view changed mode.
 
+### The 2026-12-24 pass: when a failed remote image is asked for again
+
+The 2026-10-25 pass counted a 404 requested four times "on every render"
+without saying which renders, and the 2026-11-04 pass saw one more on a mode
+change. This pass counts the requests of each step on its own
+(`tools/obsidian-probe/remote-image-retry.mjs`, Obsidian 1.15.1 on Linux, the
+window title read 1.15.1 at the first step and the last; results
+`tools/obsidian-probe/results/2026-12-24-remote-image-retry.json` and the
+screenshots beside it). The probe's own server on 127.0.0.1 answered
+`/flaky.png` with a 404 until the script turned it into a 200, and
+`/good.png` with a 200; the note held both, then 400 lines of filler. Three
+runs, each adding steps, gave the same counts on the steps they shared; the
+third is the one kept.
+
+**A failed image is asked for again when a view builds a new `<img>` for
+it, and at no other time.** One request each time:
+
+| Step | Requests for the 404 |
+| --- | --- |
+| the note opened in Live Preview | 1 (and 1 for the 200) |
+| left idle 6 s; the caret onto the image's line and off; typing on another line; typing on the image's line after it | 0 |
+| the image's alt changed from outside while Live Preview shows it (the alt on screen changed) | 0 |
+| a line elsewhere changed from outside | 0 |
+| scrolled 9500 px away (the `<img>` left the DOM) and back | 0 |
+| the first switch to the reading view | 1 |
+| scrolled away and back in the reading view; a line elsewhere changed from outside | 0 |
+| the image's paragraph changed from outside, in the reading view | 1 |
+| back to Live Preview; a second switch to reading view and back | 0 |
+| another note opened in the leaf | 0 |
+| the note opened again | 1 |
+| another note holding the same URL opened | 1 |
+| the note opened in a second tab | 1 |
+| switching to an existing tab, either way | 0 |
+| `app:reload` | 2 (and 2 for the 200) |
+
+No timer: the 404 is never retried on its own. The caret is never on the
+image's source here: the caret put at `ch 3` of the image line was drawn after
+the image (screenshot `lp-failed-cursor-on`), and `Z` typed at `ch 7` landed
+after the `)` -- the embed is atomic in Live Preview, so typing cannot reach its
+alt and the "image line edited" steps are text beside it.
+
+**Then the server answered 200.** Nothing changed on screen while idle, on the
+caret going on and off the line, or on typing on its line (0 requests); the
+switch to the reading view requested it (1) and drew it (120 x 60), while Live
+Preview, switched back to, still showed the broken image (0 requests); opening
+the note again showed it loaded with no request -- it was cached by then. A
+loaded image is never asked for again except by `app:reload`, which asked for
+the 200 as well.
+
+**What a failed image shows, in both views:** the broken `<img>` the
+2026-11-04 pass saw, the alt at its own width and one line tall (74.36 x 24
+for `flaky alt` in Live Preview and in the reading view alike; screenshots
+`lp-failed`, `rv-failed`).
+
+**Unprobed:** a note opened in the reading view and then switched to Live
+Preview for the first time (here Live Preview always existed first); a hover
+preview, an embed of the note, a canvas card; a network error other than a 404
+(a refused connection, a timeout); a 404 with a size hint, whose box was not
+measured; `https:`.
+
 ## Image embeds nested in lists and quotes, Obsidian 1.15.0
 
 Observed on 2026-11-04 over CDP (`tools/obsidian-probe/nested-images.mjs`,

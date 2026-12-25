@@ -4235,6 +4235,11 @@ pub struct Workspace {
     /// The layout `app:reload` took down, restored in place of
     /// `workspace.json` once the vault has been read again.
     reload_layout: Option<Value>,
+    /// The next [`Workspace::show_file`] opens its note into the leaf (a
+    /// file opened, a step back or forward, a split) rather than showing a
+    /// tab again or reloading a changed file: the views it builds ask
+    /// again for the note's remote images that failed to load.
+    opening_note: bool,
     /// The popout whose groups are being drawn, while [`Workspace::render_popout`]
     /// runs; `None` while the main window renders. The group renderers
     /// read it for the tree their group is in.
@@ -5322,6 +5327,7 @@ impl Workspace {
             main_window: window.window_handle(),
             zoom_level: 0.0,
             reload_layout: None,
+            opening_note: false,
             rendering_window: None,
             next_group_id: 1,
             group_mru: vec![0],
@@ -6097,7 +6103,10 @@ impl Workspace {
         self.reload_theme(cx);
         if let Some(layout) = self.reload_layout.take() {
             // A reload: the commands and keys from the files as they are
-            // now, and the layout as it was left.
+            // now, and the layout as it was left. The views are built
+            // afresh, and a remote image that failed is asked for again by
+            // whichever of them draws it, as Obsidian's reload asks.
+            crate::remote::ask_again_all(&mut **cx);
             self.rebuild_commands(&state, None, cx);
             self.apply_layout(layout, &state, window, cx);
             self.focus_main(window, cx);
@@ -9110,6 +9119,7 @@ impl Workspace {
             self.last_open_files.retain(|p| *p != path);
             self.last_open_files.insert(0, path.clone());
             self.last_open_files.truncate(LAST_OPEN_FILES_KEPT);
+            self.opening_note = true;
         }
         self.show_file(&path, &state, cx);
         // Opening a note is a move into the main area, wherever it was asked
@@ -9131,6 +9141,7 @@ impl Workspace {
     }
 
     fn show_file(&mut self, path: &str, state: &Arc<VaultState>, cx: &mut Context<Self>) {
+        let opening = std::mem::take(&mut self.opening_note);
         let previous = self.current.replace(path.to_string());
         if let Some(prev) = previous.clone() {
             if prev != path {
@@ -9259,16 +9270,25 @@ impl Workspace {
                     // dump -- rather than being built for every open.
                     let build_ms = if self.mode.is_editing() && !debug_status() {
                         let (path, text, state) = (path.to_string(), text.clone(), state.clone());
-                        self.reading
-                            .update(cx, |r, cx| r.set_note_later(path, text, state, cx));
+                        self.reading.update(cx, |r, cx| {
+                            r.set_note_later(path, text, state, cx);
+                            // Its first render is the switch to reading view.
+                            if opening {
+                                r.opened_note();
+                            }
+                        });
                         0.0
                     } else {
                         let started = Instant::now();
                         let model =
                             reading::build_with(path, &text, state.as_ref(), state.build_options());
                         let build_ms = started.elapsed().as_secs_f64() * 1000.0;
-                        self.reading
-                            .update(cx, |r, cx| r.set_note(Some(path.to_string()), model, cx));
+                        self.reading.update(cx, |r, cx| {
+                            r.set_note(Some(path.to_string()), model, cx);
+                            if opening {
+                                r.opened_note();
+                            }
+                        });
                         build_ms
                     };
                     // The editor keeps its buffer when the file on disk is
@@ -9298,8 +9318,15 @@ impl Workspace {
                     } else if same {
                         self.editor.update(cx, |e, cx| e.reload(text, cx));
                     } else {
-                        self.editor
-                            .update(cx, |e, cx| e.set_text(path.to_string(), text.clone(), cx));
+                        // Live Preview asks again when it opens the note;
+                        // the hidden editor of a reading view does not.
+                        let ask = opening && self.mode == ViewMode::LivePreview;
+                        self.editor.update(cx, |e, cx| {
+                            e.set_text(path.to_string(), text.clone(), cx);
+                            if ask {
+                                e.opened_note();
+                            }
+                        });
                         self.restore_folds(path, &text, state, cx);
                     }
                     // Nothing about a build time reaches Obsidian's status
@@ -10748,6 +10775,7 @@ impl Workspace {
         // Obsidian's history carries the view state, so back and forward
         // restore the mode the note was left in as well as the note.
         self.mode = entry.mode;
+        self.opening_note = true;
         self.show_file(&entry.path, &state, cx);
         if entry.offset > 0 {
             self.reveal_offset(entry.offset, cx);
@@ -14732,6 +14760,7 @@ impl Workspace {
                 let live = self.mode == ViewMode::LivePreview;
                 self.editor.update(cx, |e, cx| e.set_live_preview(live, cx));
             }
+            self.opening_note = true;
             self.show_file(&path, &state, cx);
         }
     }

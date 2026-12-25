@@ -958,8 +958,13 @@ pub struct Editor {
     /// Remote pictures a line wanted and found no size for, asked of
     /// gpui's image cache in the next prepaint.
     remote_wanted: RefCell<Vec<String>>,
-    /// Remote pictures gpui failed to load, which keep their source.
+    /// Remote pictures gpui failed to load since the note was put in this
+    /// editor, which show their alt text: Live Preview does not ask for
+    /// one again while the note stays open in it (observed).
     remote_failed: RefCell<HashSet<String>>,
+    /// The note now loading was opened into the leaf: once its parse lands,
+    /// its remote pictures that failed to load are asked for again.
+    remote_opened: bool,
     /// The no-break spaces inline math is shaped as, measured in the text
     /// font at the font size they were measured for; `None` before the
     /// first frame, when nothing has been measured and inline math shows
@@ -1181,6 +1186,7 @@ impl Editor {
             remote_sizes: RefCell::new(HashMap::new()),
             remote_wanted: RefCell::new(Vec::new()),
             remote_failed: RefCell::new(HashSet::new()),
+            remote_opened: false,
             spaces: None,
             script_measure: None,
             embed_source: None,
@@ -1273,6 +1279,11 @@ impl Editor {
         self.buf.anchor = 0;
         self.widgets = Arc::new(Vec::new());
         self.pictures = Arc::new(HashMap::new());
+        // What failed for the note that was open is gpui's cache's to
+        // answer for this one: a picture it still holds as failed shows its
+        // alt again without a request.
+        self.remote_failed.borrow_mut().clear();
+        self.remote_opened = false;
         self.flairs = Arc::new(Vec::new());
         // The spans are byte ranges in the lines of the note that was open:
         // until this one's parse lands its lines are drawn plain rather
@@ -1296,6 +1307,15 @@ impl Editor {
         self.refresh_matches(cx);
         self.request_parse(cx);
         cx.notify();
+    }
+
+    /// The note just handed over with [`Editor::set_text`] was opened into
+    /// the leaf: when its parse lands, the remote pictures in its lines and
+    /// widgets that failed to load are asked for again, once each, as
+    /// Obsidian's Live Preview does when it opens a note and at no other
+    /// time ([[Specification#The 2026-12-24 pass: when a failed remote image is asked for again]]).
+    pub fn opened_note(&mut self) {
+        self.remote_opened = true;
     }
 
     /// The buffer's file moved: keep the text, remember the new path.
@@ -2411,9 +2431,31 @@ impl Editor {
                 preview::PictureSource::File(path.clone()),
                 embed.image_box()?,
             )),
-            // A remote picture that failed to load shows its source, the
-            // readable stand-in for Chromium's broken image and its alt.
-            EmbedKind::Remote(url) if self.remote_failed.borrow().contains(url) => None,
+            // A remote picture that failed to load is its alt text, one line
+            // of it in the body colour, as the reading view draws it: both
+            // views show Chromium's broken `<img>` there, the broken-image
+            // glyph and the alt (observed), and the glyph is left out in
+            // both. No alt, no box: the source's brackets are hidden and
+            // nothing is left to show.
+            EmbedKind::Remote(url) if self.remote_failed.borrow().contains(url) => {
+                let (system, font) = self.script_measure.as_ref()?;
+                let (size, _) = self.spaces.as_ref()?;
+                let run = TextRun {
+                    len: embed.alt.len(),
+                    font: font.clone(),
+                    color: Hsla::default(),
+                    background_color: None,
+                    underline: None,
+                    strikethrough: None,
+                };
+                let width = system
+                    .shape_line(SharedString::from(embed.alt.clone()), *size, &[run], None)
+                    .width;
+                Some((
+                    preview::PictureSource::Broken(embed.alt.clone()),
+                    (f32::from(width), f32::from(self.layout.line_height)),
+                ))
+            }
             EmbedKind::Remote(url) => {
                 let natural = self.remote_sizes.borrow().get(url).copied();
                 if natural.is_none() {
@@ -3346,6 +3388,24 @@ impl Editor {
                     editor.pending_reveal = true;
                 }
                 editor.pictures = Arc::new(pictures);
+                if editor.generation == generation && std::mem::take(&mut editor.remote_opened) {
+                    let mut urls: Vec<String> = editor
+                        .pictures
+                        .values()
+                        .filter_map(|e| match &e.kind {
+                            EmbedKind::Remote(url) => Some(url.clone()),
+                            _ => None,
+                        })
+                        .collect();
+                    for (_, w) in editor.widgets.iter() {
+                        crate::reading::model::remote_urls(
+                            std::slice::from_ref(&w.block),
+                            &mut urls,
+                        );
+                    }
+                    editor.remote_failed.borrow_mut().clear();
+                    crate::remote::ask_again(urls.iter().map(String::as_str), &mut **cx);
+                }
                 editor.sync_embed_views(cx);
                 editor.flairs = Arc::new(result.7);
                 // Unlike the decorations, a stale set of foldables is worse
@@ -8305,7 +8365,9 @@ fn shape_display(
             .images
             .iter()
             .map(|i| match i.picture.source {
-                preview::PictureSource::Missing(_) => px(i.picture.height),
+                preview::PictureSource::Missing(_) | preview::PictureSource::Broken(_) => {
+                    px(i.picture.height)
+                }
                 _ => px(i.picture.height) + below,
             })
             .fold(px(0.), |a, b| a.max(b));
@@ -8982,6 +9044,20 @@ impl Element for EditorElement {
                                 .object_fit(gpui::ObjectFit::Fill)
                                 .into_any_element(),
                         ),
+                        // A failed remote picture's alt, set as a line of
+                        // the note's own text on the row's foot.
+                        preview::PictureSource::Broken(alt) => (
+                            y + start.y + rh,
+                            div()
+                                .w(w)
+                                .h(h)
+                                .text_size(font_size)
+                                .line_height(h)
+                                .text_color(theme.tokens.text_normal)
+                                .whitespace_nowrap()
+                                .child(SharedString::from(alt.clone()))
+                                .into_any_element(),
+                        ),
                         // The reading view's `mod-empty-attachment` box.
                         preview::PictureSource::Missing(message) => (
                             y + start.y + rh,
@@ -9333,6 +9409,7 @@ impl Element for EditorElement {
                         settled = true;
                     }
                     Some(Err(_)) => {
+                        crate::remote::record_failure(&url);
                         editor.remote_failed.borrow_mut().insert(url);
                         settled = true;
                     }

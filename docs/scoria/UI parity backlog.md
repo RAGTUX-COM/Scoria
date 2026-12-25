@@ -2362,8 +2362,11 @@ do. See [[Development#List cells as pills and a wrapping filter row, 2026-12-24]
 [[Specification#Leaving a Bases cell, its list keys and three panels, 2026-12-24]]): the ×, Backspace, the
 typed comma and Tab do what is built here. Built from it the same day: **Escape in a list cell writes the
 typed item** (a text or number cell discards), and Enter and a clicked suggestion keep the cell open for the
-next item. (A text cell closes on both.) **Still open**: Enter in a text cell takes the first suggestion in
-Obsidian (`do` wrote `done`), where Scoria writes what was typed unless an arrow key picked one.
+next item. (A text cell closes on both.) **Landed 2026-12-25**: Enter in a text cell takes the highlighted
+suggestion, the first one whenever the cell's text lists any (`do` wrote `done`), and Tab takes it too and
+leaves the cursor on the cell; an empty cell highlights none and Enter there does nothing. Probed first
+(`text-cell-enter-unique-link-cursors.mjs`, 1.15.1,
+[[Specification#Enter and Tab in a Bases text cell, 2026-12-25]]).
 
 **Obsidian.** The name cell is an `internal-link` (click opens the note in the leaf; right-click
 raises the file menu, with **Copy path ▸** as Obsidian URL / from vault folder / from system

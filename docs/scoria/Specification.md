@@ -8723,11 +8723,45 @@ Neither touches `groupBy`. A base reopened with `groupOrder: []` still reads *Ma
 anything has been typed. Clicked on a summary in use it goes back to the Summarize list and leaves an empty
 map where the entry was, at both levels: `summaries: {}` in the base and `summaries: {}` in the view.
 
-**Scoria** matches these since 2026-12-24 (`edit::pill_key` for the list cell's keys), but for one: in a text
-cell no suggestion is highlighted until an arrow key picks one, so `do` and Enter writes `do`, not `done`. A
-key typed on the table's cursor opens the cell, as on 1.14.5. **Not observed:** the icon of *Show all*
+**Scoria** matches these since 2026-12-24 (`edit::pill_key` for the list cell's keys), and a text cell's
+highlighted suggestion since 2026-12-25 (the next section). A key typed on the table's cursor opens the cell,
+as on 1.14.5. **Not observed:** the icon of *Show all*
 (Scoria keeps `eye-off`), the group list's order under `DESC` or for numbers, and *Delete summary* with nothing
 written yet or with another column set to the same summary, which Scoria leaves as it is.
+
+### Enter and Tab in a Bases text cell, 2026-12-25
+
+Obsidian 1.15.1 (`tools/obsidian-probe/text-cell-enter-unique-link-cursors.mjs`, steps `a01`, results in
+`tools/obsidian-probe/results/2026-12-25-text-cell-enter-unique-link-cursors.json`), real clicks and keys on
+four notes with two text properties, `status` (`todo`, `doing`, `done`, none) and `stage` (`al`, `alpha`,
+`alps`, none).
+
+**The first row of the list is highlighted** (`is-selected`) whenever the cell holds text that lists
+anything: as the cell opens (`todo` over the one row `todo`; `al` over `al`, `alps`, `alpha`) and after each
+key typed (`do` over `done`, `doing`, `todo`; `DO` the same). The value typed in full is listed and comes
+first. An empty cell opens with every value listed and **none highlighted**; a cell emptied with Backspace
+lists nothing.
+
+| In the cell | Enter | Tab | Shift+Tab, a click elsewhere |
+| --- | --- | --- | --- |
+| `do` typed, `done` highlighted | writes `done`, leaves | writes `done`, leaves, **the cursor stays on the cell** | write `do` |
+| Arrow Down first (`doing` highlighted) | writes `doing` | writes `doing`, the cursor stays | |
+| Arrow Up first (wraps to the last row, `todo`) | writes `todo` | | |
+| Escape first (the list closed) | writes `do` | | |
+| `zz` typed, nothing listed | writes `zz` | (writes the text and steps right, 2026-12-24) | |
+| untouched, `al` over `al`, `alps`, `alpha` | nothing changes | nothing changes, the cursor stays | |
+| `al` typed over `alpha` | writes `al` | | |
+| empty, every value listed, none highlighted | **nothing, and the cell stays open** | leaves and steps right, nothing written | |
+| empty, Arrow Down first | writes `doing` | | |
+| emptied with Backspace | writes the empty value (`status:`) | | |
+
+So Enter and Tab both take the highlighted row, and a text that is only the start of a value cannot be
+written with Enter unless Escape closes the list first; Shift+Tab and a click never take a row.
+
+**Scoria matches this** since 2026-12-25 (`edit::text_key`, `edit::text_suggestions`): the same cases driven
+in the app wrote the same notes and left the cursor in the same cells. **Not observed:** the list's order past
+these two properties (Scoria ranks by its fuzzy score and puts the exact value first), and a pointer hovering
+a row.
 
 ## Observed PDF view behavior, Obsidian 1.14.5 (installer build 1.13.7)
 

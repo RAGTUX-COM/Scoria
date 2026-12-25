@@ -19036,6 +19036,13 @@ impl Workspace {
             })
             .collect();
 
+        // The base, with the open cell's text and the suggestions under it.
+        let bases = {
+            let bases = self.bases.read(cx);
+            let mut dump = bases.state_json();
+            dump["editing"]["field"] = bases.cell_field_json(cx);
+            dump
+        };
         json!({
             "vault": Value::Object(vault),
             "file": Value::Object(file),
@@ -19065,7 +19072,7 @@ impl Workspace {
             "linked_views": self.describe_linked_views(cx),
             "slides": self.slides.as_ref().map(|p| p.view.read(cx).describe()),
             "canvas": self.canvas.read(cx).describe(cx),
-            "bases": self.bases.read(cx).state_json(),
+            "bases": bases,
             "pdf": self.pdf.read(cx).state_json(cx),
             // Every audio embed's player, played or only drawn.
             "audio": crate::media::describe(cx),

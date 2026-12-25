@@ -858,7 +858,7 @@ the next line (adding a newline when the table ends the note without one), Arrow
 row goes to the end of the line before the table, and Escape **writes** the cell and closes it, since in
 Obsidian what was typed is already in the note. Any other caret move or a click that is not on a cell
 closes the field first, so the keys can never go to a cell the caret has left. A click into a cell re-pads
-the table as Obsidian's does (`open_cell`, `repad_table_at`). **Not matched:** the re-pad while typing, next.
+the table as Obsidian's does (`open_cell`), and every key typed in one re-pads it again, next.
 None of it moves the view unless the caret's row would be off screen, however tall the table is: a clicked
 cell stays under the pointer, and a key that opens a cell scrolls the least that shows its row
 ([[Development#The view under a table cell, and composing in a field, 2026-12-24]]; Scoria's own rule, not
@@ -891,9 +891,9 @@ key and from the file after the save.
 - A trailing space is not seen in the bytes until more text follows it; then it is one space in the text.
 - Tab into the cell gives the same bytes. Backspace back to nothing leaves `|     |`.
 
-**Scoria** matches the click. Typing differs: the parser's span of an empty cell is zero-width at the cell's
-start and only the cell is written, so `xy` gives `|xy     |`, and a cell that outgrows its column leaves the
-other rows as they were until the next cell is opened.
+**Scoria** matches this since 2026-12-24 (`TypedCell`), the typing in one cell being one undo step. In
+a table inside a callout, which was not probed, only the cell is written, when it is left, the text still
+taking the padding's place.
 
 ## Observed inline title and table entry, Obsidian 1.15.0
 
@@ -4089,13 +4089,13 @@ So Obsidian is not uniform: a dangling `OR`, `-`, `)`, a leading `(` and an
 unclosed quote all match as if they were not there, while an unclosed
 trailing `(` makes the whole query match nothing.
 
-Built on 2026-10-28, with `foo AND` read as a second such query. Both of these parse to a group holding no term
-at all, which the matcher now fails: an `All` node with no children used to be
+Built on 2026-10-28, with `foo AND` read as a second such query until 2026-12-24. `foo (` parses to a group
+holding no term at all, which the matcher now fails: an `All` node with no children used to be
 vacuously *true*, so `foo OR` matched every note in the vault — the dangling
 branch became an empty `All` under the `Any`, and the whole vault satisfied it.
 `Any` with no children already answered false, so the asymmetry was the bug;
 fixing it in the matcher rather than in `Search::is_empty` is deliberate,
-because `foo (` and `foo AND` do hold a matcher — Obsidian runs the search and
+because `foo (` does hold a matcher — Obsidian runs the search and
 prints "No matches found.", which is a real zero and not a gated pane. A
 dangling `-` no longer searches for a literal hyphen either.
 
@@ -4128,9 +4128,7 @@ readings apart, each with the files found and what "Explain search term" prints.
 So `foo (` is empty because its open group holds an empty text that nothing matches. One case is not clean:
 in `foo AND )` the pane's own suggestions put `path:` into the field.
 
-**Scoria** agrees everywhere but at the end of a group: `at_dangling_and` in `scoria-search`'s `query.rs`
-makes a trailing `AND` match nothing, where it should be a word like any other. The special case and its
-tests should go.
+**Scoria** agrees since 2026-12-24, when `scoria-search` lost its special case for a trailing `AND`.
 
 ### The search collation tie, explained
 
@@ -4247,8 +4245,9 @@ notes link to each other, to themselves by path, outward and from outside, in te
 - The new folder's row goes straight into inline rename with the name selected. A single note's *Make a copy*
   opens the copy, also byte-identical, with its inline title focused and selected.
 
-**Scoria** writes the same bytes for every file it copies (`Vault::duplicate`), but leaves out entries whose
-names start with a dot, only reveals the new folder's row, and opens a note's copy without focusing the title.
+**Scoria** does the same since 2026-12-24 (`Vault::duplicate`), files whose names start with a dot included.
+**Not probed:** a *folder* whose name starts with a dot and a symbolic link, which Scoria leaves out without
+a word, and a note's copy with `showInlineTitle` off or in reading view, which just opens.
 
 ### The modal backdrop
 
@@ -8550,7 +8549,7 @@ values (Average, Max, Median, Min, Range, Stddev, Sum for numbers;
 Earliest, Latest, Range for dates; Checked, Unchecked for checkboxes;
 Empty, Filled, Unique for all) plus the base's own `summaries` statements
 over `values`, *Add summary* and *Hide summary*. Scoria builds all of it
-except *Add summary* (the cell selection landed later, see
+(*Add summary* since 2026-11-04; the cell selection landed later, see
 [[#Observed Bases cell selection, Obsidian 1.15.1]]); `round(digits)`,
 which the fixture's `customMean` statement uses, is accepted by the engine.
 
@@ -8579,7 +8578,7 @@ removed leaves `tags:`) are the properties block's recorded gestures
 ([[#The property pills]]), and the 2026-12-24 run below found the same two in a
 cell. It also found what Escape writes in a list cell, the typed item, which is
 most likely the change `s25` saw and did not capture (`typeOnFocusedFileChanged`).
-Three things differ from Scoria's cell, see
+Scoria's cell follows that run, in which Enter keeps the cell open, see
 [[#Leaving a Bases cell, its list keys and three panels, 2026-12-24]].
 
 **A filter row's pills wrap** in Scoria since 2026-12-24: the value box of a
@@ -8703,12 +8702,11 @@ Neither touches `groupBy`. A base reopened with `groupOrder: []` still reads *Ma
 anything has been typed. Clicked on a summary in use it goes back to the Summarize list and leaves an empty
 map where the entry was, at both levels: `summaries: {}` in the base and `summaries: {}` in the view.
 
-**Scoria** matches Escape in a text or number cell, the comma, Tab with no suggestion up, Backspace, the ×
-and the wrapping row. It differs in that Escape in a list cell discards the typed item; Enter and a clicked suggestion write the item but leave
-the cell; Tab commits what was typed rather than the suggestion; Manual writes the groups as they stand instead of `[]`; Hide all is drawn inert, and an
-empty `groupOrder` is not representable: a file that has one is read as not Manual, so all its groups show,
-and the key is dropped when Scoria next writes that view; a view's empty `summaries` is dropped the same way; and the page's
-menu is not built.
+**Scoria** matches these since 2026-12-24 (`edit::pill_key` for the list cell's keys), but for one: in a text
+cell no suggestion is highlighted until an arrow key picks one, so `do` and Enter writes `do`, not `done`. A
+key typed on the table's cursor opens the cell, as on 1.14.5. **Not observed:** the icon of *Show all*
+(Scoria keeps `eye-off`), the group list's order under `DESC` or for numbers, and *Delete summary* with nothing
+written yet or with another column set to the same summary, which Scoria leaves as it is.
 
 ## Observed PDF view behavior, Obsidian 1.14.5 (installer build 1.13.7)
 
@@ -14350,7 +14348,8 @@ dangling link with *Create this file*, each then the text rows. **Not observed:*
 where the probe's right click landed beside the embed and raised the margin's menu (*Readable line length*,
 *Line numbers*, *Inline title*).
 
-**Scoria** draws neither row.
+**Scoria** draws both rows since 2026-12-24, on the same links and tags, and they select the same. **Not
+built:** *Open link in default browser* and *Create this file*, nor *Copy URL*, an external link's last row.
 
 ### Where a plugin's menu rows land, 2026-12-24
 
@@ -14389,10 +14388,11 @@ selected the handler sees the old caret, too. A click inside the selection leave
 28 of 28 clicks of the recorded run, in both modes; an earlier run of the same script had one click in Source
 mode where the handler saw the new caret and no selection.
 
-**Scoria** (`file_menu::with_plugin_rows`) differs in all but the common case. A row of a drawn section goes
-after the section's last row, never before *Add file property*; a row with no section, or with one the menu
-does not draw, goes to the very end, after Delete; the plugins' rows are in the order of their ids; and an
-editor target carries the selection and caret as they are after the click.
+**Scoria** (`file_menu::with_plugin_rows`) places the rows so since 2026-12-24, several plugins' in the order of
+`scoria-community-plugins.json`, and an editor target carries the selection from before the click. **Not
+matched:** on a wikilink in the editor only `editor-menu` is asked for, not `file-menu`. **Not probed:** the
+menus of a link in reading view, a search result, a Bases row and the Links panes, which take the Files view's
+order, and a right click that selects a misspelled word, where the plugin is told the selection before it.
 
 ### The editor menu's submenus
 
@@ -14913,7 +14913,8 @@ time.
 Scoria focuses the inline title with its whole text selected since 2026-12-24 (before, every
 gesture opened a "Rename file" prompt over the new note), so typing replaces `Untitled` and Enter
 renames the file; see
-[[Development#A new note opens with its inline title focused, 2026-12-24]].
+[[Development#A new note opens with its inline title focused, 2026-12-24]]. The note opens where the table
+says, the split included since the same day.
 
 ### A new note without an inline title, in reading mode, and in a new pane
 
@@ -14931,9 +14932,8 @@ follows.
 - **`file-explorer:new-file-in-new-pane`** ("Create note to the right") makes a new tab group to the right of
   the current one, half its width, holding only the new note, which is active.
 
-**Scoria** matches the second. With `showInlineTitle` off it opens the rename prompt that
-`workspace:edit-file-title` opens, though its view header title is already a field; and
-`file-explorer:new-file-in-new-pane` opens a new tab in the same group.
+**Scoria** matches all three since 2026-12-24. **Not probed:** `showInlineTitle` off with the header hidden too
+("Show tab title bar" off), where Scoria opens the rename prompt that `workspace:edit-file-title` opens.
 
 ### The Outline's heading drag
 
@@ -16062,14 +16062,15 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
     file's row in the Backlinks, Outgoing links and Search panes, on a Bases row, on a link in
     the reading view, and the view header's and a tab's menus, each told as `file(path, folder)`.
     `editor-menu`: a right click in an editing view's text and `editor:context-menu`, told as
-    `editor(path, selection, from, to)`: the note the editor holds and its selection after the
-    click placed the caret, as text and as byte offsets into the text `vault.read` gives (equal
-    at the caret). Not asked: the Files view's empty space, a leaf with no file, a property's,
+    `editor(path, selection, from, to)`: the note the editor holds and its selection from before
+    the click placed the caret, as text and as byte offsets into the text `vault.read` gives (equal
+    at the caret); a click on a row is told the same. On a wikilink in the editor `file-menu` is not
+    asked for beside it, as Obsidian does. Not asked: the Files view's empty space, a leaf with no file, a property's,
     a sidebar tab's and the Bookmarks pane's menus.
   - *Who is asked.* A plugin whose manifest lets it read the target: `readVault` for anything,
     `readActiveNote` for the active note's file menu and its editor's, never a folder's. Others
     are not called.
-  - *Asking.* As the menu opens, on the window's thread, each plugin in turn (by id), each under
+  - *Asking.* As the menu opens, on the window's thread, each plugin in turn (in load order), each under
     a check's two ticks. `vault`, `metadata` and `data.load` answer as the manifest grants;
     `vault.modify`, `data.save` and `suggest.open` are refused, and notices are not shown. An
     answer is at most 16 rows, each with an `id` of ASCII letters, digits, `-` and `_` unique
@@ -16081,11 +16082,11 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
     asked about none until it is loaded again.
   - *Drawing.* A row is drawn like the menu's own: its title, its icon if the app bundles a
     Lucide icon of that name (`lucide-` in front is taken off; none otherwise), greyed and
-    inert when `disabled`, a check at its right when `checked`. A row whose section is one of
-    the menu's `data-section` names and is drawn in this menu goes after that section's last
-    row; every other row goes after the menu's own rows, rows of one section together, a
-    separator between sections. Obsidian's placement was probed later the same day and
-    differs, see [[#Where a plugin's menu rows land, 2026-12-24]].
+    inert when `disabled`, a check at its right when `checked`. It goes where Obsidian puts it
+    ([[#Where a plugin's menu rows land, 2026-12-24]]): after the rows of its section, or in a
+    group at that section's place when the menu does not draw it; with no section, above *Rename...*
+    and *Delete*; with a section the menu does not know, at the very end. Several plugins' rows
+    stand in load order, which is the order of `scoria-community-plugins.json`.
   - *A click.* Told to `menus.click(target, id)` with the target the rows were asked for, and
     run as a command's `run` is: the same grants and time limit, changes made when it returns
     `ok`, the active note and the open notes as their editors hold them. Refused without a

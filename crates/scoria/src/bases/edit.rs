@@ -28,21 +28,14 @@
 //!   measures 232), with 88 px the floor — [`BasesView::resize_column`]
 //!   through [`scoria_bases::layout::set_column_size`].
 //!
-//! **Unprobed**, and all of it is therefore this build's reading:
+//! A cell is edited in place, as in Obsidian: Enter commits, a press outside
+//! commits, and Escape discards what was typed, except in a list cell, which
+//! keeps it ([`pill_key`]; [[Specification#Observed Bases write behavior,
+//! Obsidian 1.14.5 (installer build 1.13.7)]] and the later cell runs beside
+//! it). *Summarize...* and *Edit property...* open the toolbar's pages.
 //!
-//! - *whether a table cell is editable in place at all in 1.14.5*. The one
-//!   cell control the run captured is a **disabled** checkbox
-//!   (`<input disabled type="checkbox">`), which is evidence against it. This
-//!   build allows it and keeps the interaction conventional: a click on a
-//!   frontmatter cell opens the field, Enter commits, Escape cancels, a press
-//!   outside commits — which is what the property editor does — and a click
-//!   on a cell that cannot be edited opens the note, as the read-only first
-//!   cut did for every cell.
-//! - *what Summarize... offers*: the row opens something that is not a
-//!   `.menu`, so its options were never read. The row is drawn and inert
-//!   rather than given an invented submenu.
-//! - *Edit property...*: nothing in the shell edits a property's name or type
-//!   from a view, so this row is drawn and inert too.
+//! **Unprobed**, and therefore this build's reading:
+//!
 //! - whether *Sort A → Z* prepends as its mirror does, whether either row
 //!   drops an entry the list already had for the same property, and whether
 //!   *Clear sort* clears this column's entries or the whole list. The

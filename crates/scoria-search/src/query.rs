@@ -16,10 +16,10 @@
 //! Half-typed input is read as far as it goes, and Obsidian is not uniform
 //! about it (`docs/scoria/Specification.md`, "A half-typed query: tolerated,
 //! or nothing at all"): a dangling `OR` or `-`, a stray `)`, a leading `(`
-//! and an unclosed quote all match as if they were not there, while a
-//! dangling `AND` and an unclosed trailing `(` make the whole query match
-//! nothing. Both of those parse to a group with no term — `Query::All(vec![])`
-//! — which never matches, and is kept rather than flattened away.
+//! and an unclosed quote all match as if they were not there, while an
+//! unclosed trailing `(` makes the whole query match nothing: it parses to a
+//! group with no term — `Query::All(vec![])` — which never matches, and is
+//! kept rather than flattened away. `AND` is an ordinary word.
 
 use std::fmt::Write;
 

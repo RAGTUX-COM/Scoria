@@ -2305,17 +2305,18 @@ which is what pinned the name keying above.
 No Rust changed. Seven behaviours that notes here called unprobed were read out of Obsidian 1.15.1 (the
 window title at the start and end of every run) by seven scripts, each on a throwaway vault in a private
 headless sway, with a data folder of its own whose `obsidian.json` held `"updateDisabled": true` before the
-first launch. What each found is in the Specification; what Scoria does today was read in the code, not driven.
+first launch. What each found is in the Specification. What Scoria did was read in the code, not driven; its
+column is brought up to date with what was built from the table later the same day.
 
 | Question | Obsidian | Scoria |
 | --- | --- | --- |
-| [[Specification#What Edit link and Edit tag do, 2026-12-24\|Edit link, Edit tag]] | select the link's inside or the tag's name; write nothing | no such rows |
-| [[Specification#AND is a word, 2026-12-24\|Search: `AND`]] | the word "and" | the same, but a trailing `AND` matches nothing |
-| [[Specification#Typing into an empty table cell, 2026-12-24\|Typing in an empty table cell]] | `\| xy  \|`, the table re-padded on every key | `\|xy     \|` |
-| [[Specification#Leaving a Bases cell, its list keys and three panels, 2026-12-24\|A Bases cell and three panels]] | Escape discards text and a number but **keeps** a list's typed item; Hide all writes `groupOrder: []` | Escape discards in all three; Hide all is inert |
-| [[Specification#A new note without an inline title, in reading mode, and in a new pane\|A new note]] | the view header's title when there is no inline one; edits in reading mode too; a split for the new pane | a rename prompt; the same; a tab |
-| [[Specification#Where a plugin's menu rows land, 2026-12-24\|A plugin's menu rows]] | no section goes before Rename... and Delete; load order; the selection from before the click | at the end; by id; the one after it |
-| [[Specification#Copying a folder, 2026-12-24\|Copying a folder]] | bytes copied, no link rewritten | the same bytes, without dot files |
+| [[Specification#What Edit link and Edit tag do, 2026-12-24\|Edit link, Edit tag]] | select the link's inside or the tag's name; write nothing | the same |
+| [[Specification#AND is a word, 2026-12-24\|Search: `AND`]] | the word "and" | the same |
+| [[Specification#Typing into an empty table cell, 2026-12-24\|Typing in an empty table cell]] | `\| xy  \|`, the table re-padded on every key | the same |
+| [[Specification#Leaving a Bases cell, its list keys and three panels, 2026-12-24\|A Bases cell and three panels]] | Escape discards text and a number but **keeps** a list's typed item; Hide all writes `groupOrder: []` | the same |
+| [[Specification#A new note without an inline title, in reading mode, and in a new pane\|A new note]] | the view header's title when there is no inline one; edits in reading mode too; a split for the new pane | the same |
+| [[Specification#Where a plugin's menu rows land, 2026-12-24\|A plugin's menu rows]] | no section goes before Rename... and Delete; load order; the selection from before the click | the same, but no `file-menu` rows on a wikilink in the editor |
+| [[Specification#Copying a folder, 2026-12-24\|Copying a folder]] | bytes copied, no link rewritten | the same; folders whose names start with a dot are left out |
 
 **Three earlier readings were wrong**, each because the run that made them could not tell two explanations
 apart: `foo AND` found nothing because the notes held no "and", not because an operator dangled; "typing
@@ -2327,7 +2328,10 @@ not miss a new tab (the probe README said so): it stops when its callback return
 half had landed since, and nineteen entries whose Landed line stood below the paragraphs it overrules, moved
 up so that *read the `Landed` lines first* holds.
 
-**What to build, smallest first**: drop `at_dangling_and`; the two Edit rows; keep a list cell's typed item on
+**What it left to build, smallest first**, all of it built the same day
+([[#AND in search, keys in a table cell, Edit link and Edit tag, 2026-12-24]],
+[[#Plugin rows where Obsidian puts them, the header title, Create note to the right, and copies, 2026-12-24]],
+[[#List cell keys, an empty group order and Delete summary, 2026-12-24]]): drop `at_dangling_and`; the two Edit rows; keep a list cell's typed item on
 Escape; a plugin's row without a section before Rename... and Delete, and rows in load order; the view
 header's title focused on a new note without an inline title, and rename started on a copied folder; the
 split for `new-file-in-new-pane`; an empty `groupOrder`; and the re-pad on every key, the largest, since the

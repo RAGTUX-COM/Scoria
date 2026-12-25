@@ -98,6 +98,8 @@ pub struct LinePicture {
 pub enum PictureSource {
     File(std::path::PathBuf),
     Url(String),
+    /// A remote image that failed to load: its alt text, one line of it.
+    Broken(String),
     /// A missing image: Obsidian's `mod-empty-attachment` box with this
     /// message.
     Missing(String),
@@ -1040,6 +1042,47 @@ mod tests {
         );
         assert!(d.text.starts_with("Look ![[pic.png]] and "), "{}", d.text);
         assert_eq!(d.images.len(), 1, "the other picture is still drawn");
+    }
+
+    /// A remote image that failed to load is drawn as its alt, like any
+    /// picture over its placeholder: none of the source is left in the line
+    /// as link text (the reading view shows the alt as plain text too),
+    /// and a cursor on it reveals the source as it does for a picture.
+    #[test]
+    fn a_failed_remote_image_is_drawn_as_its_alt() {
+        let src = "Before ![the alt](https://e.com/x.png) after";
+        let doc = scoria_markdown::parse(src);
+        let lines = highlight_lines(&doc);
+        let picture = |t: &str| -> Option<(String, LinePicture)> {
+            assert_eq!(t, "![the alt](https://e.com/x.png)");
+            Some((
+                "\u{a0}".repeat(7),
+                LinePicture {
+                    source: PictureSource::Broken("the alt".into()),
+                    width: 52.,
+                    height: 24.,
+                },
+            ))
+        };
+        let none = |_: &str, _: bool| None;
+        let no_script = |_: &str, _: InlineStyle, _: Script| None;
+        let d = display_line_pictured(src, &lines[0], &[], &none, &no_script, &picture);
+        assert_eq!(d.text, format!("Before {} after", "\u{a0}".repeat(7)));
+        assert_eq!(d.images.len(), 1);
+        assert_eq!(
+            d.images[0].picture.source,
+            PictureSource::Broken("the alt".into())
+        );
+        let d = display_line_pictured(
+            src,
+            &lines[0],
+            std::slice::from_ref(&(10..10)),
+            &none,
+            &no_script,
+            &picture,
+        );
+        assert_eq!(d.text, src);
+        assert!(d.images.is_empty());
     }
 
     /// A heading's line draws its picture among the words, whichever of

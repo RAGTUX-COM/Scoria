@@ -1693,6 +1693,39 @@ build went through twenty bursts. Its slowest `state` took 7.6 s, and the load a
 873 because another session's load was on the machine too. No stacks were taken of the stuck
 `main` run. Its symptom matches the description above, and the test shows the cause.
 
+### A remote image that fails to load, 2026-12-24
+
+A remote image that failed once was never requested again for the life of the app (gpui's
+asset cache keeps a failure as it keeps a load), and Live Preview showed the failed image's
+source as link text where the reading view shows the alt. The record said a 404 was asked for
+again "on every render" without saying which, so a probe counted the requests of each step
+(`tools/obsidian-probe/remote-image-retry.mjs`, Obsidian 1.15.1 in a private headless sway with
+its own `--user-data-dir`, the image served by the script on 127.0.0.1, see
+[[Specification#The 2026-12-24 pass: when a failed remote image is asked for again]]): Obsidian
+asks again when a view builds a new `<img>` -- the note opened (again, in another tab, or
+another note on the same URL), the reading view's first render in that open, the reading view
+re-rendering the paragraph holding the image, `app:reload` -- and never on a timer, the caret,
+typing, scrolling, a tab switch, a second switch to reading or a change elsewhere; Live Preview
+keeps its broken image until the note is opened again, even after the reading view loaded it.
+
+Scoria now keeps the failed URLs (`remote::Failures`) and, on those triggers, forgets the
+failures among the URLs the trigger covers in gpui's cache, once each; the request is made by
+whichever view then draws the image, so nothing off screen is fetched. The workspace marks an
+open (`opening_note`: a file opened, back or forward, a split); Live Preview asks when the
+opened note's parse lands, the reading view at its first render of it, and a reading-view
+rebuild asks for the images of top-level blocks whose source hash changed (`Model::remote`).
+Live Preview draws a failed image as its alt in the body colour, one line tall
+(`PictureSource::Broken`). The tests drive the record against a stand-in for gpui's cache that
+counts requests (`remote.rs`), so none touches the network. Driven once in the app as well (a
+debug build in a private headless sway over `--control`, the image served on 127.0.0.1): one
+request for the opened note, none idle, on typing, on a second switch to reading or back to
+Live Preview, one on the first switch to reading, on reopening, on another note with the URL,
+on an open in reading view and on `app:reload`, and the fixed image loaded on the next open;
+both views drew `flaky alt` as plain text. Not mirrored: `app:reload` also
+re-requested a *loaded* image. Unprobed, and asking nothing: a note first opened in reading
+view then switched to Live Preview, hover previews, embeds, canvas cards, a refused
+connection, a hinted 404's box.
+
 ### The quick switcher's keys, footer, rows and bookmarks, 2026-12-24
 
 Parity gate D10, D11 and D12 were three halves of one modal: Obsidian's quick switcher lists

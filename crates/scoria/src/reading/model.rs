@@ -645,6 +645,128 @@ pub struct Model {
     /// inline has no definition of its own and carries the offset of the
     /// reference instead.
     pub footnotes: Vec<usize>,
+    /// Every remote image the model draws, in order, with the top-level
+    /// block it is in: what a reading view asks for again when it opens the
+    /// note, and, on a rebuild, for the blocks whose source changed
+    /// ([`changed_remote_images`]).
+    pub remote: Vec<RemoteImage>,
+}
+
+/// One remote image of a [`Model`]: its URL and a hash of the source of
+/// the top-level block that holds it (for the Footnotes section, which has
+/// no one span, of the built section).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteImage {
+    pub url: String,
+    pub block: u64,
+}
+
+/// The remote images of `new` that a reading view rebuilt from `old` draws
+/// afresh: those in a top-level block whose source changed, or that is new.
+/// An unchanged block keeps its images: Obsidian 1.15.1 asked again for a
+/// failed image when the paragraph holding it changed, not when another
+/// part of the note did.
+pub fn changed_remote_images<'a>(old: &Model, new: &'a Model) -> Vec<&'a str> {
+    new.remote
+        .iter()
+        .filter(|r| !old.remote.contains(r))
+        .map(|r| r.url.as_str())
+        .collect()
+}
+
+/// The remote images of `blocks`, wherever they stand: a paragraph, a
+/// heading, a cell, a quote, a list, a callout, a footnote, an embedded
+/// note.
+pub fn remote_urls(blocks: &[RBlock], out: &mut Vec<String>) {
+    fn embed(e: &Embed, out: &mut Vec<String>) {
+        match &e.kind {
+            EmbedKind::Remote(url) => out.push(url.clone()),
+            EmbedKind::Note { blocks, .. } => remote_urls(blocks, out),
+            _ => {}
+        }
+    }
+    fn rich(t: &RichText, out: &mut Vec<String>) {
+        for (_, e) in &t.images {
+            embed(e, out);
+        }
+    }
+    for block in blocks {
+        match block {
+            RBlock::Paragraph(segments) => {
+                for segment in segments {
+                    match segment {
+                        Segment::Text(t) => rich(t, out),
+                        Segment::Embed(e) => embed(e, out),
+                        Segment::Math(_) => {}
+                    }
+                }
+            }
+            RBlock::Heading { text, .. } => rich(text, out),
+            RBlock::Details { summary, body, .. } => {
+                rich(summary, out);
+                remote_urls(body, out);
+            }
+            RBlock::Quote(children) | RBlock::Processed(children) => remote_urls(children, out),
+            RBlock::Callout {
+                title, children, ..
+            } => {
+                rich(title, out);
+                remote_urls(children, out);
+            }
+            RBlock::List { items, .. } => {
+                for item in items {
+                    remote_urls(&item.children, out);
+                }
+            }
+            RBlock::Table {
+                header, rows, html, ..
+            } => {
+                if let Some(caption) = html.as_ref().and_then(|h| h.caption.as_ref()) {
+                    rich(caption, out);
+                }
+                for cell in header.iter().chain(rows.iter().flatten()) {
+                    rich(cell, out);
+                }
+            }
+            RBlock::Footnotes(notes) => {
+                for (_, body) in notes {
+                    remote_urls(body, out);
+                }
+            }
+            RBlock::Properties(_)
+            | RBlock::ThematicBreak
+            | RBlock::Code { .. }
+            | RBlock::Html(_)
+            | RBlock::Math(_)
+            | RBlock::ProcessorError { .. } => {}
+        }
+    }
+}
+
+/// [`Model::remote`] for top-level `blocks`, each with its source `span`
+/// in `text` (`None` for the Footnotes section).
+fn remote_images(
+    blocks: &[RBlock],
+    spans: &[Option<Range<usize>>],
+    text: &str,
+) -> Vec<RemoteImage> {
+    use std::hash::{Hash, Hasher};
+    let mut out = Vec::new();
+    for (block, span) in blocks.iter().zip(spans) {
+        let mut urls = Vec::new();
+        remote_urls(std::slice::from_ref(block), &mut urls);
+        if urls.is_empty() {
+            continue;
+        }
+        let mut h = std::hash::DefaultHasher::new();
+        match span.as_ref().and_then(|s| text.get(s.clone())) {
+            Some(source) => source.hash(&mut h),
+            None => format!("{block:?}").hash(&mut h),
+        }
+        let hash = h.finish();
+        out.extend(urls.into_iter().map(|url| RemoteImage { url, block: hash }));
+    }
+    out
 }
 
 impl Model {
@@ -696,19 +818,23 @@ pub fn build_with(
         bases: &bases,
     };
     b.footnotes.definitions = collect_definitions(&doc.blocks);
-    let (mut blocks, mut starts) = b.blocks_with_starts(&doc.blocks);
+    let (mut blocks, mut spans) = b.blocks_with_spans(&doc.blocks);
+    let mut starts: Vec<usize> = spans.iter().flatten().map(|s| s.start).collect();
     let mut footnotes = Vec::new();
     if let Some((section, offsets)) = b.footnote_section(&doc) {
         // The appended section needs a start of its own, or an offset
         // inside a definition resolves past the end of the list.
         starts.push(offsets.iter().copied().min().unwrap_or(doc.source.len()));
         blocks.push(section);
+        spans.push(None);
         footnotes = offsets;
     }
+    let remote = remote_images(&blocks, &spans, doc.source);
     Model {
         blocks,
         starts,
         footnotes,
+        remote,
     }
 }
 
@@ -744,17 +870,21 @@ pub(crate) fn build_section(
         bases: &bases,
     };
     b.footnotes.definitions = collect_definitions(&doc.blocks);
-    let (mut blocks, mut starts) = b.blocks_with_starts(&selected);
+    let (mut blocks, mut spans) = b.blocks_with_spans(&selected);
+    let mut starts: Vec<usize> = spans.iter().flatten().map(|s| s.start).collect();
     let mut footnotes = Vec::new();
     if let Some((section, offsets)) = b.footnote_section(&doc) {
         starts.push(offsets.iter().copied().min().unwrap_or(doc.source.len()));
         blocks.push(section);
+        spans.push(None);
         footnotes = offsets;
     }
+    let remote = remote_images(&blocks, &spans, doc.source);
     Some(Model {
         blocks,
         starts,
         footnotes,
+        remote,
     })
 }
 
@@ -1254,20 +1384,23 @@ impl<'v> Builder<'v> {
         blocks.iter().filter_map(|b| self.block(b, tight)).collect()
     }
 
-    /// The top level, where each block kept has to keep its source offset
+    /// The top level, where each block kept has to keep its source span
     /// too: `block` returns `None` for a comment and for a footnote
     /// definition, so deriving the offsets from the *parsed* list instead
     /// would leave the two lists one apart for every block dropped.
-    fn blocks_with_starts(&mut self, blocks: &[Block<'_>]) -> (Vec<RBlock>, Vec<usize>) {
+    fn blocks_with_spans(
+        &mut self,
+        blocks: &[Block<'_>],
+    ) -> (Vec<RBlock>, Vec<Option<Range<usize>>>) {
         let mut out = Vec::new();
-        let mut starts = Vec::new();
+        let mut spans = Vec::new();
         for block in blocks {
             if let Some(built) = self.block(block, false) {
                 out.push(built);
-                starts.push(block.span.start);
+                spans.push(Some(block.span.start..block.span.end));
             }
         }
-        (out, starts)
+        (out, spans)
     }
 
     fn block(&mut self, block: &Block<'_>, _tight: bool) -> Option<RBlock> {
@@ -4847,6 +4980,80 @@ mod tests {
         assert!(w
             .iter()
             .all(|w| matches!(&first_embed(&w.block).kind, EmbedKind::Remote(_))));
+    }
+
+    /// Every remote image of a note is in `Model::remote`, wherever it
+    /// stands, with the block it is in; a vault image, a wikilink embed of
+    /// a URL and a protocol-relative one are not (nothing is requested for
+    /// them).
+    #[test]
+    fn the_model_lists_its_remote_images() {
+        let src = "# Head ![h](https://e.com/h.png)\n\n\
+                   Text ![p](http://e.com/p.png) and ![p2](http://e.com/p.png)\n\n\
+                   | a | b |\n| - | - |\n| ![c](https://e.com/c.png) | x |\n\n\
+                   - item\n  - ![l](https://e.com/l.png)\n\n\
+                   > [!note] ![t](https://e.com/t.png)\n> ![q](https://e.com/q.png)\n\n\
+                   ![[https://e.com/w.png]] ![v](pic.png) ![s](//e.com/s.png)\n";
+        let m = build("Self.md", src, &stub());
+        let urls: Vec<&str> = m.remote.iter().map(|r| r.url.as_str()).collect();
+        assert_eq!(
+            urls,
+            [
+                "https://e.com/h.png",
+                "http://e.com/p.png",
+                "http://e.com/p.png",
+                "https://e.com/c.png",
+                "https://e.com/l.png",
+                "https://e.com/t.png",
+                "https://e.com/q.png",
+            ]
+        );
+        // The two in one paragraph share its block; the heading's is apart.
+        assert_eq!(m.remote[1].block, m.remote[2].block);
+        assert_ne!(m.remote[0].block, m.remote[1].block);
+        let mut from_blocks = Vec::new();
+        remote_urls(&m.blocks, &mut from_blocks);
+        assert_eq!(from_blocks, urls);
+    }
+
+    /// A rebuild draws afresh only the remote images of a block whose source
+    /// changed (or that is new): Obsidian's reading view asked again for a
+    /// failed image when its paragraph changed and not when another line of
+    /// the note did, nor when a block was added before it.
+    #[test]
+    fn a_rebuild_redraws_the_remote_images_of_changed_blocks() {
+        let before = "Intro.\n\n![a](http://h/a.png)\n\nText ![b](http://h/b.png)\n";
+        let old = build("Self.md", before, &stub());
+        let same = build("Self.md", before, &stub());
+        assert!(changed_remote_images(&old, &same).is_empty());
+        // Another paragraph changed, and a block added above.
+        let elsewhere = build(
+            "Self.md",
+            "# New\n\nIntro, changed.\n\n![a](http://h/a.png)\n\nText ![b](http://h/b.png)\n",
+            &stub(),
+        );
+        assert!(changed_remote_images(&old, &elsewhere).is_empty());
+        // The alt of one image changed: its block, and only its.
+        let alt = build(
+            "Self.md",
+            "Intro.\n\n![a2](http://h/a.png)\n\nText ![b](http://h/b.png)\n",
+            &stub(),
+        );
+        assert_eq!(changed_remote_images(&old, &alt), ["http://h/a.png"]);
+        // Text typed beside the other image changes its paragraph.
+        let beside = build(
+            "Self.md",
+            "Intro.\n\n![a](http://h/a.png)\n\nText, more ![b](http://h/b.png)\n",
+            &stub(),
+        );
+        assert_eq!(changed_remote_images(&old, &beside), ["http://h/b.png"]);
+        // A new image is drawn afresh too.
+        let added = build(
+            "Self.md",
+            "Intro.\n\n![a](http://h/a.png)\n\nText ![b](http://h/b.png)\n\n![c](http://h/c.png)\n",
+            &stub(),
+        );
+        assert_eq!(changed_remote_images(&old, &added), ["http://h/c.png"]);
     }
 
     /// An image alone in a list item or a quote is a widget of its own,

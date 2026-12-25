@@ -1,0 +1,2735 @@
+{
+ "phase": "run",
+ "startedAt": "2026-12-25T00:26:30.593Z",
+ "steps": {
+  "s00-version": {
+   "ok": true,
+   "ms": 16,
+   "flakyOk": false,
+   "value": {
+    "title": "New tab - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "version": "1.15.1",
+    "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36"
+   },
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "New tab - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "imgs": []
+   }
+  },
+  "s01-open-lp": {
+   "ok": true,
+   "ms": 2979,
+   "flakyOk": false,
+   "value": {
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false
+   },
+   "requests": {
+    "flaky": 1,
+    "good": 1,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 74.36,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s01b-cursor-top": {
+   "ok": true,
+   "ms": 2062,
+   "flakyOk": false,
+   "value": {
+    "line": 0,
+    "ch": 0
+   },
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 74.36,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s01c-lp-shot": {
+   "ok": true,
+   "ms": 241,
+   "flakyOk": false,
+   "value": "/tmp/claude-1000/s/118320847437/scratchpad/rimg/shots3/lp-failed.png",
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 74.36,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s02-idle-6s": {
+   "ok": true,
+   "ms": 6008,
+   "flakyOk": false,
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 74.36,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s03-cursor-onto-image-line": {
+   "ok": true,
+   "ms": 2037,
+   "flakyOk": false,
+   "value": {
+    "line": 2,
+    "ch": 3
+   },
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 74.36,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s03b-lp-shot-cursor-on": {
+   "ok": true,
+   "ms": 139,
+   "flakyOk": false,
+   "value": "/tmp/claude-1000/s/118320847437/scratchpad/rimg/shots3/lp-failed-cursor-on.png",
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 74.36,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s04-cursor-off-image-line": {
+   "ok": true,
+   "ms": 2018,
+   "flakyOk": false,
+   "value": {
+    "line": 0,
+    "ch": 0
+   },
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 74.36,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s05-type-on-another-line": {
+   "ok": true,
+   "ms": 2114,
+   "flakyOk": false,
+   "value": "# FailingX",
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 74.36,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s06-type-after-image-on-its-line": {
+   "ok": true,
+   "ms": 2206,
+   "flakyOk": false,
+   "value": "![flaky alt](http://127.0.0.1:8761/flaky.png) y",
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 74.36,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s07-type-at-ch7-of-image-line": {
+   "ok": true,
+   "ms": 2153,
+   "flakyOk": false,
+   "value": "![flaky alt](http://127.0.0.1:8761/flaky.png)Z y",
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 74.36,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s08-scroll-away-and-back": {
+   "ok": true,
+   "ms": 3849,
+   "flakyOk": false,
+   "value": {
+    "far": {
+     "top": 9499,
+     "imgsInDom": 0
+    },
+    "back": 0
+   },
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 74.36,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s08c-lp-image-line-changed-from-outside": {
+   "ok": true,
+   "ms": 2544,
+   "flakyOk": false,
+   "value": true,
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt1",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 83.52,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s08d-lp-file-changed-elsewhere-from-outside": {
+   "ok": true,
+   "ms": 2529,
+   "flakyOk": false,
+   "value": true,
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt1",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 83.52,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s09-to-reading-view": {
+   "ok": true,
+   "ms": 2529,
+   "flakyOk": false,
+   "value": {
+    "file": "Failing.md",
+    "mode": "preview",
+    "source": false
+   },
+   "requests": {
+    "flaky": 1,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "preview",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt1",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": false
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": false
+     },
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt1",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 201.59,
+       "w": 83.52,
+       "h": 24
+      },
+      "inEditor": false,
+      "inPreview": true,
+      "parentClass": "",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 241.59,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": false,
+      "inPreview": true,
+      "parentClass": "",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s09b-rv-shot": {
+   "ok": true,
+   "ms": 196,
+   "flakyOk": false,
+   "value": "/tmp/claude-1000/s/118320847437/scratchpad/rimg/shots3/rv-failed.png",
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "preview",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt1",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": false
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": false
+     },
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt1",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 201.59,
+       "w": 83.52,
+       "h": 24
+      },
+      "inEditor": false,
+      "inPreview": true,
+      "parentClass": "",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 241.59,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": false,
+      "inPreview": true,
+      "parentClass": "",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s10-rv-scroll-away-and-back": {
+   "ok": true,
+   "ms": 3820,
+   "flakyOk": false,
+   "value": {
+    "far": {
+     "top": 9456,
+     "imgsInDom": 1
+    },
+    "back": 0
+   },
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "preview",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt1",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": false
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": false
+     },
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt1",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 201.59,
+       "w": 83.52,
+       "h": 24
+      },
+      "inEditor": false,
+      "inPreview": true,
+      "parentClass": "",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 241.59,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": false,
+      "inPreview": true,
+      "parentClass": "",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s11-rv-file-changed-elsewhere": {
+   "ok": true,
+   "ms": 2517,
+   "flakyOk": false,
+   "value": true,
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "preview",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt1",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": false
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": false
+     },
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt1",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 201.59,
+       "w": 83.52,
+       "h": 24
+      },
+      "inEditor": false,
+      "inPreview": true,
+      "parentClass": "",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 241.59,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": false,
+      "inPreview": true,
+      "parentClass": "",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s12-rv-image-paragraph-changed": {
+   "ok": true,
+   "ms": 2511,
+   "flakyOk": false,
+   "value": true,
+   "requests": {
+    "flaky": 1,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "preview",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt1",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": false
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": false
+     },
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 201.59,
+       "w": 83.52,
+       "h": 24
+      },
+      "inEditor": false,
+      "inPreview": true,
+      "parentClass": "",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 241.59,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": false,
+      "inPreview": true,
+      "parentClass": "",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s13-back-to-lp": {
+   "ok": true,
+   "ms": 2600,
+   "flakyOk": false,
+   "value": {
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false
+   },
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 83.52,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0
+      },
+      "inEditor": false,
+      "inPreview": true,
+      "parentClass": "",
+      "visible": false
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0
+      },
+      "inEditor": false,
+      "inPreview": true,
+      "parentClass": "",
+      "visible": false
+     }
+    ]
+   }
+  },
+  "s13b-cursor-top": {
+   "ok": true,
+   "ms": 2032,
+   "flakyOk": false,
+   "value": {
+    "line": 0,
+    "ch": 0
+   },
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 83.52,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0
+      },
+      "inEditor": false,
+      "inPreview": true,
+      "parentClass": "",
+      "visible": false
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0
+      },
+      "inEditor": false,
+      "inPreview": true,
+      "parentClass": "",
+      "visible": false
+     }
+    ]
+   }
+  },
+  "s13c-second-switch-to-rv": {
+   "ok": true,
+   "ms": 2543,
+   "flakyOk": false,
+   "value": {
+    "file": "Failing.md",
+    "mode": "preview",
+    "source": false
+   },
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "preview",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": false
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": false
+     },
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 201.59,
+       "w": 83.52,
+       "h": 24
+      },
+      "inEditor": false,
+      "inPreview": true,
+      "parentClass": "",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 241.59,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": false,
+      "inPreview": true,
+      "parentClass": "",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s13d-back-to-lp-again": {
+   "ok": true,
+   "ms": 2540,
+   "flakyOk": false,
+   "value": {
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false
+   },
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 83.52,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0
+      },
+      "inEditor": false,
+      "inPreview": true,
+      "parentClass": "",
+      "visible": false
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0
+      },
+      "inEditor": false,
+      "inPreview": true,
+      "parentClass": "",
+      "visible": false
+     }
+    ]
+   }
+  },
+  "s14-open-other-note": {
+   "ok": true,
+   "ms": 2062,
+   "flakyOk": false,
+   "value": {
+    "file": "Other.md",
+    "mode": "source",
+    "source": false
+   },
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Other - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Other.md",
+    "mode": "source",
+    "source": false,
+    "imgs": []
+   }
+  },
+  "s15-reopen-failing": {
+   "ok": true,
+   "ms": 2589,
+   "flakyOk": false,
+   "value": {
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false
+   },
+   "requests": {
+    "flaky": 1,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 83.52,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s16-open-same-url-other-note": {
+   "ok": true,
+   "ms": 2550,
+   "flakyOk": false,
+   "value": {
+    "file": "Same.md",
+    "mode": "source",
+    "source": false
+   },
+   "requests": {
+    "flaky": 1,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Same - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Same.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "same url",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 81.42,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s17-second-tab-same-note": {
+   "ok": true,
+   "ms": 2701,
+   "flakyOk": false,
+   "value": {
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false
+   },
+   "requests": {
+    "flaky": 1,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 83.52,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s17b-close-second-tab": {
+   "ok": true,
+   "ms": 2059,
+   "flakyOk": false,
+   "value": 1,
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Same - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Same.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "same url",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 81.42,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s18-reopen-failing-again": {
+   "ok": true,
+   "ms": 2567,
+   "flakyOk": false,
+   "value": {
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false
+   },
+   "requests": {
+    "flaky": 1,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 83.52,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s18b-open-same-in-new-tab": {
+   "ok": true,
+   "ms": 2729,
+   "flakyOk": false,
+   "value": 2,
+   "requests": {
+    "flaky": 1,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Same - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Same.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "same url",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 81.42,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s18c-switch-to-first-tab": {
+   "ok": true,
+   "ms": 2555,
+   "flakyOk": false,
+   "value": "Failing.md",
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 83.52,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s18d-switch-to-second-tab": {
+   "ok": true,
+   "ms": 2528,
+   "flakyOk": false,
+   "value": "Same.md",
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Same - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Same.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "same url",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 81.42,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s18e-close-second-tab": {
+   "ok": true,
+   "ms": 2524,
+   "flakyOk": false,
+   "value": 1,
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 83.52,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s19-app-reload": {
+   "ok": true,
+   "ms": 4538,
+   "flakyOk": false,
+   "value": "Failing.md",
+   "requests": {
+    "flaky": 2,
+    "good": 2,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 83.52,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s20-server-fixed-idle": {
+   "ok": true,
+   "ms": 6005,
+   "flakyOk": true,
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 83.52,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s21-cursor-onto-and-off": {
+   "ok": true,
+   "ms": 2621,
+   "flakyOk": true,
+   "value": {
+    "line": 0,
+    "ch": 0
+   },
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 83.52,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s22-edit-image-line": {
+   "ok": true,
+   "ms": 2067,
+   "flakyOk": true,
+   "value": "![flaky alt2](http://127.0.0.1:8761/flaky.png)Z yw",
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 83.52,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s22b-lp-shot-loaded": {
+   "ok": true,
+   "ms": 120,
+   "flakyOk": true,
+   "value": "/tmp/claude-1000/s/118320847437/scratchpad/rimg/shots3/lp-loaded.png",
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 83.52,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s23-loaded-to-rv": {
+   "ok": true,
+   "ms": 2513,
+   "flakyOk": true,
+   "value": {
+    "file": "Failing.md",
+    "mode": "preview",
+    "source": false
+   },
+   "requests": {
+    "flaky": 1,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "preview",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": false
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": false
+     },
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 201.59,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": false,
+      "inPreview": true,
+      "parentClass": "",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 283.59,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": false,
+      "inPreview": true,
+      "parentClass": "",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s24-loaded-back-to-lp": {
+   "ok": true,
+   "ms": 2511,
+   "flakyOk": true,
+   "value": {
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false
+   },
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 0,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 83.52,
+       "h": 24
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 276.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0
+      },
+      "inEditor": false,
+      "inPreview": true,
+      "parentClass": "",
+      "visible": false
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 0,
+       "y": 0,
+       "w": 0,
+       "h": 0
+      },
+      "inEditor": false,
+      "inPreview": true,
+      "parentClass": "",
+      "visible": false
+     }
+    ]
+   }
+  },
+  "s25-loaded-reopen": {
+   "ok": true,
+   "ms": 3043,
+   "flakyOk": true,
+   "value": {
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false
+   },
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 312.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  },
+  "s26-version-end": {
+   "ok": true,
+   "ms": 5,
+   "flakyOk": true,
+   "value": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "version": "1.15.1"
+   },
+   "requests": {
+    "flaky": 0,
+    "good": 0,
+    "other": 0
+   },
+   "state": {
+    "title": "Failing - scoria-probe-vault.5iiSEW - Obsidian 1.15.1",
+    "file": "Failing.md",
+    "mode": "source",
+    "source": false,
+    "imgs": [
+     {
+      "src": "http://127.0.0.1:8761/flaky.png",
+      "alt": "flaky alt2",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 228.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     },
+     {
+      "src": "http://127.0.0.1:8761/good.png",
+      "alt": "good alt",
+      "complete": true,
+      "naturalWidth": 120,
+      "rect": {
+       "x": 616,
+       "y": 312.5,
+       "w": 120,
+       "h": 60
+      },
+      "inEditor": true,
+      "inPreview": false,
+      "parentClass": "image-wrapper",
+      "visible": true
+     }
+    ]
+   }
+  }
+ },
+ "httpLog": [
+  {
+   "t": 624,
+   "url": "/flaky.png",
+   "status": 404,
+   "headers": {
+    "host": "127.0.0.1:8761",
+    "connection": "keep-alive",
+    "sec-ch-ua-platform": "\"Linux\"",
+    "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "sec-ch-ua": "\"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"150\"",
+    "sec-ch-ua-mobile": "?0",
+    "accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+    "sec-fetch-site": "cross-site",
+    "sec-fetch-mode": "no-cors",
+    "sec-fetch-dest": "image",
+    "sec-fetch-storage-access": "active",
+    "accept-encoding": "gzip, deflate, br, zstd",
+    "accept-language": "en-US"
+   }
+  },
+  {
+   "t": 631,
+   "url": "/good.png",
+   "status": 200,
+   "headers": {
+    "host": "127.0.0.1:8761",
+    "connection": "keep-alive",
+    "sec-ch-ua-platform": "\"Linux\"",
+    "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "sec-ch-ua": "\"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"150\"",
+    "sec-ch-ua-mobile": "?0",
+    "accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+    "sec-fetch-site": "cross-site",
+    "sec-fetch-mode": "no-cors",
+    "sec-fetch-dest": "image",
+    "sec-fetch-storage-access": "active",
+    "accept-encoding": "gzip, deflate, br, zstd",
+    "accept-language": "en-US"
+   }
+  },
+  {
+   "t": 31193,
+   "url": "/flaky.png",
+   "status": 404,
+   "headers": {
+    "host": "127.0.0.1:8761",
+    "connection": "keep-alive",
+    "sec-ch-ua-platform": "\"Linux\"",
+    "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "sec-ch-ua": "\"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"150\"",
+    "sec-ch-ua-mobile": "?0",
+    "accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+    "sec-fetch-site": "cross-site",
+    "sec-fetch-mode": "no-cors",
+    "sec-fetch-dest": "image",
+    "sec-fetch-storage-access": "active",
+    "accept-encoding": "gzip, deflate, br, zstd",
+    "accept-language": "en-US"
+   }
+  },
+  {
+   "t": 40154,
+   "url": "/flaky.png",
+   "status": 404,
+   "headers": {
+    "host": "127.0.0.1:8761",
+    "connection": "keep-alive",
+    "sec-ch-ua-platform": "\"Linux\"",
+    "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "sec-ch-ua": "\"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"150\"",
+    "sec-ch-ua-mobile": "?0",
+    "accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+    "sec-fetch-site": "cross-site",
+    "sec-fetch-mode": "no-cors",
+    "sec-fetch-dest": "image",
+    "sec-fetch-storage-access": "active",
+    "accept-encoding": "gzip, deflate, br, zstd",
+    "accept-language": "en-US"
+   }
+  },
+  {
+   "t": 54490,
+   "url": "/flaky.png",
+   "status": 404,
+   "headers": {
+    "host": "127.0.0.1:8761",
+    "connection": "keep-alive",
+    "sec-ch-ua-platform": "\"Linux\"",
+    "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "sec-ch-ua": "\"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"150\"",
+    "sec-ch-ua-mobile": "?0",
+    "accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+    "sec-fetch-site": "cross-site",
+    "sec-fetch-mode": "no-cors",
+    "sec-fetch-dest": "image",
+    "sec-fetch-storage-access": "active",
+    "accept-encoding": "gzip, deflate, br, zstd",
+    "accept-language": "en-US"
+   }
+  },
+  {
+   "t": 57040,
+   "url": "/flaky.png",
+   "status": 404,
+   "headers": {
+    "host": "127.0.0.1:8761",
+    "connection": "keep-alive",
+    "sec-ch-ua-platform": "\"Linux\"",
+    "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "sec-ch-ua": "\"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"150\"",
+    "sec-ch-ua-mobile": "?0",
+    "accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+    "sec-fetch-site": "cross-site",
+    "sec-fetch-mode": "no-cors",
+    "sec-fetch-dest": "image",
+    "sec-fetch-storage-access": "active",
+    "accept-encoding": "gzip, deflate, br, zstd",
+    "accept-language": "en-US"
+   }
+  },
+  {
+   "t": 59751,
+   "url": "/flaky.png",
+   "status": 404,
+   "headers": {
+    "host": "127.0.0.1:8761",
+    "connection": "keep-alive",
+    "sec-ch-ua-platform": "\"Linux\"",
+    "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "sec-ch-ua": "\"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"150\"",
+    "sec-ch-ua-mobile": "?0",
+    "accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+    "sec-fetch-site": "cross-site",
+    "sec-fetch-mode": "no-cors",
+    "sec-fetch-dest": "image",
+    "sec-fetch-storage-access": "active",
+    "accept-encoding": "gzip, deflate, br, zstd",
+    "accept-language": "en-US"
+   }
+  },
+  {
+   "t": 64371,
+   "url": "/flaky.png",
+   "status": 404,
+   "headers": {
+    "host": "127.0.0.1:8761",
+    "connection": "keep-alive",
+    "sec-ch-ua-platform": "\"Linux\"",
+    "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "sec-ch-ua": "\"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"150\"",
+    "sec-ch-ua-mobile": "?0",
+    "accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+    "sec-fetch-site": "cross-site",
+    "sec-fetch-mode": "no-cors",
+    "sec-fetch-dest": "image",
+    "sec-fetch-storage-access": "active",
+    "accept-encoding": "gzip, deflate, br, zstd",
+    "accept-language": "en-US"
+   }
+  },
+  {
+   "t": 67095,
+   "url": "/flaky.png",
+   "status": 404,
+   "headers": {
+    "host": "127.0.0.1:8761",
+    "connection": "keep-alive",
+    "sec-ch-ua-platform": "\"Linux\"",
+    "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "sec-ch-ua": "\"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"150\"",
+    "sec-ch-ua-mobile": "?0",
+    "accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+    "sec-fetch-site": "cross-site",
+    "sec-fetch-mode": "no-cors",
+    "sec-fetch-dest": "image",
+    "sec-fetch-storage-access": "active",
+    "accept-encoding": "gzip, deflate, br, zstd",
+    "accept-language": "en-US"
+   }
+  },
+  {
+   "t": 77325,
+   "url": "/good.png",
+   "status": 200,
+   "headers": {
+    "host": "127.0.0.1:8761",
+    "connection": "keep-alive",
+    "sec-ch-ua-platform": "\"Linux\"",
+    "cache-control": "max-age=0",
+    "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "sec-ch-ua": "\"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"150\"",
+    "sec-ch-ua-mobile": "?0",
+    "accept": "*/*",
+    "sec-fetch-site": "cross-site",
+    "sec-fetch-mode": "no-cors",
+    "sec-fetch-dest": "empty",
+    "sec-fetch-storage-access": "active",
+    "accept-encoding": "gzip, deflate, br, zstd",
+    "accept-language": "en-US"
+   }
+  },
+  {
+   "t": 77359,
+   "url": "/flaky.png",
+   "status": 404,
+   "headers": {
+    "host": "127.0.0.1:8761",
+    "connection": "keep-alive",
+    "sec-ch-ua-platform": "\"Linux\"",
+    "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "sec-ch-ua": "\"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"150\"",
+    "sec-ch-ua-mobile": "?0",
+    "accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+    "sec-fetch-site": "cross-site",
+    "sec-fetch-mode": "no-cors",
+    "sec-fetch-dest": "image",
+    "sec-fetch-storage-access": "active",
+    "accept-encoding": "gzip, deflate, br, zstd",
+    "accept-language": "en-US"
+   }
+  },
+  {
+   "t": 78308,
+   "url": "/flaky.png",
+   "status": 404,
+   "headers": {
+    "host": "127.0.0.1:8761",
+    "connection": "keep-alive",
+    "sec-ch-ua-platform": "\"Linux\"",
+    "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "sec-ch-ua": "\"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"150\"",
+    "sec-ch-ua-mobile": "?0",
+    "accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+    "sec-fetch-site": "cross-site",
+    "sec-fetch-mode": "no-cors",
+    "sec-fetch-dest": "image",
+    "sec-fetch-storage-access": "active",
+    "accept-encoding": "gzip, deflate, br, zstd",
+    "accept-language": "en-US"
+   }
+  },
+  {
+   "t": 78310,
+   "url": "/good.png",
+   "status": 200,
+   "headers": {
+    "host": "127.0.0.1:8761",
+    "connection": "keep-alive",
+    "sec-ch-ua-platform": "\"Linux\"",
+    "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "sec-ch-ua": "\"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"150\"",
+    "sec-ch-ua-mobile": "?0",
+    "accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+    "sec-fetch-site": "cross-site",
+    "sec-fetch-mode": "no-cors",
+    "sec-fetch-dest": "image",
+    "sec-fetch-storage-access": "active",
+    "accept-encoding": "gzip, deflate, br, zstd",
+    "accept-language": "en-US"
+   }
+  },
+  {
+   "t": 92654,
+   "url": "/flaky.png",
+   "status": 200,
+   "headers": {
+    "host": "127.0.0.1:8761",
+    "connection": "keep-alive",
+    "sec-ch-ua-platform": "\"Linux\"",
+    "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.13.7 Chrome/150.0.7871.47 Electron/43.1.0 Safari/537.36",
+    "sec-ch-ua": "\"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"150\"",
+    "sec-ch-ua-mobile": "?0",
+    "accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+    "sec-fetch-site": "cross-site",
+    "sec-fetch-mode": "no-cors",
+    "sec-fetch-dest": "image",
+    "sec-fetch-storage-access": "active",
+    "accept-encoding": "gzip, deflate, br, zstd",
+    "accept-language": "en-US"
+   }
+  }
+ ],
+ "elapsedMs": 100660
+}

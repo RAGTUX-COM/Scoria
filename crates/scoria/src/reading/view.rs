@@ -1050,6 +1050,13 @@ pub struct ReadingView {
     focus_handle: FocusHandle,
     pub path: Option<String>,
     model: Arc<Model>,
+    /// The note was opened into the leaf and this view has not drawn it
+    /// since: its first render asks again for its remote images that failed
+    /// to load, as Obsidian's reading view does on its first render of a
+    /// note it opened (and not on a tab switch or a second switch to
+    /// reading). Kept until a render, not a build: a fold restore or a
+    /// state dump builds the model of a view nobody sees.
+    remote_opened: bool,
     list: ListState,
     /// What the host draws under the last block, as the list's one item
     /// past the blocks (see [`FooterBuilder`]).
@@ -1191,6 +1198,7 @@ impl ReadingView {
             focus_handle: cx.focus_handle(),
             path: None,
             model: Arc::new(Model::default()),
+            remote_opened: false,
             list: ListState::new(HEAD, ListAlignment::Top, px(1200.)),
             footer: None,
             toggled: HashSet::new(),
@@ -1329,6 +1337,11 @@ impl ReadingView {
             self.list.reset(item_count(0, self.footer.is_some()));
             self.built_path = None;
         }
+        if !same_note(self.path.as_deref(), Some(&path)) {
+            // Another note in the leaf: an open the workspace announced is
+            // announced again after this, and a tab switch is not one.
+            self.remote_opened = false;
+        }
         self.path = Some(path.clone());
         self.pending = Some((path, text, state));
         cx.notify();
@@ -1394,8 +1407,30 @@ impl ReadingView {
         self.property_types = types;
     }
 
+    /// The note just handed over was opened into the leaf: this view's
+    /// first render of it asks again for its remote images that failed to
+    /// load.
+    pub fn opened_note(&mut self) {
+        self.remote_opened = true;
+    }
+
     pub fn set_note(&mut self, path: Option<String>, model: Model, cx: &mut Context<Self>) {
         let same = same_note(self.built_path.as_deref(), path.as_deref());
+        // A failed remote image is asked for again when this view draws a
+        // new picture of it: a rebuild that changed the block holding it
+        // (and the first render of a note it was opened with, below in
+        // `render`). A tab switch, or a rebuild that left the block alone,
+        // draws from gpui's cache
+        // ([[Specification#The 2026-12-24 pass: when a failed remote image is asked for again]]).
+        if !same_note(self.path.as_deref(), path.as_deref()) {
+            // Another note than the one handed over: an open the workspace
+            // announces after this. (The first build of the note handed
+            // over by `set_note_later` keeps the announcement.)
+            self.remote_opened = false;
+        } else if same && !self.remote_opened {
+            let again = super::model::changed_remote_images(&self.model, &model);
+            crate::remote::ask_again(again, &mut **cx);
+        }
         let top = self.list.logical_scroll_top();
         self.pending = None;
         self.built_path = path.clone();
@@ -2136,6 +2171,10 @@ impl ReadingView {
 impl Render for ReadingView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.ensure_built(cx);
+        if self.built_path.is_some() && std::mem::take(&mut self.remote_opened) {
+            let model = self.model.clone();
+            crate::remote::ask_again(model.remote.iter().map(|r| r.url.as_str()), &mut **cx);
+        }
         // A field open in the properties block: the block grows and shrinks
         // as it is typed into, which the list cannot see, so it is measured
         // again each frame; the view wears the pane's key context, whose
@@ -3742,10 +3781,14 @@ impl<'a> Renderer<'a> {
             // at the line height).
             EmbedKind::Remote(url) => {
                 let alt = SharedString::from(embed.alt.clone());
+                let failed = url.clone();
                 let mut image = img(SharedUri::from(url.clone()))
                     .max_w_full()
                     .object_fit(ObjectFit::Fill)
-                    .with_fallback(move || div().child(alt.clone()).into_any_element());
+                    .with_fallback(move || {
+                        crate::remote::record_failure(&failed);
+                        div().child(alt.clone()).into_any_element()
+                    });
                 if let Some(w) = embed.width {
                     image = image.w(px(w));
                 }
@@ -4787,11 +4830,15 @@ impl<'a> Renderer<'a> {
             // A failed load is its alt text, one line of it (observed).
             EmbedKind::Remote(url) => {
                 let alt = SharedString::from(embed.alt.clone());
+                let failed = url.clone();
                 (
                     sized(
                         img(SharedUri::from(url.clone()))
                             .object_fit(ObjectFit::Fill)
-                            .with_fallback(move || div().child(alt.clone()).into_any_element()),
+                            .with_fallback(move || {
+                                crate::remote::record_failure(&failed);
+                                div().child(alt.clone()).into_any_element()
+                            }),
                     )
                     .into_any_element(),
                     below,

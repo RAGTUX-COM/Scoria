@@ -1122,6 +1122,26 @@ drawing `![](http://…)` in a heading, a cell and a callout title as a bare
 stands on the line's foot, as Scoria's now does
 ([[Specification#Image embeds in headings, table cells and callout titles, Obsidian 1.15.1]]).
 
+**Landed 2026-12-24**: both remainders, on a probe that counted the requests of each step
+([[Specification#The 2026-12-24 pass: when a failed remote image is asked for again]],
+`tools/obsidian-probe/remote-image-retry.mjs`, 1.15.1). Live Preview draws a failed remote image
+as its alt, one line of it in the body colour, as the reading view does (both views showed
+Chromium's broken `<img>` with the alt, 74.36 x 24; the glyph is left out in both). A failed
+URL is now kept in a record (`remote::Failures`) and asked for again, once, when Obsidian asked
+again: a note opened into the leaf (a file opened, back or forward, a split) asks for its
+failed images in Live Preview when its parse lands, and in the reading view on its first render
+in that open (at once in reading view, else at the first switch to it); a rebuild of the
+reading view asks for the images of the top-level blocks whose source changed; `app:reload`
+asks for every failed one. Asking is forgetting gpui's cached failure, so the request is made
+only by a view that draws the image; nothing is retried on a timer, on the caret, on typing,
+on scrolling, on a tab switch, on a second switch to reading view or on a change elsewhere in
+the note. **Still open**: `app:reload` also asked again for a *loaded* image, which Scoria
+keeps in gpui's cache; a note first opened in the reading view and then switched to Live
+Preview, hover previews, embeds and canvas cards are unprobed and ask nothing; a refused
+connection or a timeout (only a 404 was seen), and a failed image with a size hint, whose box
+was not measured -- Live Preview draws its alt box, the reading view gpui's fallback in the
+hinted box.
+
 **Scoria.** `line one<br>line two`, `<u>underlined</u>` and `<sup>2</sup>` all appear as their tags;
 `![remote](https://…)` becomes a link-styled run with an External target, so clicking it would open
 the system browser rather than draw an image. (An `<img>`-only HTML block is the one case that now

@@ -27,6 +27,7 @@
 //! vault is shared, so writing a setting Scoria ignores is still worth
 //! doing — pretending it changes something here is not.
 
+use crate::a11y::Accessible;
 use crate::assets::{logo, DISPLAY_FONT_FAMILY};
 use crate::colour_picker::{normalize_hex, ColourPicker, Hsv, PICKER_SQUARE};
 use crate::palette::hotkey_chip;
@@ -7690,6 +7691,10 @@ impl Render for SettingsView {
         });
         div()
             .id("settings")
+            // As the vault window's modal the panel is a dialog, named as
+            // its own window is titled; the panel holds the keyboard
+            // itself, so it is the focus until a field of its takes it.
+            .when(embedded, |d| d.a11y_dialog(Some("Settings".into()), None))
             .key_context("Settings")
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::close_action))

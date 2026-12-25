@@ -321,6 +321,8 @@ impl Render for CommandPalette {
         // background) inside a `--prompt-border-color` line.
         div()
             .id("command-palette")
+            // No title, so no name; the keyboard is in the field inside.
+            .a11y_dialog(None, None)
             .w(px(620.))
             .flex()
             .flex_col()

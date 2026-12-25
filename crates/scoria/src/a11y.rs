@@ -21,7 +21,7 @@
 //! describes; focus order and what Enter and Space do stay the element's own
 //! business, and are held to what Obsidian does on the same element.
 
-use accesskit::{ActionData, Node, NodeId, TextPosition, TextSelection};
+use accesskit::{ActionData, Live, Node, NodeId, TextPosition, TextSelection};
 use gpui::{
     canvas, AccessibleAction, App, ElementId, GlobalElementId, IntoElement, Orientation, Role,
     SharedString, StatefulInteractiveElement, Styled, Toggled, Window,
@@ -260,6 +260,86 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
             .aria_size_of_set(set.1)
             .aria_selected(selected)
     }
+
+    /// A tab list: the element a tab group's headers are in, the strip over
+    /// a group of the main area and the row of icons over a sidebar. It has
+    /// no name (Obsidian's container is ignored in its tree). `size` is how
+    /// many tabs the group has; as with a list box, AccessKit's adapters
+    /// read a tab's set size from here. They read it from here for
+    /// everything else in the strip as well, so the "New tab" button and a
+    /// tab's "Close" carry the number too, without a position to go with it.
+    fn a11y_tab_list(self, size: usize) -> Self {
+        self.role(Role::TabList).aria_size_of_set(size)
+    }
+
+    /// A tab's header: named by the tab's title, or by the pane's name for
+    /// a sidebar's icon (the `aria-label` of Obsidian's
+    /// `.workspace-tab-header`, which Chromium exposes as a `group` of that
+    /// name, probe of 2026-12-24), its place among the group's tabs (`set`
+    /// is the position counted from 1 and the size), and whether it is the
+    /// group's active tab (Obsidian's `is-active`), which is told as
+    /// selected; every other tab says it is not. Each group has its own
+    /// selected tab, as each has its own tab list.
+    fn a11y_tab(self, name: impl Into<SharedString>, set: (usize, usize), selected: bool) -> Self {
+        self.role(Role::Tab)
+            .aria_label(name)
+            .aria_position_in_set(set.0.saturating_sub(1))
+            .aria_size_of_set(set.1)
+            .aria_selected(selected)
+    }
+
+    /// A modal: a dialog that takes the keyboard and the pointer from the
+    /// window behind it, which stays in the tree as it stays on screen (and
+    /// as Obsidian's stays in Chromium's). `name` is the modal's title, the
+    /// text Obsidian draws in `.modal-title`; a modal without one (the
+    /// command palette, the quick switcher, a chooser) has no name.
+    /// `description` is what the modal asks or says under its title, if it
+    /// says anything.
+    ///
+    /// The one modal of Obsidian's whose tree was read, the command
+    /// palette, is no dialog: a `generic` around a text box, with nothing
+    /// to say the rest of the window is out of reach (probe of 2026-12-24).
+    /// That it is modal has no gpui builder, so it is set on the raw node.
+    ///
+    /// A dialog is told as the focus only if it is the element that tracks
+    /// the focused handle. A modal whose keyboard is in a field of its own
+    /// must not track that handle on the dialog as well: two nodes of one
+    /// frame claiming the focus is a panic in a debug build.
+    fn a11y_dialog(self, name: Option<SharedString>, description: Option<SharedString>) -> Self {
+        let mut element = self.role(Role::Dialog);
+        if let Some(name) = name {
+            element = element.aria_label(name);
+        }
+        if let Some(description) = description.filter(|text| !text.is_empty()) {
+            element = element.aria_description(description);
+        }
+        element.a11y_synthetic_children(|builder| builder.parent_node().set_modal())
+    }
+
+    /// The control of a dialog the keyboard is on, where the dialog itself
+    /// holds the keyboard and moves a ring among its controls: told as the
+    /// focus, the way a tree's keyboard row is. At most one element of a
+    /// window may claim it in a frame, and only under the focused node.
+    fn a11y_keyboard(self, here: bool) -> Self {
+        if here {
+            self.aria_active_descendant()
+        } else {
+            self
+        }
+    }
+
+    /// A notice: the message that comes up in the window's corner and goes
+    /// again by itself. Its text is its name, and it is a polite live
+    /// region, so a screen reader says the text when the notice comes up
+    /// (and again if the text changes) without the focus going anywhere:
+    /// polite, because a notice reports what was done and interrupts
+    /// nothing. The role is an alert, which AT-SPI calls a notification.
+    /// gpui has no builder for a live region; it is set on the raw node.
+    fn a11y_notice(self, text: impl Into<SharedString>) -> Self {
+        self.role(Role::Alert)
+            .aria_label(text)
+            .a11y_synthetic_children(|builder| builder.parent_node().set_live(Live::Polite))
+    }
 }
 
 /// What ties a text field to the list its Up and Down move through: the
@@ -395,6 +475,17 @@ pub fn set_positions(depths: impl IntoIterator<Item = usize>) -> Vec<(usize, usi
     }
     close(open, &mut out);
     out
+}
+
+/// `name`'s position, counted from 1, among the tabs of `tabs` that are
+/// shown (each is its name and whether it is), and how many are shown:
+/// what a sidebar's tab says of its place, since a pane whose plugin is off
+/// has no tab. `None` when no tab has that name. A tab that is not shown
+/// gets the position it would have, and nothing draws it.
+pub fn shown_position(tabs: &[(&str, bool)], name: &str) -> Option<(usize, usize)> {
+    let at = tabs.iter().position(|(tab, _)| *tab == name)?;
+    let shown = |tabs: &[(&str, bool)]| tabs.iter().filter(|(_, on)| *on).count();
+    Some((shown(&tabs[..at]) + 1, shown(tabs)))
 }
 
 /// What a text field tells assistive technology.
@@ -846,6 +937,77 @@ mod tests {
         assert_eq!(set_positions([0, 2, 1]), [(1, 1), (1, 1), (1, 1)]);
         assert_eq!(set_positions([0, 0, 0]), [(1, 3), (2, 3), (3, 3)]);
         assert!(set_positions([]).is_empty());
+    }
+
+    #[test]
+    fn a_sidebars_tab_is_counted_among_the_tabs_that_are_shown() {
+        let dock = [("Files", true), ("Search", false), ("Bookmarks", true)];
+        assert_eq!(shown_position(&dock, "Files"), Some((1, 2)));
+        // Search has no tab, so Bookmarks is the second of two.
+        assert_eq!(shown_position(&dock, "Bookmarks"), Some((2, 2)));
+        assert_eq!(shown_position(&dock, "Search"), Some((2, 2)));
+        assert_eq!(shown_position(&dock, "Outline"), None);
+        assert_eq!(shown_position(&[], "Files"), None);
+    }
+
+    /// What Obsidian 1.15.1 tells assistive technology about its tab
+    /// headers (`tools/obsidian-probe/accessibility-ribbon.mjs`, the whole
+    /// window's tree): a `group` named by the tab's title, or by the pane's
+    /// name for a sidebar's icon, a "Close" inside a main-area tab and a
+    /// "New tab" beside it, and no tab list, tab, dialog or alert anywhere.
+    /// The names are the ones Scoria's tabs are given; the roles are the
+    /// departure.
+    #[test]
+    fn the_tabs_are_named_as_obsidians_tree_names_them() {
+        const RIBBON: &str = include_str!(
+            "../../../tools/obsidian-probe/results/2026-12-24-accessibility-ribbon.json"
+        );
+        let probe: Value = serde_json::from_str(RIBBON).unwrap();
+        let window = &probe["s01-window-outline"];
+        let roles = window["roles"].as_object().unwrap();
+        for role in ["tablist", "tab", "dialog", "alertdialog", "alert", "status"] {
+            assert!(!roles.contains_key(role), "Obsidian has a {role}");
+        }
+        fn named(node: &Value, role: &str, out: &mut Vec<(String, Vec<String>)>) {
+            let children = node["children"].as_array().cloned().unwrap_or_default();
+            if node["role"] == role {
+                if let Some(name) = node["name"].as_str().filter(|n| !n.is_empty()) {
+                    let inside = children
+                        .iter()
+                        .filter_map(|c| c["name"].as_str())
+                        .filter(|n| !n.is_empty())
+                        .map(str::to_string)
+                        .collect();
+                    out.push((name.to_string(), inside));
+                }
+            }
+            for child in &children {
+                named(child, role, out);
+            }
+        }
+        let root = &window["tree"][0];
+        let mut groups = Vec::new();
+        named(root, "group", &mut groups);
+        let names: Vec<&str> = groups.iter().map(|(name, _)| name.as_str()).collect();
+        assert_eq!(names, ["Files", "Search", "Bookmarks", "Alpha"]);
+        // A sidebar's tab holds its icon alone; the note's holds its Close.
+        assert!(groups[0].1.is_empty());
+        assert_eq!(groups[3].1, ["Close"]);
+        let mut generics = Vec::new();
+        named(root, "generic", &mut generics);
+        assert!(generics.iter().any(|(name, _)| name == "New tab"));
+        // The sidebars' names are the labels their tabs are made with, and
+        // the two buttons' the ones the strip gives them.
+        let source: String = include_str!("workspace.rs")
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
+        for name in ["Files", "Search", "Bookmarks"] {
+            let made = format!("self.dock_tab(\"{name}\",");
+            assert!(source.contains(&made), "no sidebar tab is called {name:?}");
+        }
+        assert!(source.contains(".a11y_button(\"Newtab\")"));
+        assert!(source.contains("a11y_button(ifpinned{\"Unpin\"}else{\"Close\"})"));
     }
 
     #[test]

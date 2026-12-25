@@ -808,6 +808,7 @@ impl Render for QuickSwitcher {
         let muted = theme.tokens.text_muted;
         div()
             .id("quick-switcher")
+            .a11y_dialog(None, None)
             .key_context("QuickSwitcher")
             .on_action(cx.listener(Self::create_from_query))
             .on_action(cx.listener(Self::create_in_new_tab))

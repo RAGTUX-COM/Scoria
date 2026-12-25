@@ -10674,12 +10674,20 @@ impl Workspace {
     fn clear_panes(&mut self, cx: &mut Context<Self>) {
         // A linked local graph's tab has no note of its own, and the panes
         // stay on the note the graph is of.
-        if self.current.is_none() && self.panes_file().is_some() {
+        let kept = ["backlink", "outgoing-link", "outline"]
+            .iter()
+            .any(|kind| self.side_pane_owns(kind) && self.pane_note(kind).is_some());
+        if kept || (self.current.is_none() && self.panes_file().is_some()) {
             if let Some(state) = self.state.clone() {
                 self.refresh_panes(&state, cx);
                 return;
             }
         }
+        self.empty_panes(cx);
+    }
+
+    /// The panes with no note to show.
+    fn empty_panes(&mut self, cx: &mut Context<Self>) {
         self.outline.clear();
         self.outline_state.collapsed.clear();
         self.outline_state.file = None;
@@ -10714,20 +10722,38 @@ impl Workspace {
 
     fn refresh_panes(&mut self, state: &Arc<VaultState>, cx: &mut Context<Self>) {
         self.linked_views.forget_mentions(&mut self.doc_mentions);
-        let Some(path) = self.panes_file() else {
-            self.clear_panes(cx);
+        self.drop_gone_side_notes(state);
+        // Each pane's own note: the one the panes follow, unless the pane
+        // is pinned or linked ([`side_tabs`]).
+        let followed = self.panes_file();
+        let (of_backlinks, of_outgoing, of_outline) = (
+            self.pane_note("backlink"),
+            self.pane_note("outgoing-link"),
+            self.pane_note("outline"),
+        );
+        if followed.is_none()
+            && of_backlinks.is_none()
+            && of_outgoing.is_none()
+            && of_outline.is_none()
+        {
+            self.empty_panes(cx);
             return;
-        };
+        }
         self.bookmarks
-            .update(cx, |b, cx| b.set_active(Some(path.clone()), cx));
+            .update(cx, |b, cx| b.set_active(followed.clone(), cx));
         let cache = state.cache();
         let texts = state.texts();
-        self.outline = cache.file(&path).map(outline_headings).unwrap_or_default();
+        self.outline = of_outline
+            .as_deref()
+            .and_then(|path| cache.file(path))
+            .map(outline_headings)
+            .unwrap_or_default();
         // Folds belong to the note: another note's outline opens unfolded.
-        if self.outline_state.file.as_deref() != Some(path.as_str()) {
+        if self.outline_state.file != of_outline {
             self.outline_state.collapsed.clear();
             self.outline_state.focused = None;
-            self.outline_state.file = Some(path.clone());
+            self.outline_state.active = None;
+            self.outline_state.file = of_outline.clone();
             self.outline_state.scroll_pending = true;
         }
 
@@ -10736,14 +10762,36 @@ impl Workspace {
         // included. Unlinked mentions take a search of every note and come
         // in from the background executor.
         let extra = self.backlink_state.extra_context;
-        let linked = backlinks::linked_mentions(&cache, &texts, &path, extra);
-        let links = backlinks::outgoing_links(&cache, &path);
+        self.backlink_sections = match &of_backlinks {
+            Some(path) => vec![
+                backlinks::linked_mentions(&cache, &texts, path, extra),
+                Section::empty(backlinks::UNLINKED),
+            ],
+            None => Vec::new(),
+        };
+        self.outgoing_sections = match &of_outgoing {
+            Some(path) => vec![
+                backlinks::outgoing_links(&cache, path),
+                Section::empty(backlinks::UNLINKED),
+            ],
+            None => Vec::new(),
+        };
         drop(cache);
         drop(texts);
-        self.backlink_sections = vec![linked, Section::empty(backlinks::UNLINKED)];
-        self.outgoing_sections = vec![links, Section::empty(backlinks::UNLINKED)];
         self.sort_backlink_sections(state);
-        self.compute_mentions(&path, state, cx);
+        // One search of the vault for each note the two panes are on: the
+        // followed note's can be superseded by the next, a kept note's is
+        // its own.
+        self.mention_generation.stop();
+        let mut searched: Vec<&String> = Vec::new();
+        for path in [&of_backlinks, &of_outgoing].into_iter().flatten() {
+            if searched.contains(&path) {
+                continue;
+            }
+            searched.push(path);
+            let own = followed.as_ref() != Some(path);
+            self.compute_mentions(path, own, state, cx);
+        }
         cx.notify();
     }
 
@@ -10940,10 +10988,11 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (Some(path), Some(state)) = (self.current.clone(), self.state.clone()) else {
+        let (Some(path), Some(state)) = (self.pane_note("outline"), self.state.clone()) else {
             return;
         };
-        let in_buffer = self.editor.read(cx).name.as_ref() == path.as_str();
+        let in_buffer = self.current.as_deref() == Some(path.as_str())
+            && self.editor.read(cx).name.as_ref() == path.as_str();
         let text: String = if in_buffer {
             self.editor.read(cx).text().to_string()
         } else {
@@ -11025,6 +11074,9 @@ impl Workspace {
         let Some(path) = self.current.clone() else {
             return;
         };
+        if self.pane_note("outline").as_deref() != Some(path.as_str()) {
+            return;
+        }
         let rows = {
             let editor = self.editor.read(cx);
             // A clean buffer is the file the index read, and a buffer
@@ -11039,8 +11091,20 @@ impl Workspace {
     }
 
     /// Finds unlinked mentions in both directions on the background executor.
-    fn compute_mentions(&mut self, path: &str, state: &Arc<VaultState>, cx: &mut Context<Self>) {
-        let ticket = self.mention_generation.next();
+    /// `own` is a search for a pane kept on a note of its own, which the
+    /// next note opened does not supersede.
+    fn compute_mentions(
+        &mut self,
+        path: &str,
+        own: bool,
+        state: &Arc<VaultState>,
+        cx: &mut Context<Self>,
+    ) {
+        let ticket = if own {
+            Ticket::never()
+        } else {
+            self.mention_generation.next()
+        };
         let on_arrival = ticket.clone();
         let state = state.clone();
         let on_ui = state.clone();
@@ -11070,15 +11134,19 @@ impl Workspace {
                 let Some(rows) = rows.filter(|_| !on_arrival.superseded()) else {
                     return;
                 };
-                if ws.current.as_deref() != Some(&rows.path) {
+                // Each pane takes the rows of the note it is on now.
+                let on = |kind: &str| ws.pane_note(kind).as_deref() == Some(rows.path.as_str());
+                let (backlinks, outgoing) = (on("backlink"), on("outgoing-link"));
+                if ws.current.as_deref() == Some(&rows.path) {
+                    ws.doc_mentions
+                        .insert(rows.path.clone(), rows.incoming.clone());
+                } else if !backlinks && !outgoing {
                     return;
                 }
-                ws.doc_mentions
-                    .insert(rows.path.clone(), rows.incoming.clone());
-                if let Some(slot) = ws.backlink_sections.get_mut(1) {
+                if let Some(slot) = ws.backlink_sections.get_mut(1).filter(|_| backlinks) {
                     *slot = rows.incoming;
                 }
-                if let Some(slot) = ws.outgoing_sections.get_mut(1) {
+                if let Some(slot) = ws.outgoing_sections.get_mut(1).filter(|_| outgoing) {
                     *slot = rows.outgoing;
                 }
                 ws.sort_backlink_sections(&on_ui);
@@ -13960,6 +14028,7 @@ impl Workspace {
                 }
             });
         }
+        self.side_tabs.renamed(after);
         self.kept_renamed(&after, cx);
         if let Some(new) = self.current.as_deref().and_then(after) {
             self.current = Some(new);
@@ -18750,7 +18819,7 @@ impl Workspace {
             .get("right")
             .is_some_and(|right| leaf_of_kind(right, "footnotes").is_some());
         self.restore_local_graph(&layout, cx);
-        self.restore_side_tabs(&layout);
+        self.restore_side_tabs(&layout, cx);
         self.layout = Some(layout);
     }
 
@@ -18989,8 +19058,11 @@ impl Workspace {
             let keep_file = self.follower_is_active();
             let o = &self.outline_state;
             let file = (!keep_file).then(|| ("file", json!(self.current)));
+            // A pane on a note of its own keeps that note's name
+            // ([`side_tabs`]).
             let outline: Vec<(&str, Value)> = file
                 .clone()
+                .filter(|_| !self.side_pane_owns("outline"))
                 .into_iter()
                 .chain([
                     ("followCursor", json!(o.follow_cursor)),
@@ -19000,10 +19072,11 @@ impl Workspace {
                 .collect();
             set_leaf_state(right, "outline", &outline);
             // File properties keeps only the note it shows.
-            if let Some(file) = file {
+            if let Some(file) = file.filter(|_| !self.side_pane_owns("file-properties")) {
                 set_leaf_state(right, "file-properties", &[file]);
             }
         }
+        self.write_side_keeps(object);
         let mut active_id = Value::Null;
         let main = self.layout_node_json(&self.layout_tree, &mut active_id);
         // `main` keeps its place in a file that had one.
@@ -20949,12 +21022,14 @@ impl Workspace {
         }
         let path = target.path().to_string();
         match pick {
-            Pick::CloseTab | Pick::TogglePin
+            Pick::CloseTab | Pick::TogglePin | Pick::LinkWithTab | Pick::UnlinkTab
                 if matches!(target, file_menu::Target::SideTab { .. }) =>
             {
                 if let file_menu::Target::SideTab { kind, .. } = target {
                     match pick {
                         Pick::CloseTab => self.close_side_leaf(kind, window, cx),
+                        Pick::LinkWithTab => self.start_side_link_pick(kind, cx),
+                        Pick::UnlinkTab => self.unlink_side_pane(kind, cx),
                         _ => self.toggle_side_pin(kind, cx),
                     }
                 }
@@ -21519,7 +21594,7 @@ impl Workspace {
             self.backlink_sections.clone()
         };
         let prefix = if outgoing { "outgoing" } else { "backlinks" };
-        let current = self.current.clone().unwrap_or_default();
+        let current = self.pane_note(which.kind()).unwrap_or_default();
         let this = cx.entity().downgrade();
         // Obsidian's `.outgoing-link-pane` is padded 12px 12px 32px; the
         // backlink pane 4px 12px 32px, its nav header carrying the rest.
@@ -22409,6 +22484,13 @@ impl Workspace {
     /// the press that got here gave the dock's tree the keyboard, and a
     /// request only lands on a keyboard nothing holds.
     fn reveal_heading(&mut self, offset: usize, window: &mut Window, cx: &mut Context<Self>) {
+        // An Outline kept on another note opens it first, in the active
+        // tab (`side-pane-own-note.mjs` `p02`).
+        if let Some(note) = self.pane_note("outline") {
+            if self.current.as_deref() != Some(note.as_str()) {
+                self.open_file(note, None, cx);
+            }
+        }
         self.reading
             .update(cx, |r, cx| r.scroll_to_offset(offset, cx));
         if self.mode.is_editing() {
@@ -22425,6 +22507,10 @@ impl Workspace {
     /// the top of the view (reading); none above the first heading.
     fn current_heading(&self, cx: &App) -> Option<usize> {
         let path = self.current.as_deref()?;
+        // An Outline kept on another note has no cursor to mark.
+        if self.pane_note("outline").as_deref() != Some(path) {
+            return None;
+        }
         let offset = match self.mode {
             ViewMode::Reading => self.reading.read(cx).top_offset()?,
             mode if mode.is_editing() => {
@@ -23009,7 +23095,7 @@ impl Workspace {
         }
         // The mark follows the cursor and the reading view; a mode or note
         // switch lands here before anything else can notice it.
-        let current = self.current.clone().unwrap_or_default();
+        let current = self.pane_note("outline").unwrap_or_default();
         let active = self.current_heading(cx);
         if active != self.outline_state.active {
             self.outline_state.active = active;
@@ -28316,6 +28402,7 @@ mod tests {
                     kind: "footnotes",
                     shown: true,
                     pinned: false,
+                    linked: false,
                 },
                 None,
             ),

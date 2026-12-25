@@ -2059,9 +2059,12 @@ window opens; then the two remaining controls, each after a probe of what its me
 **Landed 2026-12-25**, on a probe of the same day (`side-tab-menu.mjs`): every sidebar tab has
 Obsidian's menu for its pane; *Close* is run for all of them, with the pane's command bringing it
 back, an emptied dock and `workspace.json` following; *Pin* on Bookmarks and All properties
-([[Specification#A sidebar tab's menu, 2026-12-25]]). **Still open:** *Pin* on the panes that
-follow a note (it must keep the note it had), *Link with tab...*, *Move to new window* and *Split
-down* on a sidebar tab, all drawn greyed; Mod+W in a side pane other than File properties; a
+([[Specification#A sidebar tab's menu, 2026-12-25]]). *Pin* and *Link with tab...* on the panes
+that follow a note (Backlinks, Outgoing links, Outline, File properties) **landed 2026-12-25** on
+a second probe (`side-pane-own-note.mjs`,
+[[Specification#A sidebar pane on a note of its own, 2026-12-25]]). **Still open:** *Pin* on
+Footnotes and the local graph, *Link with tab...* on the panes with no note of their own, *Move
+to new window* and *Split down* on a sidebar tab, all drawn greyed; Mod+W in a side pane other than File properties; a
 dock's tabs in the order the file gives them, and dragging a tab between docks.
 
 ### History back and forward restore the file but not the mode or the scroll

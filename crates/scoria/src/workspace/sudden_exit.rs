@@ -349,7 +349,9 @@ mod tests {
         // The vault is gone (a drive taken out): no folder is made again.
         let gone = dir.path().join("unplugged");
         let copies = write_rescue(&unsaved(&gone, &list, &[("Sub/N.md", "TYPED")]));
-        let copy = dir.path().join("config/kept-copies/abc/N 1.md");
+        // Beside the list, in the folder named after it.
+        let copy = outside_folder(&list).join("N 1.md");
+        assert!(copy.ends_with("kept-copies/abc/N 1.md"));
         let named = copy.to_string_lossy().into_owned();
         assert_eq!(copies, [("Sub/N.md".to_string(), named.clone())]);
         assert_eq!(std::fs::read_to_string(&copy).unwrap(), "TYPED");

@@ -17306,10 +17306,11 @@ impl Workspace {
         last: bool,
         theme: &Theme,
         cx: &mut Context<Self>,
-    ) -> gpui::Div {
+    ) -> gpui::Stateful<gpui::Div> {
         // A stacked group's tabs are its spines, below: the strip keeps
         // only its buttons (observed).
         let tabs: &[Tab] = if view.stacked { &[] } else { &view.tabs };
+        let tab_count = tabs.len();
         let active_ix = view.active_tab;
         let group = view.id;
         let group_active = view.active;
@@ -17343,6 +17344,10 @@ impl Workspace {
         let at_left = first && !show_ribbon && !left_open;
         let at_right = last && !right_open;
         div()
+            // The group's tab list, for assistive technology; a stacked
+            // group's strip holds no tab and is none.
+            .id(("tab-headers", group))
+            .when(!view.stacked, |d| d.a11y_tab_list(tab_count))
             .flex()
             .flex_row()
             .items_end()
@@ -17434,6 +17439,7 @@ impl Workspace {
                 // with a 4 px radius, and that inner box, not the tab, is
                 // what the hover wash paints.
                 crate::hover_preview::hover_row(div().id(("tab", ix)), preview)
+                    .a11y_tab(title.clone(), (ix + 1, tab_count), active)
                     .group("tab")
                     .flex()
                     .flex_row()
@@ -17589,6 +17595,17 @@ impl Workspace {
                             .child(
                                 div()
                                     .id(("tab-close", ix))
+                                    // Obsidian's two names for the two
+                                    // things in this place. An inactive
+                                    // tab's cross is drawn only under the
+                                    // pointer, and a client's click is a
+                                    // press where the button is: on a cross
+                                    // that is not there it would land on
+                                    // the tab. So it is a button only while
+                                    // it is one.
+                                    .when(active || pinned, |d| {
+                                        d.a11y_button(if pinned { "Unpin" } else { "Close" })
+                                    })
                                     .group("tab-close")
                                     .flex_shrink_0()
                                     .w(px(20.))
@@ -17629,6 +17646,7 @@ impl Workspace {
             .child(
                 div()
                     .id("new-tab")
+                    .a11y_button("New tab")
                     .flex_shrink_0()
                     .ml(px(8.))
                     .mr(px(4.))
@@ -19655,6 +19673,7 @@ impl Workspace {
     ) -> impl IntoElement {
         div()
             .id(label)
+            .a11y_tab(label, self.dock_tab_set(label), active)
             .flex_shrink_0()
             .w(px(28.))
             .h(px(25.))
@@ -19693,6 +19712,33 @@ impl Workspace {
                     })
                 }),
             )
+    }
+
+    /// Where a sidebar's tab stands among the tabs its sidebar shows, and
+    /// how many those are, for assistive technology: the position counted
+    /// from 1 and the size. The panes are listed in the order the two
+    /// headers draw them; a pane whose plugin is off has no tab.
+    fn dock_tab_set(&self, label: &str) -> (usize, usize) {
+        let bookmarks = self.state.as_ref().is_some_and(|s| s.bookmarks_enabled());
+        let left = [
+            ("Files", self.left_pane_enabled("file-explorer")),
+            ("Search", self.left_pane_enabled("global-search")),
+            ("Bookmarks", bookmarks),
+        ];
+        let right = [
+            ("Backlinks", RightTab::Backlinks),
+            ("Outgoing links", RightTab::Outgoing),
+            ("Tags", RightTab::Tags),
+            ("All properties", RightTab::Properties),
+            ("Outline", RightTab::Outline),
+            ("File properties", RightTab::FileProperties),
+            ("Footnotes", RightTab::Footnotes),
+            ("Local graph", RightTab::LocalGraph),
+        ]
+        .map(|(name, tab)| (name, self.pane_enabled(tab)));
+        crate::a11y::shown_position(&left, label)
+            .or_else(|| crate::a11y::shown_position(&right, label))
+            .unwrap_or((1, 1))
     }
 
     fn nav_button(
@@ -20208,6 +20254,8 @@ impl Workspace {
                 .gap_1()
                 .children(shown.map(|notice| {
                     div()
+                        .id(("notice", notice.id))
+                        .a11y_notice(notice.text.clone())
                         .max_w(px(360.))
                         .px_3()
                         .py_1()
@@ -20225,6 +20273,7 @@ impl Workspace {
                                 let picked = picked == Some((id, action));
                                 div()
                                     .id(("notice-action", id * 4 + ix as u64))
+                                    .a11y_button(action.label())
                                     .px_1()
                                     .rounded_sm()
                                     .border_1()
@@ -22375,6 +22424,8 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         div()
+            .id("right-dock-tabs")
+            .a11y_tab_list(self.dock_tab_set("Backlinks").1)
             .flex()
             .flex_row()
             .items_center()
@@ -23961,6 +24012,8 @@ impl Render for Workspace {
             .when(!show_ribbon, |d| corners.left().apply(d))
             .child(
                 div()
+                    .id("left-dock-tabs")
+                    .a11y_tab_list(self.dock_tab_set("Files").1)
                     .flex()
                     .flex_row()
                     .items_center()

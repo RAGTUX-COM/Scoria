@@ -280,6 +280,7 @@ impl Render for Chooser {
         let rows = (count.min(12) as f32) * 34.;
         div()
             .id("chooser")
+            .a11y_dialog(None, None)
             .w(px(620.))
             .flex()
             .flex_col()

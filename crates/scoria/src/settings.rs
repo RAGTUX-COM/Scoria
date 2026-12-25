@@ -361,6 +361,10 @@ enum Flag {
     /// A community plugin id in `community-plugins.json`; enabled means
     /// listed.
     CommunityPlugin(String),
+    /// A Scoria plugin id in `scoria-community-plugins.json`; enabled means
+    /// listed. Only a manifest the host can read gets this toggle, so
+    /// nothing builds one when the host is compiled out.
+    #[cfg_attr(not(feature = "plugins"), allow(dead_code))]
     NativePlugin(String),
     /// A CSS snippet by its name (`wider.css` is `wider`); enabled means
     /// listed in `appearance.json`'s `enabledCssSnippets`.

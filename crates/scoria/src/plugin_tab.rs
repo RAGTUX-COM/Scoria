@@ -152,6 +152,7 @@ pub fn dropdown_label<'a>(options: &'a [(String, String)], value: &'a str) -> &'
 #[cfg(feature = "plugins")]
 mod host {
     use super::*;
+    use crate::open_link::shown;
     use scoria_plugin::settings::{Control, Setting, Value};
 
     impl PluginTab {
@@ -160,7 +161,11 @@ mod host {
         pub fn of(tab: scoria_plugin::SettingTab) -> Option<PluginTab> {
             Some(PluginTab {
                 plugin: interned(&tab.plugin)?,
-                name: tab.name,
+                // The labels a plugin or its manifest wrote are drawn with
+                // nothing in them that shows as something else
+                // (`workspace::plugin_text`); a value is the plugin's data
+                // and goes back to it as it came.
+                name: shown(&tab.name),
                 keeps_data: tab.keeps_data,
                 rows: tab
                     .settings
@@ -188,7 +193,7 @@ mod host {
                     options: dropdown
                         .options
                         .into_iter()
-                        .map(|o| (o.value, o.display))
+                        .map(|o| (o.value, shown(&o.display)))
                         .collect(),
                     value: dropdown.value,
                 },
@@ -199,14 +204,14 @@ mod host {
                     value: slider.value,
                 },
                 Control::Button(button) => PluginControl::Button {
-                    text: button.text,
+                    text: shown(&button.text),
                     cta: button.cta,
                     warning: button.warning,
                 },
             };
             PluginRow {
                 id: setting.id,
-                name: setting.name,
+                name: shown(&setting.name),
                 desc: setting.desc,
                 heading: setting.heading,
                 disabled: setting.disabled,

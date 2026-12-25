@@ -655,15 +655,7 @@ impl LinkQuestion {
 }
 
 impl Render for LinkQuestion {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // The question owns the keyboard for as long as it is drawn. A
-        // click already on its way when a link raised it is aimed at the
-        // frame before, where nothing occludes the note: the editor took
-        // the click and the keyboard with it, and the question stood there
-        // with Escape and every other key going to the note behind it.
-        if !self.focus_handle.is_focused(window) {
-            window.focus(&self.focus_handle, cx);
-        }
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.global::<Theme>().clone();
         let t = &theme.tokens;
         let ring = |on: bool, off: gpui::Hsla| {

@@ -119,6 +119,8 @@ mod download_modal;
 
 // Show debug info and Show release notes: the app's commands about itself.
 mod app_info;
+#[cfg(feature = "plugins")]
+mod missing_plugins;
 mod open_address;
 mod plugin_link;
 mod release_notes;
@@ -5972,6 +5974,7 @@ impl Workspace {
         // nothing has been told yet, so the next paint tells it.
         let workspace = runtime.wants_workspace_events();
         self.plugin_menus = runtime.wants_menus();
+        let missing = runtime.missing().to_vec();
         self.native_plugins.replace(runtime);
         // A menu's rows and a suggest modal belong to the runtime that
         // answered them.
@@ -5990,6 +5993,8 @@ impl Workspace {
         for error in errors {
             self.report(format!("Community plugin: {error}"), cx);
         }
+        // An enabled plugin whose folder is gone is no error: said once.
+        self.say_missing_plugins(&state.root, &missing, cx);
         // Settings, if it is up, lists the tabs of the plugins as loaded
         // now; closed, it asks when it next opens.
         if self.settings_window.is_some() || self.modal == Modal::Settings {

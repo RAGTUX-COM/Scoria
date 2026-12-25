@@ -16025,10 +16025,26 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   `protocolHandlers`, a list of the `obsidian://` actions it answers (below, **Links**). A key the host does
   not know makes the plugin fail to load, so a capability is never granted by being ignored.
 - **The enabled list.** `scoria-community-plugins.json` in the configuration folder: an array of
-  ids, written only when a toggle in Settings > Community plugins changes it. It is separate from
+  ids, written only when a toggle in Settings > Community plugins changes it (a toggle
+  turned off removes every copy of its id, one turned on appends it). It is separate from
   Obsidian's `community-plugins.json` on purpose: an id listed there tells Obsidian to load a
   `main.js` the folder may not have, and Obsidian's own list is not taken as leave to run a
   component.
+- **An enabled plugin that is gone** (2026-12-25). An id in the enabled list that is shaped
+  like an id and has no `plugins/<id>/manifest.json` (no folder, or a folder without one) is
+  missing, not a failure to load: Obsidian's Uninstall deletes the folder and leaves Scoria's
+  list naming it (below). The other plugins load as they do. The app says it in one notice,
+  "The community plugin <id> is enabled but is no longer in this vault. Settings > Community
+  plugins can take it off the list." (several ids in one sentence, five named and the rest
+  counted), the first time the id is found missing and not at later opens or loads; an id
+  that comes back and goes again is said again. The ids said are kept under
+  `missing-plugins-said` in `window/<vault id>.json` in Scoria's configuration folder, the key
+  removed when none is missing; nothing in the vault is written. Settings > Community plugins
+  lists each such id under a "Missing plugins" heading after the installed ones, as a row
+  named by the id with its toggle on; turning it off writes `scoria-community-plugins.json`
+  without the id, as turning any plugin off does, and Obsidian's `community-plugins.json` is
+  not read or written for it. A plugin whose manifest is there and does not load is reported
+  as an error at every load, as before.
 - **Commands.** A plugin's command `<command>` is registered as `<id>:<command>`, as Obsidian
   namespaces a community plugin's. Every built-in id and every built-in namespace is reserved, the
   ones of a core plugin that is off included; a plugin claiming one is not loaded.

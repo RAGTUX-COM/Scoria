@@ -1737,6 +1737,10 @@ pub struct Runtime {
     languages: BTreeMap<String, String>,
     /// `obsidian://` action to the id of the plugin that answers it.
     actions: BTreeMap<String, String>,
+    /// The enabled ids with no `manifest.json` to load: plugins that are
+    /// gone, as after Obsidian's Uninstall, which deletes the folder and
+    /// leaves Scoria's list naming it.
+    missing: Vec<String>,
     /// What each code block came out as, so a note drawn again does not
     /// call into the plugin again: a processor sees no vault, so its block's
     /// language, source and note are all its answer can depend on.
@@ -2111,6 +2115,20 @@ fn keep(dir: &Path, file: &Path, code: &[u8]) -> std::io::Result<()> {
         }
     }
     Ok(())
+}
+
+/// Whether an enabled plugin is gone: a well-formed id with no
+/// `manifest.json` under it, which is what makes a folder a plugin to
+/// Obsidian too. Anything else that stops a plugin loading is an error to
+/// report; this is a plugin that was taken away.
+pub fn is_gone(vault: &Vault, id: &str) -> bool {
+    if !valid_id(id) {
+        return false;
+    }
+    let manifest = format!("{}/plugins/{id}/manifest.json", vault.config_dir());
+    vault.write_path(&manifest).is_ok_and(|path| {
+        std::fs::symlink_metadata(path).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+    })
 }
 
 fn load_one(
@@ -2761,7 +2779,11 @@ impl Runtime {
             errors.push("Only the first 32 enabled plugins will be loaded".into());
         }
         for id in enabled.iter().take(32) {
-            if runtime.plugins.contains_key(id) {
+            if runtime.plugins.contains_key(id) || runtime.missing.contains(id) {
+                continue;
+            }
+            if is_gone(vault, id) {
+                runtime.missing.push(id.clone());
                 continue;
             }
             match load_one(&engine, vault, id, cache.as_deref()) {
@@ -2802,6 +2824,12 @@ impl Runtime {
             }
         }
         (runtime, errors)
+    }
+    /// The enabled ids that named no plugin when this was loaded, in the
+    /// enabled list's order: no `manifest.json` in `plugins/<id>/`, or no
+    /// such folder. They are not among the load's errors.
+    pub fn missing(&self) -> &[String] {
+        &self.missing
     }
     /// Whether a plugin renders fences of `language`.
     pub fn claims(&self, language: &str) -> bool {

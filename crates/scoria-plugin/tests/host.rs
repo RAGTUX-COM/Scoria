@@ -343,8 +343,8 @@ fn a_plugin_that_cannot_be_loaded_is_reported_and_skipped() {
         load(ID, r#"{"id":"test-guest","name":"Test Guest"}"#, ID).len(),
         1
     );
-    // Enabled, and not there; and an id that is a path.
-    assert_eq!(load(ID, &manifest(ID, ALL), "missing").len(), 1);
+    // An id that is a path. (One that is only not there is no error:
+    // `an_enabled_plugin_that_is_gone_is_missing_not_an_error`.)
     assert_eq!(load(ID, &manifest(ID, ALL), "../test-guest").len(), 1);
 }
 
@@ -2949,6 +2949,46 @@ fn the_hosts_workspace_events_are_the_worlds() {
         .expect("the event variant")
         .0
         .contains("file-open"));
+}
+
+// ----- an enabled plugin that is gone -----------------------------------------
+
+/// Obsidian's Uninstall deletes a plugin's folder and leaves Scoria's list
+/// naming it. That is not a plugin that failed to load: it is told apart,
+/// so the app can say it once and offer to take it off the list, and the
+/// plugins that are there load as they did.
+#[test]
+fn an_enabled_plugin_that_is_gone_is_missing_not_an_error() {
+    let (dir, vault) = vault_with(ID, &manifest(ID, ALL));
+    // A folder with no manifest is no plugin either, to Obsidian as here.
+    std::fs::create_dir_all(dir.path().join(".obsidian/plugins/emptied")).expect("a folder");
+    let enabled = ["gone", ID, "emptied", "gone"].map(String::from);
+    let (runtime, errors) = load(&vault, &enabled, |_| false);
+    assert_eq!(errors, Vec::<String>::new());
+    assert_eq!(runtime.missing(), ["gone", "emptied"]);
+    assert_eq!(runtime.commands().count(), 16);
+    // Nothing was written for it, the list least of all.
+    assert!(!dir.path().join(".obsidian/plugins/gone").exists());
+    assert!(!dir
+        .path()
+        .join(".obsidian/scoria-community-plugins.json")
+        .exists());
+    // A plugin that is there and broken is still an error, and an id that
+    // is no id is not looked for on the disk.
+    std::fs::write(
+        dir.path().join(".obsidian/plugins/emptied/manifest.json"),
+        "{",
+    )
+    .expect("a manifest");
+    let enabled = ["emptied", "../gone", "a/b"].map(String::from);
+    let (runtime, errors) = load(&vault, &enabled, |_| false);
+    assert_eq!(errors.len(), 3, "{errors:?}");
+    assert!(runtime.missing().is_empty());
+    // With every enabled plugin gone there is still a runtime to ask.
+    let (runtime, errors) = load(&vault, &["gone".to_string()], |_| false);
+    assert_eq!(errors, Vec::<String>::new());
+    assert_eq!(runtime.missing(), ["gone"]);
+    assert_eq!(runtime.commands().count(), 0);
 }
 
 // ----- protocol handlers -----------------------------------------------------

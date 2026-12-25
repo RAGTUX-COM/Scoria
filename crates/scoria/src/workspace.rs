@@ -7123,31 +7123,115 @@ impl Workspace {
     /// there makes nothing and says so in Obsidian's words. No notice when
     /// it works. Observed on 1.15.0 on 2026-11-09.
     fn create_unique_note(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(state) = self.state.clone() else {
-            return;
-        };
-        let template = state.zk_prefixer().template.clone().unwrap_or_default();
-        let picked = state.unique_note_path(&now());
-        let path = match picked {
-            Ok(path) => path,
-            Err(err) => return self.report(err.to_string(), cx),
-        };
-        // `{{title}}` is the new name, `{{date}}` and `{{time}}` the
-        // Templates expansion's (observed: `YYYY-MM-DD` and `HH:mm` with no
-        // templates.json), at the clock rather than at the minute the name
-        // moved to -- the probe's template run had no taken name to tell
-        // the two apart.
-        let text = self.daily_template_text(&state, &template, &path, cx);
-        let created = state.create_note(&path, &text);
-        match created {
-            Ok(changes) => {
-                self.after_changes(changes, cx);
+        let made = self.make_unique_note(None, cx);
+        match made {
+            Ok(path) => {
                 self.open_file(path, None, cx);
                 let mode = self.editing_mode();
                 self.set_mode(mode, window, cx);
             }
             Err(err) => self.report(err, cx),
         }
+    }
+
+    /// The unique note itself, made and not opened: its path, or why there
+    /// is none in the words the command reports. `content` is a link's
+    /// (`obsidian://unique?content=…`), written a line below the template's
+    /// text when the plugin has a template (`TEMPLATE x\n` and `CONTENT`
+    /// made `TEMPLATE x\n\nCONTENT`) and alone when it has none, as
+    /// Obsidian 1.15.1 wrote it
+    /// ([[Specification#The unique and choose-vault URI actions, Obsidian 1.15.1]]).
+    /// The name is never the caller's: it is `zk-prefixer.json`'s format
+    /// at the clock, moved on while a note has it, so nothing that exists
+    /// is written over.
+    fn make_unique_note(
+        &mut self,
+        content: Option<&str>,
+        cx: &mut Context<Self>,
+    ) -> Result<String, String> {
+        let Some(state) = self.state.clone() else {
+            return Err("no vault is open".to_string());
+        };
+        let template = state.zk_prefixer().template.clone().unwrap_or_default();
+        let path = state.unique_note_path(&now()).map_err(|e| e.to_string())?;
+        // `{{title}}` is the new name, `{{date}}` and `{{time}}` the
+        // Templates expansion's (observed: `YYYY-MM-DD` and `HH:mm` with no
+        // templates.json), at the clock rather than at the minute the name
+        // moved to -- the probe's template run had no taken name to tell
+        // the two apart.
+        let mut text = self.daily_template_text(&state, &template, &path, cx);
+        if let Some(content) = content.filter(|c| !c.is_empty()) {
+            if !text.is_empty() {
+                text.push('\n');
+            }
+            text.push_str(content);
+        }
+        let changes = state.create_note(&path, &text)?;
+        self.after_changes(changes, cx);
+        Ok(path)
+    }
+
+    /// `obsidian://unique`: the Unique note creator's note from a link. A
+    /// link is not a gesture, so this does what `new` does and no more: it
+    /// makes one new file, never writes into one that exists (the name is
+    /// the plugin's and a taken one moves on), and says what went wrong to
+    /// the caller with the vault's and the link's words made plain. What
+    /// it reads of the person's that `new` does not is the clipboard, for
+    /// `clipboard`, which goes into their own vault and nowhere else. With
+    /// the plugin off the action is nobody's, as in Obsidian.
+    fn unique_from_link(
+        &mut self,
+        content: Option<String>,
+        clipboard: bool,
+        silent: bool,
+        pane: crate::uri::Pane,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        use crate::uri::Pane;
+        let on = (self.state.as_ref()).is_some_and(|s| s.core_plugin_enabled("zk-prefixer"));
+        if !on {
+            let said = crate::uri::unknown_action("unique");
+            self.report(format!("Link refused: {said}"), cx);
+            return Err(said);
+        }
+        let content = if clipboard {
+            cx.read_from_clipboard().and_then(|item| item.text())
+        } else {
+            content
+        };
+        let path = match self.make_unique_note(content.as_deref(), cx) {
+            Ok(path) => path,
+            Err(err) => {
+                // The command's own notice, since nobody at a browser
+                // reads what the caller is told.
+                let said = crate::uri::no_unique_note(&err);
+                self.report(said.clone(), cx);
+                return Err(said);
+            }
+        };
+        if silent {
+            return Ok(());
+        }
+        match pane {
+            Pane::Current => self.open_file(path, None, cx),
+            Pane::Tab => self.open_in_new_tab(path, None, cx),
+            Pane::Split => self.open_to_right(path, window, cx),
+            Pane::Window => return self.open_unique_in_window(path, window, cx),
+        }
+        let mode = self.editing_mode();
+        self.set_mode(mode, window, cx);
+        Ok(())
+    }
+
+    fn open_unique_in_window(
+        &mut self,
+        path: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        self.open_path_in_new_window(path, window, cx);
+        Ok(())
     }
 
     /// Unique note creator's *Add unique internal link*: `[[name]]` at the
@@ -19159,9 +19243,22 @@ impl Workspace {
             | Uri::New { vault, .. }
             | Uri::Search { vault, .. }
             | Uri::Daily { vault }
+            | Uri::Unique { vault, .. }
             | Uri::Other { vault, .. } => vault.clone(),
+            // The chooser is for any vault: no `vault` is read.
+            Uri::ChooseVault => None,
         };
-        if !names_vault(vault.as_deref(), &vault_name) {
+        // A vault is named by its folder or by its id in the machine's
+        // list, which is what `obsidian://…?vault=<id>` carries.
+        let by_id = || {
+            let registry = scoria_vault::registry::VaultRegistry::open().ok().flatten();
+            let id = registry
+                .as_ref()
+                .and_then(|r| r.find(&state.root))
+                .map(|(id, _)| id.to_string());
+            id.is_some() && id.as_deref() == vault.as_deref()
+        };
+        if !names_vault(vault.as_deref(), &vault_name) && !by_id() {
             // The name is the link's writing: its start, made plain.
             let refusal = format!(
                 "the URI names the vault {}; this window shows {vault_name}",
@@ -19241,6 +19338,19 @@ impl Workspace {
             }
             Uri::Daily { .. } => {
                 self.open_daily(None, window, cx);
+                Ok(())
+            }
+            Uri::Unique {
+                content,
+                clipboard,
+                silent,
+                pane,
+                ..
+            } => self.unique_from_link(content, clipboard, silent, pane, window, cx),
+            // The vault manager, as "Manage vaults..." raises it: Obsidian
+            // opens its chooser window and leaves the vault's as it was.
+            Uri::ChooseVault => {
+                self.open_vault_manager(window, cx);
                 Ok(())
             }
             Uri::Other { action, params, .. } => self

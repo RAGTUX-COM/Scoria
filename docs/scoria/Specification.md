@@ -3832,6 +3832,89 @@ that starts it, is not drawn; a line has one such widget, a second embed on it s
 and Export to PDF prints a note embedded in a heading, a cell or a title as its name, muted,
 not as the note.
 
+## The unique and choose-vault URI actions, Obsidian 1.15.1
+
+Observed on 2026-12-25 over CDP (`tools/obsidian-probe/uri-unique-choose-vault.mjs`, results
+`tools/obsidian-probe/results/2026-12-25-uri-unique-choose-vault.json`), Obsidian 1.15.1 on
+Linux (the window title read `Obsidian 1.15.1` at the start and the end of every launch;
+installer build `obsidian/1.13.7`) in a private headless sway with its own data folder
+(`updateDisabled`), two vaults on its list, `vaultB` open and `vaultB-other` not. Each link was
+handed over as a browser hands one: a second `obsidian <uri>` on the same data folder. The run
+took eight launches, since a link Obsidian answers with a dialog of its own stops the window
+answering.
+
+**`obsidian://unique`**, with the Unique note creator on:
+
+| Link | What happened |
+| --- | --- |
+| `unique` | `YYYYMMDDHHmm.md`, empty, in the vault's root (the plugin's defaults), opened in the tab in hand, in Live Preview, also from a tab in reading view; no notice. A second link in the same minute made the next minute's name |
+| `?content=Hello%0Aworld` | the file's bytes are `Hello\nworld`; `content=` (empty) an empty note |
+| `?clipboard`, `?clipboard=true` | the note's text is the clipboard's; with `&content=TYPED` beside it, still the clipboard's |
+| `?silent`, `?silent=true` | the note is made and not opened: the tab in hand keeps its note |
+| `?paneType=tab` | opened in a new tab of the same group, which becomes the active one |
+| `?paneType=split` | opened in a new group beside the first (two groups, split vertically) |
+| `?paneType=window` | opened in a popout window |
+| `?paneType=bogus`, `=true`, `?newpane=true` | the tab in hand |
+| `?append`, `?prepend`, `?overwrite`, `?name=Named`, `?file=Home` | no effect: a new note with the unique name and the content |
+| `?vault=vaultB`, `?vault=<the vault's id>`, `?vault=VAULTB` | as with no `vault`: the name is matched without regard to case |
+| `obsidian://UNIQUE` | notice "Unrecognized URI action: UNIQUE", nothing made |
+| `zk-prefixer.json` `{"folder":"Zettel","template":"Tpl"}`, the template `TEMPLATE {{title}}\n` | `Zettel/<name>.md` holding `TEMPLATE <name>\n`; with `content=CONTENT`, `TEMPLATE <name>\n\nCONTENT`; `silent` the same file, not opened |
+| a `folder` that is not there | notice "Failed to create unique note. Folder “NoSuchFolder” not found.", nothing made |
+| `content` of 20,000 characters | written whole |
+| `content` starting with frontmatter (`---\ntags: [x]\n---\n# H\n[[Home]]`) | written with the frontmatter re-serialized: `tags:\n  - x` |
+| `?path=Sub%2FPathed.md&content=P` | nothing was made and the window answered no CDP call afterwards, twice; what it showed was not captured |
+| `?vault=vaultB-other` (known, not open) | that vault opens in a window of its own and the note is made **there** and shown there; a second such link makes a second note there, the first window untouched |
+| `?vault=no-such-vault-of-the-probe` | nothing made in either vault and the window answered no CDP call afterwards -- the "Vault not found" dialog of [[#Scoria plugins (experimental)]]'s probe, not captured here |
+
+With the plugin **off**, every form (`unique`, `?content=…`, `?vault=vaultB&content=…`,
+`?paneType=…`) gives the notice "Unrecognized URI action: unique" and makes nothing; turned on
+again, the next link makes its note.
+
+**`obsidian://choose-vault`** opens the vault chooser, the window Obsidian starts with when no
+vault is open (`starter.html`, titled "Obsidian", listing the two vaults), and leaves the vault's
+window as it was: the same note, no notice, no file. So do `choose-vault/`,
+`?vault=vaultB` (the open one), `?vault=vaultB-other` (which is **not** opened by it),
+`?vault=no-such-vault` (no dialog; the window still answered) and
+`?content=x&paneType=tab&file=Home&path=Home.md`. Two links in a row leave one chooser, not two.
+`obsidian://Choose-Vault` is "Unrecognized URI action: Choose-Vault".
+
+Not probed: a parameter's key in another case (`panetype`), a template that does not end in a
+newline before a `content`, `paneType` with `silent`, and either action with no vault open at
+all.
+
+Scoria, since 2026-12-25 (`crates/scoria/src/uri.rs`, `Workspace::handle_uri`). Both actions
+were refused before as actions nobody has.
+
+- `unique` is the Unique note creator's own note (`make_unique_note`, which the command
+  `zk-prefixer` shares): the plugin's folder, format and template, a taken name moved on. `content`
+  is written alone, or a line below the template's text; `clipboard` takes the clipboard's text
+  and wins; `silent` does not open it; `paneType` `tab`, `split` and `window` open it in a new
+  tab, a group to the right and a popout, anything else the tab in hand, in the editing view.
+  `name`, `file`, `path`, `append`, `prepend` and `overwrite` are not read. With the plugin off
+  it is refused as an unknown action, and so is `UNIQUE`, named as written. The missing folder's
+  notice is Obsidian's.
+- A link is not a gesture, so `unique` follows `new`: it only ever makes one new file, at a
+  name the link cannot choose, and never writes into a note that exists. What it says back to
+  the caller, the folder's name included, goes through `uri::no_unique_note`
+  (`open_link::shown_start`: 300 characters, control and direction characters as their
+  numbers).
+- `choose-vault` raises the vault manager, as "Manage vaults..." does, once however often it is
+  asked, whatever else the link carries; its `vault` is not read, not even to refuse it.
+- `vault`: a window acts on a link naming its own vault, by folder name in any case or by its
+  id in the machine's list (the id is new here, for every action), and refuses one naming
+  another. A launch whose link names a vault of the list that no window shows now opens that
+  vault and acts there (`scoria --uri 'obsidian://unique?vault=Rocks'` with Rocks closed), as
+  Obsidian does; a name nobody knows is refused in the window the launch reaches, with the
+  name's start made plain, where Obsidian raises its dialog.
+
+Where Scoria still differs: `content` is written as given, its frontmatter not re-serialized;
+`path` is ignored rather than whatever Obsidian did with it; a window never opens another vault
+for a link that reaches it over the control socket; and a refusal is in Scoria's words ("Link
+refused: unknown obsidian:// action: unique") rather than "Unrecognized URI action: unique". Held by
+`unique_keeps_content_clipboard_silent_and_the_pane`, `choose_vault_carries_nothing` and the
+`BUILT_IN` check against `scoria_plugin::RESERVED_ACTIONS`; driven over the control socket's
+`uri`, with `--uri` at launch and through a second run's handover, files compared byte for byte.
+
 ## Observed UI rules, Obsidian 1.14.5 (installer build 1.13.7)
 
 Observed on 2026-10-25 over CDP — `tools/obsidian-probe/ui-rules.mjs`,
@@ -17607,11 +17690,13 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   `vault` no vault answers to raises the dialog "Vault not found. Unable to find a vault for
   the URL <uri>", seen once in a screenshot, after which the window answered no CDP call).
   - *Which links.* `obsidian://<action>?…` or `scoria://…`, from the command line, a second
-    `scoria`, or the control socket's `uri`. The action is lower-cased; the four Scoria answers
-    itself are decided first; any other goes to the enabled plugin that lists it, and one nobody
+    `scoria`, or the control socket's `uri`. The action is lower-cased; the six Scoria answers
+    itself are decided first (`open`, `new`, `search`, `daily`, and since 2026-12-25 `unique`
+    and `choose-vault`, those two only as written, see
+    [[#The unique and choose-vault URI actions, Obsidian 1.15.1]]); any other goes to the enabled plugin that lists it, and one nobody
     lists is refused with "unknown obsidian:// action: <its first 64 characters>". A `vault`
     parameter naming another vault refuses the link.
-  - *A refusal.* A link with an action that is not one of the four, refused for any reason
+  - *A refusal.* A link with an action that is not one of the six, refused for any reason
     here or below, is said in the window as the notice "Link refused: <reason>", and the same
     reason goes to the caller (the control socket's `error`, the terminal). What the reason
     has of the link is its action's or its vault name's first 64 characters, the whole at most

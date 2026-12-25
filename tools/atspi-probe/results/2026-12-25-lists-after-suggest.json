@@ -1,0 +1,804 @@
+[
+ {
+  "role": "application",
+  "name": "scoria",
+  "states": [],
+  "interfaces": [
+   "Accessible",
+   "Application"
+  ],
+  "children": [
+   {
+    "role": "frame",
+    "name": "Beta - vault-after - Scoria",
+    "states": [
+     "active",
+     "enabled",
+     "focusable",
+     "focused",
+     "sensitive",
+     "showing",
+     "visible"
+    ],
+    "extents": [
+     -1,
+     -1,
+     -1,
+     -1
+    ],
+    "interfaces": [
+     "Accessible",
+     "Component"
+    ],
+    "children": [
+     {
+      "role": "tool bar",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "vertical",
+       "visible"
+      ],
+      "extents": [
+       0,
+       40,
+       44,
+       960
+      ],
+      "interfaces": [
+       "Accessible",
+       "Component",
+       "Selection"
+      ],
+      "children": [
+       {
+        "role": "button",
+        "name": "Open quick switcher",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         7,
+         48,
+         28,
+         24
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "button",
+        "name": "Open graph view",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         7,
+         78,
+         28,
+         24
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "button",
+        "name": "Create new canvas",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         7,
+         108,
+         28,
+         24
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "button",
+        "name": "Open today's daily note",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         7,
+         138,
+         28,
+         24
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "button",
+        "name": "Insert template",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         7,
+         168,
+         28,
+         24
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "button",
+        "name": "Open command palette",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         7,
+         198,
+         28,
+         24
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "button",
+        "name": "Create new base",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         7,
+         228,
+         28,
+         24
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       }
+      ]
+     },
+     {
+      "role": "entry",
+      "name": "Search...",
+      "states": [
+       "editable",
+       "enabled",
+       "focusable",
+       "selectable-text",
+       "sensitive",
+       "showing",
+       "single-line",
+       "visible"
+      ],
+      "text": {
+       "text": "basalt",
+       "caret": 6,
+       "selections": []
+      },
+      "relations": {
+       "controller-for": [
+        "tree"
+       ]
+      },
+      "extents": [
+       56,
+       52,
+       244,
+       30
+      ],
+      "interfaces": [
+       "Accessible",
+       "Component",
+       "Text"
+      ]
+     },
+     {
+      "role": "tree",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "visible"
+      ],
+      "extents": [
+       44,
+       125,
+       300,
+       835
+      ],
+      "interfaces": [
+       "Accessible",
+       "Component",
+       "Selection"
+      ],
+      "children": [
+       {
+        "role": "tree item",
+        "name": "Alpha",
+        "description": "1",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "posinset": "1"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         56,
+         137,
+         276,
+         25
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "tree item",
+        "name": "Alpha note about basalt.",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "posinset": "1"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         56,
+         166,
+         276,
+         34
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "tree item",
+        "name": "Basalt",
+        "description": "1",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "posinset": "2"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         56,
+         196,
+         276,
+         25
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "tree item",
+        "name": "Basalt is a rock.",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "posinset": "1"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         56,
+         225,
+         276,
+         34
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "tree item",
+        "name": "Beta",
+        "description": "1",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "posinset": "3"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         56,
+         255,
+         276,
+         25
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "tree item",
+        "name": "Beta note, basalt again.",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "posinset": "1"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         56,
+         284,
+         276,
+         34
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "tree item",
+        "name": "Scoria",
+        "description": "1",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "posinset": "4"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         56,
+         314,
+         276,
+         25
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "tree item",
+        "name": "Scoria is a basalt froth.",
+        "states": [
+         "enabled",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "posinset": "1"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         56,
+         343,
+         276,
+         34
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       }
+      ]
+     },
+     {
+      "role": "list box",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "vertical",
+       "visible"
+      ],
+      "extents": [
+       472,
+       220,
+       380,
+       166
+      ],
+      "interfaces": [
+       "Accessible",
+       "Component",
+       "Selection"
+      ],
+      "children": [
+       {
+        "role": "list item",
+        "name": "Alpha",
+        "states": [
+         "enabled",
+         "selectable",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "posinset": "1",
+         "setsize": "6"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         477,
+         225,
+         370,
+         26
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "list item",
+        "name": "Beta",
+        "states": [
+         "enabled",
+         "selectable",
+         "selected",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "posinset": "2",
+         "setsize": "6"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         477,
+         251,
+         370,
+         26
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "list item",
+        "name": "Rocks/Basalt",
+        "description": "Rocks",
+        "states": [
+         "enabled",
+         "selectable",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "posinset": "3",
+         "setsize": "6"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         477,
+         277,
+         370,
+         26
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "list item",
+        "name": "Rocks/Scoria",
+        "description": "Rocks",
+        "states": [
+         "enabled",
+         "selectable",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "setsize": "6",
+         "posinset": "4"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         477,
+         303,
+         370,
+         26
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "list item",
+        "name": "Templates/Daily",
+        "description": "Templates",
+        "states": [
+         "enabled",
+         "selectable",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "setsize": "6",
+         "posinset": "5"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         477,
+         329,
+         370,
+         26
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       },
+       {
+        "role": "list item",
+        "name": "Templates/Meeting",
+        "description": "Templates",
+        "states": [
+         "enabled",
+         "selectable",
+         "sensitive",
+         "showing",
+         "visible"
+        ],
+        "attributes": {
+         "setsize": "6",
+         "posinset": "6"
+        },
+        "actions": [
+         "click"
+        ],
+        "extents": [
+         477,
+         355,
+         370,
+         26
+        ],
+        "interfaces": [
+         "Accessible",
+         "Action",
+         "Component"
+        ]
+       }
+      ]
+     },
+     {
+      "role": "button",
+      "name": "Collapse results",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "visible"
+      ],
+      "actions": [
+       "click"
+      ],
+      "extents": [
+       1391,
+       48,
+       28,
+       24
+      ],
+      "interfaces": [
+       "Accessible",
+       "Action",
+       "Component"
+      ]
+     },
+     {
+      "role": "button",
+      "name": "Show more context",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "visible"
+      ],
+      "actions": [
+       "click"
+      ],
+      "extents": [
+       1421,
+       48,
+       28,
+       24
+      ],
+      "interfaces": [
+       "Accessible",
+       "Action",
+       "Component"
+      ]
+     },
+     {
+      "role": "button",
+      "name": "Change sort order",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "visible"
+      ],
+      "actions": [
+       "click"
+      ],
+      "extents": [
+       1451,
+       48,
+       28,
+       24
+      ],
+      "interfaces": [
+       "Accessible",
+       "Action",
+       "Component"
+      ]
+     },
+     {
+      "role": "button",
+      "name": "Show search filter",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "visible"
+      ],
+      "actions": [
+       "click"
+      ],
+      "extents": [
+       1481,
+       48,
+       28,
+       24
+      ],
+      "interfaces": [
+       "Accessible",
+       "Action",
+       "Component"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]

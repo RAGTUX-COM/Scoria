@@ -14,6 +14,7 @@
 //! the file's last snapshot is not taken again. Snapshots older than
 //! `keepDays` are dropped by [`SnapshotStore::prune`].
 
+use scoria_text::merge::{line_steps, LineStep};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, Write};
@@ -229,40 +230,19 @@ pub enum DiffLine {
 pub fn diff_lines(old: &str, new: &str) -> Vec<DiffLine> {
     let a: Vec<&str> = old.lines().collect();
     let b: Vec<&str> = new.lines().collect();
-    if a.len() > 4000 || b.len() > 4000 {
+    let Some(steps) = line_steps(&a, &b) else {
         let mut out: Vec<DiffLine> = a.iter().map(|l| DiffLine::Removed(l.to_string())).collect();
         out.extend(b.iter().map(|l| DiffLine::Added(l.to_string())));
         return out;
-    }
-    let (n, m) = (a.len(), b.len());
-    let mut lcs = vec![vec![0u32; m + 1]; n + 1];
-    for i in (0..n).rev() {
-        for j in (0..m).rev() {
-            lcs[i][j] = if a[i] == b[j] {
-                lcs[i + 1][j + 1] + 1
-            } else {
-                lcs[i + 1][j].max(lcs[i][j + 1])
-            };
-        }
-    }
-    let (mut i, mut j) = (0, 0);
-    let mut out = Vec::new();
-    while i < n && j < m {
-        if a[i] == b[j] {
-            out.push(DiffLine::Same(a[i].to_string()));
-            i += 1;
-            j += 1;
-        } else if lcs[i + 1][j] >= lcs[i][j + 1] {
-            out.push(DiffLine::Removed(a[i].to_string()));
-            i += 1;
-        } else {
-            out.push(DiffLine::Added(b[j].to_string()));
-            j += 1;
-        }
-    }
-    out.extend(a[i..].iter().map(|l| DiffLine::Removed(l.to_string())));
-    out.extend(b[j..].iter().map(|l| DiffLine::Added(l.to_string())));
-    out
+    };
+    steps
+        .into_iter()
+        .map(|step| match step {
+            LineStep::Same(i, _) => DiffLine::Same(a[i].to_string()),
+            LineStep::Removed(i) => DiffLine::Removed(a[i].to_string()),
+            LineStep::Added(j) => DiffLine::Added(b[j].to_string()),
+        })
+        .collect()
 }
 
 /// A row of "Show changes" once the unchanged lines are folded: a line of

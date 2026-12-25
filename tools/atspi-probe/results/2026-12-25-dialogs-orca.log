@@ -1,0 +1,84 @@
+04:00:01.479661 - SPEECH OUTPUT: 'Screen reader on.'
+04:00:01.480878 - BRAILLE LINE:  'Screen reader on.'
+04:00:01.513049 - FOCUS MANAGER: Changing locus of focus from None to [frame: 'Beta - vault-orca - Scoria' (0x729630968580)] . Notify: True
+04:00:01.534727 - SPEECH OUTPUT: 'Beta - vault-orca - Scoria'
+04:00:01.551091 - BRAILLE LINE:  'scoria application Beta - vault-orca - Scoria frame'
+# delete confirmation opens
+04:00:09.592193 - FOCUS MANAGER: Changing locus of focus from [frame: 'Beta - vault-orca - Scoria' (0x729630968580)]  to [dialog: 'Delete "Beta.md"?' (0x7296274bffc0)] . Notify: True
+04:00:09.610731 - SPEECH OUTPUT: 'Delete "Beta.md"?'
+04:00:09.610801 - SPEECH OUTPUT: 'dialog It will be moved to the system trash. It will be moved to the system trash.'
+04:00:09.620516 - BRAILLE LINE:  'scoria application Beta - vault-orca - Scoria frame Delete "Beta.md"? dialog It will be moved to the system trash. It will be moved to the system trash.'
+# escape
+04:00:14.619836 - FOCUS MANAGER: Changing locus of focus from [dialog: 'Delete "Beta.md"?' (0x7296274bffc0)]  to [frame: 'Beta - vault-orca - Scoria' (0x729630968580)] . Notify: True
+04:00:14.632444 - SPEECH OUTPUT: 'Beta - vault-orca - Scoria'
+04:00:14.632510 - SPEECH OUTPUT: 'frame'
+04:00:14.638940 - BRAILLE LINE:  'scoria application Beta - vault-orca - Scoria frame'
+# move file prompt opens
+04:00:18.664199 - FOCUS MANAGER: Changing locus of focus from [frame: 'Beta - vault-orca - Scoria' (0x729630968580)]  to [entry: 'Type a folder' (0x729630a1f4c0)] . Notify: True
+04:00:18.689325 - SPEECH OUTPUT: 'Move file to...'
+04:00:18.689389 - SPEECH OUTPUT: 'dialog Beta.md'
+04:00:18.689520 - SPEECH OUTPUT: 'Type a folder'
+04:00:18.689598 - SPEECH OUTPUT: 'entry.'
+04:00:18.692544 - BRAILLE LINE:  'Type a folder  $l'
+# escape
+04:00:23.703349 - FOCUS MANAGER: Changing locus of focus from [entry: 'Type a folder' (0x729630a1f4c0)]  to [frame: 'Beta - vault-orca - Scoria' (0x729630968580)] . Notify: True
+04:00:23.724217 - SPEECH OUTPUT: 'Beta - vault-orca - Scoria'
+04:00:23.724288 - SPEECH OUTPUT: 'frame'
+04:00:23.730935 - BRAILLE LINE:  'scoria application Beta - vault-orca - Scoria frame'
+# link question opens
+04:00:27.755808 - FOCUS MANAGER: Changing locus of focus from [frame: 'Alpha - vault-orca - Scoria' (0x729630968580)]  to [tree item: 'Alpha' (0x729630995600)] . Notify: True
+04:00:27.770642 - SPEECH OUTPUT: 'Alpha.'
+04:00:27.772931 - BRAILLE LINE:  'Alpha'
+04:00:28.337378 - FOCUS MANAGER: Changing locus of focus from [tree item: 'Alpha' (0x729630995600)]  to [button: 'Cancel' (0x7296274cfe80)] . Notify: True
+04:00:28.364280 - SPEECH OUTPUT: 'Open external link?'
+04:00:28.364339 - SPEECH OUTPUT: 'dialog This link will open an external application outside of Scoria. Only proceed if you trust the source of this link.
+                  mailto:desk@example.invalid'
+04:00:28.364547 - SPEECH OUTPUT: 'Cancel'
+04:00:28.364588 - SPEECH OUTPUT: 'button.'
+04:00:28.377103 - BRAILLE LINE:  'scoria application Alpha - vault-orca - Scoria frame This link will open an external application outside of Scoria. Only proceed if you trust the source of this link.
+                  mailto:desk@example.invalid Open external link? dialog This link will open an external application outside of Scoria. Only proceed if you trust the source of this link.
+                  mailto:desk@example.invalid Cancel button'
+# tab
+04:00:33.371315 - FOCUS MANAGER: Changing locus of focus from [button: 'Cancel' (0x7296274cfe80)]  to [toggle button: 'Always open mailto:// links' (0x7296274bf880)] . Notify: True
+04:00:33.387760 - SPEECH OUTPUT: 'Always open mailto:// links'
+04:00:33.387833 - SPEECH OUTPUT: 'toggle button not pressed.'
+04:00:33.400972 - BRAILLE LINE:  'scoria application Alpha - vault-orca - Scoria frame This link will open an external application outside of Scoria. Only proceed if you trust the source of this link.
+                  mailto:desk@example.invalid Open external link? dialog This link will open an external application outside of Scoria. Only proceed if you trust the source of this link.
+                  mailto:desk@example.invalid & y Always open mailto:// links toggle button'
+# tab
+04:00:37.411777 - FOCUS MANAGER: Changing locus of focus from [toggle button: 'Always open mailto:// links' (0x7296274bf880)]  to [button: 'Open Link' (0x7296272e1040)] . Notify: True
+04:00:37.432765 - SPEECH OUTPUT: 'Open Link'
+04:00:37.432864 - SPEECH OUTPUT: 'button.'
+04:00:37.447098 - BRAILLE LINE:  'scoria application Alpha - vault-orca - Scoria frame This link will open an external application outside of Scoria. Only proceed if you trust the source of this link.
+                  mailto:desk@example.invalid Open external link? dialog This link will open an external application outside of Scoria. Only proceed if you trust the source of this link.
+                  mailto:desk@example.invalid Open Link button'
+# escape
+04:00:41.449471 - FOCUS MANAGER: Changing locus of focus from [button: 'Open Link' (0x7296272e1040)]  to [frame: 'Alpha - vault-orca - Scoria' (0x729630968580)] . Notify: True
+04:00:41.463267 - SPEECH OUTPUT: 'Alpha - vault-orca - Scoria'
+04:00:41.463351 - SPEECH OUTPUT: 'frame'
+04:00:41.469356 - BRAILLE LINE:  'scoria application Alpha - vault-orca - Scoria frame'
+# settings opens
+04:00:45.512557 - FOCUS MANAGER: Changing locus of focus from [frame: 'Alpha - vault-orca - Scoria' (0x729630968580)]  to [dialog: 'Settings' (0x7296272e1d80)] . Notify: True
+04:00:45.526442 - SPEECH OUTPUT: 'Settings'
+04:00:45.526494 - SPEECH OUTPUT: 'dialog'
+04:00:45.535635 - BRAILLE LINE:  'scoria application Alpha - vault-orca - Scoria frame Settings dialog'
+# escape
+04:00:50.529151 - FOCUS MANAGER: Changing locus of focus from [dialog: 'Settings' (0x7296272e1d80)]  to [frame: 'Alpha - vault-orca - Scoria' (0x729630968580)] . Notify: True
+04:00:50.546830 - SPEECH OUTPUT: 'Alpha - vault-orca - Scoria'
+04:00:50.546893 - SPEECH OUTPUT: 'frame'
+04:00:50.554016 - BRAILLE LINE:  'scoria application Alpha - vault-orca - Scoria frame'
+# palette opens
+04:00:54.599365 - FOCUS MANAGER: Changing locus of focus from [frame: 'Alpha - vault-orca - Scoria' (0x729630968580)]  to [list item: 'Command palette: Open command palette' (0x7296272e1440)] . Notify: True
+04:00:54.635583 - SPEECH OUTPUT: 'dialog'
+04:00:54.635665 - SPEECH OUTPUT: 'List with 14 items'
+04:00:54.635733 - SPEECH OUTPUT: 'Command palette: Open command palette.'
+04:00:54.650514 - BRAILLE LINE:  'scoria application Alpha - vault-orca - Scoria frame dialog Command palette: Open command palette list box Command palette: Open command palette'
+# escape
+04:00:59.630346 - FOCUS MANAGER: Changing locus of focus from [list item: 'Command palette: Open command palette' (0x7296272e1440)]  to [frame: 'Alpha - vault-orca - Scoria' (0x729630968580)] . Notify: True
+04:00:59.654845 - SPEECH OUTPUT: 'Alpha - vault-orca - Scoria'
+04:00:59.654916 - SPEECH OUTPUT: 'frame'
+04:00:59.662249 - BRAILLE LINE:  'scoria application Alpha - vault-orca - Scoria frame'
+# notice (copy path)
+04:01:03.664276 - SPEECH OUTPUT: 'Copied to your clipboard'
+04:01:03.665749 - BRAILLE LINE:  'Copied to your clipboard'
+04:01:08.666398 - BRAILLE LINE:  'scoria application Alpha - vault-orca - Scoria frame'

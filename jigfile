@@ -282,6 +282,16 @@ clippy-ci:
     CARGO_TARGET_DIR="$CARGO_TARGET_DIR/clippy-$version" RUSTFLAGS="-D warnings" \
         cargo clippy --workspace --all-targets
 
+# Lint the app with plugins off, as CI's "App without plugins" job does
+#
+# `plugins` is the app's one cargo feature and is on by default, so no other
+# recipe compiles the code its gates leave when the plugin host is out.
+# Warnings are errors here through clippy's own flag rather than CI's
+# RUSTFLAGS, which would rebuild every dependency in the target directory.
+[group("lint")]
+clippy-no-plugins:
+    cargo clippy -p scoria --no-default-features --all-targets --locked -- -D warnings
+
 # The CI lint job, step for step: formatting, the library tests, clippy without the app
 [group("lint")]
 ci:

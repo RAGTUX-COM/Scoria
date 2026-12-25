@@ -10,17 +10,24 @@ Run it inside the private session `session.sh` starts, never on the desktop:
     tools/atspi-probe/session.sh run tools/atspi-probe/dump.py --click "Open command palette"
     tools/atspi-probe/session.sh run tools/atspi-probe/dump.py --focused
     tools/atspi-probe/session.sh run tools/atspi-probe/dump.py --select "Search..." 0 3
+    tools/atspi-probe/session.sh run tools/atspi-probe/dump.py --listen 10
 
 `--click NAME` runs the first action (AccessKit names it `click`) of the
-first object called NAME and reports what it returned; `--focused` prints the
+first object called NAME and reports what it returned (`--role ROLE` with
+it takes the first of that role, a note's tab rather than its row in
+Files); `--focused` prints the
 one object whose state says it has the focus, under the path to it;
 `--select NAME START END` moves a field's selection, or its caret when the
 two are equal, through the Text interface, as a screen reader's review
-commands do; `--app` keeps only
+commands do; `--listen SECONDS` prints the announcements made in that time
+(`object:announcement`, what a live region sends when it comes up or its
+text changes: the source, the text and whether it is polite or assertive),
+one line each as they arrive; `--app` keeps only
 the applications whose name contains the string. An object with the Text
 interface is shown with its text, its caret and its selections, and every
 object with its attributes (`level`, `posinset`, `setsize`,
-`placeholder-text`). Needs `Atspi` through
+`placeholder-text`) and its relations (`controller-for=(list box)`, each
+target by its role and name). Needs `Atspi` through
 gobject-introspection, which `session.sh run` puts on the path.
 """
 import argparse
@@ -34,7 +41,7 @@ gi.require_version("Atspi", "2.0")
 # `get_action_name` is deprecated for a `get_name` the Accessible half of the
 # same object shadows.
 warnings.simplefilter("ignore", DeprecationWarning)
-from gi.repository import Atspi  # noqa: E402
+from gi.repository import Atspi, GLib  # noqa: E402
 
 
 def describe(node):
@@ -79,6 +86,16 @@ def describe(node):
                 )
             ],
         }
+    relations = {}
+    for relation in node.get_relation_set() or []:
+        targets = [relation.get_target(i) for i in range(relation.get_n_targets())]
+        relations[relation.get_relation_type().value_nick] = [
+            (t.get_role_name() + (" " + json.dumps(t.get_name()) if t.get_name() else ""))
+            for t in targets
+            if t is not None
+        ]
+    if relations:
+        out["relations"] = relations
     component = node.get_component_iface()
     if component is not None:
         e = component.get_extents(Atspi.CoordType.WINDOW)
@@ -119,6 +136,8 @@ def outline(tree, depth=0, lines=None):
     for key, value in sorted(tree.get("attributes", {}).items()):
         if key != "toolkit":
             parts.append(f"{key}={value}")
+    for key, targets in sorted(tree.get("relations", {}).items()):
+        parts.append(f"{key}=" + ",".join(f"({t})" for t in targets))
     if "text" in tree:
         text = tree["text"]
         parts.append("text=" + json.dumps(text["text"]) + f" caret={text['caret']}")
@@ -132,13 +151,13 @@ def outline(tree, depth=0, lines=None):
     return lines
 
 
-def find(node, name):
-    if node.get_name() == name:
+def find(node, name, role=None):
+    if node.get_name() == name and role in (None, node.get_role_name()):
         return node
     for i in range(node.get_child_count()):
         child = node.get_child_at_index(i)
         if child is not None:
-            hit = find(child, name)
+            hit = find(child, name, role)
             if hit is not None:
                 return hit
     return None
@@ -149,11 +168,35 @@ def main():
     ap.add_argument("--app", default="", help="only applications whose name contains this")
     ap.add_argument("--json", metavar="FILE", help="write the tree as JSON")
     ap.add_argument("--click", metavar="NAME", help="run the first action of the object called NAME")
+    ap.add_argument("--role", metavar="ROLE", help="with --click: only an object of this role (\"page tab\"), for a name two objects share")
     ap.add_argument("--select", nargs=3, metavar=("NAME", "START", "END"), help="select START..END (characters) in the field called NAME; START = END moves the caret")
     ap.add_argument("--focused", action="store_true", help="print only the object that has the focus")
+    ap.add_argument("--listen", type=float, metavar="SECONDS", help="print the announcements (live regions) made in SECONDS")
     args = ap.parse_args()
 
     Atspi.init()
+    if args.listen:
+        heard = []
+
+        def announced(event):
+            source = event.source
+            app = source.get_application()
+            if args.app.lower() not in ((app.get_name() if app else "") or "").lower():
+                return
+            # detail1 is the politeness: 1 polite, 2 assertive.
+            manner = {1: "polite", 2: "assertive"}.get(event.detail1, str(event.detail1))
+            line = f"{event.type} {manner} from {source.get_role_name()} {json.dumps(source.get_name())}: {json.dumps(event.any_data)}"
+            heard.append(line)
+            print(line, flush=True)
+
+        listener = Atspi.EventListener.new(announced)
+        listener.register("object:announcement")
+        print(f"listening for {args.listen:g} s", flush=True)
+        GLib.timeout_add(int(args.listen * 1000), Atspi.event_quit)
+        Atspi.event_main()
+        listener.deregister("object:announcement")
+        print(f"{len(heard)} announcement(s)")
+        return 0
     desktop = Atspi.get_desktop(0)
     apps = []
     for i in range(desktop.get_child_count()):
@@ -163,7 +206,7 @@ def main():
 
     if args.click:
         for app in apps:
-            node = find(app, args.click)
+            node = find(app, args.click, args.role)
             if node is None:
                 continue
             action = node.get_action_iface()

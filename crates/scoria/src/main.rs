@@ -585,11 +585,22 @@ fn main() {
             // Save the note and the layout before the window goes away. The
             // window is the main window as it is now: on macOS the one this
             // run opened may have been closed and another opened since.
-            if let Some(main) = main_window::handle(cx) {
-                main.update(cx, |ws, _, cx| ws.on_quit(cx)).ok();
-            }
-            control::cleanup();
-            cx.quit();
+            //
+            // Not from in here: Ctrl+Q arrives while the window that took
+            // the key is being updated, and a window cannot be updated from
+            // inside its own update. Asked here, `on_quit` never ran, and
+            // the app went with whatever the autosave had not written yet.
+            cx.defer(|cx| {
+                if let Some(main) = main_window::handle(cx) {
+                    // No answer is a window that is closed: nothing is open
+                    // in it to lose.
+                    if !main.update(cx, |ws, _, cx| ws.on_quit(cx)).unwrap_or(true) {
+                        return;
+                    }
+                }
+                control::cleanup();
+                cx.quit();
+            });
         });
         // Ctrl+Q is not the only way out: closing the window from the
         // titlebar quits too on Linux and Windows (on macOS the app stays,
@@ -645,7 +656,8 @@ fn main() {
                         if let Some(lines) = synthetic {
                             let text = synthetic_note(lines);
                             ws.editor().update(cx, |editor, cx| {
-                                editor.set_text(format!("synthetic-{lines}.md"), text, cx)
+                                editor.set_text(format!("synthetic-{lines}.md"), text, cx);
+                                editor.set_scratch();
                             });
                             ws.set_mode(ViewMode::Source, window, cx);
                             // The flag loop below never runs for a synthetic note, so

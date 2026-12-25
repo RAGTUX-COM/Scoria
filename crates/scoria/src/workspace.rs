@@ -49,7 +49,7 @@ use crate::theme::{
     Theme, FONT_UI_SMALL, FONT_UI_SMALLER, HEADER_HEIGHT, ICON_SIZE, RIBBON_WIDTH, SIDEBAR_WIDTH,
     TAB_CURVE,
 };
-use crate::title_field::TitleRename;
+use crate::title_field::{title_tooltip, NameCheck, TitleRename};
 use crate::tree;
 use crate::vaults::VaultManager;
 use crate::watch;
@@ -134,6 +134,9 @@ mod migrate_frontmatter;
 // File recovery: snapshots outside the vault, and Open local history.
 mod file_recovery;
 
+// Unsaved edits whose file cannot take them: merged, kept or copied.
+mod kept;
+
 // The Audio recorder's commands and ribbon button.
 mod audio_recorder;
 
@@ -153,6 +156,10 @@ actions!(
 // accelerators Ctrl+= / Ctrl+- / Ctrl+0 run: unlike the three commands,
 // they step the window the keys are pressed in (2026-12-12 probe).
 actions!(window_zoom, [ZoomIn, ZoomOut, ActualSize]);
+
+// F6: the keyboard to a notice's buttons. Not a command: Obsidian has none,
+// and its notices are reached with the pointer only.
+actions!(notices, [FocusNotice]);
 
 actions!(
     dock_tree,
@@ -619,6 +626,7 @@ pub fn bind_keys(cx: &mut App, registry: &CommandRegistry) {
     .flatten()
     .collect();
     cx.bind_keys(zoom);
+    cx.bind_keys([KeyBinding::new("f6", FocusNotice, Some("Workspace"))]);
     // The Tags, All properties and Outline trees, while one has the
     // keyboard: the arrows walk and fold, Enter and Space do what a click
     // does. Home, End, Escape, F2 and Delete are not theirs (2026-11-04).
@@ -1793,6 +1801,11 @@ impl VaultState {
             .vault()
             .write_path(path)
             .map_err(|e| format!("{path} not saved: {e}"))?;
+        if write.withheld {
+            return Err(format!(
+                "Undo took another program's change out of {path}; not written over it"
+            ));
+        }
         match std::fs::read_to_string(&absolute) {
             Ok(on_disk) if on_disk == write.before => {}
             Ok(_) => {
@@ -2416,6 +2429,10 @@ impl Default for OutgoingState {
 /// the exact duration there has not been probed.
 const NOTICE_LIFETIME: Duration = Duration::from_secs(5);
 
+/// How long after the first unsaved change the autosave writes: 2.0 s in
+/// Obsidian 1.15.1, for a note, a canvas and a base alike.
+const AUTOSAVE_DELAY: Duration = Duration::from_secs(2);
+
 /// A message on screen, with the id its expiry timer names it by.
 struct Notice {
     id: u64,
@@ -2423,9 +2440,12 @@ struct Notice {
     /// The popout it shows in, by id, or `None` for the vault window:
     /// the window that was active when it went up, as in Obsidian.
     window: Option<u64>,
-    /// A button after the message (Obsidian's `.notice-cta`), as the
+    /// Buttons after the message (Obsidian's `.notice-cta`), as the
     /// Frontmatter migration's "Undo".
-    action: Option<NoticeAction>,
+    actions: Vec<NoticeAction>,
+    /// The unsaved edits it is about: it stays up for as long as they are
+    /// held (`kept`).
+    kept: Option<kept::KeptKey>,
 }
 
 /// What a notice's button does.
@@ -2434,12 +2454,18 @@ enum NoticeAction {
     /// "Undo" after a Frontmatter migration: every file it wrote back to
     /// its bytes before.
     UndoMigration,
+    /// Edits that cannot be saved go to a new file beside theirs.
+    SaveCopy,
+    /// Edits that cannot be saved are given up for the file as it is.
+    UseDisk,
 }
 
 impl NoticeAction {
     fn label(self) -> &'static str {
         match self {
             NoticeAction::UndoMigration => "Undo",
+            NoticeAction::SaveCopy => "Save a copy",
+            NoticeAction::UseDisk => "Use the version on disk",
         }
     }
 }
@@ -2484,9 +2510,41 @@ impl Notices {
             id: self.last_id,
             text,
             window,
-            action,
+            actions: action.into_iter().collect(),
+            kept: None,
         });
         self.last_id
+    }
+
+    /// Makes the notices about held edits exactly `wanted` (which edits,
+    /// the message, the window, the buttons), leaving those already up
+    /// where they are. Whether anything changed.
+    fn keep_only(
+        &mut self,
+        wanted: Vec<(kept::KeptKey, String, Option<u64>, Vec<NoticeAction>)>,
+    ) -> bool {
+        let before = (self.live.len(), self.last_id);
+        self.live.retain(|n| match &n.kept {
+            None => true,
+            Some(key) => wanted
+                .iter()
+                .any(|(k, text, ..)| k == key && n.text.as_ref() == text),
+        });
+        let gone = self.live.len() != before.0;
+        for (key, text, window, actions) in wanted {
+            if self.live.iter().any(|n| n.kept.as_ref() == Some(&key)) {
+                continue;
+            }
+            self.last_id += 1;
+            self.live.push(Notice {
+                id: self.last_id,
+                text: text.into(),
+                window,
+                actions,
+                kept: Some(key),
+            });
+        }
+        gone || self.last_id != before.1
     }
 
     /// The messages window `here` draws, oldest first.
@@ -2513,8 +2571,10 @@ impl Notices {
         self.live.retain(|n| n.text.as_ref() != text);
     }
 
+    /// Takes the passing messages down. One about held edits is not a
+    /// passing one.
     fn clear(&mut self) {
-        self.live.clear();
+        self.live.retain(|n| n.kept.is_some());
     }
 
     /// The newest message, which is what the last command said.
@@ -3642,6 +3702,17 @@ const EMPTY_TAB_ACTIONS: [(&str, &str, &str); 4] = [
     ("empty-go-to-file", "Go to file", "switcher:open"),
 ];
 
+/// The window that draws the tooltip under the inline title being typed
+/// into: the one the active group is in, `active` (a popout's id, `None`
+/// for the vault window), since that is where the title is painted and its
+/// box measured. Every window asks, and exactly one answers: the tooltip is
+/// the only place a refused name is explained, so a title in a popout has
+/// to get it there. `open` says which popouts are up; one that is not has
+/// no frame to draw in.
+fn title_tooltip_window(active: Option<u64>, open: &impl Fn(u64) -> bool) -> Option<u64> {
+    active.filter(|id| open(*id))
+}
+
 /// The path a file or folder at `from` takes when the name a rename field
 /// holds becomes `value`, or the reason the filesystem would refuse it.
 ///
@@ -4528,6 +4599,12 @@ pub struct Workspace {
     /// was typed into, waiting for a frame: the subscription that hears one
     /// has no window, and a rename may raise the "Update links?" prompt.
     pending_title_renames: Vec<(TitleRename, TitleHost)>,
+    /// The text Enter was refused over in an inline title, and why: the
+    /// tooltip under the title says it for as long as the text stays.
+    title_refusal: Option<(String, String)>,
+    /// The inline title that had the keyboard when the quick switcher
+    /// opened, which gets it back if the switcher is closed without a pick.
+    title_return: Option<TitleHost>,
     /// What an editor's slash popup asked for, waiting for a frame for the
     /// same reason: the palette's check callbacks and the commands need the
     /// window.
@@ -4638,8 +4715,29 @@ pub struct Workspace {
     /// The open note's property count, for the status bar's item.
     properties: usize,
     _watcher: Option<watch::Watcher>,
-    /// Pending autosave, two seconds after the last edit.
+    /// Edits whose view is gone and that no copy could be written of.
+    loose: Vec<kept::Loose>,
+    last_loose: u64,
+    /// The edits the last quit was refused for: their paths and text.
+    given_up: Vec<(String, String)>,
+    /// When quitting or leaving the vault was last refused for those: asked
+    /// again at once (a second press, a key held down) it is refused again.
+    refused_at: Option<Instant>,
+    /// Edits are being saved or copied because what holds them goes.
+    rescuing: bool,
+    /// The copies [`Self::copy_away`] wrote, file and copy, until whoever
+    /// asked for them says whether the window stays to show their notices.
+    copied: Vec<(String, String)>,
+    /// Edits that could be saved with another program's change, and wait.
+    merge_waits: Vec<kept::MergeWait>,
+    /// The keyboard's place while it is on a notice's buttons, and the
+    /// button: its notice's id and which one.
+    notice_focus: FocusHandle,
+    notice_pick: Option<(u64, NoticeAction)>,
+    /// Pending autosave, two seconds after the first unsaved change.
     save_task: Option<Task<()>>,
+    /// The save under way is the autosave's, which goes without a notice.
+    autosaving: bool,
     git_busy: bool,
     git_timer: Option<Task<()>>,
     /// Whether the startup flags have been applied. A client driving the
@@ -4777,7 +4875,7 @@ fn view_subscriptions(
                 CanvasEvent::EditNote(path) => this.begin_card_note(&canvas, path, cx),
                 CanvasEvent::NoteEdited => this.schedule_save(cx),
                 CanvasEvent::SaveNote(path, write, card) => {
-                    let saved = this.write_card_note(path, write, card.is_some(), cx);
+                    let saved = this.save_closed_card(&canvas, path, write, card.is_some(), cx);
                     if let Some(id) = card {
                         canvas.update(cx, |c, cx| c.note_close_settled(id, saved, cx));
                     }
@@ -4946,6 +5044,14 @@ impl Workspace {
                     workspace
                         .update(cx, |ws, cx| ws.watch_embedded_base(&view, cx))
                         .ok();
+                });
+            });
+            // One that went with unsaved edits, its embed or its file gone.
+            let workspace = cx.weak_entity();
+            embed_views.on_orphan(move |cx| {
+                let workspace = workspace.clone();
+                cx.defer(move |cx| {
+                    workspace.update(cx, |ws, cx| ws.review_kept(cx)).ok();
                 });
             });
         }
@@ -5385,7 +5491,13 @@ impl Workspace {
                         this.close_modal(window, cx);
                         this.open_address(url, cx);
                     }
-                    SwitcherEvent::Close => this.close_modal(window, cx),
+                    SwitcherEvent::Close => {
+                        let title = this.title_return.take();
+                        this.close_modal(window, cx);
+                        if let Some(host) = title {
+                            this.return_to_title(host, window, cx);
+                        }
+                    }
                 },
             ),
             cx.subscribe_in(
@@ -5415,6 +5527,12 @@ impl Workspace {
                         this.change_setting(change.as_ref().clone(), cx)
                     }
                     SettingsEvent::Report(message) => this.report(message.clone(), cx),
+                    SettingsEvent::Quit => {
+                        if this.on_quit(cx) {
+                            crate::control::cleanup();
+                            cx.quit();
+                        }
+                    }
                     SettingsEvent::ViewSnapshots => this.view_snapshots(window, cx),
                     SettingsEvent::ClearSnapshots => this.clear_snapshots(cx),
                     SettingsEvent::Ribbon { plugin, hidden } => {
@@ -5536,7 +5654,7 @@ impl Workspace {
         let this = cx.entity().downgrade();
         window.on_window_should_close(cx, move |_, cx| {
             if let Some(ws) = this.upgrade() {
-                ws.update(cx, |ws, cx| ws.on_quit(cx));
+                return ws.update(cx, |ws, cx| ws.on_quit(cx));
             }
             true
         });
@@ -5662,6 +5780,8 @@ impl Workspace {
             title_blink: crate::caret::CaretBlink::default(),
             title_edit: None,
             pending_title_renames: Vec::new(),
+            title_refusal: None,
+            title_return: None,
             pending_slash: Vec::new(),
             pending_attachments: Vec::new(),
             running_from_slash: false,
@@ -5711,7 +5831,17 @@ impl Workspace {
             chars: 0,
             properties: 0,
             _watcher: None,
+            loose: Vec::new(),
+            last_loose: 0,
+            given_up: Vec::new(),
+            refused_at: None,
+            rescuing: false,
+            copied: Vec::new(),
+            merge_waits: Vec::new(),
+            notice_focus: cx.focus_handle(),
+            notice_pick: None,
             save_task: None,
+            autosaving: false,
             git_busy: false,
             git_timer: None,
             started: false,
@@ -5741,7 +5871,9 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.leave_vault(cx);
+        if !self.leave_vault(cx) {
+            return;
+        }
         self.record_vault = record;
         self.vault_name = root
             .file_name()
@@ -5775,13 +5907,18 @@ impl Workspace {
     /// group but one closes and that one is left with an empty tab, and
     /// what was read from its `workspace.json` is forgotten, so the next
     /// vault restores into a blank main area the way a fresh launch does.
-    /// With no vault open there is nothing to do.
-    fn leave_vault(&mut self, cx: &mut Context<Self>) {
+    /// With no vault open there is nothing to do. False when the vault has
+    /// to stay open, for edits that could be written nowhere
+    /// ([`Self::on_quit`]).
+    fn leave_vault(&mut self, cx: &mut Context<Self>) -> bool {
         if self.state.is_none() {
-            return;
+            return true;
         }
-        self.on_quit(cx);
+        if !self.on_quit(cx) {
+            return false;
+        }
         self.forget_vault(cx);
+        true
     }
 
     /// [`Self::leave_vault`] less the writes: every group and popout
@@ -5792,9 +5929,13 @@ impl Workspace {
         for id in ids {
             self.close_group(id, false, cx);
         }
-        // Whatever the group left still keeps is of this vault: the next
-        // one may have a file of the same name.
-        self.report_group_discards(self.active_group, cx);
+        // What was unsaved went to its file or to a copy before this. Edits
+        // that could be written nowhere, and were given up, are of this
+        // vault: the next one may have a file of the same name.
+        self.loose.clear();
+        self.given_up.clear();
+        self.refused_at = None;
+        self.notices.keep_only(Vec::new());
         self.clear_buffer(cx);
         self.canvas.update(cx, |c, cx| c.release(cx));
         self.bases.update(cx, |b, cx| b.release(cx));
@@ -6688,6 +6829,7 @@ impl Workspace {
             self.rebuild_commands(&state, None, cx);
         }
         self.embed_views.set_state(Some(state.clone()));
+        self.report_left_copies(cx);
         // The vault window comes back at the zoom it was left at.
         let level = zoom::load_level(&state.root);
         if level != self.zoom_level {
@@ -6893,7 +7035,9 @@ impl Workspace {
     /// caret, the name picked as a new note's would be, but no note made
     /// and the folder and template not read. A selection joins the name
     /// after a space and stays selected; the link is a wikilink whatever
-    /// "Use [[Wikilinks]]" says. Observed on 1.15.0 on 2026-11-09.
+    /// "Use [[Wikilinks]]" says. Observed on 1.15.0 on 2026-11-09. With
+    /// several cursors every one gets a link, its name checked with its
+    /// own selection, so bare carets share one name (1.15.1, 2026-12-25).
     fn insert_unique_link(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.mode.is_editing() {
             return;
@@ -6901,12 +7045,18 @@ impl Workspace {
         let Some(state) = self.state.clone() else {
             return;
         };
-        let selection = self.editor.read(cx).selected_text().to_string();
-        let picked = state.unique_link_name(&now(), &selection);
+        let at = now();
+        let picked: Result<Vec<String>, _> = self
+            .editor
+            .read(cx)
+            .selected_texts()
+            .into_iter()
+            .map(|selection| state.unique_link_name(&at, selection))
+            .collect();
         match picked {
-            Ok(inner) => self
+            Ok(inners) => self
                 .editor
-                .update(cx, |e, cx| e.insert_unique_link(&inner, window, cx)),
+                .update(cx, |e, cx| e.insert_unique_links(&inners, window, cx)),
             Err(err) => self.report(err.to_string(), cx),
         }
     }
@@ -7494,12 +7644,19 @@ impl Workspace {
         if paths.iter().any(|p| Self::is_theme_file(&state, p)) {
             self.reload_theme(cx);
         }
+        let of = state.clone();
         cx.spawn(async move |this, cx| {
             let changes = cx
                 .background_executor()
                 .spawn(async move { state.apply(&paths) })
                 .await;
-            this.update(cx, |ws, cx| ws.after_changes(changes, cx)).ok();
+            this.update(cx, |ws, cx| {
+                // Another vault may have been opened meanwhile.
+                if ws.state.as_ref().is_some_and(|s| Arc::ptr_eq(s, &of)) {
+                    ws.after_changes(changes, cx);
+                }
+            })
+            .ok();
         })
         .detach();
     }
@@ -7595,6 +7752,12 @@ impl Workspace {
     }
 
     fn after_changes(&mut self, changes: Changes, cx: &mut Context<Self>) {
+        self.take_changes(changes, cx);
+        self.review_kept(cx);
+        self.retry_held(cx);
+    }
+
+    fn take_changes(&mut self, changes: Changes, cx: &mut Context<Self>) {
         if changes.files.is_empty() {
             // Only folders moved: the tree is all there is to redraw, and
             // there is no file to name in the status bar.
@@ -7844,6 +8007,7 @@ impl Workspace {
     pub fn open_switcher(&mut self, query: &str, window: &mut Window, cx: &mut Context<Self>) {
         let recent = crate::switcher::recent_files(&self.last_open_files, self.current.as_deref());
         self.close_editor_suggest(cx);
+        self.title_return = self.open_inline_title(cx).map(|(host, ..)| host);
         self.modal = Modal::Switcher;
         self.switcher
             .update(cx, |s, cx| s.open(recent, query, window, cx));
@@ -9041,9 +9205,11 @@ impl Workspace {
             return;
         };
         let layout = self.layout_json(cx);
-        // Without saving: the pending autosave is dropped, and with no
-        // note in hand the closing groups' `flush_save` writes nothing.
-        self.save_task = None;
+        // Without saving: what a save would have written is dropped, and
+        // with nothing unsaved left the closing groups write nothing.
+        if !self.rescue_for_reload(cx) {
+            return;
+        }
         self.current = None;
         self.forget_vault(cx);
         self.history.clear();
@@ -9809,15 +9975,11 @@ impl Workspace {
                     };
                     match reshow {
                         Reshow::Keep => {}
-                        Reshow::KeepEdits => {
-                            self.report(format!("{path} changed on disk; unsaved edits kept"), cx)
-                        }
+                        // The notice about them is `review_kept`'s, below.
+                        Reshow::KeepEdits => {}
                         Reshow::Reload => self.canvas.update(cx, |c, cx| c.reload(&text, cx)),
                         Reshow::Load => {
-                            if dirty {
-                                let held = self.canvas.read(cx).path().map(str::to_string);
-                                self.report_discarded(held, cx);
-                            }
+                            self.rescue_view(self.canvas.entity_id(), cx);
                             // Where the tab last looked, when it was restored
                             // from the layout for this very file.
                             let view_state = self
@@ -9860,15 +10022,10 @@ impl Workspace {
                     };
                     match reshow {
                         Reshow::Keep => {}
-                        Reshow::KeepEdits => {
-                            self.report(format!("{path} changed on disk; unsaved edits kept"), cx)
-                        }
+                        Reshow::KeepEdits => {}
                         Reshow::Reload => self.bases.update(cx, |b, cx| b.reload(&text, cx)),
                         Reshow::Load => {
-                            if dirty {
-                                let held = self.bases.read(cx).path().map(str::to_string);
-                                self.report_discarded(held, cx);
-                            }
+                            self.rescue_view(self.bases.entity_id(), cx);
                             let state = state.clone();
                             self.bases
                                 .update(cx, |b, cx| b.load(path, &text, state, cx));
@@ -9929,7 +10086,8 @@ impl Workspace {
                     if same && matches {
                         // Own write or an unrelated event.
                     } else if same && dirty {
-                        self.report(format!("{path} changed on disk; unsaved edits kept"), cx);
+                        self.note_changed_underneath(cx);
+                        self.review_kept(cx);
                         self.refresh_panes(state, cx);
                         cx.notify();
                         return;
@@ -9937,8 +10095,7 @@ impl Workspace {
                         self.editor.update(cx, |e, cx| e.reload(text, cx));
                     } else {
                         if dirty {
-                            let held = self.editor.read(cx).name.to_string();
-                            self.report_discarded(Some(held), cx);
+                            self.rescue_view(self.editor.entity_id(), cx);
                         }
                         // Live Preview asks again when it opens the note;
                         // the hidden editor of a reading view does not.
@@ -10086,43 +10243,6 @@ impl Workspace {
             Some(self.editor.read(cx).name.to_string()).filter(|name| !name.is_empty()),
         ];
         self.detached = left_on_screen(was, kept).map(Into::into);
-    }
-
-    /// Unsaved edits are about to go: `held` is the file they were made in.
-    /// There is nowhere to save them (the file changed underneath them, or
-    /// is gone), so the least this can do is name what it is dropping
-    /// rather than drop it in silence.
-    fn report_discarded(&mut self, held: Option<String>, cx: &mut Context<Self>) {
-        if let Some(held) = held {
-            self.report(
-                format!("Discarded the unsaved edits in {held}; nothing was saving them"),
-                cx,
-            );
-        }
-    }
-
-    /// Group `ix` closes: names each file whose unsaved edits go with it.
-    fn report_group_discards(&mut self, ix: usize, cx: &mut Context<Self>) {
-        let group = &self.groups[ix];
-        let (editor, canvas, bases) = (
-            group.editor.read(cx),
-            group.canvas.read(cx),
-            group.bases.read(cx),
-        );
-        let lost = [
-            (editor.is_dirty() && !editor.name.is_empty()).then(|| editor.name.to_string()),
-            canvas
-                .path()
-                .filter(|_| canvas.holds_unsaved(cx))
-                .map(str::to_string),
-            bases
-                .path()
-                .filter(|_| bases.is_dirty())
-                .map(str::to_string),
-        ];
-        for held in lost {
-            self.report_discarded(held, cx);
-        }
     }
 
     /// Lets go of the PDF on screen, if any, the same way. Nothing is
@@ -11065,6 +11185,7 @@ impl Workspace {
             return;
         }
         self.flush_preview_save(cx);
+        self.rescue_previews(keep, cx);
         self.hover_preview.shown.truncate(keep);
         // A view that is gone never reports the pointer leaving its link.
         if self
@@ -11282,12 +11403,20 @@ impl Workspace {
         }
     }
 
-    /// An editing popover's edits are written as the open note's are: two
-    /// seconds after the last one.
+    /// An editing popover's edits are written as the open note's are
+    /// ([`Workspace::schedule_save`]).
     fn schedule_preview_save(&mut self, cx: &mut Context<Self>) {
+        if self.preview_save_task.is_some() {
+            return;
+        }
         self.preview_save_task = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(Duration::from_secs(2)).await;
-            this.update(cx, |ws, cx| ws.flush_preview_save(cx)).ok();
+            cx.background_executor().timer(AUTOSAVE_DELAY).await;
+            this.update(cx, |ws, cx| {
+                ws.autosaving = true;
+                ws.flush_preview_save(cx);
+                ws.autosaving = false;
+            })
+            .ok();
         }));
     }
 
@@ -11605,100 +11734,53 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Writes the editor's buffer back after an edit settles (two seconds,
-    /// restarted by every edit, the way Obsidian's autosave works).
+    /// Starts the autosave: what is unsaved is written two seconds after
+    /// the *first* change that is, as Obsidian 1.15.1 does
+    /// ([[Specification#Observed a file changed on disk under unsaved
+    /// edits, Obsidian 1.15.1 (installer build 1.13.7)]]), so an edit while
+    /// one is waiting starts nothing. Every save empties `save_task`, and
+    /// the next edit starts the two seconds again.
+    ///
+    /// The save can land in the middle of typing, and takes nothing from
+    /// it: it reads the views and records the bytes as saved. An input
+    /// method's open composition is in the note's text already and is
+    /// written with it, as it was after two idle seconds; what it commits to
+    /// is the next change.
     fn schedule_save(&mut self, cx: &mut Context<Self>) {
+        if self.save_task.is_some() {
+            return;
+        }
         self.save_task = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(Duration::from_secs(2)).await;
-            this.update(cx, |ws, cx| ws.flush_save(cx)).ok();
+            cx.background_executor().timer(AUTOSAVE_DELAY).await;
+            this.update(cx, |ws, cx| {
+                ws.autosaving = true;
+                ws.flush_save(cx);
+                ws.autosaving = false;
+            })
+            .ok();
         }));
     }
 
-    /// Writes the editor's buffer to its file now, if it has unsaved edits.
-    /// The bytes are the file's own line endings and BOM around the edited
-    /// text, so nothing but the edit changes on disk.
-    pub fn flush_save(&mut self, cx: &mut Context<Self>) {
-        self.save_task = None;
-        let Some(state) = self.state.clone() else {
-            return;
-        };
-        self.flush_canvas_save(&state, cx);
-        self.flush_card_notes(cx);
-        self.flush_bases_save(&state, cx);
-        let (dirty, name) = {
-            let editor = self.editor.read(cx);
-            (editor.is_dirty(), editor.name.to_string())
-        };
-        // Only the open note is written back; a buffer that is not a vault
-        // file (the synthetic stress note) never touches the disk.
-        if !dirty || self.current.as_deref() != Some(name.as_str()) {
-            return;
+    /// Says a file was written, when somebody asked for it. The autosave
+    /// lands every two seconds while a note is typed into, and its notice
+    /// would stand over the text for as long as that goes on; Obsidian's
+    /// says nothing either.
+    fn report_saved(&mut self, path: &str, cx: &mut Context<Self>) {
+        if !self.autosaving {
+            self.report(format!("{path} saved"), cx);
         }
-        let editor = self.editor.clone();
-        self.write_buffer(&editor, cx);
     }
 
-    /// Writes an editor's buffer to its file, unless the file changed or
-    /// went away underneath it.
-    fn write_buffer(&mut self, editor: &Entity<Editor>, cx: &mut Context<Self>) {
-        let Some(state) = self.state.clone() else {
-            return;
-        };
-        let name = editor.read(cx).name.to_string();
-        let contents = editor.read(cx).file_contents();
-        // The one place a note's bytes are written: the path is checked
-        // for links and the open does not follow one, so a save can never
-        // land outside the vault.
-        let absolute = match state.vault().write_path(&name) {
-            Ok(path) => path,
-            Err(err) => {
-                self.report(format!("{name} not saved: {err}"), cx);
-                return;
-            }
-        };
-        // The vault is the source of truth. If the file is not the bytes
-        // this note was loaded from or last saved as, something else wrote
-        // it — Obsidian, in the mixed use the phase 3 gate is about — and
-        // overwriting it would throw that away. A file that cannot be read
-        // at all is the same answer only more so: a note deleted underneath
-        // the app must not be recreated here from the buffer it left behind.
-        // The buffer keeps its edits and says so instead.
-        match std::fs::read_to_string(&absolute) {
-            Ok(on_disk) if editor.read(cx).disk_unchanged(&on_disk) => {}
-            Ok(_) => {
-                self.report(
-                    format!("{name} changed on disk; not overwritten, your edits are still here"),
-                    cx,
-                );
-                return;
-            }
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-                self.report(
-                    format!("{name} was deleted; not recreated, your edits are still here"),
-                    cx,
-                );
-                return;
-            }
-            Err(err) => {
-                self.report(
-                    format!("Could not read {name}: {err}; not overwritten, your edits are kept"),
-                    cx,
-                );
-                return;
-            }
-        }
-        match scoria_vault::write_no_follow(&absolute, contents.as_bytes()) {
-            Ok(()) => {
-                editor.update(cx, |e, _| e.mark_saved(&contents));
-                state.take_snapshot(&name, &contents);
-                self.note_written(&name, cx);
-                self.report(format!("{name} saved"), cx);
-            }
-            Err(err) => {
-                self.report(format!("Could not save {name}: {err}"), cx);
-            }
-        }
-        cx.notify();
+    /// Writes everything unsaved to its file now: the note, the canvas, a
+    /// note open in one of its cards or in a popover, the base and the
+    /// embedded ones ([`Workspace::settle`]). A note's bytes are the
+    /// file's own line endings and BOM around the edited text, so nothing
+    /// but the edit changes on disk; a canvas's and a base's are what
+    /// Obsidian writes for them. What its file cannot take stays, under a
+    /// notice (`kept`).
+    pub fn flush_save(&mut self, cx: &mut Context<Self>) {
+        self.save_task = None;
+        self.settle_all(cx);
     }
 
     /// "Copy search results" from the Search pane's count menu.
@@ -11868,18 +11950,6 @@ impl Workspace {
     /// group's, where it stays even after another window takes the focus.
     fn report(&mut self, message: impl Into<SharedString>, cx: &mut Context<Self>) {
         self.report_with(message, None, cx);
-    }
-
-    /// A notice's button pressed.
-    fn run_notice_action(
-        &mut self,
-        action: NoticeAction,
-        _window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        match action {
-            NoticeAction::UndoMigration => self.undo_migration(cx),
-        }
     }
 
     /// [`Workspace::report`] with a button after the message.
@@ -12508,25 +12578,6 @@ impl Workspace {
         })
     }
 
-    /// Writes the base view's file now if the view changed it, through the
-    /// same checks as the canvas's save: the path is checked for links, and a
-    /// file that is not the bytes the view read or last wrote is left alone,
-    /// since someone else wrote it.
-    ///
-    /// The bytes are `Base::to_yaml` — Obsidian's own canonical form, which
-    /// is what it writes on a toolbar change and on close — and a base that
-    /// failed to parse answers no contents at all, so a broken file is never
-    /// written over.
-    fn flush_bases_save(&mut self, state: &Arc<VaultState>, cx: &mut Context<Self>) {
-        // The leaf's view first, then every embedded one: an embed edits
-        // its file the way a leaf does, and saves the same way.
-        let mut views = vec![self.bases.clone()];
-        views.extend(self.embed_views.all());
-        for view in views {
-            self.flush_base_view(&view, state, cx);
-        }
-    }
-
     /// Subscribes to the events of a view the embed registry just made,
     /// and forgets the subscriptions of views it has since dropped.
     fn watch_embedded_base(&mut self, view: &Entity<BasesView>, cx: &mut Context<Self>) {
@@ -12540,112 +12591,6 @@ impl Workspace {
         let subscription = bases_subscription(view, cx);
         self.embed_subscriptions
             .insert(view.entity_id(), subscription);
-    }
-
-    /// Writes one base view's file now if the view changed it: see
-    /// [`Workspace::flush_bases_save`].
-    fn flush_base_view(
-        &mut self,
-        view: &Entity<BasesView>,
-        state: &Arc<VaultState>,
-        cx: &mut Context<Self>,
-    ) {
-        let (dirty, path) = {
-            let bases = view.read(cx);
-            (bases.is_dirty(), bases.path().map(str::to_string))
-        };
-        let Some(path) = path.filter(|_| dirty) else {
-            return;
-        };
-        let absolute = match state.vault().write_path(&path) {
-            Ok(absolute) => absolute,
-            Err(err) => {
-                self.report(format!("{path} not saved: {err}"), cx);
-                return;
-            }
-        };
-        // A base kept behind another file, or whose own is gone, was refused
-        // out loud once: saying so again at every save would be noise.
-        let kept_behind = *view == self.bases && self.current.as_deref() != Some(path.as_str());
-        match std::fs::read_to_string(&absolute) {
-            Ok(on_disk) if view.read(cx).matches_file(&on_disk) => {}
-            _ if kept_behind => return,
-            Ok(_) => {
-                self.report(
-                    format!("{path} changed on disk; not overwritten, your edits are still here"),
-                    cx,
-                );
-                return;
-            }
-            Err(err) => {
-                self.report(
-                    format!("Could not read {path}: {err}; not overwritten, your edits are kept"),
-                    cx,
-                );
-                return;
-            }
-        }
-        let Some(contents) = view.read(cx).file_contents() else {
-            return;
-        };
-        match scoria_vault::write_no_follow(&absolute, contents.as_bytes()) {
-            Ok(()) => {
-                view.update(cx, |b, _| b.mark_saved(contents));
-                self.report(format!("{path} saved"), cx);
-            }
-            Err(err) => self.report(format!("Could not save {path}: {err}"), cx),
-        }
-        cx.notify();
-    }
-
-    /// Writes the canvas view's file now if it has unsaved edits, through
-    /// the same checks as the editor's save: the path is checked for links,
-    /// and a file that is not the bytes the view read or last wrote is left
-    /// alone, since someone else wrote it.
-    fn flush_canvas_save(&mut self, state: &Arc<VaultState>, cx: &mut Context<Self>) {
-        let (dirty, path) = {
-            let canvas = self.canvas.read(cx);
-            (canvas.is_dirty(), canvas.path().map(str::to_string))
-        };
-        let Some(path) = path.filter(|_| dirty) else {
-            return;
-        };
-        let absolute = match state.vault().write_path(&path) {
-            Ok(absolute) => absolute,
-            Err(err) => {
-                self.report(format!("{path} not saved: {err}"), cx);
-                return;
-            }
-        };
-        // As for a base: one kept behind another file was refused once.
-        let kept_behind = self.current.as_deref() != Some(path.as_str());
-        match std::fs::read_to_string(&absolute) {
-            Ok(on_disk) if self.canvas.read(cx).matches_file(&on_disk) => {}
-            _ if kept_behind => return,
-            Ok(_) => {
-                self.report(
-                    format!("{path} changed on disk; not overwritten, your edits are still here"),
-                    cx,
-                );
-                return;
-            }
-            Err(err) => {
-                self.report(
-                    format!("Could not read {path}: {err}; not overwritten, your edits are kept"),
-                    cx,
-                );
-                return;
-            }
-        }
-        let contents = self.canvas.read(cx).to_json();
-        match scoria_vault::write_no_follow(&absolute, contents.as_bytes()) {
-            Ok(()) => {
-                self.canvas.update(cx, |c, _| c.mark_saved(contents));
-                self.report(format!("{path} saved"), cx);
-            }
-            Err(err) => self.report(format!("Could not save {path}: {err}"), cx),
-        }
-        cx.notify();
     }
 
     /// The editors holding the note at `path`: the active group's while it
@@ -12694,81 +12639,6 @@ impl Workspace {
             }
         }
         canvas.update(cx, |c, cx| c.open_note(cx));
-    }
-
-    /// Writes what every canvas's card editor holds of its note and has not
-    /// written, the active group's canvas or another's: the autosave's
-    /// share of a note edited in a card.
-    fn flush_card_notes(&mut self, cx: &mut Context<Self>) {
-        let mut canvases = vec![self.canvas.clone()];
-        for group in &self.groups {
-            if canvases
-                .iter()
-                .all(|c| c.entity_id() != group.canvas.entity_id())
-            {
-                canvases.push(group.canvas.clone());
-            }
-        }
-        for canvas in canvases {
-            let Some((path, text, write)) = canvas.read(cx).note_write(cx) else {
-                continue;
-            };
-            if self.write_card_note(&path, &write, true, cx) {
-                canvas.update(cx, |c, _| c.note_saved(&path, &text, &write.contents));
-            }
-        }
-    }
-
-    /// Writes a note edited in a canvas card, through the checks every save
-    /// of a note takes ([`VaultState::write_card_note`]). An editor holding
-    /// the note with unsaved edits of its own is in the way: the two would
-    /// disagree, and the card's bytes are held back rather than written
-    /// under it. Otherwise every editor holding the note takes the bytes as
-    /// one step of its own history, as it takes a Bases cell's (observed:
-    /// the tab's Ctrl+Z took the card's edit back), and the index follows
-    /// at once. False after saying why nothing was written; `kept` says
-    /// whether the card still holds the edit then (it is open, or opens
-    /// again with it), which the notice tells.
-    fn write_card_note(
-        &mut self,
-        path: &str,
-        write: &scoria_canvas::note_edit::NoteWrite,
-        kept: bool,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let Some(state) = self.state.clone() else {
-            return false;
-        };
-        let tail = if kept {
-            "your edit is still in the card"
-        } else {
-            "the card's edit is lost"
-        };
-        let holders = self.editors_holding(path, cx);
-        if holders.iter().any(|e| e.read(cx).is_dirty()) {
-            self.report(
-                format!(
-                    "{path} has unsaved edits in a tab; the card's edit was not written, {tail}"
-                ),
-                cx,
-            );
-            return false;
-        }
-        let absolute = match state.write_card_note(path, write) {
-            Ok(absolute) => absolute,
-            Err(err) => {
-                self.report(format!("{err}, {tail}"), cx);
-                return false;
-            }
-        };
-        for editor in holders {
-            editor.update(cx, |e, cx| e.absorb(&write.contents, cx));
-        }
-        state.take_snapshot(path, &write.contents);
-        self.note_written(path, cx);
-        self.report(format!("{path} saved"), cx);
-        self.files_changed(vec![absolute], cx);
-        true
     }
 
     /// Scoria wrote the note at `path`, from a tab or from a card: every
@@ -13102,6 +12972,15 @@ impl Workspace {
                 .current
                 .as_deref()
                 .is_some_and(|c| c.starts_with(&format!("{path}/")));
+        // Edits made in it go with it, once it has gone.
+        let changes = match state.trash(path) {
+            Ok(changes) => changes,
+            Err(err) => {
+                self.report(err, cx);
+                return;
+            }
+        };
+        self.discard_deleted(path, cx);
         if was_current {
             // Nothing may write the buffer back into a file that is gone,
             // and no pane may go on describing it.
@@ -13114,11 +12993,8 @@ impl Workspace {
             self.focus_main(window, cx);
         }
         self.forget_history(path);
-        match state.trash(path) {
-            // Obsidian shows nothing for a delete that worked.
-            Ok(changes) => self.after_changes(changes, cx),
-            Err(err) => self.report(err, cx),
-        }
+        // Obsidian shows nothing for a delete that worked.
+        self.after_changes(changes, cx);
     }
 
     /// "Make a copy", as Obsidian 1.15.1 leaves it (2026-12-24,
@@ -13701,7 +13577,7 @@ impl Workspace {
                         b.rename_path(&from, &to);
                     });
                 }
-                self.apply_rename(outcome, cx);
+                self.apply_rename(outcome, (from, to), cx);
             }
             Err(err) if self.modal == Modal::Prompt => {
                 self.prompt.update(cx, |p, cx| p.set_error(err, cx))
@@ -13712,12 +13588,20 @@ impl Workspace {
 
     /// Follows the open note and the history to their new paths, then
     /// refreshes everything the way a filesystem event would.
-    fn apply_rename(&mut self, outcome: RenameOutcome, cx: &mut Context<Self>) {
+    fn apply_rename(
+        &mut self,
+        outcome: RenameOutcome,
+        moved: (&str, &str),
+        cx: &mut Context<Self>,
+    ) {
         let renamed: HashMap<&str, &str> = outcome
             .renamed
             .iter()
             .map(|(a, b)| (a.as_str(), b.as_str()))
             .collect();
+        // Also where a file is that another program deleted, of which a
+        // view still holds edits: in no list, but in the folder that moved.
+        let after = |path: &str| kept::path_after(path, &renamed, moved);
         // A note's fold record follows it to its new path.
         if let Some(root) = self.state.as_ref().map(|s| s.root.clone()) {
             if let Some(store) = self.fold_store(&root) {
@@ -13727,39 +13611,38 @@ impl Workspace {
             }
         }
         for entry in &mut self.history {
-            if let Some(new) = renamed.get(entry.path.as_str()) {
-                entry.path = new.to_string();
+            if let Some(new) = after(&entry.path) {
+                entry.path = new;
             }
         }
         for tab in self.stashed_tabs_mut() {
             for entry in &mut tab.history {
-                if let Some(new) = renamed.get(entry.path.as_str()) {
-                    entry.path = new.to_string();
+                if let Some(new) = after(&entry.path) {
+                    entry.path = new;
                 }
             }
             if let Some(path) = tab.path.as_mut() {
-                if let Some(new) = renamed.get(path.as_str()) {
-                    *path = new.to_string();
+                if let Some(new) = after(path) {
+                    *path = new;
                 }
             }
         }
         // Every group's views follow the rename, the active one's included.
         for group in &self.groups {
             group.editor.update(cx, |e, _| {
-                if let Some(new) = renamed.get(e.name.as_ref()) {
-                    e.set_name(new.to_string());
+                if let Some(new) = after(e.name.as_ref()) {
+                    e.set_name(new);
                 }
             });
             group.reading.update(cx, |r, _| {
-                if let Some(new) = r.path.as_deref().and_then(|p| renamed.get(p)) {
-                    r.renamed(new);
+                if let Some(new) = r.path.as_deref().and_then(&after) {
+                    r.renamed(&new);
                 }
             });
         }
-        if let Some(current) = self.current.clone() {
-            if let Some(new) = renamed.get(current.as_str()) {
-                self.current = Some(new.to_string());
-            }
+        self.kept_renamed(&after, cx);
+        if let Some(new) = self.current.as_deref().and_then(&after) {
+            self.current = Some(new);
         }
         // Obsidian says nothing about the rename itself. It shows one
         // Notice, and only when links were rewritten:
@@ -14934,8 +14817,121 @@ impl Workspace {
                 }
                 self.rename_with_links(&rename.from, &to, window, cx);
             }
-            Err(err) if rename.entered => self.report(err, cx),
+            // Enter keeps the field open and the tooltip under it says why;
+            // no notice goes up (`s31`, `notices: []`).
+            Err(err) if rename.entered => {
+                self.title_refusal = Some((rename.name, err));
+                cx.notify();
+            }
             Err(_) => {}
+        }
+    }
+
+    /// The active group's inline title while it is typed into: the view it
+    /// is in, the note, the text and the box the title was last painted in.
+    fn open_inline_title(
+        &self,
+        cx: &App,
+    ) -> Option<(TitleHost, String, String, Option<Bounds<Pixels>>)> {
+        let from = self.current.clone()?;
+        match self.main_view(cx) {
+            MainView::Editor => {
+                let (typed, bounds) = self.editor.read(cx).title_typed()?;
+                let host = TitleHost::Editor(self.editor.clone());
+                Some((host, from, typed.to_string(), bounds))
+            }
+            MainView::Reading => {
+                let (typed, bounds) = self.reading.read(cx).title_typed()?;
+                let host = TitleHost::Reading(self.reading.clone());
+                Some((host, from, typed.to_string(), bounds))
+            }
+            _ => None,
+        }
+    }
+
+    /// What the tooltip under the open inline title says, and the title's
+    /// box: [`title_tooltip`] over what the vault makes of the typed name.
+    fn inline_title_tooltip(&self, cx: &App) -> Option<(String, Option<Bounds<Pixels>>)> {
+        let (_, from, typed, bounds) = self.open_inline_title(cx)?;
+        let state = self.state.as_ref()?;
+        let was = crate::reading::view::inline_title(&from)?;
+        let refused = self
+            .title_refusal
+            .as_ref()
+            .filter(|(text, _)| text == typed.trim())
+            .map(|(_, reason)| reason.as_str());
+        let reason = title_tooltip(was, &typed, refused, |name| {
+            let to = match self.renamed_path(&from, name) {
+                Ok(to) => to,
+                Err(reason) => return NameCheck::Refused(reason),
+            };
+            match state.vault().check_rename(&from, &to) {
+                Ok(()) => NameCheck::Free,
+                Err(scoria_vault::ops::OpError::DestinationExists) => NameCheck::Taken,
+                Err(err) => NameCheck::Refused(err.user_message()),
+            }
+        })?;
+        Some((reason, bounds))
+    }
+
+    /// The tooltip itself, centred under the title: Obsidian's
+    /// `.tooltip.mod-error`. The title's box is the last frame's, in the
+    /// window that painted it, so the tooltip is drawn by window `here` (a
+    /// popout's id, `None` for the vault window) only when the title is
+    /// there ([`title_tooltip_window`]). A refused Enter raises no notice,
+    /// so a window that did not draw it would refuse without a word.
+    fn render_title_tooltip(
+        &self,
+        here: Option<u64>,
+        theme: &Theme,
+        cx: &App,
+    ) -> Option<gpui::AnyElement> {
+        let open = |id| self.popout_open(id);
+        if title_tooltip_window(self.window_of_group(self.active_group_id()), &open) != here {
+            return None;
+        }
+        let (reason, bounds) = self.inline_title_tooltip(cx)?;
+        let bounds = bounds?;
+        let tip = div()
+            .px_2()
+            .py_1()
+            .rounded_md()
+            .bg(theme.tokens.background_modifier_error)
+            .shadow_md()
+            .text_size(px(12.))
+            .text_color(theme.tokens.text_on_accent)
+            .child(reason);
+        Some(
+            deferred(
+                anchored()
+                    .position(point(bounds.left(), bounds.bottom() + px(4.)))
+                    .child(
+                        div()
+                            .w(bounds.size.width)
+                            .flex()
+                            .justify_center()
+                            .child(tip),
+                    ),
+            )
+            .with_priority(1)
+            .into_any_element(),
+        )
+    }
+
+    /// The quick switcher was closed without a pick over a title that had
+    /// the keyboard when it opened: the title has it again, the caret at its
+    /// start (Obsidian 1.15.1, `s30` `blur-by-switcher`, in every mode). The
+    /// name typed was taken when the switcher took the focus, so the title
+    /// reads the file's name.
+    fn return_to_title(&mut self, host: TitleHost, window: &mut Window, cx: &mut Context<Self>) {
+        match (host, self.main_view(cx)) {
+            (TitleHost::Editor(editor), MainView::Editor) if editor == self.editor => {
+                editor.update(cx, |e, cx| e.enter_title_at_start(window, cx));
+            }
+            (TitleHost::Reading(reading), MainView::Reading) if reading == self.reading => {
+                reading.update(cx, |r, cx| r.enter_title_at_start(window, cx));
+            }
+            _ => {}
         }
     }
 
@@ -15368,6 +15364,13 @@ impl Workspace {
             return;
         }
         let tab = self.tabs.remove(ix);
+        let mut closed = tab.clone();
+        if ix == self.active_tab && closed.path.is_none() {
+            // Its file went away under it, and the view stayed for the edits.
+            closed.path = self.detached.as_ref().map(|d| d.to_string());
+        }
+        let left = self.tabs.clone();
+        self.rescue_tabs(std::slice::from_ref(&closed), &left, cx);
         self.remember_closed(ix, tab);
         if self.tabs.is_empty() {
             // A group whose last tab closes goes with it, as Obsidian's
@@ -15447,6 +15450,7 @@ impl Workspace {
         self.stash_active_tab();
         let old_active = self.active_tab;
         let mut kept = Vec::new();
+        let mut closed = Vec::new();
         let (mut preferred, mut was_active) = (None, None);
         for (i, tab) in std::mem::take(&mut self.tabs).into_iter().enumerate() {
             if keep(i, &tab) {
@@ -15458,9 +15462,11 @@ impl Workspace {
                 }
                 kept.push(tab);
             } else {
+                closed.push(tab.clone());
                 self.remember_closed(i, tab);
             }
         }
+        self.rescue_tabs(&closed, &kept, cx);
         debug_assert!(!kept.is_empty());
         if kept.is_empty() {
             kept.push(Tab::empty(self.default_mode()));
@@ -15562,6 +15568,8 @@ impl Workspace {
             (None, Some(state)) => self.show_empty(&state, cx),
             (_, None) => {}
         }
+        // The one timer that went was every group's.
+        self.retry_held(cx);
         self.request_focus_main(cx);
         cx.notify();
     }
@@ -15991,7 +15999,9 @@ impl Workspace {
         let file_menu = self.render_file_menu(Some(id), theme, window, cx);
         // So are the notices that went up while it was the active window;
         // it has no status bar to clear.
-        let notices = self.render_notices(Some(id), px(16.), theme, cx);
+        let notices = self.render_notices(Some(id), px(16.), theme, window, cx);
+        // And the tooltip under an inline title typed into in this window.
+        let title_tooltip = self.render_title_tooltip(Some(id), theme, cx);
         let preview = self.render_hover_preview(Some(id), theme, window, cx);
         let tree = self.windows[wix].tree.clone();
         self.rendering_window = Some(id);
@@ -16041,6 +16051,7 @@ impl Workspace {
                         .on_action(cx.listener(Self::zoom_in_action))
                         .on_action(cx.listener(Self::zoom_out_action))
                         .on_action(cx.listener(Self::actual_size_action))
+                        .on_action(cx.listener(Self::focus_notice))
                 })
                 .relative()
                 .flex()
@@ -16066,6 +16077,7 @@ impl Workspace {
                 .children(file_menu)
                 .children(self.render_link_pick(Some(id), cx))
                 .children(notices)
+                .children(title_tooltip)
                 .children(preview)
                 .children(self.presentation_in(Some(id)))
                 .into_any_element(),
@@ -16198,7 +16210,8 @@ impl Workspace {
             .map(|w| w.id);
         match popout {
             Some(id) => self.drop_popout(id, cx),
-            None => self.on_quit(cx),
+            None if !self.on_quit(cx) => return,
+            None => {}
         }
         window.remove_window();
     }
@@ -16838,6 +16851,7 @@ impl Workspace {
         let in_window = self.windows.iter().position(|w| w.tree.contains(id));
         if in_window.is_none() && self.main_group_count() == 1 {
             self.flush_save(cx);
+            self.rescue_group(id, cx);
             self.stash_active_tab();
             let tabs = std::mem::take(&mut self.tabs);
             if remember {
@@ -16865,7 +16879,7 @@ impl Workspace {
                 self.remember_closed(i, tab);
             }
         }
-        self.report_group_discards(ix, cx);
+        self.rescue_group(id, cx);
         let window = in_window.map(|wix| self.windows[wix].id);
         let mut parent = self.tree(window).path_to(id).unwrap_or_default();
         parent.pop();
@@ -17638,10 +17652,11 @@ impl Workspace {
         last: bool,
         theme: &Theme,
         cx: &mut Context<Self>,
-    ) -> gpui::Div {
+    ) -> gpui::Stateful<gpui::Div> {
         // A stacked group's tabs are its spines, below: the strip keeps
         // only its buttons (observed).
         let tabs: &[Tab] = if view.stacked { &[] } else { &view.tabs };
+        let tab_count = tabs.len();
         let active_ix = view.active_tab;
         let group = view.id;
         let group_active = view.active;
@@ -17675,6 +17690,10 @@ impl Workspace {
         let at_left = first && !show_ribbon && !left_open;
         let at_right = last && !right_open;
         div()
+            // The group's tab list, for assistive technology; a stacked
+            // group's strip holds no tab and is none.
+            .id(("tab-headers", group))
+            .when(!view.stacked, |d| d.a11y_tab_list(tab_count))
             .flex()
             .flex_row()
             .items_end()
@@ -17766,6 +17785,7 @@ impl Workspace {
                 // with a 4 px radius, and that inner box, not the tab, is
                 // what the hover wash paints.
                 crate::hover_preview::hover_row(div().id(("tab", ix)), preview)
+                    .a11y_tab(title.clone(), (ix + 1, tab_count), active)
                     .group("tab")
                     .flex()
                     .flex_row()
@@ -17921,6 +17941,17 @@ impl Workspace {
                             .child(
                                 div()
                                     .id(("tab-close", ix))
+                                    // Obsidian's two names for the two
+                                    // things in this place. An inactive
+                                    // tab's cross is drawn only under the
+                                    // pointer, and a client's click is a
+                                    // press where the button is: on a cross
+                                    // that is not there it would land on
+                                    // the tab. So it is a button only while
+                                    // it is one.
+                                    .when(active || pinned, |d| {
+                                        d.a11y_button(if pinned { "Unpin" } else { "Close" })
+                                    })
                                     .group("tab-close")
                                     .flex_shrink_0()
                                     .w(px(20.))
@@ -17961,6 +17992,7 @@ impl Workspace {
             .child(
                 div()
                     .id("new-tab")
+                    .a11y_button("New tab")
                     .flex_shrink_0()
                     .ml(px(8.))
                     .mr(px(4.))
@@ -18833,14 +18865,21 @@ impl Workspace {
     }
 
     /// Everything that has to reach the disk before the app goes away: the
-    /// note's unsaved edits and the layout.
-    pub fn on_quit(&mut self, cx: &mut Context<Self>) {
+    /// note's unsaved edits and the layout. Edits their file cannot take go
+    /// to a copy; false when one could not be written either, and the app
+    /// has to stay ([`Self::rescue_all`]).
+    pub fn on_quit(&mut self, cx: &mut Context<Self>) -> bool {
         self.flush_save(cx);
+        self.flush_preview_save(cx);
+        if !self.rescue_all(cx) {
+            return false;
+        }
         self.finish_recordings_for_quit();
         if let Some(path) = self.current.clone() {
             self.save_folds(&path, cx);
         }
         self.save_layout(cx);
+        true
     }
 
     // ----- the control socket ----------------------------------------------------
@@ -19234,6 +19273,13 @@ impl Workspace {
             })
             .collect();
 
+        // The base, with the open cell's text and the suggestions under it.
+        let bases = {
+            let bases = self.bases.read(cx);
+            let mut dump = bases.state_json();
+            dump["editing"]["field"] = bases.cell_field_json(cx);
+            dump
+        };
         json!({
             "vault": Value::Object(vault),
             "file": Value::Object(file),
@@ -19263,7 +19309,7 @@ impl Workspace {
             "linked_views": self.describe_linked_views(cx),
             "slides": self.slides.as_ref().map(|p| p.view.read(cx).describe()),
             "canvas": self.canvas.read(cx).describe(cx),
-            "bases": self.bases.read(cx).state_json(),
+            "bases": bases,
             "pdf": self.pdf.read(cx).state_json(cx),
             // Every audio embed's player, played or only drawn.
             "audio": crate::media::describe(cx),
@@ -19286,7 +19332,22 @@ impl Workspace {
                 "text": edit.editing.field.text(),
                 "cursor": edit.editing.field.cursor(),
             })),
+            // The inline title being typed into, the tooltip under it and
+            // the window that draws it (a popout's id, null for the vault
+            // window).
+            "inline_title": self.open_inline_title(cx).map(|(_, file, text, _)| json!({
+                "file": file,
+                "text": text,
+                "tooltip": self.inline_title_tooltip(cx).map(|(reason, _)| reason),
+                "tooltip_window": title_tooltip_window(
+                    self.window_of_group(self.active_group_id()),
+                    &|id| self.popout_open(id),
+                ),
+            })),
             "notices": self.notices.texts(),
+            // Unsaved edits their file cannot take, each with why and with
+            // the `notice_action`s its notice has buttons for.
+            "kept": self.describe_kept(cx),
             // The window each of those draws in, the popout's id or null
             // for the vault window.
             "notices_window": self.notices.windows(&|id| self.popout_open(id)),
@@ -19551,6 +19612,9 @@ impl Workspace {
         }
         if window.focused(cx).is_none() {
             return "none";
+        }
+        if self.notice_focus.is_focused(window) {
+            return "notice";
         }
         if self.editor.read(cx).focus_handle_ref().is_focused(window) {
             // An open property row or table cell takes the editor's keys
@@ -19976,6 +20040,7 @@ impl Workspace {
     ) -> impl IntoElement {
         div()
             .id(label)
+            .a11y_tab(label, self.dock_tab_set(label), active)
             .flex_shrink_0()
             .w(px(28.))
             .h(px(25.))
@@ -20014,6 +20079,33 @@ impl Workspace {
                     })
                 }),
             )
+    }
+
+    /// Where a sidebar's tab stands among the tabs its sidebar shows, and
+    /// how many those are, for assistive technology: the position counted
+    /// from 1 and the size. The panes are listed in the order the two
+    /// headers draw them; a pane whose plugin is off has no tab.
+    fn dock_tab_set(&self, label: &str) -> (usize, usize) {
+        let bookmarks = self.state.as_ref().is_some_and(|s| s.bookmarks_enabled());
+        let left = [
+            ("Files", self.left_pane_enabled("file-explorer")),
+            ("Search", self.left_pane_enabled("global-search")),
+            ("Bookmarks", bookmarks),
+        ];
+        let right = [
+            ("Backlinks", RightTab::Backlinks),
+            ("Outgoing links", RightTab::Outgoing),
+            ("Tags", RightTab::Tags),
+            ("All properties", RightTab::Properties),
+            ("Outline", RightTab::Outline),
+            ("File properties", RightTab::FileProperties),
+            ("Footnotes", RightTab::Footnotes),
+            ("Local graph", RightTab::LocalGraph),
+        ]
+        .map(|(name, tab)| (name, self.pane_enabled(tab)));
+        crate::a11y::shown_position(&left, label)
+            .or_else(|| crate::a11y::shown_position(&right, label))
+            .unwrap_or((1, 1))
     }
 
     fn nav_button(
@@ -20503,13 +20595,23 @@ impl Workspace {
         here: Option<u64>,
         bottom: Pixels,
         theme: &Theme,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<gpui::AnyElement> {
         let open = |id| self.popout_open(id);
         let mut shown = self.notices.in_window(here, &open).peekable();
         shown.peek()?;
+        let picked = self
+            .notice_focus
+            .is_focused(window)
+            .then(|| self.picked_notice(here))
+            .flatten();
         Some(
             div()
+                .track_focus(&self.notice_focus)
+                .key_context("Notice")
+                .on_key_down(cx.listener(Self::notice_key))
+                .occlude()
                 .absolute()
                 .bottom(bottom)
                 .right(px(16.))
@@ -20519,6 +20621,8 @@ impl Workspace {
                 .gap_1()
                 .children(shown.map(|notice| {
                     div()
+                        .id(("notice", notice.id))
+                        .a11y_notice(notice.text.clone())
                         .max_w(px(360.))
                         .px_3()
                         .py_1()
@@ -20529,22 +20633,31 @@ impl Workspace {
                         .text_size(px(12.))
                         .text_color(theme.tokens.text_normal)
                         .child(notice.text.clone())
-                        .children(notice.action.map(|action| {
+                        .when(!notice.actions.is_empty(), |d| {
                             let id = notice.id;
-                            div()
-                                .id(("notice-action", id))
-                                .mt_1()
-                                .flex()
-                                .justify_end()
-                                .cursor_pointer()
-                                .text_color(theme.tokens.text_accent)
-                                .hover(|s| s.text_color(theme.tokens.text_accent_hover))
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.notices.expire(id);
-                                    this.run_notice_action(action, window, cx);
-                                }))
-                                .child(action.label())
-                        }))
+                            let buttons = notice.actions.iter().enumerate().map(|(ix, action)| {
+                                let action = *action;
+                                let picked = picked == Some((id, action));
+                                div()
+                                    .id(("notice-action", id * 4 + ix as u64))
+                                    .a11y_button(action.label())
+                                    .px_1()
+                                    .rounded_sm()
+                                    .border_1()
+                                    .border_color(match picked {
+                                        true => theme.tokens.text_accent,
+                                        false => gpui::transparent_black(),
+                                    })
+                                    .cursor_pointer()
+                                    .text_color(theme.tokens.text_accent)
+                                    .hover(|s| s.text_color(theme.tokens.text_accent_hover))
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.press_notice(id, action, cx).ok();
+                                    }))
+                                    .child(action.label())
+                            });
+                            d.child(div().mt_1().flex().justify_end().gap_2().children(buttons))
+                        })
                 }))
                 .into_any_element(),
         )
@@ -22678,6 +22791,8 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         div()
+            .id("right-dock-tabs")
+            .a11y_tab_list(self.dock_tab_set("Backlinks").1)
             .flex()
             .flex_row()
             .items_center()
@@ -24302,6 +24417,8 @@ impl Render for Workspace {
             .when(!show_ribbon, |d| corners.left().apply(d))
             .child(
                 div()
+                    .id("left-dock-tabs")
+                    .a11y_tab_list(self.dock_tab_set("Files").1)
                     .flex()
                     .flex_row()
                     .items_center()
@@ -24429,7 +24546,17 @@ impl Render for Workspace {
         // this one, unless that was a popout.
         let overlay = self.render_modal_overlay(None);
         // The notices that went up while this window was the active one.
-        let notices = self.render_notices(None, px(30.), &theme, cx);
+        let notices = self.render_notices(None, px(30.), &theme, window, cx);
+        // What Enter was refused over is said only while that text stays.
+        let typed = self.open_inline_title(cx).map(|(_, _, typed, _)| typed);
+        if self
+            .title_refusal
+            .as_ref()
+            .is_some_and(|(text, _)| typed.as_deref().map(str::trim) != Some(text))
+        {
+            self.title_refusal = None;
+        }
+        let title_tooltip = self.render_title_tooltip(None, &theme, cx);
         let preview = self.render_hover_preview(None, &theme, window, cx);
 
         let left_visible = self.left_visible;
@@ -24470,6 +24597,7 @@ impl Render for Workspace {
                     .on_action(cx.listener(Self::zoom_in_action))
                     .on_action(cx.listener(Self::zoom_out_action))
                     .on_action(cx.listener(Self::actual_size_action))
+                    .on_action(cx.listener(Self::focus_notice))
             })
             .relative()
             .flex()
@@ -24511,6 +24639,7 @@ impl Render for Workspace {
             .children(self.render_file_menu(None, &theme, window, cx))
             .children(self.render_link_pick(None, cx))
             .children(notices)
+            .children(title_tooltip)
             .children(preview)
             // The presentation covers the window whole, the title bar and
             // the ribbon with it.
@@ -28788,6 +28917,25 @@ mod tests {
         n.clear();
         assert!(n.latest().is_none());
         assert_eq!(n.push("three".into(), None), 3, "ids keep counting up");
+    }
+
+    /// The tooltip under an inline title is drawn by the window the title
+    /// is typed in and by no other: a popout's own title gets it in the
+    /// popout, where the vault window alone used to draw it and a name
+    /// refused in a popout was refused without a word.
+    #[test]
+    fn the_title_tooltip_draws_in_the_window_of_the_active_group() {
+        let open = |id| id == 7;
+        // The active group in the vault window.
+        assert_eq!(title_tooltip_window(None, &open), None);
+        // In popout 7: the popout draws it, the vault window does not.
+        let here = title_tooltip_window(Some(7), &open);
+        assert_eq!(here, Some(7));
+        assert_ne!(here, None);
+        // Popout 9 is not the active group's, so it draws none.
+        assert_ne!(here, Some(9));
+        // A popout with no frame yet leaves it to the vault window.
+        assert_eq!(title_tooltip_window(Some(8), &open), None);
     }
 
     /// A notice stays in the window it went up in, whichever window has

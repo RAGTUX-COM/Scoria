@@ -503,6 +503,7 @@ impl Render for LinkQuestion {
                 .id(id)
                 .when(held && control != Control::Cancel, |d| d.opacity(0.4))
                 .a11y_button(label)
+                .a11y_keyboard(self.at == control)
                 .h(px(30.))
                 .px(px(14.))
                 .flex()
@@ -524,6 +525,7 @@ impl Render for LinkQuestion {
                 .id("link-question-always")
                 .when(held, |d| d.opacity(0.4))
                 .a11y_toggle_button(label.clone(), self.ticked)
+                .a11y_keyboard(self.at == Control::Always)
                 .flex()
                 .items_center()
                 .gap(px(8.))
@@ -567,6 +569,16 @@ impl Render for LinkQuestion {
         });
         div()
             .id("link-question")
+            // The question holds the keyboard itself and rings one of its
+            // controls: the dialog is the focused node and the ringed
+            // control is told as the focus. The address is part of what is
+            // asked, so it is said with the text. A link that runs a
+            // plugin is asked about in other words and shown a parameter to
+            // a line: the dialog says those, not the external link's.
+            .a11y_dialog(
+                Some(self.title().into()),
+                Some(format!("{}\n{}", self.text(), self.lines().join("\n")).into()),
+            )
             .key_context("LinkQuestion")
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(|_, _: &Dismiss, _, cx| cx.emit(LinkQuestionEvent::Cancel)))

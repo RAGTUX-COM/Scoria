@@ -17,7 +17,7 @@
 //! focus while the field has the keyboard, and a client can move the caret
 //! and the selection.
 
-use crate::a11y::{Accessible, TextField};
+use crate::a11y::{Accessible, ListFocus, TextField};
 use crate::theme::Theme;
 use gpui::{
     actions, canvas, div, fill, point, prelude::*, px, size, App, Bounds, ClipboardItem, Context,
@@ -336,6 +336,10 @@ pub struct TextInput {
     /// Obsidian's `<input type="search">`, which assistive technology is
     /// told is a search box.
     search: bool,
+    /// The list the field's Up and Down move through, for the owners that
+    /// have one: assistive technology is told the field controls it and
+    /// which of its rows is highlighted.
+    a11y_list: Option<ListFocus>,
     pad_left: Pixels,
     pad_right: Pixels,
     /// The box's height; 30 px is Obsidian's `--input-height`, and the
@@ -363,6 +367,7 @@ impl TextInput {
             marked: None,
             placeholder: placeholder.into(),
             search: false,
+            a11y_list: None,
             pad_left: px(8.),
             pad_right: px(8.),
             height: px(30.),
@@ -390,6 +395,12 @@ impl TextInput {
     /// `<input type="search">`: the panes' filters and the Search pane's.
     pub fn set_search(&mut self) {
         self.search = true;
+    }
+
+    /// Ties the field to the list its Up and Down move through; the owner
+    /// draws `list`'s probe before the field (see [`ListFocus`]).
+    pub fn set_a11y_list(&mut self, list: ListFocus) {
+        self.a11y_list = Some(list);
     }
 
     /// Room at the left for a glyph the owner draws over the field, the
@@ -802,6 +813,7 @@ impl Render for TextInput {
                     text: self.content.text.clone(),
                     anchor: self.content.anchor,
                     head: self.content.cursor,
+                    list: self.a11y_list.clone(),
                 },
                 move |anchor, head, _, cx| {
                     select_entity.update(cx, |input, cx| input.select(anchor, head, cx))

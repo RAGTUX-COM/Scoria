@@ -1388,6 +1388,70 @@ corrected: that landed 2026-11-16
 ([[#Bases cell selection and the Search result menu, 2026-11-16]],
 [[#Bases cell undo, 2026-11-16]]).
 
+### List cell keys, an empty group order and Delete summary, 2026-12-24
+
+Four Bases differences the 2026-12-24 probe found
+(`tools/obsidian-probe/results/2026-12-24-bases-cell-escape.json`, Obsidian 1.15.1; the
+Specification section on leaving a Bases cell came with it, in pull request #177).
+
+**A list cell's keys.** Escape in a list or tags cell threw away what was typed, where Obsidian
+writes it as an item. What Enter, Tab and Escape do is now one function over what is typed, the
+highlighted suggestion and whether the list has rows, `edit::pill_key`:
+
+| Key | A suggestion highlighted | Text typed, none highlighted | Empty |
+| --- | --- | --- | --- |
+| Enter | takes it, stays | writes the item, stays | nothing, stays |
+| Tab | takes it, stays | writes the item, leaves | leaves |
+| Escape | closes the list only | writes the item, leaves (a list still up closes first) | the same, writing nothing |
+
+A clicked suggestion is written and the cell stays open too; in a text cell it is written and the
+cell left. Text and number cells still discard on Escape. In every cell one Escape now leaves when
+the list has no rows; it took two before, the first closing a list that was not there.
+
+Typing in a list cell highlights the first match, which is what lets `bl` and Enter write `blue`.
+The first match is therefore written, so the list is ordered by the fuzzy search's score
+(`edit::pill_suggestions`), which gives the recorded `done`, `doing`, `todo` for `do`, and a value
+typed in full leads the list.
+
+A cell that stays open over its own writes needed four more things. The press on a suggestion counted
+as a press outside the cell, which wrote the half-typed text before the click arrived; the list's box
+is now part of the cell. A rebuild of the table follows the open row to where it moved and keeps the
+scroll, instead of closing the cell or jumping to the top. The pills are read again from the note on a
+rebuild, so an item another program added is not written over. And if the row leaves the view, the
+keyboard goes back to the table.
+
+**`groupOrder: []`** is a state: `View::group_order` is an `Option`, as `order` is. It is read, kept and
+written, and shows no group and no row. Picking *Manual* writes it at once, *Hide all* writes it, and
+the row reads *Show all* while nothing is ticked, writing every group in the order listed. That order
+is by label with *None* among the others, not last as the headings have it. The no-value group is
+written as Obsidian writes it, `      - ` with nothing after the space, where Scoria wrote `null`; both
+read the same. Hiding the last column of a kanban used to drop the key and bring every column back;
+it writes `[]` now.
+
+**Delete summary** is the one row of the Add summary page's `more-vertical` menu. It takes the formula
+out of the base and the column's use of it out of the view, leaves `summaries: {}` at both levels, and
+goes back to the list. `View::summaries` is an `Option` too, so an empty map in a file is kept.
+*Hide summary* still drops a key it empties, which no run has contradicted.
+
+**Tests**: the probe's own files byte for byte, for Escape in a filled and an empty list, *Manual*, a
+tick, *Hide all*, *Show all* and *Delete summary*; every key case the run pressed; an empty
+`groupOrder` and empty `summaries` read and written back beside an unknown key.
+
+**Driven** in the app over the control socket, in a headless compositor on a copy of `docs/scoria-demo`
+with a base grouped by `composition`, reading the files back from disk: Escape, Enter, Tab and a click
+in the `minerals` list, Escape in a text and a number cell (file unchanged), *Manual*, a tick, *Hide
+all*, *Show all*, a reopened base, and *Add summary* then *Delete summary*. That run found two faults the
+tests had not. A number cell's first Escape closed a list it does not have. And *Delete summary* wrote
+`summaries: {}` above `filters`: each vault event, the view's own save among them, parsed the base again
+from its text, and a `summaries` read from a file is written first. `BasesView::invalidate` keeps the
+parsed base now, so the key stays after `filters` as recorded.
+
+**Not observed**, and so a reading: the row's icon while it reads *Show all* and the colour of *Delete
+summary*; the group list's order under `DESC` or for numbers; *Delete summary* with nothing written yet
+(it only goes back) or with another column set to the same summary (left as it is); Shift+Tab with a
+suggestion up (writes what was typed and leaves). **Known and left**: in a text cell Obsidian takes the
+first suggestion on Enter as well (`do` wrote `done`), where Scoria writes `do`.
+
 ### File recovery's folded diff, 2026-12-24
 
 The Parity gate's D37: Obsidian's Show changes folds the lines that did not change ("8 lines

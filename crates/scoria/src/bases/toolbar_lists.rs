@@ -11,19 +11,23 @@
 //!   file is written when a property is picked.
 //! - **Group**: headed *Group by*, one row of property, direction (*A → Z*
 //!   / *Z → A* / *Manual*) and `trash-2`, with no grip. *Manual* is the state
-//!   in which `groupOrder` is present: the kanban's *Hide column* wrote
+//!   in which `groupOrder` is present, and picking it writes `groupOrder: []`
+//!   at once, no group shown (1.15.1, `2026-12-24-bases-cell-escape.json`,
+//!   `s05`): the kanban's *Hide column* wrote
 //!   `groupOrder: [todo, doing]` and the direction combobox then read
 //!   *Manual* while the file kept `direction: ASC`. Under it the
 //!   `bases-group-list` section lists every group with a grip and a checkbox,
-//!   then **Add group** and **Hide all**.
+//!   then **Add group** and **Hide all**, which writes `groupOrder: []` and
+//!   reads **Show all** while no group is ticked; that writes every group in
+//!   the order listed, which is by label, *None* among them (`s05`).
 //! - **Results**: *Limit number of results* over a number input with the
 //!   placeholder `e.g. 10`, then **Show all** (`rotate-ccw`, faint until a
 //!   limit is set), **Copy to clipboard** (`copy`) and **Export CSV...**
 //!   (`file-down`). The limit is written as a bare number.
 //!
-//! **Hide all** in the group list is drawn faint and inert: an empty
-//! `groupOrder` is not representable in the model (the writer drops an empty
-//! list), and what Obsidian writes for it was never observed.
+//! **Unprobed**: the icon *Show all* wears in the group list (it keeps
+//! `eye-off` here), and the list's order for groups that are not text or run
+//! under `DESC`.
 
 use crate::bases::cells::table_tsv;
 use crate::bases::toolbar::{ComboOption, ComboSpec, Field, Prop, INPUT_HEIGHT, ROW_HEIGHT};
@@ -56,6 +60,24 @@ pub(super) fn direction_ix(direction: Option<&str>) -> usize {
         Some(d) if d.eq_ignore_ascii_case("desc") => 1,
         _ => 0,
     }
+}
+
+/// The group list's name for the no-value group.
+const NO_GROUP: &str = "None";
+
+/// The order the group list has its unticked groups in, and *Show all*
+/// writes: by label, the no-value group at its *None* rather than last
+/// (observed, `2026-12-24-bases-cell-escape.json`, `s05`: doing, done, None,
+/// todo, where the headings under `ASC` ran doing, done, todo, None).
+fn listed_groups(all: &[Option<String>]) -> Vec<Option<String>> {
+    let mut listed = all.to_vec();
+    listed.sort_by(|a, b| {
+        scoria_search::natural_cmp(
+            a.as_deref().unwrap_or(NO_GROUP),
+            b.as_deref().unwrap_or(NO_GROUP),
+        )
+    });
+    listed
 }
 
 impl BasesView {
@@ -339,7 +361,7 @@ impl BasesView {
         let keys = self.manual_group_keys(view);
         let all = self
             .table()
-            .map(|t| t.all_groups.clone())
+            .map(|t| listed_groups(&t.all_groups))
             .unwrap_or_default();
         let hidden: Vec<Option<String>> =
             all.iter().filter(|k| !keys.contains(k)).cloned().collect();
@@ -348,7 +370,7 @@ impl BasesView {
             keys.iter().map(|k| (k.clone(), true)).collect();
         listed.extend(hidden.into_iter().map(|k| (k, false)));
         for (ix, (k, visible)) in listed.iter().enumerate() {
-            let label = k.clone().unwrap_or_else(|| "None".to_string());
+            let label = k.clone().unwrap_or_else(|| NO_GROUP.to_string());
             let key_for = k.clone();
             self.toolbar
                 .record(json!({ "group": k, "visible": visible }));
@@ -418,14 +440,24 @@ impl BasesView {
                 cx.notify();
             }),
         ));
+        let (label, next) = if keys.is_empty() {
+            ("Show all", all)
+        } else {
+            ("Hide all", Vec::new())
+        };
+        self.toolbar.record(json!({ "row": label }));
         actions.push(self.action_row(
             "bases-group-hide-all",
             0,
             "eye-off",
-            SharedString::from("Hide all"),
-            false,
+            SharedString::from(label),
+            true,
             theme,
-            |_, _, _| {},
+            cx.listener(move |this, _, _, cx| {
+                cx.stop_propagation();
+                let keys = next.clone();
+                this.edit_view(move |view| layout::set_group_order(view, Some(keys)), cx);
+            }),
         ));
         div()
             .flex()
@@ -443,6 +475,7 @@ impl BasesView {
     fn manual_group_keys(&self, view: &View) -> Vec<Option<String>> {
         view.group_order
             .iter()
+            .flatten()
             .map(|v| match v {
                 serde_yaml::Value::Null => None,
                 serde_yaml::Value::String(s) => Some(s.clone()),
@@ -673,13 +706,13 @@ impl BasesView {
                 }
             }
             "groupDirection" => {
-                let all = self
-                    .table()
-                    .map(|t| t.all_groups.clone())
-                    .unwrap_or_default();
                 match opt {
-                    // Manual: the order as it stands becomes the file's.
-                    2 => self.edit_view(move |view| layout::set_group_order(view, Some(all)), cx),
+                    // Manual: `groupOrder: []`, nothing ticked yet.
+                    2 => {
+                        if !self.view().is_some_and(layout::is_manual_group) {
+                            self.edit_view(layout::set_manual_group, cx);
+                        }
+                    }
                     _ => {
                         let dir = if opt == 1 { DESC } else { ASC };
                         self.edit_view(
@@ -729,5 +762,32 @@ impl BasesView {
             }
             _ => return None,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The group list and the file *Show all* wrote, as the run read them
+    /// (`2026-12-24-bases-cell-escape.json`, `s05`).
+    #[test]
+    fn show_all_writes_the_groups_by_label() {
+        let headings = [
+            Some("doing".to_string()),
+            Some("done".to_string()),
+            Some("todo".to_string()),
+            None,
+        ];
+        let listed = listed_groups(&headings);
+        let mut base = Base::from_yaml(
+            "views:\n  - type: table\n    name: V\n    groupBy:\n      property: status\n      direction: ASC\n    groupOrder: []\n",
+        )
+        .unwrap();
+        layout::set_group_order(&mut base.views[0], Some(listed));
+        assert_eq!(
+            base.to_yaml(),
+            "views:\n  - type: table\n    name: V\n    groupBy:\n      property: status\n      direction: ASC\n    groupOrder:\n      - doing\n      - done\n      - \n      - todo\n"
+        );
     }
 }

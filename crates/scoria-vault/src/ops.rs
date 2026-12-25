@@ -20,6 +20,8 @@
 //! for a file and `Name 1` for a folder, the next free number either way
 //! ([`Vault::duplicate`]).
 
+#[cfg(any(target_os = "macos", windows))]
+use crate::system_trash::system_trash;
 use crate::{FileChange, Vault};
 use scoria_formats::validate_file_name;
 use std::path::{Path, PathBuf};
@@ -475,8 +477,9 @@ impl Vault {
             TrashOption::Local => self.trash_locally(path)?,
             TrashOption::System => {
                 if let Err(err) = system_trash(&abs) {
-                    // No system trash here (another platform, or a read-only
-                    // data directory): the vault's own trash is the fallback.
+                    // No system trash for this item (a volume without one,
+                    // a path the Windows shell cannot hold, no home directory
+                    // to keep it in): the vault's own trash is the fallback.
                     if err.kind() == std::io::ErrorKind::Unsupported {
                         self.trash_locally(path)?;
                     } else {
@@ -749,7 +752,8 @@ fn system_trash(abs: &Path) -> std::io::Result<()> {
     }
 }
 
-#[cfg(not(all(unix, not(target_os = "macos"))))]
+/// macOS and Windows have theirs in `system_trash.rs`; what is left has none.
+#[cfg(not(any(unix, windows)))]
 fn system_trash(_abs: &Path) -> std::io::Result<()> {
     Err(std::io::Error::new(
         std::io::ErrorKind::Unsupported,
@@ -1391,6 +1395,30 @@ mod tests {
         assert_eq!(stamp.len(), 19);
         assert_eq!(&stamp[10..11], "T");
         assert!(stamp.starts_with("20"));
+    }
+
+    /// The Windows shell stops at `MAX_PATH`: a deeper note is recycled where
+    /// this Windows can and goes to the vault's `.trash` where it cannot, and
+    /// is gone from its folder either way.
+    #[cfg(windows)]
+    #[test]
+    fn a_note_past_max_path_is_still_trashed() {
+        let (dir, mut v) = vault();
+        let mut folder = String::from("Sub");
+        for n in 0..8 {
+            folder.push_str(&format!("/{n} ein ziemlich langer Ordnername mit Ümlauten"));
+        }
+        fs::create_dir_all(dir.path().join(&folder)).unwrap();
+        let note = format!("{folder}/Tief ü.md");
+        fs::write(dir.path().join(&note), "deep").unwrap();
+        assert!(dir.path().join(&note).as_os_str().len() > 300);
+        v.rescan().unwrap();
+        assert_eq!(
+            v.trash(&note, TrashOption::System).unwrap(),
+            vec![note.clone()]
+        );
+        assert!(!dir.path().join(&note).exists());
+        assert!(dir.path().join(&folder).is_dir());
     }
 }
 

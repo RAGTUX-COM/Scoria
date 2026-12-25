@@ -10020,7 +10020,11 @@ in the two modules' tests:
   already exists.", renaming onto one with "Destination file already
   exists!"; a case-only rename succeeds.
 - `trashOption` defaults to `system` (freedesktop trash on Linux, with a
-  `.trashinfo` record; the vault's `.trash` is the fallback elsewhere);
+  `.trashinfo` record; the Trash on macOS through `NSFileManager`'s
+  `trashItemAtURL`; the Recycle Bin on Windows through the shell's
+  `IFileOperation`, silently, and stopped before anything the bin cannot
+  hold is deleted for good; the vault's `.trash` is the fallback where the
+  system has no trash for the item, a path past Windows' `MAX_PATH` included);
   `local` moves a file flat into `.trash/` and a folder with its contents,
   numbering collisions ` 2`, ` 3`. `promptDelete` defaults to on.
 - `alwaysUpdateLinks` defaults to on; off asks first ("Update links?" with a
@@ -10039,7 +10043,8 @@ relative to the source only, `/path` from the root only. The spec's
 attachments, and checks that every resolved link still resolves to the same
 file, no link appears or disappears, and nothing outside the links changes.
 Not yet: drag and drop in Files, inline title editing, attachment
-pasting, the system trash on Windows and macOS.
+pasting. (The system trash on Windows and macOS came later:
+`crates/scoria-vault/src/system_trash.rs`.)
 
 ### Reader gate, 2026-10-16
 

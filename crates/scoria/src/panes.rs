@@ -562,6 +562,57 @@ pub fn tree_key(rows: &[NavRow], focused: Option<usize>, key: NavKey) -> Option<
     }
 }
 
+/// How a right-dock pane answers the keyboard once a click on its tab, its
+/// empty space or a section header has given it the keyboard.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PaneKeyboard {
+    /// Tags, All properties and Outline: the arrows walk and fold the rows,
+    /// Enter and Space click the ringed one (2026-11-04).
+    Tree,
+    /// Backlinks and Outgoing links: the pane holds the keyboard away from
+    /// the note and takes no key, and Escape hands it back to the note.
+    /// Obsidian 1.15.1 put no `keydown` listener on these panes or their
+    /// rows, no row ever took `has-focus`, and no arrow, Home, End, Enter or
+    /// Space was prevented (2026-12-24, `backlinks-outgoing-keys.mjs`).
+    Inert,
+}
+
+/// A key the dock's tree handle is bound to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PaneKey {
+    Arrow(NavKey),
+    /// Enter or Space.
+    Activate,
+    Escape,
+}
+
+/// What the pane holding the keyboard does with a key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PaneAnswer {
+    /// The arrow goes to [`tree_key`] over the visible rows.
+    Walk(NavKey),
+    /// The ringed row's click.
+    Activate,
+    /// The keyboard goes back to the note, its caret where it was.
+    ToNote,
+    /// Not the pane's: the key goes on as if the pane were not there.
+    PassOn,
+}
+
+/// One key in a pane that holds the keyboard. The trees' Escape does
+/// nothing (2026-11-04); in Backlinks and Outgoing links it made the note's
+/// leaf active again with the editor focused and the caret unmoved, while
+/// every other key passed through untouched (2026-12-24).
+pub fn pane_key(pane: PaneKeyboard, key: PaneKey) -> PaneAnswer {
+    match (pane, key) {
+        (PaneKeyboard::Tree, PaneKey::Arrow(k)) => PaneAnswer::Walk(k),
+        (PaneKeyboard::Tree, PaneKey::Activate) => PaneAnswer::Activate,
+        (PaneKeyboard::Tree, PaneKey::Escape) => PaneAnswer::PassOn,
+        (PaneKeyboard::Inert, PaneKey::Escape) => PaneAnswer::ToNote,
+        (PaneKeyboard::Inert, PaneKey::Arrow(_) | PaneKey::Activate) => PaneAnswer::PassOn,
+    }
+}
+
 /// Where a heading dragged in the Outline lands, relative to the row it is
 /// let go on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -904,6 +955,46 @@ mod tests {
         assert_eq!(
             tree_key(&folded, Some(0), NavKey::Right),
             Some(NavMove::Unfold(0))
+        );
+    }
+
+    const ARROWS: [NavKey; 4] = [NavKey::Up, NavKey::Down, NavKey::Left, NavKey::Right];
+
+    #[test]
+    fn the_trees_walk_click_and_leave_escape_alone() {
+        for k in ARROWS {
+            assert_eq!(
+                pane_key(PaneKeyboard::Tree, PaneKey::Arrow(k)),
+                PaneAnswer::Walk(k)
+            );
+        }
+        assert_eq!(
+            pane_key(PaneKeyboard::Tree, PaneKey::Activate),
+            PaneAnswer::Activate
+        );
+        assert_eq!(
+            pane_key(PaneKeyboard::Tree, PaneKey::Escape),
+            PaneAnswer::PassOn
+        );
+    }
+
+    /// Backlinks and Outgoing links (1.15.1): no ring, no fold, no click
+    /// from the keyboard; Escape back to the note.
+    #[test]
+    fn backlinks_and_outgoing_take_no_key_but_escape() {
+        for k in ARROWS {
+            assert_eq!(
+                pane_key(PaneKeyboard::Inert, PaneKey::Arrow(k)),
+                PaneAnswer::PassOn
+            );
+        }
+        assert_eq!(
+            pane_key(PaneKeyboard::Inert, PaneKey::Activate),
+            PaneAnswer::PassOn
+        );
+        assert_eq!(
+            pane_key(PaneKeyboard::Inert, PaneKey::Escape),
+            PaneAnswer::ToNote
         );
     }
 

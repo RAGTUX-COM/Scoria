@@ -7236,6 +7236,49 @@ drawn only while the leaf is active, though the class stays on the row after
 the keyboard leaves and the ring comes back with it. The row's background and
 text are unchanged.
 
+## Observed Backlinks and Outgoing links keyboard, Obsidian 1.15.1
+
+Observed on 2026-12-24 on Linux over CDP with real input
+(`tools/obsidian-probe/backlinks-outgoing-keys.mjs`, raw results in
+`tools/obsidian-probe/results/2026-12-24-backlinks-outgoing-keys.json`), in a
+private headless sway with a data folder of its own whose `obsidian.json` held
+`"updateDisabled": true`; the window title read "Obsidian 1.15.1" at the start
+and the end of each of the three sessions. A scratch vault: `Target.md` linking
+`[[Alpha]]`, `[[Beta#Head]]` and `[[Missing]]` and naming Gamma and Delta
+without links, `Alpha.md` linking `[[Target]]` on two lines, `Beta.md` once,
+`Gamma.md` and `Delta.md` naming it unlinked. Each case reopened the pane's leaf
+by its command over `Target.md`; a capture listener on the window recorded
+every `keydown` and read `defaultPrevented` back after the press.
+
+**Neither pane has a keyboard.** `getEventListeners` on a row and every
+ancestor up to the workspace found only `click` on the rows and a `focusin` on
+the leaf; no `keydown` anywhere but the window's three global ones, no `scope`
+on the view, no element with a `tabindex`. With the pane the active leaf (a
+click on its dock tab, in its empty space or on a section header) Up, Down,
+Home, End, PageUp, PageDown, Left, Right, Enter and Space each reached the
+`body`, were not prevented and did nothing: no row of any kind — section
+header, file row, match row, outgoing link row — ever took `has-focus`, nothing
+folded or opened, the note's caret did not move. So there is no ring, no
+walk, no keyboard collapse, and no Enter, Ctrl+Enter, Shift+Enter or Space on a
+row: collapsing is the mouse's alone (a section header's click, a file row's
+triangle). The Backlinks pane's search filter does not reach the rows either:
+the arrows and Enter in its field were the field's own, unprevented, and moved
+nothing.
+
+| Click | Active leaf | Keyboard |
+| --- | --- | --- |
+| the pane's dock tab, its empty space | the pane | `body`: taken from the editor, which no longer moves under the arrows |
+| a section header (Linked mentions, Unlinked mentions, Links) | the pane | `body`; the section folds or opens |
+| a file row's triangle (Backlinks) | the pane | `body`; the file's matches fold |
+| a file row, an outgoing link row | the note | the editor of the file opened |
+| a match row | the note | the editor, the caret on the match (`Alpha.md` line 2, ch 14 for `[[Target]]`) |
+
+**Escape** with the pane active (not prevented) made the note's leaf active
+again with its editor focused and the caret where it was; the next Down was
+the editor's. **Tab** (not prevented) made the note's leaf active and put the
+focus on a `button.clickable-icon` in it — the browser's tab order, not the
+pane's. A Down after either was the note's.
+
 ## Observed Bases write behavior, Obsidian 1.14.5 (installer build 1.13.7)
 
 Observed on 2026-10-25 over CDP on a scratch vault

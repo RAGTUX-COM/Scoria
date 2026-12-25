@@ -269,7 +269,8 @@ any element with an id `.a11y_button(name)`, `.a11y_toggle_button(name, pressed)
 `.a11y_field_face(name, description, value, placeholder)`,
 `.a11y_color_well(name, description, value)`, `.a11y_row_button(label, row)`,
 `.a11y_described(description)`, `.a11y_heading(name, level)`, `.a11y_list(size)`,
-`.a11y_list_item(name, set)` and `.a11y_on_click(listener)`;
+`.a11y_list_item(name, set)` and `.a11y_on_click(listener)`; `said` is what every one of them
+passes a string through (a NUL is taken out: [[#Settings, 2026-12-25]] has why);
 `set_positions` counts a flat list of rows into sets by their depths, `shown_position` a
 sidebar's tab among the tabs its sidebar shows, `mode_switch_name` and `sidebar_toggle_name`
 hold the two names that are not a label on the element, and `ListFocus` ties a field to the list its
@@ -756,26 +757,81 @@ What the trees showed that is not as one would guess:
 - **A closed field does not say its text on Linux.** The face is an `entry` with its name, its
   description and its placeholder, and no Text interface: the value is in gpui's tree and no
   further. Opened, the field reads its text as every field does.
-- **One difference between the two ways was seen, in Export as image.** A second click on its
-  open "Viewport" leaves the list open, by the mouse and through AT-SPI alike (the press
-  outside shuts it and the click opens it again); after that Escape closed the modal when the
-  clicks had been the mouse's and left it up, for a second Escape to close, when they had been
-  a client's. Settings' own dropdowns shut on the second click either way.
+- **One difference between the two ways was seen, in Export as image, and it was the slider.**
+  A second click on its open "Viewport" leaves the list open, by the mouse and through AT-SPI
+  alike (the press outside shuts it and the click opens it again). The next step set "Zoom":
+  the mouse's press on the track is a press outside the list and shut it, a client's
+  `SetValue` is no press and left it up, so one Escape closed the modal after the mouse and
+  only the list after the client. A slider's request now shuts an open list before it sets
+  the value, in the two export modals, in Settings and in a plugin's tab. Settings' own
+  dropdowns shut on the second click either way.
 - **A plugin's row can be named twice over by its plugin**: a row that is a button alone has
   the label for a title, and the button then has a name and no description.
 - **The plugin list's toggle is named by what the row draws**, "Test Guest v0.0.0", the version
   being part of the title there.
-- Not run: Orca's log, and anything on macOS or Windows. The pages a row opens (CSS snippets,
-  a font, Excluded files, the ribbon's configuration) have their buttons named and were not
-  walked.
+- Not run: Orca's log, and anything on macOS or Windows.
+
+**Reviewed the same day**, in debug builds through AT-SPI, with Settings as the modal and in a
+window of its own. What was found and changed:
+
+- **Two rows of one title were one node, and a debug build panicked.** A row's element id was
+  made of its title, and gpui refuses two nodes under one id (`Duplicate a11y node id`: a panic
+  in a debug build, the second control missing from the tree in a release one). Two installed
+  plugins of one name and version did it on opening Community plugins, and two headings a
+  plugin gives one name would in its tab. A repeat of a title now has the number of the repeat
+  in its id (`rows_called_the_same`). A community plugin whose id is a section's or a core
+  plugin's (`general`) did the same to the section list; its tab's id is now its
+  own.
+- **A NUL in any name took Scoria off the accessibility bus.** A name goes to AT-SPI as a D-Bus
+  string, which cannot hold a NUL, and the bus drops the application that sends one: the window
+  is gone from the tree until a restart. `"name": "A\u0000B"` in an installed plugin's
+  `manifest.json` did it on opening Community plugins; so did a heading `# a\0b` in the
+  Outline, which is older than this step. `a11y::said` takes the NUL out of every name,
+  description, value and placeholder the trait passes on (a text field's becomes a space, to
+  keep its offsets). A line break, a bell, a direction override, a non-character and a name of
+  10,000 characters all went through whole, and are told as they are drawn.
+- **The pages a row opens** were walked: CSS snippets, the three fonts, Excluded files and the
+  ribbon's configuration. Every row's button was "Delete" and nothing said of what; each is
+  now described by its row (the font, the rule, the ribbon button's label). A button deleted
+  from the ribbon went to "Other ribbon items" as a row without a node, so a client could not
+  put it back: that row is a `button` named by its label now. The ribbon's "Drag to rearrange
+  (not in Scoria yet)" is disabled. Still without nodes: a font's suggestions, the Add
+  exclusion form's suggestions and its field's name, and the colour picker's square and bar
+  (its field is an `entry` named by its placeholder, "#rrggbb").
+- **What held.** Every section and page opened, every toggle clicked on and off, every
+  dropdown opened (an option taken by a client's click in five of them), every field opened and typed in, a
+  hotkey recorded, deleted and restored, a pinned command added from the suggester, deleted
+  and dragged, each slider set through the Value interface to a number above its top, below
+  its bottom, between two steps, infinite and `NaN`: no panic and nothing off the grid.
+  Sixteen sequences that depend on what a press does besides the click (a list open and a
+  click on another control, on a tab, on the same dropdown, on the chosen option; a field open
+  and a click on another field or a tab; a hotkey awaited and a click on a tab, a filter or
+  another row) ended in the same state by the mouse and by a client. A right click, a middle
+  click, a click with Ctrl or Shift, a double click, a press dragged off before the release
+  and a release after a press elsewhere did the same, in eighteen cases over a toggle, a dropdown, a tab,
+  a hotkey's and a pinned command's buttons, the accent's swatch and a row that opens a page,
+  in the build before this step and in this one. A click on the object of a row the Hotkeys filter has taken away
+  does nothing: the object has no action left. A control that is drawn and dead has none.
+- **The tree costs nothing that could be measured.** Release builds, Hotkeys (210 rows),
+  Community plugins with 150 installed and Editor, sixty scroll steps each with a frame forced
+  after every one, accessibility off and on: 22 to 31 ms a step either way (a software
+  renderer in a headless session), the two inside each other's spread. Eleven screenshots of
+  the release builds of `main` and of this step (ten sections and a plugin's tab) are the same
+  files byte for byte.
+- **A dropdown in Settings has no keyboard**: Down and Enter with its list open are not
+  handled (the file suggester's are). It is the same gap as Tab's, and older than this step.
+- **An installed plugin's row is told as it is drawn**, and it is drawn as its manifest has
+  it: a direction override in a manifest's name reaches the list of plugins, on screen and in
+  the tree, though the plugin's own tab and its rows are escaped (`open_link::shown`).
 
 ### The order from here
 
 1. **A stacked group's spines** as tabs, which is what was left of this step.
 2. **The Settings window**: done 2026-12-25, see [[#Settings, 2026-12-25]]. Left of it: Tab
    moves among Settings' controls nowhere but in the pinned commands, a dropdown's list is not
-   tied to its combo box, and the pages a row opens (CSS snippets, a font, Excluded files, the
-   ribbon) have names on their buttons and no more.
+   tied to its combo box and takes no keys, and the pages a row opens (CSS snippets, a font,
+   Excluded files, the ribbon) have their buttons named and described and no more: their
+   suggestion lists are no list boxes.
 3. **The reading view**: headings with levels, lists, links, tables, from `scoria-markdown`'s
    tree, never a second parser. Text has to be given ids to exist at all.
 4. **The editor**, the hardest: a multi-line text input with the text, the caret and the

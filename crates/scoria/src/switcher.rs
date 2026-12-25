@@ -730,7 +730,9 @@ impl QuickSwitcher {
             // An option named by its text, the line under it (the path, or
             // what an alias stands for) the description.
             .a11y_option(c.label.clone(), (ix + 1, self.items.len()), selected)
-            .when_some(c.note.clone(), |d, note| d.aria_description(note))
+            .when_some(c.note.clone(), |d, note| {
+                d.aria_description(crate::a11y::said(note))
+            })
             .w_full()
             .px_3()
             .py(px(6.))

@@ -41,7 +41,7 @@ use std::rc::Rc;
 pub trait Accessible: StatefulInteractiveElement + Sized {
     /// A button called `name`.
     fn a11y_button(self, name: impl Into<SharedString>) -> Self {
-        self.role(Role::Button).aria_label(name)
+        self.role(Role::Button).aria_label(said(name))
     }
 
     /// A button called `name` that stays down: `pressed` says whether it is.
@@ -70,7 +70,7 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
     /// of 2026-12-25; a setting row's toggle is a check box without one).
     fn a11y_checkbox(self, name: impl Into<SharedString>, checked: bool) -> Self {
         self.role(Role::CheckBox)
-            .aria_label(name)
+            .aria_label(said(name))
             .aria_toggled(toggled(checked))
     }
 
@@ -114,7 +114,7 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
         if description.is_empty() {
             self
         } else {
-            self.aria_description(description)
+            self.aria_description(said(description))
         }
     }
 
@@ -133,7 +133,7 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
         on: bool,
     ) -> Self {
         self.role(Role::Switch)
-            .aria_label(name)
+            .aria_label(said(name))
             .a11y_described(description)
             .aria_toggled(toggled(on))
     }
@@ -162,9 +162,9 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
         } = combo;
         let shown = value.clone();
         self.role(Role::ComboBox)
-            .aria_label(name)
+            .aria_label(said(name))
             .a11y_described(description)
-            .aria_value(value)
+            .aria_value(said(value))
             .aria_expanded(expanded)
             .a11y_synthetic_children(move |builder| {
                 if disabled {
@@ -174,7 +174,7 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
                     return;
                 }
                 let mut option = Node::new(Role::MenuListOption);
-                option.set_label(shown.to_string());
+                option.set_label(said(shown.clone()).to_string());
                 option.set_selected(true);
                 if let Some(bounds) = builder.parent_node().bounds() {
                     option.set_bounds(bounds);
@@ -205,7 +205,7 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
         let on_set = Rc::new(on_set);
         let mut element = self
             .role(Role::Slider)
-            .aria_label(name)
+            .aria_label(said(name))
             .a11y_described(description)
             .aria_orientation(Orientation::Horizontal)
             .aria_numeric_value(slider.value)
@@ -213,7 +213,7 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
             .aria_max_numeric_value(slider.max)
             .aria_numeric_value_step(slider.step);
         if !slider.shown.is_empty() {
-            element = element.aria_value(slider.shown.clone());
+            element = element.aria_value(said(slider.shown.clone()));
         }
         for action in [
             AccessibleAction::SetValue,
@@ -248,13 +248,13 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
         let placeholder = placeholder.into();
         let element = self
             .role(Role::TextInput)
-            .aria_label(name)
+            .aria_label(said(name))
             .a11y_described(description)
-            .aria_value(value);
+            .aria_value(said(value));
         if placeholder.is_empty() {
             element
         } else {
-            element.aria_placeholder(placeholder)
+            element.aria_placeholder(said(placeholder))
         }
     }
 
@@ -269,15 +269,17 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
         value: impl Into<SharedString>,
     ) -> Self {
         self.role(Role::ColorWell)
-            .aria_label(name)
+            .aria_label(said(name))
             .a11y_described(description)
-            .aria_value(value)
+            .aria_value(said(value))
     }
 
     /// A heading: a section's title inside a Settings tab, which a screen
     /// reader's heading keys stop at. Text has no node of its own.
     fn a11y_heading(self, name: impl Into<SharedString>, level: usize) -> Self {
-        self.role(Role::Heading).aria_label(name).aria_level(level)
+        self.role(Role::Heading)
+            .aria_label(said(name))
+            .aria_level(level)
     }
 
     /// A list that is read, not picked from: the Hotkeys tab's commands,
@@ -290,7 +292,7 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
     /// counted from 1 and the list's size.
     fn a11y_list_item(self, name: impl Into<SharedString>, set: (usize, usize)) -> Self {
         self.role(Role::ListItem)
-            .aria_label(name)
+            .aria_label(said(name))
             .aria_position_in_set(set.0.saturating_sub(1))
             .aria_size_of_set(set.1)
     }
@@ -363,7 +365,7 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
         keyboard: bool,
     ) -> Self {
         let element = self
-            .aria_label(name)
+            .aria_label(said(name))
             .aria_position_in_set(set.0.saturating_sub(1))
             .aria_size_of_set(set.1);
         if keyboard {
@@ -402,6 +404,13 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
             head,
             list,
         } = field;
+        // A NUL as a space, which is as long: the offsets still hold
+        // (see [`said`]).
+        let text = if text.contains('\0') {
+            text.replace('\0', " ")
+        } else {
+            text
+        };
         let mut element = self
             .role(if search {
                 Role::SearchInput
@@ -410,7 +419,9 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
             })
             .aria_value(text.clone());
         if !name.is_empty() {
-            element = element.aria_label(name.clone()).aria_placeholder(name);
+            element = element
+                .aria_label(said(name.clone()))
+                .aria_placeholder(said(name));
         }
         // The runs' node ids exist only once the field's own node does, at
         // prepaint; the request for a selection names them, long after.
@@ -500,7 +511,7 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
         selected: bool,
     ) -> Self {
         self.role(Role::ListBoxOption)
-            .aria_label(name)
+            .aria_label(said(name))
             .aria_position_in_set(set.0.saturating_sub(1))
             .aria_size_of_set(set.1)
             .aria_selected(selected)
@@ -527,7 +538,7 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
     /// selected tab, as each has its own tab list.
     fn a11y_tab(self, name: impl Into<SharedString>, set: (usize, usize), selected: bool) -> Self {
         self.role(Role::Tab)
-            .aria_label(name)
+            .aria_label(said(name))
             .aria_position_in_set(set.0.saturating_sub(1))
             .aria_size_of_set(set.1)
             .aria_selected(selected)
@@ -553,10 +564,10 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
     fn a11y_dialog(self, name: Option<SharedString>, description: Option<SharedString>) -> Self {
         let mut element = self.role(Role::Dialog);
         if let Some(name) = name {
-            element = element.aria_label(name);
+            element = element.aria_label(said(name));
         }
         if let Some(description) = description.filter(|text| !text.is_empty()) {
-            element = element.aria_description(description);
+            element = element.aria_description(said(description));
         }
         element.a11y_synthetic_children(|builder| builder.parent_node().set_modal())
     }
@@ -582,7 +593,7 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
     /// gpui has no builder for a live region; it is set on the raw node.
     fn a11y_notice(self, text: impl Into<SharedString>) -> Self {
         self.role(Role::Alert)
-            .aria_label(text)
+            .aria_label(said(text))
             .a11y_synthetic_children(|builder| builder.parent_node().set_live(Live::Polite))
     }
 }
@@ -756,6 +767,22 @@ pub fn sidebar_toggle_name(left: bool) -> &'static str {
         "Toggle left sidebar"
     } else {
         "Toggle right sidebar"
+    }
+}
+
+/// A string as assistive technology is told it: without its NUL characters.
+/// A name, a description or a value goes to a Linux screen reader as a
+/// D-Bus string, which cannot hold one, and the accessibility bus drops the
+/// whole application for sending it: one heading `# a\0b` in the Outline,
+/// one installed plugin whose manifest names it so, and the window is gone
+/// from the tree until Scoria is started again. A NUL draws as nothing, so
+/// what is told is still what is read on screen.
+pub fn said(text: impl Into<SharedString>) -> SharedString {
+    let text = text.into();
+    if text.contains('\0') {
+        text.replace('\0', "").into()
+    } else {
+        text
     }
 }
 
@@ -1634,6 +1661,43 @@ mod tests {
     fn a_pressed_button_is_toggled_true_and_a_released_one_false() {
         assert_eq!(toggled(true), Toggled::True);
         assert_eq!(toggled(false), Toggled::False);
+    }
+
+    /// A NUL never reaches the tree: the accessibility bus drops an
+    /// application that sends one in a string.
+    #[test]
+    fn what_is_said_holds_no_nul() {
+        assert_eq!(said("Evil\0Twin v1.0").as_ref(), "EvilTwin v1.0");
+        assert_eq!(said("\0\0").as_ref(), "");
+        // Anything else is told as it is drawn: a line break, a bell, a
+        // direction override and a non-character went through AT-SPI whole.
+        let odd = "a\nb\u{7}c\u{202e}d\u{ffff}";
+        assert_eq!(said(odd).as_ref(), odd);
+        // No method of the trait hands gpui a string of its own.
+        let source = include_str!("a11y.rs");
+        let trait_body = &source[..source.find("\npub fn said").unwrap()];
+        for line in trait_body.lines() {
+            let code = line.trim_start();
+            if code.starts_with("//") {
+                continue;
+            }
+            for told in [
+                ".aria_label(",
+                ".aria_description(",
+                ".aria_value(",
+                ".aria_placeholder(",
+            ] {
+                if let Some(at) = code.find(told) {
+                    let argument = &code[at + told.len()..];
+                    assert!(
+                        // The text field's own text has its NULs made
+                        // spaces just above, to keep its offsets.
+                        argument.starts_with("said(") || argument.starts_with("text.clone())"),
+                        "a string goes to the tree as it came: {line}"
+                    );
+                }
+            }
+        }
     }
 
     fn slider(value: f64, min: f64, max: f64, step: f64) -> Slider {

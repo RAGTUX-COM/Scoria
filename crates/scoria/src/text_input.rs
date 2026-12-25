@@ -832,7 +832,8 @@ impl Render for TextInput {
                 },
             )
             .when_some(self.a11y_label.clone(), |d, (name, description)| {
-                d.aria_label(name).a11y_described(description)
+                d.aria_label(crate::a11y::said(name))
+                    .a11y_described(description)
             })
             .on_action(cx.listener(Self::left))
             .on_action(cx.listener(Self::right))

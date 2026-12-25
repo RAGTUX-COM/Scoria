@@ -1835,6 +1835,32 @@ impl Honored {
     }
 }
 
+/// For each row of a list, how many rows before it have its title and are
+/// a heading or not as it is: 0 for all of them but a repeat.
+fn rows_called_the_same(items: &[Item]) -> Vec<usize> {
+    let mut seen = std::collections::HashMap::<(bool, &str), usize>::new();
+    items
+        .iter()
+        .map(|item| {
+            let count = seen.entry((item.heading, item.name.as_ref())).or_insert(0);
+            *count += 1;
+            *count - 1
+        })
+        .collect()
+}
+
+/// A row's element id: its title after `prefix`, and for a repeat of a
+/// title the number of the repeat beside it, which is an id no title alone
+/// makes, so no two rows of a list share one.
+fn row_id(prefix: &str, name: &str, nth: usize) -> gpui::ElementId {
+    let named = SharedString::from(format!("{prefix}-{name}"));
+    if nth == 0 {
+        gpui::ElementId::Name(named)
+    } else {
+        gpui::ElementId::NamedInteger(named, nth as u64)
+    }
+}
+
 /// Whether an open dropdown swallows this click, which closes it and spends
 /// the click: the one gesture does not also do what it landed on. The next
 /// click, with nothing open, goes through.
@@ -5531,8 +5557,16 @@ impl SettingsView {
         let active = self.tab == tab;
         let order = self.nav_order();
         let at = order.iter().position(|t| *t == tab).unwrap_or(0);
+        // A community plugin may have the id a section or a core plugin has
+        // ("general" did it), and two tabs under one id would be one
+        // accessibility node, which gpui panics on in a debug build: its
+        // tab's id is told apart by a colon, which no plugin id can hold.
+        let id = match tab {
+            Tab::Community(id) => format!("settings-nav-community:{id}"),
+            tab => format!("settings-nav-{}", tab.id()),
+        };
         div()
-            .id(SharedString::from(format!("settings-nav-{}", tab.id())))
+            .id(SharedString::from(id))
             .a11y_tab(self.tab_title(tab), (at + 1, order.len()), active)
             .mx_2()
             .px_2()
@@ -6110,6 +6144,11 @@ impl SettingsView {
                                     move |value, window, cx| {
                                         let unit = (value * number.divisor as f64).round() as i64;
                                         view.update(cx, |this, cx| {
+                                            // A client's request is no
+                                            // press: an open list is shut
+                                            // here, as a press outside it
+                                            // shuts it, and the value set.
+                                            this.click_dismissed_a_popover(cx);
                                             this.set_number(number, unit, window, cx)
                                         })
                                         .ok();
@@ -6848,6 +6887,7 @@ impl SettingsView {
                                             return;
                                         }
                                         view.update(cx, |this, cx| {
+                                            this.click_dismissed_a_popover(cx);
                                             this.change_plugin_setting(
                                                 &cell,
                                                 PluginValue::Slider(value),
@@ -7049,13 +7089,23 @@ impl SettingsView {
         });
     }
 
-    fn render_item(&self, item: &Item, theme: &Theme, cx: &mut Context<Self>) -> gpui::AnyElement {
+    /// One row of a section. `nth` is how many rows before it in the same
+    /// list are called what it is ([`rows_called_the_same`]): a row's id is
+    /// made of its title, and two rows under one id would be one node to
+    /// assistive technology, which gpui refuses (a panic in a debug build,
+    /// the second control dropped from the tree in a release one). Two
+    /// installed plugins of one name and version are such rows, and so are
+    /// two headings a plugin gives one name.
+    fn render_item(
+        &self,
+        item: &Item,
+        nth: usize,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
         if item.heading {
             return div()
-                .id(SharedString::from(format!(
-                    "settings-heading-{}",
-                    item.name
-                )))
+                .id(row_id("settings-heading", &item.name, nth))
                 .a11y_heading(item.name.clone(), 2)
                 .pt_5()
                 .pb_1()
@@ -7069,7 +7119,7 @@ impl SettingsView {
         // only the chevron at its end.
         let page = item.page;
         div()
-            .id(SharedString::from(format!("settings-row-{}", item.name)))
+            .id(row_id("settings-row", &item.name, nth))
             .flex()
             .flex_row()
             .items_center()
@@ -7318,8 +7368,8 @@ impl SettingsView {
                     }),
             );
         }
-        for item in &rows {
-            list = list.child(self.render_item(item, theme, cx));
+        for (item, nth) in rows.iter().zip(rows_called_the_same(&rows)) {
+            list = list.child(self.render_item(item, nth, theme, cx));
         }
         div()
             .flex()
@@ -7524,6 +7574,8 @@ impl SettingsView {
                             "x",
                             "Delete",
                         )
+                        // Which rule: every row's button is "Delete".
+                        .a11y_described(rule.clone())
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             if this.click_dismissed_a_popover(cx) {
@@ -7612,6 +7664,8 @@ impl SettingsView {
                                 "x",
                                 "Delete",
                             )
+                            // Which button: every row's is "Delete".
+                            .a11y_described(item.label)
                             .cursor_pointer()
                             .hover(|s| s.bg(t.background_modifier_hover))
                             .on_click(cx.listener(
@@ -7628,11 +7682,15 @@ impl SettingsView {
                             )),
                         )
                         // `mod-drag-handle`: drawn, inert.
-                        .child(control(
-                            SharedString::from(format!("settings-ribbon-drag-{plugin}")),
-                            "menu",
-                            "Drag to rearrange (not in Scoria yet)",
-                        )),
+                        .child(
+                            control(
+                                SharedString::from(format!("settings-ribbon-drag-{plugin}")),
+                                "menu",
+                                "Drag to rearrange (not in Scoria yet)",
+                            )
+                            .a11y_described(item.label)
+                            .a11y_disabled(true),
+                        ),
                 ),
             );
         }
@@ -7652,10 +7710,15 @@ impl SettingsView {
                 page = page.child(
                     // `setting-item mod-action tappable`: the row is the
                     // control.
+                    // A button named by the row, as a row that opens a
+                    // page is: without a node a client that deleted a
+                    // button could not put it back.
                     row(item)
                         .id(SharedString::from(format!(
                             "settings-ribbon-other-{plugin}"
                         )))
+                        .a11y_button(item.label)
+                        .a11y_described("Other ribbon items")
                         .cursor_pointer()
                         .hover(|s| s.bg(t.background_modifier_hover))
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -8150,6 +8213,8 @@ impl SettingsView {
                             .flex_shrink_0()
                             .child(
                                 icon_button(("settings-font-delete", ix), "x", "Delete")
+                                    // Which font: every row's is "Delete".
+                                    .a11y_described(family.to_string())
                                     .cursor_pointer()
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         cx.stop_propagation();
@@ -8162,6 +8227,7 @@ impl SettingsView {
                                     "menu",
                                     "Drag to rearrange",
                                 )
+                                .a11y_described(family.to_string())
                                 .cursor_grab()
                                 .on_drag(drag, |drag, _, _, cx| cx.new(|_| drag.clone())),
                             ),
@@ -8582,8 +8648,8 @@ impl Render for SettingsView {
                     .overflow_y_scroll()
                     .track_scroll(&self.items_scroll)
                     .size_full();
-                for item in &items {
-                    list = list.child(self.render_item(item, &theme, cx));
+                for (item, nth) in items.iter().zip(rows_called_the_same(&items)) {
+                    list = list.child(self.render_item(item, nth, &theme, cx));
                 }
                 list.into_any_element()
             }
@@ -11831,6 +11897,42 @@ mod tests {
     }
 
     // ----- a community plugin's tab ---------------------------------------
+
+    /// Two rows of one title (two installed plugins of one name and
+    /// version, two headings a plugin calls the same) are still two
+    /// elements: one id for both is one accessibility node, which gpui
+    /// panics on in a debug build and drops in a release one.
+    #[test]
+    fn rows_of_one_title_have_ids_of_their_own() {
+        let rows = vec![
+            heading("Twin"),
+            toggle("Twin", "", false, Flag::NativePlugin("a".into())),
+            toggle("Twin", "", false, Flag::NativePlugin("b".into())),
+            heading("Twin"),
+            item("Other", "", Control::None),
+            toggle("Twin", "", true, Flag::NativePlugin("c".into())),
+        ];
+        let nth = rows_called_the_same(&rows);
+        assert_eq!(nth, [0, 0, 1, 1, 0, 2]);
+        let ids: std::collections::HashSet<gpui::ElementId> = rows
+            .iter()
+            .zip(&nth)
+            .map(|(row, nth)| {
+                let prefix = if row.heading {
+                    "settings-heading"
+                } else {
+                    "settings-row"
+                };
+                row_id(prefix, &row.name, *nth)
+            })
+            .collect();
+        assert_eq!(ids.len(), rows.len());
+        // A title that is no repeat keeps the id it always had.
+        assert_eq!(
+            row_id("settings-row", "Other", 0),
+            gpui::ElementId::Name("settings-row-Other".into())
+        );
+    }
 
     fn plugin_row(id: &str, name: &str, control: PluginControl) -> PluginRow {
         PluginRow {

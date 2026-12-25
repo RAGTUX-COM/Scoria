@@ -1761,7 +1761,9 @@ impl FileExplorer {
                         .when_some(set, |d, set| {
                             d.a11y_tree_row(name.clone(), set, focused && keyboard)
                         })
-                        .when_some(tag.clone(), |d, tag| d.aria_description(tag))
+                        .when_some(tag.clone(), |d, tag| {
+                            d.aria_description(crate::a11y::said(tag))
+                        })
                         .text_size(px(13.))
                         .text_color(if active {
                             t.nav_item_color_active

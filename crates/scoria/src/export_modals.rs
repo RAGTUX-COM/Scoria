@@ -449,6 +449,10 @@ impl Render for PdfExport {
                     },
                     move |value, _, cx| {
                         view.update(cx, |this, cx| {
+                            // A press on the track shuts an open list (it
+                            // is a press outside it); a client's request
+                            // is no press, so it is shut here.
+                            this.open = None;
                             this.settings.downscale_percent = value as u8;
                             cx.notify();
                         })
@@ -772,6 +776,8 @@ impl Render for ImageExport {
                             .clamp(0.0, (ZOOM_STEPS - 1) as f64)
                             as usize;
                         view.update(cx, |this, cx| {
+                            // As a press on the track shuts the open list.
+                            this.open = false;
                             this.options.zoom = zoom_of(ix);
                             cx.notify();
                         })

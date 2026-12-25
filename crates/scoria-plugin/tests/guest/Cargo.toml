@@ -22,6 +22,9 @@ settings = []
 # Menu rows and suggest modals, with the two above: the guest names a world
 # of its own that has all four, as a plugin outside this package would.
 menus = ["events", "settings"]
+# The workspace events' handler beside the vault's, built without the tab:
+# `guest-workspace.wasm`.
+workspace = ["events"]
 
 [dependencies]
 wit-bindgen = { version = "0.63", default-features = false, features = ["macros", "realloc"] }

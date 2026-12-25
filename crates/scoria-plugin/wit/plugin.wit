@@ -297,3 +297,43 @@ world plugin-suggest {
   import suggest;
   export suggest-handler;
 }
+/// Workspace events, under Obsidian's names: `workspace.on('file-open')` and
+/// `workspace.on('active-leaf-change')`. An interface of their own beside
+/// `events`, whose variant a component built against it has by heart: a case
+/// more there would stop every such component loading. A plugin hears the
+/// ones its manifest lists under `scoria.events` beside the vault's, and
+/// only if it exports this interface.
+interface workspace-events {
+  /// What Obsidian's `WorkspaceLeaf` tells: `view.getViewType()` (`markdown`,
+  /// `canvas`, `bases`, `pdf`, `image`, `audio`, `video`, `graph`,
+  /// `localgraph`, `release-notes`, `empty`, and `backlink`,
+  /// `outgoing-link`, `outline` or `file-properties` for such a pane opened
+  /// as a tab) and `view.file`'s path, none for a view without a file.
+  record leaf { view-type: string, file: option<string> }
+  variant workspace-event {
+    /// The active tab shows another file, or none: `file-open(file | null)`.
+    file-open(option<string>),
+    /// Another tab is the active one, or the active tab has another view:
+    /// `active-leaf-change(leaf | null)`.
+    active-leaf-change(option<leaf>),
+    /// Events were lost, as `events`' `rescan` says of the vault's: what the
+    /// plugin last heard of the active leaf may no longer be so, until the
+    /// next event says what is. First in its batch, and nothing from before
+    /// the loss comes after it; not one a manifest lists.
+    rescan,
+  }
+  /// What happened since the last call, oldest first and none left out.
+  /// Called as `events.handle` is, under the same time limit and the same
+  /// three strikes; a batch is of one of the two interfaces, and the calls
+  /// come in the order things happened across both. Under `readActiveNote`
+  /// alone only the events naming the note that is active as the call is
+  /// made, and those naming no file, are handed over.
+  handle: func(batch: list<workspace-event>) -> result<_, string>;
+}
+/// The world of a plugin that handles workspace events: everything `plugin`
+/// has, and the handler. The host asks for the export only of a plugin whose
+/// manifest lists `file-open` or `active-leaf-change`.
+world plugin-workspace-events {
+  include plugin;
+  export workspace-events;
+}

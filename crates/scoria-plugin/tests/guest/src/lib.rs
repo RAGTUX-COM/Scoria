@@ -9,7 +9,9 @@
 //! on by default and needing the other two, adds menu rows and suggest
 //! modals (`guest.wasm`): the guest then names a world written here, as a
 //! plugin outside the package would, since the package has no world with
-//! all four.
+//! all four. The fourth, `workspace`, built with `events` alone
+//! (`guest-workspace.wasm`), adds the workspace events' handler beside the
+//! vault's, again in a world of the guest's own.
 
 #[cfg(feature = "menus")]
 wit_bindgen::generate!({
@@ -35,10 +37,28 @@ wit_bindgen::generate!({
     world: "plugin-events-settings",
     path: "../../wit",
 });
-#[cfg(all(feature = "events", not(feature = "settings")))]
+#[cfg(all(
+    feature = "events",
+    not(feature = "settings"),
+    not(feature = "workspace")
+))]
 wit_bindgen::generate!({
     world: "plugin-events",
     path: "../../wit",
+});
+#[cfg(all(feature = "workspace", not(feature = "settings")))]
+wit_bindgen::generate!({
+    inline: "
+        package scoria:test-guest;
+        world guest {
+            include scoria:plugin/plugin@0.1.0;
+            export scoria:plugin/events@0.1.0;
+            export scoria:plugin/workspace-events@0.1.0;
+        }
+    ",
+    path: "../../wit",
+    world: "scoria:test-guest/guest",
+    generate_all,
 });
 #[cfg(all(feature = "settings", not(feature = "events")))]
 wit_bindgen::generate!({
@@ -607,6 +627,52 @@ mod events {
                 let json = json.unwrap_or_default();
                 let seen = seen(&json) + batch.len();
                 data::save(&counted(&json, seen))?;
+            }
+            Ok(())
+        }
+    }
+}
+
+/// The workspace events' handler: every batch is told in one notice, a
+/// `file-open` of `Spin.md` never returns, one of `Crash.md` traps, one of
+/// `Fail.md` is answered with an error and one of `Loop.md` appends a line
+/// to that note.
+#[cfg(feature = "workspace")]
+mod workspace_events {
+    use super::exports::scoria::plugin::workspace_events::{Guest, WorkspaceEvent};
+    use super::scoria::plugin::workspace;
+    use super::{append, spin, TestGuest};
+
+    fn told(event: &WorkspaceEvent) -> String {
+        match event {
+            WorkspaceEvent::FileOpen(file) => {
+                format!("file-open {}", file.as_deref().unwrap_or("null"))
+            }
+            WorkspaceEvent::ActiveLeafChange(None) => "active-leaf-change null".to_string(),
+            WorkspaceEvent::ActiveLeafChange(Some(leaf)) => match &leaf.file {
+                Some(file) => format!("active-leaf-change {} {file}", leaf.view_type),
+                None => format!("active-leaf-change {}", leaf.view_type),
+            },
+            WorkspaceEvent::Rescan => "rescan".to_string(),
+        }
+    }
+
+    impl Guest for TestGuest {
+        fn handle(batch: Vec<WorkspaceEvent>) -> Result<(), String> {
+            let all: Vec<String> = batch.iter().map(told).collect();
+            workspace::notice(&format!("workspace: {}", all.join(", ")));
+            for event in &batch {
+                match event {
+                    WorkspaceEvent::FileOpen(Some(p)) if p == "Spin.md" => spin(),
+                    WorkspaceEvent::FileOpen(Some(p)) if p == "Crash.md" => {
+                        unreachable!("the workspace handler's trap")
+                    }
+                    WorkspaceEvent::FileOpen(Some(p)) if p == "Fail.md" => {
+                        return Err("the workspace handler failed".into());
+                    }
+                    WorkspaceEvent::FileOpen(Some(p)) if p == "Loop.md" => append(p)?,
+                    _ => {}
+                }
             }
             Ok(())
         }

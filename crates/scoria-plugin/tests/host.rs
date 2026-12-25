@@ -2,7 +2,8 @@
 //! `jig plugin-guest`, in a vault made for each test. It has both optional
 //! exports, the event handler and the settings tab; `guest-events.wasm`,
 //! `guest-settings.wasm` and `guest-plain.wasm` are the same guest built with
-//! one of them and with neither. `guest-0.8.wasm` is
+//! one of them and with neither, and `guest-workspace.wasm` with the vault's
+//! handler and the workspace events' and no tab. `guest-0.8.wasm` is
 //! the same guest as releases 0.8.1 and 0.8.2 had it, byte for byte, and is
 //! never rebuilt: a component built for the world as it was then.
 //!
@@ -1193,7 +1194,7 @@ fn a_manifest_lists_known_events_once_and_with_a_read_grant() {
         errors.join("; ")
     };
     assert!(
-        refused(r#"{"apiVersion":1,"readVault":true,"events":["file-open"]}"#)
+        refused(r#"{"apiVersion":1,"readVault":true,"events":["layout-change"]}"#)
             .contains("unknown or repeated event")
     );
     assert!(
@@ -2447,4 +2448,504 @@ fn the_menus_and_suggest_worlds_are_in_the_wit() {
             "export suggest-handler;"
         ]
     );
+}
+
+// ----- workspace events ------------------------------------------------------
+
+use scoria_plugin::{Happened, Leaf, WorkspaceEvent};
+
+/// The guest built with both event handlers, the vault's and the
+/// workspace's, in a world of its own.
+const WORKSPACE: &[u8] = include_bytes!("guest-workspace.wasm");
+
+/// A manifest's `scoria` object with `grants`, `modify` and both workspace
+/// events.
+fn watching(grants: &str) -> String {
+    format!(r#"{{"apiVersion":1,{grants},"events":["modify","file-open","active-leaf-change"]}}"#)
+}
+
+fn file_open(path: &str) -> WorkspaceEvent {
+    WorkspaceEvent::FileOpen(Some(path.to_string()))
+}
+
+fn leaf(view_type: &str, file: Option<&str>) -> WorkspaceEvent {
+    WorkspaceEvent::ActiveLeafChange(Some(Leaf {
+        view_type: view_type.to_string(),
+        file: file.map(String::from),
+    }))
+}
+
+/// The workspace guest with `scoria` as its manifest's object, loaded.
+fn workspace_guest(scoria: &str) -> (tempfile::TempDir, Runtime) {
+    let (dir, runtime, errors) = with_component(WORKSPACE, scoria);
+    assert_eq!(errors, Vec::<String>::new());
+    (dir, runtime)
+}
+
+/// The two handlers are called in turn, each with a run of its own events,
+/// so what a plugin hears is in the order it happened: the leaf and then the
+/// file, as Obsidian tells them, a change to the vault between two of them
+/// in between.
+#[test]
+fn workspace_events_reach_their_handler_in_order_with_the_vaults() {
+    let (dir, mut runtime) = workspace_guest(&watching(r#""readVault":true"#));
+    assert!(runtime.wants_events());
+    assert!(runtime.wants_workspace_events());
+    runtime.queue_events([
+        Happened::from(leaf("markdown", Some("A.md"))),
+        file_open("A.md").into(),
+        modify("A.md").into(),
+        leaf("graph", None).into(),
+        WorkspaceEvent::FileOpen(None).into(),
+        WorkspaceEvent::ActiveLeafChange(None).into(),
+    ]);
+    assert_eq!(runtime.pending_events(), [ID]);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 2);
+    assert_eq!(
+        outcome.notices,
+        ["workspace: active-leaf-change markdown A.md, file-open A.md"]
+    );
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 1);
+    assert_eq!(outcome.notices, ["events: modify A.md"]);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 3);
+    assert_eq!(
+        outcome.notices,
+        ["workspace: active-leaf-change graph, file-open null, active-leaf-change null"]
+    );
+    assert!(runtime.pending_events().is_empty());
+    assert!(runtime.deliver_events(ID, vault_only(&dir)).is_none());
+}
+
+/// A workspace event is never left out as a repeat: two tabs on one note,
+/// gone to in turn, are two changes of the active leaf.
+#[test]
+fn workspace_events_that_repeat_are_each_told() {
+    let (dir, mut runtime) = workspace_guest(&watching(r#""readVault":true"#));
+    runtime.queue_events([
+        leaf("markdown", Some("A.md")),
+        leaf("markdown", Some("A.md")),
+        leaf("markdown", Some("A.md")),
+    ]);
+    let (events, _) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 3);
+}
+
+/// A plugin hears the workspace events its manifest lists and no others,
+/// and one that lists none of them has no handler looked for.
+#[test]
+fn a_plugin_hears_only_the_workspace_events_its_manifest_lists() {
+    let only = r#"{"apiVersion":1,"readVault":true,"events":["file-open"]}"#;
+    let (dir, mut runtime) = workspace_guest(only);
+    runtime.queue_events([
+        Happened::from(leaf("markdown", Some("A.md"))),
+        file_open("A.md").into(),
+        modify("A.md").into(),
+    ]);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 1);
+    assert_eq!(outcome.notices, ["workspace: file-open A.md"]);
+    assert!(runtime.pending_events().is_empty());
+    // Vault events alone: the workspace is not watched for it.
+    let (dir, mut runtime) =
+        workspace_guest(r#"{"apiVersion":1,"readVault":true,"events":["modify"]}"#);
+    assert!(runtime.wants_events());
+    assert!(!runtime.wants_workspace_events());
+    runtime.queue_events([Happened::from(file_open("A.md")), modify("A.md").into()]);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 1);
+    assert_eq!(outcome.notices, ["events: modify A.md"]);
+}
+
+/// The components built before the workspace events existed are as they
+/// were: the one with the vault's handler loads and hears its events while
+/// workspace events go by, the one releases 0.8.1 and 0.8.2 shipped loads
+/// and runs, and each is refused only when its manifest lists an event its
+/// component has no handler for.
+#[test]
+fn components_built_before_workspace_events_load_and_hear_theirs() {
+    let (dir, mut runtime, errors) = with_component(EVENTS_ONLY, &listening(r#""readVault":true"#));
+    assert_eq!(errors, Vec::<String>::new());
+    assert!(runtime.wants_events());
+    assert!(!runtime.wants_workspace_events());
+    runtime.queue_events([
+        Happened::from(leaf("markdown", Some("A.md"))),
+        file_open("A.md").into(),
+        modify("A.md").into(),
+        WorkspaceEvent::FileOpen(None).into(),
+        Event::Resolved.into(),
+    ]);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 2);
+    assert_eq!(outcome.notices, ["events: modify A.md, resolved"]);
+    assert!(runtime.pending_events().is_empty());
+    // The full guest, built with every export there was before this one.
+    let (dir, mut runtime) = loaded(&listening(r#""readVault":true"#));
+    runtime.queue_events([Happened::from(file_open("A.md")), modify("A.md").into()]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["events: modify A.md"]);
+    let (_dir, mut runtime, errors) = with_component(GUEST_0_8, ALL);
+    assert_eq!(errors, Vec::<String>::new());
+    assert!(!runtime.wants_events());
+    assert!(runtime.run(&id("count-words"), note("one", false)).is_ok());
+    // Listing a workspace event asks for the workspace handler, and for
+    // that one alone.
+    let only = r#"{"apiVersion":1,"readVault":true,"events":["file-open"]}"#;
+    let both = watching(r#""readVault":true"#);
+    for (old, scoria) in [(EVENTS_ONLY, &*both), (GUEST, &*both), (PLAIN, only)] {
+        let (_dir, runtime, errors) = with_component(old, scoria);
+        assert_eq!(runtime.commands().count(), 0);
+        assert!(
+            errors[0].contains("does not export scoria:plugin/workspace-events@0.1.0"),
+            "{errors:?}"
+        );
+    }
+    let only = r#"{"apiVersion":1,"readVault":true,"events":["active-leaf-change"]}"#;
+    let (_dir, runtime) = workspace_guest(only);
+    assert!(runtime.wants_workspace_events());
+}
+
+/// Under `readActiveNote` a plugin is told of the note that is active when
+/// it is called and of leaves that show no file, and of no other file, its
+/// name included; with neither read grant the list is refused.
+#[test]
+fn the_active_note_grant_hears_of_the_active_leaf_alone() {
+    let (dir, mut runtime) = workspace_guest(&watching(r#""readActiveNote":true"#));
+    let queue = |runtime: &mut Runtime| {
+        runtime.queue_events([
+            leaf("markdown", Some("Other.md")),
+            file_open("Other.md"),
+            leaf("canvas", Some("Board.canvas")),
+            file_open("Board.canvas"),
+            leaf("graph", None),
+            WorkspaceEvent::FileOpen(None),
+            leaf("markdown", Some("Note.md")),
+            file_open("Note.md"),
+        ]);
+    };
+    queue(&mut runtime);
+    let (events, outcome) = delivered(&mut runtime, in_vault(&dir, "one", true));
+    assert_eq!(events, 4);
+    assert_eq!(
+        outcome.notices,
+        ["workspace: active-leaf-change graph, file-open null, \
+          active-leaf-change markdown Note.md, file-open Note.md"]
+    );
+    // With no note active only the leaves without a file are left.
+    queue(&mut runtime);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(events, 2);
+    assert_eq!(
+        outcome.notices,
+        ["workspace: active-leaf-change graph, file-open null"]
+    );
+    assert!(runtime.pending_events().is_empty());
+    let (_dir, runtime, errors) = with_component(
+        WORKSPACE,
+        r#"{"apiVersion":1,"pluginData":true,"events":["file-open"]}"#,
+    );
+    assert_eq!(runtime.commands().count(), 0);
+    assert!(
+        errors[0].contains("events need readVault or readActiveNote"),
+        "{errors:?}"
+    );
+}
+
+/// The workspace handler changes the vault as the other does: when it
+/// returns, an open note through its editor.
+#[test]
+fn a_workspace_handler_edits_as_a_command_does() {
+    let grants = r#""readVault":true,"writeVault":true"#;
+    let (dir, mut runtime) = workspace_guest(&watching(grants));
+    std::fs::write(dir.path().join("Loop.md"), "one\n").expect("Loop.md");
+    runtime.queue_events([file_open("Loop.md")]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.written, ["Loop.md"]);
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("Loop.md")).expect("Loop.md"),
+        "one\nAppended by the test guest.\n"
+    );
+    // The `modify` that write causes is the plugin's own, and not told.
+    runtime.queue_events([modify("Loop.md")]);
+    assert!(runtime.deliver_events(ID, vault_only(&dir)).is_none());
+    let open = RunContext {
+        active: Some("Loop.md".to_string()),
+        open: vec![OpenNote {
+            path: "Loop.md".to_string(),
+            text: "held\n".to_string(),
+            editable: true,
+        }],
+        ..vault_only(&dir)
+    };
+    runtime.queue_events([file_open("Loop.md")]);
+    let (_, outcome) = delivered(&mut runtime, open);
+    assert_eq!(
+        outcome.edits,
+        [(
+            "Loop.md".to_string(),
+            "held\nAppended by the test guest.\n".to_string()
+        )]
+    );
+}
+
+/// A batch the workspace handler loses is lost as the other's is: not tried
+/// again, said as a `rescan` to that handler and not to the vault's, three
+/// in a row the end of the plugin's events; an error of its own loses
+/// nothing; and one that never returns is stopped at a command's limit.
+#[test]
+fn a_workspace_handler_has_the_same_strikes_and_budget() {
+    let (dir, mut runtime) = workspace_guest(&watching(r#""readVault":true"#));
+    runtime.queue_events([leaf("markdown", Some("Crash.md")), file_open("Crash.md")]);
+    let error = undelivered(&mut runtime, vault_only(&dir));
+    assert!(error.contains("the plugin stopped"), "{error}");
+    assert_eq!(runtime.pending_events(), [ID]);
+    runtime.queue_events([Happened::from(modify("B.md")), file_open("B.md").into()]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["events: modify B.md"]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["workspace: rescan, file-open B.md"]);
+    assert!(runtime.pending_events().is_empty());
+    // A rescan owed with nothing behind it is a batch of its own.
+    runtime.queue_events([file_open("Crash.md")]);
+    undelivered(&mut runtime, vault_only(&dir));
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(
+        (events, outcome.notices),
+        (1, vec!["workspace: rescan".to_string()])
+    );
+    // An error of the handler's own.
+    runtime.queue_events([file_open("Fail.md")]);
+    let error = undelivered(&mut runtime, vault_only(&dir));
+    assert_eq!(error, "the workspace handler failed");
+    runtime.queue_events([file_open("B.md")]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["workspace: file-open B.md"]);
+    // Past its time.
+    runtime.queue_events([file_open("Spin.md")]);
+    let started = Instant::now();
+    let error = ticking(&mut runtime, |runtime| {
+        undelivered(runtime, vault_only(&dir))
+    });
+    assert!(
+        error.contains("event handler ran past its time limit"),
+        "{error}"
+    );
+    assert!(started.elapsed() < Duration::from_secs(5));
+    runtime.queue_events([file_open("B.md")]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["workspace: rescan, file-open B.md"]);
+    // Three traps in a row, of either handler, and no more of either.
+    for (round, path) in ["Crash.md", "Crash.md", "Crash.md"].iter().enumerate() {
+        match round {
+            1 => runtime.queue_events([modify(path)]),
+            _ => runtime.queue_events([file_open(path)]),
+        }
+        let error = undelivered(&mut runtime, vault_only(&dir));
+        assert_eq!(error.contains("no more events"), round == 2, "{error}");
+    }
+    assert!(!runtime.wants_events());
+    assert!(!runtime.wants_workspace_events());
+    runtime.queue_events([file_open("B.md")]);
+    assert!(runtime.pending_events().is_empty());
+    assert!(runtime
+        .run(&id("count-words"), in_vault(&dir, "one", false))
+        .is_ok());
+}
+
+/// A workspace event that finds the queue full is lost, and the ones still
+/// waiting go with it: they say where the person was before, and told after
+/// the `rescan` they would be the last word on a leaf that is no longer the
+/// active one. The handler hears `rescan` and then only what was queued
+/// after the loss; the vault's handler, which lost nothing, hears no
+/// `rescan`.
+#[test]
+fn a_workspace_event_lost_to_a_full_queue_takes_the_stale_ones_with_it() {
+    let (dir, mut runtime) = workspace_guest(&watching(r#""readVault":true"#));
+    runtime.queue_events([
+        Happened::from(leaf("markdown", Some("Old.md"))),
+        file_open("Old.md").into(),
+    ]);
+    runtime.queue_events((0..65_534).map(|n| modify(&format!("N{n}.md"))));
+    // 65,536 wait: the leaf the person goes to now is not queued, and the
+    // two that waited make room for the file's event behind it.
+    runtime.queue_events([
+        Happened::from(leaf("markdown", Some("New.md"))),
+        file_open("New.md").into(),
+    ]);
+    let (mut notices, mut errors) = (Vec::new(), Vec::new());
+    while !runtime.pending_events().is_empty() {
+        let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+        assert!(events <= 1024);
+        notices.extend(outcome.notices);
+        errors.extend(outcome.errors);
+    }
+    assert_eq!(
+        errors,
+        ["3 events were dropped: 65536 were already waiting"]
+    );
+    let (workspace, vault): (Vec<String>, Vec<String>) =
+        (notices.into_iter()).partition(|notice| notice.starts_with("workspace: "));
+    assert_eq!(workspace, ["workspace: rescan, file-open New.md"]);
+    assert!(vault.iter().all(|notice| !notice.contains("rescan")));
+    assert_eq!(vault.len(), 65);
+    // The next change is told as any other.
+    runtime.queue_events([file_open("Next.md")]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["workspace: file-open Next.md"]);
+}
+
+/// A batch the vault's handler loses while workspace events wait behind it:
+/// they are told as they were queued, with no `rescan`, which is the vault
+/// handler's alone and first in its next batch.
+#[test]
+fn a_batch_one_handler_loses_leaves_the_others_events_as_they_were() {
+    let (dir, mut runtime) = workspace_guest(&watching(r#""readVault":true"#));
+    runtime.queue_events([
+        Happened::from(modify("Crash.md")),
+        leaf("markdown", Some("B.md")).into(),
+        file_open("B.md").into(),
+        modify("C.md").into(),
+    ]);
+    let error = undelivered(&mut runtime, vault_only(&dir));
+    assert!(error.contains("the plugin stopped"), "{error}");
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(
+        outcome.notices,
+        ["workspace: active-leaf-change markdown B.md, file-open B.md"]
+    );
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["events: rescan, modify C.md"]);
+    assert!(runtime.pending_events().is_empty());
+    // The vault's `rescan` with nothing behind it waits its turn too.
+    runtime.queue_events([Happened::from(modify("Crash.md")), file_open("B.md").into()]);
+    undelivered(&mut runtime, vault_only(&dir));
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(outcome.notices, ["workspace: file-open B.md"]);
+    let (events, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(
+        (events, outcome.notices),
+        (1, vec!["events: rescan".to_string()])
+    );
+    assert!(runtime.pending_events().is_empty());
+}
+
+/// A manifest that lists workspace events alone has no vault handler looked
+/// for, and no vault event waits for it whatever it may read; and an event
+/// naming a file that was the active note when it was queued and is not when
+/// it is delivered is gone, not kept for a later call.
+#[test]
+fn a_list_of_workspace_events_alone_hears_no_vault_event_and_no_stale_file() {
+    let only =
+        r#"{"apiVersion":1,"readActiveNote":true,"events":["file-open","active-leaf-change"]}"#;
+    let (dir, mut runtime) = workspace_guest(only);
+    assert!(runtime.wants_events());
+    runtime.queue_events([
+        modify("Note.md"),
+        Event::Changed("Note.md".into()),
+        Event::Resolved,
+    ]);
+    assert!(runtime.pending_events().is_empty());
+    assert!(runtime
+        .deliver_events(ID, in_vault(&dir, "one", true))
+        .is_none());
+    // `Was.md` was active as the events were made; `Note.md` is now.
+    runtime.queue_events([
+        Happened::from(leaf("markdown", Some("Was.md"))),
+        file_open("Was.md").into(),
+        modify("Was.md").into(),
+        leaf("image", Some("Shot.png")).into(),
+        file_open("Shot.png").into(),
+    ]);
+    assert!(runtime
+        .deliver_events(ID, in_vault(&dir, "one", true))
+        .is_none());
+    assert!(runtime.pending_events().is_empty());
+    // And `Was.md` active again later brings nothing back.
+    let was = RunContext {
+        active: Some("Was.md".to_string()),
+        ..vault_only(&dir)
+    };
+    assert!(runtime.deliver_events(ID, was).is_none());
+    // More hidden events than a batch holds do not stand in the way of the
+    // one that may be told, nor count against the batch.
+    runtime.queue_events((0..3000).map(|n| file_open(&format!("N{n}.md"))));
+    runtime.queue_events([file_open("Note.md")]);
+    let (events, outcome) = delivered(&mut runtime, in_vault(&dir, "one", true));
+    assert_eq!(events, 1);
+    assert_eq!(outcome.notices, ["workspace: file-open Note.md"]);
+    assert!(runtime.pending_events().is_empty());
+    // The vault's events alone, in a component with both handlers and in
+    // the ones built before: no workspace event is queued.
+    let vault = r#"{"apiVersion":1,"readVault":true,"events":["modify"]}"#;
+    for component in [WORKSPACE, EVENTS_ONLY, GUEST] {
+        let (_dir, mut runtime, errors) = with_component(component, vault);
+        assert_eq!(errors, Vec::<String>::new());
+        runtime.queue_events([leaf("markdown", Some("A.md")), file_open("A.md")]);
+        assert!(runtime.pending_events().is_empty());
+    }
+    // Names are Obsidian's, to the letter, and listed once.
+    for events in [
+        r#"["File-Open"]"#,
+        r#"["file-open","file-open"]"#,
+        r#"["rescan"]"#,
+        r#"["active-leaf-change","layout-change"]"#,
+    ] {
+        let scoria = format!(r#"{{"apiVersion":1,"readVault":true,"events":{events}}}"#);
+        let (_dir, runtime, errors) = with_component(WORKSPACE, &scoria);
+        assert_eq!(runtime.commands().count(), 0, "{events}");
+        assert!(
+            errors[0].contains("unknown or repeated event"),
+            "{errors:?}"
+        );
+    }
+}
+
+/// The host's workspace events are the world's, case for case and under
+/// its names, and the world that exports them is written in the package.
+#[test]
+fn the_hosts_workspace_events_are_the_worlds() {
+    let wit = include_str!("../wit/plugin.wit");
+    let cases = [
+        WorkspaceEvent::FileOpen(None),
+        WorkspaceEvent::ActiveLeafChange(None),
+        WorkspaceEvent::Rescan,
+    ];
+    let declared: Vec<&str> = cases.iter().map(WorkspaceEvent::name).collect();
+    let listed = scoria_plugin::WORKSPACE_EVENT_NAMES;
+    assert_eq!(declared, [listed, &["rescan"]].concat());
+    let variant = wit
+        .split_once("variant workspace-event {")
+        .and_then(|(_, rest)| rest.split_once('}'))
+        .expect("the workspace-event variant")
+        .0;
+    let in_world: Vec<&str> = variant
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with("//"))
+        .map(|line| line.split(['(', ',']).next().expect("a case name"))
+        .collect();
+    assert_eq!(in_world, declared);
+    // No name is in both lists: one `scoria.events` holds them all.
+    for name in listed {
+        assert!(!scoria_plugin::EVENT_NAMES.contains(name));
+    }
+    let world: Vec<&str> = wit
+        .split_once("world plugin-workspace-events {")
+        .and_then(|(_, rest)| rest.split_once('}'))
+        .expect("the world")
+        .0
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    assert_eq!(world, ["include plugin;", "export workspace-events;"]);
+    // The event variant the released guests were built against is as it was.
+    assert!(!wit
+        .split_once("variant event {")
+        .and_then(|(_, rest)| rest.split_once('}'))
+        .expect("the event variant")
+        .0
+        .contains("file-open"));
 }

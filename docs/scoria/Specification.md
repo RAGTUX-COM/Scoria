@@ -16169,6 +16169,58 @@ is the one place the two agree: Scoria's is a text input or a search box named b
 placeholder, as Chromium's is. A pane's rows are a tree of tree items, which Obsidian's are not,
 named by the row's text, which is all Obsidian's have.
 
+## Observed workspace events, Obsidian 1.15.1
+
+`workspace.on('file-open')` and `workspace.on('active-leaf-change')`, recorded by a throwaway plugin
+with what `workspace.getActiveFile()` and `workspace.activeLeaf` said as each fired, beside
+`layout-change`, the vault's `rename` and `delete` and `onLayoutReady`
+(`tools/obsidian-probe/workspace-events.mjs`, results in
+`tools/obsidian-probe/results/2026-12-25-workspace-events.json`; Obsidian 1.15.1, installer 1.13.7, in the
+window title at the start and at the end, Linux, a data folder of its own with updates disabled). Tabs
+and Files rows were clicked with injected pointer events; opening in a new tab, closing, renaming and
+deleting went through commands and the API. A leaf is written as its view type and file.
+
+**The order.** `active-leaf-change` comes first and `file-open` after it, in every case that fired
+both. As each fires, `getActiveFile()` and `activeLeaf` already say the new state.
+
+**When each fires.** `active-leaf-change(leaf)` whenever the active leaf is set, to another leaf or
+to the same one with another file or view. `file-open(file)` when `getActiveFile()` becomes another
+value, `null` included, and so not when the leaf changes and the file does not.
+
+| What was done | Fired, in order |
+| --- | --- |
+| A file clicked in Files, or a link followed, opening in the active tab | `active-leaf-change(markdown B.md)`, `file-open(B.md)` |
+| A canvas opened in a note's tab, and a note in the canvas's | `active-leaf-change(canvas Board.canvas)`, `file-open(Board.canvas)`, the same `active-leaf-change` again |
+| The open file's own row clicked in Files | `active-leaf-change(file-explorer)` alone: the Files pane is the active leaf, and the active file stays |
+| A file opened in a new tab (`getLeaf('tab').openFile`, Ctrl+click on a row), a new note (`file-explorer:new-file`) | `active-leaf-change(markdown B.md)`, `file-open(B.md)`, the same `active-leaf-change` again |
+| The other of two tabs clicked, two files | `active-leaf-change(markdown A.md)`, `file-open(A.md)` |
+| The file already open, opened in a second tab | `active-leaf-change(markdown A.md)` twice, no `file-open` |
+| The other of two tabs on one file clicked | `active-leaf-change(markdown A.md)`, no `file-open` |
+| The graph opened in the note's tab (`graph:open`) or in one of its own; an empty tab opened (`workspace:new-tab`) or clicked | `active-leaf-change(graph)` or `(empty)`, `file-open(null)` |
+| A note's tab clicked from the graph's or the empty one | `active-leaf-change(markdown A.md)`, `file-open(A.md)` |
+| A file clicked in Files with an empty tab active | `active-leaf-change(markdown C.md)`, `file-open(C.md)`, the same `active-leaf-change` again; in one run of two an `active-leaf-change(file-explorer)` before them |
+| The active tab of two closed | `active-leaf-change(markdown A.md)`, `file-open(A.md)`: the tab left |
+| The active tab of two on one file closed | `active-leaf-change(markdown A.md)`, no `file-open` |
+| An inactive tab closed | neither |
+| The last tab closed (`workspace:close`) | an empty tab takes its place: `active-leaf-change(empty)`, `file-open(null)` |
+| That empty tab closed | another takes its place: `active-leaf-change(empty)`, no `file-open` |
+| The open file renamed (`fileManager.renameFile`) | the vault's `rename` and neither workspace event; `getActiveFile()` has the new path |
+| Another file renamed | neither |
+| The open file deleted (`vault.delete`) | the vault's `delete`, then `active-leaf-change` and `file-open` for the leaf that is active afterwards (with one tab, the tab went back to the note it showed before) |
+| A file deleted that an inactive tab shows | the vault's `delete` alone; the tab closes |
+| The note split (`workspace:split-vertical`) | `active-leaf-change(markdown)` for the new leaf before it has a file, then `active-leaf-change(markdown A.md)`; no `file-open` |
+| The two panes clicked in turn | on one file `active-leaf-change` alone; on two, `file-open` after it |
+| The Files pane made the active leaf (`setActiveLeaf`, or a click on its empty space) | `active-leaf-change(file-explorer)`, no `file-open`; `getActiveFile()` is still the note |
+| The note clicked after that | `active-leaf-change(markdown A.md)`, no `file-open` |
+| A click in the note that is already active; reading view switched on or off | neither (`layout-change` for the view) |
+| Start-up (`app:reload`, the plugin enabled) with a note active | `active-leaf-change(markdown A.md)`, `file-open(A.md)`, then the plugin's `onLayoutReady` callback; nothing for a tab that is not active; `workspace.layoutReady` is already true as they fire |
+| Start-up with an empty tab or the graph active | `active-leaf-change(empty)` or `(graph)` alone: no `file-open(null)` |
+| Start-up with the Files pane active | `active-leaf-change(file-explorer)`, `file-open(A.md)` |
+
+Not run: a popout window, a file moved or deleted by another program, a file opened in the sidebar,
+macOS and Windows. What Scoria tells its plugins of this is in [[#Scoria plugins (experimental)]],
+*Workspace events*.
+
 ## Scoria plugins (experimental)
 
 Not an Obsidian format: these are names of Scoria's own. Decided 2026-12-11: a Scoria plugin
@@ -16297,7 +16349,8 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
 - **Events** (2026-12-24). The names are Obsidian's: `create`, `modify`, `delete` and `rename`
   (`vault.on`), `changed`, `deleted`, `resolve` and `resolved` (`metadataCache.on`), and one of
   Scoria's own, `rescan`, which no manifest lists (below, *When events are lost*). A manifest
-  lists the ones it wants in `scoria.events`; a name that is not one of the eight, a name listed
+  lists the ones it wants in `scoria.events`; a name that is not one of the eight or of the two
+  workspace events (below, **Workspace events**), a name listed
   twice, a list with neither `readVault` nor `readActiveNote`, or a list in the manifest of a
   component that does not export `scoria:plugin/events@0.1.0` stops the plugin loading. The export
   is looked for only when the list is not empty, so a component of `plugin` alone loads as before,
@@ -16397,6 +16450,56 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   - *Loaded again.* A tab is asked, and a change made, of the plugins as loaded now. A change
     made on rows drawn before the plugins were loaded again is checked against the rows the
     plugin displays now.
+- **Workspace events** (2026-12-25). `file-open` and `active-leaf-change`, Obsidian's names for
+  `workspace.on`, listed in the same `scoria.events` and handed to a handler of their own: the
+  export `scoria:plugin/workspace-events@0.1.0`, whose `handle(batch)` takes a list of
+  `workspace-event`, a variant of `file-open(option<string>)`,
+  `active-leaf-change(option<leaf>)` and `rescan`. A `leaf` is `view-type`, the type
+  `workspace.json` gives the tab (`markdown`, `canvas`, `bases`, `pdf`, `image`, `audio`, `video`,
+  `graph`, `localgraph`, `release-notes`, `empty`, and for a tab that is a pane opened "for the
+  current note" `backlink`, `outgoing-link`, `outline` or `file-properties`), and `file`, the
+  tab's file or none. The export
+  is looked for only in a plugin whose manifest lists one of the two names, and the `events`
+  export only in one that lists one of the eight, so a component built before workspace events
+  loads and hears what it heard; a manifest that lists one without the component exporting its
+  handler stops the plugin loading. The world `plugin-workspace-events` is `plugin` and the export.
+  - *What is told* follows [[#Observed workspace events, Obsidian 1.15.1]]. `active-leaf-change`
+    when the active tab is another one (another tab of the group, the active tab of another
+    group or window), or shows another file or another type of view; `file-open` after it, when
+    the active file is another one, with none for a tab that has no file. So a file opened in
+    the active tab is both; the other of two tabs on one note is `active-leaf-change` alone; the
+    graph or an empty tab after a note is `active-leaf-change` and `file-open` of none; an empty
+    tab after an empty tab is `active-leaf-change` alone. A click in the active note, a mode
+    switched, an inactive tab closed and a rename of the open file are nothing: the leaf told
+    follows its file to the new name.
+  - *When.* The active leaf is compared with the one last told at every paint (four values, and
+    nothing built unless one differs), so the events of
+    a gesture are queued after the vault's events it caused (`create` before the `file-open` of
+    a new note, `delete` before the events for the tab that takes a deleted note's place), and
+    one gesture is one `active-leaf-change`.
+  - *When a plugin loads* it is told the leaf that is active, and the file if it has one, as
+    Obsidian's plugins are when the layout is ready: a component cannot ask what is active.
+    This is at every load, an enabling toggle included, where Obsidian tells only at start-up.
+  - *Who hears.* With `readVault`, everything listed. With `readActiveNote` alone, the events
+    naming the note that is active when they are delivered and those naming no file; one naming
+    another file, a canvas or an image included, is discarded, its name with it. A list with
+    neither grant stops the plugin loading, as for the eight.
+  - *How.* They wait in the plugin's one queue among the vault's events, in the order things
+    happened, and none is left out as a repeat. A call is a run of the queue of one kind, up to
+    1,024, for that kind's handler; the next call is the other's, so the handlers are called in
+    order across both. The time limit, the limit of 65,536 waiting, the three strikes and the
+    silence after three errors are the vault events', counted for the plugin and not for each
+    handler. A batch that is lost owes a `rescan` to the handler it was for, first in its next
+    batch; the other handler is told nothing. A workspace event that finds 65,536 waiting is
+    lost, and the workspace events still waiting are discarded with it: they are from before
+    the loss, and told behind the `rescan` the last of them would stand as the active leaf when
+    it no longer is. So what follows a `rescan` is only what happened after it. The vault's
+    events that wait are kept, and the vault's handler is told no `rescan` for this.
+  - *What differs from Obsidian.* A sidebar pane taking the keyboard is no
+    `active-leaf-change` (Obsidian tells one for the Files pane, and none for the file); the
+    second, identical `active-leaf-change` Obsidian fires for a file opened in a new tab or a
+    canvas is not repeated, nor the one for a split's new leaf before it has its file; and what
+    a deleted note's tab shows next is Scoria's own, the events following from that.
 - **Menu rows** (2026-12-24). A component that exports `scoria:plugin/menus@0.1.0` adds rows to
   menus; nothing in the manifest says so, and a component without the export is never asked.
   - *Which menus.* `file-menu`: a right click on a file or folder row of the Files view, on a

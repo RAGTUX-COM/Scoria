@@ -17,11 +17,15 @@ What it does:
   a line that is not one shows the block's source with the message.
 - A **settings tab** (Settings > Community plugins > Example Plugin, or the gear on the
   plugin's row) holds the commands' options in the same `data.json`: what is counted (words
-  or characters), whether *Count words* adds a reading time and at what speed, the line
-  *Append a line* appends, and a button that forgets the last vault total.
+  or characters), whether *Count words* adds a reading time and at what speed, whether a
+  note is counted as it opens, the line *Append a line* appends, and a button that forgets
+  the last vault total.
 - It keeps a count of the vault's notes in `data.json` beside the word total, and posts a
   notice when the number moves: its manifest lists the events `create`, `delete`, `rename`
   and `resolved`, and its `events.handle` counts again when one arrives.
+- With *Count when a note opens* on, it posts a note's count when that note becomes the
+  active one: its manifest lists the workspace event `file-open`, and its
+  `workspace-events.handle` counts the last note a batch names.
 - A note's **file menu** (a right click on it in the Files view, a link, a tab...) has a
   *Count words* row, and the **editor's menu** has *Count words in selection* while text is
   selected.
@@ -51,7 +55,8 @@ Copy this directory, choose an id of ASCII letters, digits, `-` and `_` that mat
 plugin's folder, and implement the world's exports. The world is named in `src/lib.rs`
 (`wit_bindgen::generate!`): `plugin` is commands and code blocks, and each addition has a
 world of `plugin` and itself: `plugin-settings` (a settings tab), `plugin-events` (an event
-handler), `plugin-menus` (menu rows) and `plugin-suggest` (suggest modals);
+handler), `plugin-workspace-events` (a handler of the workspace's events), `plugin-menus`
+(menu rows) and `plugin-suggest` (suggest modals);
 `plugin-events-settings` has the first two. A plugin with one addition names its world; a
 plugin with more writes its own, as this one does:
 
@@ -109,6 +114,33 @@ implements `events::Guest::handle`, and lists the events it wants in the manifes
 - A batch has a command's time limit. A handler that traps or runs past it loses the batch
   and the plugin is started again, with `rescan` first in its next batch; three in a row and
   it hears no more until it is reloaded.
+
+## Workspace events
+
+`file-open` and `active-leaf-change`, Obsidian's `workspace.on` names, go in the same
+`"events"` list and come to a handler of their own: the plugin exports `workspace-events`
+(the world `plugin-workspace-events`, or a line in a world of its own, as here) and
+implements `workspace_events::Guest::handle`. They are a second interface rather than two
+more cases of `event` so that a plugin built before them still loads; a plugin may have
+either handler or both, and Scoria calls them in the order things happened.
+
+- `active-leaf-change(leaf)` says that another tab is the active one, or that the active tab
+  shows another view or file. A `leaf` is its `view-type` (Obsidian's `getViewType()`:
+  `markdown`, `canvas`, `bases`, `pdf`, `image`, `graph`, `empty`, ...) and its `file`, none
+  for a view without one.
+- `file-open(file)` follows it when the active file is another one, and is `none` when the
+  new leaf has no file (the graph, an empty tab). Going between two tabs on the same note is
+  an `active-leaf-change` and no `file-open`; a note renamed is neither.
+- Both arrive once when the plugin loads, for the leaf that is active then (`file-open` only
+  if it shows a file): the plugin cannot ask what is active, so it is told.
+- Nothing is left out as a repeat, and a batch holds every step in order. A plugin that only
+  cares what is active now reads the last one, as this one does.
+- With `readVault` a plugin hears all of them. With `readActiveNote` alone it hears those
+  naming the note that is active when they are delivered and those naming no file: never the
+  name of another file.
+- The time limit, the three strikes and `rescan` are the vault events', counted together: a
+  batch lost by either handler is a strike, and the `rescan` goes to the handler that lost it.
+- Not told: a sidebar pane taking the keyboard (Obsidian fires `active-leaf-change` for it).
 
 Scoria keeps its enabled ids in the configuration folder's `scoria-community-plugins.json`. It
 does not run Obsidian's JS plugins or take Obsidian's enabled list as leave to run a component.

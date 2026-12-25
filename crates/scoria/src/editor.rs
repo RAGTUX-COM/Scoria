@@ -5694,6 +5694,12 @@ impl Editor {
                 (last, last.rows - 1, false)
             }
         };
+        // The text may have been replaced since that frame (a press that
+        // first makes this pane the active one empties a buffer whose file
+        // is gone): a line it no longer has is hit by nothing.
+        if vl.line >= self.buf.line_count() {
+            return None;
+        }
         let shaped = self.shape(window, vl.line)?;
         let display = shaped.display_index_at(x, row);
         let glyph = if on_line {

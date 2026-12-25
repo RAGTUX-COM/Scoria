@@ -2088,6 +2088,35 @@ impl ReadingView {
         cx.notify();
     }
 
+    /// The title opened with the caret at its start and nothing selected,
+    /// which is where closing the quick switcher leaves a title that had the
+    /// keyboard when it opened (Obsidian 1.15.1, `s30` `blur-by-switcher`).
+    pub fn enter_title_at_start(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.property_editor.is_none() {
+            return false;
+        }
+        let Some(title) = self.inline_title().map(str::to_string) else {
+            return false;
+        };
+        let mut edit = inline_field::Editing::new(title);
+        edit.field.move_to(0, false);
+        self.title_edit = Some(edit);
+        self.title_blink.restart();
+        window.focus(&self.focus_handle, cx);
+        let focus = self.focus_handle.clone();
+        self.title_blur =
+            Some(cx.on_focus_out(&focus, window, |this, _, _, cx| this.blur_title(cx)));
+        cx.notify();
+        true
+    }
+
+    /// The open title, for the tooltip the workspace draws under it: the
+    /// text typed and the box the title was last painted in.
+    pub fn title_typed(&self) -> Option<(&str, Option<Bounds<Pixels>>)> {
+        let edit = self.title_edit.as_ref()?;
+        Some((edit.field.text(), self.title_hit.get()))
+    }
+
     /// Closes the title without asking for anything: Escape, and what the
     /// workspace calls once the name Enter gave is one the file can take.
     /// The keyboard stays in the view.

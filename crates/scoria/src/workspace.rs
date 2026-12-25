@@ -49,7 +49,7 @@ use crate::theme::{
     Theme, FONT_UI_SMALL, FONT_UI_SMALLER, HEADER_HEIGHT, ICON_SIZE, RIBBON_WIDTH, SIDEBAR_WIDTH,
     TAB_CURVE,
 };
-use crate::title_field::TitleRename;
+use crate::title_field::{title_tooltip, NameCheck, TitleRename};
 use crate::tree;
 use crate::vaults::VaultManager;
 use crate::watch;
@@ -3601,6 +3601,17 @@ const EMPTY_TAB_ACTIONS: [(&str, &str, &str); 4] = [
     ("empty-go-to-file", "Go to file", "switcher:open"),
 ];
 
+/// The window that draws the tooltip under the inline title being typed
+/// into: the one the active group is in, `active` (a popout's id, `None`
+/// for the vault window), since that is where the title is painted and its
+/// box measured. Every window asks, and exactly one answers: the tooltip is
+/// the only place a refused name is explained, so a title in a popout has
+/// to get it there. `open` says which popouts are up; one that is not has
+/// no frame to draw in.
+fn title_tooltip_window(active: Option<u64>, open: &impl Fn(u64) -> bool) -> Option<u64> {
+    active.filter(|id| open(*id))
+}
+
 /// The path a file or folder at `from` takes when the name a rename field
 /// holds becomes `value`, or the reason the filesystem would refuse it.
 ///
@@ -4477,6 +4488,12 @@ pub struct Workspace {
     /// was typed into, waiting for a frame: the subscription that hears one
     /// has no window, and a rename may raise the "Update links?" prompt.
     pending_title_renames: Vec<(TitleRename, TitleHost)>,
+    /// The text Enter was refused over in an inline title, and why: the
+    /// tooltip under the title says it for as long as the text stays.
+    title_refusal: Option<(String, String)>,
+    /// The inline title that had the keyboard when the quick switcher
+    /// opened, which gets it back if the switcher is closed without a pick.
+    title_return: Option<TitleHost>,
     /// What an editor's slash popup asked for, waiting for a frame for the
     /// same reason: the palette's check callbacks and the commands need the
     /// window.
@@ -5363,7 +5380,13 @@ impl Workspace {
                         this.close_modal(window, cx);
                         this.open_address(url, cx);
                     }
-                    SwitcherEvent::Close => this.close_modal(window, cx),
+                    SwitcherEvent::Close => {
+                        let title = this.title_return.take();
+                        this.close_modal(window, cx);
+                        if let Some(host) = title {
+                            this.return_to_title(host, window, cx);
+                        }
+                    }
                 },
             ),
             cx.subscribe_in(
@@ -5642,6 +5665,8 @@ impl Workspace {
             title_blink: crate::caret::CaretBlink::default(),
             title_edit: None,
             pending_title_renames: Vec::new(),
+            title_refusal: None,
+            title_return: None,
             pending_slash: Vec::new(),
             pending_attachments: Vec::new(),
             running_from_slash: false,
@@ -6817,7 +6842,9 @@ impl Workspace {
     /// caret, the name picked as a new note's would be, but no note made
     /// and the folder and template not read. A selection joins the name
     /// after a space and stays selected; the link is a wikilink whatever
-    /// "Use [[Wikilinks]]" says. Observed on 1.15.0 on 2026-11-09.
+    /// "Use [[Wikilinks]]" says. Observed on 1.15.0 on 2026-11-09. With
+    /// several cursors every one gets a link, its name checked with its
+    /// own selection, so bare carets share one name (1.15.1, 2026-12-25).
     fn insert_unique_link(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.mode.is_editing() {
             return;
@@ -6825,12 +6852,18 @@ impl Workspace {
         let Some(state) = self.state.clone() else {
             return;
         };
-        let selection = self.editor.read(cx).selected_text().to_string();
-        let picked = state.unique_link_name(&now(), &selection);
+        let at = now();
+        let picked: Result<Vec<String>, _> = self
+            .editor
+            .read(cx)
+            .selected_texts()
+            .into_iter()
+            .map(|selection| state.unique_link_name(&at, selection))
+            .collect();
         match picked {
-            Ok(inner) => self
+            Ok(inners) => self
                 .editor
-                .update(cx, |e, cx| e.insert_unique_link(&inner, window, cx)),
+                .update(cx, |e, cx| e.insert_unique_links(&inners, window, cx)),
             Err(err) => self.report(err.to_string(), cx),
         }
     }
@@ -7781,6 +7814,7 @@ impl Workspace {
     pub fn open_switcher(&mut self, query: &str, window: &mut Window, cx: &mut Context<Self>) {
         let recent = crate::switcher::recent_files(&self.last_open_files, self.current.as_deref());
         self.close_editor_suggest(cx);
+        self.title_return = self.open_inline_title(cx).map(|(host, ..)| host);
         self.modal = Modal::Switcher;
         self.switcher
             .update(cx, |s, cx| s.open(recent, query, window, cx));
@@ -14590,8 +14624,121 @@ impl Workspace {
                 }
                 self.rename_with_links(&rename.from, &to, window, cx);
             }
-            Err(err) if rename.entered => self.report(err, cx),
+            // Enter keeps the field open and the tooltip under it says why;
+            // no notice goes up (`s31`, `notices: []`).
+            Err(err) if rename.entered => {
+                self.title_refusal = Some((rename.name, err));
+                cx.notify();
+            }
             Err(_) => {}
+        }
+    }
+
+    /// The active group's inline title while it is typed into: the view it
+    /// is in, the note, the text and the box the title was last painted in.
+    fn open_inline_title(
+        &self,
+        cx: &App,
+    ) -> Option<(TitleHost, String, String, Option<Bounds<Pixels>>)> {
+        let from = self.current.clone()?;
+        match self.main_view(cx) {
+            MainView::Editor => {
+                let (typed, bounds) = self.editor.read(cx).title_typed()?;
+                let host = TitleHost::Editor(self.editor.clone());
+                Some((host, from, typed.to_string(), bounds))
+            }
+            MainView::Reading => {
+                let (typed, bounds) = self.reading.read(cx).title_typed()?;
+                let host = TitleHost::Reading(self.reading.clone());
+                Some((host, from, typed.to_string(), bounds))
+            }
+            _ => None,
+        }
+    }
+
+    /// What the tooltip under the open inline title says, and the title's
+    /// box: [`title_tooltip`] over what the vault makes of the typed name.
+    fn inline_title_tooltip(&self, cx: &App) -> Option<(String, Option<Bounds<Pixels>>)> {
+        let (_, from, typed, bounds) = self.open_inline_title(cx)?;
+        let state = self.state.as_ref()?;
+        let was = crate::reading::view::inline_title(&from)?;
+        let refused = self
+            .title_refusal
+            .as_ref()
+            .filter(|(text, _)| text == typed.trim())
+            .map(|(_, reason)| reason.as_str());
+        let reason = title_tooltip(was, &typed, refused, |name| {
+            let to = match self.renamed_path(&from, name) {
+                Ok(to) => to,
+                Err(reason) => return NameCheck::Refused(reason),
+            };
+            match state.vault().check_rename(&from, &to) {
+                Ok(()) => NameCheck::Free,
+                Err(scoria_vault::ops::OpError::DestinationExists) => NameCheck::Taken,
+                Err(err) => NameCheck::Refused(err.user_message()),
+            }
+        })?;
+        Some((reason, bounds))
+    }
+
+    /// The tooltip itself, centred under the title: Obsidian's
+    /// `.tooltip.mod-error`. The title's box is the last frame's, in the
+    /// window that painted it, so the tooltip is drawn by window `here` (a
+    /// popout's id, `None` for the vault window) only when the title is
+    /// there ([`title_tooltip_window`]). A refused Enter raises no notice,
+    /// so a window that did not draw it would refuse without a word.
+    fn render_title_tooltip(
+        &self,
+        here: Option<u64>,
+        theme: &Theme,
+        cx: &App,
+    ) -> Option<gpui::AnyElement> {
+        let open = |id| self.popout_open(id);
+        if title_tooltip_window(self.window_of_group(self.active_group_id()), &open) != here {
+            return None;
+        }
+        let (reason, bounds) = self.inline_title_tooltip(cx)?;
+        let bounds = bounds?;
+        let tip = div()
+            .px_2()
+            .py_1()
+            .rounded_md()
+            .bg(theme.tokens.background_modifier_error)
+            .shadow_md()
+            .text_size(px(12.))
+            .text_color(theme.tokens.text_on_accent)
+            .child(reason);
+        Some(
+            deferred(
+                anchored()
+                    .position(point(bounds.left(), bounds.bottom() + px(4.)))
+                    .child(
+                        div()
+                            .w(bounds.size.width)
+                            .flex()
+                            .justify_center()
+                            .child(tip),
+                    ),
+            )
+            .with_priority(1)
+            .into_any_element(),
+        )
+    }
+
+    /// The quick switcher was closed without a pick over a title that had
+    /// the keyboard when it opened: the title has it again, the caret at its
+    /// start (Obsidian 1.15.1, `s30` `blur-by-switcher`, in every mode). The
+    /// name typed was taken when the switcher took the focus, so the title
+    /// reads the file's name.
+    fn return_to_title(&mut self, host: TitleHost, window: &mut Window, cx: &mut Context<Self>) {
+        match (host, self.main_view(cx)) {
+            (TitleHost::Editor(editor), MainView::Editor) if editor == self.editor => {
+                editor.update(cx, |e, cx| e.enter_title_at_start(window, cx));
+            }
+            (TitleHost::Reading(reading), MainView::Reading) if reading == self.reading => {
+                reading.update(cx, |r, cx| r.enter_title_at_start(window, cx));
+            }
+            _ => {}
         }
     }
 
@@ -15657,6 +15804,8 @@ impl Workspace {
         // So are the notices that went up while it was the active window;
         // it has no status bar to clear.
         let notices = self.render_notices(Some(id), px(16.), theme, window, cx);
+        // And the tooltip under an inline title typed into in this window.
+        let title_tooltip = self.render_title_tooltip(Some(id), theme, cx);
         let preview = self.render_hover_preview(Some(id), theme, window, cx);
         let tree = self.windows[wix].tree.clone();
         self.rendering_window = Some(id);
@@ -15732,6 +15881,7 @@ impl Workspace {
                 .children(file_menu)
                 .children(self.render_link_pick(Some(id), cx))
                 .children(notices)
+                .children(title_tooltip)
                 .children(preview)
                 .children(self.presentation_in(Some(id)))
                 .into_any_element(),
@@ -18925,6 +19075,13 @@ impl Workspace {
             })
             .collect();
 
+        // The base, with the open cell's text and the suggestions under it.
+        let bases = {
+            let bases = self.bases.read(cx);
+            let mut dump = bases.state_json();
+            dump["editing"]["field"] = bases.cell_field_json(cx);
+            dump
+        };
         json!({
             "vault": Value::Object(vault),
             "file": Value::Object(file),
@@ -18954,7 +19111,7 @@ impl Workspace {
             "linked_views": self.describe_linked_views(cx),
             "slides": self.slides.as_ref().map(|p| p.view.read(cx).describe()),
             "canvas": self.canvas.read(cx).describe(cx),
-            "bases": self.bases.read(cx).state_json(),
+            "bases": bases,
             "pdf": self.pdf.read(cx).state_json(cx),
             // Every audio embed's player, played or only drawn.
             "audio": crate::media::describe(cx),
@@ -18976,6 +19133,18 @@ impl Workspace {
                 "file": edit.path,
                 "text": edit.editing.field.text(),
                 "cursor": edit.editing.field.cursor(),
+            })),
+            // The inline title being typed into, the tooltip under it and
+            // the window that draws it (a popout's id, null for the vault
+            // window).
+            "inline_title": self.open_inline_title(cx).map(|(_, file, text, _)| json!({
+                "file": file,
+                "text": text,
+                "tooltip": self.inline_title_tooltip(cx).map(|(reason, _)| reason),
+                "tooltip_window": title_tooltip_window(
+                    self.window_of_group(self.active_group_id()),
+                    &|id| self.popout_open(id),
+                ),
             })),
             "notices": self.notices.texts(),
             // Unsaved edits their file cannot take, each with why and with
@@ -24142,6 +24311,16 @@ impl Render for Workspace {
         let overlay = self.render_modal_overlay(None);
         // The notices that went up while this window was the active one.
         let notices = self.render_notices(None, px(30.), &theme, window, cx);
+        // What Enter was refused over is said only while that text stays.
+        let typed = self.open_inline_title(cx).map(|(_, _, typed, _)| typed);
+        if self
+            .title_refusal
+            .as_ref()
+            .is_some_and(|(text, _)| typed.as_deref().map(str::trim) != Some(text))
+        {
+            self.title_refusal = None;
+        }
+        let title_tooltip = self.render_title_tooltip(None, &theme, cx);
         let preview = self.render_hover_preview(None, &theme, window, cx);
 
         let left_visible = self.left_visible;
@@ -24224,6 +24403,7 @@ impl Render for Workspace {
             .children(self.render_file_menu(None, &theme, window, cx))
             .children(self.render_link_pick(None, cx))
             .children(notices)
+            .children(title_tooltip)
             .children(preview)
             // The presentation covers the window whole, the title bar and
             // the ribbon with it.
@@ -28307,6 +28487,25 @@ mod tests {
         n.clear();
         assert!(n.latest().is_none());
         assert_eq!(n.push("three".into(), None), 3, "ids keep counting up");
+    }
+
+    /// The tooltip under an inline title is drawn by the window the title
+    /// is typed in and by no other: a popout's own title gets it in the
+    /// popout, where the vault window alone used to draw it and a name
+    /// refused in a popout was refused without a word.
+    #[test]
+    fn the_title_tooltip_draws_in_the_window_of_the_active_group() {
+        let open = |id| id == 7;
+        // The active group in the vault window.
+        assert_eq!(title_tooltip_window(None, &open), None);
+        // In popout 7: the popout draws it, the vault window does not.
+        let here = title_tooltip_window(Some(7), &open);
+        assert_eq!(here, Some(7));
+        assert_ne!(here, None);
+        // Popout 9 is not the active group's, so it draws none.
+        assert_ne!(here, Some(9));
+        // A popout with no frame yet leaves it to the vault window.
+        assert_eq!(title_tooltip_window(Some(8), &open), None);
     }
 
     /// A notice stays in the window it went up in, whichever window has

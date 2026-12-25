@@ -997,9 +997,22 @@ dot) is refused: Enter leaves the field open with the reason in a tooltip, and e
 old name back and says nothing. `a#b` is accepted, spaces around a name are trimmed, a change of case alone
 is a rename, and an unchanged name writes nothing.
 
-**Scoria matches this** since 2026-12-24, in the editor and in reading view. **Not matched:** the reason for
-a refusal is a notice on Enter, where Obsidian's tooltip already shows while a taken or invalid name is
-typed; and closing the quick switcher returns the focus to the title in Obsidian and to the view in Scoria.
+The tooltip (`.tooltip.mod-error`, no notice with it) is up **while the name is typed**, before any Enter:
+`There's already a file with the same name` for another note's, `File name cannot contain any of these
+characters: \ / :` for `a/b` and `a:b`, `File name must not start with a dot.`, and `Links will not work with
+file names containing any of these characters: # ^ [ ] |` for `a#b`, which Enter then takes. An empty name
+says nothing until Enter refuses it with `File name cannot be empty.`. The tooltip goes with the field.
+
+The quick switcher opened over a typed title renames the file as any blur does; closed with Escape it
+gives the keyboard back to the title, which reads the new name, the caret at its start.
+
+**Scoria matches this** since 2026-12-24, in the editor and in reading view, and the tooltip and the way back
+from the quick switcher since 2026-12-25 (`title_field::title_tooltip`, drawn by the workspace under the
+title, in the window the title is typed in, a popout included; a refused Enter raises no notice, so the
+tooltip is the one place the reason is given). **Not matched:** the tooltip for a character lists every one
+Scoria refuses on any system (`* " \ / < > : | ?`), where Obsidian on Linux lists three; and with
+"Automatically update internal links" off, the question Scoria asks about the links takes the quick
+switcher's place.
 **Unprobed:** the whole window losing the focus with a title open (the probe's window never lost it), where
 Scoria renames.
 
@@ -8763,11 +8776,55 @@ Neither touches `groupBy`. A base reopened with `groupOrder: []` still reads *Ma
 anything has been typed. Clicked on a summary in use it goes back to the Summarize list and leaves an empty
 map where the entry was, at both levels: `summaries: {}` in the base and `summaries: {}` in the view.
 
-**Scoria** matches these since 2026-12-24 (`edit::pill_key` for the list cell's keys), but for one: in a text
-cell no suggestion is highlighted until an arrow key picks one, so `do` and Enter writes `do`, not `done`. A
-key typed on the table's cursor opens the cell, as on 1.14.5. **Not observed:** the icon of *Show all*
+**Scoria** matches these since 2026-12-24 (`edit::pill_key` for the list cell's keys), and a text cell's
+highlighted suggestion since 2026-12-25 (the next section). A key typed on the table's cursor opens the cell,
+as on 1.14.5. **Not observed:** the icon of *Show all*
 (Scoria keeps `eye-off`), the group list's order under `DESC` or for numbers, and *Delete summary* with nothing
 written yet or with another column set to the same summary, which Scoria leaves as it is.
+
+### Enter and Tab in a Bases text cell, 2026-12-25
+
+Obsidian 1.15.1 (`tools/obsidian-probe/text-cell-enter-unique-link-cursors.mjs`, steps `a01`, results in
+`tools/obsidian-probe/results/2026-12-25-text-cell-enter-unique-link-cursors.json`), real clicks and keys on
+four notes with two text properties, `status` (`todo`, `doing`, `done`, none) and `stage` (`al`, `alpha`,
+`alps`, none).
+
+**The first row of the list is highlighted** (`is-selected`) whenever the cell holds text that lists
+anything: as the cell opens (`todo` over the one row `todo`; `al` over `al`, `alps`, `alpha`) and after each
+key typed (`do` over `done`, `doing`, `todo`; `DO` the same). The value typed in full is listed and comes
+first. An empty cell opens with every value listed and **none highlighted**; a cell emptied with Backspace
+lists nothing.
+
+| In the cell | Enter | Tab | Shift+Tab, a click elsewhere |
+| --- | --- | --- | --- |
+| `do` typed, `done` highlighted | writes `done`, leaves | writes `done`, leaves, **the cursor stays on the cell** | write `do` |
+| Arrow Down first (`doing` highlighted) | writes `doing` | writes `doing`, the cursor stays | |
+| Arrow Up first (wraps to the last row, `todo`) | writes `todo` | | |
+| Escape first (the list closed) | writes `do` | | |
+| `zz` typed, nothing listed | writes `zz` | (writes the text and steps right, 2026-12-24) | |
+| untouched, `al` over `al`, `alps`, `alpha` | nothing changes | nothing changes, the cursor stays | |
+| `al` typed over `alpha` | writes `al` | | |
+| empty, every value listed, none highlighted | **nothing, and the cell stays open** | leaves and steps right, nothing written | |
+| empty, Arrow Down first | writes `doing` | | |
+| emptied with Backspace | writes the empty value (`status:`) | | |
+
+So Enter and Tab both take the highlighted row, and a text that is only the start of a value cannot be
+written with Enter unless Escape closes the list first; Shift+Tab and a click never take a row.
+
+**Scoria matches this** since 2026-12-25 (`edit::text_key`, `edit::text_suggestions`): the same cases driven
+in the app wrote the same notes and left the cursor in the same cells. **Not observed:** the list's order past
+these two properties (Scoria ranks by its fuzzy score and puts the exact value first), and a pointer hovering
+a row.
+
+**A cell that was only opened writes nothing**, in Scoria, whatever leaves it (Enter, Tab, Shift+Tab, a
+click elsewhere): the text the cell opened with is kept and compared (`edit::typed_change`), which is the
+probe's `untouched` and `emptyTab` rows made a rule. Two things follow that the probe's notes could not show.
+Where two notes spell one value two ways (`Todo` and `todo`), each cell lists its own spelling first, so Enter
+in the `Todo` cell leaves `status: Todo`; only a text no value spells exactly takes the one that differs by
+case (`TODO` typed writes `todo`). And an empty cell of a note whose properties do not hold the key adds no
+`stage:` line to it: the probe's empty note had no frontmatter at all, where Scoria never wrote, and a note
+with other properties got the empty key on Tab, on Enter in a number cell and on a click elsewhere until
+2026-12-25. **Not observed** in Obsidian: either of the two.
 
 ## Observed PDF view behavior, Obsidian 1.14.5 (installer build 1.13.7)
 
@@ -11398,6 +11455,22 @@ same minute insert the same name. It is always a wikilink: `useMarkdownLinks: tr
 inserted `[[202611092023]]`. With text selected the selection joins the name after a space and
 stays selected: `insert` → `[[202611092021 insert]]`, selection `202611092021 insert`.
 `folder` and `template` play no part (nothing is created).
+
+**With several cursors every one gets a link** (1.15.1, 2026-12-25,
+`tools/obsidian-probe/text-cell-enter-unique-link-cursors.mjs`, steps `b01` to `b03`, over
+`one\ntwo\nthree\nfour words here\n`). Three carets at 02:40 gave
+`one[[202612250240]]`, `two[[202612250240]]`, `three[[202612250240]]`: **one name for all**, each caret
+left before its `]]`, the main cursor still the main one, no file made and no note opened. Each
+selection joins the name on its own and stays selected the way round it was made:
+`one` and `three` became `[[202612250240 one]]` and `[[202612250240 three]]`, a caret beside a selection
+`one[[202612250240]]` and `four [[202612250240 words]] here`. A name is checked per cursor: with notes
+named this minute and the next, three carets all read the minute after, while a selection whose
+`<name> <selection>` was free kept this minute's. One undo takes every link back and restores the
+selections; a second run nests at every caret. Scoria does the same since 2026-12-25
+(`TextBuffer::insert_unique_links`). **One thing not copied:** with `<name> one` taken, Obsidian wrote
+`[[202612250243]]` over the selected `one`, the selection's text gone and the time moved past the bare
+names taken; Scoria keeps the text and moves the time (`[[202612250242 one]]`). Seen once, in a
+document the probe had not reset. **Not read:** redo.
 
 ## Observed Random note, Obsidian 1.15.0 (installer build 1.13.7)
 

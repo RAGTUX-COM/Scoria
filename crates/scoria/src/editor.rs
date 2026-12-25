@@ -2201,15 +2201,26 @@ impl Editor {
         }
     }
 
-    /// The primary selection's text, which *Add unique internal link*
-    /// checks its name with.
+    /// The primary selection's text.
     pub fn selected_text(&self) -> &str {
         self.buf.selected_text()
     }
 
-    /// `insert-unique-link`: `[[inner]]` over the primary selection.
-    pub fn insert_unique_link(&mut self, inner: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if self.buf.insert_unique_link(inner) {
+    /// Every cursor's selected text, which *Add unique internal link*
+    /// checks each of its names with.
+    pub fn selected_texts(&self) -> Vec<&str> {
+        self.buf.selected_texts()
+    }
+
+    /// `insert-unique-link`: `[[inner]]` over every selection, each with
+    /// its own name.
+    pub fn insert_unique_links(
+        &mut self,
+        inners: &[String],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.buf.insert_unique_links(inners) {
             self.after_edit(Some(window), cx);
         }
     }
@@ -6411,6 +6422,30 @@ impl Editor {
         };
         self.open_title(edit, window, cx);
         true
+    }
+
+    /// The inline title opened with the caret at its start and nothing
+    /// selected, which is where closing the quick switcher leaves a title
+    /// that had the keyboard when it opened (Obsidian 1.15.1, `s30`
+    /// `blur-by-switcher`). Says whether there was a title to open.
+    pub fn enter_title_at_start(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(mut edit) = selected_title_field(
+            self.fixed_title.as_deref(),
+            self.show_inline_title,
+            self.name.as_ref(),
+        ) else {
+            return false;
+        };
+        edit.field.move_to(0, false);
+        self.open_title(edit, window, cx);
+        true
+    }
+
+    /// The open inline title, for the tooltip the workspace draws under it:
+    /// the text typed and the box the title was last painted in.
+    pub fn title_typed(&self) -> Option<(&str, Option<Bounds<Pixels>>)> {
+        let edit = self.title_edit.as_ref()?;
+        Some((edit.field.text(), self.title_hit.get()))
     }
 
     /// Opens the inline title over `edit`, and listens for the keyboard

@@ -1476,11 +1476,11 @@ fn item(label: &'static str, icon: &'static str, section: Section, pick: Pick) -
 /// **Format**, **Paragraph** and **Insert** open their submenus
 /// ([`format_rows`], [`paragraph_rows`], [`insert_rows`]); on a wikilink
 /// **Copy path** opens its submenu of three ([`copy_path_row`], seen there
-/// on 1.15.1, `search-copy-path.mjs` `s05`). Three rows are left out for want of
-/// a command: **Edit link** and **Edit tag** (no inline rename of a link or
-/// a tag) and
-/// **Start presentation** (no presentation mode). Dropping the only row of a section drops its
-/// separator with it, which is why the pair the capture has between Start
+/// on 1.15.1, `search-copy-path.mjs` `s05`). **Edit link** and **Edit tag**
+/// stand where Format does on a link and on a tag, and only select what one
+/// would retype. Left out: **Start presentation** (no presentation mode), and
+/// the link rows *Open link in default browser*, *Copy URL* and *Create this
+/// file*. Dropping the only row of a section drops its separator with it, which is why the pair the capture has between Start
 /// presentation and the system rows is one separator here.
 fn editor_items(click: &EditorClick) -> Vec<Item> {
     use Pick as P;

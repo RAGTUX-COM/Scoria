@@ -739,7 +739,7 @@ one `ctrl-z`:
   or `toEnd` since both are defaults.
 - **A group** over two shift-selected cards (`ctrl-g`): a `type: group` node put *first* in the array
   (groups are read first and written first), bounds the cards' union padded by 40, labelled
-  `Untitled group` as [[Specification#Observed canvas view behavior, Obsidian 1.14.4]] records.
+  `Untitled group` as [[Specification#Observed canvas view behavior, Obsidian 1.14.4 (installer build 1.13.7)]] records.
 - **Duplicate** (`ctrl-d`) appended a copy offset 20 by 20 with a fresh id.
 - **Typing into a card**: a double click opened the card editor (the socket's `focus` reads
   `canvas-editor`), `ctrl-end` and ` (day 5)` typed, Escape committed it; the `text` string changed and

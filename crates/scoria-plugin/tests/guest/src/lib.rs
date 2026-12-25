@@ -3,11 +3,34 @@
 //! features, both on by default, add the two optional exports: `events` the
 //! event handler of the `plugin-events` world, `settings` the settings tab of
 //! `plugin-settings`. With both the guest is one of `plugin-events-settings`
-//! (`guest.wasm`), with one of that one's world (`guest-events.wasm`,
-//! `guest-settings.wasm`), and with neither of `plugin` alone
-//! (`guest-plain.wasm`).
+//! (`guest-events-settings` in name only: no such build is kept), with one
+//! of that one's world (`guest-events.wasm`, `guest-settings.wasm`), and
+//! with neither of `plugin` alone (`guest-plain.wasm`). The third, `menus`,
+//! on by default and needing the other two, adds menu rows and suggest
+//! modals (`guest.wasm`): the guest then names a world written here, as a
+//! plugin outside the package would, since the package has no world with
+//! all four.
 
-#[cfg(all(feature = "events", feature = "settings"))]
+#[cfg(feature = "menus")]
+wit_bindgen::generate!({
+    inline: "
+        package scoria:test-guest;
+        world guest {
+            include scoria:plugin/plugin@0.1.0;
+            export scoria:plugin/events@0.1.0;
+            export scoria:plugin/settings@0.1.0;
+            export scoria:plugin/menus@0.1.0;
+            import scoria:plugin/suggest@0.1.0;
+            export scoria:plugin/suggest-handler@0.1.0;
+        }
+    ",
+    path: "../../wit",
+    world: "scoria:test-guest/guest",
+    // The interfaces are another package's, which the macro binds only
+    // when told to.
+    generate_all,
+});
+#[cfg(all(feature = "events", feature = "settings", not(feature = "menus")))]
 wit_bindgen::generate!({
     world: "plugin-events-settings",
     path: "../../wit",
@@ -71,6 +94,13 @@ impl Guest for TestGuest {
             command("count-runs", "Count its runs in data.json", false),
             command("save-loaded", "Save data.json as loaded", false),
             command("save-garbage", "Save what is not JSON", false),
+            command("pick-note", "Pick a note", false),
+            command("suggest-twice", "Open two suggest modals", false),
+            command(
+                "suggest-bad",
+                "Open a suggest modal listing an item twice",
+                false,
+            ),
         ]
     }
 
@@ -163,6 +193,19 @@ impl Guest for TestGuest {
             }
             "spin" => spin(),
             "crash" => unreachable!("the test guest's trap"),
+            #[cfg(feature = "menus")]
+            "pick-note" => suggest::open(&suggest::notes()),
+            #[cfg(feature = "menus")]
+            "suggest-twice" => {
+                suggest::open(&suggest::notes())?;
+                suggest::open(&suggest::notes())
+            }
+            #[cfg(feature = "menus")]
+            "suggest-bad" => {
+                let mut modal = suggest::notes();
+                modal.items.push(modal.items[0].clone());
+                suggest::open(&modal)
+            }
             other => Err(format!("unknown command {other}")),
         }
     }
@@ -548,6 +591,12 @@ mod events {
                         workspace::notice(&format!("Meta.md: {} headings", meta.headings.len()));
                     }
                     Event::Resolved if vault::read("Stamp.md").is_ok() => append("Stamp.md")?,
+                    // A handler opens no modal: nobody asked for one.
+                    #[cfg(feature = "menus")]
+                    Event::Modify(p) if p == "Suggest.md" => {
+                        let error = super::suggest::open(&super::suggest::notes()).unwrap_err();
+                        workspace::notice(&format!("suggest: {error}"));
+                    }
                     _ => {}
                 }
             }
@@ -560,6 +609,161 @@ mod events {
                 data::save(&counted(&json, seen))?;
             }
             Ok(())
+        }
+    }
+}
+
+/// Suggest modals: the one the commands and menu rows open, and what the
+/// guest does with a choice from it.
+#[cfg(feature = "menus")]
+mod suggest {
+    use super::exports::scoria::plugin::suggest_handler::Guest;
+    use super::scoria::plugin::suggest::{self, SuggestModal, Suggestion};
+    use super::scoria::plugin::workspace;
+    use super::{append, TestGuest};
+
+    fn modal(id: &str, items: &[&str]) -> SuggestModal {
+        SuggestModal {
+            id: id.into(),
+            placeholder: "Pick a note".into(),
+            empty_state_text: "No notes".into(),
+            items: items
+                .iter()
+                .map(|path| Suggestion {
+                    id: path.to_string(),
+                    text: path.trim_end_matches(".md").to_string(),
+                })
+                .collect(),
+        }
+    }
+
+    /// `notes`: what a test chooses from. `Other.md` appends a line to it,
+    /// `Chain.md` opens a second modal, `Crash.md` traps.
+    pub fn notes() -> SuggestModal {
+        modal("notes", &["Note.md", "Other.md", "Chain.md", "Crash.md"])
+    }
+
+    pub fn open(modal: &SuggestModal) -> Result<(), String> {
+        suggest::open(modal)
+    }
+
+    impl Guest for TestGuest {
+        fn choose(modal: String, item: String) -> Result<(), String> {
+            workspace::notice(&format!("chose {item} from {modal}"));
+            match (modal.as_str(), item.as_str()) {
+                ("notes", "Other.md") => append("Other.md"),
+                ("notes", "Chain.md") => open(&self::modal("again", &["Last.md"])),
+                ("notes", "Crash.md") => unreachable!("the choice's trap"),
+                _ => Ok(()),
+            }
+        }
+    }
+}
+
+/// Menu rows. A file's menu has a row that appends a line to the file, a
+/// disabled one, one that opens the suggest modal and one that traps; a
+/// folder's has one row; the editor's has a row that upper-cases the
+/// selection, or tells the caret. The file asked about decides the rest:
+/// `Spin.md` never answers, `Crash.md` traps, `Bad.md` answers a row the
+/// host refuses, and `Write.md` tells what changing things answered.
+#[cfg(feature = "menus")]
+mod menus {
+    use super::exports::scoria::plugin::menus::{EditorTarget, Guest, MenuItem, Target};
+    use super::scoria::plugin::{data, vault, workspace};
+    use super::{append, spin, TestGuest};
+
+    fn row(id: &str, title: &str, icon: &str, section: &str) -> MenuItem {
+        MenuItem {
+            id: id.into(),
+            title: title.into(),
+            icon: icon.into(),
+            section: section.into(),
+            disabled: false,
+            checked: false,
+        }
+    }
+
+    impl Guest for TestGuest {
+        fn items(target: Target) -> Vec<MenuItem> {
+            match target {
+                Target::File(file) if file.folder => {
+                    vec![row("folder", "In this folder", "folder", "")]
+                }
+                Target::File(file) => match file.path.as_str() {
+                    "Spin.md" => spin(),
+                    "Crash.md" => unreachable!("the menu's trap"),
+                    "Bad.md" => vec![row("a b", "Bad", "", "")],
+                    "Write.md" => {
+                        let modify = vault::modify("Write.md", "x").unwrap_err();
+                        let save = data::save("{}").unwrap_err();
+                        let suggest = super::suggest::open(&super::suggest::notes()).unwrap_err();
+                        workspace::notice("not shown");
+                        vec![
+                            row("modify", &format!("modify: {modify}"), "", ""),
+                            row("save", &format!("save: {save}"), "", ""),
+                            row("suggest", &format!("suggest: {suggest}"), "", ""),
+                        ]
+                    }
+                    path => {
+                        let read = match vault::read(path) {
+                            Ok(text) => format!("{} bytes", text.len()),
+                            Err(error) => error,
+                        };
+                        vec![
+                            row(
+                                "stamp",
+                                &format!("Stamp {path} ({read})"),
+                                "stamp",
+                                "action",
+                            ),
+                            MenuItem {
+                                disabled: true,
+                                checked: true,
+                                ..row("off", "Disabled", "", "action")
+                            },
+                            row("pick", "Pick a note", "list", ""),
+                            row("crash", "Trap", "", "danger"),
+                            row("fail", "Fail", "", "danger"),
+                        ]
+                    }
+                },
+                Target::Editor(EditorTarget {
+                    selection, from, ..
+                }) => match selection.is_empty() {
+                    true => vec![row("caret", &format!("At {from}"), "", "")],
+                    false => vec![row(
+                        "upper",
+                        &format!("Upper-case {selection}"),
+                        "case-sensitive",
+                        "selection",
+                    )],
+                },
+            }
+        }
+
+        fn click(target: Target, id: String) -> Result<(), String> {
+            match (target, id.as_str()) {
+                (Target::File(file), "stamp") => {
+                    append(&file.path)?;
+                    workspace::notice(&format!("stamped {}", file.path));
+                    Ok(())
+                }
+                (Target::File(file), "folder") => {
+                    workspace::notice(&format!("folder {}", file.path));
+                    Ok(())
+                }
+                (_, "pick") => super::suggest::open(&super::suggest::notes()),
+                (_, "crash") => unreachable!("the click's trap"),
+                (_, "fail") => Err("the row failed".into()),
+                (Target::Editor(editor), "upper") => {
+                    let text = vault::read(&editor.path)?;
+                    let (from, to) = (editor.from as usize, editor.to as usize);
+                    let middle = text.get(from..to).ok_or("no such selection")?;
+                    let new = format!("{}{}{}", &text[..from], middle.to_uppercase(), &text[to..]);
+                    vault::modify(&editor.path, &new)
+                }
+                (_, other) => Err(format!("unknown row {other}")),
+            }
         }
     }
 }

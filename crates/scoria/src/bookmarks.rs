@@ -616,6 +616,7 @@ impl BookmarksPane {
         self.menu = Some(file_menu::Menu {
             position,
             submenu: Default::default(),
+            plugin_rows: Vec::new(),
             anchor: Anchor::TopLeft,
             target: Target::Bookmark { kind, path },
         });

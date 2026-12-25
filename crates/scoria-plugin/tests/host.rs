@@ -139,7 +139,7 @@ fn commands_are_listed_under_the_plugin_id_and_name() {
         .commands()
         .map(|c| (c.id.as_str(), c.name.as_str()))
         .collect();
-    assert_eq!(commands.len(), 13);
+    assert_eq!(commands.len(), 16);
     assert_eq!(
         commands[0],
         ("test-guest:count-words", "Test Guest: Count words")
@@ -1806,8 +1806,11 @@ fn a_component_may_have_one_of_the_two_exports_or_neither() {
     for component in [PLAIN, GUEST_0_8] {
         let (dir, mut runtime, errors) = with_component(component, DATA_AND_VAULT);
         assert_eq!(errors, Vec::<String>::new());
-        assert_eq!(runtime.commands().count(), 13);
+        // The three suggest commands came after 0.8.
+        let commands = if component == GUEST_0_8 { 13 } else { 16 };
+        assert_eq!(runtime.commands().count(), commands);
         assert!(!runtime.has_setting_tab(ID));
+        assert!(!runtime.has_menus(ID));
         assert!(!runtime.wants_events());
         runtime.queue_events([modify("A.md")]);
         assert!(runtime.pending_events().is_empty());
@@ -1912,5 +1915,358 @@ fn the_world_with_both_exports_is_in_the_wit() {
     assert_eq!(
         lines,
         ["include plugin;", "export events;", "export settings;"]
+    );
+}
+
+// ----- menu rows and suggest modals ------------------------------------------
+
+use scoria_plugin::menus::{EditorTarget, FileTarget, MenuItem, Target};
+use scoria_plugin::MenuRows;
+
+fn file(path: &str) -> Target {
+    Target::File(FileTarget {
+        path: path.to_string(),
+        folder: false,
+    })
+}
+
+fn folder(path: &str) -> Target {
+    Target::File(FileTarget {
+        path: path.to_string(),
+        folder: true,
+    })
+}
+
+/// The rows the test guest adds to a menu on `target`, and the errors.
+fn asked(runtime: &mut Runtime, target: &Target, context: &RunContext) -> MenuRows {
+    let rows = runtime.menu_items(target, context);
+    assert!(rows.items.iter().all(|row| row.plugin == ID));
+    rows
+}
+
+fn titles(rows: &MenuRows) -> Vec<&str> {
+    rows.items
+        .iter()
+        .map(|row| row.item.title.as_str())
+        .collect()
+}
+
+fn row<'a>(rows: &'a MenuRows, id: &str) -> &'a MenuItem {
+    let found = rows.items.iter().find(|row| row.item.id == id);
+    &found.unwrap_or_else(|| panic!("no row {id}")).item
+}
+
+#[test]
+fn a_plugin_adds_rows_to_a_file_menu_and_is_told_which_was_clicked() {
+    let (dir, mut runtime) = with_other(DATA_AND_VAULT, b"before\n");
+    assert!(runtime.has_menus(ID));
+    assert!(runtime.wants_menus());
+    let rows = asked(&mut runtime, &file("Other.md"), &vault_only(&dir));
+    assert_eq!(rows.errors, Vec::<String>::new());
+    assert_eq!(
+        titles(&rows),
+        [
+            "Stamp Other.md (7 bytes)",
+            "Disabled",
+            "Pick a note",
+            "Trap",
+            "Fail"
+        ]
+    );
+    let stamp = row(&rows, "stamp");
+    assert_eq!(
+        (stamp.icon.as_str(), stamp.section.as_str()),
+        ("stamp", "action")
+    );
+    let off = row(&rows, "off");
+    assert!(off.disabled && off.checked);
+    // Asking wrote nothing.
+    assert!(!data_json(&dir).exists());
+    assert_eq!(other(&dir), b"before\n");
+    let outcome = runtime
+        .click(ID, &file("Other.md"), "stamp", vault_only(&dir))
+        .expect("clicked");
+    assert_eq!(outcome.notices, ["stamped Other.md"]);
+    assert_eq!(outcome.written, ["Other.md"]);
+    assert_eq!(other(&dir), b"before\nAppended by the test guest.\n");
+    // A folder's menu is asked too, with the folder's path.
+    let rows = asked(&mut runtime, &folder("Notes"), &vault_only(&dir));
+    assert_eq!(titles(&rows), ["In this folder"]);
+    let outcome = runtime
+        .click(ID, &folder("Notes"), "folder", vault_only(&dir))
+        .expect("clicked");
+    assert_eq!(outcome.notices, ["folder Notes"]);
+}
+
+#[test]
+fn a_click_is_checked_against_the_rows_of_that_menu() {
+    let (dir, mut runtime) = with_other(DATA_AND_VAULT, b"before\n");
+    let click = |runtime: &mut Runtime, target: &Target, id: &str| {
+        runtime.click(ID, target, id, vault_only(&dir))
+    };
+    let error = click(&mut runtime, &file("Other.md"), "stamp").expect_err("not asked");
+    assert_eq!(error, "the plugin added no rows to this menu");
+    asked(&mut runtime, &file("Other.md"), &vault_only(&dir));
+    let error = click(&mut runtime, &file("Note.md"), "stamp").expect_err("another menu");
+    assert_eq!(error, "the plugin added no rows to this menu");
+    // The menu is gone with its click, whatever the click was.
+    let error = click(&mut runtime, &file("Other.md"), "stamp").expect_err("gone");
+    assert_eq!(error, "the plugin added no rows to this menu");
+    for (id, why) in [
+        ("off", "menu row \"off\" is disabled"),
+        ("nope", "the plugin added no menu row \"nope\""),
+        ("fail", "the row failed"),
+    ] {
+        asked(&mut runtime, &file("Other.md"), &vault_only(&dir));
+        let error = click(&mut runtime, &file("Other.md"), id).expect_err(id);
+        assert_eq!(error, why);
+    }
+    asked(&mut runtime, &file("Other.md"), &vault_only(&dir));
+    let error = click(&mut runtime, &file("Other.md"), "crash").expect_err("traps");
+    assert!(error.contains("the plugin stopped"), "{error}");
+    // Nothing was written, and the plugin goes on.
+    assert_eq!(other(&dir), b"before\n");
+    let rows = asked(&mut runtime, &file("Other.md"), &vault_only(&dir));
+    assert_eq!(rows.items.len(), 5);
+    assert!(runtime.run(&id("read-other"), vault_only(&dir)).is_ok());
+    // Started again between the menu and the click: the new instance never
+    // answered it, and is not told of a click on it. Nor of a choice.
+    runtime
+        .run(&id("pick-note"), vault_only(&dir))
+        .expect("opens");
+    asked(&mut runtime, &file("Other.md"), &vault_only(&dir));
+    runtime
+        .run(&id("crash"), vault_only(&dir))
+        .expect_err("traps");
+    let error = click(&mut runtime, &file("Other.md"), "stamp").expect_err("restarted");
+    assert_eq!(error, "the plugin added no rows to this menu");
+    let error = runtime
+        .choose(ID, "notes", "Note.md", vault_only(&dir))
+        .expect_err("restarted");
+    assert_eq!(error, "the plugin has no suggest modal \"notes\" open");
+}
+
+#[test]
+fn a_menus_rows_change_nothing_and_are_asked_by_the_read_grant() {
+    let (dir, mut runtime) = with_other(DATA_AND_VAULT, b"before\n");
+    std::fs::write(dir.path().join("Write.md"), "w\n").expect("Write.md");
+    let rows = asked(&mut runtime, &file("Write.md"), &vault_only(&dir));
+    let refused = "a menu's rows change nothing as it opens; change things when a row is clicked";
+    assert_eq!(rows.errors, Vec::<String>::new());
+    assert_eq!(
+        titles(&rows),
+        [
+            format!("modify: {refused}"),
+            format!("save: {refused}"),
+            "suggest: a suggest modal is opened by a command, a menu row or a choice".into()
+        ]
+    );
+    assert!(!data_json(&dir).exists());
+    // `readActiveNote` is asked about the active note's menus alone, and
+    // never about a folder's.
+    let (_dir, mut runtime) = loaded(ALL);
+    let active = note("one two", true);
+    let rows = asked(&mut runtime, &file("Note.md"), &active);
+    assert_eq!(rows.items[0].item.title, "Stamp Note.md (7 bytes)");
+    for target in [file("Other.md"), folder("")] {
+        let rows = asked(&mut runtime, &target, &active);
+        assert!(rows.items.is_empty() && rows.errors.is_empty());
+    }
+    // No read grant: never asked.
+    let (_dir, mut runtime) = loaded(DATA);
+    let rows = asked(&mut runtime, &file("Note.md"), &note("x", true));
+    assert!(rows.items.is_empty() && rows.errors.is_empty());
+}
+
+#[test]
+fn the_editor_menu_is_told_the_selection_and_its_row_edits_the_note() {
+    let (_dir, mut runtime) = loaded(ALL);
+    let selected = Target::Editor(EditorTarget {
+        path: "Note.md".into(),
+        selection: "two".into(),
+        from: 4,
+        to: 7,
+    });
+    let context = || note("one two three", true);
+    let rows = asked(&mut runtime, &selected, &context());
+    assert_eq!(titles(&rows), ["Upper-case two"]);
+    let outcome = runtime
+        .click(ID, &selected, "upper", context())
+        .expect("clicked");
+    assert_eq!(
+        outcome.edits,
+        [("Note.md".to_string(), "one TWO three".to_string())]
+    );
+    let caret = Target::Editor(EditorTarget {
+        path: "Note.md".into(),
+        selection: String::new(),
+        from: 3,
+        to: 3,
+    });
+    assert_eq!(titles(&asked(&mut runtime, &caret, &context())), ["At 3"]);
+}
+
+#[test]
+fn rows_that_are_wrong_slow_or_trap_add_nothing_and_three_in_a_row_end_it() {
+    let (dir, mut runtime) = with_other(DATA_AND_VAULT, b"before\n");
+    let ask = |runtime: &mut Runtime, path: &str| {
+        let rows = asked(runtime, &file(path), &vault_only(&dir));
+        assert!(rows.items.is_empty());
+        rows.errors
+    };
+    let errors = ask(&mut runtime, "Bad.md");
+    assert!(errors[0].starts_with("test-guest: "), "{errors:?}");
+    assert!(errors[0].contains("needs an id"), "{errors:?}");
+    let errors = ticking(&mut runtime, |runtime| ask(runtime, "Spin.md"));
+    assert!(
+        errors[0].contains("its menu rows ran past its time limit"),
+        "{errors:?}"
+    );
+    // An answer between two failures starts the count again.
+    let rows = asked(&mut runtime, &file("Other.md"), &vault_only(&dir));
+    assert_eq!(rows.items.len(), 5);
+    for round in 1..=3 {
+        let errors = ask(&mut runtime, "Crash.md");
+        assert!(errors[0].contains("the plugin stopped"), "{errors:?}");
+        assert_eq!(
+            errors[0].contains("no more menu rows"),
+            round == 3,
+            "{errors:?}"
+        );
+    }
+    let rows = asked(&mut runtime, &file("Other.md"), &vault_only(&dir));
+    assert!(rows.items.is_empty() && rows.errors.is_empty());
+    // The app opens its menus without asking the runtime from here on.
+    assert!(runtime.has_menus(ID) && !runtime.wants_menus());
+    // Its commands go on.
+    assert!(runtime.run(&id("read-other"), vault_only(&dir)).is_ok());
+}
+
+#[test]
+fn a_component_without_the_menus_export_adds_no_rows() {
+    for component in [PLAIN, SETTINGS_ONLY, EVENTS_ONLY, GUEST_0_8] {
+        let (dir, mut runtime, errors) = with_component(component, DATA_AND_VAULT);
+        assert_eq!(errors, Vec::<String>::new());
+        assert!(!runtime.has_menus(ID));
+        // What lets the app open a menu without taking the runtime's lock,
+        // which an event handler may hold.
+        assert!(!runtime.wants_menus());
+        let rows = asked(&mut runtime, &file("Note.md"), &vault_only(&dir));
+        assert!(rows.items.is_empty() && rows.errors.is_empty());
+        let error = runtime
+            .click(ID, &file("Note.md"), "stamp", vault_only(&dir))
+            .expect_err("no rows");
+        assert_eq!(error, "the plugin adds no menu rows");
+    }
+}
+
+#[test]
+fn a_command_opens_a_suggest_modal_and_is_told_the_choice() {
+    let (dir, mut runtime) = with_other(DATA_AND_VAULT, b"before\n");
+    let pick = |runtime: &mut Runtime| {
+        let outcome = runtime
+            .run(&id("pick-note"), vault_only(&dir))
+            .expect("runs");
+        outcome.suggest.expect("a modal")
+    };
+    let modal = pick(&mut runtime);
+    assert_eq!(
+        (modal.id.as_str(), modal.placeholder.as_str()),
+        ("notes", "Pick a note")
+    );
+    assert_eq!(modal.empty_state_text, "No notes");
+    let texts: Vec<&str> = modal.items.iter().map(|i| i.text.as_str()).collect();
+    assert_eq!(texts, ["Note", "Other", "Chain", "Crash"]);
+    let choose = |runtime: &mut Runtime, modal: &str, item: &str| {
+        runtime.choose(ID, modal, item, vault_only(&dir))
+    };
+    let outcome = choose(&mut runtime, "notes", "Note.md").expect("chosen");
+    assert_eq!(outcome.notices, ["chose Note.md from notes"]);
+    assert!(outcome.suggest.is_none());
+    // Chosen once: the modal is closed.
+    let error = choose(&mut runtime, "notes", "Note.md").expect_err("closed");
+    assert_eq!(error, "the plugin has no suggest modal \"notes\" open");
+    // A choice runs as a command, and may open the next modal.
+    pick(&mut runtime);
+    let outcome = choose(&mut runtime, "notes", "Other.md").expect("chosen");
+    assert_eq!(outcome.written, ["Other.md"]);
+    pick(&mut runtime);
+    let outcome = choose(&mut runtime, "notes", "Chain.md").expect("chosen");
+    assert_eq!(outcome.suggest.expect("the next").id, "again");
+    let outcome = choose(&mut runtime, "again", "Last.md").expect("chosen");
+    assert_eq!(outcome.notices, ["chose Last.md from again"]);
+    // An item the modal did not list, another modal, one closed unchosen.
+    pick(&mut runtime);
+    let error = choose(&mut runtime, "notes", "Nope.md").expect_err("not listed");
+    assert_eq!(error, "suggest modal \"notes\" listed no item \"Nope.md\"");
+    pick(&mut runtime);
+    let error = choose(&mut runtime, "again", "Last.md").expect_err("not open");
+    assert_eq!(error, "the plugin has no suggest modal \"again\" open");
+    pick(&mut runtime);
+    runtime.close_suggest(ID);
+    choose(&mut runtime, "notes", "Note.md").expect_err("closed");
+    // A choice that traps changes nothing, and the plugin goes on.
+    pick(&mut runtime);
+    let error = choose(&mut runtime, "notes", "Crash.md").expect_err("traps");
+    assert!(error.contains("the plugin stopped"), "{error}");
+    pick(&mut runtime);
+}
+
+#[test]
+fn a_suggest_modal_is_opened_once_by_a_command_a_row_or_a_choice_only() {
+    let (dir, mut runtime) = with_other(DATA_AND_VAULT, b"before\n");
+    let error = runtime
+        .run(&id("suggest-twice"), vault_only(&dir))
+        .expect_err("twice");
+    assert_eq!(error, "a call opens one suggest modal");
+    // The command failed, so no modal is open.
+    runtime
+        .choose(ID, "notes", "Note.md", vault_only(&dir))
+        .expect_err("none open");
+    let error = runtime
+        .run(&id("suggest-bad"), vault_only(&dir))
+        .expect_err("listed twice");
+    assert_eq!(error, "suggestion \"Note.md\" is listed twice");
+    // A menu row opens one.
+    asked(&mut runtime, &file("Other.md"), &vault_only(&dir));
+    let outcome = runtime
+        .click(ID, &file("Other.md"), "pick", vault_only(&dir))
+        .expect("clicked");
+    assert_eq!(outcome.suggest.expect("a modal").id, "notes");
+    // An event handler does not.
+    let (dir, mut runtime) = loaded(&listening(r#""readVault":true"#));
+    runtime.queue_events([modify("Suggest.md")]);
+    let (_, outcome) = delivered(&mut runtime, vault_only(&dir));
+    assert_eq!(
+        outcome.notices[1],
+        "suggest: a suggest modal is opened by a command, a menu row or a choice"
+    );
+    assert!(outcome.suggest.is_none());
+}
+
+/// The worlds of the two additions are one interface each, beside `plugin`.
+#[test]
+fn the_menus_and_suggest_worlds_are_in_the_wit() {
+    let wit = include_str!("../wit/plugin.wit");
+    let world = |name: &str| -> Vec<String> {
+        let body = wit
+            .split_once(&format!("world {name} {{"))
+            .and_then(|(_, rest)| rest.split_once('}'))
+            .expect("the world")
+            .0;
+        body.lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .map(String::from)
+            .collect()
+    };
+    assert_eq!(world("plugin-menus"), ["include plugin;", "export menus;"]);
+    assert_eq!(
+        world("plugin-suggest"),
+        [
+            "include plugin;",
+            "import suggest;",
+            "export suggest-handler;"
+        ]
     );
 }

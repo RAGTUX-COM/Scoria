@@ -781,6 +781,54 @@ fn canvas_links(root: &Path, path: &str) -> scoria_cache::CanvasLinks {
         .unwrap_or_default()
 }
 
+/// What an editor's menu is over, for a plugin's `editor-menu` rows: the
+/// note, the selected text and its byte range (empty at the caret).
+#[cfg_attr(not(feature = "plugins"), allow(dead_code))]
+pub struct PluginEditorMenu {
+    path: String,
+    selection: String,
+    range: std::ops::Range<usize>,
+}
+
+/// What a plugin's `menus` export is told a menu was opened on: a file
+/// for every menu that stands for one (the Files view's row, a link, a
+/// search result, a Bases row, the view header's and a tab's menu), a
+/// folder for a folder row, the note and its selection for the editor's;
+/// `None` for the rest (the Files view's empty space, a leaf with no file,
+/// a property, a sidebar tab), where Obsidian's `file-menu` has no file to
+/// hand over. The Bookmarks pane keeps a menu of its own and asks nobody.
+#[cfg(feature = "plugins")]
+fn plugin_menu_target(
+    target: &file_menu::Target,
+    editor: Option<PluginEditorMenu>,
+) -> Option<scoria_plugin::menus::Target> {
+    use file_menu::Target as T;
+    use scoria_plugin::menus::{EditorTarget, FileTarget, Target};
+    let file = |path: &str, folder: bool| {
+        Target::File(FileTarget {
+            path: path.to_string(),
+            folder,
+        })
+    };
+    Some(match target {
+        T::File(path) | T::Linked(path) | T::View(path) | T::Row(path) => file(path, false),
+        T::Note { path, .. } | T::Search { path, .. } => file(path, false),
+        T::Tab { path, .. } if !path.is_empty() => file(path, false),
+        T::Folder(path) => file(path, true),
+        T::Editor(_) => {
+            // An editor with no file behind it has nothing to name.
+            let menu = editor.filter(|menu| !menu.path.is_empty())?;
+            Target::Editor(EditorTarget {
+                path: menu.path,
+                selection: menu.selection,
+                from: menu.range.start as u64,
+                to: menu.range.end as u64,
+            })
+        }
+        _ => return None,
+    })
+}
+
 /// What a batch of filesystem events changed.
 #[derive(Debug, Default)]
 pub struct Changes {
@@ -2579,6 +2627,9 @@ enum ChooserPurpose {
     Layout {
         save_first: bool,
     },
+    /// A community plugin's suggest modal (`plugin_suggest`); the pick is
+    /// the chosen item's id.
+    PluginSuggest,
 }
 
 /// How Obsidian names a split's axis: a `vertical` split lays its children
@@ -4045,6 +4096,21 @@ pub struct Workspace {
     native_plugins: SharedPlugins,
     #[cfg(feature = "plugins")]
     plugin_events: PluginEvents,
+    /// Whether a plugin of the runtime loaded exports `menus`, read as it
+    /// was loaded. Without one a menu opens without taking the runtime's
+    /// lock, which an event handler on another thread may be holding.
+    #[cfg(feature = "plugins")]
+    plugin_menus: bool,
+    /// What the menu that is up was opened on, as the plugins that added
+    /// rows to it were told: a click on one of their rows tells it back.
+    #[cfg(feature = "plugins")]
+    plugin_menu: Option<scoria_plugin::menus::Target>,
+    /// The same for the Files view's own menu.
+    #[cfg(feature = "plugins")]
+    explorer_plugin_menu: Option<scoria_plugin::menus::Target>,
+    /// The plugin whose suggest modal the chooser shows, and the modal's id.
+    #[cfg(feature = "plugins")]
+    plugin_suggest: Option<(String, String)>,
     focus_handle: FocusHandle,
     /// The keyboard of the right dock's Tags, All properties and Outline
     /// trees (whichever is on screen): Obsidian's active side leaf.
@@ -4458,9 +4524,11 @@ fn bases_subscription(bases: &Entity<BasesView>, cx: &mut Context<Workspace>) ->
             this.file_menu = Some(file_menu::Menu {
                 position: *position,
                 submenu: Default::default(),
+                plugin_rows: Vec::new(),
                 anchor: Anchor::TopLeft,
                 target: file_menu::Target::Row(path.clone()),
             });
+            this.ask_plugin_rows(None, cx);
             cx.notify();
         }
         BasesEvent::OpenDaily { date } => this.open_daily_on(*date, cx),
@@ -4598,15 +4666,31 @@ fn view_subscriptions(
                     link,
                     spelling,
                     checks,
-                } => this.open_editor_menu(
-                    *position,
-                    selection.clone(),
-                    *selected,
-                    link.clone(),
-                    spelling.clone(),
-                    *checks,
-                    cx,
-                ),
+                } => {
+                    this.open_editor_menu(
+                        *position,
+                        selection.clone(),
+                        *selected,
+                        link.clone(),
+                        spelling.clone(),
+                        *checks,
+                        cx,
+                    );
+                    // What a plugin's `editor-menu` rows are told: the
+                    // note this editor holds and its selection now, after
+                    // the click placed the caret. Not copied out when no
+                    // plugin adds rows to menus.
+                    if this.plugins_want_menus() {
+                        let held = editor.read(cx);
+                        let range = held.selection();
+                        let asked = PluginEditorMenu {
+                            path: held.name.to_string(),
+                            selection: held.text().get(range.clone()).unwrap_or("").to_string(),
+                            range,
+                        };
+                        this.ask_plugin_rows(Some(asked), cx);
+                    }
+                }
                 EditorEvent::RenameTo(value) => {
                     this.pending_title_rename = Some(value.clone());
                     cx.notify();
@@ -4830,6 +4914,16 @@ impl Workspace {
                         this.search_in_folder(folder, window, cx)
                     }
                     ExplorerEvent::LeaveFocus => this.focus_main(window, cx),
+                    ExplorerEvent::MenuOpened(target) => {
+                        let rows = this.plugin_rows(target, None, true, cx);
+                        if !rows.is_empty() {
+                            this.explorer
+                                .update(cx, |e, cx| e.set_plugin_rows(target, rows, cx));
+                        }
+                    }
+                    ExplorerEvent::PluginRow(row) => {
+                        this.click_plugin_row(row.clone(), true, window, cx)
+                    }
                     ExplorerEvent::Hover {
                         path,
                         over,
@@ -5027,12 +5121,14 @@ impl Workspace {
                         this.file_menu = Some(file_menu::Menu {
                             position: *position,
                             submenu: Default::default(),
+                            plugin_rows: Vec::new(),
                             anchor: Anchor::TopLeft,
                             target: file_menu::Target::Search {
                                 path: path.clone(),
                                 file_row: *file_row,
                             },
                         });
+                        this.ask_plugin_rows(None, cx);
                         cx.notify();
                     }
                 },
@@ -5169,8 +5265,17 @@ impl Workspace {
                             this.close_modal(window, cx);
                             this.layout_chosen(value.clone(), save_first, cx);
                         }
+                        ChooserPurpose::PluginSuggest => {
+                            this.modal = Modal::None;
+                            this.focus_main(window, cx);
+                            this.choose_plugin_suggestion(value.clone(), window, cx);
+                            cx.notify();
+                        }
                     },
                     ChooserEvent::Close => {
+                        if this.chooser_purpose == ChooserPurpose::PluginSuggest {
+                            this.close_plugin_suggest();
+                        }
                         this.modal = Modal::None;
                         // Whatever the main area paints, not the editor:
                         // its handle is outside the dispatch tree in
@@ -5233,6 +5338,14 @@ impl Workspace {
             native_plugins: SharedPlugins::default(),
             #[cfg(feature = "plugins")]
             plugin_events: PluginEvents::default(),
+            #[cfg(feature = "plugins")]
+            plugin_menus: false,
+            #[cfg(feature = "plugins")]
+            plugin_menu: None,
+            #[cfg(feature = "plugins")]
+            explorer_plugin_menu: None,
+            #[cfg(feature = "plugins")]
+            plugin_suggest: None,
             focus_handle: cx.focus_handle(),
             dock_tree_focus: cx.focus_handle(),
             dock_tree_keyboard: false,
@@ -5479,6 +5592,7 @@ impl Workspace {
             self.native_plugins
                 .replace(scoria_plugin::Runtime::default());
             self.plugin_events = PluginEvents::default();
+            self.plugin_menus = false;
         }
         self.settings
             .update(cx, |s, cx| s.set_plugin_tabs(Vec::new(), cx));
@@ -5635,7 +5749,13 @@ impl Workspace {
         // listens for `resolved` hears it once now: its cue to look the
         // vault over, as Obsidian's fires when its first indexing is done.
         let wanted = runtime.wants_events();
+        self.plugin_menus = runtime.wants_menus();
         self.native_plugins.replace(runtime);
+        // A menu's rows and a suggest modal belong to the runtime that
+        // answered them.
+        self.plugin_menu = None;
+        self.explorer_plugin_menu = None;
+        self.plugin_suggest = None;
         self.plugin_events = PluginEvents {
             wanted,
             waiting: Vec::from_iter(wanted.then_some(scoria_plugin::Event::Resolved)),
@@ -5888,26 +6008,52 @@ impl Workspace {
         notes
     }
 
+    /// What a plugin's command, menu row or choice runs against: the
+    /// active note, the notes the editors hold and the vault. A plugin
+    /// reads an open note as its editor holds it, unsaved edits included,
+    /// and changes it as an edit there (with undo and autosave); any other
+    /// file of the vault goes through the host.
     #[cfg(feature = "plugins")]
-    fn run_native_plugin(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        // A plugin reads an open note as its editor holds it, unsaved edits
-        // included, and changes it as an edit there (with undo and
-        // autosave); any other file of the vault goes through the host.
+    fn plugin_context(&self, cx: &App) -> scoria_plugin::RunContext {
         let open = self.open_notes(cx);
         let active = self
             .current
             .clone()
             .filter(|path| path.ends_with(".md") && open.first().is_some_and(|n| &n.path == path));
-        let context = scoria_plugin::RunContext {
+        scoria_plugin::RunContext {
             active,
             open,
             access: self
                 .state
                 .clone()
                 .map(|state| state as Arc<dyn scoria_plugin::Access>),
-        };
+        }
+    }
+
+    #[cfg(feature = "plugins")]
+    fn run_native_plugin(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let context = self.plugin_context(cx);
         let result = self.native_plugins.lock().run(id, context);
-        match result {
+        let plugin = id.split_once(':').map_or(id, |(plugin, _)| plugin);
+        if self.finish_plugin_call(plugin, result, window, cx) && !self.running_from_slash {
+            self.recent_commands.retain(|r| r != id);
+            self.recent_commands.insert(0, id.to_string());
+            self.recent_commands.truncate(20);
+        }
+    }
+
+    /// Makes what a plugin's command, menu row or choice came to: its edits
+    /// to open notes, its notices and errors, and the suggest modal it
+    /// opened. Whether it returned `ok`.
+    #[cfg(feature = "plugins")]
+    fn finish_plugin_call(
+        &mut self,
+        plugin: &str,
+        result: Result<scoria_plugin::Outcome, String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let ok = match result {
             Ok(outcome) => {
                 for (path, text) in outcome.edits {
                     self.apply_plugin_edit(&path, &text, window, cx);
@@ -5918,15 +6064,187 @@ impl Workspace {
                 for error in outcome.errors {
                     self.report(format!("Community plugin: {error}"), cx);
                 }
-                if !self.running_from_slash {
-                    self.recent_commands.retain(|r| r != id);
-                    self.recent_commands.insert(0, id.to_string());
-                    self.recent_commands.truncate(20);
+                if let Some(modal) = outcome.suggest {
+                    self.open_plugin_suggest(plugin, modal, window, cx);
+                }
+                true
+            }
+            Err(error) => {
+                self.report(format!("Community plugin: {error}"), cx);
+                false
+            }
+        };
+        cx.notify();
+        ok
+    }
+
+    /// A plugin's suggest modal, in the chooser: its items' texts are the
+    /// rows, matched as the user types, and a pick names the item's id.
+    #[cfg(feature = "plugins")]
+    fn open_plugin_suggest(
+        &mut self,
+        plugin: &str,
+        modal: scoria_plugin::suggest::SuggestModal,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let rows = (modal.items.into_iter())
+            .map(|item| ChooserRow {
+                label: item.text,
+                value: item.id,
+                flair: None,
+            })
+            .collect();
+        self.close_editor_suggest(cx);
+        self.plugin_suggest = Some((plugin.to_string(), modal.id));
+        self.chooser_purpose = ChooserPurpose::PluginSuggest;
+        self.modal = Modal::Chooser;
+        let (placeholder, empty) = (modal.placeholder, modal.empty_state_text);
+        self.chooser
+            .update(cx, |c, cx| c.open(rows, &placeholder, empty, window, cx));
+        cx.notify();
+    }
+
+    /// An item chosen from a plugin's suggest modal: told to the plugin,
+    /// which runs as a command does.
+    #[cfg_attr(not(feature = "plugins"), allow(unused_variables))]
+    fn choose_plugin_suggestion(
+        &mut self,
+        item: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        #[cfg(feature = "plugins")]
+        if let Some((plugin, modal)) = self.plugin_suggest.take() {
+            let context = self.plugin_context(cx);
+            let result = (self.native_plugins.lock()).choose(&plugin, &modal, &item, context);
+            self.finish_plugin_call(&plugin, result, window, cx);
+        }
+    }
+
+    /// A plugin's suggest modal closed with nothing chosen.
+    fn close_plugin_suggest(&mut self) {
+        #[cfg(feature = "plugins")]
+        if let Some((plugin, _)) = self.plugin_suggest.take() {
+            self.native_plugins.lock().close_suggest(&plugin);
+        }
+    }
+
+    /// Whether a loaded community plugin adds rows to menus, known since
+    /// the plugins were loaded: no lock is taken to answer.
+    fn plugins_want_menus(&self) -> bool {
+        #[cfg(feature = "plugins")]
+        return self.plugin_menus;
+        #[cfg(not(feature = "plugins"))]
+        false
+    }
+
+    /// Asks the community plugins for their rows in the file menu just
+    /// opened (`editor` says what an editor's menu is over) and puts them
+    /// in it.
+    #[cfg_attr(not(feature = "plugins"), allow(unused_variables))]
+    fn ask_plugin_rows(&mut self, editor: Option<PluginEditorMenu>, cx: &mut Context<Self>) {
+        #[cfg(feature = "plugins")]
+        if let Some(target) = self.file_menu.as_ref().map(|menu| menu.target.clone()) {
+            let rows = self.plugin_rows(&target, editor, false, cx);
+            if let Some(menu) = self.file_menu.as_mut() {
+                menu.plugin_rows = rows;
+            }
+        }
+    }
+
+    /// The rows the community plugins add to a menu opened on `target`,
+    /// asked of them now: Obsidian's `file-menu` for a menu on a file or a
+    /// folder, its `editor-menu` for the editor's. A plugin that fails is
+    /// reported and adds nothing; the menu opens either way. `explorer`
+    /// says whose menu it is: the Files view keeps a menu of its own beside
+    /// the workspace's, and a click is told the target of the menu it was in.
+    #[cfg_attr(not(feature = "plugins"), allow(unused_variables))]
+    fn plugin_rows(
+        &mut self,
+        target: &file_menu::Target,
+        editor: Option<PluginEditorMenu>,
+        explorer: bool,
+        cx: &mut Context<Self>,
+    ) -> Vec<file_menu::PluginRow> {
+        #[cfg(feature = "plugins")]
+        {
+            let slot = match explorer {
+                true => &mut self.explorer_plugin_menu,
+                false => &mut self.plugin_menu,
+            };
+            *slot = None;
+            if !self.plugin_menus {
+                return Vec::new();
+            }
+            let Some(asked) = plugin_menu_target(target, editor) else {
+                return Vec::new();
+            };
+            // Waits for an event handler that holds the runtime on another
+            // thread, as the palette's checks do.
+            if !self.native_plugins.lock().wants_menus() {
+                return Vec::new();
+            }
+            let context = self.plugin_context(cx);
+            let rows = self.native_plugins.lock().menu_items(&asked, &context);
+            for error in rows.errors {
+                self.report(format!("Community plugin: {error}"), cx);
+            }
+            if !rows.items.is_empty() {
+                match explorer {
+                    true => self.explorer_plugin_menu = Some(asked),
+                    false => self.plugin_menu = Some(asked),
                 }
             }
-            Err(error) => self.report(format!("Community plugin: {error}"), cx),
+            rows.items
+                .into_iter()
+                .map(|row| file_menu::PluginRow {
+                    plugin: row.plugin,
+                    id: row.item.id,
+                    title: row.item.title.into(),
+                    icon: crate::assets::bundled_icon(&row.item.icon).unwrap_or(""),
+                    section: row.item.section,
+                    disabled: row.item.disabled,
+                    checked: row.item.checked,
+                })
+                .collect()
         }
-        cx.notify();
+        #[cfg(not(feature = "plugins"))]
+        Vec::new()
+    }
+
+    /// A row a community plugin added to the menu that was up was clicked:
+    /// the plugin is told, with what the menu was opened on, and its call
+    /// runs as a command does.
+    #[cfg_attr(not(feature = "plugins"), allow(unused_variables))]
+    fn click_plugin_row(
+        &mut self,
+        row: file_menu::PluginRow,
+        explorer: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        #[cfg(feature = "plugins")]
+        {
+            let target = match explorer {
+                true => self.explorer_plugin_menu.take(),
+                false => self.plugin_menu.take(),
+            };
+            let Some(target) = target else {
+                // The plugins were loaded again while the menu was up.
+                self.report(
+                    format!(
+                        "Community plugin: {}: the menu this row was in is gone",
+                        row.plugin
+                    ),
+                    cx,
+                );
+                return;
+            };
+            let context = self.plugin_context(cx);
+            let result = (self.native_plugins.lock()).click(&row.plugin, &target, &row.id, context);
+            self.finish_plugin_call(&row.plugin, result, window, cx);
+        }
     }
 
     /// Makes a plugin's new text for an open note an edit in the editor
@@ -7409,6 +7727,9 @@ impl Workspace {
     }
 
     fn close_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.modal == Modal::Chooser && self.chooser_purpose == ChooserPurpose::PluginSuggest {
+            self.close_plugin_suggest();
+        }
         if self.modal != Modal::None {
             self.modal = Modal::None;
             let mode = self.mode;
@@ -13706,9 +14027,11 @@ impl Workspace {
         self.file_menu = Some(file_menu::Menu {
             position,
             submenu: Default::default(),
+            plugin_rows: Vec::new(),
             anchor: Anchor::TopRight,
             target,
         });
+        self.ask_plugin_rows(None, cx);
         cx.notify();
     }
 
@@ -13740,6 +14063,7 @@ impl Workspace {
         self.file_menu = Some(file_menu::Menu {
             position,
             submenu: Default::default(),
+            plugin_rows: Vec::new(),
             anchor: Anchor::TopLeft,
             target: file_menu::Target::Tab {
                 group: id,
@@ -13752,6 +14076,7 @@ impl Workspace {
                 linked: tab.link.is_some(),
             },
         });
+        self.ask_plugin_rows(None, cx);
         cx.notify();
     }
 
@@ -19165,9 +19490,11 @@ impl Workspace {
         self.file_menu = Some(file_menu::Menu {
             position,
             submenu: Default::default(),
+            plugin_rows: Vec::new(),
             anchor: Anchor::TopLeft,
             target: file_menu::Target::Linked(path),
         });
+        self.ask_plugin_rows(None, cx);
         cx.notify();
     }
 
@@ -19216,6 +19543,7 @@ impl Workspace {
         self.file_menu = Some(file_menu::Menu {
             position,
             submenu: Default::default(),
+            plugin_rows: Vec::new(),
             anchor: Anchor::TopLeft,
             target: file_menu::Target::Editor(file_menu::EditorClick {
                 spot,
@@ -19399,6 +19727,8 @@ impl Workspace {
             | Pick::RemoveBookmark
             | Pick::BookmarkActiveTab
             | Pick::NewBookmarkGroup => {}
+            // Told to its plugin before this is reached (`render_file_menu`).
+            Pick::Plugin(_) => {}
             Pick::DeleteProperty => {
                 if let file_menu::Target::Property { name, .. } = target {
                     self.delete_property_everywhere(name, cx);
@@ -19434,6 +19764,7 @@ impl Workspace {
         }
         let menu = self.file_menu.as_ref()?;
         let target = menu.target.clone();
+        let rows = menu.plugin_rows.clone();
         let focus = self.menu_focus.handle.clone();
         Some(file_menu::render(
             menu,
@@ -19442,7 +19773,14 @@ impl Workspace {
             window.viewport_size().width,
             cx,
             |this, cx| this.close_file_menu(cx),
-            move |this, pick, window, cx| this.file_menu_pick(pick, &target, window, cx),
+            move |this, pick, window, cx| match pick {
+                Pick::Plugin(ix) => {
+                    if let Some(row) = rows.get(ix as usize) {
+                        this.click_plugin_row(row.clone(), false, window, cx);
+                    }
+                }
+                _ => this.file_menu_pick(pick, &target, window, cx),
+            },
             |this, open, cx| {
                 if let Some(menu) = this.file_menu.as_mut() {
                     if menu.submenu != open {
@@ -21053,6 +21391,7 @@ impl Workspace {
                         this.file_menu = Some(file_menu::Menu {
                             position: event.position,
                             submenu: Default::default(),
+                            plugin_rows: Vec::new(),
                             anchor: Anchor::TopLeft,
                             target: file_menu::Target::Property {
                                 name: menu_name.clone(),
@@ -26221,6 +26560,80 @@ mod tests {
             .iter()
             .all(|c| matches!(c, FileChange::Modified(_))));
         assert_eq!(state.cache().backlinks("Renamed A.md").len(), 4);
+    }
+
+    /// What a plugin's menu rows are asked about: a file for every menu
+    /// standing for one, a folder for a folder row, the editor's note and
+    /// selection, and nothing where there is no file.
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn a_menu_is_a_file_a_folder_or_the_editor_to_a_plugin() {
+        use file_menu::Target as T;
+        use scoria_plugin::menus::{EditorTarget, FileTarget, Target};
+        let file = |path: &str, folder| {
+            Some(Target::File(FileTarget {
+                path: path.into(),
+                folder,
+            }))
+        };
+        let tab = |path: &str| T::Tab {
+            group: 1,
+            ix: 0,
+            path: path.into(),
+            tabs: 1,
+            pinned: false,
+            active: true,
+            backlinks: None,
+            linked: false,
+        };
+        for (target, want) in [
+            (T::File("a.md".into()), file("a.md", false)),
+            (T::Linked("a.md".into()), file("a.md", false)),
+            (
+                T::Search {
+                    path: "a.md".into(),
+                    file_row: false,
+                },
+                file("a.md", false),
+            ),
+            (tab("a.md"), file("a.md", false)),
+            (T::Folder("Notes".into()), file("Notes", true)),
+            (tab(""), None),
+            (T::Blank, None),
+            (T::Leaf { graph: true }, None),
+            (T::SideTab { kind: "footnotes" }, None),
+        ] {
+            assert_eq!(plugin_menu_target(&target, None), want, "{target:?}");
+        }
+        let click = T::Editor(file_menu::EditorClick {
+            spot: file_menu::Spot::Text,
+            selection: "old".into(),
+            selected: false,
+            spelling: None,
+            checks: Default::default(),
+        });
+        assert_eq!(plugin_menu_target(&click, None), None);
+        // An editor with no file behind it.
+        let unnamed = PluginEditorMenu {
+            path: String::new(),
+            selection: String::new(),
+            range: 0..0,
+        };
+        assert_eq!(plugin_menu_target(&click, Some(unnamed)), None);
+        let held = PluginEditorMenu {
+            path: "a.md".into(),
+            selection: String::new(),
+            range: 5..5,
+        };
+        assert_eq!(
+            plugin_menu_target(&click, Some(held)),
+            Some(Target::Editor(EditorTarget {
+                path: "a.md".into(),
+                selection: String::new(),
+                from: 5,
+                to: 5,
+            }))
+        );
     }
 
     /// What a plugin is told of a rename, of the watcher's report of it, and

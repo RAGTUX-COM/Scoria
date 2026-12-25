@@ -27,7 +27,7 @@
 //! vault is shared, so writing a setting Scoria ignores is still worth
 //! doing — pretending it changes something here is not.
 
-use crate::a11y::Accessible;
+use crate::a11y::{Accessible, ComboBox, Slider};
 use crate::assets::{logo, DISPLAY_FONT_FAMILY};
 use crate::chooser::{Chooser, ChooserEvent, Row as ChooserRow};
 use crate::colour_picker::{normalize_hex, ColourPicker, Hsv, PICKER_SQUARE};
@@ -3548,6 +3548,8 @@ impl SettingsView {
         let control = |id: SharedString, icon: &'static str, label: &'static str, focused: bool| {
             div()
                 .id(id)
+                .a11y_button(label)
+                .a11y_keyboard(focused)
                 .flex()
                 .flex_shrink_0()
                 .items_center()
@@ -3580,6 +3582,7 @@ impl SettingsView {
         }));
         let heading = div()
             .id("settings-pins-heading")
+            .a11y_heading("Pinned commands", 2)
             .flex()
             .flex_row()
             .items_center()
@@ -3618,6 +3621,7 @@ impl SettingsView {
         // measured against.
         let mut pins = div()
             .id("settings-pin-rows")
+            .a11y_list(count)
             .flex()
             .flex_col()
             .on_drag_move(
@@ -3672,6 +3676,8 @@ impl SettingsView {
             pins = pins.child(
                 div()
                     .id(("settings-pin", ix))
+                    .a11y_list_item(name.clone(), (ix + 1, count))
+                    .a11y_keyboard(row_focused)
                     .flex()
                     .flex_row()
                     .items_center()
@@ -3691,7 +3697,7 @@ impl SettingsView {
                     .when(is_held, |d| d.invisible())
                     // A click on the row gives it the keyboard, as a click
                     // on Obsidian's `tabindex="-1"` row does.
-                    .on_click(cx.listener(move |this, _, window, cx| {
+                    .a11y_on_click(cx.listener(move |this, _, window, cx| {
                         if this.click_dismissed_a_popover(cx) {
                             return;
                         }
@@ -3848,6 +3854,17 @@ impl SettingsView {
         let empty = value.is_empty();
         let button = div()
             .id(SharedString::from(format!("settings-file-{}", field.key)))
+            .a11y_combo_box(ComboBox {
+                name: item.name.clone(),
+                description: item.desc.clone(),
+                value: value
+                    .strip_suffix(".md")
+                    .unwrap_or(value.as_ref())
+                    .to_string()
+                    .into(),
+                expanded: open,
+                disabled: false,
+            })
             .flex()
             .flex_row()
             .items_center()
@@ -3969,13 +3986,18 @@ impl SettingsView {
             )
             .when(count > 0, |d| {
                 d.child(
-                    uniform_list(
-                        "settings-file-rows",
-                        count,
-                        cx.processor(Self::render_file_rows),
-                    )
-                    .track_scroll(&self.file_scroll)
-                    .h(px(rows_height)),
+                    div()
+                        .id("settings-file-options")
+                        .a11y_list_box(count)
+                        .child(
+                            uniform_list(
+                                "settings-file-rows",
+                                count,
+                                cx.processor(Self::render_file_rows),
+                            )
+                            .track_scroll(&self.file_scroll)
+                            .h(px(rows_height)),
+                        ),
                 )
             });
         div()
@@ -4015,6 +4037,11 @@ impl SettingsView {
                 Some(
                     div()
                         .id(("settings-file-row", ix))
+                        .a11y_option(
+                            label.clone(),
+                            (ix + 1, pick.shown.len()),
+                            ix == pick.selected,
+                        )
                         .w_full()
                         .h(px(30.))
                         .px_2()
@@ -4032,7 +4059,7 @@ impl SettingsView {
                             gpui::StyledText::new(SharedString::from(label.clone()))
                                 .with_highlights(highlights),
                         )
-                        .on_click(cx.listener(move |this, _, _, cx| {
+                        .a11y_on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             this.pick_file(&path, cx)
                         })),
@@ -5389,6 +5416,8 @@ impl SettingsView {
         };
         let mut nav = div()
             .id("settings-nav")
+            .a11y_tab_list(self.nav_order().len())
+            .aria_orientation(gpui::Orientation::Vertical)
             .flex()
             .flex_col()
             // A short window clips the tabs below Core plugins, and the
@@ -5470,6 +5499,29 @@ impl SettingsView {
         nav
     }
 
+    /// The sections the list at the left shows, in its order: what a
+    /// section says of its place among them.
+    fn nav_order(&self) -> Vec<Tab> {
+        let core = match &self.state {
+            Some(state) => nav_plugin_tabs(|id| {
+                CORE_PLUGINS.iter().find(|p| p.id == id).is_some_and(|p| {
+                    CorePlugins::is_enabled_or_default(state.core_plugins().as_ref(), p)
+                })
+            }),
+            None => Vec::new(),
+        };
+        Tab::OPTIONS
+            .iter()
+            .copied()
+            .chain(core.into_iter().map(Tab::Plugin))
+            .chain(
+                self.plugin_tabs
+                    .iter()
+                    .map(|tab| Tab::Community(tab.plugin)),
+            )
+            .collect()
+    }
+
     fn nav_item(
         &self,
         tab: Tab,
@@ -5477,8 +5529,11 @@ impl SettingsView {
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
         let active = self.tab == tab;
+        let order = self.nav_order();
+        let at = order.iter().position(|t| *t == tab).unwrap_or(0);
         div()
             .id(SharedString::from(format!("settings-nav-{}", tab.id())))
+            .a11y_tab(self.tab_title(tab), (at + 1, order.len()), active)
             .mx_2()
             .px_2()
             .py(px(5.))
@@ -5491,7 +5546,7 @@ impl SettingsView {
             .text_color(theme.tokens.text_normal)
             .when(active, |d| d.bg(theme.tokens.background_modifier_hover))
             .hover(|s| s.bg(theme.tokens.background_modifier_hover))
-            .on_click(cx.listener(move |this, _, window, cx| {
+            .a11y_on_click(cx.listener(move |this, _, window, cx| {
                 if this.click_dismissed_a_popover(cx) {
                     return;
                 }
@@ -5514,12 +5569,17 @@ impl SettingsView {
             Control::Toggle(on) => {
                 let toggle = toggle_face(*on, theme);
                 let Some(flag) = item.flag.clone() else {
-                    return toggle.into_any_element();
+                    return toggle
+                        .id(SharedString::from(format!("settings-toggle-{}", item.name)))
+                        .a11y_switch(item.name.clone(), item.desc.clone(), *on)
+                        .a11y_disabled(true)
+                        .into_any_element();
                 };
                 div()
                     .id(SharedString::from(format!("settings-toggle-{}", item.name)))
+                    .a11y_switch(item.name.clone(), item.desc.clone(), *on)
                     .cursor_pointer()
-                    .on_click(cx.listener(move |this, _, window, cx| {
+                    .a11y_on_click(cx.listener(move |this, _, window, cx| {
                         if this.click_dismissed_a_popover(cx) {
                             return;
                         }
@@ -5555,8 +5615,15 @@ impl SettingsView {
                     .child(
                         div()
                             .id(SharedString::from(format!("settings-menu-{}", pick.key)))
+                            .a11y_combo_box(ComboBox {
+                                name: item.name.clone(),
+                                description: item.desc.clone(),
+                                value: value.clone(),
+                                expanded: open,
+                                disabled: false,
+                            })
                             .cursor_pointer()
-                            .on_click(cx.listener({
+                            .a11y_on_click(cx.listener({
                                 let key = pick.key;
                                 move |this, _, _, cx| {
                                     cx.stop_propagation();
@@ -5573,6 +5640,8 @@ impl SettingsView {
                     .when(open, |d| {
                         d.child(deferred(
                             div()
+                                .id(SharedString::from(format!("settings-options-{}", pick.key)))
+                                .a11y_list_box(pick.options.len())
                                 .absolute()
                                 .top(px(26.))
                                 .right(px(0.))
@@ -5593,6 +5662,11 @@ impl SettingsView {
                                                 "settings-option-{}-{ix}",
                                                 pick.key
                                             )))
+                                            .a11y_option(
+                                                label.clone(),
+                                                (ix + 1, pick.options.len()),
+                                                ix == selected,
+                                            )
                                             .px_3()
                                             .py_1()
                                             .text_size(px(12.))
@@ -5603,10 +5677,12 @@ impl SettingsView {
                                             .hover(|s| s.bg(theme.tokens.background_modifier_hover))
                                             .text_color(theme.tokens.text_normal)
                                             .child(label.clone())
-                                            .on_click(cx.listener(move |this, _, window, cx| {
-                                                cx.stop_propagation();
-                                                this.pick_theme(&value, window, cx)
-                                            }))
+                                            .a11y_on_click(cx.listener(
+                                                move |this, _, window, cx| {
+                                                    cx.stop_propagation();
+                                                    this.pick_theme(&value, window, cx)
+                                                },
+                                            ))
                                     },
                                 )),
                         ))
@@ -5654,6 +5730,7 @@ impl SettingsView {
                         .zip(self.editing)
                         .is_some_and(|(a, b)| a.same(&b)) =>
             {
+                self.name_open_field(item, cx);
                 div()
                     .id("settings-accent-open")
                     .min_w(px(160.))
@@ -5681,6 +5758,9 @@ impl SettingsView {
                     .child(
                         div()
                             .id("settings-accent-reset")
+                            .a11y_button("Restore default")
+                            .a11y_described(item.name.clone())
+                            .a11y_disabled(at_default)
                             .flex()
                             .items_center()
                             .justify_center()
@@ -5700,7 +5780,7 @@ impl SettingsView {
                                 16.,
                                 theme.tokens.icon_color,
                             ))
-                            .on_click(cx.listener(move |this, _, window, cx| {
+                            .a11y_on_click(cx.listener(move |this, _, window, cx| {
                                 cx.stop_propagation();
                                 if this.click_dismissed_a_popover(cx) {
                                     return;
@@ -5711,13 +5791,14 @@ impl SettingsView {
                     .child(
                         div()
                             .id("settings-accent-swatch")
+                            .a11y_color_well(item.name.clone(), item.desc.clone(), stored.clone())
                             .size(px(22.))
                             .rounded_full()
                             .bg(swatch)
                             .border_1()
                             .border_color(theme.tokens.background_modifier_border)
                             .cursor_pointer()
-                            .on_click(cx.listener(move |this, _, window, cx| {
+                            .a11y_on_click(cx.listener(move |this, _, window, cx| {
                                 cx.stop_propagation();
                                 if this.click_dismissed_a_popover(cx) {
                                     return;
@@ -5746,7 +5827,18 @@ impl SettingsView {
                     .child(value.clone())
                     .child(div().text_color(theme.tokens.text_muted).child("▾"));
                 let Some(typed) = item.typed else {
-                    return shown.into_any_element();
+                    // A dropdown Scoria draws and does not act on yet: in
+                    // the tree as on screen, and unavailable.
+                    return shown
+                        .id(SharedString::from(format!("settings-menu-{}", item.name)))
+                        .a11y_combo_box(ComboBox {
+                            name: item.name.clone(),
+                            description: item.desc.clone(),
+                            value: value.clone(),
+                            expanded: false,
+                            disabled: true,
+                        })
+                        .into_any_element();
                 };
                 let selected = self.selected_of(typed);
                 let open = self.menu == Some(typed.key);
@@ -5755,8 +5847,15 @@ impl SettingsView {
                     .child(
                         div()
                             .id(SharedString::from(format!("settings-menu-{}", typed.key)))
+                            .a11y_combo_box(ComboBox {
+                                name: item.name.clone(),
+                                description: item.desc.clone(),
+                                value: value.clone(),
+                                expanded: open,
+                                disabled: false,
+                            })
                             .cursor_pointer()
-                            .on_click(cx.listener(move |this, _, _, cx| {
+                            .a11y_on_click(cx.listener(move |this, _, _, cx| {
                                 // The root closes whatever is open on any
                                 // click; this one has to survive it, or the
                                 // menu would shut again as the click bubbles.
@@ -5779,6 +5878,11 @@ impl SettingsView {
                         // the options: a later sibling wins otherwise.
                         d.child(deferred(
                             div()
+                                .id(SharedString::from(format!(
+                                    "settings-options-{}",
+                                    typed.key
+                                )))
+                                .a11y_list_box(typed.options.len())
                                 .absolute()
                                 .top(px(26.))
                                 .right(px(0.))
@@ -5797,6 +5901,11 @@ impl SettingsView {
                                             "settings-option-{}-{ix}",
                                             typed.key
                                         )))
+                                        .a11y_option(
+                                            typed.option_label(ix),
+                                            (ix + 1, typed.options.len()),
+                                            ix == selected,
+                                        )
                                         .px_3()
                                         .py_1()
                                         .text_size(px(12.))
@@ -5807,7 +5916,7 @@ impl SettingsView {
                                         .hover(|s| s.bg(theme.tokens.background_modifier_hover))
                                         .text_color(theme.tokens.text_normal)
                                         .child(SharedString::from(typed.option_label(ix)))
-                                        .on_click(cx.listener(move |this, _, window, cx| {
+                                        .a11y_on_click(cx.listener(move |this, _, window, cx| {
                                             cx.stop_propagation();
                                             this.pick(typed, ix, window, cx)
                                         }))
@@ -5822,6 +5931,7 @@ impl SettingsView {
                     .zip(self.editing)
                     .is_some_and(|(a, b)| a.same(&b)) =>
             {
+                self.name_open_field(item, cx);
                 div()
                     .id("settings-field-open")
                     .min_w(px(220.))
@@ -5836,6 +5946,12 @@ impl SettingsView {
                 let field = item.field.expect("checked above");
                 div()
                     .id(SharedString::from(format!("settings-field-{}", field.key)))
+                    .a11y_field_face(
+                        item.name.clone(),
+                        item.desc.clone(),
+                        value.clone(),
+                        field.placeholder,
+                    )
                     .min_w(px(160.))
                     .max_w(px(320.))
                     .px_2()
@@ -5861,7 +5977,7 @@ impl SettingsView {
                     } else {
                         value.clone()
                     })
-                    .on_click(cx.listener(move |this, _, window, cx| {
+                    .a11y_on_click(cx.listener(move |this, _, window, cx| {
                         // Without this the click would bubble to the root and
                         // be read as a click away from the field it just
                         // opened, closing it again on the same frame.
@@ -5874,6 +5990,9 @@ impl SettingsView {
                     .into_any_element()
             }
             Control::Text(value) => div()
+                .id(SharedString::from(format!("settings-field-{}", item.name)))
+                .a11y_field_face(item.name.clone(), item.desc.clone(), value.clone(), "")
+                .a11y_disabled(true)
                 .min_w(px(160.))
                 .max_w(px(320.))
                 .px_2()
@@ -5934,6 +6053,9 @@ impl SettingsView {
                             "settings-restore-{}",
                             number.key
                         )))
+                        .a11y_button("Restore default")
+                        .a11y_described(item.name.clone())
+                        .a11y_disabled(at_default)
                         .flex()
                         .items_center()
                         .justify_center()
@@ -5953,7 +6075,7 @@ impl SettingsView {
                                 theme.tokens.icon_color
                             },
                         ))
-                        .on_click(cx.listener(move |this, _, window, cx| {
+                        .a11y_on_click(cx.listener(move |this, _, window, cx| {
                             cx.stop_propagation();
                             if this.click_dismissed_a_popover(cx) || at_default {
                                 return;
@@ -5967,29 +6089,59 @@ impl SettingsView {
                     .items_center()
                     .gap_2()
                     .children(restore)
-                    .child(div().flex().flex_row().items_center().h(px(14.)).children(
-                        steps.into_iter().map(|step| {
-                            div()
-                                .id(SharedString::from(format!(
-                                    "settings-step-{}-{step}",
-                                    number.key
-                                )))
-                                .w(px(width))
-                                .h(px(4.))
-                                .cursor_pointer()
-                                .bg(if step <= now {
-                                    theme.tokens.slider_fill_background
-                                } else {
-                                    theme.tokens.slider_track_background
-                                })
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    if this.click_dismissed_a_popover(cx) {
-                                        return;
+                    .child(
+                        div()
+                            .id(SharedString::from(format!(
+                                "settings-slider-{}",
+                                number.key
+                            )))
+                            .a11y_slider(
+                                item.name.clone(),
+                                item.desc.clone(),
+                                Slider {
+                                    value: now as f64 / number.divisor as f64,
+                                    min: number.min as f64 / number.divisor as f64,
+                                    max: number.max as f64 / number.divisor as f64,
+                                    step: number.step as f64 / number.divisor as f64,
+                                    shown: value.clone(),
+                                },
+                                {
+                                    let view = cx.entity().downgrade();
+                                    move |value, window, cx| {
+                                        let unit = (value * number.divisor as f64).round() as i64;
+                                        view.update(cx, |this, cx| {
+                                            this.set_number(number, unit, window, cx)
+                                        })
+                                        .ok();
                                     }
-                                    this.set_number(number, step, window, cx)
-                                }))
-                        }),
-                    ))
+                                },
+                            )
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .h(px(14.))
+                            .children(steps.into_iter().map(|step| {
+                                div()
+                                    .id(SharedString::from(format!(
+                                        "settings-step-{}-{step}",
+                                        number.key
+                                    )))
+                                    .w(px(width))
+                                    .h(px(4.))
+                                    .cursor_pointer()
+                                    .bg(if step <= now {
+                                        theme.tokens.slider_fill_background
+                                    } else {
+                                        theme.tokens.slider_track_background
+                                    })
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        if this.click_dismissed_a_popover(cx) {
+                                            return;
+                                        }
+                                        this.set_number(number, step, window, cx)
+                                    }))
+                            })),
+                    )
                     .child(
                         div()
                             .text_size(px(12.))
@@ -6011,13 +6163,18 @@ impl SettingsView {
                     .text_color(theme.tokens.text_normal)
                     .child(label.clone());
                 let Some(action) = item.button else {
-                    return shown.into_any_element();
+                    return shown
+                        .id(SharedString::from(format!("settings-button-{}", item.name)))
+                        .a11y_row_button(label.clone(), item.name.clone())
+                        .a11y_disabled(true)
+                        .into_any_element();
                 };
                 shown
                     .id(SharedString::from(format!("settings-button-{}", item.name)))
+                    .a11y_row_button(label.clone(), item.name.clone())
                     .cursor_pointer()
                     .hover(|s| s.bg(theme.tokens.interactive_hover))
-                    .on_click(cx.listener(move |this, _, window, cx| {
+                    .a11y_on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
                         if this.click_dismissed_a_popover(cx) {
                             return;
@@ -6026,7 +6183,7 @@ impl SettingsView {
                     }))
                     .into_any_element()
             }
-            Control::Languages => self.render_languages(theme, cx),
+            Control::Languages => self.render_languages(item, theme, cx),
             Control::File {
                 value,
                 any,
@@ -6037,6 +6194,8 @@ impl SettingsView {
                 let button = |id: &'static str, label: &'static str, cta: bool| {
                     div()
                         .id(id)
+                        .a11y_button(label)
+                        .a11y_described(item.name.clone())
                         .px_3()
                         .py(px(3.))
                         .rounded_sm()
@@ -6070,6 +6229,8 @@ impl SettingsView {
                         d.child(
                             div()
                                 .id("settings-icon-reset")
+                                .a11y_button("Restore default")
+                                .a11y_described(item.name.clone())
                                 .flex()
                                 .items_center()
                                 .justify_center()
@@ -6083,7 +6244,7 @@ impl SettingsView {
                                     16.,
                                     theme.tokens.icon_color,
                                 ))
-                                .on_click(cx.listener(|this, _, _, cx| {
+                                .a11y_on_click(cx.listener(|this, _, _, cx| {
                                     cx.stop_propagation();
                                     if this.click_dismissed_a_popover(cx) {
                                         return;
@@ -6093,7 +6254,7 @@ impl SettingsView {
                         )
                     })
                     .child(
-                        button("settings-icon-choose", "Choose", false).on_click(cx.listener(
+                        button("settings-icon-choose", "Choose", false).a11y_on_click(cx.listener(
                             |this, _, window, cx| {
                                 cx.stop_propagation();
                                 if this.click_dismissed_a_popover(cx) {
@@ -6104,12 +6265,14 @@ impl SettingsView {
                         )),
                     )
                     .when(self.app_icon.changed, |d| {
-                        d.child(button("settings-icon-relaunch", "Relaunch", true).on_click(
-                            cx.listener(|this, _, _, cx| {
-                                cx.stop_propagation();
-                                this.relaunch(cx)
-                            }),
-                        ))
+                        d.child(
+                            button("settings-icon-relaunch", "Relaunch", true).a11y_on_click(
+                                cx.listener(|this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    this.relaunch(cx)
+                                }),
+                            ),
+                        )
                     })
                     .into_any_element()
             }
@@ -6358,6 +6521,16 @@ impl SettingsView {
         .into_any_element()
     }
 
+    /// Tells assistive technology the one shared input by the row it is
+    /// open in: the row's title as its name and the text under it as its
+    /// description, where Obsidian's is named by its placeholder or by
+    /// nothing. Called from the frame that draws the input in the row.
+    fn name_open_field(&self, item: &Item, cx: &mut Context<Self>) {
+        let label = Some((item.name.clone(), item.desc.clone()));
+        self.field
+            .update(cx, |input, _| input.set_a11y_label(label));
+    }
+
     fn edit_field(&mut self, field: TextField, window: &mut Window, cx: &mut Context<Self>) {
         // One input serves every row, so opening the next one is the last
         // moment the one before it can be written.
@@ -6370,6 +6543,7 @@ impl SettingsView {
         self.menu = None;
         self.field.update(cx, |input, cx| {
             input.set_placeholder(field.placeholder);
+            input.set_a11y_label(None);
             input.set_text(value, cx);
         });
         window.focus(&self.field.focus_handle(cx), cx);
@@ -6430,6 +6604,7 @@ impl SettingsView {
         let (value, placeholder) = (value.clone(), placeholder.clone());
         self.field.update(cx, |input, cx| {
             input.set_placeholder(placeholder);
+            input.set_a11y_label(None);
             input.set_text(value, cx);
         });
         window.focus(&self.field.focus_handle(cx), cx);
@@ -6472,9 +6647,11 @@ impl SettingsView {
                 let (on, cell) = (*on, cell.clone());
                 div()
                     .id(SharedString::from(format!("settings-toggle-{key}")))
+                    .a11y_switch(item.name.clone(), item.desc.clone(), on)
+                    .a11y_disabled(!live)
                     .when(live, |d| {
                         d.cursor_pointer()
-                            .on_click(cx.listener(move |this, _, window, cx| {
+                            .a11y_on_click(cx.listener(move |this, _, window, cx| {
                                 if this.click_dismissed_a_popover(cx) {
                                     return;
                                 }
@@ -6495,6 +6672,7 @@ impl SettingsView {
                         *plugin == cell.plugin && *id == cell.id
                     }) =>
             {
+                self.name_open_field(item, cx);
                 div()
                     .id("settings-field-open")
                     .min_w(px(if *area { 320. } else { 220. }))
@@ -6515,13 +6693,21 @@ impl SettingsView {
                 let shown: SharedString = value.replace('\n', " \u{23ce} ").into();
                 let face = text_face(&shown, placeholder.clone().into(), theme)
                     .when(*area, |d| d.min_w(px(320.)).max_w(px(420.)))
-                    .id(SharedString::from(format!("settings-field-{key}")));
+                    .id(SharedString::from(format!("settings-field-{key}")))
+                    // What is drawn is what is told: the breaks as the mark.
+                    .a11y_field_face(
+                        item.name.clone(),
+                        item.desc.clone(),
+                        shown.clone(),
+                        placeholder.clone(),
+                    )
+                    .a11y_disabled(!live || broken);
                 if !live || broken {
                     face.into_any_element()
                 } else {
                     let cell = cell.clone();
                     face.cursor_text()
-                        .on_click(cx.listener(move |this, _, window, cx| {
+                        .a11y_on_click(cx.listener(move |this, _, window, cx| {
                             cx.stop_propagation();
                             if this.click_dismissed_a_popover(cx) {
                                 return;
@@ -6543,9 +6729,16 @@ impl SettingsView {
                     .child(
                         div()
                             .id(SharedString::from(format!("settings-menu-{key}")))
+                            .a11y_combo_box(ComboBox {
+                                name: item.name.clone(),
+                                description: item.desc.clone(),
+                                value: label.clone(),
+                                expanded: open,
+                                disabled: !live,
+                            })
                             .when(live, |d| {
-                                d.cursor_pointer()
-                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                d.cursor_pointer().a11y_on_click(cx.listener(
+                                    move |this, _, _, cx| {
                                         cx.stop_propagation();
                                         if this.click_dismissed_a_popover(cx) {
                                             return;
@@ -6554,13 +6747,16 @@ impl SettingsView {
                                         this.menu = Some(PLUGIN_MENU);
                                         this.plugin_open = Some(opens.clone());
                                         cx.notify();
-                                    }))
+                                    },
+                                ))
                             })
                             .child(dropdown_face(label.clone(), theme)),
                     )
                     .when(open, |d| {
                         d.child(deferred(
                             div()
+                                .id(SharedString::from(format!("settings-options-{key}")))
+                                .a11y_list_box(options.len())
                                 .absolute()
                                 .top(px(26.))
                                 .right(px(0.))
@@ -6581,6 +6777,11 @@ impl SettingsView {
                                             .id(SharedString::from(format!(
                                                 "settings-option-{key}-{ix}"
                                             )))
+                                            .a11y_option(
+                                                label.clone(),
+                                                (ix + 1, options.len()),
+                                                selected,
+                                            )
                                             .px_3()
                                             .py_1()
                                             .text_size(px(12.))
@@ -6591,20 +6792,22 @@ impl SettingsView {
                                             .hover(|s| s.bg(theme.tokens.background_modifier_hover))
                                             .text_color(theme.tokens.text_normal)
                                             .child(SharedString::from(label.clone()))
-                                            .on_click(cx.listener(move |this, _, window, cx| {
-                                                cx.stop_propagation();
-                                                if selected {
-                                                    this.menu = None;
-                                                    cx.notify();
-                                                    return;
-                                                }
-                                                this.change_plugin_setting(
-                                                    &cell,
-                                                    PluginValue::Dropdown(picks.clone()),
-                                                    window,
-                                                    cx,
-                                                )
-                                            }))
+                                            .a11y_on_click(cx.listener(
+                                                move |this, _, window, cx| {
+                                                    cx.stop_propagation();
+                                                    if selected {
+                                                        this.menu = None;
+                                                        cx.notify();
+                                                        return;
+                                                    }
+                                                    this.change_plugin_setting(
+                                                        &cell,
+                                                        PluginValue::Dropdown(picks.clone()),
+                                                        window,
+                                                        cx,
+                                                    )
+                                                },
+                                            ))
                                     },
                                 )),
                         ))
@@ -6625,35 +6828,70 @@ impl SettingsView {
                     .flex_row()
                     .items_center()
                     .gap_2()
-                    .child(div().flex().flex_row().items_center().h(px(14.)).children(
-                        cells.into_iter().enumerate().map(|(ix, at)| {
-                            let cell = cell.clone();
-                            div()
-                                .id(SharedString::from(format!("settings-step-{key}-{ix}")))
-                                .w(px(width))
-                                .h(px(4.))
-                                .bg(if at <= now {
-                                    theme.tokens.slider_fill_background
-                                } else {
-                                    theme.tokens.slider_track_background
-                                })
-                                .when(live, |d| {
-                                    d.cursor_pointer().on_click(cx.listener(
-                                        move |this, _, window, cx| {
-                                            if this.click_dismissed_a_popover(cx) || at == now {
-                                                return;
-                                            }
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("settings-slider-{key}")))
+                            .a11y_slider(
+                                item.name.clone(),
+                                item.desc.clone(),
+                                Slider {
+                                    value: now,
+                                    min: *min,
+                                    max: *max,
+                                    step: *step,
+                                    shown: shown_number(now).into(),
+                                },
+                                {
+                                    let (view, cell) = (cx.entity().downgrade(), cell.clone());
+                                    move |value, window, cx| {
+                                        if !live {
+                                            return;
+                                        }
+                                        view.update(cx, |this, cx| {
                                             this.change_plugin_setting(
                                                 &cell,
-                                                PluginValue::Slider(at),
+                                                PluginValue::Slider(value),
                                                 window,
                                                 cx,
                                             )
-                                        },
-                                    ))
-                                })
-                        }),
-                    ))
+                                        })
+                                        .ok();
+                                    }
+                                },
+                            )
+                            .a11y_disabled(!live)
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .h(px(14.))
+                            .children(cells.into_iter().enumerate().map(|(ix, at)| {
+                                let cell = cell.clone();
+                                div()
+                                    .id(SharedString::from(format!("settings-step-{key}-{ix}")))
+                                    .w(px(width))
+                                    .h(px(4.))
+                                    .bg(if at <= now {
+                                        theme.tokens.slider_fill_background
+                                    } else {
+                                        theme.tokens.slider_track_background
+                                    })
+                                    .when(live, |d| {
+                                        d.cursor_pointer().on_click(cx.listener(
+                                            move |this, _, window, cx| {
+                                                if this.click_dismissed_a_popover(cx) || at == now {
+                                                    return;
+                                                }
+                                                this.change_plugin_setting(
+                                                    &cell,
+                                                    PluginValue::Slider(at),
+                                                    window,
+                                                    cx,
+                                                )
+                                            },
+                                        ))
+                                    })
+                            })),
+                    )
                     .child(
                         div()
                             .text_size(px(12.))
@@ -6669,6 +6907,8 @@ impl SettingsView {
                 let (cta, warning, cell) = (*cta, *warning, cell.clone());
                 div()
                     .id(SharedString::from(format!("settings-button-{key}")))
+                    .a11y_row_button(text.clone(), item.name.clone())
+                    .a11y_disabled(!live)
                     .px_3()
                     .py(px(3.))
                     .rounded_sm()
@@ -6695,7 +6935,7 @@ impl SettingsView {
                             .when(!cta && !warning, |d| {
                                 d.hover(|s| s.bg(theme.tokens.interactive_hover))
                             })
-                            .on_click(cx.listener(move |this, _, window, cx| {
+                            .a11y_on_click(cx.listener(move |this, _, window, cx| {
                                 cx.stop_propagation();
                                 if this.click_dismissed_a_popover(cx) {
                                     return;
@@ -6812,6 +7052,11 @@ impl SettingsView {
     fn render_item(&self, item: &Item, theme: &Theme, cx: &mut Context<Self>) -> gpui::AnyElement {
         if item.heading {
             return div()
+                .id(SharedString::from(format!(
+                    "settings-heading-{}",
+                    item.name
+                )))
+                .a11y_heading(item.name.clone(), 2)
                 .pt_5()
                 .pb_1()
                 .text_size(px(15.))
@@ -6834,9 +7079,14 @@ impl SettingsView {
             .border_t_1()
             .border_color(theme.tokens.background_modifier_border)
             .when_some(page, |d, page| {
-                d.cursor_pointer()
+                // The whole row is the control: a button named by the row,
+                // which is what Obsidian's focusable `mod-navigable` row
+                // reads as from its contents.
+                d.a11y_button(item.name.clone())
+                    .a11y_described(item.desc.clone())
+                    .cursor_pointer()
                     .hover(|s| s.bg(theme.tokens.background_modifier_hover))
-                    .on_click(cx.listener(move |this, _, window, cx| {
+                    .a11y_on_click(cx.listener(move |this, _, window, cx| {
                         if this.click_dismissed_a_popover(cx) {
                             return;
                         }
@@ -6955,6 +7205,8 @@ impl SettingsView {
     ) -> gpui::Stateful<gpui::Div> {
         div()
             .id(SharedString::from(format!("settings-gear-{}", tab.id())))
+            .a11y_button("Options")
+            .a11y_described(self.tab_title(tab))
             .flex()
             .items_center()
             .justify_center()
@@ -6968,7 +7220,7 @@ impl SettingsView {
                 16.,
                 theme.tokens.icon_color,
             ))
-            .on_click(cx.listener(move |this, _, window, cx| {
+            .a11y_on_click(cx.listener(move |this, _, window, cx| {
                 cx.stop_propagation();
                 if this.click_dismissed_a_popover(cx) {
                     return;
@@ -6989,6 +7241,7 @@ impl SettingsView {
     ) -> gpui::Stateful<gpui::Div> {
         div()
             .id(id)
+            .a11y_button(label)
             .flex()
             .items_center()
             .justify_center()
@@ -7002,7 +7255,7 @@ impl SettingsView {
                 theme.tokens.icon_color,
             ))
             .tooltip(crate::canvas::menu::tooltip(label))
-            .on_click(cx.listener(move |this, _, _, cx| {
+            .a11y_on_click(cx.listener(move |this, _, _, cx| {
                 cx.stop_propagation();
                 if this.click_dismissed_a_popover(cx) {
                     return;
@@ -7030,6 +7283,7 @@ impl SettingsView {
              on_click: fn(&mut Self, &mut Window, &mut Context<Self>)| {
                 div()
                     .id(id)
+                    .a11y_button(label)
                     .flex()
                     .items_center()
                     .justify_center()
@@ -7039,7 +7293,7 @@ impl SettingsView {
                     .hover(|s| s.bg(theme.tokens.background_modifier_hover))
                     .child(crate::assets::icon(icon, 16., theme.tokens.icon_color))
                     .tooltip(crate::canvas::menu::tooltip(label))
-                    .on_click(cx.listener(move |this, _, window, cx| {
+                    .a11y_on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
                         if this.click_dismissed_a_popover(cx) {
                             return;
@@ -7195,6 +7449,7 @@ impl SettingsView {
         let icon_button = |id: SharedString, icon: &'static str, label: &'static str| {
             div()
                 .id(id)
+                .a11y_button(label)
                 .flex()
                 .flex_shrink_0()
                 .items_center()
@@ -7303,6 +7558,7 @@ impl SettingsView {
         let control = |id: SharedString, icon: &'static str, label: &'static str| {
             div()
                 .id(id)
+                .a11y_button(label)
                 .flex()
                 .flex_shrink_0()
                 .items_center()
@@ -7568,6 +7824,7 @@ impl SettingsView {
                     .child(
                         div()
                             .id(SharedString::from(format!("settings-spell-remove-{ix}")))
+                            .a11y_button("Remove from dictionary")
                             .flex()
                             .items_center()
                             .justify_center()
@@ -7577,7 +7834,7 @@ impl SettingsView {
                             .hover(|s| s.bg(theme.tokens.background_modifier_hover))
                             .tooltip(crate::canvas::menu::tooltip("Remove from dictionary"))
                             .child(crate::assets::icon("x", 14., theme.tokens.icon_color))
-                            .on_click(cx.listener(move |_, _, _, cx| {
+                            .a11y_on_click(cx.listener(move |_, _, _, cx| {
                                 cx.stop_propagation();
                                 crate::spellcheck::remove_word(&remove, cx);
                                 cx.notify();
@@ -7597,7 +7854,12 @@ impl SettingsView {
     /// "Spellcheck languages": the chosen languages as pills, a restore
     /// icon away from the default, and the "+" dropdown of the others a
     /// dictionary was found for.
-    fn render_languages(&self, theme: &Theme, cx: &mut Context<Self>) -> gpui::AnyElement {
+    fn render_languages(
+        &self,
+        item: &Item,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
         const KEY: &str = "spellcheck-languages";
         let chosen = crate::spellcheck::languages(cx);
         let missing = crate::spellcheck::missing(cx);
@@ -7656,12 +7918,18 @@ impl SettingsView {
         let open = self.menu == Some(KEY);
         let at_default = chosen == scoria_spell::default_languages();
         let mut rows = Vec::new();
+        let offered = others.len();
         for (ix, code) in others.into_iter().enumerate() {
             let mut next = chosen.clone();
             next.push(code.clone());
             rows.push(
                 div()
                     .id(SharedString::from(format!("settings-option-{KEY}-{ix}")))
+                    .a11y_option(
+                        crate::spellcheck::display_name(&code),
+                        (ix + 1, offered),
+                        false,
+                    )
                     .px_3()
                     .py_1()
                     .text_size(px(12.))
@@ -7669,7 +7937,7 @@ impl SettingsView {
                     .hover(|s| s.bg(theme.tokens.background_modifier_hover))
                     .text_color(theme.tokens.text_normal)
                     .child(SharedString::from(crate::spellcheck::display_name(&code)))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .a11y_on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
                         this.menu = None;
                         crate::spellcheck::set_languages(next.clone(), cx);
@@ -7687,6 +7955,8 @@ impl SettingsView {
                 d.child(
                     div()
                         .id("settings-spell-lang-restore")
+                        .a11y_button("Restore default")
+                        .a11y_described(item.name.clone())
                         .flex()
                         .items_center()
                         .justify_center()
@@ -7700,7 +7970,7 @@ impl SettingsView {
                             16.,
                             theme.tokens.icon_color,
                         ))
-                        .on_click(cx.listener(|this, _, _, cx| {
+                        .a11y_on_click(cx.listener(|this, _, _, cx| {
                             cx.stop_propagation();
                             if this.click_dismissed_a_popover(cx) {
                                 return;
@@ -7716,6 +7986,14 @@ impl SettingsView {
                     .child(
                         div()
                             .id("settings-menu-spellcheck-languages")
+                            // Obsidian's `<select>` shows "+" and so holds it.
+                            .a11y_combo_box(ComboBox {
+                                name: item.name.clone(),
+                                description: item.desc.clone(),
+                                value: "+".into(),
+                                expanded: open,
+                                disabled: false,
+                            })
                             .px_2()
                             .py(px(3.))
                             .rounded_sm()
@@ -7726,7 +8004,7 @@ impl SettingsView {
                             .text_size(px(12.))
                             .text_color(theme.tokens.text_normal)
                             .child("+")
-                            .on_click(cx.listener(|this, _, _, cx| {
+                            .a11y_on_click(cx.listener(|this, _, _, cx| {
                                 cx.stop_propagation();
                                 if this.click_dismissed_a_popover(cx) {
                                     return;
@@ -7741,6 +8019,7 @@ impl SettingsView {
                         d.child(deferred(
                             div()
                                 .id("settings-spell-lang-options")
+                                .a11y_list_box(offered)
                                 .absolute()
                                 .top(px(26.))
                                 .right(px(0.))
@@ -7815,6 +8094,7 @@ impl SettingsView {
         let icon_button = |id: (&'static str, usize), icon: &'static str, label: &'static str| {
             div()
                 .id(id)
+                .a11y_button(label)
                 .flex()
                 .items_center()
                 .justify_center()
@@ -8003,9 +8283,10 @@ impl SettingsView {
         range: Range<usize>,
         _window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Vec<gpui::Div> {
+    ) -> Vec<gpui::Stateful<gpui::Div>> {
         let theme = cx.global::<Theme>().clone();
         let counts = self.chord_counts();
+        let total = self.hotkey_rows.len();
         let danger = theme.callout_color("danger");
         range
             .filter_map(|ix| {
@@ -8037,10 +8318,12 @@ impl SettingsView {
                         chip.child(
                             div()
                                 .id(SharedString::from(format!("hotkey-remove-{}-{hix}", c.id)))
+                                .a11y_button("Delete hotkey")
+                                .a11y_described(hotkey_label(h))
                                 .cursor_pointer()
                                 .text_color(theme.tokens.text_faint)
                                 .hover(|s| s.text_color(theme.tokens.text_normal))
-                                .on_click(cx.listener(move |this, _, _, cx| {
+                                .a11y_on_click(cx.listener(move |this, _, _, cx| {
                                     this.remove_hotkey(&id, hotkey.clone(), cx)
                                 }))
                                 .child("×"),
@@ -8068,18 +8351,41 @@ impl SettingsView {
                 };
                 let add = {
                     let id = c.id.clone();
-                    icon(format!("hotkey-add-{}", c.id), "⊕", &theme).on_click(cx.listener(
-                        move |this, _, window, cx| this.start_capture(id.clone(), window, cx),
-                    ))
+                    icon(format!("hotkey-add-{}", c.id), "⊕", &theme)
+                        .a11y_button("Customize this command")
+                        .a11y_described(c.name.clone())
+                        .a11y_on_click(cx.listener(move |this, _, window, cx| {
+                            this.start_capture(id.clone(), window, cx)
+                        }))
                 };
-                let restore = c.custom.then(|| {
-                    let id = c.id.clone();
-                    icon(format!("hotkey-restore-{}", c.id), "↺", &theme).on_click(
-                        cx.listener(move |this, _, _, cx| this.restore_default_hotkeys(&id, cx)),
-                    )
-                });
+                let restore =
+                    c.custom.then(|| {
+                        let id = c.id.clone();
+                        icon(format!("hotkey-restore-{}", c.id), "↺", &theme)
+                            .a11y_button("Restore default")
+                            .a11y_described(c.name.clone())
+                            .a11y_on_click(cx.listener(move |this, _, _, cx| {
+                                this.restore_default_hotkeys(&id, cx)
+                            }))
+                    });
+                // The row says its hotkeys as its description, the text
+                // Obsidian's row holds after its name: "Ctrl + B", "Blank",
+                // and "Press hotkey..." while it waits for one.
+                let mut said: Vec<String> = c
+                    .hotkeys
+                    .iter()
+                    .map(|h| hotkey_label(h).to_string())
+                    .collect();
+                if capturing {
+                    said.push("Press hotkey...".into());
+                } else if said.is_empty() {
+                    said.push("Blank".into());
+                }
                 Some(
                     div()
+                        .id(("hotkey-row", ix))
+                        .a11y_list_item(c.name.clone(), (ix + 1, total))
+                        .a11y_described(said.join(", "))
                         .w_full()
                         .h(px(36.))
                         .flex()
@@ -8139,6 +8445,7 @@ impl SettingsView {
             filters = filters.child(
                 div()
                     .id(SharedString::from(format!("hotkey-filter-{}", f.label())))
+                    .a11y_toggle_button(f.label(), active)
                     .px_2()
                     .py(px(2.))
                     .rounded_sm()
@@ -8151,7 +8458,7 @@ impl SettingsView {
                     })
                     .when(active, |d| d.bg(theme.tokens.background_modifier_hover))
                     .hover(|s| s.bg(theme.tokens.background_modifier_hover))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .a11y_on_click(cx.listener(move |this, _, _, cx| {
                         this.hotkey_filter = f;
                         this.refresh_hotkeys(cx);
                     }))
@@ -8178,9 +8485,18 @@ impl SettingsView {
                     ),
             )
             .child(
-                uniform_list("hotkeys", count, cx.processor(Self::render_hotkey_rows))
-                    .track_scroll(&self.hotkey_scroll)
-                    .flex_1(),
+                // The list's node: a `uniform_list` cannot have one itself.
+                div()
+                    .id("hotkey-list")
+                    .a11y_list(count)
+                    .flex_1()
+                    .flex()
+                    .flex_col()
+                    .child(
+                        uniform_list("hotkeys", count, cx.processor(Self::render_hotkey_rows))
+                            .track_scroll(&self.hotkey_scroll)
+                            .flex_1(),
+                    ),
             )
     }
 }
@@ -8320,7 +8636,16 @@ impl Render for SettingsView {
             // As the vault window's modal the panel is a dialog, named as
             // its own window is titled; the panel holds the keyboard
             // itself, so it is the focus until a field of its takes it.
-            .when(embedded, |d| d.a11y_dialog(Some("Settings".into()), None))
+            // In a window of its own the window is what is named, and the
+            // panel a group: the element that holds the keyboard has to
+            // have a node for the control its ring is on to be the focus.
+            .map(|d| {
+                if embedded {
+                    d.a11y_dialog(Some("Settings".into()), None)
+                } else {
+                    d.a11y_pane()
+                }
+            })
             .key_context("Settings")
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::close_action))

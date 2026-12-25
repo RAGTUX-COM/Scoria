@@ -23,8 +23,8 @@
 
 use accesskit::{ActionData, Live, Node, NodeId, TextPosition, TextSelection};
 use gpui::{
-    canvas, AccessibleAction, App, ElementId, GlobalElementId, IntoElement, Orientation, Role,
-    SharedString, StatefulInteractiveElement, Styled, Toggled, Window,
+    canvas, AccessibleAction, App, ClickEvent, ElementId, GlobalElementId, IntoElement,
+    Orientation, Role, SharedString, StatefulInteractiveElement, Styled, Toggled, Window,
 };
 use serde_json::{json, Value};
 use std::cell::{Cell, RefCell};
@@ -72,6 +72,227 @@ pub trait Accessible: StatefulInteractiveElement + Sized {
         self.role(Role::CheckBox)
             .aria_label(name)
             .aria_toggled(toggled(checked))
+    }
+
+    /// A setting row's button: named by its label ("Check for updates"),
+    /// as Obsidian's `<button>` is by its text, and described by its row's
+    /// title, which says of what. A row a plugin made of the button alone
+    /// has the label for a title, and that is said once.
+    fn a11y_row_button(self, label: impl Into<SharedString>, row: impl Into<SharedString>) -> Self {
+        let (label, row) = (label.into(), row.into());
+        let said_twice = row == label;
+        let button = self.a11y_button(label);
+        if said_twice {
+            button
+        } else {
+            button.a11y_described(row)
+        }
+    }
+
+    /// A click handler that answers a client's `click` itself, wherever the
+    /// element is: gpui's own answer is a press at the node's centre, which
+    /// a control scrolled out of its pane's sight never gets, and a section
+    /// of Settings is longer than its window. The mouse's click and the
+    /// client's run the same closure; the client's comes as a keyboard
+    /// click, with no position and no modifiers.
+    fn a11y_on_click(
+        self,
+        listener: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        let listener = Rc::new(listener);
+        let asked = listener.clone();
+        self.on_click(move |event, window, cx| listener(event, window, cx))
+            .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                asked(&ClickEvent::default(), window, cx)
+            })
+    }
+
+    /// What a control is for, beyond its name: a setting row's description
+    /// under its title. Nothing is said for an empty one.
+    fn a11y_described(self, description: impl Into<SharedString>) -> Self {
+        let description = description.into();
+        if description.is_empty() {
+            self
+        } else {
+            self.aria_description(description)
+        }
+    }
+
+    /// A setting row's toggle: a switch named by the row's title and
+    /// described by the text under it, on or off. Obsidian's is an
+    /// `<input type="checkbox">` inside a `label.checkbox-container` with
+    /// no text: a `checkbox` with `checked` and **no name** (probe of
+    /// 2026-12-25, `accessibility-settings.mjs`). The name here is the
+    /// row's own title, which is the one string a person reads the toggle
+    /// by; it is a departure, and a deliberate one. AT-SPI has no switch:
+    /// it is told as a toggle button, `pressed` while it is on.
+    fn a11y_switch(
+        self,
+        name: impl Into<SharedString>,
+        description: impl Into<SharedString>,
+        on: bool,
+    ) -> Self {
+        self.role(Role::Switch)
+            .aria_label(name)
+            .a11y_described(description)
+            .aria_toggled(toggled(on))
+    }
+
+    /// A dropdown's closed face: a combo box named by its row's title,
+    /// holding the option it shows, and `expanded` while its list is up.
+    /// Obsidian's is a `<select>`: a `combobox` with its value, `expanded`
+    /// and no name. The list, while it is up, is a
+    /// [`a11y_list_box`](Accessible::a11y_list_box) of
+    /// [`a11y_option`](Accessible::a11y_option)s drawn after the face.
+    ///
+    /// The value is also told as a child, the way Chromium tells a
+    /// `<select>`'s (a `MenuListPopup` of `option`s under the combo box):
+    /// one selected option named by the value. AT-SPI has no string value
+    /// for a combo box and its adapter drops `expanded`, so on Linux the
+    /// child is the only place the value is. `disabled` is a control that
+    /// takes no click (a plugin's disabled row), set on the raw node
+    /// here because the child already takes the element's one closure.
+    fn a11y_combo_box(self, combo: ComboBox) -> Self {
+        let ComboBox {
+            name,
+            description,
+            value,
+            expanded,
+            disabled,
+        } = combo;
+        let shown = value.clone();
+        self.role(Role::ComboBox)
+            .aria_label(name)
+            .a11y_described(description)
+            .aria_value(value)
+            .aria_expanded(expanded)
+            .a11y_synthetic_children(move |builder| {
+                if disabled {
+                    builder.parent_node().set_disabled();
+                }
+                if shown.is_empty() {
+                    return;
+                }
+                let mut option = Node::new(Role::MenuListOption);
+                option.set_label(shown.to_string());
+                option.set_selected(true);
+                if let Some(bounds) = builder.parent_node().bounds() {
+                    option.set_bounds(bounds);
+                }
+                let id = builder.synthetic_node_id("combo-value");
+                builder.push_child(id, option);
+            })
+    }
+
+    /// A slider: named by its row's title, with its number, its ends and
+    /// its step, and the text drawn beside it ("16", "100%") as its value.
+    /// Obsidian's is an `<input type="range">`: a `slider` with its
+    /// numbers and no name.
+    ///
+    /// `on_set` is a client changing it: AT-SPI's `Value.SetCurrentValue`
+    /// arrives as `SetValue` with a number, and `Increment` and `Decrement`
+    /// are what UI Automation and VoiceOver ask for (AT-SPI has no way to
+    /// ask for either). It is handed the value to set, already on the
+    /// slider's grid and inside its ends, and only when that differs from
+    /// the value now: see [`slider_request`].
+    fn a11y_slider(
+        self,
+        name: impl Into<SharedString>,
+        description: impl Into<SharedString>,
+        slider: Slider,
+        on_set: impl Fn(f64, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        let on_set = Rc::new(on_set);
+        let mut element = self
+            .role(Role::Slider)
+            .aria_label(name)
+            .a11y_described(description)
+            .aria_orientation(Orientation::Horizontal)
+            .aria_numeric_value(slider.value)
+            .aria_min_numeric_value(slider.min)
+            .aria_max_numeric_value(slider.max)
+            .aria_numeric_value_step(slider.step);
+        if !slider.shown.is_empty() {
+            element = element.aria_value(slider.shown.clone());
+        }
+        for action in [
+            AccessibleAction::SetValue,
+            AccessibleAction::Increment,
+            AccessibleAction::Decrement,
+        ] {
+            let (on_set, slider) = (on_set.clone(), slider.clone());
+            element = element.on_a11y_action(action, move |data, window, cx| {
+                if let Some(value) = slider_request(&slider, action, data) {
+                    on_set(value, window, cx);
+                }
+            });
+        }
+        element
+    }
+
+    /// A text setting's closed face: Scoria draws a field's value as plain
+    /// text until a click opens the real input in its place, so the face
+    /// is what stands for the field in the tree: a text input named by its
+    /// row's title, holding the value, with the placeholder told as one.
+    /// Its `click` opens the input, which then has the focus and the text
+    /// interface. Obsidian's `<input type="text">` is a `textbox` named by
+    /// its placeholder, or by nothing when it has none (a number field, a
+    /// text area).
+    fn a11y_field_face(
+        self,
+        name: impl Into<SharedString>,
+        description: impl Into<SharedString>,
+        value: impl Into<SharedString>,
+        placeholder: impl Into<SharedString>,
+    ) -> Self {
+        let placeholder = placeholder.into();
+        let element = self
+            .role(Role::TextInput)
+            .aria_label(name)
+            .a11y_described(description)
+            .aria_value(value);
+        if placeholder.is_empty() {
+            element
+        } else {
+            element.aria_placeholder(placeholder)
+        }
+    }
+
+    /// A colour swatch that opens a picker: the Appearance tab's accent.
+    /// Named by its row's title and holding the colour stored (a hex, or
+    /// nothing at the default), as Obsidian's `<input type="color">` is a
+    /// `ColorWell` with its value and no name. AT-SPI calls it a button.
+    fn a11y_color_well(
+        self,
+        name: impl Into<SharedString>,
+        description: impl Into<SharedString>,
+        value: impl Into<SharedString>,
+    ) -> Self {
+        self.role(Role::ColorWell)
+            .aria_label(name)
+            .a11y_described(description)
+            .aria_value(value)
+    }
+
+    /// A heading: a section's title inside a Settings tab, which a screen
+    /// reader's heading keys stop at. Text has no node of its own.
+    fn a11y_heading(self, name: impl Into<SharedString>, level: usize) -> Self {
+        self.role(Role::Heading).aria_label(name).aria_level(level)
+    }
+
+    /// A list that is read, not picked from: the Hotkeys tab's commands,
+    /// the pinned commands. `size` is how many rows it has, drawn or not.
+    fn a11y_list(self, size: usize) -> Self {
+        self.role(Role::List).aria_size_of_set(size)
+    }
+
+    /// A row of such a list, named by its text; `set` is its position
+    /// counted from 1 and the list's size.
+    fn a11y_list_item(self, name: impl Into<SharedString>, set: (usize, usize)) -> Self {
+        self.role(Role::ListItem)
+            .aria_label(name)
+            .aria_position_in_set(set.0.saturating_sub(1))
+            .aria_size_of_set(set.1)
     }
 
     /// A group of controls laid out along `orientation`. It has no name of
@@ -536,6 +757,69 @@ pub fn sidebar_toggle_name(left: bool) -> &'static str {
     } else {
         "Toggle right sidebar"
     }
+}
+
+/// What a dropdown's closed face tells assistive technology: see
+/// [`Accessible::a11y_combo_box`].
+pub struct ComboBox {
+    /// The row's title.
+    pub name: SharedString,
+    /// The text under the title; empty for none.
+    pub description: SharedString,
+    /// The option shown.
+    pub value: SharedString,
+    /// Whether the option list is up.
+    pub expanded: bool,
+    /// A control that takes no click.
+    pub disabled: bool,
+}
+
+/// A slider's numbers and the text drawn beside it: see
+/// [`Accessible::a11y_slider`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct Slider {
+    pub value: f64,
+    pub min: f64,
+    pub max: f64,
+    /// The distance between two values the slider can hold; not above zero
+    /// for a slider without a grid.
+    pub step: f64,
+    /// What is drawn beside the track: "16", "100%". Empty for nothing.
+    pub shown: SharedString,
+}
+
+/// The value a client's request sets a slider to, or `None` when the
+/// request changes nothing or is not one a slider answers. `SetValue` with
+/// a number goes to the nearest value on the slider's grid (the values a
+/// click on its track can reach: the least plus a whole number of steps),
+/// `Increment` and `Decrement` one step up or down; all three stop at the
+/// ends, and the far end is always one of the values. A number that is not
+/// one (`NaN`) is refused.
+pub fn slider_request(
+    slider: &Slider,
+    action: AccessibleAction,
+    data: Option<&ActionData>,
+) -> Option<f64> {
+    let (low, high) = (slider.min.min(slider.max), slider.min.max(slider.max));
+    let step = if slider.step > 0. { slider.step } else { 1. };
+    let asked = match (action, data) {
+        (AccessibleAction::SetValue, Some(ActionData::NumericValue(value))) => *value,
+        (AccessibleAction::Increment, _) => slider.value + step,
+        (AccessibleAction::Decrement, _) => slider.value - step,
+        _ => return None,
+    };
+    if asked.is_nan() {
+        return None;
+    }
+    let asked = asked.clamp(low, high);
+    // The far end is a value of its own even where the range is no whole
+    // number of steps: a track's last cell is the most it holds.
+    let value = if asked >= high {
+        high
+    } else {
+        (low + ((asked - low) / step).round() * step).min(high)
+    };
+    ((value - slider.value).abs() > 1e-9).then_some(value)
 }
 
 /// What a text field tells assistive technology.
@@ -1350,5 +1634,327 @@ mod tests {
     fn a_pressed_button_is_toggled_true_and_a_released_one_false() {
         assert_eq!(toggled(true), Toggled::True);
         assert_eq!(toggled(false), Toggled::False);
+    }
+
+    fn slider(value: f64, min: f64, max: f64, step: f64) -> Slider {
+        Slider {
+            value,
+            min,
+            max,
+            step,
+            shown: "".into(),
+        }
+    }
+
+    /// What a client asks of a slider is held to the values a click on its
+    /// track can reach: on the grid, inside the ends, and nothing at all
+    /// when it would change nothing.
+    #[test]
+    fn a_sliders_request_lands_on_its_grid_and_inside_its_ends() {
+        let set = |s: &Slider, v: f64| {
+            slider_request(
+                s,
+                AccessibleAction::SetValue,
+                Some(&ActionData::NumericValue(v)),
+            )
+        };
+        let font = slider(16., 10., 30., 1.);
+        assert_eq!(set(&font, 20.), Some(20.));
+        assert_eq!(set(&font, 20.4), Some(20.));
+        assert_eq!(set(&font, 99.), Some(30.));
+        assert_eq!(set(&font, -5.), Some(10.));
+        // The value it already holds, and what rounds to it.
+        assert_eq!(set(&font, 16.), None);
+        assert_eq!(set(&font, 16.3), None);
+        assert_eq!(set(&font, f64::NAN), None);
+        assert_eq!(
+            slider_request(&font, AccessibleAction::Increment, None),
+            Some(17.)
+        );
+        assert_eq!(
+            slider_request(&font, AccessibleAction::Decrement, None),
+            Some(15.)
+        );
+        // At an end a step further is no change.
+        let top = slider(30., 10., 30., 1.);
+        assert_eq!(
+            slider_request(&top, AccessibleAction::Increment, None),
+            None
+        );
+        let bottom = slider(10., 10., 30., 1.);
+        assert_eq!(
+            slider_request(&bottom, AccessibleAction::Decrement, None),
+            None
+        );
+        // A fractional grid (the Canvas zoom threshold's hundredths).
+        let zoom = slider(-0.7, -1., 1., 0.05);
+        let near = |got: Option<f64>, want: f64| (got.unwrap() - want).abs() < 1e-9;
+        assert!(near(set(&zoom, 0.26), 0.25));
+        assert!(near(
+            slider_request(&zoom, AccessibleAction::Increment, None),
+            -0.65
+        ));
+        // A range that is no whole number of steps: the far end is still a
+        // value, as the track's last cell is.
+        let coarse = slider(0., 0., 10., 4.);
+        assert_eq!(set(&coarse, 5.), Some(4.));
+        assert_eq!(set(&coarse, 9.), Some(8.));
+        assert_eq!(set(&coarse, 10.), Some(10.));
+        let near_top = slider(8., 0., 10., 4.);
+        assert_eq!(
+            slider_request(&near_top, AccessibleAction::Increment, None),
+            Some(10.)
+        );
+        // A request a slider does not answer, and a value that is no number.
+        assert_eq!(slider_request(&font, AccessibleAction::Click, None), None);
+        assert_eq!(
+            slider_request(
+                &font,
+                AccessibleAction::SetValue,
+                Some(&ActionData::Value("20".into()))
+            ),
+            None
+        );
+        // No step at all steps by one.
+        let loose = slider(3., 0., 10., 0.);
+        assert_eq!(
+            slider_request(&loose, AccessibleAction::Increment, None),
+            Some(4.)
+        );
+    }
+
+    /// The fourth probe's JSON: Settings
+    /// (`tools/obsidian-probe/accessibility-settings.mjs`).
+    const SETTINGS: &str = include_str!(
+        "../../../tools/obsidian-probe/results/2026-12-25-accessibility-settings.json"
+    );
+
+    /// Every control of every section the probe read, and of the plugin
+    /// lists and the pages.
+    fn settings_controls(probe: &Value) -> Vec<&Value> {
+        let sections = probe["s02-sections"]
+            .as_object()
+            .unwrap()
+            .values()
+            .chain(probe["s04-plugins"].as_object().unwrap().values())
+            .chain(probe["s08-pages"].as_object().unwrap().values())
+            .chain([&probe["s05-pinned-commands"]]);
+        let mut found: Vec<&Value> = sections
+            .flat_map(|section| section["controls"].as_array().into_iter().flatten())
+            .collect();
+        found.extend(probe["s03-hotkeys"]["customized"].as_array().unwrap());
+        found
+    }
+
+    /// Obsidian gives a setting row's toggle, dropdown, slider, number
+    /// field and colour well a role and no name, and its text fields their
+    /// placeholder: the departure Scoria makes, naming each by its row's
+    /// title, is from this, and a later Obsidian that names them fails
+    /// here.
+    #[test]
+    fn obsidians_setting_controls_have_a_role_and_no_name() {
+        let probe: Value = serde_json::from_str(SETTINGS).unwrap();
+        let version = |key: &str| {
+            let title = probe[key]["title"].as_str().unwrap();
+            title.rsplit(" - ").next().unwrap().to_string()
+        };
+        assert_eq!(version("s00-context"), "Obsidian 1.15.1");
+        assert_eq!(version("end"), "Obsidian 1.15.1");
+        assert_eq!(probe["s00-context"]["updateDisabled"], json!(true));
+        let mut seen = std::collections::BTreeMap::new();
+        for control in settings_controls(&probe) {
+            let role = control["ax"]["role"].as_str().unwrap_or("");
+            if !matches!(
+                role,
+                "checkbox" | "combobox" | "slider" | "spinbutton" | "ColorWell" | "textbox"
+            ) {
+                continue;
+            }
+            *seen.entry(role).or_insert(0usize) += 1;
+            let row = control["row"].as_str().unwrap_or("");
+            match (role, control["ax"]["name"].as_str()) {
+                (_, None) => {}
+                // A text field with a placeholder is named by it, never by
+                // its row.
+                ("textbox", Some(name)) => {
+                    assert_eq!(
+                        control["ax"]["nameFrom"],
+                        json!(["placeholder"]),
+                        "{control}"
+                    );
+                    assert_ne!(name, row);
+                }
+                (_, Some(name)) => panic!("Obsidian names the {role} of {row:?}: {name:?}"),
+            }
+            assert!(control["attrs"].get("aria-label").is_none(), "{control}");
+            // A toggle sits in a `<label>` of its own, which holds no text
+            // and so names nothing; nothing else has a label at all.
+            let labels = control["labels"].as_u64().unwrap_or(0);
+            assert_eq!(labels, u64::from(role == "checkbox"), "{control}");
+        }
+        for role in [
+            "checkbox",
+            "combobox",
+            "slider",
+            "spinbutton",
+            "ColorWell",
+            "textbox",
+        ] {
+            assert!(seen.get(role).is_some_and(|n| *n > 0), "no {role} was read");
+        }
+        // A dropdown's value is the option it shows, and its options are
+        // under it whether or not it is open.
+        let select = &probe["s06-operate"]["selectAx"][0];
+        assert_eq!(select["role"], "combobox");
+        assert_eq!(select["value"], "English");
+        assert_eq!(select["expanded"], json!(false));
+        assert_eq!(select["children"][0]["role"], "MenuListPopup");
+        assert_eq!(select["children"][0]["children"][0]["role"], "option");
+        // A toggle says checked and nothing else.
+        assert_eq!(
+            probe["s06-operate"]["toggleInputAfter"]["ax"]["role"],
+            "checkbox"
+        );
+        // The section list: no tab list, no tab, and the section showing
+        // is a class.
+        let nav = probe["s01-settings-shell"]["nav"].as_array().unwrap();
+        assert!(nav.len() > 8);
+        for item in nav {
+            assert_eq!(item["ax"]["role"], "generic", "{item}");
+            for attribute in ["role", "aria-selected", "aria-current", "aria-label"] {
+                assert!(item["attrs"].get(attribute).is_none(), "{item}");
+            }
+        }
+        let active: Vec<&str> = nav
+            .iter()
+            .filter(|item| {
+                item["attrs"]["class"]
+                    .as_str()
+                    .unwrap()
+                    .contains("is-active")
+            })
+            .map(|item| item["text"].as_str().unwrap())
+            .collect();
+        assert_eq!(active, ["General"]);
+        // Scoria's sections are named as Obsidian's are.
+        let source = include_str!("settings.rs");
+        for item in nav {
+            let name = item["text"].as_str().unwrap();
+            // The sections Scoria has no tab for.
+            if matches!(name, "Keychain" | "Web viewer") {
+                continue;
+            }
+            assert!(
+                source.contains(&format!("\"{name}\"")),
+                "no section is called {name:?}"
+            );
+        }
+    }
+
+    /// The icons of a setting row are named by Obsidian's `aria-label`s,
+    /// and the three Obsidian gives none (the modal's close cross, a page's
+    /// back chevron, the Spellcheck row's cog) are given none here.
+    #[test]
+    fn the_setting_icons_are_named_as_obsidians_tree_names_them() {
+        let probe: Value = serde_json::from_str(SETTINGS).unwrap();
+        let labels: std::collections::BTreeSet<&str> = settings_controls(&probe)
+            .into_iter()
+            .filter_map(|control| control["attrs"]["aria-label"].as_str())
+            .collect();
+        let source = include_str!("settings.rs");
+        for (label, made) in [
+            ("Restore default", ".a11y_button(\"Restore default\")"),
+            ("Options", ".a11y_button(\"Options\")"),
+            (
+                "Customize this command",
+                ".a11y_button(\"Customize this command\")",
+            ),
+            ("Delete hotkey", ".a11y_button(\"Delete hotkey\")"),
+            ("Open themes folder", "\"Open themes folder\","),
+            ("Add a command...", "\"Add a command...\","),
+            ("Delete", "\"Delete\","),
+            ("Drag to rearrange", "\"Drag to rearrange\","),
+            ("Reload snippets", "\"Reload snippets\","),
+            ("Open snippets folder", "\"Open snippets folder\","),
+        ] {
+            assert!(
+                labels.contains(label),
+                "Obsidian has no icon called {label:?}"
+            );
+            assert!(source.contains(made), "no control is made with {label:?}");
+        }
+        // The ones without a name.
+        let class_has = |control: &Value, class: &str| {
+            control["attrs"]["class"]
+                .as_str()
+                .is_some_and(|c| c.contains(class))
+        };
+        let close = probe["s01-settings-shell"]["containers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| class_has(c, "modal-header-button"))
+            .unwrap();
+        assert!(close["attrs"].get("aria-label").is_none());
+        assert!(close["ax"].get("name").is_none());
+        let back = probe["s08-pages"]["CSS snippets"]["header"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| class_has(c, "setting-page-back-button"))
+            .unwrap();
+        assert!(back["attrs"].get("aria-label").is_none());
+        let cog = probe["s02-sections"]["editor"]["controls"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["row"] == "Spellcheck" && class_has(c, "extra-setting-button"))
+            .unwrap();
+        assert!(cog["attrs"].get("aria-label").is_none());
+        for (id, why) in [
+            ("\"settings-modal-close\"", "the close cross"),
+            ("\"settings-page-back\"", "the back chevron"),
+            ("\"settings-cog-{}\"", "the cog"),
+        ] {
+            let at = source.find(id).unwrap_or_else(|| panic!("{why} is gone"));
+            let next: String = source[at..].lines().skip(1).take(2).collect();
+            assert!(!next.contains("a11y_"), "{why} has no name in Obsidian");
+        }
+        // A hotkey's row waits with the text Scoria's row says.
+        let waiting = probe["s03-hotkeys"]["capturing"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["text"] == "Press hotkey...");
+        assert!(waiting);
+    }
+
+    /// A section of Settings is longer than its window, and gpui answers a
+    /// client's `click` with a press at the node's centre: a control
+    /// scrolled out of sight would take none. So the controls of a setting
+    /// row answer the click themselves.
+    #[test]
+    fn a_setting_rows_control_answers_a_click_wherever_it_is() {
+        let source = include_str!("settings.rs");
+        for id in [
+            "\"settings-toggle-{}\", item.name",
+            "\"settings-menu-{}\", typed.key",
+            "\"settings-field-{}\", field.key",
+            "\"settings-toggle-{key}\"",
+            "\"settings-button-{key}\"",
+        ] {
+            // The last element made with the id is the live one: the dead
+            // face before it has no handler at all.
+            let at = source.rfind(id).unwrap_or_else(|| panic!("{id} is gone"));
+            let made = &source[at..];
+            // The handler is the first one after the id.
+            let first = made
+                .find("on_click(")
+                .unwrap_or_else(|| panic!("{id} takes no click"));
+            assert!(
+                made[..first].ends_with(".a11y_"),
+                "{id} takes the mouse's click only"
+            );
+        }
     }
 }

@@ -11,6 +11,11 @@
 //! The normal-mode cursor sits *on* a character, never past the last one of
 //! a line; a visual selection includes the character under the cursor. Both
 //! are kept here and written to the buffer as an ordinary selection.
+//!
+//! Visual block mode (`Ctrl-V`) is the buffer's multiple cursors: one
+//! selection a line, between the columns of the block's two corners. A
+//! column is a character (a grapheme cluster), as codemirror-vim counts
+//! them, not a display cell: a tab or a wide character is one column.
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -20,6 +25,7 @@ use regex::RegexBuilder;
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::buffer::{next_grapheme_boundary, prev_grapheme_boundary};
+use crate::buffer::{Cursors, Sel};
 use crate::{EditKind, TextBuffer};
 
 /// A keystroke, as far as Vim tells keys apart.
@@ -46,6 +52,8 @@ pub enum Mode {
     Insert,
     Visual,
     VisualLine,
+    /// `Ctrl-V`: a rectangle of text, one selection a line.
+    VisualBlock,
 }
 
 /// The system clipboard, behind the `+` and `*` registers.
@@ -207,10 +215,32 @@ struct Target {
     linewise: bool,
 }
 
+/// How a register's text was taken, which is how `p` puts it back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Shape {
+    Char,
+    Line,
+    Block,
+}
+
+impl From<bool> for Shape {
+    /// The linewise flag the charwise and linewise operators pass.
+    fn from(linewise: bool) -> Shape {
+        if linewise {
+            Shape::Line
+        } else {
+            Shape::Char
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 struct Register {
     text: String,
     linewise: bool,
+    /// Yanked or deleted in visual block mode: the lines of a rectangle,
+    /// which `p` puts back as one.
+    blockwise: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -228,6 +258,15 @@ struct Session {
     /// `3ix<Esc>` types `x` three times.
     repeat: usize,
     keys: Vec<Key>,
+}
+
+/// A visual selection by line and column, which is how codemirror-vim
+/// remembers the one an operator has just changed the text under.
+#[derive(Debug, Clone, Copy)]
+struct Snapshot {
+    mode: Mode,
+    anchor: (usize, usize),
+    head: (usize, usize),
 }
 
 #[derive(Debug)]
@@ -255,6 +294,20 @@ pub struct Vim {
     /// The selection last written to the buffer; a different one there
     /// means the mouse moved it.
     written: (usize, usize),
+    /// The block's fixed corner's column, in characters. Its line is
+    /// `vanchor`'s; the moving corner is `vhead`, with `goal` for the
+    /// column a shorter line cannot hold and for `$`.
+    banchor_col: usize,
+    /// The goal is this block's own: `j` or `k` made it here, or the
+    /// selection the block was made from brought it. Only then does a
+    /// corner on a line too short for the goal rest past the line's end; a
+    /// goal normal mode left only says where `j` and `k` go next.
+    bgoal: bool,
+    /// Every selection of the block last written to the buffer.
+    written_block: Vec<(usize, usize)>,
+    /// The visual selection as the last key left it: its mode and the line
+    /// and column of both ends. Leaving visual mode files it for `gv`.
+    snapshot: Option<Snapshot>,
     last_find: Option<(char, bool, bool)>,
     search: Option<(String, bool)>,
     /// Where `*` or `#` started, before it stepped to its word's start:
@@ -448,6 +501,11 @@ fn col_of(buf: &TextBuffer, pos: usize) -> usize {
     buf.text()[start..pos].graphemes(true).count()
 }
 
+/// How many characters a line has.
+fn line_cols(buf: &TextBuffer, line: usize) -> usize {
+    buf.line_text(line).graphemes(true).count()
+}
+
 fn at_col(buf: &TextBuffer, line: usize, col: usize) -> usize {
     let r = buf.line_range(line);
     match buf.line_text(line).grapheme_indices(true).nth(col) {
@@ -526,6 +584,10 @@ impl Vim {
             vanchor: 0,
             vhead: 0,
             written: (0, 0),
+            banchor_col: 0,
+            bgoal: false,
+            written_block: Vec::new(),
+            snapshot: None,
             last_find: None,
             search: None,
             jump_from: None,
@@ -556,6 +618,7 @@ impl Vim {
         self.clear();
         self.mode = Mode::Normal;
         self.session = None;
+        self.snapshot = None;
         self.keys.clear();
         self.changed = false;
     }
@@ -575,6 +638,13 @@ impl Vim {
             Mode::Normal => Some(clamp(buf, buf.head)),
             Mode::Visual | Mode::VisualLine => {
                 if (buf.anchor, buf.head) == self.written {
+                    Some(clamp(buf, self.vhead))
+                } else {
+                    Some(clamp(buf, buf.head))
+                }
+            }
+            Mode::VisualBlock => {
+                if buf.cursors().positions() == self.written_block {
                     Some(clamp(buf, self.vhead))
                 } else {
                     Some(clamp(buf, buf.head))
@@ -621,6 +691,15 @@ impl Vim {
     /// Takes in what the mouse or another command did to the selection
     /// since the last key.
     fn sync_from_buffer(&mut self, buf: &mut TextBuffer) {
+        if self.mode == Mode::VisualBlock {
+            if buf.cursors().positions() == self.written_block {
+                return;
+            }
+            // The block is no longer what was written: what is there now
+            // is the mouse's, and an ordinary selection or none.
+            self.mode = Mode::Visual;
+            self.written = (usize::MAX, usize::MAX);
+        }
         if !buf.extra.is_empty() {
             buf.collapse_cursors();
         }
@@ -646,7 +725,7 @@ impl Vim {
                     self.adopt_selection(buf);
                 }
             }
-            Mode::Insert => {}
+            Mode::Insert | Mode::VisualBlock => {}
         }
     }
 
@@ -675,9 +754,14 @@ impl Vim {
     }
 
     fn finish(&mut self, buf: &mut TextBuffer) {
-        if matches!(self.mode, Mode::Visual | Mode::VisualLine) {
+        if self.visual() {
             self.write_visual(buf);
             self.set_visual_marks(buf);
+            self.snapshot = Some(self.snap(buf));
+        } else if let Some(left) = self.snapshot.take() {
+            // Visual mode is over: the selection it had is `gv`'s, by line
+            // and column in the text as the key left it.
+            Self::file_selection(buf, left);
         }
         let idle = self.op.is_none()
             && self.pending == Pending::None
@@ -706,9 +790,184 @@ impl Vim {
         }
     }
 
+    fn snap(&self, buf: &TextBuffer) -> Snapshot {
+        let spot = |at: usize| (line_of(buf, at), col_of(buf, at));
+        let mut anchor = spot(self.vanchor);
+        if self.mode == Mode::VisualBlock {
+            anchor.1 = self.banchor_col;
+        }
+        Snapshot {
+            mode: self.mode,
+            anchor,
+            head: spot(self.vhead),
+        }
+    }
+
+    fn file_selection(buf: &mut TextBuffer, s: Snapshot) {
+        let at = |(line, col): (usize, usize)| {
+            let line = line.min(buf.line_count() - 1);
+            clamp(buf, at_col(buf, line, col))
+        };
+        let kind = match s.mode {
+            Mode::VisualLine => 1,
+            Mode::VisualBlock => 2,
+            _ => 0,
+        };
+        let (anchor, head) = (at(s.anchor), at(s.head));
+        buf.marks.set_last_selection(anchor, head, kind);
+    }
+
+    /// `gv`: the visual selection last left, in its mode. In visual mode
+    /// the current one takes its place, so a second `gv` comes back.
+    fn reselect(&mut self, buf: &mut TextBuffer) {
+        self.take_count();
+        let Some((anchor, head, kind)) = buf.marks.last_selection() else {
+            return;
+        };
+        if self.visual() {
+            let now = self.snap(buf);
+            Self::file_selection(buf, now);
+        }
+        self.mode = match kind {
+            1 => Mode::VisualLine,
+            2 => Mode::VisualBlock,
+            _ => Mode::Visual,
+        };
+        self.vanchor = clamp(buf, anchor);
+        self.vhead = clamp(buf, head);
+        self.banchor_col = col_of(buf, self.vanchor);
+        self.goal = None;
+    }
+
+    // ----- the block -----------------------------------------------------------
+
+    /// The moving corner's column. A line too short for the column `j` and
+    /// `k` are keeping holds the corner at its end, one past the last
+    /// character, as codemirror-vim's visual mode does; after `$` the
+    /// column is every line's end (`usize::MAX`).
+    fn block_head_col(&self, buf: &TextBuffer) -> usize {
+        let len = line_cols(buf, line_of(buf, self.vhead));
+        match self.goal {
+            Some(usize::MAX) => usize::MAX,
+            Some(goal) if goal >= len && self.bgoal => len,
+            _ => col_of(buf, self.vhead),
+        }
+    }
+
+    /// The block's first and last line and its first and last column, all
+    /// inclusive.
+    fn block(&self, buf: &TextBuffer) -> (usize, usize, usize, usize) {
+        let (a, h) = (line_of(buf, self.vanchor), line_of(buf, self.vhead));
+        let (ac, hc) = (self.banchor_col, self.block_head_col(buf));
+        (a.min(h), a.max(h), ac.min(hc), ac.max(hc))
+    }
+
+    /// What the block covers of each of its lines, top to bottom: empty at
+    /// the end of a line that stops short of the block. `to_eol` is `D`,
+    /// `C` and `Y`, which run from the block's left edge to each line's end.
+    fn block_ranges(&self, buf: &TextBuffer, to_eol: bool) -> Vec<Range<usize>> {
+        let (top, bottom, left, right) = self.block(buf);
+        (top..=bottom)
+            .map(|line| {
+                let end = if to_eol {
+                    usize::MAX
+                } else {
+                    right.saturating_add(1)
+                };
+                at_col(buf, line, left)..at_col(buf, line, end)
+            })
+            .collect()
+    }
+
+    /// `Ctrl-V`: into block mode, from another visual mode with the
+    /// selection's two ends as corners, or out of it.
+    fn toggle_block(&mut self, buf: &mut TextBuffer) {
+        self.take_count();
+        match self.mode {
+            Mode::VisualBlock => self.exit_visual(buf),
+            Mode::Visual | Mode::VisualLine => {
+                self.mode = Mode::VisualBlock;
+                self.banchor_col = col_of(buf, self.vanchor);
+                self.bgoal = true;
+                self.settle_goal(buf);
+            }
+            _ => {
+                let pos = buf.head;
+                self.vanchor = pos;
+                self.vhead = pos;
+                self.banchor_col = col_of(buf, pos);
+                self.mode = Mode::VisualBlock;
+                self.bgoal = false;
+                self.settle_goal(buf);
+            }
+        }
+    }
+
+    /// Drops a goal that is not the new block's moving corner's: one an
+    /// edit, a click or another note left behind (`$`, `dd`, `Ctrl-V` made
+    /// the whole next line the block). A goal that is still good has either
+    /// put the corner on its own column, where dropping it changes nothing,
+    /// or left it on the last character of its line, and only there is it
+    /// kept.
+    fn settle_goal(&mut self, buf: &TextBuffer) {
+        if self.vhead != last_char(buf, line_of(buf, self.vhead)) {
+            self.goal = None;
+        }
+    }
+
+    /// The length of the moving corner's line when the corner rests one
+    /// past its last character, held there by a `j`/`k` column the line is
+    /// too short for (not by `$`).
+    fn block_head_past_end(&self, buf: &TextBuffer) -> Option<usize> {
+        let len = line_cols(buf, line_of(buf, self.vhead));
+        match self.goal {
+            Some(goal) if self.bgoal && goal != usize::MAX && goal >= len && len > 0 => Some(len),
+            _ => None,
+        }
+    }
+
+    /// `o` in a block: the corners change places. `O` (`same_line`) moves
+    /// the moving corner along its line to the other side.
+    fn swap_corners(&mut self, buf: &mut TextBuffer, same_line: bool) {
+        let (al, hl) = (line_of(buf, self.vanchor), line_of(buf, self.vhead));
+        let (ac, hc) = (self.banchor_col, self.block_head_col(buf));
+        self.goal = None;
+        if same_line {
+            self.banchor_col = hc.min(line_cols(buf, al));
+            self.vanchor = clamp(buf, at_col(buf, al, self.banchor_col));
+            self.vhead = clamp(buf, at_col(buf, hl, ac));
+        } else {
+            self.banchor_col = hc.min(line_cols(buf, hl));
+            self.vanchor = clamp(buf, at_col(buf, hl, self.banchor_col));
+            self.vhead = clamp(buf, at_col(buf, al, ac));
+        }
+    }
+
     fn write_visual(&mut self, buf: &mut TextBuffer) {
         self.vanchor = clamp(buf, self.vanchor);
         self.vhead = clamp(buf, self.vhead);
+        if self.mode == Mode::VisualBlock {
+            let (top, ..) = self.block(buf);
+            // codemirror-vim's ranges: the anchor at the fixed corner's
+            // side, which is the right one when the corners share a column.
+            let reversed = self.block_head_col(buf) <= self.banchor_col;
+            let sels = self
+                .block_ranges(buf, false)
+                .into_iter()
+                .map(|r| Sel {
+                    anchor: if reversed { r.end } else { r.start },
+                    head: if reversed { r.start } else { r.end },
+                    goal: None,
+                })
+                .collect();
+            let primary = line_of(buf, self.vhead) - top;
+            buf.set_cursors(Cursors { sels, primary });
+            buf.goal = None;
+            buf.marked = None;
+            self.written = (buf.anchor, buf.head);
+            self.written_block = buf.cursors().positions();
+            return;
+        }
         let (a, b) = (self.vanchor.min(self.vhead), self.vanchor.max(self.vhead));
         let (start, end) = if self.mode == Mode::VisualLine {
             let last = line_of(buf, b);
@@ -739,14 +998,18 @@ impl Vim {
     }
 
     fn pos(&self, buf: &TextBuffer) -> usize {
-        match self.mode {
-            Mode::Visual | Mode::VisualLine => self.vhead,
-            _ => buf.head,
+        if self.visual() {
+            self.vhead
+        } else {
+            buf.head
         }
     }
 
     fn visual(&self) -> bool {
-        matches!(self.mode, Mode::Visual | Mode::VisualLine)
+        matches!(
+            self.mode,
+            Mode::Visual | Mode::VisualLine | Mode::VisualBlock
+        )
     }
 
     fn take_count(&mut self) -> (usize, bool) {
@@ -931,9 +1194,15 @@ impl Vim {
                 }
                 return true;
             }
-            Key::Ctrl('v') if !self.visual() && self.op.is_none() => {
-                // No block mode; the nearest thing is the charwise one.
-                'v'
+            // `Ctrl-Q` is codemirror-vim's other key for it. It only gets
+            // here on macOS: elsewhere it is the app's Quit.
+            Key::Ctrl('v' | 'q') => {
+                if self.op.is_some() {
+                    self.clear();
+                } else {
+                    self.toggle_block(buf);
+                }
+                return true;
             }
             Key::Ctrl(_) => {
                 return false;
@@ -1154,10 +1423,16 @@ impl Vim {
     }
 
     fn visual_command(&mut self, buf: &mut TextBuffer, c: char, host: &mut dyn Host) {
+        let block = self.mode == Mode::VisualBlock;
         match c {
             'x' => self.visual_op(buf, Op::Delete, false, host),
             'X' | 'D' => self.visual_op(buf, Op::Delete, true, host),
             's' => self.visual_op(buf, Op::Change, false, host),
+            'S' | 'R' if block => {
+                // The block's whole lines, as from linewise visual mode.
+                self.mode = Mode::VisualLine;
+                self.visual_op(buf, Op::Change, true, host);
+            }
             'S' | 'C' | 'R' => self.visual_op(buf, Op::Change, true, host),
             'Y' => self.visual_op(buf, Op::Yank, true, host),
             'u' => self.visual_op(buf, Op::Lower, false, host),
@@ -1172,6 +1447,7 @@ impl Vim {
             }
             'p' | 'P' => self.visual_paste(buf, host),
             'r' => self.pending = Pending::Replace,
+            'o' | 'O' if block => self.swap_corners(buf, c == 'O'),
             'o' | 'O' => std::mem::swap(&mut self.vanchor, &mut self.vhead),
             'i' | 'a' => self.pending = Pending::Object { around: c == 'a' },
             'v' | 'V' => {
@@ -1185,6 +1461,21 @@ impl Vim {
                 } else {
                     self.mode = mode;
                 }
+            }
+            'I' | 'A' if block => {
+                // A cursor on every line of the block, before its first
+                // column or after its last (each line's end after `$`). A
+                // line that stops short takes the text at its end.
+                self.take_count();
+                let (top, bottom, left, right) = self.block(buf);
+                let col = if c == 'I' {
+                    left
+                } else {
+                    right.saturating_add(1)
+                };
+                let ats = (top..=bottom).map(|l| at_col(buf, l, col)).collect();
+                self.changed = true;
+                self.enter_insert_all(buf, ats);
             }
             'I' | 'A' => {
                 let (a, b) = (self.vanchor.min(self.vhead), self.vanchor.max(self.vhead));
@@ -1209,6 +1500,7 @@ impl Vim {
         };
         match c {
             'g' => self.run_motion(buf, Mot::DocStart, host),
+            'v' if self.op.is_none() => self.reselect(buf),
             'e' => self.run_motion(buf, Mot::WordEndBack(false), host),
             'E' => self.run_motion(buf, Mot::WordEndBack(true), host),
             'j' => self.run_motion(buf, Mot::Down, host),
@@ -1266,6 +1558,15 @@ impl Vim {
                 }
             }
             Key::Esc | Key::Ctrl('[') => self.clear(),
+            // The prompt is a text field in codemirror-vim, where the paste
+            // chord pastes: the clipboard's first line.
+            Key::Ctrl('v') => {
+                if let Some(text) = host.clipboard() {
+                    prompt
+                        .text
+                        .push_str(text.lines().next().unwrap_or_default());
+                }
+            }
             _ => {}
         }
     }
@@ -1345,9 +1646,28 @@ impl Vim {
     // ----- motions -------------------------------------------------------------
 
     fn run_motion(&mut self, buf: &mut TextBuffer, m: Mot, host: &mut dyn Host) {
-        let (count, had) = self.take_count();
+        let (mut count, had) = self.take_count();
         let from = self.pos(buf);
         let op = self.op.take();
+        if self.mode == Mode::VisualBlock && op.is_none() {
+            // codemirror-vim's head can be one past a line's last character
+            // in visual mode (`clipCursorToContent`), and `h` and `l` count
+            // from there (`moveByCharacters`). Here that place is the last
+            // character with a goal past it.
+            match (m, self.block_head_past_end(buf), self.goal) {
+                // The first step back is onto the last character.
+                (Mot::Left, Some(_), _) => count = count.saturating_sub(1),
+                // Nowhere to go, and the column `j` and `k` keep is now
+                // this one.
+                (Mot::Right, Some(len), _) => {
+                    self.goal = Some(len);
+                    return;
+                }
+                // After `$` the block stays ragged.
+                (Mot::Right, None, Some(usize::MAX)) => return,
+                _ => {}
+            }
+        }
         if !matches!(m, Mot::Down | Mot::Up | Mot::Scroll { .. }) {
             self.goal = None;
         }
@@ -1374,6 +1694,8 @@ impl Vim {
         }
         let Some(op) = op else {
             self.move_to(buf, to);
+            // The goal a block's `j` or `k` used is the block's from here.
+            self.bgoal |= matches!(m, Mot::Down | Mot::Up | Mot::Scroll { .. });
             return;
         };
         let (s, mut e) = (from.min(to), from.max(to));
@@ -1684,6 +2006,7 @@ impl Vim {
             let from = self.pos(buf);
             self.apply(buf, op, t, from, host);
         } else if self.visual() {
+            self.goal = None;
             if t.linewise {
                 self.mode = Mode::VisualLine;
                 self.vanchor = t.start;
@@ -1691,6 +2014,8 @@ impl Vim {
             } else if t.end > t.start {
                 self.vanchor = t.start;
                 self.vhead = buf.prev_grapheme_boundary(t.end).max(t.start);
+                // A block's fixed corner is a column of its own.
+                self.banchor_col = col_of(buf, self.vanchor);
             }
         }
     }
@@ -1729,6 +2054,10 @@ impl Vim {
     }
 
     fn visual_op(&mut self, buf: &mut TextBuffer, op: Op, linewise: bool, host: &mut dyn Host) {
+        if self.mode == Mode::VisualBlock {
+            self.block_op(buf, op, linewise, host);
+            return;
+        }
         self.take_count();
         let target = self.visual_target(buf, linewise);
         self.mode = Mode::Normal;
@@ -1743,6 +2072,88 @@ impl Vim {
             let p = clamp(buf, p);
             buf.set_cursor(p, None);
         }
+    }
+
+    /// An operator over the block: every line's part of it, as one change.
+    /// The cursor ends at the block's top left corner.
+    fn block_op(&mut self, buf: &mut TextBuffer, op: Op, to_eol: bool, host: &mut dyn Host) {
+        let (n, _) = self.take_count();
+        let (top_line, bottom, left, _) = self.block(buf);
+        let ranges = self.block_ranges(buf, to_eol);
+        let top = ranges[0].start;
+        let parts: Vec<&str> = ranges.iter().map(|r| &buf.text()[r.clone()]).collect();
+        let text = parts.join("\n");
+        self.mode = Mode::Normal;
+        buf.set_cursor(top, None);
+        match op {
+            Op::Yank => self.store(host, text, Shape::Block, true),
+            Op::Delete | Op::Change => {
+                self.store(host, text, Shape::Block, false);
+                let edits = ranges.iter().map(|r| (r.clone(), String::new())).collect();
+                self.edit_lines(buf, edits);
+                if op == Op::Change {
+                    let ats = (top_line..=bottom).map(|l| at_col(buf, l, left)).collect();
+                    self.changed = true;
+                    self.enter_insert_all(buf, ats);
+                    return;
+                }
+            }
+            Op::Lower | Op::Upper | Op::Toggle => {
+                let edits = ranges
+                    .iter()
+                    .map(|r| {
+                        let old = &buf.text()[r.clone()];
+                        let new = match op {
+                            Op::Lower => old.to_lowercase(),
+                            Op::Upper => old.to_uppercase(),
+                            _ => toggle_case(old),
+                        };
+                        (r.clone(), new)
+                    })
+                    .collect();
+                self.edit_lines(buf, edits);
+            }
+            Op::Indent | Op::Outdent => {
+                // From the block's left edge, not the line's start, and a
+                // count shifts that many times.
+                let unit = if self.use_tab {
+                    "\t".to_string()
+                } else {
+                    " ".repeat(self.tab_size.max(1) as usize)
+                };
+                let edits = ranges
+                    .iter()
+                    .map(|r| {
+                        if op == Op::Indent {
+                            return (r.start..r.start, unit.repeat(n));
+                        }
+                        // Each time a tab, or as many blanks as the unit
+                        // is long.
+                        let rest = &buf.text().as_bytes()[r.start..];
+                        let mut end = 0;
+                        for _ in 0..n {
+                            match rest.get(end) {
+                                Some(b'\t') => end += 1,
+                                Some(b' ') => {
+                                    end += 1;
+                                    for _ in 1..unit.len() {
+                                        if rest.get(end) != Some(&b' ') {
+                                            break;
+                                        }
+                                        end += 1;
+                                    }
+                                }
+                                _ => break,
+                            }
+                        }
+                        (r.start..r.start + end, String::new())
+                    })
+                    .collect();
+                self.edit_lines(buf, edits);
+            }
+        }
+        let p = clamp(buf, top);
+        buf.set_cursor(p, None);
     }
 
     fn apply(&mut self, buf: &mut TextBuffer, op: Op, t: Target, from: usize, host: &mut dyn Host) {
@@ -1853,8 +2264,13 @@ impl Vim {
         }
     }
 
-    fn store(&mut self, host: &mut dyn Host, text: String, linewise: bool, yank: bool) {
-        let reg = Register { text, linewise };
+    fn store(&mut self, host: &mut dyn Host, text: String, shape: impl Into<Shape>, yank: bool) {
+        let shape = shape.into();
+        let reg = Register {
+            text,
+            linewise: shape == Shape::Line,
+            blockwise: shape == Shape::Block,
+        };
         match self.register.take() {
             Some('_') => return,
             Some('+') | Some('*') => host.set_clipboard(&reg.text),
@@ -1873,6 +2289,7 @@ impl Vim {
         match self.register.take() {
             Some('+') | Some('*') => host.clipboard().map(|text| Register {
                 linewise: text.ends_with('\n'),
+                blockwise: false,
                 text,
             }),
             Some(c) => self.registers.get(&c.to_ascii_lowercase()).cloned(),
@@ -1888,6 +2305,11 @@ impl Vim {
         let pos = buf.head;
         let line = line_of(buf, pos);
         let range = buf.line_range(line);
+        if reg.blockwise {
+            let col = (col_of(buf, pos) + usize::from(!before)).min(line_cols(buf, line));
+            self.paste_block(buf, &reg.text, n, line, col);
+            return;
+        }
         if reg.linewise {
             let body = reg.text.strip_suffix('\n').unwrap_or(&reg.text);
             let block = format!("{body}\n").repeat(n);
@@ -1922,6 +2344,83 @@ impl Vim {
         }
     }
 
+    /// A block-wise register put as a block: its lines at column `col` of
+    /// `line` and of the lines under it, each `n` times. A line too short
+    /// is filled out with blanks, a line the text does not have is added,
+    /// and an empty line of the register is one blank, as codemirror-vim
+    /// pastes it. The cursor ends where the first line went in.
+    fn paste_block(&mut self, buf: &mut TextBuffer, text: &str, n: usize, line: usize, col: usize) {
+        let count = buf.line_count();
+        let mut edits: Vec<(Range<usize>, String)> = Vec::new();
+        let mut tail = String::new();
+        for (i, part) in text.split('\n').enumerate() {
+            let part = if part.is_empty() { " " } else { part }.repeat(n);
+            let l = line + i;
+            if l < count {
+                let at = at_col(buf, l, col);
+                let pad = " ".repeat(col.saturating_sub(line_cols(buf, l)));
+                edits.push((at..at, format!("{pad}{part}")));
+            } else {
+                tail.push('\n');
+                tail.push_str(&" ".repeat(col));
+                tail.push_str(&part);
+            }
+        }
+        if !tail.is_empty() {
+            let end = buf.len();
+            match edits.last_mut() {
+                Some((r, new)) if r.start == end => new.push_str(&tail),
+                _ => edits.push((end..end, tail)),
+            }
+        }
+        self.edit_lines(buf, edits);
+        let p = clamp(buf, at_col(buf, line, col));
+        buf.set_cursor(p, None);
+    }
+
+    /// `p` over a block, or of a block-wise register over any selection:
+    /// the selection goes, and the register is put where it began.
+    fn visual_paste_block(&mut self, buf: &mut TextBuffer, reg: Register) {
+        let ranges = if self.mode == Mode::VisualBlock {
+            self.block_ranges(buf, false)
+        } else {
+            let t = self.visual_target(buf, false);
+            let whole = if t.linewise {
+                let s = buf.line_range(line_of(buf, t.start)).start;
+                s..buf.line_range(line_of(buf, t.end)).end
+            } else {
+                t.start..t.end
+            };
+            std::iter::once(whole).collect()
+        };
+        let top = ranges[0].start;
+        let (line, col) = (line_of(buf, top), col_of(buf, top));
+        let parts: Vec<&str> = ranges.iter().map(|r| &buf.text()[r.clone()]).collect();
+        let old = parts.join("\n");
+        self.mode = Mode::Normal;
+        buf.set_cursor(top, None);
+        let edits = ranges.iter().map(|r| (r.clone(), String::new())).collect();
+        self.edit_lines(buf, edits);
+        if reg.blockwise {
+            self.paste_block(buf, &reg.text, 1, line, col);
+        } else {
+            let body = reg.text.strip_suffix('\n').unwrap_or(&reg.text);
+            let (new, at) = if reg.linewise {
+                (format!("\n{body}\n"), buf.line_range(line).start)
+            } else {
+                (reg.text.clone(), top)
+            };
+            self.edit(buf, top..top, &new);
+            let p = clamp(buf, at);
+            buf.set_cursor(p, None);
+        }
+        self.unnamed = Register {
+            text: old,
+            linewise: false,
+            blockwise: false,
+        };
+    }
+
     /// `p` over a selection: the register replaces it, and what it
     /// replaced becomes the unnamed register.
     fn visual_paste(&mut self, buf: &mut TextBuffer, host: &mut dyn Host) {
@@ -1929,6 +2428,10 @@ impl Vim {
         let Some(reg) = self.fetch(host) else {
             return;
         };
+        if self.mode == Mode::VisualBlock || reg.blockwise {
+            self.visual_paste_block(buf, reg);
+            return;
+        }
         let t = self.visual_target(buf, false);
         self.mode = Mode::Normal;
         let (s, e) = if t.linewise {
@@ -1960,11 +2463,35 @@ impl Vim {
         self.unnamed = Register {
             text: old,
             linewise: t.linewise,
+            blockwise: false,
         };
     }
 
     fn replace(&mut self, buf: &mut TextBuffer, c: char) {
         let (n, _) = self.take_count();
+        if self.mode == Mode::VisualBlock {
+            // A tab is split into the blanks it stands for first, as
+            // codemirror-vim splits it.
+            let width = self.tab_size.max(1) as usize;
+            let ranges = self.block_ranges(buf, false);
+            let top = ranges[0].start;
+            let edits = ranges
+                .iter()
+                .map(|r| {
+                    let new = buf.text()[r.clone()]
+                        .chars()
+                        .flat_map(|x| std::iter::repeat_n(c, if x == '\t' { width } else { 1 }))
+                        .collect();
+                    (r.clone(), new)
+                })
+                .collect();
+            self.mode = Mode::Normal;
+            buf.set_cursor(top, None);
+            self.edit_lines(buf, edits);
+            let p = clamp(buf, top);
+            buf.set_cursor(p, None);
+            return;
+        }
         if self.visual() {
             let t = self.visual_target(buf, false);
             let (s, e) = if t.linewise {
@@ -2054,6 +2581,23 @@ impl Vim {
             depth: self.depth,
             start: buf.head,
             repeat,
+            keys: Vec::new(),
+        });
+    }
+
+    /// Insert mode with a cursor at each of `ats`, top to bottom: what is
+    /// typed goes in at all of them as it is typed, the way codemirror-vim
+    /// shows a block's `I`, `A` and `c`. Escape keeps the first.
+    fn enter_insert_all(&mut self, buf: &mut TextBuffer, ats: Vec<usize>) {
+        let sels = ats.into_iter().map(Sel::at).collect();
+        buf.set_cursors(Cursors { sels, primary: 0 });
+        buf.goal = None;
+        buf.marked = None;
+        self.mode = Mode::Insert;
+        self.session = Some(Session {
+            depth: self.depth,
+            start: buf.head,
+            repeat: 1,
             keys: Vec::new(),
         });
     }
@@ -2430,13 +2974,16 @@ mod tests {
     }
 
     fn show(vim: &Vim, buf: &TextBuffer) -> String {
+        // Every cursor, last first so the offsets before it stay good: a
+        // block is one selection a line, its insert a cursor a line.
         let mut out = buf.text().to_string();
-        if vim.visual() {
-            let sel = buf.selection();
-            out.insert(sel.end, ']');
-            out.insert(sel.start, '[');
-        } else {
-            out.insert(buf.head, '|');
+        for sel in buf.cursors().sels.iter().rev() {
+            if vim.visual() {
+                out.insert(sel.range().end, ']');
+                out.insert(sel.range().start, '[');
+            } else {
+                out.insert(sel.head, '|');
+            }
         }
         out
     }
@@ -3015,5 +3562,528 @@ mod tests {
         assert!(buf.absorb_file("# t\n> bc g"));
         run_with(&mut vim, &mut buf, "0`a");
         assert_eq!(show(&vim, &buf), "# t\n|> bc g");
+    }
+
+    // ----- visual block mode ---------------------------------------------------
+    //
+    // The cases with digits and `hello world` are codemirror-vim's own
+    // (`test/vim_test.js`), with its results.
+
+    #[test]
+    fn ctrl_v_starts_and_leaves_a_block() {
+        assert_eq!(run("a|bcd\nefgh", "<C-v>"), "a[b]cd\nefgh");
+        assert_eq!(run("a|bcd\nefgh", "<C-q>"), "a[b]cd\nefgh");
+        assert_eq!(run("a|bcd\nefgh", "<C-v>jl"), "a[bc]d\ne[fg]h");
+        assert_eq!(run("a|bcd\nefgh", "<C-v>jl<C-v>"), "abcd\nef|gh");
+        assert_eq!(run("a|bcd\nefgh", "<C-v>jl<Esc>"), "abcd\nef|gh");
+        assert_eq!(run("|123456", "<C-v>3l<Esc>"), "123|456");
+        let mut vim = Vim::new();
+        let mut buf = load("a|bcd\nefgh");
+        run_with(&mut vim, &mut buf, "<C-v>j");
+        assert_eq!(vim.mode(), Mode::VisualBlock);
+        assert_eq!(buf.cursor_count(), 2);
+        // The block cursor is on the moving corner, and the view follows it.
+        assert_eq!(vim.block_cursor(&buf), Some(6));
+        assert_eq!(line_of(&buf, buf.head), 1);
+        run_with(&mut vim, &mut buf, "<Esc>");
+        assert_eq!(vim.mode(), Mode::Normal);
+        assert_eq!(buf.cursor_count(), 1);
+        // An operator waiting for its motion is cancelled, not given one.
+        assert_eq!(run("a|bcd\nefgh", "d<C-v>"), "a|bcd\nefgh");
+    }
+
+    #[test]
+    fn a_block_switches_with_the_other_visual_modes() {
+        let text = "12345\n6|7891\nabcde";
+        assert_eq!(run(text, "<C-v>jlv"), "12345\n6[7891\nabc]de");
+        assert_eq!(run(text, "<C-v>jlv<C-v>"), "12345\n6[78]91\na[bc]de");
+        assert_eq!(run(text, "<C-v>jlV"), "12345\n[67891\nabcde]");
+        assert_eq!(run(text, "vjl<C-v>"), "12345\n6[78]91\na[bc]de");
+        assert_eq!(run(text, "Vjl<C-v>"), "12345\n6[78]91\na[bc]de");
+        assert_eq!(run(text, "<C-v>jlvv"), "12345\n67891\nab|cde");
+        let mut vim = Vim::new();
+        let mut buf = load(text);
+        run_with(&mut vim, &mut buf, "<C-v>jlv");
+        assert_eq!((vim.mode(), buf.cursor_count()), (Mode::Visual, 1));
+    }
+
+    #[test]
+    fn a_block_follows_the_motions() {
+        // Around the fixed corner.
+        let text = "12345\n67|891\nabcde";
+        assert_eq!(run(text, "<C-v>2lk"), "12[345]\n67[891]\nabcde");
+        assert_eq!(run(text, "<C-v>2lk4h"), "[123]45\n[678]91\nabcde");
+        assert_eq!(run(text, "<C-v>2lk4hjj"), "12345\n[678]91\n[abc]de");
+        assert_eq!(run(text, "<C-v>2lk4hjj4l"), "12345\n67[891]\nab[cde]");
+        // Counts.
+        assert_eq!(
+            run("|abcd\nefgh\nijkl\nmnop", "<C-v>2j3l"),
+            "[abcd]\n[efgh]\n[ijkl]\nmnop"
+        );
+        // Words.
+        let text = "|one two\nthree four\nfive six";
+        assert_eq!(run(text, "<C-v>jw"), "[one two]\n[three f]our\nfive six");
+        assert_eq!(run(text, "<C-v>je"), "[one t]wo\n[three] four\nfive six");
+        assert_eq!(run(text, "<C-v>jwb"), "[o]ne two\n[t]hree four\nfive six");
+        assert_eq!(run(text, "<C-v>j2e"), "[one two]\n[three four]\nfive six");
+        // The line's ends and the note's.
+        let text = "  ab|cd\n  efgh\n  ijkl";
+        assert_eq!(run(text, "<C-v>j0"), "[  abc]d\n[  efg]h\n  ijkl");
+        assert_eq!(run(text, "<C-v>j^"), "  [abc]d\n  [efg]h\n  ijkl");
+        assert_eq!(run(text, "<C-v>G"), "  [abc]d\n  [efg]h\n  [ijk]l");
+        assert_eq!(
+            run("  abcd\n  efgh\n  ij|kl", "<C-v>gg"),
+            "  [abc]d\n  [efg]h\n  [ijk]l"
+        );
+        assert_eq!(run(text, "<C-v>2G"), "  [abc]d\n  [efg]h\n  ijkl");
+    }
+
+    #[test]
+    fn dollar_makes_the_block_ragged() {
+        assert_eq!(run("|123\n45\n6", "<C-v>G$"), "[123]\n[45]\n[6]");
+        assert_eq!(run("a|bc\ndefgh\nij", "<C-v>$jj"), "a[bc]\nd[efgh]\ni[j]");
+        assert_eq!(run("a|bc\ndefgh\nij", "<C-v>jj$"), "a[bc]\nd[efgh]\ni[j]");
+        // A motion along the line from there is a column again.
+        assert_eq!(run("|123\n45\n6", "<C-v>G$2kb"), "[1]23\n45\n6");
+        assert_eq!(run("a|bc\ndefgh\nij", "<C-v>$jh"), "a[bc]\nd[efg]h\nij");
+        // `d` takes each line to its end, and `A` writes at each end.
+        assert_eq!(run("a|bc\ndefgh\nij", "<C-v>jj$d"), "|a\nd\ni");
+        assert_eq!(
+            run("a|bc\ndefgh\nij", "<C-v>jj$A!<Esc>"),
+            "abc|!\ndefgh!\nij!"
+        );
+    }
+
+    #[test]
+    fn a_block_over_short_lines() {
+        // A line that stops short of the block has nothing selected, and
+        // the column comes back below it.
+        let text = "123|456\n78\nabcdefg\nfoobar\n}\n";
+        assert_eq!(
+            run(text, "<C-v>jjj"),
+            "123[4]56\n78[]\nabc[d]efg\nfoo[b]ar\n}\n"
+        );
+        assert_eq!(
+            run(text, "<C-v>jjj3k"),
+            "123[4]56\n78\nabcdefg\nfoobar\n}\n"
+        );
+        // The corner on a short line is at its end.
+        assert_eq!(
+            run(text, "<C-v>jjj3k5jk"),
+            "1[234]56\n7[8]\na[bcd]efg\nf[oob]ar\n}[]\n"
+        );
+        let text = "12|3456\n78\nabcdefg\nfoobar";
+        assert_eq!(run(text, "<C-v>2j3l"), "12[3456]\n78[]\nab[cdef]g\nfoobar");
+        assert_eq!(
+            run(text, "<C-v>2j3l4h"),
+            "1[23]456\n7[8]\na[bc]defg\nfoobar"
+        );
+        assert_eq!(
+            run(text, "<C-v>2j3l4h2l"),
+            "12[34]56\n78[]\nab[cd]efg\nfoobar"
+        );
+        assert_eq!(
+            run("hello world\n{\nthis is\nspar|ta!", "<C-v>lkkd"),
+            "hello world\n|{\ntis\nsa!"
+        );
+        assert_eq!(run("|1234\n5678\nabcdefg", "<C-v>ljj6ld"), "|\n\n");
+        // An empty line in the middle.
+        assert_eq!(run("a|bc\n\ndef", "<C-v>jjd"), "a|c\n\ndf");
+    }
+
+    #[test]
+    fn o_and_capital_o_move_the_blocks_corners() {
+        let text = "a|bcd\nefgh\nijkl\nmnop";
+        // `o`: the opposite corner, so `h` now widens it at the top left.
+        assert_eq!(run(text, "<C-v>3jllo"), "a[bcd]\ne[fgh]\ni[jkl]\nm[nop]");
+        assert_eq!(run(text, "<C-v>3jlloh"), "[abcd]\n[efgh]\n[ijkl]\n[mnop]");
+        assert_eq!(run(text, "<C-v>3jlloj"), "abcd\ne[fgh]\ni[jkl]\nm[nop]");
+        // `O`: the other corner of the same line.
+        assert_eq!(run(text, "<C-v>3jllOl"), "ab[cd]\nef[gh]\nij[kl]\nmn[op]");
+        assert_eq!(run(text, "<C-v>3jllOk"), "a[bcd]\ne[fgh]\ni[jkl]\nmnop");
+        assert_eq!(run(text, "<C-v>3jllOoj"), "abcd\ne[fgh]\ni[jkl]\nm[nop]");
+        assert_eq!(run(text, "<C-v>3jllOol"), "a[bcd]\ne[fgh]\ni[jkl]\nm[nop]");
+        assert_eq!(run(text, "<C-v>3jllOo3h"), "[ab]cd\n[ef]gh\n[ij]kl\n[mn]op");
+        let mut vim = Vim::new();
+        let mut buf = load(text);
+        run_with(&mut vim, &mut buf, "<C-v>3jllo");
+        assert_eq!(vim.block_cursor(&buf), Some(1));
+        run_with(&mut vim, &mut buf, "O");
+        assert_eq!(vim.block_cursor(&buf), Some(3));
+        run_with(&mut vim, &mut buf, "o");
+        assert_eq!(vim.block_cursor(&buf), Some(16));
+    }
+
+    #[test]
+    fn delete_and_yank_a_block() {
+        assert_eq!(run("1|234\n5678\nabcdefg", "<C-v>2jllld"), "|1\n5\nafg");
+        assert_eq!(run("1|234\n5678\nabcdefg", "<C-v>2jlllx"), "|1\n5\nafg");
+        assert_eq!(run("1|234\n5678\nabcdefg", "<C-v>2jld"), "1|4\n58\nadefg");
+        // `D` and `X` take the lines from the block's left edge on.
+        assert_eq!(run("1|234\n5678\nabcdefg", "<C-v>2jlD"), "|1\n5\na");
+        assert_eq!(run("1|234\n5678\nabcdefg", "<C-v>2jlX"), "|1\n5\na");
+        assert_eq!(
+            run("|live\nme\nsome\nsugar", "<C-v>jx"),
+            "|ive\ne\nsome\nsugar"
+        );
+        // `J` joins the block's lines.
+        assert_eq!(run("a|b\ncd\nef", "<C-v>jJ"), "ab| cd\nef");
+        // `y` leaves the cursor at the top left corner.
+        assert_eq!(
+            run("12345\n67|891\nabcde", "<C-v>2lky"),
+            "12|345\n67891\nabcde"
+        );
+        assert_eq!(
+            run("12345\n67|891\nabcde", "<C-v>hjy"),
+            "12345\n6|7891\nabcde"
+        );
+    }
+
+    #[test]
+    fn change_a_block() {
+        // What is typed shows on every line while it is typed.
+        let text = "1|234\n5678\nabcdefg";
+        assert_eq!(run(text, "<C-v>2jlllchello"), "1hello|\n5hello|\nahello|fg");
+        assert_eq!(run(text, "<C-v>2jlllshello"), "1hello|\n5hello|\nahello|fg");
+        // Escape leaves the first line's cursor, on its last character.
+        assert_eq!(
+            run(text, "<C-v>2jlllchello<Esc>"),
+            "1hell|o\n5hello\nahellofg"
+        );
+        assert_eq!(run(text, "<C-v>2jlcfo<Esc>"), "1f|o4\n5fo8\nafodefg");
+        // `C` changes to each line's end.
+        assert_eq!(
+            run("1hello\n5hello\nahe|llofg", "<C-v>2khCworld"),
+            "1hworld|\n5hworld|\nahworld|"
+        );
+        // `S` and `R` change the block's lines whole.
+        assert_eq!(run("1|234\n5678\nabc", "<C-v>jlSx<Esc>"), "|x\nabc");
+        assert_eq!(run("1|234\n5678\nabc", "<C-v>jlRx<Esc>"), "|x\nabc");
+        // A line that stops short of the block is typed into at its end.
+        assert_eq!(run("ab|cd\nx\nefgh", "<C-v>jjcZ<Esc>"), "ab|Zd\nxZ\nefZh");
+        // Backspace takes from every line too.
+        assert_eq!(run("a|b\ncd", "<C-v>jcxy<BS>"), "ax|\ncx|");
+    }
+
+    #[test]
+    fn replace_and_case_over_a_block() {
+        assert_eq!(
+            run("1234\n5678\nabc|defg", "<C-v>kkhhrl"),
+            "1|lll\n5lll\nalllefg"
+        );
+        assert_eq!(
+            run("1|lll\n5lll\nalllefg", "<C-v>ljr "),
+            "1|  l\n5  l\nalllefg"
+        );
+        // A tab is replaced as the blanks it stands for.
+        assert_eq!(run("|\t\tx", "<C-v>lrr"), "|rrrrrrrrx");
+        assert_eq!(
+            run("hello\nw|Orld\nabcde", "<C-v>llj~"),
+            "hello\nw|oRLd\naBCDe"
+        );
+        assert_eq!(
+            run("abcdef\nghijkl\nm|nopq\nfoo", "<C-v>kkhU"),
+            "|ABcdef\nGHijkl\nMNopq\nfoo"
+        );
+        assert_eq!(run("AB|CD\nEFGH", "<C-v>jlu"), "AB|cd\nEFgh");
+        assert_eq!(run("ab|cd\nefgh", "<C-v>jlgU"), "ab|CD\nefGH");
+        assert_eq!(run("AB|CD\nEFGH", "<C-v>jlgu"), "AB|cd\nEFgh");
+        assert_eq!(run("aB|cD\nEfGh", "<C-v>jlg~"), "aB|Cd\nEfgH");
+        // A short line has nothing under the block.
+        assert_eq!(run("ab|cd\nx\nefgh", "<C-v>jjlU"), "ab|CD\nx\nefGH");
+    }
+
+    #[test]
+    fn indent_and_outdent_from_the_blocks_left_edge() {
+        assert_eq!(run("a|bc\ndef", "<C-v>j>"), "a|\tbc\nd\tef");
+        assert_eq!(run("a|bc\ndef", "<C-v>j2>"), "a|\t\tbc\nd\t\tef");
+        assert_eq!(run("a|\tbc\nd\tef", "<C-v>j<"), "a|bc\ndef");
+        assert_eq!(run("a|\t\tbc\nd\tef", "<C-v>j2<"), "a|bc\ndef");
+        // Text at the edge stays.
+        assert_eq!(run("a|bc\nd\tef", "<C-v>j<"), "a|bc\ndef");
+        let mut vim = Vim::new();
+        vim.use_tab = false;
+        vim.tab_size = 2;
+        let mut buf = load("a|bc\ndef");
+        run_with(&mut vim, &mut buf, "<C-v>j>");
+        assert_eq!(show(&vim, &buf), "a|  bc\nd  ef");
+        // A whole unit of blanks, or what there is of one.
+        let mut buf = load("a|   bc\nd ef");
+        run_with(&mut vim, &mut buf, "<C-v>j<");
+        assert_eq!(show(&vim, &buf), "a| bc\ndef");
+    }
+
+    #[test]
+    fn insert_and_append_on_every_line_of_a_block() {
+        let text = "|test\nme\nplease";
+        assert_eq!(
+            run(text, "<C-v>2jllIhello"),
+            "hello|test\nhello|me\nhello|please"
+        );
+        assert_eq!(
+            run(text, "<C-v>2jllIhello<Esc>"),
+            "hell|otest\nhellome\nhelloplease"
+        );
+        // `A` after the block's last column, and at the end of a line that
+        // stops before it: codemirror-vim fills nothing out.
+        let text = "t|est\nme\nplease";
+        assert_eq!(
+            run(text, "<C-v>2jllAhello"),
+            "testhello|\nmehello|\npleahello|se"
+        );
+        assert_eq!(
+            run(text, "<C-v>2jllAhello<Esc>"),
+            "testhell|o\nmehello\npleahellose"
+        );
+        // `I` on a line shorter than the block's left edge writes at its
+        // end too.
+        assert_eq!(run("ab|cd\nx\nefgh", "<C-v>jjIZ<Esc>"), "ab|Zcd\nxZ\nefZgh");
+        // From a block made right to left.
+        assert_eq!(
+            run("012|34 l\n56789 l\nabcdefg", "<C-v>2j2hAA<Esc>"),
+            "0123|A4 l\n5678A9 l\nabcdAefg"
+        );
+        assert_eq!(run("a|b\ncd", "<C-v>jIx<CR>y"), "ax\ny|b\ncx\ny|d");
+    }
+
+    #[test]
+    fn a_block_register_is_put_as_a_block() {
+        let text = "|hello\nworld\nfoo\nbar";
+        assert_eq!(run(text, "<C-v>3jlyllp"), "hel|helo\nworwold\nfoofo\nbarba");
+        assert_eq!(run(text, "<C-v>3jlyllP"), "he|hello\nwoworld\nfofoo\nbabar");
+        // Lines too short are filled out with blanks.
+        assert_eq!(
+            run("|hello\nfoo\nbar", "<C-v>jjylllp"),
+            "hell|ho\nfoo f\nbar b"
+        );
+        // A cut put back.
+        assert_eq!(
+            run("|cut\nand\npaste\nme", "<C-v>2jxP"),
+            "|cut\nand\npaste\nme"
+        );
+        // A named register keeps the block.
+        assert_eq!(
+            run("|foobar\nhello\nworld", "<C-v>2j\"aylll\"ap"),
+            "foob|far\nhellho\nworlwd"
+        );
+        // Past the last line the note grows.
+        assert_eq!(
+            run("|cut\nand\npaste\nme", "<C-v>2jlyGp"),
+            "cut\nand\npaste\nm|cue\n an\n pa"
+        );
+        assert_eq!(run("|ab\ncd\n", "<C-v>jyGp"), "ab\ncd\n|a\nc");
+        // A count repeats each line.
+        assert_eq!(run("|ab\ncd", "<C-v>jy2P"), "|aaab\ncccd");
+        // A line the block had nothing of is one blank.
+        assert_eq!(run("ab|c\nd\nefg", "<C-v>jjy0P"), "|cabc\n d\ngefg");
+        // `Y` yanks from the block's left edge to each line's end.
+        assert_eq!(run("a|bc\nde", "<C-v>jYP"), "a|bcbc\ndee");
+        // A delete is a block too, and register 0 keeps the yank.
+        assert_eq!(run("|ab\ncd", "<C-v>jdp"), "b|a\ndc");
+        assert_eq!(run("|ab\ncd", "<C-v>jyl<C-v>jd\"0P"), "|aa\ncc");
+        // Another yank is put its own way again.
+        assert_eq!(run("|ab\ncd", "<C-v>jyyyp"), "ab\n|ab\ncd");
+        assert_eq!(run("|ab cd\nef", "<C-v>jyyiwP"), "a|bab cd\nef");
+    }
+
+    #[test]
+    fn p_over_a_block_and_a_block_over_a_selection() {
+        // Any register over a block: the block goes and the text is put
+        // at its top left corner.
+        assert_eq!(
+            run("|hello\nworld\nfoo\nbar", "v4ly<C-v>3jp"),
+            "|helloello\norld\noo\nar"
+        );
+        assert_eq!(run("|ab\ncd\nxy", "jjyyggl<C-v>jp"), "|a\nxy\n\nc\nxy");
+        // A block over a block.
+        assert_eq!(run("|abcd\nefgh", "<C-v>jyll<C-v>jlp"), "ab|a\nefe");
+        // A block over a charwise and a linewise selection.
+        assert_eq!(run("|abcd\nefgh", "<C-v>jyllvlp"), "ab|a\nefegh");
+        assert_eq!(run("|ab\ncd\nxyz\n12", "<C-v>jyjjVp"), "ab\ncd\n|a\nc12");
+        // What was there is the unnamed register's now.
+        assert_eq!(run("|abcd\nefgh", "<C-v>jyll<C-v>jlp$p"), "aba|cd\ngh\nefe");
+    }
+
+    #[test]
+    fn gv_selects_the_last_selection_again() {
+        // In its mode: a block is a block again.
+        let text = "123456\nfo|o\nbar";
+        assert_eq!(run(text, "<C-v>kh<C-v>jjvlgv"), "1[23]456\nf[oo]\nbar");
+        // From visual mode the two change places.
+        assert_eq!(run(text, "<C-v>kh<C-v>jjvlgvgv"), "123456\nfoo\nb[ar]");
+        assert_eq!(run("a|bcd\nefgh", "vl<Esc>gv"), "a[bc]d\nefgh");
+        assert_eq!(run("a|bcd\nefgh", "Vj<Esc>gggv"), "[abcd\nefgh]");
+        assert_eq!(run("a|bcd\nefgh", "<C-v>jl<Esc>gggv"), "a[bc]d\ne[fg]h");
+        // After an operator: the same lines and columns of the new text.
+        assert_eq!(run("123456\nf|oo\nbar", "v<C-v>jdgv"), "123456\nf[o]\nb[r]");
+        assert_eq!(
+            run(
+                "012|34 line 1\n56789 line 2\nabcdefg line 3\nline 4",
+                "<C-v>2j2hAA<Esc>gvxgv"
+            ),
+            "0[A4 ]line 1\n5[A9 ]line 2\na[Aef]g line 3\nline 4"
+        );
+        // The ends move with the text typed since.
+        assert_eq!(
+            run("12|34\n5678\nabcdefg\nxyz", "<C-v>2jlI+-<Esc>jjjgv"),
+            "12[+-34]\n56[+-78]\nab[+-cd]efg\nxyz"
+        );
+        // None yet, or its text gone: nothing happens.
+        assert_eq!(run("a|bcd", "gv"), "a|bcd");
+        assert_eq!(run("ab\nc|d\nef", "vl<Esc>ggdGgv"), "|");
+        // It is the selection's corners, not the `<` and `>` marks.
+        assert_eq!(run("a|bcd\nefgh", "<C-v>jl<Esc>ggm<gv"), "a[bc]d\ne[fg]h");
+    }
+
+    #[test]
+    fn a_block_counts_characters_not_cells() {
+        // A tab, a wide character and an emoji sequence are one column
+        // each, as in codemirror-vim, where a column is a character.
+        assert_eq!(run("|a\tb\nxyz", "<C-v>jl"), "[a\t]b\n[xy]z");
+        assert_eq!(run("|日本語\nabc", "<C-v>jl"), "[日本]語\n[ab]c");
+        assert_eq!(run("|日本語\nabc", "<C-v>jld"), "|語\nc");
+        let family = "\u{1f468}\u{200d}\u{1f469}";
+        assert_eq!(
+            run(&format!("|x{family}y\nabc"), "<C-v>jl"),
+            format!("[x{family}]y\n[ab]c")
+        );
+        // `r` writes a character for each code point, as it does in
+        // codemirror-vim.
+        assert_eq!(run(&format!("abc\nx|{family}y"), "<C-v>krz"), "a|zc\nxzzzy");
+        assert_eq!(run("a|e\u{301}c\nxyz", "<C-v>jd"), "a|c\nxz");
+    }
+
+    #[test]
+    fn a_block_operation_is_one_undo_step() {
+        let text = "a|bcd\nefgh\nijkl";
+        for keys in [
+            "<C-v>jld",
+            "<C-v>jlD",
+            "<C-v>jlcxy<Esc>",
+            "<C-v>jlCxy<Esc>",
+            "<C-v>jlIxy<Esc>",
+            "<C-v>jlAxy<Esc>",
+            "<C-v>jlrz",
+            "<C-v>jlU",
+            "<C-v>jl~",
+            "<C-v>jl>",
+            "<C-v>jly$p",
+            "<C-v>jlyGp",
+            "<C-v>jlyjj<C-v>lp",
+        ] {
+            let mut vim = Vim::new();
+            let mut buf = load(text);
+            run_with(&mut vim, &mut buf, keys);
+            assert_ne!(buf.text(), "abcd\nefgh\nijkl", "{keys}");
+            run_with(&mut vim, &mut buf, "u");
+            assert_eq!(buf.text(), "abcd\nefgh\nijkl", "{keys}");
+            assert_eq!(buf.cursor_count(), 1, "{keys}");
+            assert!(!buf.can_undo(), "{keys}");
+            run_with(&mut vim, &mut buf, "<C-r>u");
+            assert_eq!(buf.text(), "abcd\nefgh\nijkl", "{keys}");
+        }
+        assert_eq!(run(text, "<C-v>jldu"), "a|bcd\nefgh\nijkl");
+        assert_eq!(run(text, "x<C-v>jldu"), "a|cd\nefgh\nijkl");
+    }
+
+    #[test]
+    fn a_block_sets_the_visual_marks() {
+        assert_eq!(run("a|bcd\nefgh", "<C-v>jl<Esc>gg`<"), "a|bcd\nefgh");
+        assert_eq!(run("a|bcd\nefgh", "<C-v>jl<Esc>gg`>"), "abcd\nef|gh");
+    }
+
+    #[test]
+    fn the_mouse_ends_a_block() {
+        let mut vim = Vim::new();
+        let mut buf = load("a|bcd\nefgh");
+        run_with(&mut vim, &mut buf, "<C-v>jl");
+        // A click.
+        buf.set_cursor(8, None);
+        assert_eq!(vim.block_cursor(&buf), Some(8));
+        run_with(&mut vim, &mut buf, "x");
+        assert_eq!(show(&vim, &buf), "abcd\nef|g");
+        // A drag is a charwise selection.
+        run_with(&mut vim, &mut buf, "gg<C-v>jl");
+        buf.set_cursor(3, Some(0));
+        run_with(&mut vim, &mut buf, "d");
+        assert_eq!(show(&vim, &buf), "|d\nefg");
+    }
+
+    #[test]
+    fn a_text_object_moves_both_corners_of_a_block() {
+        // codemirror-vim's `textObjectManipulation` gives visual mode a new
+        // anchor and head; the fixed corner's column has to follow.
+        assert_eq!(run("foo b|ar baz", "<C-v>iw"), "foo [bar] baz");
+        assert_eq!(run("foo b|ar baz", "<C-v>aw"), "foo [bar ]baz");
+        assert_eq!(
+            run("foo b|ar baz\nfoo bar baz", "<C-v>iwj"),
+            "foo [bar] baz\nfoo [bar] baz"
+        );
+        assert_eq!(
+            run("foo b|ar baz\nxxxxxxxxxxx", "<C-v>iwjd"),
+            "foo | baz\nxxxxxxxx"
+        );
+        assert_eq!(run("a (b|c) d", "<C-v>i("), "a ([bc]) d");
+    }
+
+    #[test]
+    fn a_block_does_not_start_from_a_stale_goal() {
+        // `j` and `$` leave a goal that `dd`, which moves the cursor to
+        // another line, does not clear: the block is still one character.
+        assert_eq!(run("abcde|f\nab\nxyz", "jdd<C-v>"), "abcdef\n[x]yz");
+        assert_eq!(run("abcde|f\nab\nxyz", "jdd<C-v>d"), "abcdef\n|yz");
+        assert_eq!(run("abcde|f\nab\nxyz", "$jdd<C-v>"), "abcdef\n[x]yz");
+        assert_eq!(run("abcde|f\nab\nxyz", "jddv<C-v>"), "abcdef\n[x]yz");
+        // A good one is kept: `k` goes back to the column, and `$` then
+        // `Ctrl-V` then `j` is ragged, as in codemirror-vim, whose `j`
+        // reads `lastHPos`.
+        assert_eq!(run("abcde|f\nab", "j<C-v>"), "abcdef\na[b]");
+        assert_eq!(run("abcde|f\nab", "j<C-v>h"), "abcdef\n[ab]");
+        assert_eq!(run("abcde|f\nab", "j<C-v>k"), "a[bcdef]\na[b]");
+        assert_eq!(run("a|bc\ndefgh", "$<C-v>j"), "ab[c]\nde[fgh]");
+        assert_eq!(run("a|bc\ndefgh", "v$<C-v>j"), "a[bc]\nd[efgh]");
+    }
+
+    #[test]
+    fn h_and_l_from_a_corner_past_a_short_lines_end() {
+        // codemirror-vim's corner is one past the last character there
+        // (`clipCursorToContent` in visual mode), and `moveByCharacters`
+        // counts from it: `h` steps onto the last character.
+        let text = "abcd|ef\nab\nabcdef";
+        assert_eq!(run(text, "<C-v>j"), "ab[cde]f\nab[]\nabcdef");
+        assert_eq!(run(text, "<C-v>jh"), "a[bcde]f\na[b]\nabcdef");
+        assert_eq!(run(text, "<C-v>j2h"), "[abcde]f\n[ab]\nabcdef");
+        assert_eq!(run(text, "<C-v>j9h"), "[abcde]f\n[ab]\nabcdef");
+        assert_eq!(run(text, "<C-v>jhj"), "a[bcde]f\na[b]\na[bcde]f");
+        // `l` has nowhere to go, and the column `j` keeps is that one.
+        assert_eq!(run(text, "<C-v>jl"), "ab[cde]f\nab[]\nabcdef");
+        assert_eq!(run(text, "<C-v>jlj"), "ab[cde]f\nab[]\nab[cde]f");
+        let text = "|abcdef\nab\nabcdef";
+        assert_eq!(run(text, "<C-v>3lj"), "[abc]def\n[ab]\nabcdef");
+        assert_eq!(run(text, "<C-v>3ljl"), "[abc]def\n[ab]\nabcdef");
+        assert_eq!(run(text, "<C-v>3ljlj"), "[abc]def\n[ab]\n[abc]def");
+        assert_eq!(run(text, "<C-v>3ljh"), "[ab]cdef\n[ab]\nabcdef");
+        // After `$` it stays ragged.
+        assert_eq!(run("a|bc\ndefgh\nij", "<C-v>$jjl"), "a[bc]\nd[efgh]\ni[j]");
+    }
+
+    #[test]
+    fn the_paste_chord_pastes_into_the_prompt() {
+        struct Clip;
+        impl Host for Clip {
+            fn clipboard(&mut self) -> Option<String> {
+                Some("two\nthree".to_string())
+            }
+            fn set_clipboard(&mut self, _: &str) {}
+        }
+        let mut vim = Vim::new();
+        let mut buf = load("|one two three");
+        for key in [Key::Char('/'), Key::Ctrl('v')] {
+            assert!(vim.key(&mut buf, key, &mut Clip).handled);
+        }
+        assert_eq!(vim.prompt().as_deref(), Some("/two"));
+        assert_eq!(buf.text(), "one two three");
+        vim.key(&mut buf, Key::Enter, &mut Clip);
+        assert_eq!(show(&vim, &buf), "one |two three");
     }
 }

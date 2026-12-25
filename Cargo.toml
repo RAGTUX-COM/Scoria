@@ -164,6 +164,11 @@ raw-window-handle = "0.6"
 smallvec = "1"
 x11rb = { version = "0.13", default-features = false }
 objc2 = "0.6"
+# The system trash on macOS and Windows (`crates/scoria-vault/src/system_trash.rs`):
+# NSFileManager's trashItemAtURL, and the `implement` macro for the sink that
+# watches the shell's delete. Both are the versions gpui's tree already has.
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSError", "NSFileManager", "NSString", "NSURL"] }
+windows-core = "0.62"
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Console", "Win32_UI_WindowsAndMessaging"] }
 # Export to PDF writes its pages with krilla (MIT OR Apache-2.0): a pure Rust
 # PDF writer that embeds and subsets the fonts it is handed. `simple-text` is

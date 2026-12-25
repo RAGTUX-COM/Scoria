@@ -5,6 +5,8 @@ pub mod attachments;
 pub mod ops;
 pub mod recovery;
 pub mod registry;
+#[cfg(any(target_os = "macos", windows))]
+mod system_trash;
 pub mod unique;
 
 pub use ops::{OpError, TrashOption};
@@ -114,8 +116,27 @@ pub fn write_no_follow(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
         use std::os::unix::fs::OpenOptionsExt;
         options.custom_flags(libc::O_NOFOLLOW);
     }
+    // Opening it empties it. When the new bytes do not fit then (a full
+    // disk), what is left is half of them, which is worse than no save: the
+    // old ones, whose room was just given back, go in again.
+    let there = std::fs::symlink_metadata(path);
+    let new = there.is_err();
+    let old = there
+        .is_ok_and(|m| m.is_file())
+        .then(|| std::fs::read(path));
     let mut file = options.open(path)?;
-    file.write_all(bytes)
+    let written = file.write_all(bytes);
+    if written.is_err() {
+        use std::io::Seek;
+        if let Some(Ok(old)) = old {
+            file.set_len(0).ok();
+            file.rewind().ok();
+            file.write_all(&old).ok();
+        } else if new {
+            std::fs::remove_file(path).ok();
+        }
+    }
+    written
 }
 
 #[derive(Debug)]
@@ -981,6 +1002,43 @@ mod tests {
         )
         .unwrap();
         dir
+    }
+
+    /// A save that does not fit leaves the file as it was, not cut short: a
+    /// merge would take the missing end for another program's change. The
+    /// disk is made full by a limit on the size of a file, in a process of
+    /// its own.
+    #[cfg(unix)]
+    #[test]
+    fn a_write_that_fails_halfway_leaves_the_old_bytes() {
+        const NAME: &str = "tests::a_write_that_fails_halfway_leaves_the_old_bytes";
+        let Ok(dir) = std::env::var("SCORIA_TEST_FULL_DISK") else {
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(dir.path().join("Note.md"), "old\n".repeat(1000)).unwrap();
+            let run = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", NAME])
+                .env("SCORIA_TEST_FULL_DISK", dir.path())
+                .output()
+                .unwrap();
+            assert!(run.status.success(), "{run:?}");
+            let left = std::fs::read_to_string(dir.path().join("Note.md")).unwrap();
+            assert_eq!(left, "old\n".repeat(1000));
+            assert!(!dir.path().join("New.md").exists());
+            return;
+        };
+        let limit = libc::rlimit {
+            rlim_cur: 4096,
+            rlim_max: 4096,
+        };
+        // SAFETY: both only change this process, which runs this test alone.
+        unsafe {
+            libc::signal(libc::SIGXFSZ, libc::SIG_IGN);
+            assert_eq!(libc::setrlimit(libc::RLIMIT_FSIZE, &limit), 0);
+        }
+        let new = "mine\n".repeat(1000);
+        for name in ["Note.md", "New.md"] {
+            assert!(write_no_follow(&Path::new(&dir).join(name), new.as_bytes()).is_err());
+        }
     }
 
     #[test]

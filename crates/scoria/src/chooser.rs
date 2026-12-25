@@ -7,6 +7,7 @@
 //! that, kept separate from the quick switcher because it picks from a
 //! given list rather than from the vault.
 
+use crate::a11y::{Accessible, ListFocus};
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme::Theme;
 use gpui::{
@@ -49,6 +50,8 @@ pub struct Chooser {
     /// that is unset or has nothing in it is reported.
     empty: SharedString,
     scroll: UniformListScrollHandle,
+    /// The highlighted row, as the field tells it to assistive technology.
+    a11y: ListFocus,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -62,7 +65,12 @@ impl Focusable for Chooser {
 
 impl Chooser {
     pub fn new(cx: &mut Context<Self>) -> Chooser {
-        let input = cx.new(|cx| TextInput::new("", cx));
+        let a11y = ListFocus::default();
+        let input = cx.new(|cx| {
+            let mut input = TextInput::new("", cx);
+            input.set_a11y_list(a11y.clone());
+            input
+        });
         let subscriptions =
             vec![
                 cx.subscribe(&input, |this, _, event: &InputEvent, cx| match event {
@@ -80,6 +88,7 @@ impl Chooser {
             selected: 0,
             empty: "Nothing to choose".into(),
             scroll: UniformListScrollHandle::new(),
+            a11y,
             _subscriptions: subscriptions,
         }
     }
@@ -193,6 +202,7 @@ impl Chooser {
         cx: &mut Context<Self>,
     ) -> Vec<gpui::Stateful<gpui::Div>> {
         let theme = cx.global::<Theme>().clone();
+        let count = self.matches.len();
         range
             .filter_map(|ix| {
                 let m = self.matches.get(ix)?;
@@ -216,6 +226,10 @@ impl Chooser {
                 Some(
                     div()
                         .id(("chooser-row", ix))
+                        // An option named by its text, its flair ("Active")
+                        // the description.
+                        .a11y_option(m.row.label.clone(), (ix + 1, count), selected)
+                        .when_some(flair.clone(), |d, flair| d.aria_description(flair))
                         .w_full()
                         .h(px(34.))
                         .px_3()
@@ -266,6 +280,7 @@ impl Render for Chooser {
         let rows = (count.min(12) as f32) * 34.;
         div()
             .id("chooser")
+            .a11y_dialog(None, None)
             .w(px(620.))
             .flex()
             .flex_col()
@@ -276,13 +291,28 @@ impl Render for Chooser {
             .shadow_lg()
             .p_2()
             .on_mouse_down_out(cx.listener(|_, _, _, cx| cx.emit(ChooserEvent::Close)))
+            // Before the field, which is told the list and its row by it.
+            .child(self.a11y.probe((count > 0).then(|| {
+                (
+                    vec!["chooser-options".into()],
+                    Some(vec![
+                        "chooser-list".into(),
+                        ("chooser-row", self.selected).into(),
+                    ]),
+                )
+            })))
             .child(self.input.clone())
             .when(count > 0, |d| {
                 d.child(
-                    uniform_list("chooser-list", count, cx.processor(Self::render_rows))
-                        .track_scroll(&self.scroll)
-                        .h(px(rows))
-                        .mt_2(),
+                    div()
+                        .id("chooser-options")
+                        .a11y_list_box(count)
+                        .mt_2()
+                        .child(
+                            uniform_list("chooser-list", count, cx.processor(Self::render_rows))
+                                .track_scroll(&self.scroll)
+                                .h(px(rows)),
+                        ),
                 )
             })
             .when(count == 0, |d| {

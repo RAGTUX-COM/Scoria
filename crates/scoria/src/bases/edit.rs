@@ -442,6 +442,86 @@ pub fn pill_suggestions(values: &[String], typed: &str, taken: &[String]) -> Vec
         .collect()
 }
 
+/// The suggestions a text cell shows for what it holds: the list cell's
+/// ([`pill_suggestions`]) with nothing left out, the value typed in full
+/// included and first.
+///
+/// Observed on 1.15.1 (`2026-12-25-text-cell-enter-unique-link-cursors.json`,
+/// `a01`): a cell holding `todo` opens over the one row `todo`, one holding
+/// `al` over `al`, `alps`, `alpha`, and `do` typed lists `done`, `doing`,
+/// `todo`. The first row is the one Enter takes ([`text_key`]), so the
+/// cell's own value has to lead for Enter on an untouched cell to change
+/// nothing. That is the value spelled as the cell spells it: where two
+/// notes hold `Todo` and `todo`, each one's cell leads with its own, and
+/// only a text no value spells exactly falls back to the one that differs
+/// by case (`DO` over `do`). Leading with whichever of the two came first
+/// rewrote `status: Todo` as `status: todo` on Enter in a cell that was
+/// only opened.
+pub fn text_suggestions(values: &[String], typed: &str) -> Vec<String> {
+    let mut found = pill_suggestions(values, typed, &[]);
+    let raw = typed;
+    let typed = typed.trim();
+    let exact = values
+        .iter()
+        .find(|v| *v == raw)
+        .or_else(|| values.iter().find(|v| *v == typed))
+        .or_else(|| values.iter().find(|v| v.eq_ignore_ascii_case(typed)));
+    if let Some(exact) = exact {
+        found.retain(|v| v != exact);
+        found.insert(0, exact.clone());
+        found.truncate(MAX_SUGGESTIONS);
+    }
+    found
+}
+
+/// What Enter or Tab does in a text cell.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TextMove {
+    /// The highlighted suggestion is written and the cell left, the
+    /// table's cursor staying on it.
+    Take(String),
+    /// What was typed is written and the cell left; Tab goes on to the
+    /// next cell.
+    Write,
+    /// Nothing is written and the cell stays open.
+    Stay,
+}
+
+/// What Enter and Tab do in a text cell, given the highlighted suggestion
+/// and whether the list has rows up.
+///
+/// Observed on 1.15.1 (`2026-12-25-text-cell-enter-unique-link-cursors.json`,
+/// `a01`). The first row is highlighted whenever the cell holds text that
+/// lists any, as it opens and as it is typed in, and **both keys take the
+/// highlighted row**: `do` and Enter wrote `done`, `do` and Tab wrote `done`
+/// too and left the cursor on the cell, an arrow first and either wrote
+/// `doing`. With no row (`zz`, or the list closed by Escape) they write the
+/// text, and Tab steps right. An empty cell opens with every value listed
+/// and none highlighted: Enter there does nothing and the cell stays open,
+/// Tab leaves it unwritten. Shift+Tab and a click elsewhere never take a
+/// row: `do` was written as `do`.
+pub fn text_key(key: PillKey, highlighted: Option<&str>, listed: bool) -> TextMove {
+    match (key, highlighted) {
+        (PillKey::Enter | PillKey::Tab, Some(pick)) => TextMove::Take(pick.to_string()),
+        (PillKey::Enter, None) if listed => TextMove::Stay,
+        _ => TextMove::Write,
+    }
+}
+
+/// What leaving a text or number cell writes: the text in the field, or
+/// nothing when it is the text the cell opened with.
+///
+/// Observed on 1.15.1 (`2026-12-25-text-cell-enter-unique-link-cursors.json`,
+/// `a01`): Tab in an empty cell left the note unchanged (`emptyTab`), and so
+/// did Enter and Tab in a cell whose value was not touched; a cell emptied
+/// with Backspace wrote the empty value (`clearedEnter`, `status:`). Written
+/// regardless, the empty text of a cell that was only opened put `stage:`
+/// into a note whose properties had no `stage`, on Tab, on Enter in a
+/// number cell and on a click elsewhere.
+pub fn typed_change<'a>(opened: &str, typed: &'a str) -> Option<&'a str> {
+    (typed != opened).then_some(typed)
+}
+
 /// A key that ends an item in a list cell's input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PillKey {
@@ -538,6 +618,12 @@ pub struct EditState {
     pub suggestions: bool,
     /// The keyboard-selected suggestion, when one is.
     pub suggest: Option<usize>,
+    /// Whether the open field has held text: a text cell emptied lists
+    /// nothing, where one opened empty lists every value.
+    pub had_text: bool,
+    /// The text a text or number cell opened with: left as it was, the
+    /// cell writes nothing ([`typed_change`]).
+    pub opened: String,
     /// Whether the frame after the cell opened was already asked for: the
     /// suggestion list hangs under the cell's box, which is measured only
     /// once the cell has painted.
@@ -1061,11 +1147,7 @@ impl BasesView {
                     this.list_cell_key(PillKey::Enter, window, cx);
                 }
                 InputEvent::Submit => {
-                    if let Some(pick) = this.selected_suggestion(cx) {
-                        this.take_suggestion(&pick, cx);
-                    }
-                    this.commit_cell_edit(cx);
-                    this.focus_view(window, cx);
+                    this.text_cell_key(PillKey::Enter, window, cx);
                 }
                 // Observed: the first Escape closes the suggestion list,
                 // the second leaves the cell without writing. On 1.15.1 the
@@ -1088,21 +1170,19 @@ impl BasesView {
                 }
                 InputEvent::Changed => {
                     this.editing.suggestions = this.cell_suggests();
-                    this.editing.suggest = None;
+                    // A text cell emptied lists nothing (`a01-clearedEnter`),
+                    // where one opened empty lists every value.
+                    let empty = this.suggestion_prefix(cx).is_empty();
+                    if this.is_text_cell() && empty && this.editing.had_text {
+                        this.editing.suggestions = false;
+                    }
+                    this.editing.had_text |= !empty;
                     // Typing is not the second Backspace: a pill the first
                     // one selected loses the selection.
                     if let Some(pills) = this.editing.pills.as_mut() {
                         pills.selected = None;
-                        // Typing in a list cell highlights the first match,
-                        // which Enter and Tab then take (observed: `bl` and
-                        // Enter wrote `blue`); an empty input highlights
-                        // nothing, and Enter there writes nothing.
-                        if !this.suggestion_prefix(cx).is_empty()
-                            && !this.cell_suggestions(cx).is_empty()
-                        {
-                            this.editing.suggest = Some(0);
-                        }
                     }
+                    this.highlight_first(cx);
                     cx.notify();
                 }
                 InputEvent::Down => this.move_suggestion(1, cx),
@@ -1161,6 +1241,8 @@ impl BasesView {
                 .map(|value| value.display())
                 .unwrap_or(fallback),
         };
+        self.editing.had_text = !shown.is_empty();
+        self.editing.opened = shown.clone();
         let field = self.cell_field(window, cx);
         // Observed (`s24` `escapeEdit`): typing `9.9` into a cell holding
         // `2.7` left `9.9`, so the value opens selected and typing replaces
@@ -1183,6 +1265,7 @@ impl BasesView {
             path,
             key,
         });
+        self.highlight_first(cx);
         cx.notify();
     }
 
@@ -1300,7 +1383,7 @@ impl BasesView {
             field.update(cx, |input, cx| input.set_text(text.to_string(), cx));
         }
         self.editing.suggestions = self.cell_suggests();
-        self.editing.suggest = None;
+        self.highlight_first(cx);
         cx.notify();
     }
 
@@ -1314,10 +1397,60 @@ impl BasesView {
             .is_some_and(|cell| has_suggestions(self.note_kind(&cell.key)))
     }
 
+    /// Whether the open cell is a text property's: one field holding the
+    /// whole value, where a list cell has pills.
+    fn is_text_cell(&self) -> bool {
+        use scoria_bases::rule::PropertyKind;
+        self.editing.pills.is_none()
+            && self.editing.cell.as_ref().is_some_and(|cell| {
+                matches!(
+                    self.note_kind(&cell.key),
+                    PropertyKind::Text | PropertyKind::Unknown
+                )
+            })
+    }
+
+    /// Highlights the first suggestion when the field holds text that lists
+    /// any, and none otherwise: what Enter and Tab then take. Observed for a
+    /// list cell (`bl` and Enter wrote `blue`; an empty input highlights
+    /// nothing) and for a text cell, as it opens and as it is typed in
+    /// ([`text_key`]).
+    fn highlight_first(&mut self, cx: &gpui::App) {
+        let first = (self.editing.pills.is_some() || self.is_text_cell())
+            && !self.suggestion_prefix(cx).is_empty()
+            && !self.cell_suggestions(cx).is_empty();
+        self.editing.suggest = first.then_some(0);
+    }
+
+    /// Enter or Tab in an open text or number cell, answering whether what
+    /// was typed was written and the cell left, which is when Tab steps on.
+    /// What each does is [`text_key`]'s.
+    pub(super) fn text_cell_key(
+        &mut self,
+        key: PillKey,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let highlighted = self.selected_suggestion(cx);
+        // Only a text cell opens over a list with no row highlighted.
+        let listed = self.is_text_cell() && !self.cell_suggestions(cx).is_empty();
+        let wrote_typed = match text_key(key, highlighted.as_deref(), listed) {
+            TextMove::Stay => return false,
+            TextMove::Take(pick) => {
+                self.take_suggestion(&pick, cx);
+                false
+            }
+            TextMove::Write => true,
+        };
+        self.commit_cell_edit(cx);
+        self.focus_view(window, cx);
+        wrote_typed
+    }
+
     /// The part of the field a suggestion completes: the whole text for a
     /// text property and for a list's pill input, the item after the last
     /// comma for a list edited as text.
-    fn suggestion_prefix(&self, cx: &Context<Self>) -> String {
+    fn suggestion_prefix(&self, cx: &gpui::App) -> String {
         let text = self
             .editing
             .field
@@ -1346,7 +1479,7 @@ impl BasesView {
 
     /// The values the open cell's property holds elsewhere, narrowed by
     /// what is typed and without the typed value itself.
-    pub(super) fn cell_suggestions(&self, cx: &Context<Self>) -> Vec<String> {
+    pub(super) fn cell_suggestions(&self, cx: &gpui::App) -> Vec<String> {
         let Some(cell) = self.editing.cell.as_ref() else {
             return Vec::new();
         };
@@ -1362,11 +1495,39 @@ impl BasesView {
         if self.editing.pills.is_some() {
             return pill_suggestions(self.values_of(&cell.key), &prefix, taken);
         }
+        if self.is_text_cell() {
+            // The text as the field holds it, case and spaces kept: the
+            // value spelled that way is the row that leads.
+            let typed = self
+                .editing
+                .field
+                .as_ref()
+                .map(|f| f.read(cx).text().to_string())
+                .unwrap_or_default();
+            return text_suggestions(self.values_of(&cell.key), &typed);
+        }
         // The filter's value field narrows the same way, without the
         // pills it has. Observed for the cell (`s24` `cells.tags`): the
         // `tags` cell of a note tagged `rock` listed `glass`, `trip`,
         // `volcanic`, `rock` left out; with `newtag` typed it was gone.
         super::toolbar_filter::value_suggestions(self.values_of(&cell.key), &prefix, taken)
+    }
+
+    /// The open cell's field for the control socket: its text and the
+    /// suggestions listed under it, `null` with no cell open.
+    pub fn cell_field_json(&self, cx: &gpui::App) -> Json {
+        let Some(field) = self
+            .editing
+            .field
+            .as_ref()
+            .filter(|_| self.editing.cell.is_some())
+        else {
+            return Json::Null;
+        };
+        json!({
+            "text": field.read(cx).text(),
+            "listed": self.cell_suggestions(cx),
+        })
     }
 
     /// The keyboard-selected suggestion.
@@ -1637,7 +1798,11 @@ impl BasesView {
                     self.write_cell_value(&edit.path, &edit.key, value, cx);
                 }
             }
-            None => self.write_cell(&edit.path, &edit.key, &typed, cx),
+            None => {
+                if let Some(typed) = typed_change(&self.editing.opened, &typed) {
+                    self.write_cell(&edit.path, &edit.key, typed, cx);
+                }
+            }
         }
         cx.notify();
     }
@@ -2330,6 +2495,87 @@ mod tests {
 
     /// The run's own notes, `new` typed and one Escape: the bytes read back
     /// (`s01-list` and `s01-listEmpty`, `escape.note`).
+    /// The 2026-12-25 probe's `a01` cases, by what was highlighted and
+    /// listed when the key came.
+    #[test]
+    fn what_enter_and_tab_do_in_a_text_cell() {
+        use PillKey::{Enter, Escape, Tab};
+        let take = |pick: &str| TextMove::Take(pick.to_string());
+        // `do` typed: `done` highlighted, taken by either key.
+        assert_eq!(text_key(Enter, Some("done"), true), take("done"));
+        assert_eq!(text_key(Tab, Some("done"), true), take("done"));
+        // An arrow moved the highlight.
+        assert_eq!(text_key(Enter, Some("doing"), true), take("doing"));
+        // `zz`, or the list closed by Escape: the text.
+        assert_eq!(text_key(Enter, None, false), TextMove::Write);
+        assert_eq!(text_key(Tab, None, false), TextMove::Write);
+        // An empty cell, every value listed and none highlighted.
+        assert_eq!(text_key(Enter, None, true), TextMove::Stay);
+        assert_eq!(text_key(Tab, None, true), TextMove::Write);
+        // Escape is not this table's.
+        assert_eq!(text_key(Escape, Some("done"), true), TextMove::Write);
+    }
+
+    /// A cell that was only opened writes nothing when it is left, whatever
+    /// key or click leaves it: an empty one adds no empty property to the
+    /// note (`a01-emptyTab`), and one emptied or retyped writes what it
+    /// holds (`a01-clearedEnter`).
+    #[test]
+    fn a_cell_left_as_it_opened_writes_nothing() {
+        assert_eq!(typed_change("", ""), None);
+        assert_eq!(typed_change("todo", "todo"), None);
+        assert_eq!(typed_change("12", "12"), None);
+        assert_eq!(typed_change("todo", ""), Some(""));
+        assert_eq!(typed_change("", "todo"), Some("todo"));
+        assert_eq!(typed_change("Todo", "todo"), Some("todo"));
+        assert_eq!(typed_change("todo", "todo "), Some("todo "));
+    }
+
+    /// What each probed cell listed, the highlighted row first.
+    #[test]
+    fn a_text_cells_own_value_leads_its_suggestions() {
+        let status: Vec<String> = ["doing", "done", "todo"].map(String::from).to_vec();
+        assert_eq!(text_suggestions(&status, "todo"), ["todo"]);
+        assert_eq!(text_suggestions(&status, "do"), ["done", "doing", "todo"]);
+        assert_eq!(text_suggestions(&status, "DO"), ["done", "doing", "todo"]);
+        assert_eq!(text_suggestions(&status, "doing"), ["doing"]);
+        assert!(text_suggestions(&status, "zz").is_empty());
+        // An empty cell lists every value.
+        assert_eq!(text_suggestions(&status, ""), ["doing", "done", "todo"]);
+        // `al` over `al`, `alpha`, `alps`: Enter on the untouched cell, or
+        // with `al` typed over `alpha`, wrote `al`.
+        let stage: Vec<String> = ["al", "alpha", "alps"].map(String::from).to_vec();
+        assert_eq!(text_suggestions(&stage, "al")[0], "al");
+        assert_eq!(text_suggestions(&stage, "al").len(), 3);
+        assert_eq!(text_suggestions(&stage, "AL")[0], "al");
+        // Two notes spelling one value two ways: each cell leads with its
+        // own spelling, whichever the property lists first, so Enter on
+        // an untouched cell writes nothing; a spelling neither has takes
+        // the first that differs by case alone.
+        for values in [["todo", "Todo", "tod"], ["Todo", "todo", "tod"]] {
+            let values: Vec<String> = values.map(String::from).to_vec();
+            assert_eq!(text_suggestions(&values, "Todo")[0], "Todo");
+            assert_eq!(text_suggestions(&values, "todo")[0], "todo");
+            assert_eq!(text_suggestions(&values, "tod")[0], "tod");
+            assert_eq!(text_suggestions(&values, "TODO")[0], values[0]);
+            assert_eq!(text_suggestions(&values, "Todo").len(), 2);
+        }
+        // Case folded past ASCII, and a value that keeps a space at its end.
+        let accents: Vec<String> = ["ärger", "Ärger", " x ", "x"].map(String::from).to_vec();
+        assert_eq!(text_suggestions(&accents, "Ärger")[0], "Ärger");
+        assert_eq!(text_suggestions(&accents, "ärger")[0], "ärger");
+        assert_eq!(text_suggestions(&accents, " x ")[0], " x ");
+        assert_eq!(text_suggestions(&accents, "x")[0], "x");
+        // The value itself is listed even past the list's length.
+        let many: Vec<String> = (0..MAX_SUGGESTIONS + 5)
+            .map(|i| format!("a{i:02}x"))
+            .chain(["x".to_string()])
+            .collect();
+        let listed = text_suggestions(&many, "x");
+        assert_eq!(listed[0], "x");
+        assert_eq!(listed.len(), MAX_SUGGESTIONS);
+    }
+
     #[test]
     fn escape_in_a_list_cell_writes_the_observed_notes() {
         for (before, after) in [

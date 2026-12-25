@@ -16,6 +16,7 @@
 //! one row's control, a value that cannot change is a disabled field, and a
 //! choice is a dropdown.
 
+use crate::a11y::Accessible;
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme::Theme;
 use gpui::{
@@ -594,6 +595,7 @@ impl Render for Prompt {
             wash_hover.a = 0.2;
             div()
                 .id(("prompt-button", ix))
+                .a11y_button(label.clone())
                 .px_3()
                 .py_1()
                 .rounded_md()
@@ -624,8 +626,24 @@ impl Render for Prompt {
                 })
                 .child(label)
         };
-        div()
+        // The dialog, for assistive technology. A prompt without a field
+        // holds the keyboard on its own box, so the box is the dialog and
+        // is told as the focus. A prompt with a field tracks the field's
+        // handle on the box (below), and a box with a node would claim the
+        // focus the field's node claims, which gpui refuses; there the
+        // dialog is an element around the box, and the field inside it has
+        // the focus.
+        let own = self.spec.input.is_none();
+        let title = Some(self.spec.title.clone());
+        let detail = Some(SharedString::from(self.spec.detail.join("\n")));
+        let dialog = (!own).then(|| {
+            div()
+                .id("prompt-dialog")
+                .a11y_dialog(title.clone(), detail.clone())
+        });
+        let prompt = div()
             .id("prompt")
+            .when(own, |d| d.a11y_dialog(title, detail))
             .key_context("Prompt")
             // gpui focuses a tracked handle on every mouse-down inside the
             // element, so this has to be the same handle `Focusable` hands
@@ -752,6 +770,10 @@ impl Render for Prompt {
                         }
                         els
                     }),
-            )
+            );
+        match dialog {
+            Some(dialog) => dialog.child(prompt).into_any_element(),
+            None => prompt.into_any_element(),
+        }
     }
 }

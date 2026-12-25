@@ -5034,6 +5034,15 @@ properties (text, number, list, checkbox), a table and a nested list.
 - **The window closed with a field open**: a property's value and a property's name typed and
   not left are **lost** (the bytes unchanged at the next launch); a table cell's text is
   saved (`| Q1  | 2   |`); a name typed in the inline title renames nothing.
+- **Every other way out of the view writes the field** (steps `s04` to `s07`, a second run the
+  same day, the title "Obsidian 1.15.1" before and after). With `Q` typed and not entered in
+  `status`'s value, in `rating`'s name and in a table cell, the note read `status: draftQ`,
+  `ratinQg: 3` and `| Q1  | 2   |` 300 ms after each of: the tab closed (`workspace:close`,
+  Ctrl+W); another note opened in the tab (`leaf.openFile`, and the quick switcher by the
+  keyboard); another tab of the group shown (`workspace:next-tab`, Ctrl+Tab, a click on its
+  header); and a popout window holding the note closed (`workspace:close-window`, and the
+  window's own `close()`), the main window staying up. Only the last window going loses a
+  property field.
 
 Not looked at: the File properties pane and the reading view's block, a Bases cell, a canvas
 card, and a field with an input method's composition open.
@@ -5049,6 +5058,32 @@ card, and a field with an input method's composition open.
   (`Editor::commit_open_fields`, from `Workspace::set_mode` and `Editor::set_live_preview`).
   The field used to stay open and unseen in Source mode, where typing went to it and not to
   the note.
+- Every other way out of a view writes them too, as Obsidian does (landed 2026-12-25): the
+  tab closed, another note opened in the tab (a link, the switcher, back and forward), another
+  tab shown, a new tab, the group closed, a popout window closed (its own close or
+  `workspace:close-window`), and the keyboard going to another group -- a click in another
+  pane, a split, another window brought forward -- which is the field's blur. The note is
+  saved at once. Until then each of these dropped a property's value or name and a callout
+  table's cell, in Live Preview's block, the reading view's and a canvas card's alike, unless
+  the tab being shown was in another mode. There is one place for it,
+  `Workspace::leave_fields`, reached from where a view is let go and not from each command:
+  `show_file` when another file takes the tab, `show_empty`, `load_group` for every group but
+  the one taking the keyboard, `close_group`; a page preview being edited writes its field in
+  `truncate_previews`, when Escape or a press outside takes it down. A field opened and not
+  typed into writes nothing (the file's modification time stays), a name another row has is
+  not written, and a composition is written as it stands, all as below: it is the same
+  `Editor::commit_open_fields`. **Not driven**: the page preview's field, since a synthetic
+  pointer raises no popover in the headless session; and an input method's composition over
+  these routes.
+- **One note in two panes.** A view of a note that holds nothing unsaved takes the note as
+  another view of it just saved it, at once and not when the group is next shown
+  (`Editor::takes_a_save`, in `Workspace::saved`; a reading view is rebuilt from it). So a
+  property written in the left pane is there when the right pane's field is written, and a
+  quit with a field open in each pane writes one editor at a time, each saved before the next:
+  `status` and `rating`, a line apart, both land in the note. Written together they were two
+  edits of the older text, which no three-way merge can fit a line apart, and the second went
+  to a copy, `Note 1.md`. A view with a table cell or a composition open does not take the
+  save, and merges when its own is due, as before.
 - Save leaves the field open and unwritten, as Obsidian does.
 - **Quit writes every open field, which Obsidian does not**: a property's value or name, a
   table cell in a callout (a cell elsewhere is in the buffer on every key already), a Bases
@@ -5056,7 +5091,8 @@ card, and a field with an input method's composition open.
   (`Workspace::on_quit`). A departure on purpose: nothing typed is dropped. A Bases cell
   opened and not typed into writes nothing. The inline title is the exception and renames
   nothing, as in Obsidian: a rename rewrites links in other files and is not started on the
-  way out. "Reload app without saving" writes none of it, as its name says.
+  way out. "Reload app without saving" writes none of it, as its name says: the fields are
+  closed unwritten (`Editor::drop_open_fields`) before its groups close.
 - A composition an input method still has open when a field is written is written as it
   stands, once: what the input method sends afterwards for that composition -- its last
   steps, and its commit -- is dropped (`inline_field::LeftComposition`). The commit is known
@@ -5066,7 +5102,7 @@ card, and a field with an input method's composition open.
   sway's `input-method-v2` over a switch to Source mode and over a quit (`ni` composed in
   `status`'s value left `status: draftni` each time); fcitx and ibus were not installed.
 - **A name another row has is not written**, by any way of leaving the field (Tab, Enter,
-  Shift+Tab, a click away, a switch of mode, a quit): a new row named `status` beside
+  Shift+Tab, a click away, a switch of mode, a tab closed or left, a quit): a new row named `status` beside
   `status: draft`, or `rating` renamed to `status` (`properties::takes_a_rows_name`). Tab and
   Enter go on to the value of the row that has the name. Written, the new row emptied the
   other's value and the rename left the key twice, which Obsidian reads as no properties at

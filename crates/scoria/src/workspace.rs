@@ -9404,6 +9404,8 @@ impl Workspace {
         if !self.rescue_for_reload(cx) {
             return;
         }
+        // So is what a field holds, which a closing group would write.
+        self.drop_open_fields(cx);
         self.current = None;
         self.forget_vault(cx);
         self.history.clear();
@@ -10134,6 +10136,11 @@ impl Workspace {
     }
 
     fn show_file(&mut self, path: &str, state: &Arc<VaultState>, cx: &mut Context<Self>) {
+        if self.current.as_deref() != Some(path) {
+            // Another file takes the view: one opened in the tab, another
+            // tab's, the one a closed tab leaves behind.
+            self.leave_fields(self.active_group, cx);
+        }
         let opening = std::mem::take(&mut self.opening_note);
         let previous = self.current.replace(path.to_string());
         let reshown = previous.as_deref() == Some(path);
@@ -11385,6 +11392,15 @@ impl Workspace {
     fn truncate_previews(&mut self, keep: usize, cx: &mut Context<Self>) {
         if self.hover_preview.shown.len() <= keep {
             return;
+        }
+        // A field open in a popover that goes is written first, as a press
+        // outside the field writes it.
+        for shown in &self.hover_preview.shown[keep..] {
+            if let Some(editor) = shown.editing.clone() {
+                editor.update(cx, |e, cx| {
+                    e.commit_open_fields(cx);
+                });
+            }
         }
         self.flush_preview_save(cx);
         self.rescue_previews(keep, cx);
@@ -15467,6 +15483,7 @@ impl Workspace {
     /// A buffer with unsaved edits nowhere else stays, marked as saved
     /// nowhere, the way a file that went away leaves it.
     fn show_empty(&mut self, state: &Arc<VaultState>, cx: &mut Context<Self>) {
+        self.leave_fields(self.active_group, cx);
         let was = self
             .current
             .clone()
@@ -15751,6 +15768,13 @@ impl Workspace {
     /// off screen is let go of the way the watcher would have.
     fn load_group(&mut self, ix: usize, cx: &mut Context<Self>) {
         self.reset_preview(cx);
+        // The keyboard leaves every other group, and a field open in one
+        // of them is written as its blur writes it. Saved once this group
+        // is the live one.
+        let mut left_fields = false;
+        for other in (0..self.groups.len()).filter(|other| *other != ix) {
+            left_fields |= self.commit_group_fields(other, cx);
+        }
         self.active_group = ix;
         let group = &self.groups[ix];
         let id = group.id;
@@ -15792,6 +15816,9 @@ impl Workspace {
             }
             (None, Some(state)) => self.show_empty(&state, cx),
             (_, None) => {}
+        }
+        if left_fields {
+            self.flush_save(cx);
         }
         // The one timer that went was every group's.
         self.retry_held(cx);
@@ -17110,6 +17137,9 @@ impl Workspace {
                 self.remember_closed(i, tab);
             }
         }
+        // What a field of the group holds goes into its note first, which
+        // is then among what is saved.
+        self.commit_group_fields(ix, cx);
         self.rescue_group(id, cx);
         let window = in_window.map(|wix| self.windows[wix].id);
         let mut parent = self.tree(window).path_to(id).unwrap_or_default();
@@ -19097,6 +19127,83 @@ impl Workspace {
             .update(cx, |s, cx| s.set_ribbon_hidden(items, cx));
     }
 
+    /// The fields open in group `ix`'s views are written into their text, as
+    /// the keyboard leaving them writes them ([`Editor::commit_open_fields`]):
+    /// in its note, and in the card open in its canvas. Says whether one was
+    /// open; nothing is saved here.
+    fn commit_group_fields(&mut self, ix: usize, cx: &mut Context<Self>) -> bool {
+        let Some(group) = self.groups.get(ix) else {
+            return false;
+        };
+        let (editor, canvas) = (group.editor.clone(), group.canvas.clone());
+        let note = editor.update(cx, |e, cx| e.commit_open_fields(cx));
+        let card = canvas.update(cx, |c, cx| c.commit_open_fields(cx));
+        if note {
+            self.reading_follows_editor(&editor, cx);
+        }
+        note || card
+    }
+
+    /// The reading view of the group `editor` is in, when that is what the
+    /// group shows of the editor's note, is rebuilt from the editor's text:
+    /// for a change made there that is not the reader's own -- a field
+    /// written as its group was left, another view's save taken in -- and
+    /// in whichever group, the active one or not.
+    pub(super) fn reading_follows_editor(
+        &mut self,
+        editor: &Entity<Editor>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(state) = self.state.clone() else {
+            return;
+        };
+        let Some(ix) = self.groups.iter().position(|g| g.editor == *editor) else {
+            return;
+        };
+        let group = &self.groups[ix];
+        let shown = match group.tabs.get(group.active_tab) {
+            _ if ix == self.active_group => self.current.clone().map(|path| (path, self.mode)),
+            Some(tab) => tab.path.clone().map(|path| (path, tab.mode)),
+            None => None,
+        };
+        let Some((path, ViewMode::Reading)) = shown else {
+            return;
+        };
+        let text = editor.read(cx).text().to_string();
+        if editor.read(cx).name.as_ref() != path.as_str() {
+            return;
+        }
+        if ix == self.active_group {
+            self.count_note(&text);
+        }
+        let model = reading::build_with(&path, &text, state.as_ref(), state.build_options());
+        let reading = self.groups[ix].reading.clone();
+        reading.update(cx, |r, cx| r.set_note(Some(path), model, cx));
+        cx.notify();
+    }
+
+    /// The view of group `ix` is left: text typed into a field of it and
+    /// not entered is written into its note and saved, as Obsidian's field
+    /// writes it when it loses the keyboard
+    /// ([[Specification#Observed leaving an open field, Obsidian 1.15.1]]).
+    /// A field nothing was typed into leaves the note as it is, and nothing
+    /// is written.
+    ///
+    /// Every way out of a view comes to one of four places, and each of
+    /// them comes here or to [`Self::commit_group_fields`], so a new route
+    /// has nothing to remember: [`Self::show_file`] (another file takes the
+    /// tab -- opened in it, another tab shown, the tab closed),
+    /// [`Self::show_empty`], [`Self::load_group`] (the keyboard goes to
+    /// another group) and [`Self::close_group`] (a group or a popout
+    /// closes). A popover's editor goes through
+    /// [`Self::truncate_previews`]; a switch of mode, a quit, a vault
+    /// switch and a delete write the fields themselves.
+    fn leave_fields(&mut self, ix: usize, cx: &mut Context<Self>) {
+        if self.commit_group_fields(ix, cx) {
+            self.flush_save(cx);
+        }
+    }
+
     /// Text typed into a field of a note and not entered is written into
     /// the note, in every editor there is, as the keyboard leaving the field
     /// writes it ([`Editor::commit_open_fields`]): a property's name or
@@ -19104,24 +19211,45 @@ impl Workspace {
     /// then has it. Obsidian 1.15.1 loses what a property's field holds when
     /// its window closes; here nothing typed is dropped by a quit
     /// ([[Specification#Observed leaving an open field, Obsidian 1.15.1]]).
+    ///
+    /// One editor at a time, each saved before the next is written: two
+    /// views of one note then write their fields one after the other into
+    /// the same text ([`Self::saved`] hands it on), where two edits of the
+    /// older text, a line apart, went to a merge that cannot fit them and
+    /// left the second in a copy.
     fn commit_open_fields(&mut self, cx: &mut Context<Self>) {
-        let mut editors: Vec<Entity<Editor>> =
-            self.groups.iter().map(|g| g.editor.clone()).collect();
-        editors.extend(
-            self.hover_preview
-                .shown
-                .iter()
-                .filter_map(|s| s.editing.clone()),
-        );
-        for editor in editors {
-            editor.update(cx, |e, cx| {
-                e.commit_open_fields(cx);
-            });
+        for editor in self.field_editors() {
+            if editor.update(cx, |e, cx| e.commit_open_fields(cx)) {
+                self.write_buffer(&editor, cx);
+            }
         }
         let canvases: Vec<Entity<CanvasView>> =
             self.groups.iter().map(|g| g.canvas.clone()).collect();
         for canvas in canvases {
             canvas.update(cx, |c, cx| c.commit_open_fields(cx));
+        }
+    }
+
+    /// Every editor of a note a field can be open in: each group's, and
+    /// the popovers being edited.
+    fn field_editors(&self) -> Vec<Entity<Editor>> {
+        let groups = self.groups.iter().map(|g| g.editor.clone());
+        let previews = self.hover_preview.shown.iter();
+        groups
+            .chain(previews.filter_map(|s| s.editing.clone()))
+            .collect()
+    }
+
+    /// The open fields are closed and none of them written
+    /// ([`Editor::drop_open_fields`]).
+    fn drop_open_fields(&mut self, cx: &mut Context<Self>) {
+        for editor in self.field_editors() {
+            editor.update(cx, |e, cx| e.drop_open_fields(cx));
+        }
+        let canvases: Vec<Entity<CanvasView>> =
+            self.groups.iter().map(|g| g.canvas.clone()).collect();
+        for canvas in canvases {
+            canvas.update(cx, |c, cx| c.drop_open_fields(cx));
         }
     }
 

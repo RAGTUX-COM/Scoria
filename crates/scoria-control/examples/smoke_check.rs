@@ -8,7 +8,7 @@
 //!     [--timeout <secs>] [--only <check>]
 //! ```
 //!
-//! Four starts of the app, each on a throwaway vault with a configuration
+//! Five starts of the app (four on Windows), each on a throwaway vault with a configuration
 //! folder of its own (`SCORIA_CONFIG_DIR`), so nothing of the machine's is
 //! read or written:
 //!
@@ -25,6 +25,9 @@
 //!   (`notice_action`) writes them and `quit` goes through.
 //! - `quit-canvas`: a card of a canvas nudged and Ctrl+Q pressed at once.
 //!   After the exit the canvas holds the card where it was moved to.
+//! - `term-note` (Unix): as `quit-note`, but the app is sent SIGTERM, as a
+//!   logout, a shutdown and `kill` send it, instead of the key. It exits
+//!   with success, and the note and the layout are written all the same.
 //! - `config-outside`: `app.json`, `bookmarks.json` and `hotkeys.json`
 //!   rewritten by this process while the app runs. A setting toggled and a
 //!   bookmark added in the app straight afterwards leave what was written
@@ -62,6 +65,8 @@ const CHECKS: &[(&str, Check)] = &[
     ("quit-note", quit_saves_a_note),
     ("outside-change", outside_change),
     ("quit-canvas", quit_saves_a_canvas),
+    #[cfg(unix)]
+    ("term-note", sigterm_saves_a_note),
     ("config-outside", config_changed_outside),
 ];
 
@@ -156,31 +161,37 @@ fn quit_saves_a_note(run: &Run) -> Result<(), String> {
     app.type_text(TYPED)?;
     app.press_quit()?;
     app.wait_exit()?;
+    app.expect_note_and_layout("Ctrl+Q", "Quit.md", TYPED)
+}
 
-    // Both are looked at, so that a failure says whether the note, the
-    // layout or both went unwritten.
-    let mut lost = Vec::new();
-    let note = app.read("Quit.md")?;
-    if !note.contains(TYPED) {
-        lost.push(format!(
-            "Ctrl+Q lost the typing: expected Quit.md to hold {TYPED:?}, its bytes are {note:?}"
-        ));
+/// SIGTERM straight after typing: no key asks the app to quit, and it has
+/// to save as if one had. The autosave has not run and the layout's own
+/// write (a second after the tab opened) may not have either.
+#[cfg(unix)]
+fn sigterm_saves_a_note(run: &Run) -> Result<(), String> {
+    const TYPED: &str = "typed just before the signal ";
+    let mut app = App::start(
+        run,
+        "term",
+        &[
+            ("Welcome.md", "# Welcome\n\nStarted by CI.\n"),
+            ("Term.md", "first line\nsecond line\n"),
+        ],
+    )?;
+    app.open("Welcome.md")?;
+    app.call("command", json!({"id": "workspace:new-tab"}))?;
+    app.open("Term.md")?;
+    app.type_text(TYPED)?;
+    let sent = Command::new("kill")
+        .args(["-TERM", &app.child.id().to_string()])
+        .status();
+    match sent {
+        Ok(status) if status.success() => {}
+        other => return Err(format!("could not send SIGTERM to the app: {other:?}")),
     }
-    match app.read(".obsidian/workspace.json") {
-        Ok(layout) if layout.contains("\"Quit.md\"") => {}
-        Ok(layout) => lost.push(format!(
-            "Ctrl+Q did not write the layout: expected workspace.json to name the tab on \
-             \"Quit.md\" opened just before it, its bytes are {layout}"
-        )),
-        Err(e) => lost.push(format!(
-            "Ctrl+Q wrote no layout, which was to name the tab on \"Quit.md\": {e}"
-        )),
-    }
-    if lost.is_empty() {
-        Ok(())
-    } else {
-        Err(lost.join("; and "))
-    }
+    // Ended by the signal itself, the status is not a success.
+    app.wait_exit()?;
+    app.expect_note_and_layout("SIGTERM", "Term.md", TYPED)
 }
 
 /// Another program writes the note while it has unsaved typing.
@@ -603,6 +614,35 @@ impl App {
         };
         self.wait_state(&format!("{what} (a notice with {part:?} in it)"), shown)
             .map(|_| ())
+    }
+
+    /// After the app has gone by way of `how`: the note at `path` holds
+    /// `typed`, and `workspace.json` names the tab it was opened in. Both
+    /// are looked at, so that a failure says whether the note, the layout
+    /// or both went unwritten.
+    fn expect_note_and_layout(&self, how: &str, path: &str, typed: &str) -> Result<(), String> {
+        let mut lost = Vec::new();
+        let note = self.read(path)?;
+        if !note.contains(typed) {
+            lost.push(format!(
+                "{how} lost the typing: expected {path} to hold {typed:?}, its bytes are {note:?}"
+            ));
+        }
+        match self.read(".obsidian/workspace.json") {
+            Ok(layout) if layout.contains(&format!("\"{path}\"")) => {}
+            Ok(layout) => lost.push(format!(
+                "{how} did not write the layout: expected workspace.json to name the tab on \
+                 \"{path}\" opened just before it, its bytes are {layout}"
+            )),
+            Err(e) => lost.push(format!(
+                "{how} wrote no layout, which was to name the tab on \"{path}\": {e}"
+            )),
+        }
+        if lost.is_empty() {
+            Ok(())
+        } else {
+            Err(lost.join("; and "))
+        }
     }
 
     /// The file at vault path `path`, read from the disk by this process.

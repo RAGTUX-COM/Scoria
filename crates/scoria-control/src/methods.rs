@@ -605,6 +605,12 @@ pub const METHODS: &[MethodSpec] = &[
         ],
     ),
     m(
+        "panic",
+        "Panic on the main thread, inside the window's update, to test what a crash leaves on \
+         disk: each unsaved text in a copy beside its file. No reply; the app is gone.",
+        NONE,
+    ),
+    m(
         "quit",
         "Quit the app. The reply is written before it exits. An error, and no quit, when unsaved \
          edits could be written neither to their file nor to a copy; a second call gives them up.",

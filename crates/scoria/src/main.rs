@@ -413,6 +413,136 @@ fn attach_parent_console() {
     let _ = unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
 }
 
+/// The app is going and nothing can stop it: the main window saves what a
+/// quit saves, and copies what a quit would have stayed for
+/// ([`Workspace::on_termination`]). A window that is closed, or is being
+/// updated right now, has no answer; there is nothing more to try then.
+fn save_before_going(cx: &mut App) {
+    if let Some(main) = main_window::handle(cx) {
+        main.update(cx, |ws, _, cx| ws.on_termination(cx)).ok();
+    }
+}
+
+/// Whether `signal` was set to be ignored by whoever started the app
+/// (`nohup` does that to SIGHUP, a shell to a background job's SIGINT): it
+/// stays ignored then.
+#[cfg(unix)]
+fn is_ignored(signal: libc::c_int) -> bool {
+    // SAFETY: with no new action given, `sigaction` only reads the present
+    // one into `old`, which is a plain struct of integers and pointers.
+    unsafe {
+        let mut old: libc::sigaction = std::mem::zeroed();
+        libc::sigaction(signal, std::ptr::null(), &mut old) == 0
+            && old.sa_sigaction == libc::SIG_IGN
+    }
+}
+
+/// SIGTERM, SIGINT and SIGHUP (a `kill`, a logout or shutdown, Ctrl+C in
+/// the terminal the app was started from, that terminal closing) save
+/// everything and quit, instead of ending the process where it stands.
+///
+/// The handler itself only writes a byte to a pipe (`async-signal` on
+/// `signal-hook-registry`); the saving is done here, on the main thread,
+/// between two events like any other task. The handlers stay installed, so
+/// a second signal during the save waits its turn and cannot cut a file
+/// short. A process that no longer runs its event loop does not get here:
+/// [`end_unanswered`] ends that one.
+#[cfg(unix)]
+fn quit_on_signals(cx: &mut App) {
+    use async_signal::{Signal, Signals};
+    use futures::StreamExt;
+    use std::sync::atomic::Ordering;
+    let heard: Vec<Signal> = [Signal::Term, Signal::Int, Signal::Hup]
+        .into_iter()
+        .filter(|signal| !is_ignored(*signal as libc::c_int))
+        .collect();
+    let Ok(mut signals) = Signals::new(heard.iter().copied()) else {
+        return;
+    };
+    // Heard a second time, by a thread of its own.
+    if let Ok(watched) = Signals::new(heard) {
+        end_unanswered(watched);
+    }
+    cx.spawn(async move |cx| {
+        while signals.next().await.is_some() {
+            SIGNAL_TAKEN.store(true, Ordering::SeqCst);
+            cx.update(|cx| {
+                save_before_going(cx);
+                control::cleanup();
+                cx.quit();
+            });
+        }
+    })
+    .detach();
+}
+
+/// The main thread has taken a signal and is saving, or has saved: from
+/// here on it is given all the time it needs.
+#[cfg(unix)]
+static SIGNAL_TAKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// How long the main thread has to take a signal before the process is
+/// ended without it.
+#[cfg(unix)]
+const SIGNAL_PATIENCE: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// Whether a signal heard `waited` ago is given up on: the main thread has
+/// not `taken` it in [`SIGNAL_PATIENCE`], so it is not running its event
+/// loop and never will save. Not while it is `writing` a file, which is the
+/// one thing it may be slow at that must not be cut (a save to a share that
+/// answers late), and never once it has taken the signal.
+#[cfg(unix)]
+fn gives_up_on_signal(waited: std::time::Duration, taken: bool, writing: bool) -> bool {
+    !taken && !writing && waited >= SIGNAL_PATIENCE
+}
+
+/// SIGTERM always ends the app: when the main thread does not take a signal
+/// (it hangs, in a loop or in a read that never answers), a thread of its
+/// own ends the process [`SIGNAL_PATIENCE`] later, by the signal's own
+/// default so whoever sent it sees what it would have seen before the app
+/// heard signals. The unsaved text as last noted for the panic hook goes to
+/// copies first ([`workspace::copy_noted_unsaved`]).
+#[cfg(unix)]
+fn end_unanswered(mut signals: async_signal::Signals) {
+    use futures::StreamExt;
+    use std::sync::atomic::Ordering;
+    let watch = move || {
+        // Parked until the first signal; `async-io`'s own thread wakes it.
+        let Some(Ok(signal)) = futures::executor::block_on(signals.next()) else {
+            return;
+        };
+        let heard = std::time::Instant::now();
+        let given_up = || {
+            let taken = SIGNAL_TAKEN.load(Ordering::SeqCst);
+            gives_up_on_signal(heard.elapsed(), taken, scoria_vault::write_in_flight())
+        };
+        while !SIGNAL_TAKEN.load(Ordering::SeqCst) {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            if !given_up() {
+                continue;
+            }
+            workspace::copy_noted_unsaved();
+            // The copies took a moment: the main thread may be back.
+            if !given_up() {
+                continue;
+            }
+            control::cleanup();
+            let signal = signal as libc::c_int;
+            // SAFETY: `signal` and `raise` are async-signal-safe calls with
+            // plain integer arguments; putting the default action back and
+            // raising the signal ends the process as the signal would have.
+            unsafe {
+                libc::signal(signal, libc::SIG_DFL);
+                libc::raise(signal);
+                libc::_exit(128 + signal);
+            }
+        }
+    };
+    let _ = std::thread::Builder::new()
+        .name("signals".into())
+        .spawn(watch);
+}
+
 fn main() {
     #[cfg(windows)]
     attach_parent_console();
@@ -421,6 +551,8 @@ fn main() {
         Startup::Done => return,
         Startup::Failed(code) => std::process::exit(code),
     };
+    // From here on a panic on this thread first copies what is unsaved.
+    workspace::install_panic_hook();
     // A run that opens a vault binds the socket named after it, so the next
     // `scoria` on the same vault finds this window. Taken before gpui
     // starts, since binding happens inside the app.
@@ -618,13 +750,23 @@ fn main() {
         // as macOS apps do, until it is quit from the Dock), and a socket
         // file left behind makes the next run look like one that is
         // already listening.
-        cx.on_app_quit(|_| {
+        //
+        // Nor is a quit the only end. gpui comes here for all of them but a
+        // kill: after `cx.quit()`, when the session ends (WM_ENDSESSION on
+        // Windows, applicationWillTerminate on macOS), and on Linux when
+        // the event loop stops because the compositor's connection closed.
+        // None of them can be refused any more, so everything is saved now
+        // (after a quit that already did, this finds nothing to write).
+        cx.on_app_quit(|cx| {
+            save_before_going(cx);
             control::cleanup();
             // A recording still being encoded is finished first.
             scoria_audio::session::wait_pending();
             async {}
         })
         .detach();
+        #[cfg(unix)]
+        quit_on_signals(cx);
 
         // Everything that needs the window follows it into a task: gpui
         // opens it from a task of its own (see `main_window`).
@@ -864,4 +1006,25 @@ fn main() {
         })
         .detach();
     });
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn a_signal_is_given_up_on_only_when_the_main_thread_neither_took_it_nor_writes() {
+        let (soon, late) = (SIGNAL_PATIENCE / 2, SIGNAL_PATIENCE);
+        // A busy main thread is waited for.
+        assert!(!gives_up_on_signal(soon, false, false));
+        assert!(!gives_up_on_signal(Duration::ZERO, false, false));
+        // One that never took the signal is not, any longer.
+        assert!(gives_up_on_signal(late, false, false));
+        // A write under way is never cut, however long it takes.
+        assert!(!gives_up_on_signal(late * 100, false, true));
+        // Nor is the save the signal itself started.
+        assert!(!gives_up_on_signal(late * 100, true, false));
+        assert!(!gives_up_on_signal(late * 100, true, true));
+    }
 }

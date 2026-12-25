@@ -172,8 +172,8 @@ display); `jig launch-check` builds the debug app and runs it.
 The same script then runs `crates/scoria-control/examples/smoke_check.rs` (2026-12-25), which is
 the only automated check of what the app crate does with a key or with another program's write:
 that crate has no gpui test harness, and Ctrl+Q saving nothing shipped in every release until it
-was driven by hand ([[#Unsaved canvas and base edits, 2026-12-24]]). It starts the app four more
-times, each on a throwaway vault with a configuration folder of its own (`SCORIA_CONFIG_DIR`), and
+was driven by hand ([[#Unsaved canvas and base edits, 2026-12-24]]). It starts the app five more
+times (four on Windows), each on a throwaway vault with a configuration folder of its own (`SCORIA_CONFIG_DIR`), and
 reads the files from the disk itself:
 
 | Check (`--only`) | Driven | Has to hold |
@@ -184,6 +184,7 @@ reads the files from the disk itself:
 | | the note's folder made read-only, the quit key | the "Do that again to lose them" notice, the process still there and answering, the file as written |
 | | the folder writable again, `notice_action` `copy`, `quit` | `Shared 1.md` holds the edits, exit 0, the file still as written |
 | `quit-canvas` | Select all, Right, and the quit key at once | after the exit the card's `x` in the file is right of where it was |
+| `term-note` (Unix) | as `quit-note`, with SIGTERM sent to the process in place of the key | exit 0, the note holds the typing and `workspace.json` names the note |
 | `config-outside` | `app.json` rewritten by the check itself, then `editor:toggle-readable-line-length` at once | the file is the other program's keys in their order with the one key changed, byte for byte |
 | | `bookmarks.json` rewritten with one bookmark, then `bookmarks:bookmark-current-view` and Enter | both bookmarks, the outside one first with its unknown keys |
 | | `hotkeys.json` rewritten with a binding for Toggle bold | `list_commands` gives the command that hotkey, without a restart |
@@ -812,7 +813,10 @@ popover, each through the cases that apply of merge, undo and redo, both buttons
 another file opened, tab, group and popout closed, rename, deletion in Scoria, reload, another vault and
 quitting, and a folder that cannot be written to.
 
-**Not covered:** a quit by signal or a crash; the desktop's own close button, which asks the same
+**Not covered:** ~~a quit by signal or a crash~~ (since 2026-12-25 a signal, the session ending and
+the compositor going run the quit's save, and a panic on the main thread copies what is unsaved:
+`workspace/sudden_exit.rs`, [[Specification#Observed when workspace.json is written, Obsidian 1.15.1]]);
+the desktop's own close button, which asks the same
 `on_quit` as "Close window" but was not pressed; ~~the relaunch from Settings; a folder with kept edits
 deleted in Scoria~~ (both driven 2026-12-25: Relaunch with nothing unsaved left one Scoria on the vault,
 and with a quit refused started none and left the notice; a folder trashed with its open note typed in
@@ -9468,6 +9472,7 @@ Nothing that crosses the socket may panic.
 | `list_commands` | – | id, name, hotkeys and whether it is runnable |
 | `notice_clear` | – | `{"ok"}`; a notice about edits that cannot be saved stays |
 | `notice_action` | `action`: copy, disk, undo; `path?` | `{"ok","copy"}`: presses that button of the newest notice that has it, or of the one about `path`; `copy` is the copy's path or null (added 2026-12-25) |
+| `panic` | – | no reply: panics on the main thread inside the window's update, to test what a crash leaves on disk (added 2026-12-25) |
 | `quit` | – | `{"ok"}`, written before the app exits; an error, and no quit, when unsaved edits could be written nowhere, until asked again |
 
 A run that opens a vault binds a second socket of its own, named after the

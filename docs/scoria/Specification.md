@@ -14370,7 +14370,7 @@ Read in Scoria's code on this date, not run beside it:
   texts above were tried, with one six-character insertion as the edit; deletions, several edits
   at once, long notes and properties were not.
 - Edits unsaved in *both* panes, a note edited in a canvas card, and popout windows.
-- Quitting in the same moment as the outside write, and a quit by signal or a crash.
+- Quitting in the same moment as the outside write. (A quit by signal and a crash: [[#Observed when workspace.json is written, Obsidian 1.15.1]], 2026-12-25.)
 - Whether File recovery holds an edit that a deletion or a merge dropped.
 - Obsidian Sync, Windows and macOS, whose file events may come later or in another order.
 
@@ -18171,3 +18171,77 @@ Observed beside Obsidian 1.15.1 on 2026-12-23 (`tools/obsidian-probe/shared-plug
   `obsidian.json`: `true` with community plugins on, `false` once Restricted mode is turned back
   on, absent in a vault whose switch was never touched, which Obsidian treats as restricted.
   Nothing under `.obsidian` changes with it. Scoria does not read it yet.
+
+## Observed when workspace.json is written, Obsidian 1.15.1
+
+Probed 2026-12-25 with `tools/obsidian-probe/layout-writes.mjs` (results in
+`tools/obsidian-probe/results/2026-12-25-layout-writes.json`), `document.title` "Obsidian 1.15.1"
+at the start and the end of every run. The file's mtime and bytes were polled every 25 ms around
+each action, after three quiet seconds.
+
+**Obsidian writes the layout while it runs**, about a second after a change to it:
+
+| Action | `workspace.json` written | Delay |
+| --- | --- | --- |
+| a note opened in a new tab; a tab closed; a tab clicked | yes | 1009 to 1034 ms |
+| a tab dragged to another place in the strip | yes | 997 ms after the drop, nothing during the drag |
+| the left sidebar's handle dragged (`left.width`) | yes | 994 ms after the release |
+| a sidebar collapsed or expanded | yes | 1003 to 1004 ms |
+| a tab pinned or unpinned | yes | 1003 to 1004 ms |
+| Split right | yes | 1009 ms |
+| Live Preview to reading view and back (`state.mode`) | yes | 1004 to 1025 ms |
+| the left sidebar's tab changed to Search and back | yes | 1009 to 1018 ms |
+| the mouse wheel in Live Preview or in reading view | no | |
+| a click elsewhere in the text, arrow keys | no | |
+| typing (the note is saved, the layout is not) | no | |
+| a heading folded (`editor:toggle-fold`) | no | |
+| ten idle seconds with the editor focused | no | |
+
+- **The timer runs from the first change, and is not pushed back.** Three changes at 0, 301 and
+  602 ms made one write at 1002 ms holding all three. Eight changes 500 ms apart made three writes,
+  each about 1000 ms after the first change that followed the write before it.
+- **Obsidian does not compare before it writes**: two changes that cancel out (pin, unpin) rewrote
+  the same bytes.
+- **The write is in place.** The inode is the same before and after, the folder's watcher saw no
+  other name, and the poller several times caught the file at size 0 just before the bytes arrived:
+  it is truncated and then written.
+- A fresh vault has no `workspace.json` for about the first 0.7 s.
+- **Not observed:** whether a later write carries a scroll position or the cursor; SIGKILL.
+
+**SIGTERM, SIGHUP and SIGINT save and quit.** A note opened in a new tab and typed into with real
+keys, the signal 500 ms after the last key (neither the typing nor the tab on disk yet), sent to the
+Electron main process, once for each signal: the process exited in about 100 ms, the note held the
+typing 19 to 26 ms after the signal and `workspace.json` named the new tab 18 to 24 ms after it. The
+next launch restored the tab with the typing.
+
+### Scoria
+
+- **The layout is written within a second of a change** (`Workspace::arm_unasked_writes`), with the
+  bytes a quit writes and by the same code, and only when it differs from what the file was last
+  known to hold: a change that is taken back before the second is up writes nothing, where Obsidian
+  rewrites the same bytes, and the file's mtime does not move while nothing changes. The second
+  counts from the first frame drawn after the last check, not from the change itself, so a write
+  comes anywhere from at once to a second after its change, where Obsidian's comes after the full
+  second.
+- **SIGTERM, SIGHUP and SIGINT run the quit's save and quit** (Unix), as does the session ending on
+  Windows and macOS and the compositor's connection closing on Linux. A signal the app was started
+  ignoring (`nohup`, a shell's background job) stays ignored. Where a quit would be refused, for
+  edits that neither their file nor a copy beside it can take, the edits go to a copy under
+  Scoria's configuration folder (`kept-copies/<vault id>/`), which the next launch names. Obsidian
+  has no such case: it writes over the file.
+- **A signal the main thread does not take in ten seconds ends the process all the same**
+  (`end_unanswered` in `main.rs`, a thread of its own): the app hangs, and nothing would save. The
+  unsaved text as the panic hook last knew it goes to copies first, and the process then dies of the
+  signal itself (its default action), as it did before signals were heard. Not while a file of the
+  vault is being written (`scoria_vault::write_in_flight`), and never once the main thread has
+  taken the signal: a save that is slow is waited for. Driven 2026-12-25 with `workspace.json`
+  replaced by a named pipe nobody writes to, which the layout's write then reads for good: SIGTERM
+  ended the app 10.1 s later, the typing was in `A 1.md` and the next launch named it; blocked
+  inside the write instead (the pipe unread), the app was still there 14 s later and exited with
+  success once the pipe was read.
+- **A panic on the main thread** writes each unsaved text, as of at most a quarter of a second
+  before, to the copy a kept edit takes (`Name 1.ext` beside its file, the file untouched), and the
+  next launch names the copies. What a property's field or a base's cell holds unentered is not in
+  it. Obsidian was not made to crash.
+- Not covered by either: SIGKILL and a power cut lose what was typed since the last save, at most
+  the autosave's two seconds; the layout on disk is then at most a second old.

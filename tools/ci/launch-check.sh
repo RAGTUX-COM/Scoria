@@ -14,7 +14,7 @@
 #      PowerShell step would not wait for it and would not capture its output at all.
 #   2. The app starts on a throwaway vault, binds its control socket, opens a note and paints
 #      it, and quits through the socket with exit 0 (crates/scoria-control/examples/launch_check.rs).
-#   3. Edits are not lost (crates/scoria-control/examples/smoke_check.rs): four more starts,
+#   3. Edits are not lost (crates/scoria-control/examples/smoke_check.rs): five more starts (four on Windows),
 #      driven over the socket. Ctrl+Q straight after typing saves the note and the layout, and
 #      straight after moving a card the canvas; another program's write under unsaved typing is
 #      merged, or on the same line kept apart with the file left as written; a quit that could

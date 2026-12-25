@@ -6103,7 +6103,8 @@ renderer; re-collapsing a section (`false` → `true`); the search box,
 `colorGroups` edits, `showArrow`, and the "Restore default settings" and
 timelapse buttons, none of which were touched (`search` stayed `""` and
 `colorGroups` `[]` throughout); the real debounce and whether writes are
-periodic; whether a write is atomic (temp file plus rename) or in place; whether
+periodic; whether a write is atomic (temp file plus rename) or in place (in place, measured
+2026-12-25: [[#Observed a config file changed by another program, Obsidian 1.15.1]]); whether
 `8` is a zoom clamp, and what the lower bound is; whether
 `onExternalSettingsChange` actually makes Obsidian reload `graph.json` when
 something else rewrites it, which the prototype suggests but the run never
@@ -13827,9 +13828,10 @@ and sideways out of the rows, `command-palette.json` read after each.
 - Alt+Down and Alt+Up beside a pin the tab does not list: Scoria moves the row to the next listed
   row's place in the file, as a drop there does; Obsidian was not probed with an unlisted pin
   between two rows from the keyboard.
-- Whether Obsidian reads a `command-palette.json` changed from outside at other times than the
-  one the probe caught (2.5 s after the write, Settings shut), and what a duplicated id or a
-  `"pinned"` that is not a list does. Scoria follows the file whenever it changes and refuses to
+- What a duplicated id or a
+  `"pinned"` that is not a list does. (Settled 2026-12-25: Obsidian reads a `command-palette.json`
+  changed from outside about 56 ms after the write,
+  [[#Observed a config file changed by another program, Obsidian 1.15.1]].) Scoria follows the file whenever it changes and refuses to
   change one it cannot read (above); a duplicated id is two rows, and its Delete removes both.
 
 ## Observed Mermaid diagrams, Obsidian 1.15.1
@@ -14207,6 +14209,164 @@ Read in Scoria's code on this date, not run beside it:
 - Quitting in the same moment as the outside write, and a quit by signal or a crash.
 - Whether File recovery holds an edit that a deletion or a merge dropped.
 - Obsidian Sync, Windows and macOS, whose file events may come later or in another order.
+
+## Observed a config file changed by another program, Obsidian 1.15.1
+
+Probed 2026-12-25 by `tools/obsidian-probe/config-outside-change.mjs`, results in
+`tools/obsidian-probe/results/2026-12-25-config-outside-change.json`: one launch and one relaunch on
+a scratch vault, in a private headless sway with a data folder of the probe's own whose
+`obsidian.json` said `"updateDisabled": true`; the window title read 1.15.1 at the start and the
+end of both. A vault open in Obsidian on a phone or another machine and brought over by a sync
+tool, or open in Obsidian beside Scoria, has its `.obsidian/*.json` rewritten while the app runs;
+before this only `graph.json`, `appearance.json` and `command-palette.json` had been looked at.
+
+Each trial: the probe (another process) rewrites the file in a layout that is not Obsidian's, with
+a changed value, a key the app holds no value for and a key it does not model; the value Obsidian
+holds in memory is read every 25 ms; then a change is made in the app that writes the file (a
+Settings control driven with `input` and `click` events, or the call the control makes), and the
+bytes are read back.
+
+**Which files Obsidian reads again, and how fast.**
+
+| File | Memory followed the outside write after | The next change in the app wrote |
+| --- | --- | --- |
+| `app.json`, `appearance.json` | about 515 ms | the file's keys with the one change, about 1 s after it; a key Obsidian does not know that was written into `appearance.json` came back out in `app.json` |
+| `hotkeys.json` | about 50 ms | the outside entries, an unknown command's included, and the new one |
+| `bookmarks.json` | about 50 ms | the outside bookmark with its unknown field, then the new one; a key beside `items` was dropped |
+| `types.json` | about 50 ms | the outside types, then the built-in three, then the new one; a key beside `types` was dropped |
+| `daily-notes.json`, `templates.json`, `zk-prefixer.json`, `backlink.json`, `switcher.json`, `canvas.json`, `note-composer.json`, `file-recovery.json`, `command-palette.json` | about 50 ms (77 once) | the outside keys, unknown ones included, with the one change; the open Settings tab showed the outside value |
+| `graph.json` | about 50 ms, in the plugin's options; an open graph view kept its own ([[#Observed graph.json write behavior, Obsidian 1.14.4 (installer build 1.13.7)]]) | with a graph view open, that view's settings whole: the outside values and the unknown key were gone |
+| a community plugin's `data.json` | about 50 to 75 ms **if** the plugin has `onExternalSettingsChange` (the hook was called once) | whatever the plugin saves: one without the hook wrote the data it had loaded at the start |
+| `core-plugins.json` | never (5 s) | every plugin's state from memory: a plugin turned on from outside was written off again, an unknown key dropped |
+| `community-plugins.json` | never | the list from memory: an id added from outside was gone |
+| `page-preview.json`, `webviewer.json`, `workspaces.json` | never | the options from memory: the outside keys were gone, a layout saved from outside included |
+| `workspace.json` | never (6 s, and the sidebar it said was collapsed stayed open) | the layout from memory about 1 s after the next layout change, whole |
+| `snippets/*.css` | 27 ms: a new snippet was listed | — |
+| `themes/<name>/` | not within 6 s | — |
+
+**Obsidian never merges.** With the outside write and the change in the app made in one task of
+the renderer, so that nothing could have been read in between: `hotkeys.json`, `bookmarks.json`,
+`types.json`, `command-palette.json`, `workspaces.json` and both plugins' `data.json` were written
+from memory at once, and what the other program had just written was gone. `app.json` and
+`appearance.json` went the other way: the reload (about 0.5 s after the outside write) came before
+the save (1 s after the change), so the file kept the other program's bytes and **the change made
+in the app was lost**.
+
+**The reload goes by the file's time, not its bytes.** The same outside write given a modification
+time an hour old (what a sync tool that keeps times leaves): `app.json`, `bookmarks.json`,
+`types.json`, `daily-notes.json` and the plugin with the hook were **not** read again, and the next
+change in the app wrote over them from memory. `hotkeys.json` was read again regardless.
+
+**A file that does not parse, while Obsidian runs.** Each file cut in the middle of a string, as a
+write stopped half way leaves it. No notice for any of them, nothing in the folder but the files
+that were there, and the next change in the app wrote every one of them whole and valid again, in
+place:
+
+| File | Memory after the outside write | The next change wrote |
+| --- | --- | --- |
+| `app.json`, `appearance.json` | reset to nothing after about 515 ms: every setting back on its default | the one changed key alone (`{"readableLineLength": false}`) |
+| `types.json`, `daily-notes.json` | reset to nothing after about 50 ms | the built-in types and the one assigned; the one changed key |
+| `hotkeys.json`, `bookmarks.json` | kept | what memory held, the cut entry included |
+| `core-plugins.json`, `community-plugins.json`, `workspaces.json`, a plugin's `data.json` | kept (not read) | what memory held |
+| `workspace.json` | kept (not read) | the layout, about 1 s after a tab was opened |
+
+**A file that does not parse, at the start.** The same files cut while Obsidian was not running,
+then a launch. No notice, and no file moved aside or added:
+
+| File | At the first look after the launch | Then |
+| --- | --- | --- |
+| `app.json` | already rewritten as `{}` | every setting it held is gone |
+| `appearance.json` | already rewritten as `{"showRibbon": true}` | the same |
+| `core-plugins.json` | already rewritten with every plugin on its default | the same |
+| `workspace.json` | still the cut bytes | rewritten with the default layout within 4 s, nothing opened |
+| `community-plugins.json` | still the cut bytes, no community plugin running | `[]` within 4 s |
+| `bookmarks.json`, `hotkeys.json`, `types.json`, `daily-notes.json`, `workspaces.json` | still the cut bytes; memory empty | left until the next change in the app, which wrote the file with that change alone |
+| a plugin's `data.json` | still the cut bytes (the plugin was not running: see `community-plugins.json`) | left |
+
+**How the files are written.** In place. Over the 21 files of the first pass the inode was the
+same before and after Obsidian's write, and a watch on the folder (`fs.watch`, so inotify) saw
+only `change` events on the file's own name: no temporary name, no `rename`. A file that did not
+exist was made under its own name. So a write cut short by a crash or a power cut leaves a cut
+file, which is the case of the two tables above. Not probed with `strace` (the session's ptrace
+scope allows it only on a child), nor whether the write is followed by a sync.
+
+**Scoria.** One mechanism for every config file, in `scoria-vault`
+(`Vault::read_config`, `write_config`, `replace_config`; `config_merge::three_way`), and it is
+stricter than Obsidian where Obsidian loses a change:
+
+- *What was seen.* The vault remembers each config file as it last read or wrote it: the bytes, and
+  the value the reader took from it as its type writes it (for a file that was not there, the
+  defaults the reader took instead).
+- *A write starts from the file as it is.* When the bytes on disk are not the ones remembered,
+  another program changed the file, and the write is a three-way merge: what this change is (the
+  value being written against the value remembered) is applied to the file as it is now, key by
+  key. A key this change did not touch keeps the other program's value, its removal included; a
+  key both changed takes this change (maps and lists one level down are merged the same way); a
+  key only the file has stays where it is, known to Scoria or not; the file's key order stands and
+  a new key is appended. In a list (bookmarks, pins, plugin ids) an entry this change removed is
+  removed, one it added goes after the entry it follows, and the other program's entries stay; a
+  list only one side changed is that side's, so a reordering survives. A bookmark group changed on
+  both sides stays one group, its items merged. A whole-file write (`hotkeys.json`, `types.json`
+  after a rename or a removal, `bookmarks.json`, `workspaces.json`, `command-palette.json`) also
+  removes the keys this change removed; a merged write never removes one. A file that says what
+  the write says already is left byte for byte. Nothing changes for a file that was not changed
+  outside: the bytes Scoria wrote before are the bytes it writes now.
+- *The values in hand catch up.* After a write that found such a change, the file is read again
+  (`VaultState::reload_config`), so Settings and the app show what the file says.
+- *Read again on change, where Obsidian does.* The watcher's event for `app.json`, `hotkeys.json`,
+  `bookmarks.json`, `types.json`, `daily-notes.json`, `templates.json`, `zk-prefixer.json`,
+  `backlink.json`, `switcher.json`, `canvas.json`, `note-composer.json` and `file-recovery.json`
+  reads the file again when its bytes are not the ones remembered (so Scoria's own write coming
+  back through the watcher is not a change, and a write with an old modification time is one), and
+  what hangs on it is redone as after a change in Settings: the editors' options, the Excluded
+  files rules, the command registry and its key bindings, the open Settings tab. `appearance.json`
+  and `command-palette.json` were followed already. The watcher gathers events for 300 ms, so this
+  is slower than Obsidian's 50 ms and faster than its 515 ms. `core-plugins.json`,
+  `community-plugins.json`, `page-preview.json`, `webviewer.json` and `workspaces.json` are not
+  followed, as in Obsidian (a plugin is not switched on or off under the user by a sync), but a
+  write to one of them is still the merge above, where Obsidian writes over the other program's
+  change. `graph.json` is read when a graph view opens, as in Obsidian, and its write is the merge
+  too.
+- *`workspace.json` is the exception*, as in Obsidian: it is one window's state, two layouts merged
+  key by key would be neither, so it is written whole from the layout in hand whatever the file
+  says (`Vault::write_workspace_json`), and not read again while the app runs.
+- *A community plugin's `data.json`* is read from the disk at every call of a Scoria plugin and
+  written when the call returns ([[#Scoria plugins (experimental)]]), so a plugin holds no copy
+  between calls to write over the file with.
+
+**Scoria and a file that does not parse.** Where Obsidian overwrites without a word, Scoria does
+not discard what the user may want to repair:
+
+- `app.json` and every other settings file: as before, the window names the file on the way in
+  ("… is not valid JSON; Scoria is using defaults and will not overwrite it"), a change is refused
+  with a notice and the bytes are left alone. Cut while the app runs, a file Scoria follows keeps
+  the values in hand (Obsidian resets `app.json` and `types.json` to nothing) under the notice
+  "*name* was changed by another program and could not be read: … Scoria keeps the settings it had
+  and will not overwrite the file"; repaired from outside, it is read again and written as any
+  other. This is a deliberate difference: Obsidian's start replaces a cut `app.json` with `{}`.
+- `workspace.json`, which only the apps write and nobody repairs by hand: written again, as in
+  Obsidian, so that one cut file does not stop the layout from ever being saved; but its bytes are
+  first copied beside it as `workspace.json.unreadable` (one copy, replaced by the next), the
+  window says so at the start ("workspace.json could not be read: … The layout starts afresh, and
+  the file is kept as .obsidian/workspace.json.unreadable when the layout is next saved") and again
+  when it is done. If the copy cannot be written, the file is left alone and the error shown.
+
+Scoria writes these files in place too (`write_no_follow`: the same inode, a symbolic link
+refused). Writing through a temporary file and a rename would close the window in which a crash
+leaves a cut file, at the price of a new inode at every write; that is not decided.
+
+### Not settled: a config file changed by another program
+
+- Obsidian on macOS, Windows and the mobile apps, and Obsidian Sync's own writes (which may not go
+  through the same watcher).
+- What Obsidian does when a file is *removed* while it runs; Scoria writes it anew at the next
+  change, from the value in hand.
+- `types.json`, `graph.json`, `workspaces.json` and the files of the tabs not listed in
+  the `config-outside` check of [[Development#Releases]] were not driven in the running Scoria with an
+  outside write; they go through the same `Vault` calls, which the unit tests cover.
+- A second program writing between Scoria's read of the file and its write of it (microseconds):
+  the write does not lock the file.
+- Whether Obsidian's write is followed by a sync, and `strace` of it.
 
 ## Observed line numbers, indentation guides and right-to-left, Obsidian 1.15.0
 

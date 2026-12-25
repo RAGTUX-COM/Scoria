@@ -1793,6 +1793,9 @@ names in `state.modal.rows` — see [[#Blocked by the harness, not by the code]]
 **Landed 2026-10-24** (`95b4071`): `write_config_with` returns `VaultError::Unparseable` rather
 than replacing, for the merging write and the whole-file one alike, and the window names the
 files it is standing in for on the way in. Valid JSON of the wrong shape still merges.
+**2026-12-25**: `workspace.json` alone is written again, its unparseable bytes first copied to
+`workspace.json.unreadable` under a notice
+([[Specification#Observed a config file changed by another program, Obsidian 1.15.1]]).
 
 **Scoria.** With `app.json` holding `{"readableLineLength": false, "myPluginData": {"keep": "this"},}`
 — a trailing comma — the app launches with no warning anywhere in `state`, and one toggle click

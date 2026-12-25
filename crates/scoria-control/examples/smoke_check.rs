@@ -8,7 +8,7 @@
 //!     [--timeout <secs>] [--only <check>]
 //! ```
 //!
-//! Three starts of the app, each on a throwaway vault with a configuration
+//! Four starts of the app, each on a throwaway vault with a configuration
 //! folder of its own (`SCORIA_CONFIG_DIR`), so nothing of the machine's is
 //! read or written:
 //!
@@ -25,6 +25,11 @@
 //!   (`notice_action`) writes them and `quit` goes through.
 //! - `quit-canvas`: a card of a canvas nudged and Ctrl+Q pressed at once.
 //!   After the exit the canvas holds the card where it was moved to.
+//! - `config-outside`: `app.json`, `bookmarks.json` and `hotkeys.json`
+//!   rewritten by this process while the app runs. A setting toggled and a
+//!   bookmark added in the app straight afterwards leave what was written
+//!   from outside, byte for byte around their own change, and a hotkey
+//!   written from outside is the command's hotkey without a restart.
 //!
 //! Nothing here sleeps for a fixed time: every wait asks `state` or reads
 //! the file until what is expected is there, and fails with what was there
@@ -57,6 +62,7 @@ const CHECKS: &[(&str, Check)] = &[
     ("quit-note", quit_saves_a_note),
     ("outside-change", outside_change),
     ("quit-canvas", quit_saves_a_canvas),
+    ("config-outside", config_changed_outside),
 ];
 
 /// What every check is given.
@@ -315,6 +321,102 @@ fn quit_saves_a_canvas(run: &Run) -> Result<(), String> {
     }
 }
 
+/// Another program (this process) rewrites config files under the running
+/// app, which then changes them itself.
+fn config_changed_outside(run: &Run) -> Result<(), String> {
+    const APP: &str = ".obsidian/app.json";
+    const BOOKMARKS: &str = ".obsidian/bookmarks.json";
+    let files = [("Alpha.md", "Alpha\n"), ("Beta.md", "Beta\n")];
+    let mut app = App::start(run, "config", &files)?;
+    app.open("Alpha.md")?;
+
+    // -- app.json. Line numbers are turned on in the app, so that it holds
+    // a value the other program then changes.
+    app.call("command", json!({"id": "editor:toggle-line-numbers"}))?;
+    app.wait_file(
+        APP,
+        "{\n  \"showLineNumber\": true\n}",
+        "Line numbers, turned on by its command, to be written",
+    )?;
+    // In a layout of its own: a key the app holds turned off, one it holds
+    // no value for, one it does not model.
+    app.write(
+        APP,
+        "{\n\t\"showLineNumber\": false,\n\t\"vimMode\": true,\n\t\"futureKey\": {\"b\": 1, \"a\": 2}\n}\n",
+    )?;
+    app.call(
+        "command",
+        json!({"id": "editor:toggle-readable-line-length"}),
+    )?;
+    app.wait_file(
+        APP,
+        "{\n  \"showLineNumber\": false,\n  \"vimMode\": true,\n  \"futureKey\": {\n    \"b\": 1,\n    \
+         \"a\": 2\n  },\n  \"readableLineLength\": false\n}",
+        "another program's app.json to keep its keys and their order when a setting is toggled \
+         in the app straight after it was written",
+    )?;
+
+    // -- bookmarks.json: a bookmark from outside, then one made in the app.
+    app.write(
+        BOOKMARKS,
+        "{\"items\": [{\"type\": \"file\", \"ctime\": 1798221700000, \"path\": \"Beta.md\", \
+         \"futureField\": 1}], \"futureKey\": 1}",
+    )?;
+    app.call("command", json!({"id": "bookmarks:bookmark-current-view"}))?;
+    app.wait_state("the prompt for the bookmark's title", |state| {
+        state["modal"]["kind"].as_str().is_some_and(|k| k != "none")
+    })?;
+    app.call("keys", json!({"keys": ["enter"]}))?;
+    let until = app.step_end();
+    loop {
+        let text = app.read(BOOKMARKS)?;
+        let file: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+        let paths: Vec<&str> = file["items"]
+            .as_array()
+            .map(|items| items.iter().filter_map(|i| i["path"].as_str()).collect())
+            .unwrap_or_default();
+        if paths == ["Beta.md", "Alpha.md"]
+            && file["items"][0]["futureField"] == json!(1)
+            && file["futureKey"] == json!(1)
+        {
+            break;
+        }
+        if Instant::now() >= until {
+            return Err(format!(
+                "a bookmark another program added was to stay, with its unknown keys, beside the \
+                 one added in the app: expected Beta.md then Alpha.md in {BOOKMARKS}, its bytes \
+                 are {text:?}"
+            ));
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+
+    // -- hotkeys.json: read again when it changes.
+    app.write(
+        ".obsidian/hotkeys.json",
+        "{\"editor:toggle-bold\": [{\"modifiers\": [\"Mod\", \"Shift\"], \"key\": \"B\"}]}",
+    )?;
+    let until = app.step_end();
+    loop {
+        let commands = app.call("list_commands", json!({}))?;
+        let hotkeys = commands
+            .as_array()
+            .and_then(|all| all.iter().find(|c| c["id"] == "editor:toggle-bold"))
+            .map(|c| c["hotkeys"].clone())
+            .unwrap_or(Value::Null);
+        if hotkeys.to_string().contains("shift-b") {
+            return Ok(());
+        }
+        if Instant::now() >= until {
+            return Err(format!(
+                "a hotkey another program wrote into hotkeys.json was to be the command's \
+                 without a restart: `list_commands` gives Toggle bold {hotkeys}"
+            ));
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+}
+
 // ---- a running app ----------------------------------------------------------------------------
 
 /// One start of the app on a vault of its own. Dropping it stops the app if
@@ -508,6 +610,13 @@ impl App {
         let bytes = std::fs::read(self.vault.join(path))
             .map_err(|e| format!("cannot read {path} in the vault: {e}"))?;
         Ok(String::from_utf8_lossy(&bytes).into_owned())
+    }
+
+    /// Writes the file at vault path `path` from this process: another
+    /// program's write, as far as the app can tell.
+    fn write(&self, path: &str, text: &str) -> Result<(), String> {
+        std::fs::write(self.vault.join(path), text)
+            .map_err(|e| format!("cannot write {path} in the vault: {e}"))
     }
 
     /// Fails unless the file holds exactly `expected` now.

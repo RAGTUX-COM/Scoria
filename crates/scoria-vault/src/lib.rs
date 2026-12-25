@@ -2,6 +2,7 @@
 //! reads `.obsidian` configuration without ever owning data outside the folder.
 
 pub mod attachments;
+mod config_merge;
 pub mod ops;
 pub mod recovery;
 pub mod registry;
@@ -24,6 +25,7 @@ use scoria_formats::FileKind;
 use serde::de::DeserializeOwned;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 #[derive(Debug, thiserror::Error)]
 pub enum VaultError {
@@ -190,6 +192,10 @@ fn write_whole(path: &Path, bytes: &[u8], sync: Option<Sync>) -> std::io::Result
     written
 }
 
+/// The name, in the config folder, of the copy [`Vault::write_workspace_json`]
+/// keeps of a `workspace.json` that did not parse.
+pub const UNREADABLE_LAYOUT: &str = "workspace.json.unreadable";
+
 #[derive(Debug)]
 pub struct Vault {
     root: PathBuf,
@@ -204,6 +210,23 @@ pub struct Vault {
     /// [`Vault::file_order`].
     arrived: HashMap<String, u64>,
     arrivals: u64,
+    /// Each config file as Scoria last read or wrote it: what a write is
+    /// compared with to tell whether another program changed the file.
+    seen: Mutex<HashMap<String, SeenConfig>>,
+}
+
+/// One config file as Scoria last read or wrote it.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct SeenConfig {
+    /// The file's bytes then; `None` when there was no file.
+    bytes: Option<Vec<u8>>,
+    /// The value Scoria held then, as its type serializes it: what the
+    /// next write's value is compared with to find what that write
+    /// changes. `None` when nothing was read (no file, an empty one).
+    held: Option<serde_json::Value>,
+    /// The file holds changes of another program that `held` does not:
+    /// a write merged around them and nothing has read the file since.
+    behind: bool,
 }
 
 impl Vault {
@@ -227,6 +250,7 @@ impl Vault {
             folders: Vec::new(),
             arrived: HashMap::new(),
             arrivals: 0,
+            seen: Mutex::new(HashMap::new()),
         };
         vault.rescan()?;
         Ok(vault)
@@ -635,24 +659,126 @@ impl Vault {
 
     /// Reads `<config_dir>/<name>` as JSON. A missing file is `Ok(None)`;
     /// Obsidian treats every config file as optional.
-    pub fn read_config<T: DeserializeOwned>(&self, name: &str) -> Result<Option<T>, VaultError> {
+    ///
+    /// What was read is remembered as the file Scoria has seen
+    /// ([`Vault::config_changed_outside`]), so whoever reads a config file
+    /// here is taken to hold what it read: a write is merged around
+    /// whatever another program changed after this. A file that cannot be
+    /// parsed leaves what was remembered as it was, the caller having
+    /// nothing new of it.
+    pub fn read_config<T: DeserializeOwned + serde::Serialize>(
+        &self,
+        name: &str,
+    ) -> Result<Option<T>, VaultError> {
         let path = self.root.join(&self.config_dir).join(name);
-        let text = match std::fs::read_to_string(&path) {
-            Ok(t) => t,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        let raw = match std::fs::read(&path) {
+            Ok(raw) => raw,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                self.see(name, SeenConfig::default());
+                return Ok(None);
+            }
             Err(source) => return Err(VaultError::Io { path, source }),
         };
+        let text = std::str::from_utf8(&raw).map_err(|e| VaultError::Io {
+            path: path.clone(),
+            source: std::io::Error::new(std::io::ErrorKind::InvalidData, e),
+        })?;
         // A byte order mark is not JSON. Windows editors leave one, and a
         // file carrying one is otherwise perfectly readable.
-        let body = text.strip_prefix('\u{feff}').unwrap_or(&text);
+        let body = text.strip_prefix('\u{feff}').unwrap_or(text);
         // A zero-byte file (one a crash or a tool left behind) says nothing,
         // so it is read as the missing file it amounts to.
         if body.trim().is_empty() {
+            self.see(
+                name,
+                SeenConfig {
+                    bytes: Some(raw),
+                    ..SeenConfig::default()
+                },
+            );
             return Ok(None);
         }
-        serde_json::from_str(body)
-            .map(Some)
-            .map_err(|source| VaultError::Json { path, source })
+        let value: T = match serde_json::from_str(body) {
+            Ok(value) => value,
+            Err(source) => {
+                // Remembered only when nothing was: a file that was read
+                // before and is broken now is still compared with what was
+                // read then, which is what the caller still holds.
+                let bytes = Some(raw);
+                (self.seen.lock().unwrap_or_else(|e| e.into_inner()))
+                    .entry(name.to_string())
+                    .or_insert(SeenConfig {
+                        bytes,
+                        ..SeenConfig::default()
+                    });
+                return Err(VaultError::Json { path, source });
+            }
+        };
+        self.see(
+            name,
+            SeenConfig {
+                held: serde_json::to_value(&value).ok(),
+                bytes: Some(raw),
+                behind: false,
+            },
+        );
+        Ok(Some(value))
+    }
+
+    /// [`Vault::read_config`] for a caller that takes `default` when there
+    /// is no file (or an empty one), which is then what it holds: a file
+    /// another program makes afterwards is merged with a write against
+    /// that, so only what the write changes from the defaults goes over
+    /// what the file says.
+    pub fn config_or<T: DeserializeOwned + serde::Serialize>(
+        &self,
+        name: &str,
+        default: impl FnOnce() -> T,
+    ) -> Result<T, VaultError> {
+        if let Some(value) = self.read_config(name)? {
+            return Ok(value);
+        }
+        let value = default();
+        if let Some(seen) = (self.seen.lock().unwrap_or_else(|e| e.into_inner())).get_mut(name) {
+            seen.held = serde_json::to_value(&value).ok();
+        }
+        Ok(value)
+    }
+
+    fn see(&self, name: &str, seen: SeenConfig) {
+        self.seen
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(name.to_string(), seen);
+    }
+
+    fn seen(&self, name: &str) -> Option<SeenConfig> {
+        self.seen
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(name)
+            .cloned()
+    }
+
+    /// Whether `<config_dir>/<name>` is no longer the bytes Scoria last
+    /// read from it or wrote to it: another program wrote, made or removed
+    /// it. `false` for a file never read or written here. This is how the
+    /// file watcher tells another program's write from the echo of one of
+    /// Scoria's own.
+    pub fn config_changed_outside(&self, name: &str) -> bool {
+        let Some(seen) = self.seen(name) else {
+            return false;
+        };
+        let path = self.root.join(&self.config_dir).join(name);
+        seen.bytes != std::fs::read(path).ok()
+    }
+
+    /// Whether the last write of `<config_dir>/<name>` found another
+    /// program's changes in the file and kept them, and nothing has read
+    /// the file since: the value in hand is then not what the file says,
+    /// and is to be read again.
+    pub fn config_behind(&self, name: &str) -> bool {
+        self.seen(name).is_some_and(|seen| seen.behind)
     }
 
     /// Writes one `.obsidian` config file, changing only what `value`
@@ -707,17 +833,26 @@ impl Vault {
             path: path.clone(),
             source,
         })?;
+        let raw = std::fs::read(&path).ok();
+        // The file is not what Scoria last read or wrote: another program
+        // (Obsidian on the same vault, a sync) changed it, and the value in
+        // hand was made from the file as it was before. Only what this
+        // write changes goes into the file as it is now
+        // ([`config_merge::three_way`]). Likewise while the value in hand
+        // is still behind a file an earlier write merged into.
+        let seen = self.seen(name);
+        let outside = seen.as_ref().is_some_and(|s| s.behind || s.bytes != raw);
         // A byte order mark is not JSON, so the file has to be parsed
         // without it — and put back with it, since it is the user's byte
         // and not ours to drop.
-        let (bom, merged) = match std::fs::read_to_string(&path) {
-            Ok(text) => {
+        let (bom, merged) = match raw.as_deref().map(std::str::from_utf8) {
+            Some(Ok(text)) => {
                 let bom = text.starts_with('\u{feff}');
-                let body = text.strip_prefix('\u{feff}').unwrap_or(&text);
+                let body = text.strip_prefix('\u{feff}').unwrap_or(text);
                 // An empty file has nothing in it a write could lose: it
                 // read as missing, and it is written as a new one.
                 if body.trim().is_empty() {
-                    (bom, fresh)
+                    (bom, fresh.clone())
                 } else {
                     match serde_json::from_str::<serde_json::Value>(body) {
                         // A value that says what the file already says is not a
@@ -729,12 +864,28 @@ impl Vault {
                         // regard to key order; nothing Scoria writes reorders
                         // a map on purpose.
                         Ok(old) => {
-                            let new = if merge {
-                                merge_config(old.clone(), fresh)
+                            let new = if outside {
+                                // With nothing held (there was no file when
+                                // Scoria looked), every key of the value is
+                                // this write's, and lists are joined.
+                                let base = seen
+                                    .and_then(|s| s.held)
+                                    .unwrap_or_else(|| config_merge::empty_like(&fresh));
+                                config_merge::three_way(&base, old.clone(), &fresh, merge)
+                            } else if merge {
+                                merge_config(old.clone(), fresh.clone())
                             } else {
-                                fresh
+                                fresh.clone()
                             };
                             if new == old {
+                                self.see(
+                                    name,
+                                    SeenConfig {
+                                        bytes: raw,
+                                        held: Some(fresh),
+                                        behind: outside,
+                                    },
+                                );
                                 return Ok(());
                             }
                             (bom, new)
@@ -749,23 +900,33 @@ impl Vault {
                     }
                 }
             }
-            Err(_) => (false, fresh),
+            _ => (false, fresh.clone()),
         };
         let text = serde_json::to_string_pretty(&merged).map_err(|source| VaultError::Json {
             path: path.clone(),
             source,
         })?;
         let text = if bom { format!("\u{feff}{text}") } else { text };
-        write_no_follow(&path, text.as_bytes()).map_err(|source| VaultError::Io { path, source })
+        write_no_follow(&path, text.as_bytes())
+            .map_err(|source| VaultError::Io { path, source })?;
+        self.see(
+            name,
+            SeenConfig {
+                bytes: Some(text.into_bytes()),
+                held: Some(fresh),
+                behind: outside,
+            },
+        );
+        Ok(())
     }
 
     pub fn app_config(&self) -> Result<AppConfig, VaultError> {
-        Ok(self.read_config("app.json")?.unwrap_or_default())
+        self.config_or("app.json", Default::default)
     }
 
     /// The Bookmarks plugin's `bookmarks.json`; empty when there is none.
     pub fn bookmarks(&self) -> Result<Bookmarks, VaultError> {
-        Ok(self.read_config("bookmarks.json")?.unwrap_or_default())
+        self.config_or("bookmarks.json", Default::default)
     }
 
     /// Writes `bookmarks.json` whole, as Obsidian does: items are added,
@@ -787,11 +948,11 @@ impl Vault {
     }
 
     pub fn appearance_config(&self) -> Result<AppearanceConfig, VaultError> {
-        Ok(self.read_config("appearance.json")?.unwrap_or_default())
+        self.config_or("appearance.json", Default::default)
     }
 
     pub fn hotkeys(&self) -> Result<Hotkeys, VaultError> {
-        Ok(self.read_config("hotkeys.json")?.unwrap_or_default())
+        self.config_or("hotkeys.json", Default::default)
     }
 
     pub fn core_plugins(&self) -> Result<Option<CorePlugins>, VaultError> {
@@ -799,23 +960,19 @@ impl Vault {
     }
 
     pub fn community_plugins(&self) -> Result<CommunityPlugins, VaultError> {
-        Ok(self
-            .read_config("community-plugins.json")?
-            .unwrap_or_default())
+        self.config_or("community-plugins.json", Default::default)
     }
 
     pub fn property_types(&self) -> Result<PropertyTypes, VaultError> {
-        Ok(self.read_config("types.json")?.unwrap_or_default())
+        self.config_or("types.json", Default::default)
     }
 
     pub fn graph_config(&self) -> Result<GraphConfig, VaultError> {
-        Ok(self.read_config("graph.json")?.unwrap_or_default())
+        self.config_or("graph.json", Default::default)
     }
 
     pub fn command_palette_config(&self) -> Result<CommandPaletteConfig, VaultError> {
-        Ok(self
-            .read_config("command-palette.json")?
-            .unwrap_or_default())
+        self.config_or("command-palette.json", Default::default)
     }
 
     /// Writes `command-palette.json` after a pin was added, removed or
@@ -837,50 +994,48 @@ impl Vault {
     /// The quick switcher's options. A missing file is Obsidian's own
     /// starting set, not an empty one: see [`SwitcherConfig::defaults`].
     pub fn switcher_config(&self) -> Result<SwitcherConfig, VaultError> {
-        Ok(self
-            .read_config("switcher.json")?
-            .unwrap_or_else(SwitcherConfig::defaults))
+        self.config_or("switcher.json", SwitcherConfig::defaults)
     }
 
     /// The Templates plugin's settings. Neither this file nor
     /// `daily-notes.json` exists until a setting is written, so a missing
     /// one is the default rather than an error.
     pub fn templates_config(&self) -> Result<TemplatesConfig, VaultError> {
-        Ok(self.read_config("templates.json")?.unwrap_or_default())
+        self.config_or("templates.json", Default::default)
     }
 
     pub fn daily_notes_config(&self) -> Result<DailyNotesConfig, VaultError> {
-        Ok(self.read_config("daily-notes.json")?.unwrap_or_default())
+        self.config_or("daily-notes.json", Default::default)
     }
 
     /// The Backlinks plugin's settings; like every other core plugin's
     /// file, it appears only once one of its controls writes.
     pub fn backlink_config(&self) -> Result<BacklinkConfig, VaultError> {
-        Ok(self.read_config("backlink.json")?.unwrap_or_default())
+        self.config_or("backlink.json", Default::default)
     }
 
     pub fn canvas_config(&self) -> Result<CanvasConfig, VaultError> {
-        Ok(self.read_config("canvas.json")?.unwrap_or_default())
+        self.config_or("canvas.json", Default::default)
     }
 
     pub fn page_preview_config(&self) -> Result<PagePreviewConfig, VaultError> {
-        Ok(self.read_config("page-preview.json")?.unwrap_or_default())
+        self.config_or("page-preview.json", Default::default)
     }
 
     pub fn note_composer_config(&self) -> Result<NoteComposerConfig, VaultError> {
-        Ok(self.read_config("note-composer.json")?.unwrap_or_default())
+        self.config_or("note-composer.json", Default::default)
     }
 
     pub fn zk_prefixer_config(&self) -> Result<ZkPrefixerConfig, VaultError> {
-        Ok(self.read_config("zk-prefixer.json")?.unwrap_or_default())
+        self.config_or("zk-prefixer.json", Default::default)
     }
 
     pub fn file_recovery_config(&self) -> Result<FileRecoveryConfig, VaultError> {
-        Ok(self.read_config("file-recovery.json")?.unwrap_or_default())
+        self.config_or("file-recovery.json", Default::default)
     }
 
     pub fn webviewer_config(&self) -> Result<WebviewerConfig, VaultError> {
-        Ok(self.read_config("webviewer.json")?.unwrap_or_default())
+        self.config_or("webviewer.json", Default::default)
     }
 
     /// Manifests of the community plugins installed under `plugins/`, sorted
@@ -961,6 +1116,54 @@ impl Vault {
     /// The raw workspace layout; typed modelling comes with the workspace milestone.
     pub fn workspace_json(&self) -> Result<Option<serde_json::Value>, VaultError> {
         self.read_config("workspace.json")
+    }
+
+    /// Writes `workspace.json` whole from the layout in hand, whatever the
+    /// file says now, as Obsidian 1.15.1 does: the file is one window's
+    /// state, nobody edits it by hand, and two layouts merged key by key
+    /// would be neither. So this is the one config write that does not
+    /// start from the file: another program's layout written since is
+    /// replaced, and so is a file that does not parse (one a write cut
+    /// short leaves), which every other config write refuses to touch.
+    ///
+    /// Nothing is discarded unseen, though: the bytes of a file that does
+    /// not parse are first copied beside it as [`UNREADABLE_LAYOUT`]
+    /// (replacing an earlier copy), and that name is returned for the
+    /// caller to say. When the copy cannot be made the file is left alone
+    /// and the error returned. A layout equal to the file's writes nothing.
+    pub fn write_workspace_json(
+        &self,
+        layout: &serde_json::Value,
+    ) -> Result<Option<&'static str>, VaultError> {
+        const NAME: &str = "workspace.json";
+        let path = self.write_path(&format!("{}/{NAME}", self.config_dir))?;
+        let unreadable = std::fs::read(&path).ok().filter(|raw| {
+            let Ok(text) = std::str::from_utf8(raw) else {
+                return true;
+            };
+            let body = text.strip_prefix('\u{feff}').unwrap_or(text);
+            !body.trim().is_empty() && serde_json::from_str::<serde_json::Value>(body).is_err()
+        });
+        let mut aside = None;
+        if let Some(raw) = unreadable {
+            let copy = self.write_path(&format!("{}/{UNREADABLE_LAYOUT}", self.config_dir))?;
+            let io = |path: &Path| {
+                let path = path.to_path_buf();
+                move |source| VaultError::Io { path, source }
+            };
+            write_no_follow(&copy, &raw).map_err(io(&copy))?;
+            // Emptied in place (the same file, as every config write is):
+            // an empty file reads as a missing one and takes the write.
+            write_no_follow(&path, b"").map_err(io(&path))?;
+            aside = Some(UNREADABLE_LAYOUT);
+        }
+        // Not compared with what was last seen: see above.
+        self.seen
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(NAME);
+        self.replace_config(NAME, layout)?;
+        Ok(aside)
     }
 }
 
@@ -1778,6 +1981,268 @@ mod tests {
     /// disk in place of everything the user had. Both the merging write
     /// and the whole-file one refuse, and the bytes stay exactly as they
     /// were.
+    /// The scout's reproduction: `bookmarks.json` did not exist when the
+    /// vault was opened, another program wrote it with one bookmark, and a
+    /// bookmark was then added here from the (empty) list in hand.
+    #[test]
+    fn a_bookmark_another_program_added_survives_one_added_here() {
+        use scoria_formats::bookmarks::{Bookmark, Bookmarks};
+        let dir = sample_vault();
+        let vault = Vault::open(dir.path()).unwrap();
+        let path = dir.path().join(".obsidian/bookmarks.json");
+        let mut held = vault.bookmarks().unwrap();
+        std::fs::write(
+            &path,
+            r#"{"items": [{"type": "file", "ctime": 1798221700000, "path": "Beta.md", "futureField": 1}], "futureKey": 1}"#,
+        )
+        .unwrap();
+        assert!(vault.config_changed_outside("bookmarks.json"));
+        held.items
+            .push(Bookmark::file("Alpha.md", None, None, 1798221700149));
+        vault.write_bookmarks(&held).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            r#"{
+  "items": [
+    {
+      "type": "file",
+      "ctime": 1798221700000,
+      "path": "Beta.md",
+      "futureField": 1
+    },
+    {
+      "type": "file",
+      "ctime": 1798221700149,
+      "path": "Alpha.md"
+    }
+  ],
+  "futureKey": 1
+}"#
+        );
+        // The list in hand is behind the file until it is read again.
+        assert!(vault.config_behind("bookmarks.json"));
+        assert!(!vault.config_changed_outside("bookmarks.json"));
+        let held: Bookmarks = vault.bookmarks().unwrap();
+        assert_eq!(held.items.len(), 2);
+        assert!(!vault.config_behind("bookmarks.json"));
+
+        // A bookmark removed there and another removed here: both go, and
+        // the one neither touched stays.
+        let gamma = Bookmark::file("Gamma.md", None, None, 1798221700200);
+        let mut held = held;
+        held.items.push(gamma);
+        vault.write_bookmarks(&held).unwrap();
+        let three = std::fs::read_to_string(&path).unwrap();
+        std::fs::write(&path, three.replace("Beta.md", "Moved.md")).unwrap();
+        held.items.retain(|b| b.path() != Some("Alpha.md"));
+        vault.write_bookmarks(&held).unwrap();
+        let after = std::fs::read_to_string(&path).unwrap();
+        assert!(
+            after.contains("Moved.md") && after.contains("Gamma.md"),
+            "{after}"
+        );
+        assert!(
+            !after.contains("Alpha.md") && !after.contains("Beta.md"),
+            "{after}"
+        );
+        assert!(after.contains("\"futureKey\": 1"), "{after}");
+    }
+
+    /// The scout's second reproduction: `app.json` rewritten by another
+    /// program between two settings changed here.
+    #[test]
+    fn a_setting_another_program_changed_is_not_taken_back() {
+        let dir = sample_vault();
+        let vault = Vault::open(dir.path()).unwrap();
+        let path = dir.path().join(".obsidian/app.json");
+        let mut app = vault.app_config().unwrap();
+        app.show_line_number = Some(true);
+        vault.write_config("app.json", &app).unwrap();
+        assert!(!vault.config_changed_outside("app.json"));
+        // Tabs, a trailing newline, a key Scoria holds turned off, one it
+        // holds added, one it does not model.
+        std::fs::write(
+            &path,
+            "{\n\t\"showLineNumber\": false,\n\t\"vimMode\": true,\n\t\"tabSize\": 8,\n\t\"futureKey\": {\"b\": 1, \"a\": 2}\n}\n",
+        )
+        .unwrap();
+        assert!(vault.config_changed_outside("app.json"));
+        app.readable_line_length = Some(false);
+        vault.write_config("app.json", &app).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            r#"{
+  "showLineNumber": false,
+  "vimMode": true,
+  "tabSize": 8,
+  "futureKey": {
+    "b": 1,
+    "a": 2
+  },
+  "readableLineLength": false
+}"#
+        );
+        // Written again from the same value in hand, still behind the
+        // file: the other program's keys are not taken back now either.
+        assert!(vault.config_behind("app.json"));
+        app.readable_line_length = Some(true);
+        vault.write_config("app.json", &app).unwrap();
+        let after = std::fs::read_to_string(&path).unwrap();
+        assert!(after.contains("\"showLineNumber\": false"), "{after}");
+        assert!(after.contains("\"readableLineLength\": true"), "{after}");
+        // Read again, the value in hand is the file, and a write that
+        // changes nothing leaves the bytes alone.
+        let app = vault.app_config().unwrap();
+        assert_eq!(app.show_line_number, Some(false));
+        assert!(!vault.config_behind("app.json"));
+        vault.write_config("app.json", &app).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), after);
+    }
+
+    /// A file another program changed to say what this write says anyway
+    /// is left byte for byte, in its own layout.
+    #[test]
+    fn a_change_the_other_program_already_made_writes_nothing() {
+        let dir = sample_vault();
+        let vault = Vault::open(dir.path()).unwrap();
+        let path = dir.path().join(".obsidian/app.json");
+        let mut app = vault.app_config().unwrap();
+        let theirs = "{\"readableLineLength\":false,   \"x\": 1}\n";
+        std::fs::write(&path, theirs).unwrap();
+        app.readable_line_length = Some(false);
+        vault.write_config("app.json", &app).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), theirs);
+    }
+
+    /// `hotkeys.json` is written whole: an entry removed here leaves the
+    /// file, and one another program added meanwhile stays.
+    #[test]
+    fn a_whole_write_keeps_an_entry_another_program_added() {
+        let dir = sample_vault();
+        let vault = Vault::open(dir.path()).unwrap();
+        let path = dir.path().join(".obsidian/hotkeys.json");
+        std::fs::write(
+            &path,
+            r#"{"editor:toggle-bold":[{"modifiers":["Mod","Shift"],"key":"B"}],"app:reload":[]}"#,
+        )
+        .unwrap();
+        let mut held: serde_json::Map<String, serde_json::Value> =
+            vault.read_config("hotkeys.json").unwrap().unwrap();
+        std::fs::write(
+            &path,
+            r#"{"editor:toggle-bold":[{"modifiers":["Mod","Shift"],"key":"B"}],"app:reload":[],"future:command":[]}"#,
+        )
+        .unwrap();
+        held.shift_remove("app:reload");
+        vault.replace_config("hotkeys.json", &held).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            r#"{
+  "editor:toggle-bold": [
+    {
+      "modifiers": [
+        "Mod",
+        "Shift"
+      ],
+      "key": "B"
+    }
+  ],
+  "future:command": []
+}"#
+        );
+    }
+
+    /// There was no `switcher.json`, so the options in hand are Obsidian's
+    /// starting set; another program then writes the file with one of them
+    /// turned off, and another is turned on here.
+    #[test]
+    fn a_file_made_outside_is_merged_against_the_defaults_in_hand() {
+        let dir = sample_vault();
+        let vault = Vault::open(dir.path()).unwrap();
+        let path = dir.path().join(".obsidian/switcher.json");
+        let mut held = vault.switcher_config().unwrap();
+        assert_eq!(held.show_attachments, Some(true));
+        std::fs::write(
+            &path,
+            r#"{"showExistingOnly": false, "showAttachments": false, "showAllFileTypes": false, "futureKey": 1}"#,
+        )
+        .unwrap();
+        held.show_existing_only = Some(true);
+        vault.write_config("switcher.json", &held).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "{\n  \"showExistingOnly\": true,\n  \"showAttachments\": false,\n  \"showAllFileTypes\": false,\n  \"futureKey\": 1\n}"
+        );
+    }
+
+    /// A file another program left unparseable is refused like any other,
+    /// and a file it removed is written as a new one.
+    #[test]
+    fn a_file_broken_or_removed_outside_is_refused_or_made_again() {
+        let dir = sample_vault();
+        let vault = Vault::open(dir.path()).unwrap();
+        let path = dir.path().join(".obsidian/app.json");
+        let mut app = vault.app_config().unwrap();
+        std::fs::write(&path, "{\"showLineNumber\": tr").unwrap();
+        app.readable_line_length = Some(false);
+        assert!(matches!(
+            vault.write_config("app.json", &app),
+            Err(VaultError::Unparseable(_))
+        ));
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "{\"showLineNumber\": tr"
+        );
+        std::fs::remove_file(&path).unwrap();
+        vault.write_config("app.json", &app).unwrap();
+        assert!(std::fs::read_to_string(&path)
+            .unwrap()
+            .contains("\"readableLineLength\": false"));
+    }
+
+    #[test]
+    fn the_layout_is_written_whole_and_an_unparseable_one_is_kept_beside_it() {
+        let dir = sample_vault();
+        let vault = Vault::open(dir.path()).unwrap();
+        let path = dir.path().join(".obsidian/workspace.json");
+        let copy = dir.path().join(".obsidian").join(UNREADABLE_LAYOUT);
+        let layout = serde_json::json!({"main": {"id": "a"}, "active": "a"});
+        // No file: made, nothing set aside.
+        assert_eq!(vault.write_workspace_json(&layout).unwrap(), None);
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(
+            written,
+            "{\n  \"main\": {\n    \"id\": \"a\"\n  },\n  \"active\": \"a\"\n}"
+        );
+        // Another program's layout, read by nobody here: replaced whole,
+        // not merged into, and nothing set aside.
+        assert!(vault.workspace_json().unwrap().is_some());
+        std::fs::write(
+            &path,
+            r#"{"main":{"id":"b","extra":1},"active":"b","theirs":true}"#,
+        )
+        .unwrap();
+        assert_eq!(vault.write_workspace_json(&layout).unwrap(), None);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), written);
+        assert!(!copy.exists());
+        // The same layout again: nothing written.
+        let before = std::fs::metadata(&path).unwrap().modified().unwrap();
+        assert_eq!(vault.write_workspace_json(&layout).unwrap(), None);
+        assert_eq!(
+            std::fs::metadata(&path).unwrap().modified().unwrap(),
+            before
+        );
+        // A file cut short: its bytes are kept beside it, then it is written.
+        let cut = &written[..20];
+        std::fs::write(&path, cut).unwrap();
+        assert_eq!(
+            vault.write_workspace_json(&layout).unwrap(),
+            Some(UNREADABLE_LAYOUT)
+        );
+        assert_eq!(std::fs::read_to_string(&copy).unwrap(), cut);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), written);
+    }
+
     #[test]
     fn unparsable_json_is_refused_rather_than_replaced() {
         let dir = sample_vault();

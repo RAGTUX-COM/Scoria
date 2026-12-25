@@ -14,11 +14,12 @@
 #      PowerShell step would not wait for it and would not capture its output at all.
 #   2. The app starts on a throwaway vault, binds its control socket, opens a note and paints
 #      it, and quits through the socket with exit 0 (crates/scoria-control/examples/launch_check.rs).
-#   3. Edits are not lost (crates/scoria-control/examples/smoke_check.rs): three more starts,
+#   3. Edits are not lost (crates/scoria-control/examples/smoke_check.rs): four more starts,
 #      driven over the socket. Ctrl+Q straight after typing saves the note and the layout, and
 #      straight after moving a card the canvas; another program's write under unsaved typing is
 #      merged, or on the same line kept apart with the file left as written; a quit that could
-#      save such edits nowhere is refused.
+#      save such edits nowhere is refused; a config file another program rewrote keeps what it
+#      wrote when a setting is changed in the app.
 #
 # Linux runners have no display and no GPU, so on Linux the app runs on Xvfb with lavapipe
 # (Mesa's software Vulkan) and openbox: without a window manager gpui's X11 backend maps the

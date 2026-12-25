@@ -17,7 +17,10 @@
 //! accent (2026-11-07), and gpui paints an SVG's fill only where it has one.
 //! `wand-2` and `x-square` are Lucide's `wand-sparkles` and `square-x` under the
 //! older names Obsidian's DOM gives them (the graph's timelapse button, the
-//! presentation's close button, 2026-11-11). `rectangle-vertical-double` is
+//! presentation's close button, 2026-11-11). The Lucide files were fetched
+//! at different times and no one Lucide tag holds them all; the ones added
+//! on 2026-12-25 for the commands' rows are from tag 1.96.0, two from
+//! 0.577.0 (the note in the list below). `rectangle-vertical-double` is
 //! another of Obsidian's own names (the PDF view's two-page spreads,
 //! 2026-11-15), drawn here as two of Lucide's narrow rectangles side by side. The font is Inter (SIL OFL,
 //! `assets/fonts/LICENSE-Inter.txt`), the family at the head of Obsidian's
@@ -245,6 +248,42 @@ icons!(
     "align-right",
     "arrow-down-az",
     "arrow-up-za",
+    // The icons commands name that the bundle lacked (2026-12-25), from
+    // Lucide's tag 1.96.0. Obsidian's `history`, `indent`, `outdent`,
+    // `stop-circle` and `terminal-square` are Lucide's older names of
+    // `rotate-ccw-clock`, `list-indent-increase`, `list-indent-decrease`,
+    // `circle-stop` and `square-terminal` ([`command_icon`]).
+    // `fold-vertical` and `unfold-vertical` are from tag 0.577.0: Lucide
+    // has since redrawn them under other names, without the stems.
+    "calendar-days",
+    "calendar-minus",
+    "calendar-plus",
+    "circle-stop",
+    "corner-right-down",
+    "corner-right-up",
+    "diff",
+    "file-input",
+    "fold-vertical",
+    "glasses",
+    "globe",
+    "list-indent-decrease",
+    "list-indent-increase",
+    "minimize-2",
+    "monitor",
+    "move",
+    "navigation",
+    "package-x",
+    "paperclip",
+    "rotate-ccw-clock",
+    "rotate-cw",
+    "ruler",
+    "save",
+    "send",
+    "shapes",
+    "square-terminal",
+    "tag",
+    "unfold-vertical",
+    "wand",
 );
 
 /// The logo, the one bundled asset that is not a monochrome icon. It is
@@ -386,6 +425,11 @@ pub fn command_icon(icon: Option<&str>) -> Option<&'static str> {
         "code-2" => "code-xml",
         "edit-3" => "pen-line",
         "file-signature" => "file-pen-line",
+        "history" => "rotate-ccw-clock",
+        "indent" => "list-indent-increase",
+        "outdent" => "list-indent-decrease",
+        "stop-circle" => "circle-stop",
+        "terminal-square" => "square-terminal",
         "layout" => "panels-top-left",
         "play-circle" => "circle-play",
         "plus-circle" => "circle-plus",
@@ -449,52 +493,24 @@ mod tests {
         assert_eq!(command_icon(Some("vault")), Some("vault"));
         assert_eq!(command_icon(Some("dice-glyph")), Some("dice"));
         assert_eq!(command_icon(None), Some("circle-help"));
-        assert_eq!(command_icon(Some("lucide-navigation")), None);
+        assert_eq!(command_icon(Some("lucide-navigation")), Some("navigation"));
+        assert_eq!(
+            command_icon(Some("lucide-history")),
+            Some("rotate-ccw-clock")
+        );
         assert_eq!(command_icon(Some("bracket-glyph")), None);
     }
 
     /// Every command of the registry, walked: its row draws a bundled file
     /// that loads, the question mark when it registers no icon, and an
-    /// empty place only for the icons listed here, which the app does not
-    /// bundle yet ([[Specification#Not settled: pinned commands in
+    /// empty place only for the two glyphs listed here, Obsidian's own
+    /// drawings with no Lucide stand-in ([[Specification#Not settled: pinned commands in
     /// Settings]]). An icon added to `icons.txt` that is not in the bundle
     /// fails here rather than leaving a hole nobody chose, and so does a
     /// name in this list once its file is there.
     #[test]
     fn every_commands_icon_is_bundled_or_a_known_gap() {
-        const NOT_BUNDLED: &[&str] = &[
-            "box-glyph",
-            "bracket-glyph",
-            "lucide-calendar-days",
-            "lucide-calendar-minus",
-            "lucide-calendar-plus",
-            "lucide-corner-right-down",
-            "lucide-corner-right-up",
-            "lucide-diff",
-            "lucide-file-input",
-            "lucide-fold-vertical",
-            "lucide-glasses",
-            "lucide-globe",
-            "lucide-history",
-            "lucide-indent",
-            "lucide-minimize-2",
-            "lucide-monitor",
-            "lucide-move",
-            "lucide-navigation",
-            "lucide-outdent",
-            "lucide-package-x",
-            "lucide-paperclip",
-            "lucide-rotate-cw",
-            "lucide-ruler",
-            "lucide-save",
-            "lucide-send",
-            "lucide-shapes",
-            "lucide-stop-circle",
-            "lucide-tag",
-            "lucide-terminal-square",
-            "lucide-unfold-vertical",
-            "lucide-wand",
-        ];
+        const NOT_BUNDLED: &[&str] = &["box-glyph", "bracket-glyph"];
         let registry = scoria_commands::CommandRegistry::with_known_ids();
         let mut gaps = std::collections::BTreeSet::new();
         let mut walked = 0;

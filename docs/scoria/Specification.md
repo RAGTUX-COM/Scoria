@@ -13776,12 +13776,13 @@ through the probe's keys, and the handles dragged over the third row, above the 
 and sideways out of the rows, `command-palette.json` read after each.
 
 ### Not settled: pinned commands in Settings
-- 37 commands' icons are 29 Lucide icons the app does not bundle (`navigation` for the quick
-  switcher, `calendar-days`, `tag`, `terminal-square` and others; the table menu's six,
-  `panel-left-close` among them, are bundled since 2026-12-25), and
-  `bracket-glyph` and `box-glyph` have no stand-in: their rows keep an empty 16 px place where
-  Obsidian draws the icon. A community plugin's command draws the question mark, its own icon
-  not being read.
+- Every Lucide icon a command names is bundled since 2026-12-25 (the 29 that were missing,
+  `navigation` for the quick switcher, `calendar-days`, `tag`, `terminal-square` and others, came
+  from Lucide's own repository at tag 1.96.0, under Lucide's current name where it has renamed
+  one; `fold-vertical` and `unfold-vertical` from tag 0.577.0, the drawing having changed since).
+  `bracket-glyph` and `box-glyph`, Obsidian's own drawings, have no stand-in: their rows keep an
+  empty 16 px place where Obsidian draws the icon. A community plugin's command draws the
+  question mark, its own icon not being read.
 - A handle let go beside the rows (over the sidebar, level with a row) takes that row's place in
   Scoria; Obsidian was let go only over rows, above the list and below it. The ghost under the
   pointer is the command's name, not a copy of the row.
@@ -15560,14 +15561,74 @@ icons by pane and by whether the tab is shown.
   places above, read back at the next start, and a pin over the tab's corner that unpins on a click (its place in
   an icon-only header was not measured). A leaf whose pin the session did not change keeps the keys it was read
   with.
+- *Pin* and *Link with tab...* on Backlinks, Outgoing links, Outline and File properties are run since the same
+  day's second probe: [[#A sidebar pane on a note of its own, 2026-12-25]].
 - **Not built**, drawn greyed with "not in Scoria yet" in the tooltip and inert, as the canvas menus draw theirs:
-  *Pin* on Backlinks, Outgoing links, Outline, File properties, Footnotes and the local graph, because a pinned
-  pane keeps its own note and Scoria's panes show the active one; *Link with tab...*, for the same reason; *Move
-  to new window*, because a popout holds tab groups and not a dock's pane; *Split down*, because a dock is one tab
-  group. *Split right* is disabled as in Obsidian.
+  *Pin* on Footnotes and the local graph and *Link with tab...* on Bookmarks, All properties, Footnotes and the
+  local graph, because those panes have no note of their own to keep; *Move to new window*, because a popout
+  holds tab groups and not a dock's pane; *Split down*, because a dock is one tab group. *Split right* is
+  disabled as in Obsidian.
 - Differences: Scoria draws a dock's tabs in one fixed order, so a pane made again returns to its place on screen
   while its leaf is written last; the leaf is written at the quit and not at the command; the local graph's *Copy
   screenshot* is left out; Mod+W closes File properties alone among the side panes.
+
+### A sidebar pane on a note of its own, 2026-12-25
+
+Obsidian 1.15.1 (installer 1.13.7; the title read 1.15.1 at the start, at the quit and at the end),
+`tools/obsidian-probe/side-pane-own-note.mjs`, results in `results/2026-12-25-side-pane-own-note.json`. Four
+notes, the default docks with File properties opened, "Always update internal links" on.
+
+**Pin** on Backlinks, Outgoing links, Outline and File properties keeps the pane on the note it shows. The leaf
+gets `"pinned": true` after `type` and again after the inner `state`, and its title names the note: `Backlinks for
+Alpha`, `Outgoing links from Alpha`, `Outline of Alpha`, `File properties for Alpha`. The tab's header takes
+`mod-pinned` and loses its close button. Another note opened leaves the pane where it is. **Unpin** takes both
+keys out and the title back to the pane's plain one at once, but the pane stays on its note until the next file
+is opened, and follows from then on.
+
+A click in a pinned pane while another note is active opens in the active tab: an Outline heading opens the
+pinned note there with the caret on the heading, even when another tab already shows that note; a Backlinks
+match and an Outgoing links row open their note there.
+
+The pinned note **renamed**: `state.file` and the title follow. **Deleted**: Backlinks and Outgoing links lose
+`file` (the key is gone), read their plain title, stay pinned and empty and do not follow; Outline and File
+properties keep the path that is gone and the rows they had.
+
+**Link with tab...** on a pane, then a press on a tab group: the pane's leaf gets `"group"` as its last key and
+the title over the note, and the tab that group shows gets the same new 16-hex `group` and is the active leaf.
+Only the tab a group shows can be pressed. Both tab headers take `mod-linked` and a `lucide-link` mark, 14 px
+in an 18 px box, coloured `rgb(179, 179, 179)` on the sidebar tab and the accent on the main one. The pane's
+menu then reads Pin, Unlink tab. The linked tab opening another file takes the pane with it, and the pane stays
+on that tab's file while another, unlinked tab is active. The linked tab closed: the pane loses `group`, reads
+its plain title and follows the active note. Two panes can hold one tab's link. (`openFile` called on the linked
+leaf while it was not active left both the tab and the pane on the *active* tab's file: taken for a quirk of the
+call, since a user cannot open a file in a tab that is not active.)
+
+**Unlink tab**, from the menu or by a click on the mark (which draws `lucide-unlink` under the pointer and
+highlights both leaves): the pane loses `group` and takes the active file at once; a tab left alone in the link
+loses its `group` too.
+
+**Pin on a linked pane pins the linked tab as well**, Unpin unpins both, and pinning the tab pins the pane. A
+leaf pinned and linked is `{"id", "type", "pinned": true, "state": {..., "pinned": true, "icon", "title"},
+"group"}`. A pinned pair still follows.
+
+A property typed in File properties pinned on Alpha while Beta is active is written to **Alpha** on disk.
+
+**A quit** writes exactly those leaves, and the relaunch restores the pins, links, titles and marks; a linked
+pane follows its tab again (a pane not shown is a deferred view until shown).
+
+**Scoria** since 2026-12-25 runs Pin and Link with tab... on the four panes, with these keys in these places
+(`crates/scoria/src/workspace/side_tabs.rs`): a file Obsidian wrote with pinned and linked panes is read and
+written back byte for byte (`crates/scoria/tests/fixtures/workspace-side-panes-kept.json`, the probe's own quit),
+and a pin or link made in Scoria writes the leaf Obsidian writes. Unpin's stay, the rename, the delete, the
+linked tab's moves and close, Unlink tab, the whole link's pin and the Outline click are as above. Differences:
+
+- File properties kept on a note is editable only while an editor holds that note: the open note's, or the tab
+  the linked tab's group shows. Otherwise its rows are read-only, where Obsidian writes the note from the pane.
+- The pick goes one way: a pane's Link with tab... is ended by a press on a tab group, and a main tab's pick
+  still takes tab groups only, not a dock's pane.
+- The marks sit over the icon-only tab's corners (the pin top right, the link bottom right, each undone by a
+  click); the pointer does not swap the link for an unlink glyph, and the linked leaves are not highlighted.
+- A linked tab whose note is deleted leaves a linked pane on the path that is gone (**unprobed** in Obsidian).
 
 ### Where a plugin's menu rows land, 2026-12-24
 

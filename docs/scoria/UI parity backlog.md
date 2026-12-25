@@ -1917,9 +1917,13 @@ file*, in the editor and the reading view
 before a link opens anything but `http`, `https` and `obsidian`, for every address that comes from
 the vault, and a notice for `javascript:`, `data:` and what is no address
 ([[Specification#The question before a link opens another application, 2026-12-25]]).
-**Still open** there: the rows on a reference link and on a link in a table's cell in Live Preview;
-the reading view's *Copy*; an address in a property or a base's cell, a link in Obsidian and plain
-text in Scoria; *Always open file:// links*, which needs Obsidian's list of what can run.
+**Landed 2026-12-25**, on a probe of the same day (`link-places.mjs`): the rows on a reference link
+and on a link in a table's cell in Live Preview; the reading view's *Copy*; an address in a property
+or a base's cell as a link that opens through the same question
+([[Specification#Links in a cell, by reference, in a property and in a base, 2026-12-25]]).
+**Still open** there: *Always open file:// links*, which needs Obsidian's list of what can run; a
+table's own *Row*, *Column* and sort rows, which Scoria's menu on a cell does not have at all; the
+pencil beside a property's link, and the *Edit*, *Copy* and *Remove from list* rows of a list item.
 
 The three submenus landed on 2026-11-16, once a probe had opened them: every row is the editor
 command of its name, checked byte for byte

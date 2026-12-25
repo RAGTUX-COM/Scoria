@@ -1140,7 +1140,7 @@ pub(crate) struct TableHost {
 /// What a rendered link does when clicked.
 pub type LinkHandler = Rc<dyn Fn(LinkTarget, &mut Window, &mut App)>;
 /// What a rendered link does when right-clicked, at the click's position.
-pub type MenuHandler = Rc<dyn Fn(LinkTarget, Point<Pixels>, &mut Window, &mut App)>;
+pub type MenuHandler = Rc<dyn Fn(LinkTarget, Option<String>, Point<Pixels>, &mut Window, &mut App)>;
 /// The pointer resting on a rendered link, for page preview: the link, the
 /// first glyph's line box in window coordinates (Obsidian anchors the
 /// popover to the hovered element's left edge and its bottom), and the
@@ -1213,6 +1213,9 @@ pub enum ReadingEvent {
     /// ([[Specification#Observed editor context menu and view header actions, Obsidian 1.14.5 (installer build 1.13.7)]]).
     ContextMenu {
         target: LinkTarget,
+        /// The link's words as drawn, which its Copy row copies; `None` on
+        /// a property's link, whose menu has no such row.
+        text: Option<String>,
         position: Point<Pixels>,
     },
     /// The pointer came onto a rendered link, or left it (`None`).
@@ -2611,9 +2614,13 @@ impl ReadingView {
         });
         let on_menu: MenuHandler = Rc::new({
             let view = view.clone();
-            move |target, position, _window, cx| {
+            move |target, text, position, _window, cx| {
                 view.update(cx, |_, cx| {
-                    cx.emit(ReadingEvent::ContextMenu { target, position })
+                    cx.emit(ReadingEvent::ContextMenu {
+                        target,
+                        text,
+                        position,
+                    })
                 });
             }
         });
@@ -3208,6 +3215,9 @@ pub(crate) struct Renderer<'a> {
     /// selection painted.
     select: Option<&'a SelectHost>,
     on_link: LinkHandler,
+    /// Set by Live Preview: what a right click on a link in one of its
+    /// rendered blocks raises, ahead of the editor's own menu.
+    widget_menu: Option<MenuHandler>,
     on_toggle: ToggleHandler,
     text_system: Rc<WindowTextSystem>,
     /// Inner width of a top-level block, in pixels.
@@ -3251,6 +3261,7 @@ impl<'a> Renderer<'a> {
             reading_host: None,
             select: None,
             on_link,
+            widget_menu: None,
             on_toggle,
             embeds: None,
             media_host: None,
@@ -3259,6 +3270,15 @@ impl<'a> Renderer<'a> {
             chrome: crate::gutter::Chrome::default(),
             caret_shown: true,
         }
+    }
+
+    /// Live Preview's menu on a link in a rendered block: Obsidian draws a
+    /// table's cells as the reading view draws them, and a right click on a
+    /// link there raises the reading view's link menu, not the editor's
+    /// (`link-places.mjs` `p02`).
+    pub(crate) fn with_widget_menu(mut self, on_menu: MenuHandler) -> Renderer<'a> {
+        self.widget_menu = Some(on_menu);
+        self
     }
 
     /// The Editor tab's `showIndentGuide` and `rightToLeft`.
@@ -5752,7 +5772,7 @@ impl<'a> Renderer<'a> {
                 remap.as_deref(),
             );
             let element = self.selectable(interactive.into_any_element(), text, &layout, remap);
-            return self.with_link_menu(element, layout, text.id, text.links.clone());
+            return self.with_link_menu(element, layout, text, text.links.clone());
         }
         let t = self.theme;
         let em = px(size);
@@ -5848,7 +5868,7 @@ impl<'a> Renderer<'a> {
         .with_texts(texts)
         .into_any_element();
         let element = self.selectable(overlay, text, &layout, Some(remap));
-        self.with_link_menu(element, layout, text.id, links)
+        self.with_link_menu(element, layout, text, links)
     }
 
     /// The advance of `text` set at `size` in the run style `s`.
@@ -5902,21 +5922,49 @@ impl<'a> Renderer<'a> {
         &self,
         child: AnyElement,
         layout: impl Into<TextHit>,
-        text_id: usize,
+        text: &RichText,
         links: Vec<(Range<usize>, LinkTarget)>,
     ) -> AnyElement {
-        let on_menu = self.reading_host.and_then(|h| h.on_menu.clone());
+        let host_menu = self.reading_host.and_then(|h| h.on_menu.clone());
+        // The editor takes every right click over its text in the bubble
+        // phase, ahead of its widgets, so a widget's link answers first.
+        let ahead = host_menu.is_none() && self.widget_menu.is_some();
+        let on_menu = host_menu.or_else(|| self.widget_menu.clone());
         let hover = self.reading_host.and_then(|h| h.hover.clone());
-        if (on_menu.is_none() && hover.is_none()) || links.is_empty() {
+        // A value's cell opens its field on a press anywhere in it, so the
+        // link in a value takes the press itself and is followed: in
+        // Obsidian a click on the link opens it and a click beside it
+        // edits (`link-places.mjs` `p04`).
+        let press = (text.id >= crate::properties::PROPERTY_ID_BASE
+            && self.properties_host.is_some_and(|h| h.edits_rows))
+        .then(|| self.on_link.clone());
+        if (on_menu.is_none() && hover.is_none() && press.is_none()) || links.is_empty() {
             return child;
         }
+        // Each link's words as drawn, for its Copy row: by its place in the
+        // text it was written in, since `links` may be laid out anew.
+        // A property's value is not the note's text: Obsidian's menu on
+        // its link has no Copy (`p04`), so none is named.
+        let in_note = text.id < crate::properties::PROPERTY_ID_BASE;
+        let labels = text
+            .links
+            .iter()
+            .filter(|_| in_note)
+            .map(|(range, target)| {
+                let label = text.text.get(range.clone()).unwrap_or_default();
+                (target.clone(), label.to_string())
+            })
+            .collect();
         LinkMenu {
             child,
             layout: layout.into(),
-            text_id,
+            text_id: text.id,
             links,
+            labels,
             on_menu,
+            ahead,
             hover,
+            press,
         }
         .into_any_element()
     }
@@ -6103,7 +6151,7 @@ impl<'a> Renderer<'a> {
         }
         let layout = TextHit::Rtl(rtl.layout());
         let element = self.selectable(rtl.into_any_element(), text, layout.clone(), remap);
-        self.with_link_menu(element, layout, text.id, text.links.clone())
+        self.with_link_menu(element, layout, text, text.links.clone())
     }
 
     /// The inline runs, by the tokens Obsidian's reading view paints them
@@ -6225,8 +6273,16 @@ struct LinkMenu {
     layout: TextHit,
     text_id: usize,
     links: Vec<(Range<usize>, LinkTarget)>,
+    /// Every link of the text with its words as drawn.
+    labels: Vec<(LinkTarget, String)>,
     on_menu: Option<MenuHandler>,
+    /// Whether the menu is raised in the capture phase, ahead of a host
+    /// that takes the right click itself (the editor, over its widgets).
+    ahead: bool,
     hover: Option<HoverHost>,
+    /// What follows a link on a left press, where the text stands in a
+    /// box that would take the press for itself (a property's value).
+    press: Option<LinkHandler>,
 }
 
 impl Element for LinkMenu {
@@ -6319,13 +6375,31 @@ impl Element for LinkMenu {
                 }
             });
         }
+        if let Some(on_link) = self.press.clone() {
+            let (hitbox, layout, links) = (hitbox.clone(), layout.clone(), links.clone());
+            window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+                let plain = event.button == MouseButton::Left && !event.modifiers.shift;
+                if phase != DispatchPhase::Bubble || !plain || !hitbox.is_hovered(window) {
+                    return;
+                }
+                let at = layout.glyph_at(event.position);
+                let link = at.and_then(|at| links.iter().find(|(range, _)| range.contains(&at)));
+                if let Some((_, target)) = link {
+                    cx.stop_propagation();
+                    on_link(target.clone(), window, cx);
+                }
+            });
+        }
         let Some(on_menu) = self.on_menu.clone() else {
             return;
         };
+        let labels = std::mem::take(&mut self.labels);
+        let at_phase = match self.ahead {
+            true => DispatchPhase::Capture,
+            false => DispatchPhase::Bubble,
+        };
         window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
-            if phase != DispatchPhase::Bubble
-                || event.button != MouseButton::Right
-                || !hitbox.is_hovered(window)
+            if phase != at_phase || event.button != MouseButton::Right || !hitbox.is_hovered(window)
             {
                 return;
             }
@@ -6338,8 +6412,12 @@ impl Element for LinkMenu {
             let Some((_, target)) = links.iter().find(|(range, _)| range.contains(&at)) else {
                 return;
             };
+            let label = labels
+                .iter()
+                .find(|(of, _)| of == target)
+                .map(|(_, label)| label.clone());
             cx.stop_propagation();
-            on_menu(target.clone(), event.position, window, cx);
+            on_menu(target.clone(), label, event.position, window, cx);
         });
     }
 }

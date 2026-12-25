@@ -336,6 +336,9 @@ pub enum Pick {
     OpenLinkInBrowser,
     /// "Copy URL": the menu's address on the clipboard.
     CopyUrl,
+    /// "Copy" on a rendered link: the link's words as drawn, on the
+    /// clipboard ([`Target::Rendered`]).
+    CopyLinkText,
     /// "Create this file": the note the menu's dangling link names, where a
     /// click on the link makes it.
     CreateFile,
@@ -399,6 +402,7 @@ pub struct PluginRow {
 /// (a link's, a search result's, a Bases row's) take the Files view's.
 fn section_order(target: &Target) -> &'static [&'static str] {
     match target {
+        Target::Rendered { on, .. } => section_order(on),
         Target::Editor(_) => &[
             "title",
             "correction",
@@ -568,6 +572,16 @@ pub enum Target {
     /// The same on a link to a note that is not there, its text without the
     /// alias: "Create this file".
     Dangling(String),
+    /// A right click on a link drawn as the reading view draws it: in the
+    /// reading view, and in a block Live Preview renders (a table's cell).
+    /// The menu is `on`'s ([`Target::Linked`], [`Target::External`] or
+    /// [`Target::Dangling`]) with **Copy** (`lucide-copy`, `clipboard`)
+    /// after the `open` and `action` rows, which copies `text`, the link's
+    /// words as drawn, whatever else is selected (Obsidian 1.15.1,
+    /// `link-places.mjs` `p01`, `p02`, 2026-12-25). In a table's cell
+    /// Obsidian puts the table's own rows (Row, Column, the two sorts)
+    /// after Copy; Scoria's tables have no such menu yet.
+    Rendered { on: Box<Target>, text: String },
     /// A right click in the editor's text, in either editing mode: the
     /// probe raised the same rows in Live Preview and in Source mode.
     Editor(EditorClick),
@@ -719,6 +733,13 @@ pub enum Spot {
     /// A link to a file that is not there yet, its text without the alias:
     /// the same text rows under "Create this file".
     Dangling(String),
+    /// A reference link written in full (`[text][label]`) or collapsed
+    /// (`[label][]`), by its definition's address ([`address`] of it, or the
+    /// destination as written when it has no scheme): an external link's
+    /// rows with neither "Edit link" nor Format (Obsidian 1.15.1,
+    /// `link-menu-rows.mjs` `s05`, `link-places.mjs` `p03`). A shortcut
+    /// (`[label]`) is text there, and so here.
+    Reference(String),
     /// Any other link, one to a missing heading of its own note say: the
     /// text rows alone, with "Edit link".
     OtherLink,
@@ -730,6 +751,14 @@ pub enum Spot {
 }
 
 impl Target {
+    /// The target a rendered link's menu wraps, and any other as it is.
+    pub fn unwrapped(&self) -> &Target {
+        match self {
+            Target::Rendered { on, .. } => on,
+            other => other,
+        }
+    }
+
     /// The path every item of the menu acts on; the vault root for
     /// [`Target::Blank`], and nothing for an editor click that is not on a
     /// link to a file.
@@ -744,6 +773,7 @@ impl Target {
             | Target::Tab { path, .. }
             | Target::Note { path, .. }
             | Target::Search { path, .. } => path,
+            Target::Rendered { on, .. } => on.path(),
             Target::Blank
             | Target::External(_)
             | Target::Dangling(_)
@@ -762,8 +792,9 @@ impl Target {
     pub fn link(&self) -> Option<&str> {
         match self {
             Target::External(link) | Target::Dangling(link) => Some(link),
+            Target::Rendered { on, .. } => on.link(),
             Target::Editor(click) => match &click.spot {
-                Spot::External(link) | Spot::Dangling(link) => Some(link),
+                Spot::External(link) | Spot::Dangling(link) | Spot::Reference(link) => Some(link),
                 _ => None,
             },
             _ => None,
@@ -771,12 +802,15 @@ impl Target {
     }
 
     /// What a right click on `link` in the reading view opens a menu on, or
-    /// `None` for a link that raises none. `resolve` finds a link's file.
+    /// `None` for a link that raises none. `resolve` finds a link's file and
+    /// `text` is the link as drawn, for its Copy row; a property's link has
+    /// no such row and passes `None`.
     pub fn of_reading(
         link: LinkTarget,
+        text: Option<&str>,
         resolve: impl Fn(&str) -> Option<String>,
     ) -> Option<Target> {
-        match link {
+        let on = match link {
             LinkTarget::External(url) => has_scheme(&url).then_some(Target::External(url)),
             LinkTarget::Internal(_) => match Spot::of_link(Some(link), resolve) {
                 Spot::Link(path) => Some(Target::Linked(path)),
@@ -784,11 +818,29 @@ impl Target {
                 _ => None,
             },
             _ => None,
-        }
+        }?;
+        Some(match text {
+            Some(text) => Target::Rendered {
+                on: Box::new(on),
+                text: text.to_string(),
+            },
+            None => on,
+        })
     }
 }
 
 impl Spot {
+    /// The spot a click on a reference link hit, by its definition's
+    /// destination: an address is the one [`address`] makes of it, and
+    /// anything else stays as written (`[n]: Other.md` offers "Other.md").
+    pub fn of_reference(destination: &str) -> Spot {
+        if has_scheme(destination) {
+            Spot::Reference(address(destination))
+        } else {
+            Spot::Reference(destination.to_string())
+        }
+    }
+
     /// The spot a right click in the editor hit, by the link under it.
     /// `resolve` finds the vault file a link's text names.
     pub fn of_link(link: Option<LinkTarget>, resolve: impl Fn(&str) -> Option<String>) -> Spot {
@@ -987,6 +1039,15 @@ pub fn items(target: &Target) -> Vec<Item> {
         ],
         Target::External(_) => vec![open_link_row(), copy_url_row()],
         Target::Dangling(_) => vec![create_file_row()],
+        Target::Rendered { on, .. } => {
+            let mut rows = items(on);
+            let at = rows
+                .iter()
+                .position(|row| !matches!(row.section, S::Open | S::Action))
+                .unwrap_or(rows.len());
+            rows.insert(at, item("Copy", "copy", S::Clipboard, P::CopyLinkText));
+            rows
+        }
         Target::Editor(click) => editor_items(click),
         // Observed on Obsidian 1.15.1 by real right clicks (`s07`), in the
         // order drawn: the three open rows, Rename / Move / Bookmark in
@@ -1652,7 +1713,7 @@ fn editor_items(click: &EditorClick) -> Vec<Item> {
         ));
     }
     match click.spot {
-        Spot::External(_) => out.push(open_link_row()),
+        Spot::External(_) | Spot::Reference(_) => out.push(open_link_row()),
         Spot::Dangling(_) => out.push(create_file_row()),
         _ => {}
     }
@@ -1685,15 +1746,25 @@ fn editor_items(click: &EditorClick) -> Vec<Item> {
     }
     // Format, Paragraph and Insert. A link's and a tag's menus put Edit
     // link or Edit tag where Format sits (`edit-link-tag.mjs`, `s01`).
-    out.push(match click.spot {
-        Spot::Text => Item {
+    // A reference link's has neither.
+    out.extend(match click.spot {
+        Spot::Text => Some(Item {
             submenu: format_rows(&click.checks),
             ..item("Format", "paintbrush", S::Selection, P::Command(""))
-        },
-        Spot::Link(_) | Spot::External(_) | Spot::Dangling(_) | Spot::OtherLink => {
-            item("Edit link", "text-cursor-input", S::Selection, P::EditLink)
-        }
-        Spot::Tag(_) => item("Edit tag", "text-cursor-input", S::Selection, P::EditLink),
+        }),
+        Spot::Link(_) | Spot::External(_) | Spot::Dangling(_) | Spot::OtherLink => Some(item(
+            "Edit link",
+            "text-cursor-input",
+            S::Selection,
+            P::EditLink,
+        )),
+        Spot::Tag(_) => Some(item(
+            "Edit tag",
+            "text-cursor-input",
+            S::Selection,
+            P::EditLink,
+        )),
+        Spot::Reference(_) => None,
     });
     out.push(Item {
         submenu: paragraph_rows(&click.checks),
@@ -1722,7 +1793,7 @@ fn editor_items(click: &EditorClick) -> Vec<Item> {
             ..item(label, icon, S::Clipboard, pick)
         });
     }
-    if matches!(click.spot, Spot::External(_)) {
+    if matches!(click.spot, Spot::External(_) | Spot::Reference(_)) {
         out.push(copy_url_row());
     }
     if on_link {
@@ -1953,7 +2024,7 @@ impl Menu {
 /// harness can right-click but cannot read back what came up, which is what
 /// kept the menus untestable from outside the process.
 pub fn describe(menu: &Menu) -> Value {
-    let target = match &menu.target {
+    let target = match menu.target.unwrapped() {
         Target::File(_) => "file",
         Target::Folder(_) => "folder",
         Target::Blank => "blank",
@@ -1967,6 +2038,7 @@ pub fn describe(menu: &Menu) -> Value {
         Target::Editor(click) => match click.spot {
             Spot::Text => "editor",
             Spot::External(_) => "editor-external-link",
+            Spot::Reference(_) => "editor-reference-link",
             Spot::Dangling(_) => "editor-dangling-link",
             Spot::OtherLink => "editor-other-link",
             Spot::Tag(_) => "editor-tag",
@@ -1976,6 +2048,7 @@ pub fn describe(menu: &Menu) -> Value {
         Target::Leaf { .. } => "leaf",
         Target::Row(_) => "row",
         Target::Property { .. } => "property",
+        Target::Rendered { .. } => "rendered-link",
         Target::SideTab { .. } => "side-tab",
         Target::Bookmark { .. } => "bookmark",
         Target::Tab { .. } => "tab",
@@ -3617,6 +3690,88 @@ mod tests {
         );
     }
 
+    /// A reference link's menu and a rendered link's, row for row as
+    /// Obsidian 1.15.1 drew them (`link-menu-rows.mjs` `s05`,
+    /// `link-places.mjs` `p01` to `p03`): no Edit link and no Format on the
+    /// first, and Copy after the `open` and `action` rows of the second.
+    #[test]
+    fn a_reference_link_and_a_rendered_link_have_obsidians_rows() {
+        let reference = on_spot(Spot::of_reference("https://example.invalid"));
+        assert_eq!(reference.link(), Some("https://example.invalid/"));
+        assert_eq!(
+            drawn(&reference),
+            [
+                "Open link in default browser",
+                "---",
+                "Add link",
+                "Add external link",
+                "---",
+                "Paragraph",
+                "Insert",
+                "---",
+                "Cut",
+                "Copy",
+                "Paste",
+                "Paste as plain text",
+                "Select all",
+                "---",
+                "Copy URL",
+            ]
+        );
+        // A definition that names a note is offered as written.
+        let note = Spot::of_reference("Other.md");
+        assert_eq!(note, Spot::Reference("Other.md".into()));
+
+        let rendered = |on: Target| Target::Rendered {
+            on: Box::new(on),
+            text: "shown".into(),
+        };
+        let external = rendered(Target::External("https://e.com".into()));
+        assert_eq!(
+            drawn(&external),
+            [
+                "Open link in default browser",
+                "---",
+                "Copy",
+                "---",
+                "Copy URL"
+            ]
+        );
+        assert_eq!(external.link(), Some("https://e.com"));
+        assert_eq!(
+            drawn(&rendered(Target::Dangling("Nowhere".into()))),
+            ["Create this file", "---", "Copy"]
+        );
+        let linked = rendered(Target::Linked("Plan.md".into()));
+        assert_eq!(linked.path(), "Plan.md");
+        assert_eq!(
+            drawn(&linked),
+            [
+                "Open in new tab",
+                "Open to the right",
+                "Open in new window",
+                "---",
+                "Rename...",
+                "Move file to...",
+                "Bookmark...",
+                "---",
+                "Copy",
+                "---",
+                "Copy path",
+                "---",
+                "Open in default app",
+                "Show in system explorer",
+                "Reveal file in navigation",
+            ]
+        );
+        let copy = items(&linked).into_iter().find(|i| i.label == "Copy");
+        let copy = copy.unwrap();
+        assert_eq!(
+            (copy.icon, copy.section.name(), copy.pick),
+            ("copy", "clipboard", Pick::CopyLinkText)
+        );
+    }
+
     fn on_spot(spot: Spot) -> Target {
         Target::Editor(EditorClick {
             checks: MenuChecks::default(),
@@ -3674,7 +3829,12 @@ mod tests {
         assert_eq!(internal(""), Spot::OtherLink);
 
         // The reading view hands over the address as the link has it.
-        let reading = |link| Target::of_reading(link, resolve);
+        let reading = |link| {
+            Target::of_reading(link, Some("shown"), resolve).map(|target| match target {
+                Target::Rendered { on, text } if text == "shown" => *on,
+                other => panic!("not a rendered link's menu: {other:?}"),
+            })
+        };
         assert_eq!(
             reading(LinkTarget::External("http://www.e.com".into())),
             Some(Target::External("http://www.e.com".into()))

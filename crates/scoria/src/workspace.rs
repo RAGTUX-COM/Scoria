@@ -837,7 +837,7 @@ fn plugin_menu_target(
             folder,
         })
     };
-    Some(match target {
+    Some(match target.unwrapped() {
         T::File(path) | T::Linked(path) | T::View(path) | T::Row(path) => file(path, false),
         T::Note { path, .. } | T::Search { path, .. } => file(path, false),
         T::Tab { path, .. } if !path.is_empty() => file(path, false),
@@ -4583,6 +4583,12 @@ fn bases_subscription(bases: &Entity<BasesView>, cx: &mut Context<Workspace>) ->
         }
         BasesEvent::Edited => this.schedule_save(cx),
         BasesEvent::Report(message) => this.report(message.clone(), cx),
+        BasesEvent::OpenAddress(address) => this.open_address(address, cx),
+        BasesEvent::AddressMenu { address, position } => {
+            let target = file_menu::Target::External(address.clone());
+            this.file_menu = Some(file_menu::Menu::new(*position, Anchor::TopLeft, target));
+            cx.notify();
+        }
         BasesEvent::SetProperty { path, key, value } => {
             this.set_note_property(&bases, path.clone(), key.clone(), value.clone(), cx)
         }
@@ -4693,9 +4699,11 @@ fn view_subscriptions(
                     this.link_in_new_tab = true;
                     this.follow_link(target.clone(), cx);
                 }
-                ReadingEvent::ContextMenu { target, position } => {
-                    this.open_reading_menu(target.clone(), *position, cx)
-                }
+                ReadingEvent::ContextMenu {
+                    target,
+                    text,
+                    position,
+                } => this.open_reading_menu(target.clone(), text.as_deref(), *position, cx),
             },
         ),
         cx.subscribe(reading, |this, _, event: &TaskToggled, cx| {
@@ -4736,11 +4744,17 @@ fn view_subscriptions(
                     this.assign_property_type(key.clone(), *ty, cx)
                 }
                 EditorEvent::PropertyTypeCleared { key } => this.clear_property_type(key, cx),
+                EditorEvent::LinkMenu {
+                    target,
+                    text,
+                    position,
+                } => this.open_reading_menu(target.clone(), text.as_deref(), *position, cx),
                 EditorEvent::ContextMenu {
                     position,
                     selection,
                     selected,
                     link,
+                    reference,
                     spelling,
                     checks,
                     before,
@@ -4750,6 +4764,7 @@ fn view_subscriptions(
                         selection.clone(),
                         *selected,
                         link.clone(),
+                        *reference,
                         spelling.clone(),
                         *checks,
                         cx,
@@ -19972,11 +19987,17 @@ impl Workspace {
         selection: String,
         selected: bool,
         link: Option<LinkTarget>,
+        reference: bool,
         spelling: Option<crate::spellcheck::SpellHit>,
         checks: file_menu::MenuChecks,
         cx: &mut Context<Self>,
     ) {
-        let spot = file_menu::Spot::of_link(link, |link| self.link_path(link));
+        let spot = match &link {
+            Some(LinkTarget::External(destination)) if reference => {
+                file_menu::Spot::of_reference(destination)
+            }
+            _ => file_menu::Spot::of_link(link, |link| self.link_path(link)),
+        };
         self.file_menu = Some(file_menu::Menu {
             position,
             submenu: Default::default(),
@@ -19994,24 +20015,30 @@ impl Workspace {
     }
 
     /// A right click on a link in the reading view, the one menu that view
-    /// raises: the file menu on a link to a file, and on an external or a
-    /// dangling link the rows the editor's menu has for it. No plugin is
-    /// asked for rows on those two, as in Obsidian (`plugin-menu-rows.mjs`
-    /// `s05`): there is no file to name.
+    /// raises, and on a link in a block Live Preview renders (a table's
+    /// cell): the file menu on a link to a file, and on an external or a
+    /// dangling link the rows the editor's menu has for it, each with the
+    /// Copy row that copies `text`, the link as drawn (a property's link
+    /// has none). No plugin is asked
+    /// for rows on those two, as in Obsidian (`plugin-menu-rows.mjs` `s05`):
+    /// there is no file to name.
     fn open_reading_menu(
         &mut self,
         target: LinkTarget,
+        text: Option<&str>,
         position: gpui::Point<Pixels>,
         cx: &mut Context<Self>,
     ) {
-        match file_menu::Target::of_reading(target, |link| self.link_path(link)) {
-            Some(file_menu::Target::Linked(path)) => self.open_file_menu(path, position, cx),
-            Some(target) => {
-                self.file_menu = Some(file_menu::Menu::new(position, Anchor::TopLeft, target));
-                cx.notify();
-            }
-            None => {}
+        let Some(target) = file_menu::Target::of_reading(target, text, |l| self.link_path(l))
+        else {
+            return;
+        };
+        let on_file = matches!(target.unwrapped(), file_menu::Target::Linked(_));
+        self.file_menu = Some(file_menu::Menu::new(position, Anchor::TopLeft, target));
+        if on_file {
+            self.ask_plugin_rows(None, cx);
         }
+        cx.notify();
     }
 
     /// "Create this file" on a dangling link: the file a click on the link
@@ -20039,6 +20066,14 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // A rendered link's menu is the wrapped one's with Copy.
+        if let file_menu::Target::Rendered { on, text } = target {
+            if pick == Pick::CopyLinkText {
+                cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+                return;
+            }
+            return self.file_menu_pick(pick, on, window, cx);
+        }
         let path = target.path().to_string();
         match pick {
             Pick::CloseTab if matches!(target, file_menu::Target::SideTab { .. }) => {
@@ -20131,6 +20166,8 @@ impl Workspace {
                     self.follow_link(LinkTarget::External(url.to_string()), cx);
                 }
             }
+            // Copied above: only a rendered link's menu has the row.
+            Pick::CopyLinkText => {}
             Pick::CopyUrl => {
                 if let Some(url) = target.link() {
                     cx.write_to_clipboard(ClipboardItem::new_string(url.to_string()));

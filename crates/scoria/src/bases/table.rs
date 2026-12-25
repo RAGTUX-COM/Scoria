@@ -35,7 +35,8 @@
 #[cfg(test)]
 use crate::bases::cells::lines_for;
 use crate::bases::cells::{
-    cell_text, checkbox, group_header, lines_for_table, renders_as_link, row_of, Line, CELL_PAD,
+    cell_address, cell_text, checkbox, group_header, lines_for_table, renders_as_link, row_of,
+    Line, CELL_PAD,
 };
 use crate::bases::edit::{editable_key, ColumnDrag, HeaderMove, CELL_KEY, CELL_LIST_KEY};
 use crate::bases::view::BasesView;
@@ -884,6 +885,36 @@ impl BasesView {
                             .overflow_hidden()
                             .text_ellipsis()
                             .child(SharedString::from(cell_text(cell)));
+                        // An address is a link of its own in the cell: a
+                        // click on the words opens it and a right click
+                        // raises its two rows, while the cell around it
+                        // still opens its editor (`link-places.mjs` `p05`).
+                        let address = cell_address(cell);
+                        let link = link || address.is_some();
+                        let text = match address {
+                            Some(address) => {
+                                let (open, menu) = (address.clone(), address);
+                                text.cursor_pointer()
+                                    .underline()
+                                    .on_click(cx.listener(move |_, event: &ClickEvent, _, cx| {
+                                        if !event.modifiers().shift {
+                                            cx.stop_propagation();
+                                            cx.emit(super::view::BasesEvent::OpenAddress(open.clone()));
+                                        }
+                                    }))
+                                    .on_mouse_down(
+                                        MouseButton::Right,
+                                        cx.listener(move |_, event: &MouseDownEvent, _, cx| {
+                                            cx.stop_propagation();
+                                            cx.emit(super::view::BasesEvent::AddressMenu {
+                                                address: menu.clone(),
+                                                position: event.position,
+                                            });
+                                        }),
+                                    )
+                            }
+                            None => text,
+                        };
                         // The name's link previews its file, anchored on the
                         // link's own text as Obsidian's `span.internal-link`
                         // is (`s11` `bases`).

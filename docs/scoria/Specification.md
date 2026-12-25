@@ -14416,9 +14416,64 @@ rendered (`http://www.x`, not made `https`), and the created note opens in Live 
 
 **Scoria** has the three rows since 2026-12-25 in both editing modes and the reading view, with those addresses,
 files, modes and places. *Open link in default browser* takes the way a click on the link takes, question
-included. *Create this file* says "Created …", as a click on the link does. **Not built:** the rows on a reference
-link and in a table's cell in Live Preview; the reading view's *Copy*. **Not probed:** *Copy* there, and the menu
-on a link in a callout or an embed.
+included. *Create this file* says "Created …", as a click on the link does. The rows on a reference link and in a
+table's cell and the reading view's *Copy* followed the same day, below. **Not probed:** the menu on a link in a
+callout or an embed.
+
+### Links in a cell, by reference, in a property and in a base, 2026-12-25
+
+Obsidian 1.15.1 at the start and the end of the run (`tools/obsidian-probe/link-places.mjs`, results in
+`tools/obsidian-probe/results/2026-12-25-link-places.json`), the opener replaced as above.
+
+**Copy** in the reading view's link menu (`lucide-copy`, `clipboard`) copies the link's words as drawn (`site` of
+`[site](https://…)`, `Nowhere` of `[[Nowhere]]`), whatever else is selected, with no notice. On a link to a file
+that is there the menu is the file's: *Open in new tab*, *Open to the right*, *Open in new window*, ---,
+*Rename...*, *Move file to...*, *Bookmark...*, ---, *Copy*, ---, *Copy path*, ---, *Open in default app*, *Show in
+system explorer*, *Reveal file in navigation*.
+
+**A table's cell** in Live Preview is drawn as the reading view draws it, and its links have the reading view's
+menus, *Copy* included, above the table's own rows (*Row*, *Column*, ---, the two sorts); on a resolved link
+*Copy path* and the system rows come after the table's. A click on a cell's link opens it, with Ctrl or without,
+and the cell is not opened for editing.
+
+**Reference links**, the same in Live Preview and Source mode:
+
+| Written | Menu | Click |
+| --- | --- | --- |
+| `[full][r]`, `[r][]`, with `[r]: https://…` | *Open link in default browser*, ---, *Add link*, *Add external link*, ---, *Paragraph*, *Insert*, ---, the clipboard rows, ---, *Copy URL*: no *Edit link*, no *Format* | opens the definition's address |
+| `[r]` | the text menu, *Format* included | nothing |
+| `[none][nope]`, no definition | the text menu without *Format* | nothing |
+| `[note][n]`, with `[n]: Other.md` | the first row's; *Copy URL* copies `Other.md`, *Open link in default browser* does nothing | the notice "Cannot open location “Other.md”" |
+| the address in `[r]: https://…` | the first row's with *Edit link* | opens it |
+
+A plain click follows in Live Preview, Ctrl+click in both modes.
+
+**A property's value** is a link when the whole of it is an address: `https://…`, `http://…`, `HTTPS://…`,
+`mailto:…`, `tel:…`, `file:///…`, `obsidian://…`, `about:blank`, `foo:bar`, `key:value`, `a:b`, `C:\x.exe`; a mail
+address (`a@example.invalid`, which goes to `mailto:`); and `[t](https://…)` or `[t](Other.md)`, which show `t`.
+Not a link: `www.example.invalid`, a bare domain, `a@b`, `http:`, `1foo:bar`, a value with an address among other
+words, with a space in it or before it, and `javascript:`, `vbscript:` and `data:`. An item of a list is a link
+by the same rule. It is drawn as a wikilink value is (`metadata-link-inner external-link`: the accent colour,
+underlined, a pointer), with a pencil (`metadata-link-flair`, `lucide-pencil`) that shows on hover. A click on the
+link opens it, as do Ctrl+click, a middle click and a double click; a click on the pencil or beside the link
+opens the field on the text as written. Its menu is *Open link in default browser*, ---, *Copy URL*, with no
+*Copy*; a list's item has *Edit*, *Copy* and *Remove from list* after them. Live Preview, the reading view and the
+File properties pane agree, except that in the pane a click beside the link opens it too. Nothing is written.
+
+**A base's cell** on such a property is drawn the same, opens the same on a click on the words and edits on a
+click beside them, and has the same two rows; a `link("https://…", "shown")` is an `a.external-link`.
+
+**Scoria** since 2026-12-25: the reading view's menus carry *Copy*, on the three kinds of link; a link in a table's
+cell in Live Preview raises them; `[text][label]` and `[label][]` have the reference row's menu and are followed,
+the definition's address is a link where it stands; a property's value and a base's text cell are links by the
+rule above, in the link colour and underlined, followed on a click on the words and edited on a click beside
+them, with the two rows on a right click. Every one of them opens through `Workspace::open_address`, so the
+question of the next section is asked and what it refuses is refused. Differences: a table has no *Row*, *Column*
+and sort rows of its own in Scoria, so a cell's link menu ends where the link's rows end; a reference with no
+definition keeps *Format* in its menu; a property's link has no pencil, and is followed on the press rather than
+the release; a list's item has the link's two rows without *Edit*, *Copy* and *Remove from list*; a middle click
+on a property's link does nothing; in a base only the table layout's cells are links, and a list cell's pills
+are not.
 
 ### The question before a link opens another application, 2026-12-25
 
@@ -14469,7 +14524,8 @@ from the vault, with these differences:
   refused scheme so disguised is refused.
 - The choice is `openSchemes` in `scoria.json`, Scoria's counterpart of `obsidian.json`.
 
-**Not built:** an address in a property or a base's cell is not a link in Scoria, so nothing there opens or asks.
+An address in a property or in a base's cell is a link since 2026-12-25 (the section above) and asks as a link in
+the note does.
 
 ### Where a plugin's menu rows land, 2026-12-24
 

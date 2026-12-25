@@ -405,13 +405,21 @@ impl Workspace {
         // link resolved from the note the pane shows (`s11` of 2026-11-11).
         let this = cx.entity().downgrade();
         let from = path.clone();
+        // A right click on a value that is a link: its menu, as in the
+        // note's own block (`link-places.mjs` `p04`).
+        let menu = this.clone();
+        let on_menu: reading::view::MenuHandler = Rc::new(move |target, text, at, _, cx| {
+            let _ = menu.update(cx, |this, cx| {
+                this.open_reading_menu(target, text.as_deref(), at, cx)
+            });
+        });
         let reading_host = ReadingHost {
             properties: PropertiesInDocument::Visible,
             copied: None,
             on_copy: Rc::new(|_, _| {}),
             on_task: Rc::new(|_, _| {}),
             on_remove_item: None,
-            on_menu: None,
+            on_menu: Some(on_menu),
             hover: Some(HoverHost {
                 on_hover: Rc::new(move |hover, _, cx| {
                     let from = from.clone();

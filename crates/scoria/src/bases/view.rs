@@ -59,6 +59,14 @@ pub enum BasesEvent {
     /// Something the view has to say, as a Notice — "Copied to your
     /// clipboard" and the rest.
     Report(String),
+    /// A cell's address was clicked: the workspace opens it, asking first
+    /// where a link in a note would ask.
+    OpenAddress(String),
+    /// A right click on a cell's address: its two rows, at `position`.
+    AddressMenu {
+        address: String,
+        position: gpui::Point<gpui::Pixels>,
+    },
     /// A cell was typed into: set `key` to `value` in the **note** the row
     /// stands for.
     ///

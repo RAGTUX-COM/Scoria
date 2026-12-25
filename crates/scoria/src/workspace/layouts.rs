@@ -391,6 +391,7 @@ impl Workspace {
         let Some(file) = self.read_workspaces(cx) else {
             return;
         };
+        self.make_way(Modal::Layouts, window, cx);
         self.close_editor_suggest(cx);
         let modal = match self.layouts_modal.clone() {
             Some(modal) => modal,
@@ -478,6 +479,7 @@ impl Workspace {
                 flair: (file.active.as_deref() == Some(name.as_str())).then(|| "Active".into()),
             })
             .collect();
+        self.make_way(Modal::Chooser, window, cx);
         self.close_editor_suggest(cx);
         self.chooser_purpose = ChooserPurpose::Layout { save_first };
         self.modal = Modal::Chooser;

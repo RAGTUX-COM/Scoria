@@ -17557,19 +17557,24 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
     keyboard on Cancel. For one second after it comes up nothing is taken but Escape and a
     click on Cancel: any other key or click (Enter or Space on Cancel, a letter the question
     binds nothing to and a click outside included) is dropped and
-    starts the second again. The question takes the keyboard back whenever it is drawn without
-    it, as after a click that was on its way to the note when the link came, and the control socket's `state` has `modal.held` true
+    starts the second again. The keyboard is the question's while it is up, as it is every
+    modal's (*Modals* below), and the control socket's `state` has `modal.held` true
     meanwhile, and `modal.name` and `modal.may` beside `modal.plugin`. A box, "Do not ask again for this plugin (<id>) while this vault is open", lets
     later links for that plugin run unasked until the vault is closed or the plugins are loaded
     again; it is stored nowhere, and it covers five links in any ten seconds: one more within
     them withdraws it, with the notice "Community plugin: <id>: more than 5 links in 10
     seconds, so links ask before they run it again", and that link is asked about. While the question is up another plugin link is refused, not
-    queued. A link whose plugin was loaded again before the answer is not run.
+    queued; so is a plugin link that comes while any other modal is up, with "<id>: a dialog
+    is open in Scoria, so this link was not run; close the dialog and open the link again",
+    and that modal stays as it was. A link whose plugin was loaded again before the answer is not run.
   - *An action that changes hands.* When the plugins are loaded again (a toggle,
-    `app:reload`) and an action reaches another plugin than at the vault's last load, as when
-    the first of two that list it is turned off, the notice "Community plugin:
-    obsidian://<action> links now run “<name>” (<id>). Until the plugins were loaded again
-    they ran “<name>” (<id>)." says so once, the actions of one pair of plugins together.
+    `app:reload`) and an action reaches another plugin than the last that had it while the
+    vault has been open, as when the first of two that list it is turned off, at that load
+    or at an earlier one after which nobody had it, the notice "Community plugin:
+    obsidian://<action> links now run “<name>” (<id>). The plugin they ran before was
+    “<name>” (<id>)." says so once, the actions of one pair of plugins together. The last
+    plugin to have each action is remembered until the vault is closed, 4,096 actions at
+    most.
     Obsidian 1.15.1 has no such moment: its second plugin does not get the action until it is
     itself loaded again.
   - *The call.* A command's: twenty ticks, `vault.read`, `vault.modify`, `data.load` and
@@ -17577,6 +17582,36 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
     where a command's are. `suggest.open` is refused. Three calls in a row that trap or run out
     of time and the plugin is given no more links until it is loaded again; the third error in
     a row is the last one shown until then.
+- **A plugin's words in the window.** A notice a plugin posts (`workspace.notice`, from a
+  command, a menu row, a choice, a link, a setting's change or an event handler) is shown as
+  `Plugin <id> (“<name>”) says: <text>`: the manifest's name cut to 64 characters, the text to
+  its first 500, on one line, a line break and every control or direction character written as
+  `‹U+000A›` (what a refused link's words get). An error a plugin answers with is shown after
+  "Community plugin: " the same way. A command's name, a menu row's title, a suggest modal's
+  rows, placeholder and empty text, and a settings tab's name, setting names, dropdown labels
+  and button texts are drawn with those characters as numbers and no prefix. A setting's
+  description, a text setting's placeholder and the manifest's fields in Settings → Community
+  plugins are drawn as written. **Obsidian 1.15.1** shows a plugin's `new Notice(text)` raw
+  and unattributed (probed 2026-12-25, `tools/obsidian-probe/plugin-notice.mjs`,
+  `results/2026-12-25-plugin-notice.json`): `<div class="notice"><div
+  class="notice-message">…</div></div>` in `.notice-container`, the markup and classes a
+  notice of the app's own has, `white-space: pre-wrap` (a `\n` breaks the line: two lines
+  are 50 px tall where one is 33), U+202E and U+0007 kept in the text, and a 5,000-character
+  text laid out whole (300 px wide, 2,127 px tall). Scoria's prefix, its one line and its
+  cut are a deliberate difference, see [[Plugin SDK#Security model]].
+- **Modals.** One modal is up at a time. A modal the person asks for (a command, a key, a
+  click, the control socket's `command`) while another is up closes that one first as its
+  Escape closes it (a prompt's question is answered "no", a rename's "Update links?" as "Do
+  not update"; a plugin is told its suggest modal closed; a link waiting on its question is
+  dropped), then goes up; the same modal asked for again is filled in where it stands. What
+  arrives unasked takes the place of no modal: a plugin link is refused as above, and a
+  suggest modal a plugin's call opens while a modal is up is not shown, the plugin told it
+  closed, with the notice "Community plugin: <id>: a dialog is open, so the list it asked
+  to show was not shown". While a modal is up the keyboard is its own in the window it is
+  drawn in: a mouse press made before the modal's first frame is drawn is dropped (it was
+  aimed at what the modal covers), and a draw that finds the keyboard on something behind
+  the modal, or on nothing, puts it back in the modal before the next key is handed on. A
+  field of the modal's own, a menu over it and the other windows keep theirs.
 - **Budgets.** A ticker advances the engine's epoch every 5 ms. A check callback and a menu's
   rows have two ticks, a
   command, a code block, a batch of events, a settings tab's `display`, a setting's `change`, a menu row's click, a modal's choice, a link and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and

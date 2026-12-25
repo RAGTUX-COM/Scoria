@@ -122,8 +122,10 @@ mod download_modal;
 mod app_info;
 #[cfg(feature = "plugins")]
 mod missing_plugins;
+mod modal_rule;
 mod open_address;
 mod plugin_link;
+mod plugin_text;
 mod release_notes;
 
 // Start presentation: the note as slides over the whole window.
@@ -4417,6 +4419,10 @@ pub struct Workspace {
     /// says so.
     #[cfg(feature = "plugins")]
     link_owners: (PathBuf, Vec<scoria_plugin::LinkOwner>),
+    /// The loaded plugins' manifest names by id, to say whose words a
+    /// notice is without waiting for the runtime (`plugin_text`).
+    #[cfg(feature = "plugins")]
+    plugin_names: HashMap<String, String>,
     focus_handle: FocusHandle,
     /// The keyboard of the right dock's Tags, All properties and Outline
     /// trees (whichever is on screen): Obsidian's active side leaf.
@@ -4725,6 +4731,14 @@ pub struct Workspace {
     /// the window the keys or the click that raised it came from. `None`
     /// while nothing is up; `Some(None)` is the vault window.
     overlay_window: Option<Option<u64>>,
+    /// The box the modal that is up is drawn in tracks this, so that what
+    /// has the keyboard can be told to be inside the modal or not
+    /// (`modal_rule`). Nothing is ever given the keyboard through it.
+    modal_focus: FocusHandle,
+    /// The modal the frame drawn last had, in the window modals draw in: a
+    /// press that comes while it is not the modal that is up was aimed at
+    /// what that frame showed, and is dropped.
+    modal_drawn: Modal,
     /// The box of each group's **More options** button as last painted, by
     /// group id, so the menu it opens can hang right-aligned under it.
     header_boxes: Rc<RefCell<HashMap<u64, Bounds<Pixels>>>>,
@@ -5772,6 +5786,8 @@ impl Workspace {
             link_refusals: plugin_link::Refusals::default(),
             #[cfg(feature = "plugins")]
             link_owners: Default::default(),
+            #[cfg(feature = "plugins")]
+            plugin_names: HashMap::new(),
             focus_handle: cx.focus_handle(),
             dock_tree_focus: cx.focus_handle(),
             dock_tree_keyboard: false,
@@ -5904,6 +5920,8 @@ impl Workspace {
             menu_focus: file_menu::MenuFocus::new(cx),
             menu_window: None,
             overlay_window: None,
+            modal_focus: cx.focus_handle(),
+            modal_drawn: Modal::None,
             header_boxes: Rc::new(RefCell::new(HashMap::new())),
             embed_views: embed_views.clone(),
             embed_subscriptions: HashMap::new(),
@@ -6218,15 +6236,20 @@ impl Workspace {
         let workspace = runtime.wants_workspace_events();
         self.plugin_menus = runtime.wants_menus();
         let missing = runtime.missing().to_vec();
-        // An action that reaches another plugin than at the last load: the
-        // one that had it was turned off, or the order changed.
+        // An action that reaches another plugin than the last that had it
+        // while this vault was open: the one that had it was turned off, at
+        // this load or an earlier one, or the order changed.
         let owners = runtime.link_owners();
-        let (root, before) = std::mem::take(&mut self.link_owners);
-        let takeovers = match root == state.root {
-            true => scoria_plugin::link_takeovers(&before, &owners),
-            false => Vec::new(),
-        };
-        self.link_owners = (state.root.clone(), owners);
+        let (root, mut known) = std::mem::take(&mut self.link_owners);
+        if root != state.root {
+            known.clear();
+        }
+        let takeovers = scoria_plugin::link_takeovers(&known, &owners);
+        scoria_plugin::remember_link_owners(&mut known, &owners);
+        self.link_owners = (state.root.clone(), known);
+        self.plugin_names = (runtime.names())
+            .map(|(id, name)| (id.to_string(), name.to_string()))
+            .collect();
         self.native_plugins.replace(runtime);
         // A menu's rows and a suggest modal belong to the runtime that
         // answered them.
@@ -6243,7 +6266,7 @@ impl Workspace {
             ..PluginEvents::default()
         };
         for error in errors {
-            self.report(format!("Community plugin: {error}"), cx);
+            self.report(plugin_text::error(&error), cx);
         }
         for takeover in &takeovers {
             self.report(plugin_link::takeover_notice(takeover), cx);
@@ -6312,14 +6335,12 @@ impl Workspace {
             };
             match result {
                 Ok(outcome) => {
-                    for notice in outcome.notices {
-                        self.report(notice, cx);
-                    }
+                    self.say_plugin_notices(plugin, outcome.notices, cx);
                     for error in outcome.errors {
-                        self.report(format!("Community plugin: {error}"), cx);
+                        self.report(plugin_text::error(&error), cx);
                     }
                 }
-                Err(error) => self.report(format!("Community plugin: {error}"), cx),
+                Err(error) => self.report(plugin_text::error(&error), cx),
             }
             let tab = tab.and_then(crate::plugin_tab::PluginTab::of);
             self.settings
@@ -6493,7 +6514,7 @@ impl Workspace {
             let outcome = match delivery.result {
                 Ok(outcome) => outcome,
                 Err(error) => {
-                    self.report(format!("Community plugin: {plugin}: {error}"), cx);
+                    self.report(plugin_text::error(&format!("{plugin}: {error}")), cx);
                     continue;
                 }
             };
@@ -6515,11 +6536,9 @@ impl Workspace {
                     );
                 }
             }
-            for notice in outcome.notices {
-                self.report(notice, cx);
-            }
+            self.say_plugin_notices(&plugin, outcome.notices, cx);
             for error in outcome.errors {
-                self.report(format!("Community plugin: {plugin}: {error}"), cx);
+                self.report(plugin_text::error(&format!("{plugin}: {error}")), cx);
             }
         }
         // Nothing is drawn for a round as such. A notice, an error and an
@@ -6609,11 +6628,9 @@ impl Workspace {
                 for (path, text) in outcome.edits {
                     self.apply_plugin_edit(&path, &text, window, cx);
                 }
-                for notice in outcome.notices {
-                    self.report(notice, cx);
-                }
+                self.say_plugin_notices(plugin, outcome.notices, cx);
                 for error in outcome.errors {
-                    self.report(format!("Community plugin: {error}"), cx);
+                    self.report(plugin_text::error(&error), cx);
                 }
                 if let Some(modal) = outcome.suggest {
                     self.open_plugin_suggest(plugin, modal, window, cx);
@@ -6621,12 +6638,21 @@ impl Workspace {
                 true
             }
             Err(error) => {
-                self.report(format!("Community plugin: {error}"), cx);
+                self.report(plugin_text::error(&error), cx);
                 false
             }
         };
         cx.notify();
         ok
+    }
+
+    /// A plugin's notices, each said to be that plugin's (`plugin_text`).
+    #[cfg(feature = "plugins")]
+    fn say_plugin_notices(&mut self, plugin: &str, notices: Vec<String>, cx: &mut Context<Self>) {
+        for notice in notices {
+            let name = self.plugin_names.get(plugin).map_or("", String::as_str);
+            self.report(plugin_text::notice(plugin, name, &notice), cx);
+        }
     }
 
     /// A plugin's suggest modal, in the chooser: its items' texts are the
@@ -6639,9 +6665,17 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // What a plugin's call came to is not what the person asked for
+        // now: it takes the place of no modal they are in (`modal_rule`).
+        // The plugin is told its modal closed, as it is told of an Escape.
+        if !self.admits_unasked(Modal::Chooser) {
+            self.native_plugins.lock().close_suggest(plugin);
+            self.report(plugin_text::suggest_refused(plugin), cx);
+            return;
+        }
         let rows = (modal.items.into_iter())
             .map(|item| ChooserRow {
-                label: item.text,
+                label: plugin_text::label(&item.text),
                 value: item.id,
                 flair: None,
             })
@@ -6650,7 +6684,8 @@ impl Workspace {
         self.plugin_suggest = Some((plugin.to_string(), modal.id));
         self.chooser_purpose = ChooserPurpose::PluginSuggest;
         self.modal = Modal::Chooser;
-        let (placeholder, empty) = (modal.placeholder, modal.empty_state_text);
+        let placeholder = plugin_text::label(&modal.placeholder);
+        let empty = plugin_text::label(&modal.empty_state_text);
         self.chooser
             .update(cx, |c, cx| c.open(rows, &placeholder, empty, window, cx));
         cx.notify();
@@ -6739,7 +6774,7 @@ impl Workspace {
             let context = self.plugin_context(cx);
             let rows = self.native_plugins.lock().menu_items(&asked, &context);
             for error in rows.errors {
-                self.report(format!("Community plugin: {error}"), cx);
+                self.report(plugin_text::error(&error), cx);
             }
             if !rows.items.is_empty() {
                 match explorer {
@@ -6752,7 +6787,7 @@ impl Workspace {
                 .map(|row| file_menu::PluginRow {
                     plugin: row.plugin,
                     id: row.item.id,
-                    title: row.item.title.into(),
+                    title: plugin_text::label(&row.item.title).into(),
                     icon: crate::assets::bundled_icon(&row.item.icon).unwrap_or(""),
                     section: row.item.section,
                     disabled: row.item.disabled,
@@ -6835,7 +6870,7 @@ impl Workspace {
         for command in self.native_plugins.lock().commands() {
             registry.register_community(scoria_commands::Command {
                 id: command.id.clone(),
-                name: command.name.clone(),
+                name: plugin_text::label(&command.name),
                 hotkeys: Vec::new(),
                 default_hotkeys: Vec::new(),
                 custom: false,
@@ -7295,6 +7330,7 @@ impl Workspace {
                 })
                 .collect()
         };
+        self.make_way(Modal::Chooser, window, cx);
         self.close_editor_suggest(cx);
         self.chooser_purpose = ChooserPurpose::Template;
         self.modal = Modal::Chooser;
@@ -7335,6 +7371,7 @@ impl Workspace {
                 row.flair = Some("Active".to_string());
             }
         }
+        self.make_way(Modal::Chooser, window, cx);
         self.close_editor_suggest(cx);
         self.chooser_purpose = ChooserPurpose::Theme;
         self.modal = Modal::Chooser;
@@ -7423,6 +7460,7 @@ impl Workspace {
                 ("Type to find file, heading, or block", "No match found.")
             }
         };
+        self.make_way(Modal::Chooser, window, cx);
         self.chooser_purpose = match kind {
             FilePick::Note | FilePick::Media => ChooserPurpose::CanvasFile,
             _ => ChooserPurpose::CanvasTarget,
@@ -7452,6 +7490,7 @@ impl Workspace {
                 flair: None,
             })
             .collect();
+        self.make_way(Modal::Chooser, window, cx);
         self.chooser_purpose = ChooserPurpose::CanvasGroup;
         self.modal = Modal::Chooser;
         self.chooser.update(cx, |c, cx| {
@@ -8158,6 +8197,7 @@ impl Workspace {
     /// Opens the quick switcher pre-filled with `query`.
     pub fn open_switcher(&mut self, query: &str, window: &mut Window, cx: &mut Context<Self>) {
         let recent = crate::switcher::recent_files(&self.last_open_files, self.current.as_deref());
+        self.make_way(Modal::Switcher, window, cx);
         self.close_editor_suggest(cx);
         self.title_return = self.open_inline_title(cx).map(|(host, ..)| host);
         self.modal = Modal::Switcher;
@@ -8183,6 +8223,7 @@ impl Workspace {
             .map(|c| PaletteCommand::from_command(c, pinned.contains(&c.id)))
             .collect();
         let recent = self.recent_commands.clone();
+        self.make_way(Modal::Palette, window, cx);
         self.close_editor_suggest(cx);
         self.modal = Modal::Palette;
         self.palette.update(cx, |p, cx| {
@@ -8277,6 +8318,7 @@ impl Workspace {
             .as_ref()
             .is_some_and(|s| !settings::settings_in_own_window(s));
         if embedded {
+            self.make_way(Modal::Settings, window, cx);
             self.modal = Modal::Settings;
             view.update(cx, |s, _| s.set_embedded(true));
             // The modal is drawn in the vault window, so that is where the
@@ -11950,6 +11992,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.make_way(Modal::CopyResults, window, cx);
         self.close_editor_suggest(cx);
         self.copy_results.update(cx, |m, cx| m.open(entries, cx));
         self.modal = Modal::CopyResults;
@@ -11966,6 +12009,15 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.make_way(Modal::Prompt, window, cx);
+        // The prompt is up with another question, and this is not the next
+        // step of that one (a rename's "Update links?"): that one is
+        // answered as its Escape answers it.
+        let next_step = matches!(op, PendingOp::UpdateLinks { .. })
+            && !matches!(self.pending, Some(PendingOp::UpdateLinks { .. }));
+        if self.modal == Modal::Prompt && !next_step {
+            self.prompt_cancelled(window, cx);
+        }
         self.pending = Some(op);
         self.close_editor_suggest(cx);
         self.modal = Modal::Prompt;
@@ -12335,6 +12387,7 @@ impl Workspace {
         if rows.is_empty() {
             return;
         }
+        self.make_way(Modal::Chooser, window, cx);
         self.chooser_purpose = ChooserPurpose::BasesView;
         self.modal = Modal::Chooser;
         self.chooser.update(cx, |c, cx| {
@@ -16167,6 +16220,7 @@ impl Workspace {
         // A modal or file menu raised from this window is this window's to
         // draw, and its keyboard is this window's to hold.
         self.sync_menu_focus(Some(id), window, cx);
+        self.hold_modal_keyboard(Some(id), window, cx);
         let overlay = self.render_modal_overlay(Some(id));
         let file_menu = self.render_file_menu(Some(id), theme, window, cx);
         // So are the notices that went up while it was the active window;
@@ -16198,6 +16252,11 @@ impl Workspace {
             div()
                 .key_context("Workspace")
                 .track_focus(&self.focus_handle)
+                .capture_any_mouse_down(cx.listener(move |this, _, _, cx| {
+                    if this.drops_stale_press(Some(id)) {
+                        cx.stop_propagation();
+                    }
+                }))
                 .on_modifiers_changed(cx.listener(
                     |this, e: &gpui::ModifiersChangedEvent, _, cx| {
                         this.preview_modifiers(e.modifiers, cx)
@@ -21070,6 +21129,7 @@ impl Workspace {
                 Some(
                     div()
                         .occlude()
+                        .track_focus(&self.modal_focus)
                         .absolute()
                         .inset_0()
                         .flex()
@@ -21099,6 +21159,7 @@ impl Workspace {
         Some(
             div()
                 .occlude()
+                .track_focus(&self.modal_focus)
                 .absolute()
                 .inset_0()
                 .flex()
@@ -24870,6 +24931,7 @@ impl Render for Workspace {
 
         // The modal and the file menu draw in the window they came up in:
         // this one, unless that was a popout.
+        self.hold_modal_keyboard(None, window, cx);
         let overlay = self.render_modal_overlay(None);
         // The notices that went up while this window was the active one.
         let notices = self.render_notices(None, px(30.), &theme, window, cx);
@@ -24899,6 +24961,11 @@ impl Render for Workspace {
 
         let content = div()
             .key_context("Workspace")
+            .capture_any_mouse_down(cx.listener(|this, _, _, cx| {
+                if this.drops_stale_press(None) {
+                    cx.stop_propagation();
+                }
+            }))
             .on_modifiers_changed(cx.listener(|this, e: &gpui::ModifiersChangedEvent, _, cx| {
                 this.preview_modifiers(e.modifiers, cx)
             }))

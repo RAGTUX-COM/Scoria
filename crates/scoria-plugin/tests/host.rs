@@ -19,7 +19,8 @@
 //! `the_ticker_counts_a_budget_by_the_clock`.
 
 use scoria_plugin::{
-    link_takeovers, Access, LinkOwner, LinkTakeover, OpenNote, Outcome, RunContext, Runtime,
+    link_takeovers, remember_link_owners, Access, LinkOwner, LinkTakeover, OpenNote, Outcome,
+    RunContext, Runtime,
 };
 use scoria_vault::Vault;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -3458,6 +3459,116 @@ fn an_action_that_changes_hands_at_a_load_is_reported() {
     // has not gone to anyone.
     assert_eq!(link_takeovers(&both, &[]), []);
     assert_eq!(link_takeovers(&[], &both), []);
+}
+
+/// An action that changes hands across two loads is reported as one that
+/// changes hands at one: the first plugin turned off while the second is not
+/// enabled, so nobody has the action for a while, and the second enabled at
+/// a later load. Comparing each load with the one before saw nothing.
+#[test]
+fn an_action_that_changes_hands_across_two_loads_is_reported() {
+    let (dir, vault) = vault_with(ID, &manifest(ID, LINKS));
+    let first = dir.path().join(".obsidian/plugins").join(ID);
+    std::fs::write(first.join("scoria.wasm"), PROTOCOL).expect("the component");
+    let second = dir.path().join(".obsidian/plugins/second");
+    std::fs::create_dir_all(&second).expect("the plugin folder");
+    let scoria = r#"{"apiVersion":1,"protocolHandlers":["second-only","test-other"]}"#;
+    let manifest =
+        format!(r#"{{"id":"second","name":"Second One","version":"0.0.0","scoria":{scoria}}}"#);
+    std::fs::write(second.join("manifest.json"), manifest).expect("the manifest");
+    std::fs::write(second.join("scoria.wasm"), PROTOCOL).expect("the component");
+    let load = |enabled: &[&str]| {
+        let enabled: Vec<String> = enabled.iter().map(|id| id.to_string()).collect();
+        load(&vault, &enabled, |_| false).0.link_owners()
+    };
+    // What the app does at each load: the takeovers against what is
+    // remembered, then the load remembered.
+    let mut known = Vec::new();
+    let mut at_load = |enabled: &[&str]| {
+        let now = load(enabled);
+        let takeovers = link_takeovers(&known, &now);
+        remember_link_owners(&mut known, &now);
+        takeovers
+    };
+    assert_eq!(at_load(&[ID]), []);
+    // The first turned off: nobody has its actions, and nobody took them.
+    assert_eq!(at_load(&[]), []);
+    // Loaded again with nothing changed, and still nobody.
+    assert_eq!(at_load(&[]), []);
+    // The second enabled: `test-other` was the first's when last anybody
+    // had it. `second-only` was never anybody's.
+    assert_eq!(
+        at_load(&["second"]),
+        [LinkTakeover {
+            actions: vec!["test-other".to_string()],
+            was: ID.to_string(),
+            was_name: "Test Guest".to_string(),
+            now: "second".to_string(),
+            now_name: "Second One".to_string(),
+        }]
+    );
+    // Said once: the second has it now, and the next load changes nothing.
+    assert_eq!(at_load(&["second"]), []);
+    // The first back in the second's place, the second off: `test-other`
+    // goes back and is said; `test-link` was the first's all along, though
+    // nobody had it in between.
+    let back = at_load(&[ID]);
+    assert_eq!(back.len(), 1);
+    assert_eq!(back[0].actions, ["test-other"]);
+    assert_eq!((back[0].was.as_str(), back[0].now.as_str()), ("second", ID));
+}
+
+/// What is remembered of who had an action is the last plugin that had it,
+/// one entry an action, and no more than a bound of them.
+#[test]
+fn the_last_owner_of_an_action_is_remembered_within_a_bound() {
+    let owner = |action: String, plugin: &str| LinkOwner {
+        action,
+        plugin: plugin.to_string(),
+        name: plugin.to_uppercase(),
+    };
+    let mut known = Vec::new();
+    remember_link_owners(
+        &mut known,
+        &[owner("a".into(), "one"), owner("b".into(), "one")],
+    );
+    remember_link_owners(&mut known, &[]);
+    remember_link_owners(&mut known, &[owner("b".into(), "two")]);
+    let mut pairs: Vec<(&str, &str)> = (known.iter())
+        .map(|o| (o.action.as_str(), o.plugin.as_str()))
+        .collect();
+    pairs.sort();
+    assert_eq!(pairs, [("a", "one"), ("b", "two")]);
+    // A session of loads, each with actions nobody had before.
+    for load in 0..10 {
+        let now: Vec<LinkOwner> = (0..1000)
+            .map(|n| owner(format!("load{load}-{n}"), "many"))
+            .collect();
+        remember_link_owners(&mut known, &now);
+    }
+    assert_eq!(known.len(), 4096);
+    // The newest are the ones kept, the load that is current among them.
+    assert!(known.iter().any(|o| o.action == "load9-0"));
+    assert!(!known.iter().any(|o| o.action == "a"));
+}
+
+/// The app is told every loaded plugin's manifest name by its id, to say
+/// whose words a notice is; a notice itself comes back as the plugin wrote
+/// it, with nothing in it to say so.
+#[test]
+fn a_notice_comes_back_as_written_and_the_names_are_the_manifests() {
+    let (dir, vault) = vault_with(ID, &manifest(ID, LINKS));
+    let folder = dir.path().join(".obsidian/plugins").join(ID);
+    std::fs::write(folder.join("scoria.wasm"), PROTOCOL).expect("the component");
+    let (mut runtime, errors) = load(&vault, &[ID.to_string()], |_| false);
+    assert_eq!(errors, [] as [String; 0]);
+    assert_eq!(runtime.names().collect::<Vec<_>>(), [(ID, "Test Guest")]);
+    let said = "1]\nLink refused: nothing of the kind \u{202e}";
+    let outcome = runtime
+        .handle_link("test-link", params(&[("n", said)]), nothing())
+        .expect("an answer")
+        .expect("ok");
+    assert_eq!(outcome.notices, [format!("link: test-link [n={said}]")]);
 }
 
 /// The interface and its world are as the guests were built against.

@@ -13511,6 +13511,27 @@ writes `"userIgnoreFilters": null`, not `[]` and not a missing key.
 (the pane read empty in the probe), whether a tag search or tag autocompletion counts an excluded
 note, and Random note.
 
+## Hidden files and folders (Scoria's own, issue #64)
+
+Obsidian leaves out every file and folder whose name starts with a dot, and so does Scoria by
+default. Two switches in Settings → Files and links → Advanced, **Show hidden files and folders** and
+**Index hidden files and folders**, change that. They are not Obsidian's, so they live in a file of
+Scoria's own, `.obsidian/scoria-hidden-files.json` (`{"show": false, "index": false}`, unknown keys
+kept), beside `scoria-community-plugins.json`, and never in a key of `app.json`.
+
+- *Show* lists the dot-files and dot-folders in the Files view. *Index* puts them in `Vault::files`,
+  so search, backlinks, the graph, the quick switcher and link resolution see them. Either alone is
+  allowed: a file shown and not indexed is in `Vault::listed_files` only, one indexed and not shown
+  in `files` only.
+- The config folder, `.git` and `.trash` never come in, whatever the switches say.
+- A path that Excluded files (`userIgnoreFilters`) names stays out of both, so changing that list
+  re-scans and re-indexes. A visible path is as before: the list leaves the Files view alone.
+- A change of a switch takes effect at once, without a restart: the scan is redone, and the files that
+  came into or left it are indexed or forgotten. The watcher's events for hidden paths follow the same rule.
+- Not done: duplicating a folder still copies only what the scanner saw before (`copy_indexed_tree`),
+  and a hidden file with no known extension still waits for "Show all file types". The probe against
+  Obsidian has nothing to say: it has no such setting.
+
 ## Observed Bases cell selection, Obsidian 1.15.1
 
 `tools/obsidian-probe/bases-cells-search-menu.mjs` (steps `s00`-`s06`) over CDP in a private

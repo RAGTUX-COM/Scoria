@@ -60,6 +60,7 @@ use scoria_formats::config::{
 };
 use scoria_search::{fuzzy_match, fuzzy_match_path};
 use scoria_templates as templates;
+use scoria_vault::HiddenFiles;
 use serde_json::{json, Value};
 use std::ops::Range;
 use std::sync::Arc;
@@ -362,9 +363,37 @@ enum Flag {
     /// listed.
     CommunityPlugin(String),
     NativePlugin(String),
+    /// One of the two hidden-files switches (`scoria-hidden-files.json`).
+    HiddenFiles(HiddenSwitch),
     /// A CSS snippet by its name (`wider.css` is `wider`); enabled means
     /// listed in `appearance.json`'s `enabledCssSnippets`.
     CssSnippet(String),
+}
+
+/// The two switches of `scoria-hidden-files.json`: the Files view lists
+/// dot-files and dot-folders, and search and the rest index them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum HiddenSwitch {
+    Show,
+    Index,
+}
+
+impl HiddenSwitch {
+    fn is_on(self, hidden: &HiddenFiles) -> bool {
+        match self {
+            HiddenSwitch::Show => hidden.show,
+            HiddenSwitch::Index => hidden.index,
+        }
+    }
+
+    fn toggled(self, hidden: &HiddenFiles) -> HiddenFiles {
+        let mut next = hidden.clone();
+        match self {
+            HiddenSwitch::Show => next.show = !next.show,
+            HiddenSwitch::Index => next.index = !next.index,
+        }
+        next
+    }
 }
 
 /// A dropdown's options: what each row reads and what it writes.
@@ -1503,6 +1532,9 @@ pub enum SettingChange {
     /// workspace sets through the zoom commands' own setter and keeps in
     /// the vault's window file.
     Zoom(f32),
+    /// `scoria-hidden-files.json`: the Files and links tab's two rows for
+    /// dot-files and dot-folders, a file of Scoria's own beside Obsidian's.
+    HiddenFiles(HiddenFiles),
 }
 
 impl SettingChange {
@@ -1515,6 +1547,7 @@ impl SettingChange {
             SettingChange::CorePlugins(_) => "core-plugins.json",
             SettingChange::CommunityPlugins(_) => "community-plugins.json",
             SettingChange::NativePlugins(_) => "scoria-community-plugins.json",
+            SettingChange::HiddenFiles(_) => scoria_vault::HIDDEN_FILES_CONFIG,
             SettingChange::Hotkeys(_) => "hotkeys.json",
             SettingChange::DailyNotes(_) => "daily-notes.json",
             SettingChange::Templates(_) => "templates.json",
@@ -1604,6 +1637,7 @@ impl Flag {
             }
             Flag::CommunityPlugin(id) => state.community_plugins().contains(id),
             Flag::NativePlugin(id) => state.native_plugins().contains(id),
+            Flag::HiddenFiles(switch) => switch.is_on(state.vault().hidden_files()),
             Flag::CssSnippet(name) => state
                 .appearance()
                 .enabled_css_snippets
@@ -1633,6 +1667,9 @@ impl Flag {
                 id,
                 self.is_on(state),
             )),
+            Flag::HiddenFiles(switch) => {
+                SettingChange::HiddenFiles(switch.toggled(state.vault().hidden_files()))
+            }
             Flag::NativePlugin(id) => {
                 let mut plugins = state.native_plugins().clone();
                 if plugins.contains(id) {
@@ -4241,6 +4278,22 @@ impl SettingsView {
                 "Excluded files will be hidden in Search, Graph View, and Unlinked Mentions, less noticeable in Quick Switcher and link suggestions.",
                 excluded,
                 Page::ExcludedFiles,
+            ),
+            // Scoria's own, in `.obsidian/scoria-hidden-files.json`: off by
+            // default, as Obsidian leaves out what starts with a dot. `.git`,
+            // `.trash` and the config folder stay out, and so does what
+            // Excluded files names.
+            toggle(
+                "Show hidden files and folders",
+                "List files and folders whose names start with a dot in the file explorer. Excluded files, .git, .trash and the config folder stay out.",
+                state.vault().hidden_files().show,
+                Flag::HiddenFiles(HiddenSwitch::Show),
+            ),
+            toggle(
+                "Index hidden files and folders",
+                "Include hidden files in search, backlinks, the graph and the quick switcher. Excluded files, .git, .trash and the config folder stay out.",
+                state.vault().hidden_files().index,
+                Flag::HiddenFiles(HiddenSwitch::Index),
             ),
             text(
                 "Override config folder",
@@ -8984,6 +9037,83 @@ mod tests {
         );
     }
 
+    /// Issue #64: the two hidden-files rows write Scoria's own file, leave
+    /// Obsidian's alone, and the index follows the switch without a restart.
+    #[test]
+    fn the_hidden_files_rows_write_their_own_file_and_reindex() {
+        let (dir, state) = vault();
+        let r = dir.path();
+        std::fs::create_dir_all(r.join(".agents")).unwrap();
+        std::fs::write(r.join(".agents/Plan.md"), "# Plan\n[[Note]]\n").unwrap();
+        std::fs::write(r.join(".obsidian/app.json"), "{}").unwrap();
+        let state = {
+            drop(state);
+            VaultState::load(&r.to_path_buf()).unwrap()
+        };
+        assert_eq!(
+            row(&state, "Show hidden files and folders").as_deref(),
+            Some("false")
+        );
+        assert_eq!(
+            row(&state, "Index hidden files and folders").as_deref(),
+            Some("false")
+        );
+        assert!(!state.texts().contains_key(".agents/Plan.md"));
+        let visible = state.vault().files().len();
+
+        let flip = |switch| {
+            let change = Flag::HiddenFiles(switch).toggled(&state);
+            state.apply_setting(&change).unwrap();
+        };
+        // Index alone: in the index, not in the Files view.
+        flip(HiddenSwitch::Index);
+        assert!(state.texts().contains_key(".agents/Plan.md"));
+        assert!(!state
+            .vault()
+            .listed_files()
+            .any(|f| f.path.starts_with(".agents")));
+        // Show as well: listed.
+        flip(HiddenSwitch::Show);
+        assert!(state
+            .vault()
+            .listed_files()
+            .any(|f| f.path == ".agents/Plan.md"));
+        assert_eq!(
+            row(&state, "Show hidden files and folders").as_deref(),
+            Some("true")
+        );
+        // Both written to the file of Scoria's own, and Obsidian's untouched.
+        let written =
+            std::fs::read_to_string(r.join(".obsidian").join(scoria_vault::HIDDEN_FILES_CONFIG))
+                .unwrap();
+        assert!(
+            written.contains("\"show\": true") && written.contains("\"index\": true"),
+            "{written}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(r.join(".obsidian/app.json")).unwrap(),
+            "{}"
+        );
+        // Excluded files wins over both, at once.
+        let mut config = state.app().clone();
+        config.set_ignore_filters(vec![".agents/".into()]);
+        state.apply_setting(&SettingChange::App(config)).unwrap();
+        assert!(!state.texts().contains_key(".agents/Plan.md"));
+        assert!(!state
+            .vault()
+            .listed_files()
+            .any(|f| f.path.starts_with(".agents")));
+        // Off again: back to Obsidian's behavior.
+        let mut config = state.app().clone();
+        config.set_ignore_filters(Vec::new());
+        state.apply_setting(&SettingChange::App(config)).unwrap();
+        assert!(state.texts().contains_key(".agents/Plan.md"));
+        flip(HiddenSwitch::Index);
+        flip(HiddenSwitch::Show);
+        assert!(!state.texts().contains_key(".agents/Plan.md"));
+        assert_eq!(state.vault().files().len(), visible);
+    }
+
     /// The spec's option table, row by row: the label each of the four
     /// options shows, the `attachmentFolderPath` it writes, and the one
     /// dependent row it reveals.
@@ -10221,6 +10351,8 @@ mod tests {
                 "Use [[Wikilinks]]",
                 "Show all file types",
                 "Confirm before deleting files",
+                "Show hidden files and folders",
+                "Index hidden files and folders",
                 // The one core plugin row Scoria follows: the editor's `/`
                 // popup, read by `Workspace::apply_app_config`.
                 "Slash commands",

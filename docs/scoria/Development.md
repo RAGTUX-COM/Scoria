@@ -484,54 +484,43 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
 | Accessibility | started 2026-12-24: gpui 0.3.0's AccessKit tree read and checked through AT-SPI, Obsidian 1.15.1's tree probed twice; the ribbon and the pane headers' buttons have roles, names and a click, every text field is a text field with its text, caret and the focus, and the panes' trees are trees with the keyboard's row as the focus; the note, the tabs, the modals and the suggestion lists are still silent, and on Linux AccessKit's adapter drops a row's level, expanded state and set size, see [[#Accessibility, the focus and the trees, 2026-12-24]], [[#Accessibility, the ribbon first, 2026-12-24]], [[Accessibility]] and [[Specification#Observed accessibility tree, Obsidian 1.15.1]] |
 
-### Tagged templates, against Obsidian 1.15.1, 2026-12-24
+### Image embeds in headings, cells and callout titles, 2026-12-24
 
-[[UI parity backlog#Syntax highlighting covers the 171 names Obsidian highlights]]: the
-`js-templates` hook, which [[#The templating hooks and the flair names, 2026-12-24]] left.
+GitHub issue #57's last unmeasured cases: an image embed in a heading, a table cell and a
+callout's title. Scoria had drawn the picture there since 2026-12-11, on the strength of the
+corpus's `<p>` rather than a measurement. The truth on `main` first, as tests over the reading
+model, Live Preview's widgets and a heading's Live Preview line: `![[pic.png]]`,
+`![[pic.png|100]]`, `![alt](pic.png)` and `![](https://…)` were already each the picture, at
+its own or hinted size, in every one of the three places and in both views, and a heading that
+is only a picture was the picture.
 
-**First, whether Obsidian runs it.** No earlier record held a tagged template: the 1.14.5
-corpus and the fence-names run have only untagged ones, which come out the same either way.
-So `tools/obsidian-probe/js-templates.mjs` was run on Obsidian 1.15.1 (the title said
-1.15.1 at the start and the end), with a data folder of its own, `updateDisabled`, CDP port
-9583 and a private headless sway from `tools/atspi-probe/session.sh`. It renders each
-`tools/prism-port/samples/<name>.<variant>.txt` in the reading view. Obsidian does highlight
-them, in `javascript`, `js` and `jsx` ([[Specification#Tagged templates, Obsidian 1.15.1]]).
-It also differs from Prism loaded the way `port.js` loaded it, in three places. `md` and
-`markdown` are not tags. TypeScript and TSX highlight no tagged template. And the hook runs
-before JSX's walk, which then flattens an `html` template's text to `plain-text`.
+**The probe.** `tools/obsidian-probe/embeds-headings-cells.mjs` on Obsidian 1.15.1 (the window
+title at the start and the end of the run) in a private headless sway with its own data folder
+(`updateDisabled`), raw results in `results/2026-12-24-embeds-headings-cells.json`, see
+[[Specification#Image embeds in headings, table cells and callout titles, Obsidian 1.15.1]].
+Obsidian agrees with Scoria everywhere but one place: the reading view, the table widget and the
+callout widget stand the picture's foot on the text's baseline, and a cell's `\|100` is the
+sized picture while an unescaped `|` cuts the cell, as Scoria's parser does. But in a Live
+Preview **line** -- a heading's and a paragraph's alike -- the picture is `vertical-align:
+bottom`: its foot is on the line's foot, the text's baseline the room under a baseline above it,
+and the line exactly as tall as the picture (60 for a 60 px picture in a 24 px line, a 10 px one
+leaving the line 24). Scoria stood it on the baseline and grew the line by that room too (66).
 
-**The load order, not the hook.** Prism's `createTemplate` makes an entry only for a language
-that is already loaded, and a language that extends JavaScript copies whatever JavaScript holds
-at that moment. Both differences fit one order: Prism's loader order with `typescript` moved
-just before `js-templates` and `markdown` just after. That order predicts two more things,
-and a second run checked both. A GraphQL description holds no Markdown, because GraphQL has to
-load before `js-templates` and so before Markdown. And Markdown's copy of `<script>` has
-`js-extras`' doc comments and the tagged-template patterns. Both held. `port.js` now takes the
-loader's order, moves those two, and requires the components one by one, since the loader
-would re-load their dependents and register their hooks twice. With that order, Prism renders
-all thirteen probed blocks, the 1.14.5 corpus and the eighteen fence-names blocks byte for
-byte as Obsidian did (51 of 51; the other two corpus entries name no grammar). Ten generated
-language files changed: `javascript`, `jsx`, `mongodb`, `n4js`, `parser` and `wiki` lost the Markdown
-entry, `typescript` and `tsx` lost the tags from their own template string, `graphql` lost Markdown in its descriptions, and
-`markdown` gained the doc comment and the tags. No existing Prism sample's HTML moved.
+**The change.** `shape_display` grows a line with pictures to the tallest picture's height
+(`picture_lift`), and the paint stands every picture on the row's foot, as the missing-image
+box already stood. Held by `a_live_preview_line_is_as_tall_as_its_tallest_picture`, with
+`every_image_spelling_is_a_picture_in_headings_cells_and_callout_titles`,
+`live_preview_pictures_in_headings_cells_and_callout_titles` and
+`a_heading_line_draws_every_image_spelling` pinning what was already right.
 
-**The hook.** `port.js` reads what the hook keeps in its closure into
-`languages/js_templates.rs`. That is the names it runs for, found by running the
-`after-tokenize` hooks on a made-up template under every name, and the two grammars it builds
-from JavaScript's interpolation. `hooks.rs` ports `tokenizeEmbedded` with the placeholder walk
-and the remap that `markup-templating` already had, made generic. Each `${…}` becomes a
-`___CSS_0___` placeholder, the body is tokenized in the language with its hooks, and the
-placeholders go back as `interpolation` tokens holding JavaScript, run through the hooks again.
-It runs before JSX's walk. One deliberate difference: a placeholder the language splits across
-tokens stays in Prism's output as `___CSS_0___`, along with every one after it. Scoria shows
-those `${…}` as their source. No sample split one.
-
-**Checked.** There are thirteen new Prism samples, keyed `<name>.<variant>` (the corpus test
-takes the name before the dot). `tagged_templates_match_obsidian` holds Scoria to the probe's
-thirteen blocks and checks that each block's source is still the sample's. The pattern test
-covers the two new grammars. Five unit tests cover the hook. Disabling the hook fails three of
-them plus the Prism and Obsidian corpora (javascript, js, jsx); running it after JSX's walk
-fails `jsx.templates` in both corpora and one unit test.
+**Checked in the app**, a debug build on the probe's fixture vault in a private headless sway,
+screenshots by grim: in Live Preview the paragraph's, the headings' and the 20 x 10 picture's
+feet on the line's foot with the words standing a little above it, the table's pictures on the
+baseline; in the reading view every picture's foot on the baseline. The remote image was not
+served during that run, and the callouts were below the fold of both screenshots. **Not
+checked**: Windows and macOS; a note embed in a heading or a cell (still the link to it, not
+probed); Live Preview still grows every wrapped row of a line with a picture, where Obsidian
+grows only the row it is on.
 
 ### The round-trip harness over every vault here, 2026-12-24
 
@@ -1296,6 +1285,55 @@ a left-to-right paragraph.
 not others (`Other` had one, the resolved `Target` in the Arabic paragraph none); each line of a
 paragraph is reordered by its own first strong character rather than the paragraph's; the Search pane's match line in a right-to-left note
 renders mostly empty.
+
+### Tagged templates, against Obsidian 1.15.1, 2026-12-24
+
+[[UI parity backlog#Syntax highlighting covers the 171 names Obsidian highlights]]: the
+`js-templates` hook, which [[#The templating hooks and the flair names, 2026-12-24]] left.
+
+**First, whether Obsidian runs it.** No earlier record held a tagged template: the 1.14.5
+corpus and the fence-names run have only untagged ones, which come out the same either way.
+So `tools/obsidian-probe/js-templates.mjs` was run on Obsidian 1.15.1 (the title said
+1.15.1 at the start and the end), with a data folder of its own, `updateDisabled`, CDP port
+9583 and a private headless sway from `tools/atspi-probe/session.sh`. It renders each
+`tools/prism-port/samples/<name>.<variant>.txt` in the reading view. Obsidian does highlight
+them, in `javascript`, `js` and `jsx` ([[Specification#Tagged templates, Obsidian 1.15.1]]).
+It also differs from Prism loaded the way `port.js` loaded it, in three places. `md` and
+`markdown` are not tags. TypeScript and TSX highlight no tagged template. And the hook runs
+before JSX's walk, which then flattens an `html` template's text to `plain-text`.
+
+**The load order, not the hook.** Prism's `createTemplate` makes an entry only for a language
+that is already loaded, and a language that extends JavaScript copies whatever JavaScript holds
+at that moment. Both differences fit one order: Prism's loader order with `typescript` moved
+just before `js-templates` and `markdown` just after. That order predicts two more things,
+and a second run checked both. A GraphQL description holds no Markdown, because GraphQL has to
+load before `js-templates` and so before Markdown. And Markdown's copy of `<script>` has
+`js-extras`' doc comments and the tagged-template patterns. Both held. `port.js` now takes the
+loader's order, moves those two, and requires the components one by one, since the loader
+would re-load their dependents and register their hooks twice. With that order, Prism renders
+all thirteen probed blocks, the 1.14.5 corpus and the eighteen fence-names blocks byte for
+byte as Obsidian did (51 of 51; the other two corpus entries name no grammar). Ten generated
+language files changed: `javascript`, `jsx`, `mongodb`, `n4js`, `parser` and `wiki` lost the Markdown
+entry, `typescript` and `tsx` lost the tags from their own template string, `graphql` lost Markdown in its descriptions, and
+`markdown` gained the doc comment and the tags. No existing Prism sample's HTML moved.
+
+**The hook.** `port.js` reads what the hook keeps in its closure into
+`languages/js_templates.rs`. That is the names it runs for, found by running the
+`after-tokenize` hooks on a made-up template under every name, and the two grammars it builds
+from JavaScript's interpolation. `hooks.rs` ports `tokenizeEmbedded` with the placeholder walk
+and the remap that `markup-templating` already had, made generic. Each `${…}` becomes a
+`___CSS_0___` placeholder, the body is tokenized in the language with its hooks, and the
+placeholders go back as `interpolation` tokens holding JavaScript, run through the hooks again.
+It runs before JSX's walk. One deliberate difference: a placeholder the language splits across
+tokens stays in Prism's output as `___CSS_0___`, along with every one after it. Scoria shows
+those `${…}` as their source. No sample split one.
+
+**Checked.** There are thirteen new Prism samples, keyed `<name>.<variant>` (the corpus test
+takes the name before the dot). `tagged_templates_match_obsidian` holds Scoria to the probe's
+thirteen blocks and checks that each block's source is still the sample's. The pattern test
+covers the two new grammars. Five unit tests cover the hook. Disabling the hook fails three of
+them plus the Prism and Obsidian corpora (javascript, js, jsx); running it after JSX's walk
+fails `jsx.templates` in both corpora and one unit test.
 
 ### The index's locks, 2026-12-24
 

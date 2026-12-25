@@ -8,6 +8,11 @@
 //!
 //! The rules and the words are Obsidian 1.15.1's
 //! ([[Specification#The question before a link opens another application, 2026-12-25]]).
+//!
+//! The same question, in other words, is asked of a link coming the other
+//! way: an `obsidian://` URI from a web page or another program whose action
+//! is a community plugin's ([`PluginLink`]). Those words are Scoria's own;
+//! Obsidian runs the plugin's handler without asking.
 
 use crate::a11y::Accessible;
 use crate::theme::{Theme, FONT_UI_SMALL};
@@ -176,8 +181,69 @@ pub enum LinkQuestionEvent {
         url: String,
         always: Option<String>,
     },
+    /// "Run plugin", of a [`PluginLink`], and whether the box was ticked.
+    Run {
+        always: bool,
+    },
     Cancel,
 }
+
+/// A link from outside the app that would run a community plugin's handler:
+/// what the question shows of it. Every part but `grants` is somebody
+/// else's writing, the plugin's name included.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PluginLink {
+    /// The plugin's id and its manifest's name.
+    pub plugin: String,
+    pub name: String,
+    pub action: String,
+    pub params: Vec<(String, String)>,
+    /// What the plugin's manifest lets it do once it runs.
+    pub grants: Vec<&'static str>,
+}
+
+impl PluginLink {
+    /// The link as the question lays it out: the action, then a line for
+    /// each parameter, every character that shows nothing written as its
+    /// number so that no value can pass for a second line or hide its end.
+    /// Past [`SHOWN`] characters the rest is counted, not shown.
+    pub fn lines(&self) -> Vec<String> {
+        let mut lines = vec![format!("obsidian://{}", shown(&self.action))];
+        let mut left = SHOWN;
+        for (ix, (key, value)) in self.params.iter().enumerate() {
+            let line = format!("{} = {}", shown(key), shown(value));
+            let length = line.chars().count();
+            if length > left {
+                let bytes: usize = (self.params[ix..].iter())
+                    .map(|(k, v)| k.len() + v.len())
+                    .sum();
+                lines.push(format!(
+                    "… and {} more, {bytes} bytes, not shown",
+                    self.params.len() - ix
+                ));
+                break;
+            }
+            left -= length;
+            lines.push(line);
+        }
+        lines
+    }
+
+    fn text(&self) -> String {
+        let may = match self.grants.is_empty() {
+            true => "post notices only".to_string(),
+            false => self.grants.join(", "),
+        };
+        format!(
+            "A link from outside Scoria asks to run the community plugin {} ({}), which may: {may}. \
+             Whoever wrote the link chose everything below. Only proceed if you trust where it came from.",
+            shown(&self.name),
+            self.plugin
+        )
+    }
+}
+
+const PLUGIN_TITLE: &str = "Run a plugin from this link?";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Control {
@@ -192,6 +258,9 @@ const TEXT: &str = "This link will open an external application outside of Scori
 pub struct LinkQuestion {
     focus_handle: FocusHandle,
     link: Judged,
+    /// Set while the question is about a link that runs a plugin, not one
+    /// that opens another application.
+    plugin: Option<PluginLink>,
     ticked: bool,
     /// What Enter and Space press.
     at: Control,
@@ -214,25 +283,73 @@ impl LinkQuestion {
                 scheme: String::new(),
                 verdict: Verdict::Refuse,
             },
+            plugin: None,
             ticked: false,
             at: Control::Cancel,
         }
     }
 
+    /// Asks whether a link may run a plugin, with the box clear and the
+    /// keyboard on Cancel: the question comes up unasked, perhaps under
+    /// somebody's typing, and an Enter meant for a note must not answer it.
+    #[cfg_attr(not(feature = "plugins"), allow(dead_code))]
+    pub fn open_plugin(&mut self, link: PluginLink, cx: &mut Context<Self>) {
+        self.plugin = Some(link);
+        self.ticked = false;
+        self.at = Control::Cancel;
+        cx.notify();
+    }
+
     /// Asks about `link`, with the box clear and the keyboard on Cancel.
     pub fn open(&mut self, link: Judged, cx: &mut Context<Self>) {
         self.link = link;
+        self.plugin = None;
         self.ticked = false;
         self.at = Control::Cancel;
         cx.notify();
     }
 
     fn remember(&self) -> bool {
-        self.link.verdict == Verdict::Ask { remember: true }
+        self.plugin.is_some() || self.link.verdict == Verdict::Ask { remember: true }
     }
 
     fn always_label(&self) -> String {
-        format!("Always open {}:// links", self.link.scheme)
+        match &self.plugin {
+            Some(link) => format!(
+                "Do not ask again for {} while this vault is open",
+                shown(&link.name)
+            ),
+            None => format!("Always open {}:// links", self.link.scheme),
+        }
+    }
+
+    fn title(&self) -> &'static str {
+        match self.plugin {
+            Some(_) => PLUGIN_TITLE,
+            None => TITLE,
+        }
+    }
+
+    fn text(&self) -> String {
+        match &self.plugin {
+            Some(link) => link.text(),
+            None => TEXT.to_string(),
+        }
+    }
+
+    /// The lines of the box that shows what is asked about.
+    fn lines(&self) -> Vec<String> {
+        match &self.plugin {
+            Some(link) => link.lines(),
+            None => vec![shown(&self.link.url)],
+        }
+    }
+
+    fn open_label(&self) -> &'static str {
+        match self.plugin {
+            Some(_) => "Run plugin",
+            None => "Open Link",
+        }
     }
 
     fn controls(&self) -> &'static [Control] {
@@ -245,15 +362,16 @@ impl LinkQuestion {
 
     pub fn describe(&self) -> Value {
         json!({
-            "title": TITLE,
-            "text": TEXT,
-            "link": shown(&self.link.url),
+            "title": self.title(),
+            "text": self.text(),
+            "link": self.lines().join("\n"),
+            "plugin": self.plugin.as_ref().map(|link| link.plugin.clone()),
             "checkbox": self.remember().then(|| self.always_label()),
             "checked": self.ticked,
-            "buttons": ["Open Link", "Cancel"],
+            "buttons": [self.open_label(), "Cancel"],
             "keyboard": match self.at {
                 Control::Always => "checkbox",
-                Control::Open => "Open Link",
+                Control::Open => self.open_label(),
                 Control::Cancel => "Cancel",
             },
         })
@@ -273,6 +391,9 @@ impl LinkQuestion {
                 self.at = Control::Always;
                 cx.notify();
             }
+            Control::Open if self.plugin.is_some() => cx.emit(LinkQuestionEvent::Run {
+                always: self.ticked,
+            }),
             Control::Open => cx.emit(LinkQuestionEvent::Open {
                 url: self.link.url.clone(),
                 always: (self.ticked && self.remember()).then(|| self.link.scheme.clone()),
@@ -354,7 +475,15 @@ impl Render for LinkQuestion {
                             ))
                         }),
                 )
-                .child(SharedString::from(label))
+                // A plugin's name is as long as its author made it: the
+                // label wraps inside the question.
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .whitespace_normal()
+                        .child(SharedString::from(label)),
+                )
                 .on_click(
                     cx.listener(|this, event, _, cx| this.clicked(Control::Always, event, cx)),
                 )
@@ -390,9 +519,13 @@ impl Render for LinkQuestion {
                 div()
                     .text_size(px(15.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(TITLE),
+                    .child(self.title()),
             )
-            .child(div().text_color(t.text_muted).child(TEXT))
+            .child(
+                div()
+                    .text_color(t.text_muted)
+                    .child(SharedString::from(self.text())),
+            )
             .child(
                 div()
                     .id("link-question-address")
@@ -404,7 +537,10 @@ impl Render for LinkQuestion {
                     .border_1()
                     .border_color(t.background_modifier_border)
                     .whitespace_normal()
-                    .child(SharedString::from(shown(&self.link.url))),
+                    .children(
+                        (self.lines().into_iter())
+                            .map(|line| div().child(SharedString::from(line))),
+                    ),
             )
             .children(always)
             .child(
@@ -413,7 +549,11 @@ impl Render for LinkQuestion {
                     .flex_row()
                     .justify_end()
                     .gap(px(8.))
-                    .child(button("link-question-open", "Open Link", Control::Open))
+                    .child(button(
+                        "link-question-open",
+                        self.open_label(),
+                        Control::Open,
+                    ))
                     .child(button("link-question-cancel", "Cancel", Control::Cancel)),
             )
     }
@@ -422,6 +562,46 @@ impl Render for LinkQuestion {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A link that runs a plugin is laid out a parameter to a line, and
+    /// nothing in a value can pass for another line or hide what follows.
+    #[test]
+    fn a_plugin_link_is_shown_a_parameter_to_a_line() {
+        let link = |params: &[(&str, &str)]| PluginLink {
+            plugin: "clipper".into(),
+            name: "Clipper".into(),
+            action: "clip".into(),
+            params: (params.iter())
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect(),
+            grants: vec!["edit the vault"],
+        };
+        assert_eq!(link(&[]).lines(), ["obsidian://clip"]);
+        assert_eq!(
+            link(&[("title", "a b"), ("x", "1\ny = 2"), ("z", "\u{202e}txt")]).lines(),
+            [
+                "obsidian://clip",
+                "title = a b",
+                "x = 1‹U+000A›y = 2",
+                "z = ‹U+202E›txt"
+            ]
+        );
+        // Past what the question lays out, the rest is counted.
+        let big = "v".repeat(5000);
+        let lines = link(&[("a", &big), ("b", &big), ("c", "1")]).lines();
+        assert_eq!(lines.len(), 3);
+        assert_eq!(lines[2], "… and 2 more, 5003 bytes, not shown");
+        let text = link(&[]).text();
+        assert!(
+            text.contains("Clipper (clipper), which may: edit the vault."),
+            "{text}"
+        );
+        let none = PluginLink {
+            grants: Vec::new(),
+            ..link(&[])
+        };
+        assert!(none.text().contains("which may: post notices only."));
+    }
 
     const ASK: Verdict = Verdict::Ask { remember: true };
     const ASK_EACH_TIME: Verdict = Verdict::Ask { remember: false };

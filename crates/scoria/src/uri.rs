@@ -1,5 +1,6 @@
 //! `obsidian://` URIs: the four actions Obsidian documents, parsed into
-//! what the workspace does for each.
+//! what the workspace does for each, and any other action kept as written
+//! for the community plugin that lists it, if one does.
 //!
 //! Implemented from Obsidian's public help ("Obsidian URI"), which is the
 //! whole specification here; no URI was driven against a running Obsidian.
@@ -13,7 +14,12 @@
 //!   `path`, `content`, and the flags `silent` (do not open it), `append`,
 //!   `prepend` and `overwrite` for a note that exists;
 //! - `search` — `vault` and `query`;
-//! - `daily` — `vault`: today's daily note.
+//! - `daily` — `vault`: today's daily note;
+//! - any other action — Obsidian's `registerObsidianProtocolHandler`: the
+//!   parameters go, decoded and otherwise as written, to the enabled plugin
+//!   whose manifest lists the action, once the person has said the link may
+//!   run it ([[Specification#Scoria plugins (experimental)]], *Links*). A
+//!   URI comes from outside the app, from a web page or another program.
 //!
 //! A `vault` naming another vault is refused rather than opened: Scoria
 //! shows one vault per window and does not switch under a URI. What the
@@ -51,7 +57,23 @@ pub enum Uri {
     Daily {
         vault: Option<String>,
     },
+    /// An action that is none of Scoria's own: a plugin's, or nobody's.
+    Other {
+        /// In lower case, as the four are matched.
+        action: String,
+        vault: Option<String>,
+        /// Every parameter in the order written, decoded: the key as
+        /// written (the four's are folded to lower case, a plugin's are its
+        /// own), a key without `=` with an empty value, a repeated key
+        /// repeated.
+        params: Vec<(String, String)>,
+    },
 }
+
+/// The actions Scoria acts on itself. No plugin may list one of them
+/// (`scoria_plugin::RESERVED_ACTIONS` holds these and Obsidian's others).
+#[cfg(test)]
+pub const BUILT_IN: &[&str] = &["open", "new", "search", "daily"];
 
 impl Uri {
     /// The `vault` parameter, which names a vault by its folder name or by
@@ -62,7 +84,8 @@ impl Uri {
             Uri::Open { vault, .. }
             | Uri::New { vault, .. }
             | Uri::Search { vault, .. }
-            | Uri::Daily { vault } => vault.as_deref(),
+            | Uri::Daily { vault }
+            | Uri::Other { vault, .. } => vault.as_deref(),
         }
     }
 }
@@ -79,13 +102,17 @@ pub fn parse(uri: &str) -> Result<Uri, String> {
         None => (rest, ""),
     };
     let action = action.trim_end_matches('/').to_ascii_lowercase();
-    let params: Vec<(String, String)> = query
+    let written: Vec<(String, String)> = query
         .split('&')
         .filter(|p| !p.is_empty())
         .map(|p| match p.split_once('=') {
-            Some((k, v)) => (decode(k).to_ascii_lowercase(), decode(v)),
-            None => (decode(p).to_ascii_lowercase(), String::new()),
+            Some((k, v)) => (decode(k), decode(v)),
+            None => (decode(p), String::new()),
         })
+        .collect();
+    let params: Vec<(String, String)> = written
+        .iter()
+        .map(|(k, v)| (k.to_ascii_lowercase(), v.clone()))
         .collect();
     let get = |name: &str| -> Option<String> {
         params
@@ -118,8 +145,24 @@ pub fn parse(uri: &str) -> Result<Uri, String> {
         "daily" => Uri::Daily {
             vault: get("vault"),
         },
-        other => return Err(format!("unknown obsidian:// action: {other}")),
+        _ => Uri::Other {
+            vault: get("vault"),
+            action,
+            params: written,
+        },
     })
+}
+
+/// What a URI whose action is nobody's says. The action is somebody else's
+/// writing and may be any length: its start is shown.
+pub fn unknown_action(action: &str) -> String {
+    let start: String = action.chars().take(64).collect();
+    let more = if start.len() < action.len() {
+        "…"
+    } else {
+        ""
+    };
+    format!("unknown obsidian:// action: {start}{more}")
 }
 
 /// Percent-decoding, with `+` left alone: Obsidian's help encodes a space
@@ -303,7 +346,61 @@ mod tests {
                 vault: Some("x".into())
             }
         );
-        assert!(parse("obsidian://hook-get-address").is_err());
+    }
+
+    /// An action that is none of the four is kept for a plugin: its
+    /// parameters as written, where the four's keys are folded.
+    #[test]
+    fn another_action_keeps_its_parameters_as_written() {
+        assert_eq!(
+            parse("obsidian://Hook-Get-Address/").unwrap(),
+            Uri::Other {
+                action: "hook-get-address".into(),
+                vault: None,
+                params: Vec::new(),
+            }
+        );
+        let uri = parse("scoria://clip?Vault=Rocks&Title=a%20b&title=c&flag&x=1%3D2&=y&%00=z");
+        let pairs = |pairs: &[(&str, &str)]| -> Vec<(String, String)> {
+            (pairs.iter())
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect()
+        };
+        assert_eq!(
+            uri.unwrap(),
+            Uri::Other {
+                action: "clip".into(),
+                vault: Some("Rocks".into()),
+                params: pairs(&[
+                    ("Vault", "Rocks"),
+                    ("Title", "a b"),
+                    ("title", "c"),
+                    ("flag", ""),
+                    ("x", "1=2"),
+                    ("", "y"),
+                    ("\0", "z"),
+                ]),
+            }
+        );
+        assert_eq!(parse("obsidian://clip?vault=x").unwrap().vault(), Some("x"));
+        // Nothing is read as an action that is not one of Scoria's.
+        for action in BUILT_IN {
+            assert!(!matches!(
+                parse(&format!("obsidian://{action}")).unwrap(),
+                Uri::Other { .. }
+            ));
+        }
+        assert_eq!(unknown_action("clip"), "unknown obsidian:// action: clip");
+        assert_eq!(unknown_action(&"é".repeat(10_000)).chars().count(), 93);
+    }
+
+    /// Every action Scoria acts on is one a plugin is refused.
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn no_plugin_may_list_an_action_of_scorias_own() {
+        for action in BUILT_IN {
+            assert!(scoria_plugin::RESERVED_ACTIONS.contains(action), "{action}");
+        }
     }
 
     #[test]

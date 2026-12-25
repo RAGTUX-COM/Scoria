@@ -337,3 +337,31 @@ world plugin-workspace-events {
   include plugin;
   export workspace-events;
 }
+/// Links a plugin answers: Obsidian's `registerObsidianProtocolHandler`,
+/// which gives a plugin `obsidian://<action>?key=value`. The actions are the
+/// ones the manifest lists under `scoria.protocolHandlers`, and a plugin
+/// that lists any exports this interface. A link comes from outside Scoria,
+/// from a web page or another program, so nothing in it is to be trusted:
+/// the person is asked before the plugin is called.
+interface protocol-handler {
+  /// A link `obsidian://<action>?<params>` or `scoria://<action>?<params>`
+  /// was opened, `action` in lower case and one the manifest lists. `params`
+  /// are the link's parameters in the order written, each key and value
+  /// percent-decoded, a key without `=` with an empty value, and a key
+  /// written twice listed twice; `action` is not among them, where
+  /// Obsidian's `ObsidianProtocolData` has it as one more key. At most 64
+  /// of them, a key within 256 bytes, all within 64 KiB together, and no
+  /// NUL: a link past that is refused and the plugin not called.
+  /// Runs as a command's `run` does, under its time limit: `vault`,
+  /// `metadata`, `data` and `workspace` answer by the manifest's grants,
+  /// changes are made when the handler returns `ok`, and an error or a trap
+  /// changes nothing. No suggest modal is opened from here.
+  handle: func(action: string, params: list<tuple<string, string>>) -> result<_, string>;
+}
+/// The world of a plugin that answers links: everything `plugin` has, and
+/// the handler. The host asks for the export only of a plugin whose manifest
+/// lists an action under `protocolHandlers`.
+world plugin-protocol-handler {
+  include plugin;
+  export protocol-handler;
+}

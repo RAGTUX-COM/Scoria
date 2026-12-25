@@ -1,5 +1,5 @@
 //! The sample plugin: four commands, a `chart` fence, a settings tab, two
-//! event handlers, menu rows and a suggest modal.
+//! event handlers, menu rows, a suggest modal and a link.
 //!
 //! - *Count words* reads the active note and posts a notice.
 //! - *Append a line* changes the active note through its editor.
@@ -15,11 +15,14 @@
 //!   *Count words in selection* row while text is selected.
 //! - *Count words in a note...* opens a suggest modal of the vault's notes
 //!   and counts the one chosen.
+//! - The link `obsidian://example-count?path=<note>` (or `scoria://`), from
+//!   a browser or another program, counts that note, once the person has
+//!   said the link may run the plugin.
 //!
 //! The package `scoria:plugin` has a world for each optional export
 //! (`plugin-settings`, `plugin-events`, `plugin-workspace-events`,
-//! `plugin-menus`, `plugin-suggest`, and `plugin-events-settings` for the
-//! first two), and `plugin` for none.
+//! `plugin-menus`, `plugin-suggest`, `plugin-protocol-handler`, and
+//! `plugin-events-settings` for the first two), and `plugin` for none.
 //! This plugin has all of them, so it writes its own world below: `plugin`
 //! included, and each interface it has exported (or imported, for
 //! `suggest`). Scoria cannot tell it from a world of the package's.
@@ -35,6 +38,7 @@ wit_bindgen::generate!({
             export scoria:plugin/menus@0.1.0;
             import scoria:plugin/suggest@0.1.0;
             export scoria:plugin/suggest-handler@0.1.0;
+            export scoria:plugin/protocol-handler@0.1.0;
         }
     ",
     path: "../../crates/scoria-plugin/wit",
@@ -46,6 +50,7 @@ wit_bindgen::generate!({
 
 use exports::scoria::plugin::events::{self, Event};
 use exports::scoria::plugin::menus::{self, MenuItem, Target};
+use exports::scoria::plugin::protocol_handler;
 use exports::scoria::plugin::settings::{
     ButtonComponent, Control, DropdownComponent, DropdownOption, Guest as SettingsGuest, Setting,
     SliderComponent, TextComponent, Value,
@@ -594,6 +599,25 @@ impl suggest_handler::Guest for Example {
             "count-note" => count_note(&item),
             other => Err(format!("unknown modal {other}")),
         }
+    }
+}
+
+/// `obsidian://example-count?path=Folder/Note.md`: the manifest lists the
+/// action under `protocolHandlers`, and Scoria asks the person before this
+/// is called. The link is somebody else's writing, a web page's perhaps, so
+/// the handler takes from it only what it knows what to do with: one path,
+/// which `vault.read` refuses unless it is a file of the vault. It reads
+/// and changes nothing.
+impl protocol_handler::Guest for Example {
+    fn handle(action: String, params: Vec<(String, String)>) -> Result<(), String> {
+        if action != "example-count" {
+            return Err(format!("unknown action {action}"));
+        }
+        let path = params.iter().find(|(key, _)| key == "path");
+        let Some((_, path)) = path.filter(|(_, path)| path.ends_with(".md")) else {
+            return Err("example-count wants path=<a note's path in the vault>".into());
+        };
+        count_note(path)
     }
 }
 

@@ -16020,8 +16020,9 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   ASCII letters, digits, `-` and `_`, at most 64 bytes, and equals the folder's name.
 - **The `scoria` object.** `apiVersion` (1), and the capabilities, each false when absent:
   `readActiveNote` and `writeActiveNote` (the active note only), `readVault` and `writeVault`
-  (any file the vault lists), and `pluginData` (the plugin's `data.json`); and `events`, a list of
-  the event names the plugin's handler is called for (below), none when absent. A key the host does
+  (any file the vault lists), and `pluginData` (the plugin's `data.json`); `events`, a list of
+  the event names the plugin's handler is called for (below), none when absent; and
+  `protocolHandlers`, a list of the `obsidian://` actions it answers (below, **Links**). A key the host does
   not know makes the plugin fail to load, so a capability is never granted by being ignored.
 - **The enabled list.** `scoria-community-plugins.json` in the configuration folder: an array of
   ids, written only when a toggle in Settings > Community plugins changes it. It is separate from
@@ -16333,9 +16334,41 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   matches. Choosing a row calls `suggest-handler.choose(modal, item-id)`, run as a command is,
   which may open the next modal; Escape closes it and calls nothing. A choice for a modal that
   is not the one open, or of an item it did not list, is refused.
+- **Links** (2026-12-25; Obsidian's `registerObsidianProtocolHandler`). A manifest lists the
+  actions the plugin answers in `scoria.protocolHandlers`: at most 16, each of lower-case ASCII
+  letters, digits, `-` and `_`, starting with a letter or digit, at most 64 bytes, none twice.
+  `open`, `new`, `search`, `daily`, `unique`, `choose-vault`, `hook-get-address`, `show-plugin`,
+  `show-theme` and `plugin-browser` are Obsidian's own and stop the plugin loading, as does a
+  list on a component that does not export `scoria:plugin/protocol-handler@0.1.0` (the world
+  `plugin-protocol-handler`); the export is looked for only when the list is not empty. An
+  action another loaded plugin already lists stops the later plugin, in the enabled list's
+  order, loading at all (Obsidian's rule for two plugins on one action is not observed).
+  - *Which links.* `obsidian://<action>?…` or `scoria://…`, from the command line, a second
+    `scoria`, or the control socket's `uri`. The action is lower-cased; the four Scoria answers
+    itself are decided first; any other goes to the enabled plugin that lists it, and one nobody
+    lists is refused with "unknown obsidian:// action: <its first 64 characters>". A `vault`
+    parameter naming another vault refuses the link.
+  - *What the plugin is given.* `protocol-handler.handle(action, params)`: the parameters as
+    pairs in the link's order, each key and value percent-decoded, a key as written, a
+    parameter without `=` with an empty value, a repeated key repeated. More than 64 parameters,
+    an empty key or one over 256 bytes, more than 64 KiB of keys and values, or a NUL: the link
+    is refused whole and the plugin not called.
+  - *The question.* Before the call the person is asked, at every link: "Run a plugin from this
+    link?", with the plugin's name and id, what its manifest grants, `obsidian://<action>` and
+    a line per parameter (`key = value`; a control or direction character as `‹U+000A›`; past
+    what is laid out, how many more and their bytes), **Run plugin** and **Cancel**, the
+    keyboard on Cancel. A box, "Do not ask again for <name> while this vault is open", lets
+    later links for that plugin run unasked until the vault is closed or the plugins are loaded
+    again; it is stored nowhere. While the question is up another plugin link is refused, not
+    queued. A link whose plugin was loaded again before the answer is not run.
+  - *The call.* A command's: twenty ticks, `vault.read`, `vault.modify`, `data.load` and
+    `data.save` as granted, applied when it returns `ok`, its notices and its error reported
+    where a command's are. `suggest.open` is refused. Three calls in a row that trap or run out
+    of time and the plugin is given no more links until it is loaded again; the third error in
+    a row is the last one shown until then.
 - **Budgets.** A ticker advances the engine's epoch every 5 ms. A check callback and a menu's
   rows have two ticks, a
-  command, a code block, a batch of events, a settings tab's `display`, a setting's `change`, a menu row's click, a modal's choice and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
+  command, a code block, a batch of events, a settings tab's `display`, a setting's `change`, a menu row's click, a modal's choice, a link and a plugin's start twenty. A call that runs past its ticks, or traps, is reported, and
   the plugin is started again so its other commands stay available; if it cannot be started
   within its ticks it is started at its next call instead, and that call says why when it
   still cannot. The ticks are of the wall clock, so a machine too busy to run a plugin can

@@ -787,6 +787,32 @@ Tested in `scoria-text`: the mapping, the names and the jump ring in `marks.rs`;
 motion, operator, the visual and special marks, edits from outside Vim and two buffers under
 one `Vim` in `vim.rs`.
 
+### A new note opens with its inline title focused, 2026-12-24
+
+The New note half of the backlog's "The Files header's New folder asks for a name before it
+creates anything". Obsidian 1.15.1 opens `Untitled` with the note's inline title focused for
+every New note gesture ([[Specification#Which tab a new note opens in]], the 2026-12-07 probe);
+Scoria opened a "Rename file" prompt over it. `Workspace::new_note`, which the Files header's
+button, the empty tab's pill, `file-explorer:new-file` and its two variants and a folder's menu
+all reach, now opens the editor's inline title with its text selected instead
+(`Editor::enter_title_from_above`, made public: the state Arrow Up from line 0 leaves it in, read
+on 2026-11-08), so the first key typed replaces the name and Enter renames through the title's own
+commit. The field's choice is a pure function, `selected_title_field`, held by
+`a_new_notes_title_opens_with_all_of_its_name_selected`.
+
+Left as it was, because Obsidian's behaviour there is unrecorded: with `showInlineTitle` off
+there is no title to focus and the rename prompt still opens; a new note opens in editing even
+under `defaultViewMode: preview`. The New folder half landed on 2026-11-16 (`bc6620a5`); the
+backlog entry now says so.
+
+The workspace wiring has no gpui test harness, so it was driven in the app instead: a debug build
+on a two-note scratch vault in a private headless sway, over the control socket. With `Plan`
+open, `file-explorer:new-file` opened `Untitled.md` in a second, active tab with the focus on
+`title-field` and no modal; the keys `H`, `i`, Enter left `Hi.md` (0 bytes) and `Plan.md`
+unchanged. With `showInlineTitle: false` the same run opened the Rename prompt (`Untitled`
+selected, focus `prompt-input`), as before. Not driven: a folder's menu and the header button's
+click (the button runs the same command).
+
 ### Dashes and callout icons in Export to PDF, 2026-12-24
 
 Two of the differences the manual lists for Export to PDF are gone.

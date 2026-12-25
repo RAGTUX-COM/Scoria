@@ -174,6 +174,25 @@ order. Filed below.
 
 *low, parity-gap, small* · **Filed:** 2026-11-05
 
+**Landed 2026-11-16** (`bc6620a5`), the New folder half: `start_new_folder` creates `Untitled`
+(or the next free number) at once and opens its Files row in inline rename with the name
+selected; Escape, or an empty or taken name, leaves the folder as `Untitled`
+([[Specification#Observed New folder and the file pickers' order, Obsidian 1.15.0]]).
+
+**Landed 2026-12-24**, the New note half: `new_note` no longer opens the "Rename file" prompt. It
+opens `Untitled` for editing with the inline title focused and its whole text selected
+(`Editor::enter_title_from_above`, the state Arrow Up from line 0 leaves it in), so typing
+replaces the name and Enter renames the file through the title's own commit. Every New note
+gesture goes through it: the Files header's button and the empty tab's pill (both run
+`file-explorer:new-file`), the command and its `-in-current-tab` and `-in-new-pane` variants
+(Ctrl+N), and a folder's menu. The ribbon has no New note button, in Obsidian's default ribbon
+or Scoria's. Held by `a_new_notes_title_opens_with_all_of_its_name_selected`. **Still open:**
+with `showInlineTitle` off there is no inline title to focus, and what Obsidian focuses then
+is unrecorded, so Scoria keeps the old rename prompt for
+that case; and a new note always opens in editing (Live Preview or Source, by `livePreview`),
+even under `defaultViewMode: preview`, which is also unprobed in Obsidian. Driven in the app
+through the command only; a folder's menu and the header button's click were not.
+
 Found while landing the row's inline rename above, by checking its claim about New note against
 the measurement rather than the gate log.
 

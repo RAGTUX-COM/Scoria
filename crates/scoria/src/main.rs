@@ -585,11 +585,18 @@ fn main() {
             // Save the note and the layout before the window goes away. The
             // window is the main window as it is now: on macOS the one this
             // run opened may have been closed and another opened since.
-            if let Some(main) = main_window::handle(cx) {
-                main.update(cx, |ws, _, cx| ws.on_quit(cx)).ok();
-            }
-            control::cleanup();
-            cx.quit();
+            //
+            // Not from in here: Ctrl+Q arrives while the window that took
+            // the key is being updated, and a window cannot be updated from
+            // inside its own update. Asked here, `on_quit` never ran, and
+            // the app went with whatever the autosave had not written yet.
+            cx.defer(|cx| {
+                if let Some(main) = main_window::handle(cx) {
+                    main.update(cx, |ws, _, cx| ws.on_quit(cx)).ok();
+                }
+                control::cleanup();
+                cx.quit();
+            });
         });
         // Ctrl+Q is not the only way out: closing the window from the
         // titlebar quits too on Linux and Windows (on macOS the app stays,

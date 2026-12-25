@@ -2211,6 +2211,30 @@ fn pin_candidates<'a>(
         .collect()
 }
 
+/// One change to the pinned commands: `edit` over `command-palette.json`
+/// as it is on disk now, not over the pins in hand, so a pin Obsidian or a
+/// sync wrote since is not written away. The change to make when `edit`
+/// made one. When it made none the pins in hand are brought up to the
+/// file's, so a row the file no longer has goes from the tab instead of
+/// staying there with a Delete that does nothing. A file that cannot be
+/// read (not JSON, or a `pinned` that is not a list of ids) is not to be
+/// rewritten from nothing: the error is the notice to raise.
+fn pin_edit(
+    state: &VaultState,
+    edit: impl FnOnce(&mut CommandPaletteConfig) -> bool,
+) -> Result<Option<SettingChange>, String> {
+    let unreadable = |err: String| format!("command-palette.json could not be read: {err}");
+    let mut config = state
+        .vault()
+        .command_palette_config()
+        .map_err(|e| unreadable(e.to_string()))?;
+    if edit(&mut config) {
+        return Ok(Some(SettingChange::CommandPalette(config)));
+    }
+    state.reload_palette().map_err(unreadable)?;
+    Ok(None)
+}
+
 /// Where Tab (or Shift+Tab, `back`) takes the keyboard in the Command
 /// palette tab from `focus`, over the rows `ids`: the "+", then each row
 /// and its Delete in turn, and out of the list past either end.
@@ -3319,9 +3343,10 @@ impl SettingsView {
     }
 
     /// Reads `command-palette.json` as it stands, lets `edit` change the
-    /// pins, and asks the workspace to write it when `edit` says it did.
-    /// Obsidian wrote the file within a tenth of a second of every add,
-    /// Delete and drop (`s03`).
+    /// pins, and asks the workspace to write it when `edit` says it did
+    /// ([`pin_edit`]). Obsidian wrote the file within a tenth of a second
+    /// of every add, Delete and drop (`s03`). A file that cannot be read is
+    /// left as it is and a notice says so.
     fn edit_pins(
         &mut self,
         cx: &mut Context<Self>,
@@ -3330,18 +3355,10 @@ impl SettingsView {
         let Some(state) = self.state.clone() else {
             return;
         };
-        let mut config = match state.vault().command_palette_config() {
-            Ok(config) => config,
-            Err(err) => {
-                // An unreadable file must not be rewritten from nothing.
-                eprintln!("command-palette.json could not be read: {err}");
-                return;
-            }
-        };
-        if edit(&mut config) {
-            cx.emit(SettingsEvent::Changed(Box::new(
-                SettingChange::CommandPalette(config),
-            )));
+        match pin_edit(&state, edit) {
+            Ok(Some(change)) => cx.emit(SettingsEvent::Changed(Box::new(change))),
+            Ok(None) => {}
+            Err(message) => cx.emit(SettingsEvent::Report(message)),
         }
         cx.notify();
     }
@@ -9058,6 +9075,83 @@ mod tests {
             SettingChange::CommandPalette(CommandPaletteConfig::default()).file(),
             "command-palette.json"
         );
+    }
+
+    /// `command-palette.json` written from outside while the tab still
+    /// lists the pins it read: a Delete on a row the file no longer has,
+    /// and an add of a command the file already pins, write nothing and
+    /// leave the tab and the palette with the file's pins, not with a row
+    /// whose Delete does nothing; a change that does apply is made over the
+    /// file's pins, so the one written from outside is kept.
+    #[test]
+    fn a_pin_edit_follows_a_file_written_from_outside() {
+        let (dir, state) = vault();
+        let path = dir.path().join(".obsidian/command-palette.json");
+        let change = pin_edit(&state, |c| c.pin("editor:toggle-bold"))
+            .unwrap()
+            .unwrap();
+        state.apply_setting(&change).unwrap();
+        assert_eq!(state.palette().pinned, ["editor:toggle-bold"]);
+        let outside = "\u{feff}{\"zzz\":1,\"pinned\":[\"switcher:open\",\"editor:save-file\"]}\r\n";
+        std::fs::write(&path, outside).unwrap();
+        // Delete on the row that is still drawn.
+        let nothing = pin_edit(&state, |c| c.unpin("editor:toggle-bold"));
+        assert!(matches!(nothing, Ok(None)));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), outside);
+        assert_eq!(
+            state.palette().pinned,
+            ["switcher:open", "editor:save-file"]
+        );
+        // The watcher's reading of the same file changes nothing more.
+        assert_eq!(state.reload_palette(), Ok(false));
+        std::fs::write(&path, r#"{"pinned":["editor:save-file"]}"#).unwrap();
+        assert_eq!(state.reload_palette(), Ok(true));
+        assert_eq!(state.palette().pinned, ["editor:save-file"]);
+        // An add over a file that has gained a pin keeps that pin.
+        std::fs::write(&path, r#"{"pinned":["editor:save-file","graph:open"]}"#).unwrap();
+        let change = pin_edit(&state, |c| c.pin("editor:toggle-bold"))
+            .unwrap()
+            .unwrap();
+        state.apply_setting(&change).unwrap();
+        assert_eq!(
+            state.palette().pinned,
+            ["editor:save-file", "graph:open", "editor:toggle-bold"]
+        );
+    }
+
+    /// A `command-palette.json` nobody can read as pins (not JSON, a
+    /// `pinned` that is not a list, a list holding a number) is left byte
+    /// for byte, the pins in hand stay, and the change is refused with the
+    /// words of a notice rather than dropped without one.
+    #[test]
+    fn a_pin_edit_over_an_unreadable_file_says_so_and_writes_nothing() {
+        let (dir, state) = vault();
+        let path = dir.path().join(".obsidian/command-palette.json");
+        let change = pin_edit(&state, |c| c.pin("editor:toggle-bold"))
+            .unwrap()
+            .unwrap();
+        state.apply_setting(&change).unwrap();
+        for body in [
+            "{not json",
+            r#"{"pinned":"editor:toggle-bold","k":1}"#,
+            r#"{"pinned":["editor:toggle-bold",5]}"#,
+        ] {
+            std::fs::write(&path, body).unwrap();
+            for edit in [
+                (&|c: &mut CommandPaletteConfig| c.pin("switcher:open")) as &dyn Fn(&mut _) -> bool,
+                &|c: &mut CommandPaletteConfig| c.unpin("editor:toggle-bold"),
+                &|c: &mut CommandPaletteConfig| c.unpin("no-such:command"),
+            ] {
+                let refused = pin_edit(&state, edit).unwrap_err();
+                assert!(
+                    refused.starts_with("command-palette.json could not be read: "),
+                    "{refused}"
+                );
+            }
+            assert!(state.reload_palette().is_err());
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), body);
+            assert_eq!(state.palette().pinned, ["editor:toggle-bold"]);
+        }
     }
 
     /// The Backlinks tab: one toggle, off by default, writing

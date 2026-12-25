@@ -1206,6 +1206,29 @@ impl VaultState {
         self.palette.read().unwrap_or_else(|e| e.into_inner())
     }
 
+    /// Reads `command-palette.json` again and takes its pins when they are
+    /// not the ones in hand, which is `true`: Obsidian, a sync or another
+    /// window wrote the file. A file that cannot be read keeps the pins in
+    /// hand and is the error.
+    pub fn reload_palette(&self) -> Result<bool, String> {
+        let fresh = self
+            .vault()
+            .command_palette_config()
+            .map_err(|e| e.to_string())?;
+        let mut held = self.palette.write().unwrap_or_else(|e| e.into_inner());
+        if *held == fresh {
+            return Ok(false);
+        }
+        *held = fresh;
+        Ok(true)
+    }
+
+    /// Whether `path` is this vault's `command-palette.json`.
+    fn is_palette_file(&self, path: &Path) -> bool {
+        path.strip_prefix(self.root.join(self.config_dir()))
+            .is_ok_and(|rel| rel == Path::new("command-palette.json"))
+    }
+
     pub fn backlink(&self) -> RwLockReadGuard<'_, BacklinkConfig> {
         self.backlink.read().unwrap_or_else(|e| e.into_inner())
     }
@@ -7314,6 +7337,14 @@ impl Workspace {
         // Obsidian's live reload of a theme being edited.
         if paths.iter().any(|p| Self::is_theme_file(&state, p)) {
             self.reload_theme(cx);
+        }
+        // The pinned commands written from outside (Obsidian, a sync,
+        // another window on the vault) are the pins from then on, in the
+        // palette and in Settings: Obsidian's tab showed a pin written into
+        // the file while it ran. A file that does not parse keeps the pins
+        // in hand until Settings is asked to change them, which says so.
+        if paths.iter().any(|p| state.is_palette_file(p)) && state.reload_palette() == Ok(true) {
+            cx.refresh_windows();
         }
         cx.spawn(async move |this, cx| {
             let changes = cx

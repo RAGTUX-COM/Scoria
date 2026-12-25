@@ -13021,6 +13021,18 @@ the modal in the vault window: the probe's own adds, drops, Alt+arrows and Delet
 `command-palette.json` equal to Obsidian's bytes after each one, the `zzz`/`aaa` file and a pin
 nothing registers included.
 
+**A file changed from outside.** Every change is made over the file as it is on disk at that
+moment, not over the pins in hand, so a pin Obsidian or a sync wrote since Scoria read the file is
+kept. The vault's watcher reads `command-palette.json` again when it changes
+(`VaultState::reload_palette`), and the tab, the palette and the slash popup list its pins from
+then on; a Delete or an add that finds nothing to change in the file (the row's pin is gone from
+it, or the command is pinned there already) writes nothing and brings the tab up to the file. A file
+that cannot be read as pins (not JSON, a `"pinned"` that is not a list, a list holding something
+other than a string) is left byte for byte: the tab keeps the pins it had and a change raises the
+notice "command-palette.json could not be read: …", as one that cannot be written (a read-only
+file, a symbolic link) raises "command-palette.json could not be written: …" and leaves the pins as
+they were. Driven with the file rewritten under the open tab.
+
 ### Not settled: pinned commands in Settings
 - Scoria moves the pin when the handle is let go, with the row under the pointer lit and the
   command's name under the pointer; Obsidian shuffles the rows as the pointer moves. A handle let
@@ -13035,7 +13047,8 @@ nothing registers included.
   between two rows from the keyboard.
 - Whether Obsidian reads a `command-palette.json` changed from outside at other times than the
   one the probe caught (2.5 s after the write, Settings shut), and what a duplicated id or a
-  `"pinned"` that is not a list does.
+  `"pinned"` that is not a list does. Scoria follows the file whenever it changes and refuses to
+  change one it cannot read (above); a duplicated id is two rows, and its Delete removes both.
 
 ## Observed Mermaid diagrams, Obsidian 1.15.1
 

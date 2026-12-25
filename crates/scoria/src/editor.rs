@@ -1593,6 +1593,15 @@ impl Editor {
         cx.notify();
     }
 
+    /// Whether [`Editor::absorb`] may hand this view the note as another
+    /// view of it just saved it: nothing here is unsaved, and nothing open
+    /// has a place in the text -- a composition, a table cell. A property
+    /// field has none: it is written by its key, into the text there is
+    /// when it is left.
+    pub fn takes_a_save(&self) -> bool {
+        !self.buf.is_dirty() && self.buf.marked.is_none() && self.table_field.is_none()
+    }
+
     /// Takes in what another program wrote to the note beside the unsaved
     /// edits, as one undo step ([`scoria_text::TextBuffer::merge_file`]).
     /// The caret, an open composition, an open table cell and the lines on
@@ -7401,6 +7410,18 @@ impl Editor {
         self.commit_table_field(None, cx, None);
         self.left_composition.leave(composed);
         true
+    }
+
+    /// Closes the open fields and writes none of them: "Reload app without
+    /// saving" drops what is typed in them with the other unsaved edits.
+    pub fn drop_open_fields(&mut self, cx: &mut Context<Self>) {
+        if self.cancel_property_field(cx) {
+            self.property_menu = None;
+            self.property_surface = PropertySurface::Note;
+        }
+        if self.table_field.take().is_some() {
+            cx.notify();
+        }
     }
 
     fn commit_property_field(

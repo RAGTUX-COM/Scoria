@@ -4143,6 +4143,123 @@ mod tests {
         assert_eq!(seen, 5);
     }
 
+    /// The four spellings the 2026-12-24 probe wrote in each place
+    /// (`tools/obsidian-probe/embeds-headings-cells.mjs`), and what each
+    /// must come out as among the words: the picture, never its link.
+    fn assert_four_spellings(texts: [&RichText; 4], label: &str) {
+        let one = |t: &RichText| -> Embed {
+            let [(range, embed)] = t.images.as_slice() else {
+                panic!("{label}: one picture in {t:?}")
+            };
+            assert_eq!(&t.text[range.clone()], "\u{fffc}", "{label}");
+            assert!(t.links.is_empty(), "{label}: no link left: {t:?}");
+            embed.clone()
+        };
+        let own = one(texts[0]);
+        assert_eq!(own.kind, EmbedKind::Image(PathBuf::from("/vault/pic.png")));
+        assert_eq!(own.image_box(), Some((80., 40.)), "{label}: own size");
+        let sized = one(texts[1]);
+        assert_eq!(sized.image_box(), Some((100., 50.)), "{label}: `|100`");
+        let markdown = one(texts[2]);
+        assert_eq!(
+            markdown.kind,
+            EmbedKind::Image(PathBuf::from("/vault/pic.png"))
+        );
+        assert_eq!(markdown.alt, "alt", "{label}");
+        let remote = one(texts[3]);
+        assert_eq!(
+            remote.kind,
+            EmbedKind::Remote("https://e.com/r.png".into()),
+            "{label}"
+        );
+    }
+
+    /// Obsidian 1.15.1 draws every one of `![[pic.png]]`, `![[pic.png|100]]`,
+    /// `![alt](pic.png)` and `![](https://…)` as the picture inside a
+    /// heading, a table cell and a callout's title, among the words
+    /// ([[Specification#Image embeds in headings, table cells and callout
+    /// titles, Obsidian 1.15.1]]); a heading that is only the picture
+    /// too. In a cell `|100` has to be written `\|100`: an unescaped pipe
+    /// cuts the cell, the picture with it, as Obsidian cuts it.
+    #[test]
+    fn every_image_spelling_is_a_picture_in_headings_cells_and_callout_titles() {
+        let r = "https://e.com/r.png";
+        let src = format!(
+            "# H1 ![[pic.png]] words\n\n## H2 ![[pic.png|100]] sized\n\n\
+             ### H3 ![alt](pic.png) markdown\n\n#### H4 ![]({r}) remote\n\n# ![[pic.png]]\n\n\
+             | Col A | Col B |\n| --- | --- |\n| cell ![[pic.png]] x | esc ![[pic.png\\|100]] y |\n\
+             | md ![alt](pic.png) z | rem ![]({r}) w |\n| raw ![[pic.png|100]] v | last |\n\n\
+             > [!note] T1 ![[pic.png]] words\n> body\n\n> [!tip] T2 ![[pic.png|100]] sized\n> body\n\n\
+             > [!info] T3 ![alt](pic.png) markdown\n> body\n\n> [!warning] T4 ![]({r}) remote\n> body\n"
+        );
+        let m = build("Self.md", &src, &stub());
+        let heading = |b: &RBlock| match b {
+            RBlock::Heading { text, .. } => text.clone(),
+            other => panic!("{other:?}"),
+        };
+        let h: Vec<RichText> = m.blocks[..5].iter().map(heading).collect();
+        assert_eq!(h[0].text, "H1 \u{fffc} words");
+        assert_eq!(h[3].text, "H4 \u{fffc} remote");
+        assert_four_spellings([&h[0], &h[1], &h[2], &h[3]], "heading");
+        // A heading that is only the picture is the picture, not a block.
+        assert_eq!(h[4].text, "\u{fffc}");
+        assert_eq!(h[4].images.len(), 1);
+
+        let RBlock::Table { rows, .. } = &m.blocks[5] else {
+            panic!("{:?}", m.blocks[5])
+        };
+        assert_eq!(rows[0][0].text, "cell \u{fffc} x");
+        assert_eq!(rows[0][1].text, "esc \u{fffc} y");
+        assert_four_spellings([&rows[0][0], &rows[0][1], &rows[1][0], &rows[1][1]], "cell");
+        // `![[pic.png|100]]` unescaped: the pipe ends the cell, so neither
+        // half is a picture, and the row's third cell is past the header's
+        // two and dropped -- `raw ![[pic.png` and `100]] v` (observed).
+        assert_eq!(rows[2].len(), 2);
+        assert_eq!(rows[2][0].text, "raw ![[pic.png");
+        assert_eq!(rows[2][1].text, "100]] v");
+        assert!(rows[2].iter().all(|c| c.images.is_empty()));
+
+        let titles: Vec<RichText> = m.blocks[6..10]
+            .iter()
+            .map(|b| match b {
+                RBlock::Callout { title, .. } => title.clone(),
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(titles[0].text, "T1 \u{fffc} words");
+        assert_four_spellings(
+            [&titles[0], &titles[1], &titles[2], &titles[3]],
+            "callout title",
+        );
+    }
+
+    /// Live Preview draws a table and a callout as widgets built by the
+    /// reading model, so the pictures in their cells and titles are the
+    /// same flowing pictures; a heading stays a line of the editor, whose
+    /// pictures come from [`line_pictures`] by their source.
+    #[test]
+    fn live_preview_pictures_in_headings_cells_and_callout_titles() {
+        let src = "## H ![[pic.png|100]] x\n\n| a | b |\n| --- | --- |\n| ![[pic.png\\|100]] | ![alt](pic.png) |\n\n\
+                   > [!tip] T ![](https://e.com/r.png) t\n> body\n";
+        let w = widgets(src, &stub());
+        assert_eq!(w.len(), 2, "the heading is a line, not a widget: {w:?}");
+        let RBlock::Table { rows, .. } = &w[0].block else {
+            panic!("{:?}", w[0].block)
+        };
+        assert_eq!(rows[0][0].images[0].1.image_box(), Some((100., 50.)));
+        assert_eq!(rows[0][1].images[0].1.alt, "alt");
+        let RBlock::Callout { title, .. } = &w[1].block else {
+            panic!("{:?}", w[1].block)
+        };
+        assert_eq!(title.text, "T \u{fffc} t");
+        assert_eq!(
+            title.images[0].1.kind,
+            EmbedKind::Remote("https://e.com/r.png".into())
+        );
+        let found = line_pictures("Self.md", &parse(src), &stub(), BuildOptions::default());
+        assert_eq!(found["![[pic.png|100]]"].image_box(), Some((100., 50.)));
+    }
+
     impl Segment {
         fn as_text(&self) -> RBlock {
             match self {

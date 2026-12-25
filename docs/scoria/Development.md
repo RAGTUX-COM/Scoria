@@ -484,43 +484,43 @@ The gate passed on 2026-12-11 ([[Parity gate run#The verdict]]).
 | Open linked view | done 2026-11-22: the tab menu's (and a base's More options') Open linked view, five rows on a note and Open backlinks elsewhere; each opens a Backlinks, Outgoing links, File properties or Outline leaf of the main area linked to the note's tab, below or right of it as Obsidian 1.15.1 does, following that tab and keeping its own state in the leaf in Obsidian's bytes; `backlink:open-backlinks`, `outgoing-links:open-for-current` and `outline:open-for-current` open the same view unlinked, see [[#Open linked view, 2026-11-22]] and [[Specification#Observed Open linked view, Obsidian 1.15.1]] |
 | Accessibility | started 2026-12-24: gpui 0.3.0's AccessKit tree read and checked through AT-SPI, Obsidian 1.15.1's tree probed twice; the ribbon and the pane headers' buttons have roles, names and a click, every text field is a text field with its text, caret and the focus, and the panes' trees are trees with the keyboard's row as the focus; the note, the tabs, the modals and the suggestion lists are still silent, and on Linux AccessKit's adapter drops a row's level, expanded state and set size, see [[#Accessibility, the focus and the trees, 2026-12-24]], [[#Accessibility, the ribbon first, 2026-12-24]], [[Accessibility]] and [[Specification#Observed accessibility tree, Obsidian 1.15.1]] |
 
-### The reading view's HTML sanitizer, 2026-12-24
+### Image embeds in headings, cells and callout titles, 2026-12-24
 
-The reading view showed an inline `<script>…</script>` and an unknown tag such as `<foo>` as
-muted source, where Obsidian's sanitizer takes the first out with its content and unwraps the
-second. Nothing new was probed: the cases are on record in
-[[Specification#Sanitizer, 26 single-construct cases]], the 2026-10-25 table of which tags survive
-(`<object>` unwrapped to `object body`; `<embed>`, `<style>`, `<link>`, `<meta>` and `<script>`
-gone), the 2026-11-04 run's reading view (`Unknown <foo>foo tag</foo> and <script>x</script> end,
-<!-- a comment --> after.` rendered `Unknown foo tag and  end,  after.`, read off
-`tools/obsidian-probe/results/2026-11-04-raw-html-live.json`) and the corpus's
-`edge/Probe Inlines` (`<not an autolink>` vanished, `<script>alert(1)</script>` left two spaces).
+GitHub issue #57's last unmeasured cases: an image embed in a heading, a table cell and a
+callout's title. Scoria had drawn the picture there since 2026-12-11, on the strength of the
+corpus's `<p>` rather than a measurement. The truth on `main` first, as tests over the reading
+model, Live Preview's widgets and a heading's Live Preview line: `![[pic.png]]`,
+`![[pic.png|100]]`, `![alt](pic.png)` and `![](https://…)` were already each the picture, at
+its own or hinted size, in every one of the three places and in both views, and a heading that
+is only a picture was the picture.
 
-**What was built.** `reading::model::RichBuilder` sends a tag outside its drawn subset through
-`Sanitized`: `Drop` for `<script>` and `<style>`, which sets `dropping` until the element's own
-closer (or the end of the text) so no text, link or image is set meanwhile; `Unwrap` for an
-element name the HTML standard does not define, and for `<object>`, `<embed>`, `<link>` and
-`<meta>`; `Source`, muted as before, for a real element it cannot draw (`KNOWN_HTML_ELEMENTS`:
-`<iframe>`, `<input>`, `<q>`, ...) and for a hyphenated custom-element name, which no probe has
-covered. `html_token` reads CommonMark's tag name (a letter, then letters, digits and `-`).
-`rich_from_html`, which a raw container block and Live Preview's widget share, skips a script's
-raw text to its closer, so `a<b` inside it is not read as a tag. Live Preview is left alone (pull
-request #110 works there): `html_inline_widget` builds with `keep_unknown`, which keeps the old
-muted fallback, so its output is unchanged.
+**The probe.** `tools/obsidian-probe/embeds-headings-cells.mjs` on Obsidian 1.15.1 (the window
+title at the start and the end of the run) in a private headless sway with its own data folder
+(`updateDisabled`), raw results in `results/2026-12-24-embeds-headings-cells.json`, see
+[[Specification#Image embeds in headings, table cells and callout titles, Obsidian 1.15.1]].
+Obsidian agrees with Scoria everywhere but one place: the reading view, the table widget and the
+callout widget stand the picture's foot on the text's baseline, and a cell's `\|100` is the
+sized picture while an unescaped `|` cuts the cell, as Scoria's parser does. But in a Live
+Preview **line** -- a heading's and a paragraph's alike -- the picture is `vertical-align:
+bottom`: its foot is on the line's foot, the text's baseline the room under a baseline above it,
+and the line exactly as tall as the picture (60 for a 60 px picture in a 24 px line, a 10 px one
+leaving the line 24). Scoria stood it on the baseline and grew the line by that room too (66).
 
-**Tests.** `inline_html_outside_the_subset_stays_muted_source` pinned the old behaviour and is
-now `inline_html_outside_the_subset_is_sanitized`; new beside it: the 2026-11-04 sentence word
-for word, a script and a style with Markdown, a link and tags inside, unknown elements and
-`<object>`/`<embed>`/`<link>`/`<meta>` with the unclosed `<not an autolink>`, nesting both ways
-with `<b>`, an unclosed script stopping at its paragraph, `on*` handlers and `javascript:` hrefs
-beside kept `https:` and `obsidian:` ones, the kept-but-undrawn elements, and a container block.
+**The change.** `shape_display` grows a line with pictures to the tallest picture's height
+(`picture_lift`), and the paint stands every picture on the row's foot, as the missing-image
+box already stood. Held by `a_live_preview_line_is_as_tall_as_its_tallest_picture`, with
+`every_image_spelling_is_a_picture_in_headings_cells_and_callout_titles`,
+`live_preview_pictures_in_headings_cells_and_callout_titles` and
+`a_heading_line_draws_every_image_spelling` pinning what was already right.
 
-**Left, unprobed.** A custom element (`<my-el>`), an unclosed `<script>` inline (dropped to the
-paragraph's end, as the block case is), a stray closer, `<template>`, `<noscript>`,
-`<textarea>`, SVG and MathML, an entity-obfuscated `javascript:`, and a script that spans an embed
-on its own line. Whitespace either side of a dropped element is kept as written where the browser
-collapses it on screen. Live Preview's widget still keeps `<foo>x</foo>` as source where Obsidian
-makes a widget of `x`. Not driven in the app: checked by the model's unit tests only.
+**Checked in the app**, a debug build on the probe's fixture vault in a private headless sway,
+screenshots by grim: in Live Preview the paragraph's, the headings' and the 20 x 10 picture's
+feet on the line's foot with the words standing a little above it, the table's pictures on the
+baseline; in the reading view every picture's foot on the baseline. The remote image was not
+served during that run, and the callouts were below the fold of both screenshots. **Not
+checked**: Windows and macOS; a note embed in a heading or a cell (still the link to it, not
+probed); Live Preview still grows every wrapped row of a line with a picture, where Obsidian
+grows only the row it is on.
 
 ### The round-trip harness over every vault here, 2026-12-24
 
@@ -818,6 +818,44 @@ the title's line, and the PDF rendered back has ink in the callout's blue where 
 goes. In the app crate, a callout of four types carries the same SVG bytes the reading view
 loads. Not checked: a PDF opened by eye in a viewer, and a multi-line title, whose icon sits
 on the first line where the reading view centres it on the whole row.
+
+### The reading view's HTML sanitizer, 2026-12-24
+
+The reading view showed an inline `<script>…</script>` and an unknown tag such as `<foo>` as
+muted source, where Obsidian's sanitizer takes the first out with its content and unwraps the
+second. Nothing new was probed: the cases are on record in
+[[Specification#Sanitizer, 26 single-construct cases]], the 2026-10-25 table of which tags survive
+(`<object>` unwrapped to `object body`; `<embed>`, `<style>`, `<link>`, `<meta>` and `<script>`
+gone), the 2026-11-04 run's reading view (`Unknown <foo>foo tag</foo> and <script>x</script> end,
+<!-- a comment --> after.` rendered `Unknown foo tag and  end,  after.`, read off
+`tools/obsidian-probe/results/2026-11-04-raw-html-live.json`) and the corpus's
+`edge/Probe Inlines` (`<not an autolink>` vanished, `<script>alert(1)</script>` left two spaces).
+
+**What was built.** `reading::model::RichBuilder` sends a tag outside its drawn subset through
+`Sanitized`: `Drop` for `<script>` and `<style>`, which sets `dropping` until the element's own
+closer (or the end of the text) so no text, link or image is set meanwhile; `Unwrap` for an
+element name the HTML standard does not define, and for `<object>`, `<embed>`, `<link>` and
+`<meta>`; `Source`, muted as before, for a real element it cannot draw (`KNOWN_HTML_ELEMENTS`:
+`<iframe>`, `<input>`, `<q>`, ...) and for a hyphenated custom-element name, which no probe has
+covered. `html_token` reads CommonMark's tag name (a letter, then letters, digits and `-`).
+`rich_from_html`, which a raw container block and Live Preview's widget share, skips a script's
+raw text to its closer, so `a<b` inside it is not read as a tag. Live Preview is left alone (pull
+request #110 works there): `html_inline_widget` builds with `keep_unknown`, which keeps the old
+muted fallback, so its output is unchanged.
+
+**Tests.** `inline_html_outside_the_subset_stays_muted_source` pinned the old behaviour and is
+now `inline_html_outside_the_subset_is_sanitized`; new beside it: the 2026-11-04 sentence word
+for word, a script and a style with Markdown, a link and tags inside, unknown elements and
+`<object>`/`<embed>`/`<link>`/`<meta>` with the unclosed `<not an autolink>`, nesting both ways
+with `<b>`, an unclosed script stopping at its paragraph, `on*` handlers and `javascript:` hrefs
+beside kept `https:` and `obsidian:` ones, the kept-but-undrawn elements, and a container block.
+
+**Left, unprobed.** A custom element (`<my-el>`), an unclosed `<script>` inline (dropped to the
+paragraph's end, as the block case is), a stray closer, `<template>`, `<noscript>`,
+`<textarea>`, SVG and MathML, an entity-obfuscated `javascript:`, and a script that spans an embed
+on its own line. Whitespace either side of a dropped element is kept as written where the browser
+collapses it on screen. Live Preview's widget still keeps `<foo>x</foo>` as source where Obsidian
+makes a widget of `x`. Not driven in the app: checked by the model's unit tests only.
 
 ### Accessibility, the ribbon first, 2026-12-24
 

@@ -167,7 +167,37 @@ hold more than 200 colors. Windows draws with WARP and macOS with the runner's v
 this catches a crash on start, not a fault on real hardware. Run it locally with
 `tools/ci/launch-check.sh target/release/scoria` (on NixOS inside `nix-shell`, with `xvfb`,
 `openbox`, `xwd` and `imagemagick` on the path, or `SCORIA_LAUNCH_DISPLAY=native` to use your own
-display).
+display); `jig launch-check` builds the debug app and runs it.
+
+The same script then runs `crates/scoria-control/examples/smoke_check.rs` (2026-12-25), which is
+the only automated check of what the app crate does with a key or with another program's write:
+that crate has no gpui test harness, and Ctrl+Q saving nothing shipped in every release until it
+was driven by hand ([[#Unsaved canvas and base edits, 2026-12-24]]). It starts the app three more
+times, each on a throwaway vault with a configuration folder of its own (`SCORIA_CONFIG_DIR`), and
+reads the files from the disk itself:
+
+| Check (`--only`) | Driven | Has to hold |
+| --- | --- | --- |
+| `quit-note` | a new tab, a note opened in it, `type`, and the quit key through `keys` at once | after the exit the note holds the typing and `workspace.json` names the note |
+| `outside-change` | `type` on the first line, `write_file` changing the last | the merge notice, and the file holds both lines once the autosave has run |
+| | `type` on the first line again, `write_file` changing the first | `state.kept` lists the note as `changed`, the conflict notice, the file is the written bytes |
+| | the note's folder made read-only, the quit key | the "Do that again to lose them" notice, the process still there and answering, the file as written |
+| | the folder writable again, `notice_action` `copy`, `quit` | `Shared 1.md` holds the edits, exit 0, the file still as written |
+| `quit-canvas` | Select all, Right, and the quit key at once | after the exit the card's `x` in the file is right of where it was |
+
+The quit key is sent as `secondary-q`, which gpui resolves to Cmd+Q on macOS and Ctrl+Q elsewhere,
+as the app binds it. Nothing waits a fixed time: each wait asks `state` or reads the file every
+25 ms for up to 30 s and fails with what was there instead (the notices, `kept`, the file's
+bytes). The read-only folder is tried, not assumed: after `chmod 555` (on Windows an `icacls`
+entry denying everyone the right to add a file, since a folder's read-only attribute stops
+nothing there) the check creates a file in it, and where that works (root, or a Windows runner
+where the entry did not take) the refused quit is skipped with a `SKIPPED` line and the rest
+runs. A merge is not taken in until a second after the other program's write and the autosave
+runs two seconds after the first key, so `outside-change` cannot take under some two and a half
+seconds; the three together took 3.7 s on the debug build under Xvfb and lavapipe here. With the
+`cx.defer` of the Quit handler taken out again, all three fail: the note's bytes without the
+typing and no `workspace.json`, the app gone with exit 0 where the refusal was to be, and the
+card at `x` 0.
 
 **The app's tests and lint.** The library job tests and lints every crate but the app
 (`--exclude scoria`), since only the app job installs what gpui builds against. After the launch

@@ -79,6 +79,19 @@ gate-baseline:
 gate-status:
     bash tools/writer-gate/gate.sh status
 
+# CI's launch step: build the app, start it, and drive it over the control socket
+#
+# `tools/ci/launch-check.sh` on the debug build, as the "App build and launch"
+# job runs it: the window comes up and paints, and the edits of
+# `smoke_check` (Ctrl+Q after typing, another program's write, a refused
+# quit) are on disk. On Linux it wants Xvfb, openbox, xwd and imagemagick on
+# the path; SCORIA_LAUNCH_DISPLAY=native uses the display you have, where the
+# windows come up on your screen.
+[group("tests")]
+launch-check:
+    cargo build --locked -p scoria
+    tools/ci/launch-check.sh "$CARGO_TARGET_DIR/debug/scoria"
+
 # ---- Build ---------------------------------------------------------------
 
 # Type-check the app crate (pulls gpui; slow the first time)

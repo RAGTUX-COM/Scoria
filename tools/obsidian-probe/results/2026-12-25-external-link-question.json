@@ -1,0 +1,1176 @@
+{
+ "probe": "external-link-question",
+ "startedAt": "2026-12-25T07:18:41.380Z",
+ "steps": {
+  "q01": {
+   "ok": true,
+   "cancel": {
+    "href": "mailto:a@example.invalid",
+    "cls": "external-link",
+    "renderer": [
+     {
+      "by": "window.open",
+      "a": [
+       "mailto:a@example.invalid",
+       ""
+      ]
+     }
+    ],
+    "notices": [],
+    "main": [
+     {
+      "by": "showMessageBox",
+      "options": {
+       "message": "This link will open an external application outside of Obsidian. Only proceed if you trust the source of this link.\n\nLink: mailto:a@example.invalid",
+       "type": "warning",
+       "buttons": [
+        "Open Link",
+        "Cancel"
+       ],
+       "defaultId": 1,
+       "cancelId": 1,
+       "title": "Open external link?",
+       "checkboxLabel": "Always open mailto:// links"
+      }
+     }
+    ],
+    "windows": 1,
+    "active": [
+     "Ask.md"
+    ]
+   },
+   "open": {
+    "href": "mailto:a@example.invalid",
+    "cls": "external-link",
+    "renderer": [
+     {
+      "by": "window.open",
+      "a": [
+       "mailto:a@example.invalid",
+       ""
+      ]
+     }
+    ],
+    "notices": [],
+    "main": [
+     {
+      "by": "showMessageBox",
+      "options": {
+       "message": "This link will open an external application outside of Obsidian. Only proceed if you trust the source of this link.\n\nLink: mailto:a@example.invalid",
+       "type": "warning",
+       "buttons": [
+        "Open Link",
+        "Cancel"
+       ],
+       "defaultId": 1,
+       "cancelId": 1,
+       "title": "Open external link?",
+       "checkboxLabel": "Always open mailto:// links"
+      }
+     },
+     {
+      "by": "openExternal",
+      "a": [
+       "mailto:a@example.invalid"
+      ]
+     }
+    ],
+    "windows": 1,
+    "active": [
+     "Ask.md"
+    ]
+   },
+   "again": {
+    "href": "mailto:a@example.invalid",
+    "cls": "external-link",
+    "renderer": [
+     {
+      "by": "window.open",
+      "a": [
+       "mailto:a@example.invalid",
+       ""
+      ]
+     }
+    ],
+    "notices": [],
+    "main": [
+     {
+      "by": "showMessageBox",
+      "options": {
+       "message": "This link will open an external application outside of Obsidian. Only proceed if you trust the source of this link.\n\nLink: mailto:a@example.invalid",
+       "type": "warning",
+       "buttons": [
+        "Open Link",
+        "Cancel"
+       ],
+       "defaultId": 1,
+       "cancelId": 1,
+       "title": "Open external link?",
+       "checkboxLabel": "Always open mailto:// links"
+      }
+     },
+     {
+      "by": "openExternal",
+      "a": [
+       "mailto:a@example.invalid"
+      ]
+     }
+    ],
+    "windows": 1,
+    "active": [
+     "Ask.md"
+    ]
+   },
+   "file": {
+    "href": "file:///tmp/nothing-here.txt",
+    "cls": "external-link",
+    "renderer": [
+     {
+      "by": "window.open",
+      "a": [
+       "file:///tmp/nothing-here.txt",
+       ""
+      ]
+     }
+    ],
+    "notices": [],
+    "main": [
+     {
+      "by": "showMessageBox",
+      "options": {
+       "message": "This link will open an external application outside of Obsidian. Only proceed if you trust the source of this link.\n\nLink: file:///tmp/nothing-here.txt",
+       "type": "warning",
+       "buttons": [
+        "Open Link",
+        "Cancel"
+       ],
+       "defaultId": 1,
+       "cancelId": 1,
+       "title": "Open external link?",
+       "checkboxLabel": "Always open file:// links"
+      }
+     },
+     {
+      "by": "showMessageBox",
+      "options": {
+       "message": "This file will open outside of Obsidian. Some file types can run code on your computer. Only proceed if you trust the source of this file.\n\nFile: /tmp/nothing-here.txt",
+       "type": "warning",
+       "buttons": [
+        "Open this file",
+        "Cancel"
+       ],
+       "defaultId": 1,
+       "cancelId": 1,
+       "title": "Open file in another app?"
+      }
+     },
+     {
+      "by": "openExternal",
+      "a": [
+       "file:///tmp/nothing-here.txt"
+      ]
+     }
+    ],
+    "windows": 1,
+    "active": [
+     "Ask.md"
+    ]
+   },
+   "changed": [
+    "data/Session Storage/000003.log"
+   ],
+   "ms": 6045
+  },
+  "q02": {
+   "ok": true,
+   "cancelTicked": {
+    "href": "tel:+123",
+    "cls": "external-link",
+    "renderer": [
+     {
+      "by": "window.open",
+      "a": [
+       "tel:+123",
+       ""
+      ]
+     }
+    ],
+    "notices": [],
+    "main": [
+     {
+      "by": "showMessageBox",
+      "options": {
+       "message": "This link will open an external application outside of Obsidian. Only proceed if you trust the source of this link.\n\nLink: tel:+123",
+       "type": "warning",
+       "buttons": [
+        "Open Link",
+        "Cancel"
+       ],
+       "defaultId": 1,
+       "cancelId": 1,
+       "title": "Open external link?",
+       "checkboxLabel": "Always open tel:// links"
+      }
+     }
+    ],
+    "windows": 1,
+    "active": [
+     "Ask.md"
+    ]
+   },
+   "after": [
+    "asked: tel:+123 [Always open tel:// links]"
+   ],
+   "ms": 1926
+  },
+  "q03": {
+   "ok": true,
+   "first": {
+    "href": "foo:bar",
+    "cls": "external-link",
+    "renderer": [
+     {
+      "by": "window.open",
+      "a": [
+       "foo:bar",
+       ""
+      ]
+     }
+    ],
+    "notices": [],
+    "main": [
+     {
+      "by": "showMessageBox",
+      "options": {
+       "message": "This link will open an external application outside of Obsidian. Only proceed if you trust the source of this link.\n\nLink: foo:bar",
+       "type": "warning",
+       "buttons": [
+        "Open Link",
+        "Cancel"
+       ],
+       "defaultId": 1,
+       "cancelId": 1,
+       "title": "Open external link?",
+       "checkboxLabel": "Always open foo:// links"
+      }
+     },
+     {
+      "by": "openExternal",
+      "a": [
+       "foo:bar"
+      ]
+     }
+    ],
+    "windows": 1,
+    "active": [
+     "Ask.md"
+    ]
+   },
+   "changed": {
+    "data/Session Storage/000003.log": "changed",
+    "data/obsidian.json": {
+     "before": "{\"vaults\":{\"f1adca7b36bd42b2\":{\"path\":\"<vault>\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true}",
+     "after": "{\"vaults\":{\"f1adca7b36bd42b2\":{\"path\":\"<vault>\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true,\"openSchemes\":{\"foo\":true}}"
+    }
+   },
+   "then foo": [
+    "openExternal: foo:bar"
+   ],
+   "then FOO": [
+    "openExternal: foo:bar"
+   ],
+   "then mail": [
+    "asked: mailto:a@example.invalid [Always open mailto:// links]"
+   ],
+   "then tel": [
+    "asked: tel:+123 [Always open tel:// links]"
+   ],
+   "upperMail": [
+    "asked: mailto:b@example.invalid [Always open mailto:// links]",
+    "openExternal: mailto:b@example.invalid"
+   ],
+   "mailAfterUpper": [
+    "openExternal: mailto:a@example.invalid"
+   ],
+   "changedAfter": {
+    "data/Session Storage/000003.log": "changed",
+    "data/obsidian.json": {
+     "before": "{\"vaults\":{\"f1adca7b36bd42b2\":{\"path\":\"<vault>\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true}",
+     "after": "{\"vaults\":{\"f1adca7b36bd42b2\":{\"path\":\"<vault>\",\"ts\":1792373000000,\"open\":true}},\"updateDisabled\":true,\"openSchemes\":{\"foo\":true,\"mailto\":true}}"
+    }
+   },
+   "ms": 11752
+  },
+  "q04": {
+   "ok": true,
+   "foo": [
+    "openExternal: foo:bar"
+   ],
+   "mail": [
+    "asked: mailto:a@example.invalid [Always open mailto:// links]"
+   ],
+   "tel": [
+    "asked: tel:+123 [Always open tel:// links]"
+   ],
+   "file": [
+    "asked: file:///tmp/nothing-here.txt [Always open file:// links]"
+   ],
+   "ms": 4516
+  },
+  "q05": {
+   "ok": true,
+   "upperHttps": {
+    "address": "HTTPS://example.invalid/up",
+    "href": "HTTPS://example.invalid/up",
+    "cls": "external-link",
+    "renderer": [
+     [
+      "HTTPS://example.invalid/up",
+      ""
+     ]
+    ],
+    "main": [
+     "openExternal: https://example.invalid/up"
+    ],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "upperMailto": {
+    "address": "MAILTO:a@example.invalid",
+    "href": "MAILTO:a@example.invalid",
+    "cls": "external-link",
+    "renderer": [
+     [
+      "MAILTO:a@example.invalid",
+      ""
+     ]
+    ],
+    "main": [
+     "asked: mailto:a@example.invalid [Always open mailto:// links]"
+    ],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "mixedJs": {
+    "address": "JavaScript:alert(1)",
+    "href": null,
+    "cls": "external-link",
+    "renderer": [],
+    "main": [],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "tabJs": {
+    "address": "<java&#9;script:alert(1)>",
+    "href": "java%09script:alert(1)",
+    "cls": "external-link",
+    "renderer": [],
+    "main": [],
+    "notices": [
+     "Cannot open location “java%09script:alert(1)”",
+     "Cannot open location “java%09script:alert(1)”"
+    ],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "newlineJs": {
+    "address": "<java&#10;script:alert(1)>",
+    "href": "java%0Ascript:alert(1)",
+    "cls": "external-link",
+    "renderer": [],
+    "main": [],
+    "notices": [
+     "Cannot open location “java%0Ascript:alert(1)”"
+    ],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "leadSpaceJs": {
+    "address": "<&#32;javascript:alert(1)>",
+    "href": "%20javascript:alert(1)",
+    "cls": "external-link",
+    "renderer": [],
+    "main": [],
+    "notices": [
+     "Cannot open location “%20javascript:alert(1)”"
+    ],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "leadCtlJs": {
+    "address": "&#1;javascript:alert(1)",
+    "href": "%01javascript:alert(1)",
+    "cls": "external-link",
+    "renderer": [],
+    "main": [],
+    "notices": [
+     "Cannot open location “%01javascript:alert(1)”"
+    ],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "nbspJs": {
+    "address": "&#160;javascript:alert(1)",
+    "href": "%C2%A0javascript:alert(1)",
+    "cls": "external-link",
+    "renderer": [],
+    "main": [],
+    "notices": [
+     "Cannot open location “%C2%A0javascript:alert(1)”"
+    ],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "tabHttps": {
+    "address": "<htt&#9;ps://example.invalid/tab>",
+    "href": "htt%09ps://example.invalid/tab",
+    "cls": "external-link",
+    "renderer": [],
+    "main": [],
+    "notices": [
+     "Cannot open location “htt%09ps://example.invalid/tab”"
+    ],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "mixedData": {
+    "address": "DATA:text/plain,hi",
+    "href": null,
+    "cls": "external-link",
+    "renderer": [],
+    "main": [],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "pctColonJs": {
+    "address": "javascript%3Aalert(1)",
+    "href": "javascript%3Aalert(1)",
+    "cls": "internal-link is-unresolved",
+    "renderer": [],
+    "main": [],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "javascript%3Aalert(1).md"
+    ],
+    "made": [
+     "javascript%3Aalert(1).md"
+    ]
+   },
+   "pctColonFoo": {
+    "address": "foo%3Abar",
+    "href": "foo%3Abar",
+    "cls": "internal-link is-unresolved",
+    "renderer": [],
+    "main": [],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "foo%3Abar.md"
+    ],
+    "made": [
+     "foo%3Abar.md"
+    ]
+   },
+   "vbscript": {
+    "address": "vbscript:msgbox(1)",
+    "href": null,
+    "cls": "external-link",
+    "renderer": [],
+    "main": [],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "blob": {
+    "address": "blob:https://example.invalid/x",
+    "href": "blob:https://example.invalid/x",
+    "cls": "external-link",
+    "renderer": [
+     [
+      "blob:https://example.invalid/x",
+      ""
+     ]
+    ],
+    "main": [],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "about": {
+    "address": "about:blank",
+    "href": "about:blank",
+    "cls": "external-link",
+    "renderer": [
+     [
+      "about:blank",
+      ""
+     ]
+    ],
+    "main": [],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "viewSource": {
+    "address": "view-source:https://example.invalid/",
+    "href": "view-source:https://example.invalid/",
+    "cls": "external-link",
+    "renderer": [
+     [
+      "view-source:https://example.invalid/",
+      ""
+     ]
+    ],
+    "main": [],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "protocolRelative": {
+    "address": "//example.invalid/x",
+    "href": "//example.invalid/x",
+    "cls": "internal-link is-unresolved",
+    "renderer": [],
+    "main": [],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "example.invalid/x.md"
+    ],
+    "made": [
+     "example.invalid/",
+     "example.invalid/x.md"
+    ]
+   },
+   "drive": {
+    "address": "C:\\\\x.exe",
+    "href": "C:%5Cx.exe",
+    "cls": "external-link",
+    "renderer": [
+     [
+      "C:%5Cx.exe",
+      ""
+     ]
+    ],
+    "main": [
+     "asked: c:%5Cx.exe [Always open c:// links]"
+    ],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "driveSlash": {
+    "address": "C:/x.exe",
+    "href": "C:/x.exe",
+    "cls": "external-link",
+    "renderer": [
+     [
+      "C:/x.exe",
+      ""
+     ]
+    ],
+    "main": [
+     "asked: c:/x.exe [Always open c:// links]"
+    ],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "unc": {
+    "address": "<\\\\\\\\server\\\\share>",
+    "href": "\\\\server\\share",
+    "cls": "internal-link is-unresolved",
+    "renderer": [],
+    "main": [],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "server/share.md"
+    ],
+    "made": [
+     "server/",
+     "server/share.md"
+    ]
+   },
+   "fileHost": {
+    "address": "file://server/share",
+    "href": "file://server/share",
+    "cls": "external-link",
+    "renderer": [
+     [
+      "file://server/share",
+      ""
+     ]
+    ],
+    "main": [
+     "asked: file://server/share [Always open file:// links]"
+    ],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "fileUpper": {
+    "address": "FILE:///tmp/x",
+    "href": "FILE:///tmp/x",
+    "cls": "external-link",
+    "renderer": [
+     [
+      "FILE:///tmp/x",
+      ""
+     ]
+    ],
+    "main": [],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "obsidianUpper": {
+    "address": "OBSIDIAN://open?file=Other",
+    "href": "OBSIDIAN://open?file=Other",
+    "cls": "external-link",
+    "renderer": [
+     [
+      "OBSIDIAN://open?file=Other",
+      ""
+     ]
+    ],
+    "main": [
+     "openExternal: obsidian://open?file=Other"
+    ],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "obsidianish": {
+    "address": "obsidian-x:bar",
+    "href": "obsidian-x:bar",
+    "cls": "external-link",
+    "renderer": [
+     [
+      "obsidian-x:bar",
+      ""
+     ]
+    ],
+    "main": [
+     "asked: obsidian-x:bar [Always open obsidian-x:// links]"
+    ],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "httpNoHost": {
+    "address": "http:",
+    "href": "http:",
+    "cls": "external-link",
+    "renderer": [],
+    "main": [],
+    "notices": [
+     "Cannot open location “http:”",
+     "Cannot open location “http:”"
+    ],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "httpNoSlash": {
+    "address": "https:example.invalid/ns",
+    "href": "https:example.invalid/ns",
+    "cls": "external-link",
+    "renderer": [
+     [
+      "https:example.invalid/ns",
+      ""
+     ]
+    ],
+    "main": [
+     "openExternal: https://example.invalid/ns"
+    ],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "httpUser": {
+    "address": "https://example.com@example.invalid/",
+    "href": "https://example.com@example.invalid/",
+    "cls": "external-link",
+    "renderer": [
+     [
+      "https://example.com@example.invalid/",
+      ""
+     ]
+    ],
+    "main": [
+     "openExternal: https://example.com@example.invalid/"
+    ],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "chrome": {
+    "address": "chrome://version",
+    "href": "chrome://version",
+    "cls": "external-link",
+    "renderer": [
+     [
+      "chrome://version",
+      ""
+     ]
+    ],
+    "main": [],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "app": {
+    "address": "app://obsidian.md/index.html",
+    "href": "app://obsidian.md/index.html",
+    "cls": "external-link",
+    "renderer": [
+     [
+      "app://obsidian.md/index.html",
+      ""
+     ]
+    ],
+    "main": [],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "ws": {
+    "address": "ws://example.invalid/",
+    "href": "ws://example.invalid/",
+    "cls": "external-link",
+    "renderer": [
+     [
+      "ws://example.invalid/",
+      ""
+     ]
+    ],
+    "main": [
+     "asked: ws://example.invalid/ [Always open ws:// links]"
+    ],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "smb": {
+    "address": "smb://server/share",
+    "href": "smb://server/share",
+    "cls": "external-link",
+    "renderer": [
+     [
+      "smb://server/share",
+      ""
+     ]
+    ],
+    "main": [
+     "asked: smb://server/share [Always open smb:// links]"
+    ],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "msSettings": {
+    "address": "ms-settings:x",
+    "href": "ms-settings:x",
+    "cls": "external-link",
+    "renderer": [
+     [
+      "ms-settings:x",
+      ""
+     ]
+    ],
+    "main": [
+     "asked: ms-settings:x [Always open ms-settings:// links]"
+    ],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "plusScheme": {
+    "address": "web+foo:bar",
+    "href": "web+foo:bar",
+    "cls": "external-link",
+    "renderer": [
+     [
+      "web+foo:bar",
+      ""
+     ]
+    ],
+    "main": [
+     "asked: web+foo:bar [Always open web+foo:// links]"
+    ],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "digitScheme": {
+    "address": "1foo:bar",
+    "href": "1foo:bar",
+    "cls": "external-link",
+    "renderer": [],
+    "main": [],
+    "notices": [
+     "Cannot open location “1foo:bar”",
+     "Cannot open location “1foo:bar”"
+    ],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": []
+   },
+   "bidi": {
+    "address": "foo:a&#x202E;gpj.exe",
+    "href": "foo:a%E2%80%AEgpj.exe",
+    "cls": "external-link",
+    "renderer": [
+     [
+      "foo:a%E2%80%AEgpj.exe",
+      ""
+     ]
+    ],
+    "main": [
+     "asked: foo:a%E2%80%AEgpj.exe [Always open foo:// links]"
+    ],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": [],
+    "message": [
+     "\"foo:a%E2%80%AEgpj.exe\""
+    ]
+   },
+   "long": {
+    "address": "foo:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "href": "foo:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "cls": "external-link",
+    "renderer": [
+     [
+      "foo:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      ""
+     ]
+    ],
+    "main": [
+     "asked: foo:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx [Always open foo:// links]"
+    ],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": [],
+    "messageLength": [
+     323
+    ]
+   },
+   "control": {
+    "address": "foo:a&#7;b",
+    "href": "foo:a%07b",
+    "cls": "external-link",
+    "renderer": [
+     [
+      "foo:a%07b",
+      ""
+     ]
+    ],
+    "main": [
+     "asked: foo:a%07b [Always open foo:// links]"
+    ],
+    "notices": [],
+    "windows": 1,
+    "active": [
+     "Odd.md"
+    ],
+    "made": [],
+    "message": [
+     "\"foo:a%07b\""
+    ]
+   },
+   "ms": 58342
+  },
+  "q06": {
+   "ok": true,
+   "raw": {
+    "href": "mailto:raw@example.invalid",
+    "cls": "",
+    "main": [
+     "asked: mailto:raw@example.invalid [Always open mailto:// links]"
+    ],
+    "notices": [],
+    "active": [
+     "Places.md"
+    ]
+   },
+   "callout": {
+    "href": "mailto:callout@example.invalid",
+    "cls": "external-link",
+    "main": [
+     "asked: mailto:callout@example.invalid [Always open mailto:// links]"
+    ],
+    "notices": [],
+    "active": [
+     "Places.md"
+    ]
+   },
+   "image": {
+    "href": null,
+    "cls": "",
+    "main": [
+     "asked: mailto:image@example.invalid [Always open mailto:// links]"
+    ],
+    "notices": [],
+    "active": [
+     "Places.md"
+    ]
+   },
+   "properties": [
+    "<div class=\"metadata-property\" tabindex=\"0\" data-property-key=\"site\"><div class=\"metadata-property-key\"><span class=\"metadata-property-icon\" aria-disabled=\"false\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-text\"><path d=\"M21 5H3\"></path><path d=\"M15 12H3\"></path><path d=\"M17 19H3\"></path></svg></span><input class=\"metadata-property-key-input\" autocapitalize=\"none\" enterkeyhint=\"next\" type=\"text\" aria-label=\"\"></div><div class=\"metadata-property-value\" data-property-type=\"text\"><div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"mailto:prop@example.invalid\">mailto:prop@example.invalid</div><div class=\"metadata-link-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 2",
+    "<div class=\"metadata-property\" tabindex=\"0\" data-property-key=\"list\"><div class=\"metadata-property-key\"><span class=\"metadata-property-icon\" aria-disabled=\"false\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-list\"><path d=\"M3 5h.01\"></path><path d=\"M3 12h.01\"></path><path d=\"M3 19h.01\"></path><path d=\"M8 5h13\"></path><path d=\"M8 12h13\"></path><path d=\"M8 19h13\"></path></svg></span><input class=\"metadata-property-key-input\" autocapitalize=\"none\" enterkeyhint=\"next\" type=\"text\" aria-label=\"\"></div><div class=\"metadata-property-value\" data-property-type=\"multitext\"><div class=\"multi-select-container\" tabindex=\"-1\"><div class=\"multi-select-pill\" tabindex=\"0\"><div class=\"multi-select-pill-content external-link\" data-href=\"mailto:list@ex"
+   ],
+   "property": {
+    "href": null,
+    "cls": "metadata-link-inner external-link",
+    "main": [
+     "asked: mailto:prop@example.invalid [Always open mailto:// links]"
+    ],
+    "notices": [],
+    "active": [
+     "Places.md"
+    ]
+   },
+   "listProperty": {
+    "href": null,
+    "cls": "multi-select-pill-content external-link",
+    "main": [
+     "asked: mailto:list@example.invalid [Always open mailto:// links]"
+    ],
+    "notices": [],
+    "active": [
+     "Places.md"
+    ]
+   },
+   "baseCells": [
+    "<div class=\"bases-td mod-implicit\" draggable=\"true\" style=\"inset-inline-start: 0px; width: 92px;\"><div class=\"bases-table-header\"><div class=\"bases-table-header-label\"><div class=\"bases-table-header-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-info\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><path d=\"M12 16v-4\"></path><path d=\"M12 8h.01\"></path></svg></div><div class=\"bases-table-header-name\">file name</div></div></div><div class=\"bas",
+    "<div class=\"bases-td\" draggable=\"true\" style=\"inset-inline-start: 92px; width: 235px;\"><div class=\"bases-table-header\"><div class=\"bases-table-header-label\"><div class=\"bases-table-header-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-text\"><path d=\"M21 5H3\"></path><path d=\"M15 12H3\"></path><path d=\"M17 19H3\"></path></svg></div><div class=\"bases-table-header-name\">site</div></div></div><div class=\"bases-table-header-sort\"></div><div ",
+    "<div class=\"bases-td\" draggable=\"true\" style=\"inset-inline-start: 327px; width: 227px;\"><div class=\"bases-table-header\"><div class=\"bases-table-header-label\"><div class=\"bases-table-header-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-list\"><path d=\"M3 5h.01\"></path><path d=\"M3 12h.01\"></path><path d=\"M3 19h.01\"></path><path d=\"M8 5h13\"></path><path d=\"M8 12h13\"></path><path d=\"M8 19h13\"></path></svg></div><div class=\"bases-table-he",
+    "<div class=\"bases-td mod-formula\" draggable=\"true\" style=\"inset-inline-start: 554px; width: 489px;\"><div class=\"bases-table-header\"><div class=\"bases-table-header-label\"><div class=\"bases-table-header-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-square-function\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" ry=\"2\"></rect><path d=\"M9 17c2 0 2.8-1 2.8-2.8V10c0-2 1-3.3 3.2-3\"></path><path d=\"M9 11.2h5.7\"></path></svg></div><div clas",
+    "<div class=\"bases-td\" data-property=\"file.name\" style=\"inset-inline-start: 0px; width: 92px;\"><div class=\"bases-table-cell bases-rendered-value markdown-rendered\"><span class=\"internal-link\" data-href=\"Places.md\" draggable=\"true\">Places</span></div></div>",
+    "<div class=\"bases-td\" data-property=\"note.site\" style=\"inset-inline-start: 92px; width: 235px;\"><div class=\"bases-table-cell bases-metadata-value metadata-property-value\" data-property-type=\"text\"><div class=\"metadata-link\"><div class=\"metadata-link-inner external-link\" data-href=\"mailto:prop@example.invalid\">mailto:prop@example.invalid</div><div class=\"metadata-link-flair\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-pencil\"><path d=\"M2",
+    "<div class=\"bases-td\" data-property=\"note.list\" style=\"inset-inline-start: 327px; width: 227px;\"><div class=\"bases-table-cell bases-metadata-value metadata-property-value\" data-property-type=\"multitext\"><div class=\"multi-select-container\" tabindex=\"-1\"><div class=\"multi-select-pill\" tabindex=\"0\"><div class=\"multi-select-pill-content external-link\" data-href=\"mailto:list@example.invalid\">mailto:list@example.invalid</div><div class=\"multi-select-pill-remove-button\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2",
+    "<div class=\"bases-td\" data-property=\"formula.l\" style=\"inset-inline-start: 554px; width: 489px;\"><div class=\"bases-table-cell bases-rendered-value\" data-property-type=\"text\"><a class=\"external-link\" target=\"_blank\" rel=\"noopener\" href=\"mailto:formula@example.invalid\">mailto:formula@example.invalid</a></div></div>"
+   ],
+   "baseCell": {
+    "href": null,
+    "cls": "metadata-link-inner external-link",
+    "main": [
+     "asked: mailto:prop@example.invalid [Always open mailto:// links]"
+    ],
+    "notices": [],
+    "active": [
+     "T.base"
+    ]
+   },
+   "baseList": {
+    "href": null,
+    "cls": "multi-select-pill-content external-link",
+    "main": [
+     "asked: mailto:list@example.invalid [Always open mailto:// links]"
+    ],
+    "notices": [],
+    "active": [
+     "T.base"
+    ]
+   },
+   "baseFormula": {
+    "href": "mailto:formula@example.invalid",
+    "cls": "external-link",
+    "main": [
+     "asked: mailto:formula@example.invalid [Always open mailto:// links]"
+    ],
+    "notices": [],
+    "active": [
+     "T.base"
+    ]
+   },
+   "bookmark": {
+    "href": null,
+    "cls": "tree-item-self bookmark is-clickable",
+    "main": [
+     "asked: mailto:bookmark@example.invalid [Always open mailto:// links]"
+    ],
+    "notices": [],
+    "active": []
+   },
+   "card": {
+    "href": "mailto:card@example.invalid",
+    "cls": "external-link",
+    "main": [
+     "asked: mailto:card@example.invalid [Always open mailto:// links]"
+    ],
+    "notices": [],
+    "active": [
+     "C.canvas"
+    ]
+   },
+   "linkCard": "<div class=\"canvas-node\" style=\"z-index: 3; transform: translate(0px, 200px); width: 300px; height: 200px; --canvas-node-width: 300px; --canvas-node-height: 200px;\"><div class=\"canvas-node-container\"><div class=\"canvas-node-content\"><webview partition=\"persist:vault-5c15230058b0d257\" class=\"canvas-link\" allowpopups=\"\" style=\"width: 100%; height: 100%;\"></webview></div><div class=\"canvas-node-content-blocker\"></div></div><div class=\"canvas-node-label\">mailto:linkcard@example.invalid</div></div>",
+   "linkCardHeard": [],
+   "ms": 16817
+  },
+  "q07": {
+   "ok": true,
+   "open note": [
+    "openExternal"
+   ],
+   "open script": [
+    "asked: Run executable file? [undefined]",
+    "openExternal"
+   ],
+   "open text": [
+    "openExternal"
+   ],
+   "open folder": [
+    "openExternal"
+   ],
+   "open nothing": [
+    "asked: Open file in another app? [undefined]",
+    "openExternal"
+   ],
+   "open upper": [],
+   "open host": [
+    "asked: Open external link? [Always open file:// links]",
+    "asked: Open file in another app? [undefined]",
+    "openExternal"
+   ],
+   "always, then cancel note": [
+    "openExternal"
+   ],
+   "always, then cancel script": [
+    "asked: Run executable file? [undefined]"
+   ],
+   "always, then cancel text": [
+    "openExternal"
+   ],
+   "always, then cancel folder": [
+    "openExternal"
+   ],
+   "always, then cancel nothing": [
+    "asked: Open file in another app? [undefined]"
+   ],
+   "always, then cancel upper": [],
+   "always, then cancel host": [
+    "asked: Open external link? [Always open file:// links]"
+   ],
+   "ms": 16517
+  }
+ },
+ "trust": null,
+ "windowAtStart": {
+  "title": "New tab - v.KFCY - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "stubs": {
+  "stub": true,
+  "here": true
+ },
+ "windowAtEnd": {
+  "title": "Files - v.KFCY - Obsidian 1.15.1",
+  "installer": "obsidian/1.13.7",
+  "platform": "linux"
+ },
+ "finishedAt": "2026-12-25T07:18:59.181Z"
+}

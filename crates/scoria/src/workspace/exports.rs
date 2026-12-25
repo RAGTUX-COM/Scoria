@@ -160,6 +160,8 @@ impl Workspace {
                     this.close_modal(window, cx);
                     let shown = target.canonicalize().unwrap_or(target.clone());
                     this.report(format!("PDF Saved to {}", shown.display()), cx);
+                    // The file Scoria just wrote, where the person said.
+                    #[allow(clippy::disallowed_methods)]
                     cx.open_url(&format!("file://{}", shown.display()));
                 }
                 Err(err) => this.report(format!("Could not write {}: {err}", target.display()), cx),

@@ -207,6 +207,31 @@ impl VaultRegistry {
         self.doc.spellcheck_languages = languages;
     }
 
+    /// Whether links of `scheme` (in lower case) open without the question
+    /// first. Obsidian keeps "Always open mailto:// links" in its own
+    /// `obsidian.json` beside the vault list, as `"openSchemes":
+    /// {"mailto": true}`, and nothing in the vault (probed 2026-12-25).
+    pub fn opens_scheme(&self, scheme: &str) -> bool {
+        self.doc
+            .extra
+            .get("openSchemes")
+            .and_then(|schemes| schemes.get(scheme))
+            == Some(&Value::Bool(true))
+    }
+
+    /// Records that links of `scheme` open without the question.
+    pub fn open_scheme_always(&mut self, scheme: &str) {
+        let schemes = self
+            .doc
+            .extra
+            .entry("openSchemes")
+            .or_insert_with(|| Value::Object(Map::new()));
+        if !schemes.is_object() {
+            *schemes = Value::Object(Map::new());
+        }
+        schemes[scheme] = Value::Bool(true);
+    }
+
     /// The custom app icon's file name, relative to the folder this file
     /// lives in, if one was chosen.
     pub fn icon(&self) -> Option<&str> {
@@ -595,6 +620,33 @@ mod tests {
         assert!(!std::fs::read_to_string(&path)
             .unwrap()
             .contains("spellcheck"));
+    }
+
+    /// Obsidian's own key and shape; a value that is not that opens nothing.
+    #[test]
+    fn schemes_always_opened_live_beside_the_vaults() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("scoria.json");
+        std::fs::write(&path, r#"{"vaults":{},"later":1}"#).unwrap();
+        let mut reg = VaultRegistry::load(&path).unwrap();
+        assert!(!reg.opens_scheme("mailto"));
+        reg.open_scheme_always("foo");
+        reg.open_scheme_always("mailto");
+        reg.save().unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            r#"{"vaults":{},"later":1,"openSchemes":{"foo":true,"mailto":true}}"#
+        );
+        let again = VaultRegistry::load(&path).unwrap();
+        assert!(again.opens_scheme("mailto") && !again.opens_scheme("tel"));
+
+        for odd in [r#"["foo"]"#, r#""foo""#, r#"{"foo":false}"#, r#"{"foo":1}"#] {
+            std::fs::write(&path, format!(r#"{{"openSchemes":{odd}}}"#)).unwrap();
+            let mut reg = VaultRegistry::load(&path).unwrap();
+            assert!(!reg.opens_scheme("foo"), "{odd}");
+            reg.open_scheme_always("foo");
+            assert!(reg.opens_scheme("foo"), "{odd}");
+        }
     }
 
     #[test]

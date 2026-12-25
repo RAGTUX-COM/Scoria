@@ -2073,6 +2073,51 @@ the note's bytes and its undo, and the row geometry of a 300-row table.
 in a callout's table. The property fields still have no selection, and no composition is underlined
 anywhere.
 
+### The question before a link opens another application, 2026-12-25
+
+Every external link went to the system's opener on a click, whatever its scheme. A note may come from someone
+else, so this was a safety gap as well as a difference from Obsidian. What its question's answers do was asked
+first (`tools/obsidian-probe/external-link-question.mjs`, 1.15.1,
+[[Specification#The question before a link opens another application, 2026-12-25]]).
+
+**What changed.**
+
+- `open_link::judge` decides: *open*, *ask* or *refuse*. The address is read once, by the URL parser browsers
+  share, and the text that parser writes is what is judged, shown and handed over, so the three cannot differ.
+  What it cannot read as an absolute address is refused. A scheme on neither list is asked about.
+- `Workspace::open_address` is the only caller of `judge` and the only place a vault's address reaches the opener.
+  `clippy.toml` disallows `gpui::App::open_url`, so a new caller fails CI's clippy; the three `allow`s are the list
+  of what may call it: `open_address`, the Help window's own pages and the PDF an export just wrote.
+- `LinkQuestion` is the modal. The keyboard starts on *Cancel*; Tab and the arrows move it, Enter and Space press.
+  The second press of a double click on the link answers nothing. Controls, bidirectional marks and characters
+  that show nothing are drawn as `‹U+202E›`; an address over 8,000 characters keeps its two ends and says how many
+  are left out.
+- *Always open … links* is `openSchemes` in `scoria.json`, the key and shape Obsidian writes in `obsidian.json`.
+- A missing picture inside a link was a second link under the same click, and both were opened. The outer one is
+  the only one now.
+
+**Who opens what**
+
+| Caller | Address from | Now |
+| --- | --- | --- |
+| `follow_link`: clicks and *Follow link* in Live Preview, Source mode and the reading view, *Open link in default browser*, embeds, callouts, linked images, popovers, footnotes, canvas cards and a link card's *Open external link*, what a plugin renders | the vault | judged |
+| a bookmark of an address, in its pane and in the quick switcher | the vault | judged |
+| the release notes' links | Scoria | judged too, all `https` |
+| the Help window's pages | Scoria | as before |
+| the PDF after *Export to PDF* | Scoria | as before |
+| *Open in default app*, *Show in system explorer*, *Reveal*, the themes and snippets folders | a path the person picked, not an address | as before |
+
+**Checked.** Unit tests over the probe's addresses and over ways round the rules: case, leading spaces and
+controls, tabs and line ends in the scheme, percent-encoded colons, look-alike letters, no scheme, drives and
+network paths. **Driven** in the debug build over the control socket in a private headless sway, with an
+`xdg-open` on the app's `PATH` that writes down what it is given: fourteen addresses in each of the three modes, a
+raw `<a>`, a linked image, a callout, an embed, a footnote, a canvas text card and link card, both menus' row, a
+bookmark in its pane and in the switcher, a popout; and every answer by keyboard and mouse, the choice kept over a
+restart. The opener was given the address after *Open Link* and nothing otherwise.
+
+**Not checked.** A link in a page preview and in a plugin's output, which take the same `follow_link`; a screen
+reader on the question; Windows and macOS.
+
 ### The index's locks, 2026-12-24
 
 The window stopped answering, for good, during a burst of files changed outside the app with

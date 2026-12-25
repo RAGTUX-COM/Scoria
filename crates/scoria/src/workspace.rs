@@ -29,6 +29,7 @@ use crate::graph::{GraphEvent, GraphView};
 use crate::help::HelpWindow;
 use crate::inline_field;
 use crate::mentions::{Finder, Name};
+use crate::open_link::{LinkQuestion, LinkQuestionEvent};
 use crate::palette::{CommandPalette, PaletteCommand, PaletteEvent};
 use crate::panes::{self, PaneSort};
 use crate::pdf::view::{PdfEvent, PdfView};
@@ -118,6 +119,7 @@ mod download_modal;
 
 // Show debug info and Show release notes: the app's commands about itself.
 mod app_info;
+mod open_address;
 mod release_notes;
 
 // Start presentation: the note as slides over the whole window.
@@ -2466,6 +2468,8 @@ enum Modal {
     Downloads,
     /// "Debug info" (`app:show-debug-info`).
     DebugInfo,
+    /// The question before a link opens another application (`open_address`).
+    LinkQuestion,
     /// "Frontmatter migration" (`app:migrate-frontmatter`).
     MigrateFrontmatter,
     /// "File recovery" (`file-recovery:open`).
@@ -4267,6 +4271,7 @@ pub struct Workspace {
     copy_results: Entity<CopyResults>,
     /// "Debug info", filled each time it opens.
     debug_info: Entity<DebugInfo>,
+    link_question: Entity<LinkQuestion>,
     /// The presentation `slides:start` put up, while it is up.
     slides: Option<presentation::Presentation>,
     /// "Export to PDF", filled each time it opens.
@@ -4806,6 +4811,7 @@ impl Workspace {
         let prompt = cx.new(Prompt::new);
         let copy_results = cx.new(CopyResults::new);
         let debug_info = cx.new(DebugInfo::new);
+        let link_question = cx.new(LinkQuestion::new);
         let pdf_export = cx.new(PdfExport::new);
         let image_export = cx.new(ImageExport::new);
         let release_notes = cx.new(ReadingView::new);
@@ -5052,7 +5058,7 @@ impl Workspace {
                         this.explorer.update(cx, |e, cx| e.reveal_folder(&path, cx));
                         cx.notify();
                     }
-                    BookmarkEvent::Url(url) => cx.open_url(url),
+                    BookmarkEvent::Url(url) => this.open_address(url, cx),
                     BookmarkEvent::Reveal(path) => this.reveal_in_navigation(path, window, cx),
                     BookmarkEvent::AddCurrent { into } => {
                         this.bookmark_into = into.clone();
@@ -5131,6 +5137,13 @@ impl Workspace {
                         this.report("Results copied to your clipboard.", cx);
                     }
                     CopyResultsEvent::Close => this.close_modal(window, cx),
+                },
+            ),
+            cx.subscribe_in(
+                &link_question,
+                window,
+                |this, _, event: &LinkQuestionEvent, window, cx| {
+                    this.on_link_question(event, window, cx)
                 },
             ),
             cx.subscribe_in(
@@ -5259,7 +5272,7 @@ impl Workspace {
                     }
                     SwitcherEvent::Url(url) => {
                         this.close_modal(window, cx);
-                        cx.open_url(url);
+                        this.open_address(url, cx);
                     }
                     SwitcherEvent::Close => this.close_modal(window, cx),
                 },
@@ -5473,6 +5486,7 @@ impl Workspace {
             prompt,
             copy_results,
             debug_info,
+            link_question,
             slides: None,
             pdf_export,
             image_export,
@@ -11230,7 +11244,7 @@ impl Workspace {
                     }
                 }
             }
-            LinkTarget::External(url) => cx.open_url(&url),
+            LinkTarget::External(url) => self.open_address(&url, cx),
             LinkTarget::Tag(tag) => self.show_search(&format!("tag:#{tag}"), None, cx),
             LinkTarget::Footnote(n) => {
                 // Obsidian's reference is an anchor to that one definition,
@@ -19170,6 +19184,7 @@ impl Workspace {
                 Modal::Composer => "note-composer",
                 Modal::Downloads => "download-attachments",
                 Modal::DebugInfo => "debug-info",
+                Modal::LinkQuestion => "link-question",
                 Modal::MigrateFrontmatter => "migrate-frontmatter",
                 Modal::FileRecovery => "file-recovery",
                 Modal::PdfExport => "export-pdf",
@@ -19201,6 +19216,7 @@ impl Workspace {
             Modal::Composer => self.describe_composer(rows, cx),
             Modal::Downloads => self.describe_downloads(cx),
             Modal::DebugInfo => Some(self.debug_info.read(cx).describe()),
+            Modal::LinkQuestion => Some(self.link_question.read(cx).describe()),
             Modal::MigrateFrontmatter => self.describe_migrate(cx),
             Modal::FileRecovery => self.describe_recovery(cx),
             Modal::PdfExport => Some(self.pdf_export.read(cx).describe()),
@@ -20386,6 +20402,7 @@ impl Workspace {
             | Modal::Downloads
             | Modal::CopyResults
             | Modal::DebugInfo
+            | Modal::LinkQuestion
             | Modal::MigrateFrontmatter
             | Modal::FileRecovery
             | Modal::PdfExport
@@ -20399,6 +20416,7 @@ impl Workspace {
                     Modal::Downloads => self.downloads_element()?,
                     Modal::CopyResults => self.copy_results.clone().into_any_element(),
                     Modal::DebugInfo => self.debug_info.clone().into_any_element(),
+                    Modal::LinkQuestion => self.link_question.clone().into_any_element(),
                     Modal::MigrateFrontmatter => self.migrate_element()?,
                     Modal::FileRecovery => self.recovery_element()?,
                     Modal::PdfExport => self.pdf_export.clone().into_any_element(),

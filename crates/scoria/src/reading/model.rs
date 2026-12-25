@@ -1882,6 +1882,9 @@ impl<'v> Builder<'v> {
                         .position(scoria_markdown::html::renders_as_anchor);
                     let head = split.unwrap_or(children.len());
                     self.wrap(acc, &children[..head], |s| s.link = true);
+                    // A picture that is drawn as its address is a link on
+                    // its own only, not inside another: one click opened both.
+                    acc.links.retain(|(range, _)| range.start < start);
                     acc.link(start, target);
                     if let Some(at) = split {
                         for child in &children[at..] {
@@ -5839,6 +5842,22 @@ mod tests {
         assert_eq!(
             t.links,
             vec![(4..12, LinkTarget::External("Other.md".into()))]
+        );
+    }
+
+    /// A picture nothing is drawn for is a link to its address, but inside
+    /// a link the click is that link's alone.
+    #[test]
+    fn a_missing_picture_in_a_link_opens_the_link_only() {
+        let links = |text: &str| {
+            para_text(&build("Self.md", text, &stub()).blocks[0])
+                .links
+                .clone()
+        };
+        let to = |url: &str| LinkTarget::External(url.into());
+        assert_eq!(
+            links("see [a ![pic](gone.x) b](mailto:a@e.com)"),
+            vec![(4..11, to("mailto:a@e.com"))]
         );
     }
 

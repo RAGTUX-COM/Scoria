@@ -48,6 +48,7 @@ use crate::theme::{
     Theme, FONT_UI_SMALL, FONT_UI_SMALLER, HEADER_HEIGHT, ICON_SIZE, RIBBON_WIDTH, SIDEBAR_WIDTH,
     TAB_CURVE,
 };
+use crate::title_field::TitleRename;
 use crate::tree;
 use crate::vaults::VaultManager;
 use crate::watch;
@@ -3109,6 +3110,13 @@ struct GroupView {
     pdf: Entity<PdfView>,
 }
 
+/// The view whose inline title a rename was typed into: Enter leaves its
+/// field open until the name is known to be one the file can take.
+enum TitleHost {
+    Editor(Entity<Editor>),
+    Reading(Entity<ReadingView>),
+}
+
 /// The view-header title being renamed in place.
 ///
 /// Obsidian's `.view-header-title` is editable in its resting state, so a
@@ -4385,10 +4393,10 @@ pub struct Workspace {
     title_blink: crate::caret::CaretBlink,
     /// The header title being renamed in place, if any.
     title_edit: Option<TitleEdit>,
-    /// A name the note's inline title asked the file to take, waiting for a
-    /// frame: the subscription that hears it has no window, and a rename may
-    /// raise the "Update links?" prompt.
-    pending_title_rename: Option<String>,
+    /// The names inline titles asked their files to take, with the view each
+    /// was typed into, waiting for a frame: the subscription that hears one
+    /// has no window, and a rename may raise the "Update links?" prompt.
+    pending_title_renames: Vec<(TitleRename, TitleHost)>,
     /// What an editor's slash popup asked for, waiting for a frame for the
     /// same reason: the palette's check callbacks and the commands need the
     /// window.
@@ -4654,6 +4662,12 @@ fn view_subscriptions(
                     hover.clone(),
                     cx,
                 ),
+                ReadingEvent::RenameTo(rename) => {
+                    this.pending_title_renames
+                        .push((rename.clone(), TitleHost::Reading(reading.clone())));
+                    cx.notify();
+                }
+                ReadingEvent::Notice(text) => this.report(text.clone(), cx),
                 ReadingEvent::OpenLink(target) => this.follow_link(target.clone(), cx),
                 ReadingEvent::OpenLinkInNewTab(target) => {
                     this.link_in_new_tab = true;
@@ -4734,8 +4748,9 @@ fn view_subscriptions(
                         this.ask_plugin_rows(Some(asked), cx);
                     }
                 }
-                EditorEvent::RenameTo(value) => {
-                    this.pending_title_rename = Some(value.clone());
+                EditorEvent::RenameTo(rename) => {
+                    this.pending_title_renames
+                        .push((rename.clone(), TitleHost::Editor(editor.clone())));
                     cx.notify();
                 }
                 EditorEvent::Reported(message) => this.report(message.clone(), cx),
@@ -5139,7 +5154,10 @@ impl Workspace {
                         this.follow_link(target.clone(), cx)
                     }
                     // Nothing there links to a note, so nothing previews.
-                    ReadingEvent::ContextMenu { .. } | ReadingEvent::Hover(_) => {}
+                    ReadingEvent::ContextMenu { .. }
+                    | ReadingEvent::Hover(_)
+                    | ReadingEvent::RenameTo(_)
+                    | ReadingEvent::Notice(_) => {}
                 },
             ),
             cx.subscribe_in(
@@ -5496,7 +5514,7 @@ impl Workspace {
             title_focus: cx.focus_handle(),
             title_blink: crate::caret::CaretBlink::default(),
             title_edit: None,
-            pending_title_rename: None,
+            pending_title_renames: Vec::new(),
             pending_slash: Vec::new(),
             pending_attachments: Vec::new(),
             running_from_slash: false,
@@ -11575,7 +11593,9 @@ impl Workspace {
                 // Only the new note's own title: had it failed to open, the
                 // editor would still hold the note that was there before.
                 let titled = self.current.as_deref() == Some(path.as_str())
-                    && self.editor.update(cx, |e, cx| e.enter_title_from_above(cx));
+                    && self
+                        .editor
+                        .update(cx, |e, cx| e.enter_title_from_above(window, cx));
                 if !titled {
                     self.start_rename(&path, window, cx);
                 }
@@ -13241,7 +13261,11 @@ impl Workspace {
         match state.rename(from, to, update_links) {
             Ok(outcome) => {
                 self.pending = None;
-                self.close_modal(window, cx);
+                // Only the rename's own prompt: an inline title is left by
+                // opening the quick switcher too, which stays up over it.
+                if self.modal == Modal::Prompt {
+                    self.close_modal(window, cx);
+                }
                 // Bookmarks follow the file, as Obsidian's do — whatever
                 // the links did (2026-11-07 `bookmarks-rename`).
                 if state.bookmarks().has_path_under(from) {
@@ -13252,7 +13276,10 @@ impl Workspace {
                 }
                 self.apply_rename(outcome, cx);
             }
-            Err(err) => self.prompt.update(cx, |p, cx| p.set_error(err, cx)),
+            Err(err) if self.modal == Modal::Prompt => {
+                self.prompt.update(cx, |p, cx| p.set_error(err, cx))
+            }
+            Err(err) => self.report(err, cx),
         }
     }
 
@@ -13298,7 +13325,7 @@ impl Workspace {
             });
             group.reading.update(cx, |r, _| {
                 if let Some(new) = r.path.as_deref().and_then(|p| renamed.get(p)) {
-                    r.path = Some(new.to_string());
+                    r.renamed(new);
                 }
             });
         }
@@ -14450,22 +14477,37 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Enter in the note's own inline title: the open file takes the typed
-    /// name through the path the view-header title and the rename prompt use,
-    /// so the same validator and the same link rewrite apply. A name the
-    /// filesystem would refuse is reported and nothing moves.
+    /// A note's own inline title was left with another name in it: the file
+    /// takes it through the path the view-header title and the rename prompt
+    /// use, so the same validator and the same link rewrite apply. A name
+    /// that cannot be taken (empty, refused by the file system, another
+    /// file's) keeps the field open and says why after Enter, and goes
+    /// without a word after a blur, as Obsidian's does.
     fn rename_from_inline_title(
         &mut self,
-        value: &str,
+        rename: TitleRename,
+        host: TitleHost,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(from) = self.current.clone() else {
+        let Some(state) = self.state.clone() else {
             return;
         };
-        match self.renamed_path(&from, value.trim()) {
-            Ok(to) => self.rename_with_links(&from, &to, window, cx),
-            Err(err) => self.report(err, cx),
+        let to = self
+            .renamed_path(&rename.from, &rename.name)
+            .and_then(|to| state.check_rename(&rename.from, &to).map(|()| to));
+        match to {
+            Ok(to) => {
+                if rename.entered {
+                    match host {
+                        TitleHost::Editor(e) => e.update(cx, |e, cx| e.close_title(window, cx)),
+                        TitleHost::Reading(r) => r.update(cx, |r, cx| r.close_title(cx)),
+                    }
+                }
+                self.rename_with_links(&rename.from, &to, window, cx);
+            }
+            Err(err) if rename.entered => self.report(err, cx),
+            Err(_) => {}
         }
     }
 
@@ -19057,7 +19099,9 @@ impl Workspace {
         if self.reading.focus_handle(cx).is_focused(window) {
             // A field in the block (a click, Add alias, Add property),
             // which takes typed text into the editor that holds the note.
-            return if self.reading.read(cx).property_field(cx).is_some() {
+            return if self.reading.read(cx).title_open() {
+                "reading-title-field"
+            } else if self.reading.read(cx).property_field(cx).is_some() {
                 "reading-field"
             } else {
                 "reading"
@@ -23577,9 +23621,9 @@ impl Render for Workspace {
         self.sync_local_graph_tabs(cx);
         self.sync_linked_views(cx);
         self.stamp_live_note();
-        if let Some(value) = self.pending_title_rename.take() {
+        for (rename, host) in std::mem::take(&mut self.pending_title_renames) {
             cx.defer_in(window, move |this, window, cx| {
-                this.rename_from_inline_title(&value, window, cx)
+                this.rename_from_inline_title(rename, host, window, cx)
             });
         }
         for (editor, run) in std::mem::take(&mut self.pending_slash) {

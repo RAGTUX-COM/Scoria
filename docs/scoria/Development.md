@@ -785,6 +785,40 @@ setting off; `cargo fmt --all -- --check`, `cargo test --workspace --locked`, `c
 --workspace --all-targets`, `cargo build --locked -p scoria`. **Not checked**: a real trackpad on
 any platform, nor whether 0.1 feels like Obsidian's pinch.
 
+### Extending a selection and renaming from the title in reading view, 2026-12-24
+
+Two reading-view gaps of the [[UI parity backlog]], probed first in Obsidian 1.15.1
+(`tools/obsidian-probe/reading-selection-and-title.mjs`) and recorded in
+[[Specification#The 2026-12-24 pass: the reading view's selection, and the inline title's blur]].
+
+- **`reading/extend.rs` holds the rules without gpui.** A motion takes the note's runs, the head and a
+  `Geometry` (where a run is on screen, the caret at an offset, the offset at a point) and answers the new
+  head, or that the line it wants is not painted. `Painted` in `reading/view.rs` is the real one, filled by a
+  small canvas inside each run as it is painted and cleared every frame. The run's box is its text layout's
+  own, not the element's: the element has the block's padding in it, and with that Shift+Down stuck at the
+  end of the first paragraph, which driving the app showed and the unit tests could not.
+- **The list is virtual**, so a line off screen has no layout. The view scrolls its block in and finishes the
+  motion after the next frame (`Awaited`), a few tries at most.
+- **Word stops are Unicode's segments** (`next_word_end`, `prev_word_start` in `scoria-text`), held by a test
+  to the stops the probe recorded.
+- **The title goes through what is there**: `inline_field` for the field, `TitleRename` for the decision,
+  `Workspace::rename_from_inline_title` for the name check and the links. The editor's title takes the same
+  path and now renames when it loses the focus, by Tab and by Arrow Down, instead of dropping the name.
+- **A selection outlives a rebuild that comes to the same runs**, or the click that blurs a title would lose
+  its place to the reload its rename causes.
+- **Ctrl+A no longer selects the note**: Obsidian shows a notice, and Ctrl+C with nothing selected copies the
+  source.
+
+**Driven** in a debug build over the control socket in a private headless sway, on a throwaway vault: every
+motion from a range at the top of a 48-block note, 30 presses of Shift+Down and 40 of Shift+Up through the
+edge of the view, Shift+click before, after and in a table cell, after a double and a triple click; the
+reading title left by Enter, Escape, Tab, Down, Up, a click, the quick switcher, Ctrl+E and another note, and
+the editor's by Enter, Tab, a click, Ctrl+E and another note, with the file names and the linking note read
+from disk; refused names by Enter, Tab and a click. The clipboard was read with `wl-paste` after keys from
+`wtype`, since a key sent over the socket has no input serial and the compositor drops its copy. **Not
+checked**: macOS and Windows, a real GPU, a popout window, an input method in the title, and
+right-to-left text in the app.
+
 ### Vim marks, 2026-12-24
 
 The manual listed marks among Vim's missing keys. They are there now, as

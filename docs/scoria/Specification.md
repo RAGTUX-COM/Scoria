@@ -4917,12 +4917,25 @@ reading view's and the File properties pane -- from `scoria_cache::known_propert
 `property_values`, matched and ordered by `scoria_suggest::property` and drawn by
 `suggest::render_property_list` under the open field. Differences left: the notes are met in
 path order, which is not the order Obsidian's cache has them in, so untyped keys and values
-that differ only in case can come in another order; and a row whose key is in no `types.json`
-takes its type from the note's own value, so `k07` chosen opens a text field (with no list,
-since the list goes by the vault's type) where Obsidian opens a number field. What is typed
-there is written as the vault's type all the same, `k07: 5` and not `k07: "5"`
-(`scoria_suggest::property::written_type`); a key that is a list only by other notes' values
-is the exception and is written as the one scalar typed, where Obsidian's pills write a list.
+that differ only in case can come in another order; and a key that is a list only by other
+notes' values opens a text field and is written as the one scalar typed, where Obsidian's
+pills write a list. A row with no value whose key is in no `types.json` is drawn as the
+vault's other notes have the key (2026-12-25; it was a text field until then): `k07` chosen
+opens a number field, a date a date field, a checkbox a checkbox, in all three places
+(`properties::drawn_type`), and what is typed is written as that type, `k07: 5` and not
+`k07: "5"` (`scoria_suggest::property::written_type`). A note that holds a key with no value
+does not decide the key's type (`scoria_cache::known_properties`): met first, it made `k07` a
+text key for the whole vault, the blank field offered a value list and wrote `k07: "5"`.
+
+The vault is read once for an open field, not on every key. The names with their types, a
+key's values and the tags are kept (`editor::property_suggest::VaultScan`) until the index
+changes a note (`MetadataCache::notes_revision`) or `types.json` changes; the values and the
+tags also go when the field closes. Before, each list walked every note up to three times.
+On a generated vault of 5,000 notes (5,052 keys, 100 values under one key; a debug build,
+2026-12-25) working out a list took a median 34.8 ms with a walk for every list and 11.2 ms
+with the scan kept, 105 lists and 105 walks against 3; a key typed into a name took 56 ms and
+then 32 ms from the key to the next idle frame, into a list's input 53 ms and 33 ms, with an
+idle frame at 16 ms. What is left is matching and ordering 5,052 names.
 
 Seven things the first build got wrong were found by driving it on a copy of the probe's
 vault on 2026-12-25, and are as follows now:

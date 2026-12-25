@@ -1147,6 +1147,9 @@ pub struct Editor {
     /// The suggestion list that goes with `property_field` as it stands;
     /// see [`property_suggest`].
     property_suggest: RefCell<Option<property_suggest::PropertySuggest>>,
+    /// What the vault's notes hold under each property, read once for as
+    /// long as it holds; see [`property_suggest::VaultScan`].
+    property_scan: Rc<RefCell<property_suggest::VaultScan>>,
     /// The composition of a field [`Editor::commit_open_fields`] wrote and
     /// closed under the input method.
     left_composition: inline_field::LeftComposition,
@@ -1370,6 +1373,7 @@ impl Editor {
             property_field: None,
             scratch: false,
             property_suggest: RefCell::new(None),
+            property_scan: Rc::default(),
             left_composition: inline_field::LeftComposition::default(),
             selected_pill: None,
             properties_folded: false,
@@ -6010,7 +6014,10 @@ impl Editor {
         let mut next_id = crate::properties::PROPERTY_ID_BASE;
         properties::rows(
             &block.entries,
-            |key| props::type_of(key, &block.entries, &self.property_types),
+            |key| {
+                let vault = self.vault_types();
+                properties::drawn_type(key, &block.entries, &self.property_types, vault.as_ref())
+            },
             &mut next_id,
         )
     }
@@ -6113,6 +6120,7 @@ impl Editor {
             suggest: e.property_list(PropertySurface::Pane),
             selected_pill: e.selected_pill.filter(|_| own),
             mode: PropertiesInDocument::Visible,
+            vault_types: e.vault_types(),
             menu: e.property_menu.clone().filter(|_| own),
             menu_types: e.property_menu_types,
             menu_assigned: e.property_menu_assigned(),
@@ -6308,6 +6316,7 @@ impl Editor {
             // The reading view draws the table under "source" too; under
             // "hidden" its own setting draws nothing.
             mode: PropertiesInDocument::Visible,
+            vault_types: e.vault_types(),
             menu: e.property_menu.clone().filter(|_| own),
             menu_types: e.property_menu_types,
             menu_assigned: e.property_menu_assigned(),
@@ -9500,6 +9509,7 @@ impl Element for EditorElement {
                 suggest: editor.property_list(PropertySurface::Note),
                 selected_pill: editor.selected_pill.filter(|_| own),
                 mode: editor.properties_in_document,
+                vault_types: editor.vault_types(),
                 menu: editor.property_menu.clone().filter(|_| own),
                 menu_types: editor.property_menu_types,
                 menu_assigned: editor.property_menu_assigned(),

@@ -11,6 +11,7 @@
 //! looks for those two constructs only.
 
 use crate::reading::model::{InlineStyle, LinkTarget, RichText};
+use scoria_formats::config::PropertyTypes;
 use scoria_formats::properties::{Change, PropertyType, Value};
 use std::cell::Cell;
 use std::ops::Range;
@@ -57,6 +58,36 @@ pub enum Display {
     Checkbox(bool),
     /// No value yet; the field shows its placeholder.
     Empty,
+}
+
+/// The type the vault's notes give a key, for a row to be drawn by: what
+/// the editor holding the note hands the three places its block is drawn
+/// (`Editor::vault_types`). Asked with `types.json` as the drawer has it.
+pub type VaultTypes = Rc<dyn Fn(&str, &PropertyTypes) -> Option<PropertyType>>;
+
+/// The type `key`'s row is drawn as among `entries`: the note's own
+/// (`types.json`, the reserved keys, then its value), but for a key with no
+/// value and no assigned type, which is drawn as the vault's other notes
+/// have it (`vault`; see `scoria_suggest::property::drawn_type`). That is
+/// the type a value typed into it is written as.
+pub fn drawn_type(
+    key: &str,
+    entries: &[scoria_formats::properties::Property],
+    types: &PropertyTypes,
+    vault: Option<&VaultTypes>,
+) -> PropertyType {
+    let own = scoria_formats::properties::type_of(key, entries, types);
+    let unvalued = entries
+        .iter()
+        .find(|p| p.key == key)
+        .is_some_and(|p| matches!(p.value, Value::Empty));
+    let assigned =
+        types.types.contains_key(key) || scoria_formats::properties::reserved_type(key).is_some();
+    let vault = match vault {
+        Some(vault) if unvalued && !assigned => vault(key, types),
+        _ => None,
+    };
+    scoria_suggest::property::drawn_type(own, vault, assigned, unvalued)
 }
 
 /// Builds the display rows for a parsed block. `type_of` gives each key its
@@ -996,7 +1027,6 @@ pub fn clear_all(entries: &[scoria_formats::properties::Property]) -> Vec<Change
 #[cfg(test)]
 mod tests {
     use super::*;
-    use scoria_formats::config::PropertyTypes;
     use scoria_formats::properties::{type_of, Property};
 
     fn prop(key: &str, value: Value) -> Property {
@@ -2181,6 +2211,54 @@ mod tests {
         assert!(names_a_row(&rename));
         let value = Field::new(Target::Existing("title".into()), Part::Value, "Old");
         assert!(!names_a_row(&value));
+    }
+
+    /// A row with no value is drawn as the vault has its key, where
+    /// `types.json` says nothing: `k07`, a number on its one other note, is
+    /// a number field on the note it was just added to (Obsidian 1.15.1,
+    /// `property-suggestions.mjs`, `s04`). The vault is asked for no other
+    /// row.
+    #[test]
+    fn a_row_with_no_value_is_drawn_by_the_vaults_type() {
+        let block = scoria_cache::note_properties(
+            "---\nk07:\nwhen:\nflag:\nitems:\nnowhere:\nrating:\ntags:\nstatus: one\n---\n",
+        )
+        .expect("a block");
+        let asked = Rc::new(std::cell::RefCell::new(Vec::new()));
+        let vault: VaultTypes = Rc::new({
+            let asked = asked.clone();
+            move |key, _| {
+                asked.borrow_mut().push(key.to_string());
+                match key {
+                    "k07" | "status" | "rating" => Some(PropertyType::Number),
+                    "when" => Some(PropertyType::Date),
+                    "flag" => Some(PropertyType::Checkbox),
+                    "items" | "tags" => Some(PropertyType::MultiText),
+                    _ => None,
+                }
+            }
+        });
+        let mut types = PropertyTypes::default();
+        types.types.insert("rating".into(), "text".into());
+        let drawn =
+            |key: &str, vault: Option<&VaultTypes>| drawn_type(key, &block.entries, &types, vault);
+        assert_eq!(drawn("k07", Some(&vault)), PropertyType::Number);
+        assert_eq!(drawn("when", Some(&vault)), PropertyType::Date);
+        assert_eq!(drawn("flag", Some(&vault)), PropertyType::Checkbox);
+        // A list by other notes only: the field holds one scalar.
+        assert_eq!(drawn("items", Some(&vault)), PropertyType::Text);
+        assert_eq!(drawn("nowhere", Some(&vault)), PropertyType::Text);
+        assert_eq!(*asked.borrow(), ["k07", "when", "flag", "items", "nowhere"]);
+        // Assigned, reserved or holding a value: the note's own.
+        assert_eq!(drawn("rating", Some(&vault)), PropertyType::Text);
+        assert_eq!(drawn("tags", Some(&vault)), PropertyType::Tags);
+        assert_eq!(drawn("status", Some(&vault)), PropertyType::Text);
+        assert_eq!(asked.borrow().len(), 5);
+        // With no vault to ask, as before.
+        assert_eq!(drawn("k07", None), PropertyType::Text);
+        let rows = rows(&block.entries, |key| drawn(key, Some(&vault)), &mut 0);
+        assert_eq!(row(&rows, "k07").ty, PropertyType::Number);
+        assert!(row(&rows, "k07").is_blank() && !row(&rows, "k07").mismatched);
     }
 
     /// Shift+Tab goes between a row's name and its value and nowhere else

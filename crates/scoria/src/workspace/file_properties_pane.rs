@@ -157,10 +157,13 @@ impl Workspace {
             .as_ref()
             .map(|s| s.property_types().clone())
             .unwrap_or_default();
+        // Drawn as the pane draws them: a key with no value by the type the
+        // vault's other notes give it.
+        let vault = self.editor.read(cx).vault_types();
         let mut next_id = crate::properties::PROPERTY_ID_BASE;
         crate::properties::rows(
             &block.entries,
-            |key| scoria_formats::properties::type_of(key, &block.entries, &types),
+            |key| crate::properties::drawn_type(key, &block.entries, &types, vault.as_ref()),
             &mut next_id,
         )
     }

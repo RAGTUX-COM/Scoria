@@ -4770,6 +4770,10 @@ pub struct Workspace {
     copied: Vec<(String, String)>,
     /// Edits that could be saved with another program's change, and wait.
     merge_waits: Vec<kept::MergeWait>,
+    /// Saves the system refused, tried again until they go through.
+    failed_saves: kept::FailedSaves,
+    /// The files a save just wrote, as it left them.
+    own_writes: Vec<kept::OwnWrite>,
     /// The keyboard's place while it is on a notice's buttons, and the
     /// button: its notice's id and which one.
     notice_focus: FocusHandle,
@@ -5889,6 +5893,8 @@ impl Workspace {
             rescuing: false,
             copied: Vec::new(),
             merge_waits: Vec::new(),
+            failed_saves: Default::default(),
+            own_writes: Vec::new(),
             notice_focus: cx.focus_handle(),
             notice_pick: None,
             save_task: None,
@@ -5986,6 +5992,7 @@ impl Workspace {
         self.loose.clear();
         self.given_up.clear();
         self.refused_at = None;
+        self.forget_failed_saves();
         self.notices.keep_only(Vec::new());
         self.clear_buffer(cx);
         self.canvas.update(cx, |c, cx| c.release(cx));

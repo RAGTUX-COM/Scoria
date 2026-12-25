@@ -1056,6 +1056,36 @@ pub struct RenameOutcome {
     pub stale: Vec<String>,
 }
 
+/// How long after a config file another program changed could not be
+/// parsed it is read once more before a notice says so
+/// ([`Workspace::reload_changed_configs`]): past the moment a writer in
+/// place has it half written.
+const CONFIG_SETTLE: Duration = Duration::from_millis(700);
+
+/// The config files the running app reads again when another program
+/// changes them, beside `appearance.json` and `command-palette.json`, which
+/// [`Workspace::files_changed`] already follows: the ones Obsidian 1.15.1
+/// itself reloads while it runs
+/// ([[Specification#Observed a config file changed by another program, Obsidian 1.15.1]]).
+/// The rest (`core-plugins.json`, `community-plugins.json`,
+/// `page-preview.json`, `webviewer.json`, `workspaces.json`) it does not,
+/// and neither does Scoria: a write to one of those still starts from the
+/// file as it is ([`Vault::write_config`]).
+const RELOADED_ON_CHANGE: [&str; 12] = [
+    "app.json",
+    "hotkeys.json",
+    "bookmarks.json",
+    "types.json",
+    "daily-notes.json",
+    "templates.json",
+    "zk-prefixer.json",
+    "backlink.json",
+    "switcher.json",
+    "canvas.json",
+    "note-composer.json",
+    "file-recovery.json",
+];
+
 impl VaultState {
     pub fn load(root: &PathBuf) -> Result<VaultState, String> {
         let started = Instant::now();
@@ -1212,6 +1242,7 @@ impl VaultState {
             .write_bookmarks(&fresh)
             .map_err(|e| e.to_string())?;
         *self.bookmarks.write().unwrap_or_else(|e| e.into_inner()) = fresh;
+        self.catch_up("bookmarks.json");
         Ok(())
     }
 
@@ -1320,6 +1351,99 @@ impl VaultState {
     fn is_palette_file(&self, path: &Path) -> bool {
         path.strip_prefix(self.root.join(self.config_dir()))
             .is_ok_and(|rel| rel == Path::new("command-palette.json"))
+    }
+
+    /// Reads one config file again and takes what it says in place of the
+    /// value in hand; `true` when that changed it. A file that cannot be
+    /// read keeps the value in hand and is the error. `hotkeys.json` has
+    /// no value here (the command registry is built from the file), so a
+    /// readable one answers `true`: build it again.
+    ///
+    /// This is the one way another program's change to a config file gets
+    /// into memory: from the watcher for the files in
+    /// [`RELOADED_ON_CHANGE`], and after a write that found such a change
+    /// in the file ([`VaultState::catch_up`]).
+    pub fn reload_config(&self, name: &str) -> Result<bool, String> {
+        fn take<T: PartialEq>(
+            held: &RwLock<T>,
+            fresh: Result<T, VaultError>,
+        ) -> Result<bool, String> {
+            let fresh = fresh.map_err(|e| e.to_string())?;
+            let mut held = held.write().unwrap_or_else(|e| e.into_inner());
+            if *held == fresh {
+                return Ok(false);
+            }
+            *held = fresh;
+            Ok(true)
+        }
+        let vault = self.vault();
+        match name {
+            "app.json" => {
+                let changed = take(&self.app, vault.app_config())?;
+                if changed {
+                    *self.excluded.write().unwrap_or_else(|e| e.into_inner()) =
+                        ExcludeFilters::new(self.app().ignore_filters());
+                }
+                Ok(changed)
+            }
+            "appearance.json" => take(&self.appearance, vault.appearance_config()),
+            "switcher.json" => take(&self.switcher, vault.switcher_config()),
+            "daily-notes.json" => take(&self.daily_notes, vault.daily_notes_config()),
+            "templates.json" => take(&self.templates, vault.templates_config()),
+            "backlink.json" => take(&self.backlink, vault.backlink_config()),
+            "command-palette.json" => take(&self.palette, vault.command_palette_config()),
+            "canvas.json" => take(&self.canvas, vault.canvas_config()),
+            "page-preview.json" => take(&self.page_preview, vault.page_preview_config()),
+            "note-composer.json" => take(&self.note_composer, vault.note_composer_config()),
+            "zk-prefixer.json" => take(&self.zk_prefixer, vault.zk_prefixer_config()),
+            "file-recovery.json" => take(&self.file_recovery, vault.file_recovery_config()),
+            "webviewer.json" => take(&self.webviewer, vault.webviewer_config()),
+            "core-plugins.json" => take(&self.core_plugins, vault.core_plugins()),
+            "community-plugins.json" => take(&self.community_plugins, vault.community_plugins()),
+            "scoria-community-plugins.json" => take(
+                &self.native_plugins,
+                vault
+                    .read_config::<Vec<String>>("scoria-community-plugins.json")
+                    .map(Option::unwrap_or_default),
+            ),
+            "bookmarks.json" => take(&self.bookmarks, vault.bookmarks()),
+            "types.json" => {
+                let fresh = vault.property_types().map_err(|e| e.to_string())?;
+                let mut held = self.property_types.write().expect("property types lock");
+                if *held == fresh {
+                    return Ok(false);
+                }
+                *held = fresh;
+                Ok(true)
+            }
+            // The registry is built from the file; an unreadable one
+            // must not rebuild it from the defaults.
+            "hotkeys.json" => vault.hotkeys().map(|_| true).map_err(|e| e.to_string()),
+            _ => Ok(true),
+        }
+    }
+
+    /// After a write of `name`: when the write found another program's
+    /// changes in the file and merged around them
+    /// ([`Vault::config_behind`]), the value in hand is no longer what the
+    /// file says, so the file is read again. A file that cannot be read
+    /// then keeps the value in hand; the next write says so.
+    fn catch_up(&self, name: &str) {
+        if self.vault().config_behind(name) {
+            self.reload_config(name).ok();
+        }
+    }
+
+    /// The name of the config file `path` is, when it is one the running
+    /// app reads again as soon as another program changes it
+    /// ([`RELOADED_ON_CHANGE`]) and its bytes are not the ones Scoria last
+    /// read or wrote: the echo of Scoria's own write is not a change.
+    fn config_changed_outside(&self, path: &Path) -> Option<&'static str> {
+        let rel = path.strip_prefix(self.root.join(self.config_dir())).ok()?;
+        let name = RELOADED_ON_CHANGE
+            .iter()
+            .find(|name| rel == Path::new(name))?;
+        self.vault().config_changed_outside(name).then_some(*name)
     }
 
     pub fn backlink(&self) -> RwLockReadGuard<'_, BacklinkConfig> {
@@ -1494,6 +1618,9 @@ impl VaultState {
             // them in the vault's window file.
             SettingChange::FontSize(_) | SettingChange::Zoom(_) => {}
         }
+        // The file held another program's changes: they are in it still,
+        // and are read into the value in hand.
+        self.catch_up(change.file());
         Ok(())
     }
 
@@ -1518,7 +1645,19 @@ impl VaultState {
         self.vault()
             .write_config("types.json", &*types)
             .map_err(|e| e.to_string())?;
+        self.catch_up_types(&mut types);
         Ok(types.clone())
+    }
+
+    /// [`VaultState::catch_up`] for `types.json`, whose lock the writer
+    /// holds.
+    fn catch_up_types(&self, types: &mut PropertyTypes) {
+        let vault = self.vault();
+        if vault.config_behind("types.json") {
+            if let Ok(fresh) = vault.property_types() {
+                *types = fresh;
+            }
+        }
     }
 
     /// A property renamed everywhere takes its `types.json` entry with it.
@@ -1533,7 +1672,9 @@ impl VaultState {
         // one just taken out included. Unknown keys ride in `extra`.
         self.vault()
             .replace_config("types.json", &*types)
-            .map_err(|e| e.to_string())
+            .map_err(|e| e.to_string())?;
+        self.catch_up_types(&mut types);
+        Ok(())
     }
 
     /// A property deleted everywhere leaves `types.json` too, and so does
@@ -1546,7 +1687,9 @@ impl VaultState {
         types.seed_defaults();
         self.vault()
             .replace_config("types.json", &*types)
-            .map_err(|e| e.to_string())
+            .map_err(|e| e.to_string())?;
+        self.catch_up_types(&mut types);
+        Ok(())
     }
 
     pub fn vault(&self) -> IndexRead<'_, Vault> {
@@ -4536,6 +4679,10 @@ pub struct Workspace {
     /// "Manage workspace layouts", made the first time it opens.
     layouts_modal: Option<Entity<layouts::LayoutsModal>>,
     pending: Option<PendingOp>,
+    /// The bookmarks as they were when the Add or Edit bookmark prompt
+    /// opened: its item and its groups are named by position in that list
+    /// ([`Self::bookmarks_as_prompted`]).
+    prompted_bookmarks: Option<Vec<Bookmark>>,
     modal: Modal,
     /// Command ids run this session, most recent first.
     recent_commands: Vec<String>,
@@ -5853,6 +6000,7 @@ impl Workspace {
             release_notes_built: RefCell::new(None),
             layouts_modal: None,
             pending: None,
+            prompted_bookmarks: None,
             modal: Modal::None,
             recent_commands: Vec::new(),
             fold_store: None,
@@ -7916,6 +8064,7 @@ impl Workspace {
         if paths.iter().any(|p| state.is_palette_file(p)) && state.reload_palette() == Ok(true) {
             cx.refresh_windows();
         }
+        self.reload_changed_configs(&state, &paths, cx);
         let of = state.clone();
         cx.spawn(async move |this, cx| {
             let changes = cx
@@ -7926,6 +8075,84 @@ impl Workspace {
                 // Another vault may have been opened meanwhile.
                 if ws.state.as_ref().is_some_and(|s| Arc::ptr_eq(s, &of)) {
                     ws.after_changes(changes, cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// The config files among `paths` that another program changed and
+    /// that the running app follows ([`RELOADED_ON_CHANGE`]) are read
+    /// again, and what hangs on them is redone as after a change made in
+    /// Settings: Obsidian, a sync tool or a second window wrote them, and
+    /// the next change made here must start from what they say now.
+    ///
+    /// One that cannot be parsed keeps the values in hand and is named in
+    /// a notice: nothing is written over it until it parses. Not at once,
+    /// though: a program that writes the file in place (Obsidian does) or
+    /// over a slow share has it half written for a moment, and a read in
+    /// that moment says nothing about the file. So it is read once more
+    /// [`CONFIG_SETTLE`] later, and only one still broken then is said.
+    fn reload_changed_configs(
+        &mut self,
+        state: &Arc<VaultState>,
+        paths: &[PathBuf],
+        cx: &mut Context<Self>,
+    ) {
+        let names: Vec<&'static str> = paths
+            .iter()
+            .filter_map(|p| state.config_changed_outside(p))
+            .collect();
+        self.reload_configs(state, names, true, cx);
+    }
+
+    /// [`Self::reload_changed_configs`] for the files `names`; `first` is
+    /// the read the watcher asked for, which a failure of is tried again.
+    fn reload_configs(
+        &mut self,
+        state: &Arc<VaultState>,
+        names: Vec<&'static str>,
+        first: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let mut changed = false;
+        let mut again = Vec::new();
+        for name in names {
+            match state.reload_config(name) {
+                Ok(true) => {
+                    changed = true;
+                    if name == "hotkeys.json" {
+                        self.rebuild_commands(state, None, cx);
+                    }
+                }
+                Ok(false) => {}
+                Err(_) if first => again.push(name),
+                Err(err) => self.report(
+                    format!(
+                        "{name} was changed by another program and could not be read: {err}. Scoria keeps the settings it had and will not overwrite the file"
+                    ),
+                    cx,
+                ),
+            }
+        }
+        if changed {
+            self.apply_app_config(state, cx);
+            self.refresh_vault_views(cx);
+            cx.refresh_windows();
+        }
+        if again.is_empty() {
+            return;
+        }
+        let of = state.clone();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(CONFIG_SETTLE).await;
+            this.update(cx, |ws, cx| {
+                // Another vault may have been opened meanwhile, and a file
+                // the watcher has read since is no longer behind.
+                if ws.state.as_ref().is_some_and(|s| Arc::ptr_eq(s, &of)) {
+                    again.retain(|name| of.vault().config_changed_outside(name));
+                    ws.reload_configs(&of, again, false, cx);
                 }
             })
             .ok();
@@ -13517,6 +13744,10 @@ impl Workspace {
                 let into = self.chosen_group(&groups, cx);
                 self.pending = None;
                 self.close_modal(window, cx);
+                // The top of the list is the same place in any list.
+                if !into.is_empty() && !self.bookmarks_as_prompted(cx) {
+                    return;
+                }
                 self.finish_bookmark(draft, into, value, cx);
             }
             // Save writes the title when it changed; left as it was, it
@@ -13525,6 +13756,9 @@ impl Workspace {
                 let into = self.chosen_group(&groups, cx);
                 self.pending = None;
                 self.close_modal(window, cx);
+                if !self.bookmarks_as_prompted(cx) {
+                    return;
+                }
                 self.finish_edit_bookmark(at, into, value, cx);
             }
         }
@@ -13540,6 +13774,9 @@ impl Workspace {
             Some(PendingOp::EditBookmark(at, _)) => {
                 self.pending = None;
                 self.close_modal(window, cx);
+                if !self.bookmarks_as_prompted(cx) {
+                    return;
+                }
                 self.change_bookmarks(cx, move |b| {
                     b.remove_at(&at);
                 });
@@ -13626,6 +13863,7 @@ impl Workspace {
         let groups = bookmark_groups(&state.bookmarks().items, None);
         let selected = groups.iter().position(|(at, _)| *at == into);
         let rows = bookmark_rows(fixed, &groups, selected);
+        self.prompted_bookmarks = Some(state.bookmarks().items.clone());
         self.open_prompt(
             PendingOp::AddBookmark(draft, groups.into_iter().map(|(at, _)| at).collect()),
             PromptSpec {
@@ -13733,6 +13971,7 @@ impl Workspace {
         let parent = &at[..at.len().saturating_sub(1)];
         let selected = groups.iter().position(|(g, _)| g.as_slice() == parent);
         let rows = bookmark_rows(fixed, &groups, selected);
+        self.prompted_bookmarks = Some(state.bookmarks().items.clone());
         self.open_prompt(
             PendingOp::EditBookmark(at, groups.into_iter().map(|(g, _)| g).collect()),
             PromptSpec {
@@ -13755,6 +13994,26 @@ impl Workspace {
 
     /// The group the open prompt's dropdown holds, by index path; the top
     /// level when it holds none.
+    /// Whether the bookmarks are still the list the Add or Edit bookmark
+    /// prompt was opened on. The prompt names its item and its groups by
+    /// position, and `bookmarks.json` is read again when another program
+    /// writes it: in a list that changed meanwhile the same positions are
+    /// other bookmarks, so nothing is done to it and a notice says why.
+    fn bookmarks_as_prompted(&mut self, cx: &mut Context<Self>) -> bool {
+        let then = self.prompted_bookmarks.take();
+        let same = match (&then, &self.state) {
+            (Some(then), Some(state)) => state.bookmarks().items == *then,
+            _ => true,
+        };
+        if !same {
+            self.report(
+                "bookmarks.json was changed by another program while this was open, so nothing was changed. Open it again to change the bookmarks as they are now",
+                cx,
+            );
+        }
+        same
+    }
+
     fn chosen_group(&self, groups: &[Vec<usize>], cx: &App) -> Vec<usize> {
         self.prompt
             .read(cx)
@@ -18674,6 +18933,19 @@ impl Workspace {
         let layout = match state.vault().workspace_json() {
             Ok(Some(layout)) => layout,
             Ok(None) => return,
+            // Said now, while the window is up: the save that sets the
+            // file aside may be the one on the way out.
+            Err(err @ VaultError::Json { .. }) => {
+                self.report(
+                    format!(
+                        "workspace.json could not be read: {err}. The layout starts afresh, and the file is kept as {}/{} when the layout is next saved",
+                        state.config_dir(),
+                        scoria_vault::UNREADABLE_LAYOUT
+                    ),
+                    cx,
+                );
+                return;
+            }
             Err(err) => {
                 self.report(format!("workspace.json could not be read: {err}"), cx);
                 return;
@@ -19272,9 +19544,33 @@ impl Workspace {
         // The whole file, not a merge into it: `fresh` already carries
         // every key the file had, and a merge would keep a `floating` the
         // last popout's closing took out.
-        let written = state.vault().replace_config("workspace.json", &fresh);
+        let written = self.write_layout_file(&state, &fresh, cx);
         written.map_err(|err| err.to_string())?;
         self.layout = Some(fresh);
+        Ok(())
+    }
+
+    /// `workspace.json` written whole from the layout in hand
+    /// ([`Vault::write_workspace_json`]). A file that did not parse, now
+    /// or when this window read it, is written over like any other, as
+    /// Obsidian does, but not unseen: its bytes are kept beside it and the
+    /// window says where.
+    fn write_layout_file(
+        &mut self,
+        state: &VaultState,
+        fresh: &Value,
+        cx: &mut Context<Self>,
+    ) -> Result<(), VaultError> {
+        let aside = state.vault().write_workspace_json(fresh)?;
+        if let Some(name) = aside {
+            self.report(
+                format!(
+                    "workspace.json could not be read. What it held is kept as {}/{name} and the layout was written anew",
+                    state.config_dir()
+                ),
+                cx,
+            );
+        }
         Ok(())
     }
 
@@ -19295,7 +19591,7 @@ impl Workspace {
             settings::plugin_enabled(&state, p)
         });
         if ribbon::set_hidden(&mut fresh, item, &on_ribbon, hidden) {
-            if let Err(err) = state.vault().replace_config("workspace.json", &fresh) {
+            if let Err(err) = self.write_layout_file(&state, &fresh, cx) {
                 self.report(format!("workspace.json could not be written: {err}"), cx);
                 return;
             }
@@ -26149,6 +26445,135 @@ mod tests {
         assert_eq!(
             state.unique_link_name(&unique_stamp(21), ""),
             Ok("2026-11-09 note 202107".to_string())
+        );
+    }
+
+    /// Config files another program rewrites while the vault is open: a
+    /// change made here leaves what it wrote, the values in hand catch up
+    /// with the file, and the watcher's reload tells that program's write
+    /// from the echo of Scoria's own.
+    #[test]
+    fn a_config_file_changed_by_another_program_is_merged_into_and_read_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = dir.path().join(".obsidian");
+        fs::create_dir_all(&config).unwrap();
+        fs::write(dir.path().join("Alpha.md"), "Alpha\n").unwrap();
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+
+        // A setting changed in Settings after another program's write.
+        let mut app = state.app().clone();
+        app.show_line_number = Some(true);
+        state.apply_setting(&SettingChange::App(app)).unwrap();
+        assert_eq!(state.config_changed_outside(&config.join("app.json")), None);
+        fs::write(
+            config.join("app.json"),
+            r#"{"showLineNumber": false, "vimMode": true, "userIgnoreFilters": ["Archive/"], "futureKey": 1}"#,
+        )
+        .unwrap();
+        let mut app = state.app().clone();
+        assert_eq!(app.show_line_number, Some(true));
+        app.readable_line_length = Some(false);
+        state.apply_setting(&SettingChange::App(app)).unwrap();
+        assert_eq!(
+            fs::read_to_string(config.join("app.json")).unwrap(),
+            "{\n  \"showLineNumber\": false,\n  \"vimMode\": true,\n  \"userIgnoreFilters\": [\n    \"Archive/\"\n  ],\n  \"futureKey\": 1,\n  \"readableLineLength\": false\n}"
+        );
+        // The values in hand are the file's now, the rules made from them too.
+        assert_eq!(state.app().show_line_number, Some(false));
+        assert_eq!(state.app().vim_mode, Some(true));
+        assert_eq!(state.app().readable_line_length, Some(false));
+        assert!(state.is_excluded("Archive/Old.md"));
+
+        // The watcher: another program's write is read, Scoria's own is not.
+        fs::write(config.join("app.json"), r#"{"showLineNumber": true}"#).unwrap();
+        assert_eq!(
+            state.config_changed_outside(&config.join("app.json")),
+            Some("app.json")
+        );
+        assert_eq!(state.reload_config("app.json"), Ok(true));
+        assert_eq!(state.app().vim_mode, None);
+        assert!(!state.is_excluded("Archive/Old.md"));
+        assert_eq!(state.config_changed_outside(&config.join("app.json")), None);
+        // A file the running app does not follow, and one that is no config.
+        fs::write(config.join("core-plugins.json"), r#"{"graph": false}"#).unwrap();
+        assert_eq!(
+            state.config_changed_outside(&config.join("core-plugins.json")),
+            None
+        );
+        assert_eq!(
+            state.config_changed_outside(&dir.path().join("Alpha.md")),
+            None
+        );
+
+        // Unparseable: the values in hand stay, and so do the file's bytes.
+        fs::write(config.join("app.json"), "{\"showLineNumber\": tr").unwrap();
+        assert!(state.reload_config("app.json").is_err());
+        assert_eq!(state.app().show_line_number, Some(true));
+        let mut app = state.app().clone();
+        app.readable_line_length = Some(true);
+        assert!(state.apply_setting(&SettingChange::App(app)).is_err());
+        assert_eq!(
+            fs::read_to_string(config.join("app.json")).unwrap(),
+            "{\"showLineNumber\": tr"
+        );
+
+        // A bookmark added by each side, and a property type by each side.
+        fs::write(
+            config.join("bookmarks.json"),
+            r#"{"items":[{"type":"file","ctime":1,"path":"Beta.md"}]}"#,
+        )
+        .unwrap();
+        state
+            .update_bookmarks(|b| b.push(Bookmark::file("Alpha.md", None, None, 2)))
+            .unwrap();
+        let paths = |b: &Bookmarks| -> Vec<String> {
+            b.items
+                .iter()
+                .filter_map(|i| i.path().map(String::from))
+                .collect()
+        };
+        assert_eq!(paths(&state.bookmarks()), ["Beta.md", "Alpha.md"]);
+        assert_eq!(
+            paths(&state.vault().bookmarks().unwrap()),
+            ["Beta.md", "Alpha.md"]
+        );
+
+        fs::write(
+            config.join("types.json"),
+            "{\"types\": {\"prio\": \"number\"}, \"futureKey\": 1}",
+        )
+        .unwrap();
+        let types = state
+            .assign_property_type("due", scoria_formats::properties::PropertyType::Date)
+            .unwrap();
+        assert_eq!(types.types.get("prio").map(String::as_str), Some("number"));
+        assert_eq!(
+            fs::read_to_string(config.join("types.json")).unwrap(),
+            "{\n  \"types\": {\n    \"prio\": \"number\",\n    \"aliases\": \"aliases\",\n    \"cssclasses\": \"multitext\",\n    \"tags\": \"tags\",\n    \"due\": \"date\"\n  },\n  \"futureKey\": 1\n}"
+        );
+        // Renamed here while another program types one more: the old name
+        // leaves the file, the other program's entry stays.
+        let text = fs::read_to_string(config.join("types.json")).unwrap();
+        fs::write(
+            config.join("types.json"),
+            text.replace(
+                "\"prio\": \"number\",",
+                "\"prio\": \"number\",\n    \"outside\": \"checkbox\",",
+            ),
+        )
+        .unwrap();
+        state.rename_property_type("due", "deadline").unwrap();
+        assert_eq!(
+            fs::read_to_string(config.join("types.json")).unwrap(),
+            "{\n  \"types\": {\n    \"prio\": \"number\",\n    \"outside\": \"checkbox\",\n    \"aliases\": \"aliases\",\n    \"cssclasses\": \"multitext\",\n    \"tags\": \"tags\",\n    \"deadline\": \"date\"\n  },\n  \"futureKey\": 1\n}"
+        );
+        assert_eq!(
+            state
+                .property_types()
+                .types
+                .get("outside")
+                .map(String::as_str),
+            Some("checkbox")
         );
     }
 

@@ -64,18 +64,69 @@ impl Editing {
             self.marked.clone(),
         ))
     }
+}
+
+/// A one-line field the platform's input method can compose text in: what
+/// the functions below need of it. The title fields are one, and so is the
+/// field a table cell or a property row is typed into
+/// ([`crate::properties::Field`]).
+pub trait Composing {
+    fn text(&self) -> &str;
+    /// The selected bytes, or an empty range at the caret.
+    fn selection(&self) -> Range<usize>;
+    /// Whether the caret is before the selection's anchor.
+    fn reversed(&self) -> bool;
+    /// The bytes an open composition will replace with its committed text.
+    fn marked(&self) -> Option<Range<usize>>;
+    fn set_marked(&mut self, marked: Option<Range<usize>>);
+    /// Puts `insert` in the place of `range` with the caret behind it, and
+    /// says how many bytes landed: a field drops what it cannot hold.
+    fn replace(&mut self, range: Range<usize>, insert: &str) -> usize;
+    /// Puts the caret at `to`, or just before when that is inside a
+    /// character.
+    fn move_to(&mut self, to: usize);
 
     /// Where typed or composed text lands: the range the platform named,
     /// else the composition it has open, else the selection -- so a
     /// keystroke with text selected replaces it.
     fn input_range(&self, range_utf16: Option<Range<usize>>) -> Range<usize> {
-        let text = self.field.text();
+        let text = self.text();
         range_utf16
             .map(|r| {
                 title_field::utf16_to_byte(text, r.start)..title_field::utf16_to_byte(text, r.end)
             })
-            .or_else(|| self.marked.clone())
-            .unwrap_or_else(|| self.field.selection())
+            .or_else(|| self.marked())
+            .unwrap_or_else(|| self.selection())
+    }
+}
+
+impl Composing for Editing {
+    fn text(&self) -> &str {
+        self.field.text()
+    }
+
+    fn selection(&self) -> Range<usize> {
+        self.field.selection()
+    }
+
+    fn reversed(&self) -> bool {
+        self.field.reversed()
+    }
+
+    fn marked(&self) -> Option<Range<usize>> {
+        self.marked.clone()
+    }
+
+    fn set_marked(&mut self, marked: Option<Range<usize>>) {
+        self.marked = marked;
+    }
+
+    fn replace(&mut self, range: Range<usize>, insert: &str) -> usize {
+        self.field.replace(range, insert)
+    }
+
+    fn move_to(&mut self, to: usize) {
+        self.field.move_to(to, false);
     }
 }
 
@@ -234,11 +285,11 @@ pub fn paint(
 // no field open every one of them answers as an empty field would.
 
 pub fn text_for_range(
-    editing: &Editing,
+    editing: &(impl Composing + ?Sized),
     range_utf16: Range<usize>,
     adjusted_range: &mut Option<Range<usize>>,
 ) -> Option<String> {
-    let text = editing.field.text();
+    let text = editing.text();
     let start = title_field::utf16_to_byte(text, range_utf16.start);
     let end = title_field::utf16_to_byte(text, range_utf16.end);
     adjusted_range
@@ -246,19 +297,19 @@ pub fn text_for_range(
     Some(text[start..end].to_string())
 }
 
-pub fn selected_text_range(editing: &Editing) -> UTF16Selection {
-    let text = editing.field.text();
-    let selection = editing.field.selection();
+pub fn selected_text_range(editing: &(impl Composing + ?Sized)) -> UTF16Selection {
+    let text = editing.text();
+    let selection = editing.selection();
     UTF16Selection {
         range: title_field::byte_to_utf16(text, selection.start)
             ..title_field::byte_to_utf16(text, selection.end),
-        reversed: editing.field.reversed(),
+        reversed: editing.reversed(),
     }
 }
 
-pub fn marked_text_range(editing: &Editing) -> Option<Range<usize>> {
-    let marked = editing.marked.clone()?;
-    let text = editing.field.text();
+pub fn marked_text_range(editing: &(impl Composing + ?Sized)) -> Option<Range<usize>> {
+    let marked = editing.marked()?;
+    let text = editing.text();
     Some(
         title_field::byte_to_utf16(text, marked.start)
             ..title_field::byte_to_utf16(text, marked.end),
@@ -266,29 +317,30 @@ pub fn marked_text_range(editing: &Editing) -> Option<Range<usize>> {
 }
 
 pub fn replace_text_in_range(
-    editing: &mut Editing,
+    editing: &mut (impl Composing + ?Sized),
     range_utf16: Option<Range<usize>>,
     new_text: &str,
 ) {
     let range = editing.input_range(range_utf16);
-    editing.field.replace(range, new_text);
-    editing.marked = None;
+    editing.replace(range, new_text);
+    editing.set_marked(None);
 }
 
 pub fn replace_and_mark_text_in_range(
-    editing: &mut Editing,
+    editing: &mut (impl Composing + ?Sized),
     range_utf16: Option<Range<usize>>,
     new_text: &str,
     new_selected_range: Option<Range<usize>>,
 ) {
     let range = editing.input_range(range_utf16);
-    let landed = editing.field.replace(range.clone(), new_text);
+    let landed = editing.replace(range.clone(), new_text);
     let marked = range.start..range.start + landed;
     if let Some(selected) = new_selected_range {
         let at = marked.start + title_field::utf16_to_byte(new_text, selected.end);
-        editing.field.move_to(at, false);
+        editing.move_to(at.min(marked.end));
     }
-    editing.marked = Some(marked);
+    // An empty composition is one that was cancelled.
+    editing.set_marked(Some(marked).filter(|m| !m.is_empty()));
 }
 
 /// Where the composition sits on screen, which is what the input method
@@ -458,6 +510,118 @@ mod tests {
         replace_text_in_range(&mut editing, None, "Gamma");
         assert_eq!(editing.field.text(), "Gamma");
         assert_eq!(editing.marked, None);
+    }
+
+    use crate::properties::{Field, Part, Target};
+
+    /// Runs one check over each kind of field a composition can be in: a
+    /// title, a property's key or value, and a list's pill. A table cell's
+    /// is the value kind.
+    fn each_field(text: &str, check: impl Fn(&mut dyn Composing)) {
+        check(&mut Editing::new(text));
+        let old = || Target::Existing("key".into());
+        check(&mut Field::new(old(), Part::Key, text));
+        check(&mut Field::new(old(), Part::Value, text));
+        check(&mut Field::new(Target::New, Part::Key, text));
+        check(&mut Field::item("key", vec!["a".into(), text.into()], 1));
+    }
+
+    /// The platform counts in UTF-16: `é𝒳` is three units and six bytes.
+    #[test]
+    fn a_composition_is_counted_in_utf16_after_multi_byte_text() {
+        each_field("é𝒳", |field| {
+            replace_and_mark_text_in_range(field, None, "に𝒳ほ", Some(1..3));
+            assert_eq!(field.text(), "é𝒳に𝒳ほ");
+            assert_eq!(field.marked(), Some(6..16));
+            assert_eq!(marked_text_range(field), Some(3..7));
+            // The input method's caret inside its composition.
+            assert_eq!(selected_text_range(field).range, 6..6);
+            let mut adjusted = None;
+            let read = text_for_range(field, 3..4, &mut adjusted);
+            assert_eq!((read.as_deref(), adjusted), (Some("に"), Some(3..4)));
+            // A range the platform names is the bytes it names, and one past
+            // the end stops there.
+            replace_text_in_range(field, Some(1..3), "x");
+            assert_eq!(field.text(), "éxに𝒳ほ");
+            replace_text_in_range(field, Some(6..90), "!");
+            assert_eq!(field.text(), "éxに𝒳ほ!");
+        });
+    }
+
+    /// Committing replaces the composition alone, wherever the caret in it
+    /// is, and the text around it keeps its bytes.
+    #[test]
+    fn a_commit_takes_the_compositions_place() {
+        each_field("ab", |field| {
+            field.move_to(1);
+            replace_and_mark_text_in_range(field, None, "´", None);
+            replace_and_mark_text_in_range(field, None, "´", Some(0..0));
+            assert_eq!(selected_text_range(field).range, 1..1);
+            replace_text_in_range(field, None, "é");
+            assert_eq!((field.text(), field.marked()), ("aéb", None));
+            assert_eq!(field.selection(), 3..3);
+        });
+    }
+
+    /// A cancel arrives as an empty composition, an empty commit or the
+    /// marked range emptied, by platform; each leaves the text as it was.
+    #[test]
+    fn a_cancelled_composition_leaves_nothing() {
+        let cancels: [fn(&mut dyn Composing); 3] = [
+            |field| replace_and_mark_text_in_range(field, None, "", None),
+            |field| replace_text_in_range(field, None, ""),
+            |field| {
+                let marked = marked_text_range(field);
+                assert!(marked.is_some());
+                replace_text_in_range(field, marked, "")
+            },
+        ];
+        for cancel in cancels {
+            each_field("a字b", |field| {
+                field.move_to(4);
+                replace_and_mark_text_in_range(field, None, "ni", None);
+                assert_eq!(field.text(), "a字nib");
+                cancel(field);
+                assert_eq!((field.text(), field.marked()), ("a字b", None));
+                assert_eq!(field.selection(), 4..4);
+            });
+        }
+    }
+
+    /// Composing over a selection replaces it once, and the commit then
+    /// replaces the composition, not more.
+    #[test]
+    fn a_composition_replaces_a_selection() {
+        let mut editing = Editing::new("one 字 two");
+        editing.field.click(4, 2, false);
+        assert_eq!(selected_text_range(&editing).range, 4..5);
+        replace_and_mark_text_in_range(&mut editing, None, "zi", None);
+        replace_and_mark_text_in_range(&mut editing, None, "zi4", None);
+        assert_eq!(editing.field.text(), "one zi4 two");
+        replace_text_in_range(&mut editing, None, "自");
+        assert_eq!(editing.field.text(), "one 自 two");
+    }
+
+    /// A key that edits a property field or moves its caret ends the
+    /// composition: the next text goes to the caret, not over old bytes.
+    #[test]
+    fn an_edit_or_a_caret_move_ends_a_fields_composition() {
+        let keys: [fn(&mut Field); 6] = [
+            Field::left,
+            Field::right,
+            Field::home,
+            Field::end,
+            Field::delete,
+            |f| {
+                let _ = f.backspace(None);
+            },
+        ];
+        for key in keys {
+            let mut field = Field::new(Target::New, Part::Value, "ab");
+            replace_and_mark_text_in_range(&mut field, None, "に", None);
+            key(&mut field);
+            assert_eq!(field.marked, None);
+        }
     }
 
     /// An input method's composition is replaced by its next one rather

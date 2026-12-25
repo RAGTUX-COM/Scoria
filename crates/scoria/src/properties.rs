@@ -12,7 +12,9 @@
 
 use crate::reading::model::{InlineStyle, LinkTarget, RichText};
 use scoria_formats::properties::{Change, PropertyType, Value};
+use std::cell::Cell;
 use std::ops::Range;
+use std::rc::Rc;
 
 /// Fold id of the properties block, in the same space as the callout title
 /// ids the views keep fold state under. Those are small counters from the
@@ -284,6 +286,29 @@ impl ListEdit {
     }
 }
 
+/// Where a field's caret was last drawn, in window coordinates. Every clone
+/// of the field shares it, so what the renderer's copy records is what the
+/// input method is told, whichever surface drew the field.
+#[derive(Debug, Clone, Default)]
+pub struct CaretBox(Rc<Cell<Option<gpui::Bounds<gpui::Pixels>>>>);
+
+impl CaretBox {
+    pub fn get(&self) -> Option<gpui::Bounds<gpui::Pixels>> {
+        self.0.get()
+    }
+
+    pub fn set(&self, bounds: gpui::Bounds<gpui::Pixels>) {
+        self.0.set(Some(bounds));
+    }
+}
+
+/// Two fields are the same whatever was drawn.
+impl PartialEq for CaretBox {
+    fn eq(&self, _: &CaretBox) -> bool {
+        true
+    }
+}
+
 /// One properties field being typed into. The editor owns the text while a
 /// field is open and turns it into a [`Change`] on commit, so the document
 /// only changes once per field rather than on every keystroke.
@@ -294,6 +319,11 @@ pub struct Field {
     pub text: String,
     /// Byte offset of the caret in `text`.
     pub cursor: usize,
+    /// The bytes an open composition of the input method will replace with
+    /// its committed text. Any other edit or caret move drops it.
+    pub marked: Option<Range<usize>>,
+    /// Where the caret was last drawn.
+    pub caret: CaretBox,
     /// The text the field opened with. A value nobody typed into writes
     /// nothing: re-reading it would serialize the value again, and
     /// `aliases: [One, "Two, with comma"]` does not survive that round trip.
@@ -313,6 +343,8 @@ impl Field {
             was: text.clone(),
             text,
             cursor,
+            marked: None,
+            caret: CaretBox::default(),
             list: None,
         }
     }
@@ -325,10 +357,18 @@ impl Field {
     }
 
     pub fn insert(&mut self, s: &str) {
+        self.replace(self.cursor..self.cursor, s);
+        self.marked = None;
+    }
+
+    /// Puts `s` in the place of `range` with the caret behind it, and says
+    /// how many bytes landed.
+    fn replace(&mut self, range: Range<usize>, s: &str) -> usize {
         // A newline would break the row; property fields are single line.
         let clean: String = s.chars().filter(|c| *c != '\n' && *c != '\r').collect();
-        self.text.insert_str(self.cursor, &clean);
-        self.cursor += clean.len();
+        self.cursor = range.start + clean.len();
+        self.text.replace_range(range, &clean);
+        clean.len()
     }
 
     /// Backspace. In the trailing input of a list value this is not a
@@ -342,6 +382,7 @@ impl Field {
     /// See [`pill_step`] for the gesture itself.
     #[must_use]
     pub fn backspace(&mut self, selected: Option<usize>) -> PillStep {
+        self.marked = None;
         match pill_step(self, selected) {
             PillStep::Text => {
                 if let Some(prev) = self.prev_boundary() {
@@ -355,28 +396,33 @@ impl Field {
     }
 
     pub fn delete(&mut self) {
+        self.marked = None;
         if let Some(next) = self.next_boundary() {
             self.text.replace_range(self.cursor..next, "");
         }
     }
 
     pub fn left(&mut self) {
+        self.marked = None;
         if let Some(prev) = self.prev_boundary() {
             self.cursor = prev;
         }
     }
 
     pub fn right(&mut self) {
+        self.marked = None;
         if let Some(next) = self.next_boundary() {
             self.cursor = next;
         }
     }
 
     pub fn home(&mut self) {
+        self.marked = None;
         self.cursor = 0;
     }
 
     pub fn end(&mut self) {
+        self.marked = None;
         self.cursor = self.text.len();
     }
 
@@ -413,6 +459,41 @@ impl Field {
 // item, while a click on a pill opens that item alone and its own remove
 // control ([`remove_item`]) drops it.
 
+impl crate::inline_field::Composing for Field {
+    fn text(&self) -> &str {
+        &self.text
+    }
+
+    /// These fields have no selection, only a caret.
+    fn selection(&self) -> Range<usize> {
+        self.cursor..self.cursor
+    }
+
+    fn reversed(&self) -> bool {
+        false
+    }
+
+    fn marked(&self) -> Option<Range<usize>> {
+        self.marked.clone()
+    }
+
+    fn set_marked(&mut self, marked: Option<Range<usize>>) {
+        self.marked = marked;
+    }
+
+    fn replace(&mut self, range: Range<usize>, insert: &str) -> usize {
+        Field::replace(self, range, insert)
+    }
+
+    fn move_to(&mut self, to: usize) {
+        let mut to = to.min(self.text.len());
+        while !self.text.is_char_boundary(to) {
+            to -= 1;
+        }
+        self.cursor = to;
+    }
+}
+
 impl Field {
     /// A field on one item of a list-shaped value. An `index` past the last
     /// item opens an empty field that appends.
@@ -425,6 +506,8 @@ impl Field {
             was: text.clone(),
             text,
             cursor,
+            marked: None,
+            caret: CaretBox::default(),
             list: Some(ListEdit { items, index }),
         }
     }

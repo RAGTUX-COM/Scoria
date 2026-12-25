@@ -859,6 +859,10 @@ row goes to the end of the line before the table, and Escape **writes** the cell
 Obsidian what was typed is already in the note. Any other caret move or a click that is not on a cell
 closes the field first, so the keys can never go to a cell the caret has left. A click into a cell re-pads
 the table as Obsidian's does (`open_cell`, `repad_table_at`). **Not matched:** the re-pad while typing, next.
+None of it moves the view unless the caret's row would be off screen, however tall the table is: a clicked
+cell stays under the pointer, and a key that opens a cell scrolls the least that shows its row
+([[Development#The view under a table cell, and composing in a field, 2026-12-24]]; Scoria's own rule, not
+probed in Obsidian).
 See [[UI parity backlog#The table cell keyboard is a field that never lets go]].
 
 ### Typing into an empty table cell, 2026-12-24
@@ -4990,6 +4994,18 @@ Preview rows; whether the `**` in that pass's backspace rows was typed or
 planted; the caret inside a rendered inline-code widget in Live Preview, which
 cannot be reached by offset; and behavior under Vim mode, on mobile, or with
 an IME composition in flight.
+
+### Composing text in a field
+
+Scoria's rule, not probed in Obsidian, whose fields are elements the browser composes in. Text an input
+method composes (Chinese, Japanese, Korean, a dead key's accent) goes to the field that is open, and to the
+document only when none is: the inline title, a table cell, a property's key, value or list item, in Live
+Preview, the File properties pane and the reading view alike. The next step of a composition replaces the
+last, the commit replaces the composition, and cancelling it leaves the text as it was. Any other edit or
+caret move ends it. A table cell's composition is written to the note as its keys are, all of them in the
+cell's one undo step; a property's reaches the note when the field commits, which is one step. The
+candidate window is told the field's caret (in the title, the text's own position). With only a
+property's type menu open in the pane or the reading view, typed and composed text goes nowhere.
 
 ## Observed attachment paste behavior, Obsidian 1.14.4
 

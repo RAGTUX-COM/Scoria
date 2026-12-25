@@ -9905,8 +9905,133 @@ Where Scoria does not follow codemirror-vim:
   drawn from top right to bottom left starts one column past its right edge.
 - `$` then `h` is a column again (as in Vim); codemirror-vim keeps the block ragged until a
   motion that can leave an infinite column.
-- `.` does not repeat a visual-mode change, block or not, and a count before `Ctrl-V` is
-  ignored (codemirror-vim selects that many characters).
+- A count before `Ctrl-V` is ignored (codemirror-vim selects that many characters).
+- `Ctrl-V` keeps the column `j` and `k` were aiming for, so `j`, `Ctrl-V`, `k` goes back to
+  it and `$`, `Ctrl-V`, `j` is ragged. In codemirror-vim `Ctrl-V` is an action like `v`, and
+  clears it (see the next section).
+
+`.` after a change made in a block is in
+[[#Vim repeat, the goal column and macros, from codemirror-vim's source]].
+
+## Vim repeat, the goal column and macros, from codemirror-vim's source
+
+Not probed in Obsidian: written from the source and the tests of codemirror-vim
+(`@replit/codemirror-vim` 6.4.0 and its `@replit/codemirror-vim-core` 0.1.0, `vim.js` and
+`test/vim_test.js`), the Vim mode Obsidian's editor runs. Built on 2026-12-25. Where
+codemirror-vim differs from Vim, Scoria follows codemirror-vim, except where the last list
+says otherwise.
+
+**`.`, the last change again** (`repeatLastEdit`):
+
+- **A count replaces the change's own**, it does not multiply it: `2dw` then `3.` deletes
+  three words. The count stays: the next plain `.` deletes three again
+  (`repeatOverride`). For `i`, `a`, `I`, `A`, `o` and `O` it is how many times the typed
+  text goes in (`3ix<Esc>` then `.` types three, `2.` two); for an operator that ends in
+  insert mode it is the motion's, and the text is typed once (`cw` then `2.` changes two
+  words to one copy of it). `3o` opens three lines, and so does `3.` after `o`.
+- **`p`, `P`, `J` and `r` keep the count they were typed with**: they are actions, and a
+  count before `.` does not reach an action. `3.` after `rx` replaces one character.
+- **An operator from visual mode is repeated over a selection of the same extent that
+  starts at the cursor** (`lastSel`): `d`, `x`, `X`, `D`, `c`, `s`, `S`, `C`, `R`, `>`,
+  `<`, `~`, `u`, `U`, `g~`, `gu` and `gU`. Only the distances
+  between the selection's two ends are kept, not which end the cursor was on, so a
+  selection made backwards is repeated forwards.
+  - Within one line: as many characters, from the cursor.
+  - Over several lines: as many lines, ending in the cursor's column of the last one
+    (not the column it ended in the first time).
+  - `V`: as many lines.
+  - `Ctrl-V`: a block as many lines high and as many columns wide, its top left corner at
+    the cursor; ragged again if `$` made it so. The width is kept where the block's last
+    line is shorter, and a block reaching past the last line stops there.
+  - `c` and its kin type the text again after it, on every line of a block.
+  - The reselection is the one `gv` then selects.
+- **A block's `I` or `A` is repeated as its text only**, at the cursor's column on the
+  cursor's line and as many lines below it as the block was high
+  (`repeatInsertModeChanges`): not at the block's old place, and for `A` not after a
+  block's width, which codemirror-vim's own test leaves as a TODO. The cursor ends one
+  column right of where it was. Outside a block, a visual `I` or `A` is repeated as its
+  text at the cursor, a count's times.
+- **`r`, `J` and `p` from visual mode are repeated as normal mode's**: codemirror-vim keeps
+  no selection for an action, so `.` is `r` and the same character on one character, `J`
+  on two lines, `p` of the unnamed register at the cursor.
+- **One undo step** for one `.`.
+
+**The column `j` and `k` aim for** (`lastHPos`, read only while `lastMotion` is a vertical
+motion, `$` or `|`):
+
+- `j`, `k` and the scroll keys keep it through shorter lines; `$` makes it every line's
+  end, and `5|` makes it column 5 even on a line too short to stand there.
+- **Any other finished command drops it**, and the next `j` or `k` starts from the column
+  the cursor is in: every other motion (a search, a mark, a find, `w`), every operator
+  (`dd`, `x`, `>>`, `~`, a yank too), `p`, `u` and `Ctrl-R`, `J`, `r`, `.`, `m`, `v` and `V`,
+  `gv`, `Ctrl-O` and `Ctrl-I`, `q` and `@`, the `z` keys, entering insert mode and leaving
+  it. So `j`, `dd`, `j` goes down in the column `dd` left the cursor in, not the one the
+  first `j` remembered. A count being typed, a register being named and Escape are not
+  commands and keep it.
+- **A cursor moved from outside drops it**: a click, a command of the editor's, another
+  file opened in the tab.
+
+**Macros** (`enterMacroRecordMode`, `replayMacro`, `executeMacroRegister`):
+
+- **`q{register}` starts recording, `q` ends it**, in normal and visual mode. A register is
+  a letter or a digit; `q` followed by anything else records nothing. While it records,
+  `recording @a` shows along the bottom of the editor, where the `/` line shows (the
+  control socket's `state.editor.vim_recording` is the register, or null). A letter in
+  either case names the same register, and recording empties it first: `qA` does not
+  append.
+- **In insert mode `q` is a letter.** What insert mode typed is recorded when Escape leaves
+  it, as text, beside the keys: the register's text is the keys pressed outside insert
+  mode (`qaifoo<Esc>q` leaves `i` in `a`), which is what `"ap` puts.
+- **The register is an ordinary one.** Its text is the keys, the named ones as
+  `<Esc>`, `<CR>`, `<BS>`, `<Del>`, `<Space>`, `<Left>`, `<Right>`, `<Up>`, `<Down>`,
+  `<Home>`, `<End>` and `<C-v>`; `"ap` puts it, and text yanked or deleted into a register
+  plays as keys (`"ayy` on a line reading `dw`, then `@a`). A line break in the text is no
+  key. An upper-case name on a yank or delete appends to the register (`"Ayw`), which
+  becomes line-wise once anything line-wise is added, and the unnamed register takes the
+  whole.
+- **`@{register}` plays it, `@@` the one last played or recorded**, a count that many
+  times. `@"` is the unnamed register and `@+` the clipboard. An empty register plays
+  nothing. `@:` runs the last `:` line again, a count's times (the `:` register, which
+  only `@` reads), and `@@` after it does too.
+- **Undo takes back one replayed change at a time**, not the macro: codemirror-vim hands
+  each replayed key to the editor as it would a typed one, and nothing groups them.
+- **A recording belongs to the editor it was started in** and goes on over another file
+  opened in that tab; it ends with `q` there and nothing else.
+
+Where Scoria does not follow codemirror-vim:
+
+- **A command that fails ends the replay**, the rest of the macro, its count and any macro
+  that called it, as in Vim: a motion with nowhere to go (`j` on the last line, `l` at a
+  line's end, `w` at the note's end), a search or find with no match, an unset mark, a text
+  object that is not there, `x` on an empty line, `r` with too few characters, `p` of an
+  empty register, an unknown key. codemirror-vim has no such rule: `executeMacroRegister`
+  feeds every key whatever the last one did, so `10@a` of a macro ending in `j` runs ten
+  times on the last line.
+- **A macro may play itself**, which is how Vim macros loop until a command fails: while
+  `qa` records, `@a` plays nothing, and on replay it goes round until a command fails. One
+  that never fails is cut off after 100,000 keys or three seconds, whichever comes first
+  (the keys are fed in one go with the window waiting, and a macro that grows the text as
+  it runs, `qaP@aq`, slows with every round), and so are macros nested 200 deep. What it
+  did by then stays, a change to an undo step. In codemirror-vim `@a` while recording `a`
+  recurses until the JavaScript stack overflows.
+- **The `/`, `?` and `:` lines are recorded as typed**, in the register's text
+  (`/two<CR>`). codemirror-vim records a search's text beside the keys, as it does insert
+  mode's, and does not record a `:` line at all: replaying one opens the empty prompt.
+- **`q` that `f`, `t`, `r`, `m`, `"` or a mark is waiting for is that character**, and is
+  recorded. In codemirror-vim any `q` pressed outside insert mode ends the recording.
+- **`.` after `@a` repeats the macro's last change**, as Vim does. codemirror-vim records
+  no change while it replays, though the text the macro last typed replaces the one `.`
+  remembers (its `macro_insert_repeat` passes either way).
+- **A register yanked into and then played types its own insert-mode text**: the keys up
+  to `<Esc>` after an `i` or an `A` are the text. codemirror-vim has no recorded text for
+  them and throws.
+- **Only a change is `.`'s to repeat.** In codemirror-vim a yank is recorded too, so `x`,
+  `yw`, `.` yanks again.
+- **Registers and a recording are the editor's**, one set a pane. codemirror-vim keeps both
+  for the whole app, so there a recording started in one pane takes the keys pressed in
+  the next, and a macro recorded in one plays in the other.
+- **`.` with no change yet to repeat does nothing**, and a `.` is never part of the change
+  it repeats.
 
 ## Observed editor context menu and view header actions, Obsidian 1.14.5 (installer build 1.13.7)
 

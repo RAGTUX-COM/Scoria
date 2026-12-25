@@ -2576,6 +2576,7 @@ impl Editor {
             "suggest": self.describe_suggest(),
             "vim": self.vim_mode_name(),
             "vim_prompt": self.vim.as_ref().and_then(|v| v.prompt()),
+            "vim_recording": self.vim.as_ref().and_then(|v| v.recording()),
         });
         if text {
             out["text"] = serde_json::Value::String(self.buf.text().to_string());
@@ -8403,8 +8404,14 @@ impl Render for Editor {
         self.palette = Palette::from_theme(&theme);
         let base = theme.base_font_size;
         let panel = self.find.open.then(|| self.render_find_panel(&theme, cx));
-        // Vim's `/`, `?` and `:` line, along the bottom while it is typed.
-        let prompt = self.vim.as_ref().and_then(|v| v.prompt()).map(|text| {
+        // Vim's `/`, `?` and `:` line, along the bottom while it is typed,
+        // and `recording @a` there while `q` records, as codemirror-vim
+        // shows it.
+        let prompt = self.vim.as_ref().and_then(|v| {
+            v.prompt()
+                .or_else(|| v.recording().map(|r| format!("recording @{r}")))
+        });
+        let prompt = prompt.map(|text| {
             div()
                 .absolute()
                 .bottom_0()

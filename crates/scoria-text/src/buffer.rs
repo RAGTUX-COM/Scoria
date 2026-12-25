@@ -1364,6 +1364,16 @@ impl TextBuffer {
         self.history.undo.push(first);
     }
 
+    /// Makes the cursors as they are now the ones a redo of the last undo
+    /// step comes back to: a command that placed the cursor itself after
+    /// its edits (Vim's, through `edit_many`) says so with this.
+    pub fn redo_to_cursor(&mut self) {
+        let after = self.cursors();
+        if let Some(step) = self.history.undo.last_mut() {
+            step.after = after;
+        }
+    }
+
     /// Whether anything is on the undo stack, for a test that wants to
     /// wind a buffer all the way back.
     pub fn can_undo(&self) -> bool {

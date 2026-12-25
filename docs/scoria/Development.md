@@ -685,6 +685,22 @@ does is in the paragraph "Scoria, with edits not yet saved" of
   could be. The buffer keeps the text of the bytes last read or written (`disk_text`), where it had
   only a fingerprint, since that is what both sides are a change to. Line endings and the byte order
   mark are the outside file's. More than 4000 changed lines a side are one change, not compared.
+  A review the same day found that the slide was not enough: a diff also chooses among equally short
+  tellings that no slide reaches, and one merge in 110 of small texts with many repeated and blank
+  lines came out as `git merge-file` calls a conflict or merges otherwise, or hung on which side was
+  called ours. Now only a line that *every* longest common subsequence pairs the same way counts as
+  untouched (`hunks`). Of 3.2 million random triples, the 964,478 that merge are all byte for byte
+  git's clean merge.
+- **What the review changed besides**, each reproduced first in the debug build. A save that ran out of
+  disk left the file cut short, and the next save merged the cut as somebody's deletion:
+  `write_no_follow` puts the old bytes back. A file written in parts was merged half and saved over
+  while its writer went on: a merge waits until the file has been left alone for a second, for ten
+  at most (`just_written`). A table cell is open for as long as the caret is in the table, and a merge
+  waited for it with no notice and nothing saved: the cell is opened again on its text instead, and
+  what a merge does wait for is named after two seconds. A change to a note the autosave had just
+  made clean reloaded the buffer under an open composition, whose half stayed in the text beside
+  what was committed, and closed an open cell: `Editor::reload` merges then. The Note composer's
+  "Merge" took a source with kept edits from the disk and deleted it, edits and all: it refuses.
 - **Undo.** The step a merge or "Use the version on disk" makes is marked `outside`; undoing one makes
   the buffer *withheld* (`is_withheld`) and redo ends that. A withheld text is neither saved nor merged
   again: the first would write over the other program without a word, the second would put back at the
@@ -717,8 +733,7 @@ quitting, and a folder that cannot be written to.
 
 **Not covered:** a quit by signal or a crash; the desktop's own close button, which asks the same
 `on_quit` as "Close window" but was not pressed; the relaunch from Settings; a folder with kept edits
-deleted in Scoria; a merge waiting for a composition, a table cell or a property field (the link popup
-was driven); a click on a notice's button. The copy written at quit is named in a notice nobody sees, and
+deleted in Scoria; a merge waiting for a composition; a click on a notice's button. The copy written at quit is named in a notice nobody sees, and
 only the moment between the last comparison and the write is open, as before.
 
 ### A folder copy that says what it left out, 2026-12-25

@@ -1442,6 +1442,20 @@ impl Editor {
     /// Replaces the buffer after the file changed on disk, keeping the
     /// cursor and scroll position where they were (clamped to the new text).
     pub fn reload(&mut self, raw: String, cx: &mut Context<Self>) {
+        // Something being typed keeps its place, which a buffer loaded anew
+        // has none of: an input method's next keys would go in beside the
+        // half composed text instead of over it, and a table cell's to
+        // wherever its offset is now. The autosave leaves the buffer clean
+        // in the middle of both.
+        if self.buf.marked.is_some() || self.table_field.is_some() {
+            if self.table_field.as_ref().is_some_and(|c| c.typed.is_none()) {
+                // Its text is in no document yet.
+                self.commit_table_field(None, cx, None);
+            }
+            if self.merge_file(&raw, cx) || self.buf.is_dirty() {
+                return;
+            }
+        }
         let (head, anchor) = (self.buf.head, self.buf.anchor);
         self.suggest = None;
         self.table_field = None;
@@ -1469,17 +1483,44 @@ impl Editor {
 
     /// Takes in what another program wrote to the note beside the unsaved
     /// edits, as one undo step ([`scoria_text::TextBuffer::merge_file`]).
-    /// The caret, an open composition and the lines on screen stay with
-    /// their text. False, with nothing changed, when the two are in each
-    /// other's way.
+    /// The caret, an open composition, an open table cell and the lines on
+    /// screen stay with their text. False, with nothing changed, when the two
+    /// are in each other's way.
     pub fn merge_file(&mut self, raw: &str, cx: &mut Context<Self>) -> bool {
         let Some(edits) = self.buf.merge_plan(raw) else {
             return false;
         };
-        let top = self.top_after(&edits);
+        let (top, cell) = (self.top_after(&edits), self.cell_after(&edits));
         self.buf.merge_file(raw);
         self.took_outside(top, cx);
+        self.reopen_cell(cell, cx);
         true
+    }
+
+    /// The open table cell once `edits` are made: an offset in it, its text
+    /// and the caret there. `None` for a cell whose text is not in the
+    /// document until it is left.
+    fn cell_after(&self, edits: &[(Range<usize>, String)]) -> Option<(usize, String, usize)> {
+        let cell = self.table_field.as_ref()?;
+        let at = cell.typed.as_ref()?.text_start();
+        let at = scoria_text::merge::moved_offset(self.buf.text(), edits, at);
+        Some((at, cell.field.text.clone(), cell.field.cursor))
+    }
+
+    fn reopen_cell(&mut self, cell: Option<(usize, String, usize)>, cx: &mut Context<Self>) {
+        let Some((at, text, cursor)) = cell else {
+            return;
+        };
+        self.open_cell(at..at, cx);
+        // Spaces at the ends of what is typed are padding to the table, so
+        // the text is the field's own.
+        match self.table_field.as_mut() {
+            Some(open) if open.field.text.trim() == text.trim() => {
+                (open.field.text, open.field.cursor) = (text, cursor);
+                self.sync_table_field(cx);
+            }
+            _ => {}
+        }
     }
 
     /// Replaces the unsaved edits with the file, as one step undo can take
@@ -1492,9 +1533,10 @@ impl Editor {
     /// Makes `edits`, another program's change that the canvas merged for a
     /// card, as one undo step.
     pub fn take_outside(&mut self, edits: Vec<(Range<usize>, String)>, cx: &mut Context<Self>) {
-        let top = self.top_after(&edits);
+        let (top, cell) = (self.top_after(&edits), self.cell_after(&edits));
         self.buf.take_outside(edits);
         self.took_outside(top, cx);
+        self.reopen_cell(cell, cx);
     }
 
     /// The line at the top of the view once `edits` are made.
@@ -1519,12 +1561,15 @@ impl Editor {
     }
 
     /// Whether something is open that holds places in the text or text of
-    /// its own: a composition, a table cell, a property field or its menu,
-    /// the autocompletion popup. A merge would move the text from under it,
-    /// and waits until it is done.
+    /// its own: a composition, a property field or its menu, the
+    /// autocompletion popup, a cell of a callout's table. A merge would move
+    /// the text from under it, and waits until it is done. Any other table
+    /// cell is open for as long as the caret is in its table, which can be
+    /// hours: a merge opens it again on its text.
     pub fn is_mid_input(&self) -> bool {
+        let cell = self.table_field.as_ref();
         self.buf.marked.is_some()
-            || self.table_field.is_some()
+            || cell.is_some_and(|c| c.typed.is_none() || c.field.marked.is_some())
             || self.property_field.is_some()
             || self.property_menu.is_some()
             || self.suggest.is_some()

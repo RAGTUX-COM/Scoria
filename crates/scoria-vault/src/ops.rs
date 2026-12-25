@@ -393,7 +393,9 @@ impl Vault {
         };
         for n in 1.. {
             let target = join(folder, &format!("{stem} {n}{ext}"));
-            if self.exists(&target) {
+            // A link whose target is gone has the name too.
+            let taken = std::fs::symlink_metadata(self.absolute(&target)).is_ok();
+            if taken || self.exists(&target) {
                 continue;
             }
             validate_path(&target)?;
@@ -1250,7 +1252,8 @@ mod tests {
         std::fs::create_dir_all(&root).unwrap();
         std::os::unix::fs::symlink(dir.path().join("out.md"), root.join("N 1.md")).unwrap();
         let v = Vault::open(&root).unwrap();
-        v.write_copy("N.md", "mine").ok();
+        // Nor in the way: the name is taken, and the next number is free.
+        assert_eq!(v.write_copy("N.md", "mine").unwrap(), "N 2.md");
         assert!(!dir.path().join("out.md").exists());
     }
 

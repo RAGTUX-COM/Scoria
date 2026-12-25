@@ -3236,5 +3236,13 @@ mod tests {
         buf.marked = Some(8..12);
         buf.merge_file(&format!("zero\n{FILE}"));
         assert_eq!(&buf.text()[buf.marked.clone().unwrap()], "MINE");
+        // Saved in the middle of it, with nothing unsaved when the file
+        // changes: the same, and the buffer is the file's still.
+        let saved = buf.file_contents();
+        buf.settle_file(&saved);
+        let theirs = format!("more\n{saved}");
+        assert_eq!(buf.merge_file(&theirs), Takes::Merged);
+        assert_eq!(&buf.text()[buf.marked.clone().unwrap()], "MINE");
+        assert!(buf.text() == theirs && !buf.is_dirty());
     }
 }

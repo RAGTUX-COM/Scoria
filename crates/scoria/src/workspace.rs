@@ -4594,6 +4594,8 @@ pub struct Workspace {
     given_up: Vec<(String, String)>,
     /// Edits are being saved or copied because what holds them goes.
     rescuing: bool,
+    /// Edits that could be saved with another program's change, and wait.
+    merge_waits: Vec<kept::MergeWait>,
     /// The keyboard's place while it is on a notice's buttons, and the
     /// button: its notice's id and which one.
     notice_focus: FocusHandle,
@@ -5687,6 +5689,7 @@ impl Workspace {
             last_loose: 0,
             given_up: Vec::new(),
             rescuing: false,
+            merge_waits: Vec::new(),
             notice_focus: cx.focus_handle(),
             notice_pick: None,
             save_task: None,
@@ -15208,6 +15211,8 @@ impl Workspace {
             (None, Some(state)) => self.show_empty(&state, cx),
             (_, None) => {}
         }
+        // The one timer that went was every group's.
+        self.retry_held(cx);
         self.request_focus_main(cx);
         cx.notify();
     }

@@ -199,6 +199,39 @@ fn is_under(path: &str, under: &str) -> bool {
 /// How often a save may find the file changed again after merging.
 const MERGE_TRIES: usize = 3;
 
+/// A file changed this short a time ago may still be being written: one
+/// written in parts would be merged half, and the other half then lands in
+/// the middle of what the save wrote.
+const STILL_WRITTEN: Duration = Duration::from_secs(1);
+
+/// How long a merge waits for a file that is never left alone (a log).
+const WRITTEN_LONG_ENOUGH: Duration = Duration::from_secs(10);
+
+/// Why a merge that can be done is not done yet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Waits {
+    /// The other program may not be done with the file.
+    Written,
+    /// Something is open in the note ([`Editor::is_mid_input`]).
+    Input,
+}
+
+/// Edits whose merge had to wait, since when, and for what if it still has
+/// to. Forgotten once they are saved, not once they are merged: a file that
+/// changes again before the save must not start the wait anew.
+pub(super) struct MergeWait {
+    key: KeptKey,
+    since: Instant,
+    on: Option<Waits>,
+}
+
+/// Whether the file at `path` was changed so short a time ago that whoever
+/// did may not be done.
+fn just_written(path: &Path) -> bool {
+    let changed = std::fs::metadata(path).and_then(|m| m.modified());
+    changed.is_ok_and(|at| at.elapsed().is_ok_and(|past| past < STILL_WRITTEN))
+}
+
 impl Workspace {
     // ----- what is held, and what its file allows ---------------------------------
 
@@ -363,7 +396,10 @@ impl Workspace {
                 }
             };
             match self.fate_of(held, cx) {
-                (Fate::Refuse(_), _) => return false,
+                (Fate::Refuse(_), _) => {
+                    self.merge_waits.retain(|w| w.key != held.key());
+                    return false;
+                }
                 (Fate::Settled, _) => {
                     self.saved(held, &contents, &absolute, cx);
                     return true;
@@ -385,8 +421,9 @@ impl Workspace {
                 (Fate::Merge, raw) => {
                     let raw = raw.unwrap_or_default();
                     if !self.merge(held, &raw, cx) {
-                        // Something open in the text is in the way of a merge
-                        // for now: tried again once the next save is due.
+                        // Something is in the way of a merge for now
+                        // (`merge_waits`): tried again once the next save is
+                        // due.
                         self.schedule_save(cx);
                         return false;
                     }
@@ -399,6 +436,7 @@ impl Workspace {
 
     /// `contents` is in the file, written here or by somebody else.
     fn saved(&mut self, held: &Held, contents: &str, absolute: &Path, cx: &mut Context<Self>) {
+        self.merge_waits.retain(|w| w.key != held.key());
         let state = self.state.clone();
         match &held.holder {
             Holder::Note(e) => {
@@ -428,15 +466,44 @@ impl Workspace {
         cx.notify();
     }
 
+    /// What the merge of `held` has to wait for, noted in `merge_waits`.
+    /// Nothing once the edits are about to go.
+    fn merge_waits_on(&mut self, held: &Held, cx: &App) -> Option<Waits> {
+        if self.rescuing {
+            return None;
+        }
+        let key = held.key();
+        let since = self.merge_waits.iter().find(|w| w.key == key);
+        let since = since.map_or_else(Instant::now, |w| w.since);
+        let input = match &held.holder {
+            Holder::Note(e) => e.read(cx).is_mid_input(),
+            Holder::Card(c) => c.read(cx).note_mid_input(cx),
+            _ => false,
+        };
+        let file = self
+            .state
+            .as_ref()
+            .map(|s| s.vault().absolute(&held.path))
+            .filter(|_| since.elapsed() < WRITTEN_LONG_ENOUGH);
+        let on = match input {
+            true => Some(Waits::Input),
+            false => file.filter(|f| just_written(f)).map(|_| Waits::Written),
+        };
+        self.merge_waits.retain(|w| w.key != key);
+        self.merge_waits.push(MergeWait { key, since, on });
+        on
+    }
+
     /// Takes another program's `raw` in beside the edits `held` holds. Not
     /// while something open there has places in the text (a composition, a
-    /// table cell, a property field), unless the edits are about to go.
+    /// property field) or the file may still be being written, unless the
+    /// edits are about to go.
     fn merge(&mut self, held: &Held, raw: &str, cx: &mut Context<Self>) -> bool {
+        if self.merge_waits_on(held, cx).is_some() {
+            return false;
+        }
         let changed = match &held.holder {
             Holder::Note(e) => {
-                if !self.rescuing && e.read(cx).is_mid_input() {
-                    return false;
-                }
                 let before = e.read(cx).text().to_string();
                 if !e.update(cx, |e, cx| e.merge_file(raw, cx)) {
                     return false;
@@ -446,13 +513,11 @@ impl Workspace {
                 e.read(cx).text() != before
             }
             Holder::Card(c) => {
-                if !self.rescuing && c.read(cx).note_mid_input(cx) {
+                let merged = c.update(cx, |c, cx| c.merge_note(&held.path, raw, cx));
+                if !merged {
                     return false;
                 }
-                if !c.update(cx, |c, cx| c.merge_note(&held.path, raw, cx)) {
-                    return false;
-                }
-                true
+                merged
             }
             _ => return false,
         };
@@ -506,6 +571,11 @@ impl Workspace {
         if !matches!(self.fate_of(&held, cx).0, Fate::Refuse(_)) {
             self.schedule_save(cx);
         }
+    }
+
+    /// Whether edits made in the file at `path` are in no file, after a save.
+    pub(super) fn holds_unsaved(&self, path: &str, cx: &App) -> bool {
+        self.held(cx).iter().any(|h| same_note(&h.path, path))
     }
 
     /// Saves everything held in a view. Notes go before the cards on them,
@@ -604,12 +674,32 @@ impl Workspace {
             self.rescue(held, cx);
         }
         let mut wanted = Vec::new();
-        for held in self.held(cx) {
-            let (Fate::Refuse(why), _) = self.fate_of(&held, cx) else {
-                continue;
-            };
+        let all = self.held(cx);
+        self.merge_waits
+            .retain(|w| all.iter().any(|h| h.key() == w.key));
+        for held in all {
             let group = held.leaf.as_ref().map(|(g, _)| *g);
             let window = self.window_of_group(group.unwrap_or(self.active_group_id()));
+            // A merge that a save found waiting for what is open in the note
+            // can wait for as long as that stays open, with nothing saved.
+            // A popup is gone again before it is worth a word.
+            let long = |w: &MergeWait| w.since.elapsed() >= AUTOSAVE_DELAY;
+            let waits =
+                |w: &MergeWait| w.on == Some(Waits::Input) && w.key == held.key() && long(w);
+            let waits = self.merge_waits.iter().any(waits);
+            let why = match self.fate_of(&held, cx).0 {
+                Fate::Refuse(why) => why,
+                Fate::Merge if waits => {
+                    let message = format!(
+                        "“{}” was changed by another program. Your edits to it are saved \
+                         with that change once you leave the field you are typing in.",
+                        held.path
+                    );
+                    wanted.push((held.key(), message, window, Vec::new()));
+                    continue;
+                }
+                _ => continue,
+            };
             let mut actions = vec![NoticeAction::SaveCopy];
             if why.has_file() {
                 actions.push(NoticeAction::UseDisk);
@@ -1168,6 +1258,22 @@ mod tests {
     fn the_version_on_disk_is_offered_only_when_there_is_one() {
         assert!(Why::Changed.has_file() && Why::Undone.has_file());
         assert!(!Why::Gone.has_file() && !Why::Unreadable.has_file() && !Why::NoCopy.has_file());
+    }
+
+    /// A file is left alone for a moment after each write to it. A clock
+    /// that is ahead (a network share's) does not make that for good.
+    #[test]
+    fn a_file_just_changed_may_still_be_being_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("N.md");
+        let file = std::fs::File::create(&path).unwrap();
+        let now = std::time::SystemTime::now();
+        assert!(just_written(&path));
+        file.set_modified(now - STILL_WRITTEN * 2).unwrap();
+        assert!(!just_written(&path));
+        file.set_modified(now + STILL_WRITTEN * 60).unwrap();
+        assert!(!just_written(&path));
+        assert!(!just_written(&dir.path().join("gone")));
     }
 
     fn tab(path: Option<&str>, came_from: &[&str]) -> Tab {

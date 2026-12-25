@@ -7917,13 +7917,16 @@ different lines, counted from the text last saved. At least one line that
 neither changed has to lie between; an edited line that was removed, two
 insertions at one place, a neighbouring line and a change that could sit in
 either of two places (one of two equal lines gone) are conflicts. The same
-change made by both is taken once. The notice is Obsidian's, the caret stays
+change made by both is taken once. A change that can be told in more than one
+way counts as touching every line that one of the tellings changes. The notice is Obsidian's, the caret stays
 with its text, and the merged text is saved by the next autosave. The merge is
 one undo step. Undoing it leaves the edits without the other program's change;
 that text is **not saved** until redo brings the change back or one of the
 buttons below is pressed, where Obsidian writes it over the change. A merge
-waits while a composition, a table cell, a property field or the link popup is
-open. The same goes for a note edited in a canvas card or in a page preview.
+waits while a composition, a property field, a cell of a callout's table or the
+link popup is open, under a notice when that takes longer than a save would, and
+for a second after the last write to the file (ten at most), whose writer may not
+be done. An open table cell stays open over it. The same goes for a note edited in a canvas card or in a page preview.
 
 *Everything else* (a conflict in a note, any outside change to a canvas or a
 base, embedded ones too, a deleted file) leaves the edits on screen under a

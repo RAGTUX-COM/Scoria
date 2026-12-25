@@ -7,7 +7,7 @@ use crate::{CachedMetadata, CanvasCard, CanvasLinks, LinkCache, LinkResolver};
 use scoria_formats::config::PropertyTypes;
 use scoria_formats::properties::{reserved_type, PropertyType, Value};
 use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// One tag as the tag pane shows it: merged case-insensitively across inline
 /// and frontmatter occurrences.
@@ -60,6 +60,15 @@ pub struct MetadataCache {
     backlinks: HashMap<String, BTreeSet<String>>,
     /// Lowercased tag -> entry.
     tags: BTreeMap<String, TagEntry>,
+    /// See [`MetadataCache::notes_revision`].
+    notes_revision: u64,
+}
+
+/// The next [`MetadataCache::notes_revision`]: one counter for every cache,
+/// so a cache built anew in another's place never repeats its numbers.
+fn next_revision() -> u64 {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
 
 impl MetadataCache {
@@ -100,6 +109,14 @@ impl MetadataCache {
         self.files.is_empty()
     }
 
+    /// A number that is another one after every change to the notes'
+    /// records, in this cache or in one that replaced it: what was worked
+    /// out from every note ([`known_properties`], [`property_values`]) holds
+    /// for as long as this is the same. Zero for a cache no note was put in.
+    pub fn notes_revision(&self) -> u64 {
+        self.notes_revision
+    }
+
     /// Resolves a link body written in `source_path` to a vault path.
     pub fn resolve(&self, linktext: &str, source_path: &str) -> Option<&str> {
         self.resolver.resolve(linktext, source_path)
@@ -124,6 +141,7 @@ impl MetadataCache {
             entry.files.insert(path.clone());
         }
         self.files.insert(path, meta);
+        self.notes_revision = next_revision();
     }
 
     /// Replaces (or adds) one canvas's links and re-derives its edges.
@@ -280,6 +298,7 @@ impl MetadataCache {
         let Some(meta) = self.files.remove(path) else {
             return;
         };
+        self.notes_revision = next_revision();
         self.unlink_edges(path);
         for tag in all_tags(&meta) {
             let key = tag.to_lowercase();
@@ -422,15 +441,31 @@ pub fn all_properties(cache: &MetadataCache, types: &PropertyTypes) -> Vec<Prope
 /// order). This is the order a property row's name field offers them in
 /// (Obsidian 1.15.1, `property-suggestions.mjs`, `s01`): the keys of
 /// `metadataTypeManager.getAllProperties()` as it holds them, unsorted.
+///
+/// A key's type is `types.json`'s, else the one its first value gives. A
+/// note holding the key with no value says nothing about the type: `k07:`
+/// on the note a name was just picked on, met before the one note where it
+/// is a number, would otherwise make it text for the whole vault, and
+/// Obsidian's field for it stays a number field.
 pub fn known_properties(cache: &MetadataCache, types: &PropertyTypes) -> Vec<PropertyEntry> {
     // Lowercased key -> entry, in first-seen order.
     let mut rows: Vec<PropertyEntry> = Vec::new();
     let mut index: HashMap<String, usize> = HashMap::new();
-    let mut insert = |name: &str, ty: Option<PropertyType>, count: usize| {
+    // The entries whose type is still to be given by a value.
+    let mut open: HashSet<usize> = HashSet::new();
+    let mut insert = |name: &str, ty: Option<PropertyType>, count: usize, valued: bool| {
         let key = name.to_lowercase();
         match index.get(&key) {
-            Some(&ix) => rows[ix].count += count,
+            Some(&ix) => {
+                rows[ix].count += count;
+                if valued && open.remove(&ix) {
+                    rows[ix].ty = ty;
+                }
+            }
             None => {
+                if !valued {
+                    open.insert(rows.len());
+                }
                 index.insert(key, rows.len());
                 rows.push(PropertyEntry {
                     name: name.to_string(),
@@ -441,7 +476,7 @@ pub fn known_properties(cache: &MetadataCache, types: &PropertyTypes) -> Vec<Pro
         }
     };
     for (key, ty) in &types.types {
-        insert(key, PropertyType::parse(ty), 0);
+        insert(key, PropertyType::parse(ty), 0, true);
     }
     for (_, meta) in cache.files() {
         let Some(serde_yaml::Value::Mapping(map)) = &meta.frontmatter else {
@@ -451,10 +486,10 @@ pub fn known_properties(cache: &MetadataCache, types: &PropertyTypes) -> Vec<Pro
             let Some(key) = key.as_str() else {
                 continue;
             };
-            let ty = reserved_type(key)
-                .map(Some)
-                .unwrap_or_else(|| inferred_type(value));
-            insert(key, ty, 1);
+            let reserved = reserved_type(key);
+            let valued = reserved.is_some() || !value.is_null();
+            let ty = reserved.map(Some).unwrap_or_else(|| inferred_type(value));
+            insert(key, ty, 1, valued);
         }
     }
     rows
@@ -470,7 +505,7 @@ pub fn known_properties(cache: &MetadataCache, types: &PropertyTypes) -> Vec<Pro
 pub fn property_values(cache: &MetadataCache, key: &str) -> Vec<String> {
     let wanted = key.to_lowercase();
     let mut out: Vec<String> = Vec::new();
-    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut seen: HashSet<String> = HashSet::new();
     let mut push = |value: &serde_yaml::Value| {
         if let Some(s) = scalar_string(value) {
             if !s.is_empty() && seen.insert(s.clone()) {
@@ -812,6 +847,28 @@ mod tests {
         assert_eq!(known[0].count, 0);
         assert_eq!(known[2].count, 3);
         assert_eq!(known[4].ty, Some(PropertyType::Number));
+        // A key with no value where it is first met takes its type from
+        // the first note that gives it one, and keeps its place.
+        let mut blank_first = MetadataCache::default();
+        blank_first.insert_file("a.md".into(), index_markdown("---\nk07:\nwhen:\n---\n"));
+        blank_first.insert_file(
+            "b.md".into(),
+            index_markdown("---\nother: x\nk07: 7\n---\n"),
+        );
+        blank_first.insert_file("c.md".into(), index_markdown("---\nk07: seven\n---\n"));
+        let later = known_properties(&blank_first, &PropertyTypes::default());
+        let seen: Vec<_> = later
+            .iter()
+            .map(|e| (e.name.as_str(), e.ty, e.count))
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                ("k07", Some(PropertyType::Number), 3),
+                ("when", Some(PropertyType::Text), 1),
+                ("other", Some(PropertyType::Text), 1),
+            ]
+        );
         // The pane's order is the same rows by frequency.
         assert_eq!(all_properties(&c, &types).len(), known.len());
 
@@ -822,6 +879,33 @@ mod tests {
         assert!(property_values(&c, "done").is_empty());
         assert!(property_values(&c, "alpha").is_empty());
         assert!(property_values(&c, "missing").is_empty());
+    }
+
+    /// What is worked out from every note is kept by this number: it moves
+    /// with each note put in, replaced or dropped, stays for a file that is
+    /// no note, and a cache built in another's place has none of its numbers.
+    #[test]
+    fn the_notes_revision_moves_with_every_change_to_a_note() {
+        let mut c = MetadataCache::default();
+        assert_eq!(c.notes_revision(), 0);
+        c.insert_file("a.md".into(), index_markdown("---\nk: 1\n---\n"));
+        let first = c.notes_revision();
+        assert_ne!(first, 0);
+        c.add_path("picture.png");
+        c.reresolve();
+        c.remove_file("not there.md");
+        assert_eq!(c.notes_revision(), first);
+        c.insert_file("a.md".into(), index_markdown("---\nk: 2\n---\n"));
+        let second = c.notes_revision();
+        assert_ne!(second, first);
+        c.remove_file("a.md");
+        let third = c.notes_revision();
+        assert!(third != second && third != first);
+        let other = MetadataCache::new(
+            LinkResolver::new(["a.md"]),
+            [("a.md", index_markdown("---\nk: 3\n---\n"))],
+        );
+        assert!(![0, first, second, third].contains(&other.notes_revision()));
     }
 
     #[test]

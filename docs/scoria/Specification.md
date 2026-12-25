@@ -4328,7 +4328,9 @@ read. No notice in any case.
 
 **Scoria differs on purpose:** it saves what is unsaved in a file, and in every file of a
 folder, before either trash takes it, so the trashed copy always holds the last thing typed
-(`Workspace::save_before_delete`). Edits their file cannot take (another program changed or
+(`Workspace::save_before_delete`), text in a property's field or a table cell that is still
+open included: the field is written first, as a quit writes it
+([[#Observed leaving an open field, Obsidian 1.15.1]]). Edits their file cannot take (another program changed or
 deleted it, or it cannot be written) go to the copy beside it that a closing tab would write,
 under its notice. A permanent delete saves nothing first. Like Obsidian it shows no notice for
 the save. When the delete itself then fails, the edits stay in their view; and edits no copy
@@ -4947,12 +4949,25 @@ reading view's and the File properties pane -- from `scoria_cache::known_propert
 `property_values`, matched and ordered by `scoria_suggest::property` and drawn by
 `suggest::render_property_list` under the open field. Differences left: the notes are met in
 path order, which is not the order Obsidian's cache has them in, so untyped keys and values
-that differ only in case can come in another order; and a row whose key is in no `types.json`
-takes its type from the note's own value, so `k07` chosen opens a text field (with no list,
-since the list goes by the vault's type) where Obsidian opens a number field. What is typed
-there is written as the vault's type all the same, `k07: 5` and not `k07: "5"`
-(`scoria_suggest::property::written_type`); a key that is a list only by other notes' values
-is the exception and is written as the one scalar typed, where Obsidian's pills write a list.
+that differ only in case can come in another order; and a key that is a list only by other
+notes' values opens a text field and is written as the one scalar typed, where Obsidian's
+pills write a list. A row with no value whose key is in no `types.json` is drawn as the
+vault's other notes have the key (2026-12-25; it was a text field until then): `k07` chosen
+opens a number field, a date a date field, a checkbox a checkbox, in all three places
+(`properties::drawn_type`), and what is typed is written as that type, `k07: 5` and not
+`k07: "5"` (`scoria_suggest::property::written_type`). A note that holds a key with no value
+does not decide the key's type (`scoria_cache::known_properties`): met first, it made `k07` a
+text key for the whole vault, the blank field offered a value list and wrote `k07: "5"`.
+
+The vault is read once for an open field, not on every key. The names with their types, a
+key's values and the tags are kept (`editor::property_suggest::VaultScan`) until the index
+changes a note (`MetadataCache::notes_revision`) or `types.json` changes; the values and the
+tags also go when the field closes. Before, each list walked every note up to three times.
+On a generated vault of 5,000 notes (5,052 keys, 100 values under one key; a debug build,
+2026-12-25) working out a list took a median 34.8 ms with a walk for every list and 11.2 ms
+with the scan kept, 105 lists and 105 walks against 3; a key typed into a name took 56 ms and
+then 32 ms from the key to the next idle frame, into a list's input 53 ms and 33 ms, with an
+idle frame at 16 ms. What is left is matching and ordering 5,052 names.
 
 Seven things the first build got wrong were found by driving it on a copy of the probe's
 vault on 2026-12-25, and are as follows now:
@@ -4995,6 +5010,66 @@ what typing an item did before there were suggestions. `types.json` is never wri
 pick. A name typed in another case than a key the note has (`status` beside `Status`) and
 written with Tab makes a second key, as it did before; Enter takes the first row instead
 (`Status2` in the probe's vault).
+
+## Observed leaving an open field, Obsidian 1.15.1
+
+Probed on 2026-12-25 with `tools/obsidian-probe/open-field-leave.mjs` (installer 1.13.7, a
+private headless sway; the window title read "Obsidian 1.15.1" before and after; results in
+`tools/obsidian-probe/results/2026-12-25-open-field-leave.json`). The note had four
+properties (text, number, list, checkbox), a table and a nested list.
+
+- **Shift+Tab in a property field goes to the row's other field**, and back: from `status`'s
+  value to its name, to its value, to its name, for as many presses as were made; from a
+  name to that row's value, a checkbox's too. It never leaves the row and never changes the
+  note's text. What was typed is written on the way: `draftX` typed and Shift+Tab left
+  `status: draftX`, `ratinXg` typed in a name renamed the key.
+- **Tab** from a name goes to its value, then over the rows themselves (each row's container
+  takes focus, not its fields), "Add property", and the document.
+- **A switch of mode writes the field**: `markdown:toggle-preview`, `editor:toggle-source` and
+  Ctrl+E each left `status: draftX` on disk at once.
+- **Save does not**: with `draftX` typed, `editor:save-file` and Ctrl+S left the file as it was
+  and the field open and focused.
+- **The window closed with a field open**: a property's value and a property's name typed and
+  not left are **lost** (the bytes unchanged at the next launch); a table cell's text is
+  saved (`| Q1  | 2   |`); a name typed in the inline title renames nothing.
+
+Not looked at: the File properties pane and the reading view's block, a Bases cell, a canvas
+card, and a field with an input method's composition open.
+
+**Scoria** (2026-12-25):
+
+- Shift+Tab in a property field writes it and opens the row's other field
+  (`properties::other_part`), in Live Preview's block, the reading view's and the File
+  properties pane. Before, it outdented the line the hidden caret was on -- a list value's
+  `  - rock` in the frontmatter became `- rock` -- and in the reading view and the pane it
+  typed a tab into the field. A new row's empty name stays where it is, as Tab leaves it.
+- A switch of mode writes the open property field and the open table cell first
+  (`Editor::commit_open_fields`, from `Workspace::set_mode` and `Editor::set_live_preview`).
+  The field used to stay open and unseen in Source mode, where typing went to it and not to
+  the note.
+- Save leaves the field open and unwritten, as Obsidian does.
+- **Quit writes every open field, which Obsidian does not**: a property's value or name, a
+  table cell in a callout (a cell elsewhere is in the buffer on every key already), a Bases
+  cell, the fields of a note in a canvas card and of a hover preview being edited
+  (`Workspace::on_quit`). A departure on purpose: nothing typed is dropped. A Bases cell
+  opened and not typed into writes nothing. The inline title is the exception and renames
+  nothing, as in Obsidian: a rename rewrites links in other files and is not started on the
+  way out. "Reload app without saving" writes none of it, as its name says.
+- A composition an input method still has open when a field is written is written as it
+  stands, once: what the input method sends afterwards for that composition -- its last
+  steps, and its commit -- is dropped (`inline_field::LeftComposition`). The commit is known
+  by its text being the last step's, or by a step having come since the field closed: `ni
+  hao` composed on and committed as `你好` is dropped whole. A commit of other text with no
+  step before it cannot be told from a key and is typed at the caret. Driven with a client of
+  sway's `input-method-v2` over a switch to Source mode and over a quit (`ni` composed in
+  `status`'s value left `status: draftni` each time); fcitx and ibus were not installed.
+- **A name another row has is not written**, by any way of leaving the field (Tab, Enter,
+  Shift+Tab, a click away, a switch of mode, a quit): a new row named `status` beside
+  `status: draft`, or `rating` renamed to `status` (`properties::takes_a_rows_name`). Tab and
+  Enter go on to the value of the row that has the name. Written, the new row emptied the
+  other's value and the rename left the key twice, which Obsidian reads as no properties at
+  all. A name in another case is another key and is written, as before. **Unprobed**: what
+  Obsidian's own field does with such a name.
 
 ## Observed auto-pair behavior, Obsidian 1.14.4
 

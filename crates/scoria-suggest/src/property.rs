@@ -174,6 +174,25 @@ pub fn written_type(own: PropertyType, vault: PropertyType) -> PropertyType {
     }
 }
 
+/// The type a row is drawn as: its own, but for a row with no value and no
+/// assigned type whose key the vault's other notes give one (`vault`), which
+/// is drawn as it is written ([`written_type`]). Obsidian 1.15.1 opens a
+/// number field for `k07`, a number on its one other note (`s04`, `s12`),
+/// and the same holds for a date and a checkbox. `unvalued` is a key with
+/// nothing after its colon; `assigned` a key `types.json` or Obsidian itself
+/// gives a type.
+pub fn drawn_type(
+    own: PropertyType,
+    vault: Option<PropertyType>,
+    assigned: bool,
+    unvalued: bool,
+) -> PropertyType {
+    match vault {
+        Some(vault) if unvalued && !assigned => written_type(own, vault),
+        _ => own,
+    }
+}
+
 /// The body of a value that is one wikilink, alias and subpath kept.
 fn wikilink(value: &str) -> Option<&str> {
     let body = value.strip_prefix("[[")?.strip_suffix("]]")?;
@@ -317,6 +336,23 @@ mod tests {
 
     fn keys(query: &str) -> Vec<PropertyRow> {
         key_rows(&known(), &on_note(), None, query)
+    }
+
+    /// A row with no value is drawn as the type the vault's other notes
+    /// give its key, where nothing assigns one; a list type is the
+    /// exception [`written_type`] makes.
+    #[test]
+    fn a_row_with_no_value_is_drawn_as_the_vaults_type() {
+        use PropertyType::*;
+        for vault in [Number, Date, DateTime, Checkbox] {
+            assert_eq!(drawn_type(Text, Some(vault), false, true), vault);
+        }
+        assert_eq!(drawn_type(Text, Some(MultiText), false, true), Text);
+        assert_eq!(drawn_type(Text, Some(Tags), false, true), Text);
+        // A value, an assigned type or a key no other note has: its own.
+        assert_eq!(drawn_type(Text, Some(Number), false, false), Text);
+        assert_eq!(drawn_type(Date, Some(Number), true, true), Date);
+        assert_eq!(drawn_type(Text, None, false, true), Text);
     }
 
     #[test]

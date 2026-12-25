@@ -1370,7 +1370,8 @@ impl Workspace {
 
     /// The file or folder at `path` is about to go to the trash: edits made
     /// in it are saved first, so the copy in the trash holds them
-    /// ([`saved_before_delete`]). Those their file cannot take (another
+    /// ([`saved_before_delete`]), what a field open in it holds among them
+    /// ([`Self::commit_fields_under`]). Those their file cannot take (another
     /// program changed or deleted it, it cannot be written) are written to a
     /// copy beside it under a notice, as they are when their tab closes; for
     /// a folder that copy is trashed with the rest.
@@ -1388,6 +1389,9 @@ impl Workspace {
         let Some(option) = self.state.as_ref().map(|s| s.trash_option()) else {
             return Vec::new();
         };
+        if option != TrashOption::None {
+            self.commit_fields_under(path, cx);
+        }
         let going = |h: &Held| {
             let loose = matches!(h.holder, Holder::Loose(_));
             saved_before_delete(&h.path, loose, path, option)
@@ -1421,6 +1425,33 @@ impl Workspace {
         self.autosaving = quiet;
         self.rescuing = nested;
         left
+    }
+
+    /// What an open field of a note at or under `path` holds was typed
+    /// too, and is in no text until the field is written
+    /// ([`Editor::commit_open_fields`]): written here, it is among the edits
+    /// [`Self::save_before_delete`] saves into the file the trash takes. A
+    /// canvas there writes the field of the card open in it. Fields of
+    /// other files stay open: nothing takes their text.
+    fn commit_fields_under(&mut self, path: &str, cx: &mut Context<Self>) {
+        let mut editors: Vec<Entity<Editor>> =
+            self.groups.iter().map(|g| g.editor.clone()).collect();
+        let previews = self.hover_preview.shown.iter();
+        editors.extend(previews.filter_map(|s| s.editing.clone()));
+        for editor in editors {
+            if is_under(&editor.read(cx).name, path) {
+                editor.update(cx, |e, cx| {
+                    e.commit_open_fields(cx);
+                });
+            }
+        }
+        let canvases: Vec<Entity<CanvasView>> =
+            self.groups.iter().map(|g| g.canvas.clone()).collect();
+        for canvas in canvases {
+            if canvas.read(cx).path().is_some_and(|p| is_under(p, path)) {
+                canvas.update(cx, |c, cx| c.commit_open_fields(cx));
+            }
+        }
     }
 
     /// The file or folder was deleted, and `left` is what

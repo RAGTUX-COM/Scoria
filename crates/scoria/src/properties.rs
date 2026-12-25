@@ -11,6 +11,7 @@
 //! looks for those two constructs only.
 
 use crate::reading::model::{InlineStyle, LinkTarget, RichText};
+use scoria_formats::config::PropertyTypes;
 use scoria_formats::properties::{Change, PropertyType, Value};
 use std::cell::Cell;
 use std::ops::Range;
@@ -57,6 +58,36 @@ pub enum Display {
     Checkbox(bool),
     /// No value yet; the field shows its placeholder.
     Empty,
+}
+
+/// The type the vault's notes give a key, for a row to be drawn by: what
+/// the editor holding the note hands the three places its block is drawn
+/// (`Editor::vault_types`). Asked with `types.json` as the drawer has it.
+pub type VaultTypes = Rc<dyn Fn(&str, &PropertyTypes) -> Option<PropertyType>>;
+
+/// The type `key`'s row is drawn as among `entries`: the note's own
+/// (`types.json`, the reserved keys, then its value), but for a key with no
+/// value and no assigned type, which is drawn as the vault's other notes
+/// have it (`vault`; see `scoria_suggest::property::drawn_type`). That is
+/// the type a value typed into it is written as.
+pub fn drawn_type(
+    key: &str,
+    entries: &[scoria_formats::properties::Property],
+    types: &PropertyTypes,
+    vault: Option<&VaultTypes>,
+) -> PropertyType {
+    let own = scoria_formats::properties::type_of(key, entries, types);
+    let unvalued = entries
+        .iter()
+        .find(|p| p.key == key)
+        .is_some_and(|p| matches!(p.value, Value::Empty));
+    let assigned =
+        types.types.contains_key(key) || scoria_formats::properties::reserved_type(key).is_some();
+    let vault = match vault {
+        Some(vault) if unvalued && !assigned => vault(key, types),
+        _ => None,
+    };
+    scoria_suggest::property::drawn_type(own, vault, assigned, unvalued)
 }
 
 /// Builds the display rows for a parsed block. `type_of` gives each key its
@@ -823,6 +854,46 @@ pub fn unnamed_new_row(field: &Field) -> bool {
     field.target == Target::New && field.part == Part::Key && field.text.trim().is_empty()
 }
 
+/// The field Shift+Tab opens once `field` has been written: the row's other
+/// field, the name from a value and the value from the name, which is where
+/// Obsidian 1.15.1's focus goes, back and forth for as long as the key is
+/// pressed (`open-field-leave.mjs`, `s01`). `rows` are the block's after
+/// the write. A value is found by the name its field left, as typed; `None`
+/// when no row has it, a name typed empty having removed the row.
+pub fn other_part(field: &Field, rows: &[Row]) -> Option<Field> {
+    match field.part {
+        Part::Key => {
+            let key = field.text.trim();
+            rows.iter().find(|r| r.key == key).map(value_field)
+        }
+        Part::Value => {
+            let key = field.key()?;
+            rows.iter()
+                .find(|r| r.key == key)
+                .map(|r| Field::new(Target::Existing(r.key.clone()), Part::Key, r.key.clone()))
+        }
+    }
+}
+
+/// Whether writing `field` would give its row the name another row of the
+/// note already has, letter for letter: a new row named `status` beside
+/// `status`, or `rating` renamed to it. Such a field is left unwritten.
+/// Written, the new row's empty value took the place of the other row's
+/// (`status: draft` became `status:`), and the rename left two `status`
+/// keys, which is a block Obsidian reads no property from ("Map keys must
+/// be unique"). A name in another case is another key and is written.
+pub fn takes_a_rows_name(field: &Field, rows: &[Row]) -> bool {
+    if field.part != Part::Key {
+        return false;
+    }
+    let name = field.text.trim();
+    let own = match &field.target {
+        Target::New => None,
+        Target::Existing(key) => Some(key.as_str()),
+    };
+    own != Some(name) && rows.iter().any(|r| r.key == name)
+}
+
 /// The change a committed field makes, or `None` when it makes none.
 ///
 /// An existing key typed empty removes the property, which is how Obsidian's
@@ -956,7 +1027,6 @@ pub fn clear_all(entries: &[scoria_formats::properties::Property]) -> Vec<Change
 #[cfg(test)]
 mod tests {
     use super::*;
-    use scoria_formats::config::PropertyTypes;
     use scoria_formats::properties::{type_of, Property};
 
     fn prop(key: &str, value: Value) -> Property {
@@ -2141,6 +2211,127 @@ mod tests {
         assert!(names_a_row(&rename));
         let value = Field::new(Target::Existing("title".into()), Part::Value, "Old");
         assert!(!names_a_row(&value));
+    }
+
+    /// A row with no value is drawn as the vault has its key, where
+    /// `types.json` says nothing: `k07`, a number on its one other note, is
+    /// a number field on the note it was just added to (Obsidian 1.15.1,
+    /// `property-suggestions.mjs`, `s04`). The vault is asked for no other
+    /// row.
+    #[test]
+    fn a_row_with_no_value_is_drawn_by_the_vaults_type() {
+        let block = scoria_cache::note_properties(
+            "---\nk07:\nwhen:\nflag:\nitems:\nnowhere:\nrating:\ntags:\nstatus: one\n---\n",
+        )
+        .expect("a block");
+        let asked = Rc::new(std::cell::RefCell::new(Vec::new()));
+        let vault: VaultTypes = Rc::new({
+            let asked = asked.clone();
+            move |key, _| {
+                asked.borrow_mut().push(key.to_string());
+                match key {
+                    "k07" | "status" | "rating" => Some(PropertyType::Number),
+                    "when" => Some(PropertyType::Date),
+                    "flag" => Some(PropertyType::Checkbox),
+                    "items" | "tags" => Some(PropertyType::MultiText),
+                    _ => None,
+                }
+            }
+        });
+        let mut types = PropertyTypes::default();
+        types.types.insert("rating".into(), "text".into());
+        let drawn =
+            |key: &str, vault: Option<&VaultTypes>| drawn_type(key, &block.entries, &types, vault);
+        assert_eq!(drawn("k07", Some(&vault)), PropertyType::Number);
+        assert_eq!(drawn("when", Some(&vault)), PropertyType::Date);
+        assert_eq!(drawn("flag", Some(&vault)), PropertyType::Checkbox);
+        // A list by other notes only: the field holds one scalar.
+        assert_eq!(drawn("items", Some(&vault)), PropertyType::Text);
+        assert_eq!(drawn("nowhere", Some(&vault)), PropertyType::Text);
+        assert_eq!(*asked.borrow(), ["k07", "when", "flag", "items", "nowhere"]);
+        // Assigned, reserved or holding a value: the note's own.
+        assert_eq!(drawn("rating", Some(&vault)), PropertyType::Text);
+        assert_eq!(drawn("tags", Some(&vault)), PropertyType::Tags);
+        assert_eq!(drawn("status", Some(&vault)), PropertyType::Text);
+        assert_eq!(asked.borrow().len(), 5);
+        // With no vault to ask, as before.
+        assert_eq!(drawn("k07", None), PropertyType::Text);
+        let rows = rows(&block.entries, |key| drawn(key, Some(&vault)), &mut 0);
+        assert_eq!(row(&rows, "k07").ty, PropertyType::Number);
+        assert!(row(&rows, "k07").is_blank() && !row(&rows, "k07").mismatched);
+    }
+
+    /// Shift+Tab goes between a row's name and its value and nowhere else
+    /// (Obsidian 1.15.1, `open-field-leave.mjs`, `s01`): from `rating`'s
+    /// value to its name and back, a list's input to its name, a name just
+    /// typed to that row's value.
+    #[test]
+    fn shift_tab_goes_to_the_rows_other_field() {
+        let rows = note_rows("---\nstatus: draft\nrating: 3\ntopics:\n  - rock\n---\n");
+        let value = value_field(row(&rows, "rating"));
+        let name = other_part(&value, &rows).expect("the name");
+        assert_eq!(
+            (name.part, name.key(), name.text.as_str()),
+            (Part::Key, Some("rating"), "rating")
+        );
+        let back = other_part(&name, &rows).expect("the value");
+        assert_eq!(
+            (back.part, back.key(), back.text.as_str()),
+            (Part::Value, Some("rating"), "3")
+        );
+        // A list's input: its name; and from the name, the input after the
+        // pills again, not the list as one text.
+        let input = value_field(row(&rows, "topics"));
+        assert_eq!(input.item_index(), Some(1));
+        let name = other_part(&input, &rows).expect("the name");
+        assert_eq!((name.part, name.text.as_str()), (Part::Key, "topics"));
+        assert_eq!(
+            other_part(&name, &rows).expect("the input").item_index(),
+            Some(1)
+        );
+        // A name retyped is written first, and the value is the renamed
+        // row's; a new row's name the same.
+        let mut renamed = Field::new(Target::Existing("state".into()), Part::Key, "state");
+        renamed.set_text("status ");
+        assert_eq!(
+            other_part(&renamed, &rows).expect("the value").key(),
+            Some("status")
+        );
+        let mut new = Field::new(Target::New, Part::Key, "");
+        new.insert("rating");
+        assert_eq!(other_part(&new, &rows).expect("the value").text, "3");
+        // A name typed empty removed its row: there is no field to go to.
+        let mut emptied = Field::new(Target::Existing("gone".into()), Part::Key, "gone");
+        emptied.set_text("");
+        assert_eq!(other_part(&emptied, &rows), None);
+        let orphan = Field::new(Target::Existing("gone".into()), Part::Value, "x");
+        assert_eq!(other_part(&orphan, &rows), None);
+    }
+
+    /// A name another row has is not written, on a new row or by a rename:
+    /// the other row would lose its value, or the block hold the key twice.
+    #[test]
+    fn a_name_another_row_has_is_not_written() {
+        let rows = note_rows("---\nstatus: draft\nrating: 3\n---\n");
+        let mut new = Field::new(Target::New, Part::Key, "");
+        new.insert(" status ");
+        assert!(takes_a_rows_name(&new, &rows));
+        let mut renamed = Field::new(Target::Existing("rating".into()), Part::Key, "rating");
+        renamed.set_text("status");
+        assert!(takes_a_rows_name(&renamed, &rows));
+        // Its own name, a name no row has, another case, and a value that
+        // reads as a name.
+        renamed.set_text("rating");
+        assert!(!takes_a_rows_name(&renamed, &rows));
+        renamed.set_text("Status");
+        assert!(!takes_a_rows_name(&renamed, &rows));
+        new.set_text("other");
+        assert!(!takes_a_rows_name(&new, &rows));
+        new.set_text("");
+        assert!(!takes_a_rows_name(&new, &rows));
+        let mut value = value_field(row(&rows, "rating"));
+        value.set_text("status");
+        assert!(!takes_a_rows_name(&value, &rows));
     }
 
     /// The menu's Copy, Cut and Paste as `tools/obsidian-probe/property-menu.mjs`

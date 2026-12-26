@@ -32,6 +32,8 @@ pub struct Extra {
 
 /// What [`write_png`] did.
 #[derive(Debug, Clone, PartialEq, Eq)]
+// Only the Linux tools ever succeed or fail here; elsewhere gpui writes.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub enum Written {
     /// The desktop's tool holds the image.
     Done,

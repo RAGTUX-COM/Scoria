@@ -486,19 +486,39 @@ static SIGNAL_TAKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBo
 #[cfg(unix)]
 const SIGNAL_PATIENCE: std::time::Duration = std::time::Duration::from_secs(10);
 
+/// How long after a signal a write still under way is waited for before
+/// the process is ended with it unfinished.
+#[cfg(unix)]
+const WRITE_PATIENCE: std::time::Duration = std::time::Duration::from_secs(60);
+
 /// Whether a signal heard `waited` ago is given up on: the main thread has
 /// not `taken` it in [`SIGNAL_PATIENCE`], so it is not running its event
-/// loop and never will save. Not while it is `writing` a file, which is the
+/// loop and never will save. While it is `writing` a file, which is the
 /// one thing it may be slow at that must not be cut (a save to a share that
-/// answers late), and never once it has taken the signal.
+/// answers late), it is given `write_patience` instead
+/// ([`WRITE_PATIENCE`]): a write that has not come back by then (an
+/// `fsync` on a mount that is gone) never will, and the process would
+/// otherwise outlive every signal but SIGKILL. Never once it has taken the
+/// signal.
+///
+/// Both waits count from the signal, not from when a write began: a main
+/// thread that goes from one hung write into the next cannot hold the
+/// process for longer, and a write that was under way when the signal came
+/// has all of `write_patience` to finish.
 #[cfg(unix)]
-fn gives_up_on_signal(waited: std::time::Duration, taken: bool, writing: bool) -> bool {
-    !taken && !writing && waited >= SIGNAL_PATIENCE
+fn gives_up_on_signal(
+    waited: std::time::Duration,
+    taken: bool,
+    writing: bool,
+    write_patience: std::time::Duration,
+) -> bool {
+    !taken && waited >= SIGNAL_PATIENCE && (!writing || waited >= write_patience)
 }
 
 /// SIGTERM always ends the app: when the main thread does not take a signal
 /// (it hangs, in a loop or in a read that never answers), a thread of its
-/// own ends the process [`SIGNAL_PATIENCE`] later, by the signal's own
+/// own ends the process [`SIGNAL_PATIENCE`] later ([`WRITE_PATIENCE`] when
+/// it hangs inside a write), by the signal's own
 /// default so whoever sent it sees what it would have seen before the app
 /// heard signals. The unsaved text as last noted for the panic hook goes to
 /// copies first ([`workspace::copy_noted_unsaved`]).
@@ -514,7 +534,12 @@ fn end_unanswered(mut signals: async_signal::Signals) {
         let heard = std::time::Instant::now();
         let given_up = || {
             let taken = SIGNAL_TAKEN.load(Ordering::SeqCst);
-            gives_up_on_signal(heard.elapsed(), taken, scoria_vault::write_in_flight())
+            gives_up_on_signal(
+                heard.elapsed(),
+                taken,
+                scoria_vault::write_in_flight(),
+                WRITE_PATIENCE,
+            )
         };
         while !SIGNAL_TAKEN.load(Ordering::SeqCst) {
             std::thread::sleep(std::time::Duration::from_millis(100));
@@ -1016,15 +1041,27 @@ mod tests {
     #[test]
     fn a_signal_is_given_up_on_only_when_the_main_thread_neither_took_it_nor_writes() {
         let (soon, late) = (SIGNAL_PATIENCE / 2, SIGNAL_PATIENCE);
+        let long = WRITE_PATIENCE;
+        assert!(long > late);
+        let gives_up = |waited, taken, writing| gives_up_on_signal(waited, taken, writing, long);
         // A busy main thread is waited for.
-        assert!(!gives_up_on_signal(soon, false, false));
-        assert!(!gives_up_on_signal(Duration::ZERO, false, false));
+        assert!(!gives_up(soon, false, false));
+        assert!(!gives_up(Duration::ZERO, false, false));
         // One that never took the signal is not, any longer.
-        assert!(gives_up_on_signal(late, false, false));
-        // A write under way is never cut, however long it takes.
-        assert!(!gives_up_on_signal(late * 100, false, true));
-        // Nor is the save the signal itself started.
-        assert!(!gives_up_on_signal(late * 100, true, false));
-        assert!(!gives_up_on_signal(late * 100, true, true));
+        assert!(gives_up(late, false, false));
+        // A write under way is not cut while it may still be a slow one.
+        assert!(!gives_up(late, false, true));
+        assert!(!gives_up(long - Duration::from_millis(1), false, true));
+        // One that has not come back a minute after the signal never
+        // will: the process ends all the same.
+        assert!(gives_up(long, false, true));
+        assert!(gives_up(long * 100, false, true));
+        // The wait is counted from the signal, whichever write is under
+        // way by then: with a shorter one given, it is over sooner.
+        assert!(gives_up_on_signal(late, false, true, late));
+        assert!(!gives_up_on_signal(soon, false, true, Duration::ZERO));
+        // Never the save the signal itself started.
+        assert!(!gives_up(long * 100, true, false));
+        assert!(!gives_up(long * 100, true, true));
     }
 }

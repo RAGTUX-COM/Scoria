@@ -14604,8 +14604,9 @@ Scoria plugin's `data.json` is written by `scoria_vault::write_config_file`:
   made in place (driven: one process writing `app.json` as fast as it could while another opened
   the vault 259 576 times in ten seconds, no write lost or refused; and in the app, 33 starts of
   a second Scoria during 493 setting changes in the first, no notice in either).
-- `write_in_flight`, which keeps the unanswered-signal watchdog from ending the process, holds from
-  before the temporary file is made until after the rename.
+- `write_in_flight`, which keeps the unanswered-signal watchdog from ending the process (for
+  sixty seconds from the signal, see below), holds from before the temporary file is made until
+  after the rename.
 - The watcher needs nothing new: Scoria's own rename comes back as an event for the file's name,
   whose bytes are the ones remembered, so nothing is read again, merged or said, and nothing is
   written in answer. Another program's rename over a file is an event for that name too and its
@@ -18446,13 +18447,20 @@ next launch restored the tab with the typing.
 - **A signal the main thread does not take in ten seconds ends the process all the same**
   (`end_unanswered` in `main.rs`, a thread of its own): the app hangs, and nothing would save. The
   unsaved text as the panic hook last knew it goes to copies first, and the process then dies of the
-  signal itself (its default action), as it did before signals were heard. Not while a file of the
-  vault is being written (`scoria_vault::write_in_flight`), and never once the main thread has
-  taken the signal: a save that is slow is waited for. Driven 2026-12-25 with `workspace.json`
+  signal itself (its default action), as it did before signals were heard. While a file of the
+  vault is being written (`scoria_vault::write_in_flight`) the wait is sixty seconds from the
+  signal instead of ten (until 2026-12-26 it had no end): a save that is slow is waited for, and
+  one that never comes back, an `fsync` on a mount that is gone, no longer keeps the process from
+  every signal but SIGKILL. The sixty seconds count from the signal and not from the start of a
+  write, so a main thread that goes from one hung write into the next gets no more. Never once
+  the main thread has taken the signal. Driven 2026-12-25 with `workspace.json`
   replaced by a named pipe nobody writes to, which the layout's write then reads for good: SIGTERM
   ended the app 10.1 s later, the typing was in `A 1.md` and the next launch named it; blocked
   inside the write instead (the pipe unread), the app was still there 14 s later and exited with
-  success once the pipe was read.
+  success once the pipe was read. Driven again 2026-12-26 with the bound: blocked inside the
+  write for good, SIGTERM ended the app 60.1 s later by the signal itself, its socket removed and
+  the pipe still there; with the pipe read 30 s after the signal, the app wrote the whole layout
+  into it and exited with success at once.
 - **A panic on the main thread** writes each unsaved text, as of at most a quarter of a second
   before, to the copy a kept edit takes (`Name 1.ext` beside its file, the file untouched), and the
   next launch names the copies. What a property's field or a base's cell holds unentered is not in

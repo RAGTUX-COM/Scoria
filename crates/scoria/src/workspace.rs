@@ -714,7 +714,7 @@ pub struct VaultState {
     zk_prefixer: RwLock<ZkPrefixerConfig>,
     file_recovery: RwLock<FileRecoveryConfig>,
     /// File recovery's snapshots, kept outside the vault.
-    recovery: std::sync::Mutex<scoria_vault::recovery::SnapshotStore>,
+    recovery: file_recovery::Recovery,
     webviewer: RwLock<WebviewerConfig>,
     pub plugin_manifests: Vec<PluginManifest>,
     /// `command-palette.json`: the pinned commands, which Settings changes.
@@ -1213,7 +1213,7 @@ impl VaultState {
             note_composer: RwLock::new(note_composer),
             zk_prefixer: RwLock::new(zk_prefixer),
             file_recovery: RwLock::new(file_recovery),
-            recovery: std::sync::Mutex::new(recovery),
+            recovery,
             webviewer: RwLock::new(webviewer),
             plugin_manifests,
             palette: RwLock::new(palette),
@@ -7998,8 +7998,14 @@ impl Workspace {
         });
         self.refresh_tag_tree(&state);
         self.refresh_property_rows(&state);
-        self.switcher
-            .update(cx, |s, cx| s.set_state(state.clone(), cx));
+        // Its rows are built when it opens, unless it is open now.
+        if self.modal == Modal::Switcher {
+            self.switcher
+                .update(cx, |s, cx| s.set_state(state.clone(), cx));
+        } else {
+            self.switcher
+                .update(cx, |s, _| s.set_state_later(state.clone()));
+        }
         self.search
             .update(cx, |s, cx| s.set_state(state.clone(), cx));
         self.graph
@@ -19864,6 +19870,11 @@ impl Workspace {
             self.save_folds(&path, cx);
         }
         self.save_layout(cx);
+        // The snapshots the last saves asked for, taken on the store's own
+        // thread, are written before the app or the vault goes.
+        if let Some(state) = &self.state {
+            state.flush_snapshots();
+        }
     }
 
     /// Settings' "Relaunch": everything is saved as on quit, and only when

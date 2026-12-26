@@ -472,6 +472,10 @@ pub struct QuickSwitcher {
     input: Entity<TextInput>,
     state: Option<Arc<VaultState>>,
     candidates: Vec<Candidate>,
+    /// The candidates were built from a vault that has changed since
+    /// ([`QuickSwitcher::set_state_later`]): [`QuickSwitcher::open`] builds
+    /// them again.
+    stale: bool,
     recent: Vec<String>,
     items: Vec<Item>,
     selected: usize,
@@ -508,6 +512,7 @@ impl QuickSwitcher {
             input,
             state: None,
             candidates: Vec::new(),
+            stale: false,
             recent: Vec::new(),
             items: Vec::new(),
             selected: 0,
@@ -517,7 +522,30 @@ impl QuickSwitcher {
         }
     }
 
+    /// Takes the vault as it is now and ranks the rows again: for a
+    /// switcher on screen.
     pub fn set_state(&mut self, state: Arc<VaultState>, cx: &mut Context<Self>) {
+        self.state = Some(state);
+        self.rebuild();
+        self.refresh(cx);
+    }
+
+    /// Takes the vault as it is now, and leaves the candidates to be built
+    /// when the switcher next opens: for a switcher not on screen, which no
+    /// one reads. Building them goes over every file in the vault (about
+    /// 14 ms at 10,000 notes), which a note made or renamed with the
+    /// switcher closed has no need to wait for.
+    pub fn set_state_later(&mut self, state: Arc<VaultState>) {
+        self.state = Some(state);
+        self.stale = true;
+    }
+
+    /// The candidates from the vault the switcher was last given.
+    fn rebuild(&mut self) {
+        self.stale = false;
+        let Some(state) = self.state.clone() else {
+            return;
+        };
         let mut candidates = Vec::new();
         let show_unsupported = state.app().show_unsupported_files.unwrap_or(false);
         let switcher = state.switcher().clone();
@@ -573,9 +601,7 @@ impl QuickSwitcher {
         drop(vault);
         drop(cache);
         self.candidates = candidates;
-        self.state = Some(state);
         self.reload_bookmarks();
-        self.refresh(cx);
     }
 
     /// The bookmark rows again: a bookmark added or renamed changes no
@@ -596,7 +622,11 @@ impl QuickSwitcher {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.reload_bookmarks();
+        if self.stale {
+            self.rebuild();
+        } else {
+            self.reload_bookmarks();
+        }
         self.recent = recent;
         self.input.update(cx, |i, cx| i.set_text(query, cx));
         window.focus(&self.input.focus_handle(cx), cx);

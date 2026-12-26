@@ -5782,6 +5782,7 @@ name = "scoria-export"
 version = "0.8.2"
 dependencies = [
  "ab_glyph",
+ "cosmic-text",
  "image",
  "krilla",
  "png",

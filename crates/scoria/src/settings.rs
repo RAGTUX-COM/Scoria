@@ -2190,20 +2190,38 @@ struct PinMove {
     name: SharedString,
 }
 
+/// What a held handle carries on the Ribbon menu configuration page: the
+/// button, and its name drawn under the pointer as a pin's is.
+#[derive(Debug, Clone)]
+struct RibbonMove {
+    plugin: &'static str,
+    label: &'static str,
+}
+
+impl Render for RibbonMove {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        held_name(self.label.into(), cx.global::<Theme>())
+    }
+}
+
 impl Render for PinMove {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.global::<Theme>();
-        div()
-            .px_3()
-            .py_1()
-            .rounded_sm()
-            .bg(theme.tokens.background_secondary)
-            .border_1()
-            .border_color(theme.tokens.background_modifier_border)
-            .text_size(px(14.))
-            .text_color(theme.tokens.text_normal)
-            .child(self.name.clone())
+        held_name(self.name.clone(), cx.global::<Theme>())
     }
+}
+
+/// The name a held drag handle draws under the pointer.
+fn held_name(name: SharedString, theme: &Theme) -> gpui::Div {
+    div()
+        .px_3()
+        .py_1()
+        .rounded_sm()
+        .bg(theme.tokens.background_secondary)
+        .border_1()
+        .border_color(theme.tokens.background_modifier_border)
+        .text_size(px(14.))
+        .text_color(theme.tokens.text_normal)
+        .child(name)
 }
 
 /// What the keyboard is on in the Command palette tab: the heading's "+",
@@ -2734,6 +2752,14 @@ pub enum SettingsEvent {
         plugin: &'static str,
         hidden: bool,
     },
+    /// The same page's drag let go: `plugin`'s button to just before
+    /// `before`'s, or after the last when `None`. The workspace moves its
+    /// entry in `hiddenItems` ([`crate::ribbon::move_before`]) and writes
+    /// `workspace.json`.
+    RibbonMove {
+        plugin: &'static str,
+        before: Option<&'static str>,
+    },
     /// A control of a community plugin's tab was used. The workspace tells
     /// the plugin, then hands its rows back through
     /// [`SettingsView::set_plugin_tabs`].
@@ -2841,6 +2867,9 @@ pub struct SettingsView {
     /// The pin whose handle is held and the row it is over just now
     /// ([`pin_drop_index`]), while a handle is dragged.
     pin_drag: Option<(String, usize)>,
+    /// The ribbon button whose handle is held on the Ribbon menu
+    /// configuration page and the row it is over, as [`Self::pin_drag`].
+    ribbon_drag: Option<(&'static str, usize)>,
     /// The dropdown whose [`Typed::local`] option was picked, by the key it
     /// writes: a pick the file cannot hold (the Daily notes tab's "Custom"),
     /// kept here so the rows it reveals stay until another option is picked.
@@ -3022,6 +3051,7 @@ impl SettingsView {
             adding_pin: false,
             pin_focus: None,
             pin_drag: None,
+            ribbon_drag: None,
             ribbon_hidden: None,
             plugin_tabs: Vec::new(),
             plugin_open: None,
@@ -3128,6 +3158,60 @@ impl SettingsView {
         })
     }
 
+    /// The buttons on the ribbon in the order the page draws them: the
+    /// layout's, and while a handle is held the order letting go would
+    /// leave. Obsidian 1.15.1 moved the rows under the pointer as it went,
+    /// the held row an empty place among them (`drag-ghost-hidden`), its
+    /// name under the pointer (`drag-reorder-ghost`)
+    /// (`2026-12-26-graph-screenshot-ribbon-drag.json`, `s03` `midDrag`).
+    fn shown_ribbon(&self) -> Vec<crate::ribbon::Item> {
+        let on = self.ribbon_lists().0;
+        match self.ribbon_drag {
+            Some((plugin, index)) => {
+                let rows: Vec<(String, crate::ribbon::Item)> =
+                    on.into_iter().map(|i| (i.plugin.to_string(), i)).collect();
+                pin_shuffled(&rows, plugin, index)
+                    .into_iter()
+                    .map(|(_, i)| i)
+                    .collect()
+            }
+            None => on,
+        }
+    }
+
+    /// The held ribbon handle let go: the button takes the place of the row
+    /// it was over. The page takes the new order at once, and the workspace
+    /// writes it ([`SettingsEvent::RibbonMove`]) and hands the map back.
+    fn drop_ribbon(&mut self, cx: &mut Context<Self>) {
+        let Some((plugin, _)) = self.ribbon_drag else {
+            return;
+        };
+        let shown = self.shown_ribbon();
+        self.ribbon_drag = None;
+        let Some(at) = shown.iter().position(|i| i.plugin == plugin) else {
+            cx.notify();
+            return;
+        };
+        let before = shown.get(at + 1).map(|i| i.plugin);
+        let (Some(item), on) = (crate::ribbon::by_plugin(plugin), self.ribbon_lists().0) else {
+            return;
+        };
+        let mut layout = json!({
+            "left-ribbon": { "hiddenItems": self.ribbon_hidden.clone().unwrap_or_default() }
+        });
+        let moved = crate::ribbon::move_before(
+            &mut layout,
+            item,
+            before.and_then(crate::ribbon::by_plugin),
+            &on,
+        );
+        if moved {
+            self.ribbon_hidden = crate::ribbon::hidden_items(Some(&layout)).cloned();
+            cx.emit(SettingsEvent::RibbonMove { plugin, before });
+        }
+        cx.notify();
+    }
+
     /// Re-reads `themes/` and `snippets/`, which the CSS snippets page's
     /// reload button does and which every way into the modal does too: a
     /// file added or deleted outside the app shows up on the next one.
@@ -3181,6 +3265,7 @@ impl SettingsView {
         self.adding_pin = false;
         self.pin_focus = None;
         self.pin_drag = None;
+        self.ribbon_drag = None;
         // A filter typed last time would otherwise be what the next thing
         // typed appends to.
         self.hotkey_search
@@ -3221,11 +3306,15 @@ impl SettingsView {
             }
             _ => Value::Null,
         };
-        // The ribbon page: its two lists by name.
+        // The ribbon page: its two lists by name, as drawn, and a held handle.
         let ribbon_page = if self.page == Some(Page::RibbonMenu) {
-            let (on, other) = self.ribbon_lists();
+            let (on, other) = (self.shown_ribbon(), self.ribbon_lists().1);
             let names = |v: &[crate::ribbon::Item]| v.iter().map(|i| i.label).collect::<Vec<_>>();
-            json!({ "ribbon": names(&on), "other": names(&other) })
+            json!({
+                "ribbon": names(&on),
+                "other": names(&other),
+                "dragging": self.ribbon_drag.map(|(plugin, over)| json!({ "plugin": plugin, "over": over })),
+            })
         } else {
             Value::Null
         };
@@ -7597,15 +7686,34 @@ impl SettingsView {
     /// "Drag to rearrange" handle; once a button is deleted, a second group
     /// headed "Other ribbon items" holds it as a tappable row of icon and
     /// name. Delete writes at once and the ribbon loses the button; a click
-    /// on an Other ribbon items row puts it back (the inverse write: the
-    /// probe did not drive that click). The drag handle is drawn but does
-    /// nothing: what a reorder writes was not observed.
+    /// on an Other ribbon items row puts it back in its old place
+    /// (`2026-12-26-graph-screenshot-ribbon-drag.json`, `s04`). Holding a
+    /// handle draws the rows in the order letting go would leave, as the
+    /// Command palette tab's pins do ([`pin_drop_index`]); let go, the
+    /// button takes the place of the row it was over, `workspace.json` is
+    /// written and the ribbon follows (`s03`). The handle is a mouse
+    /// control only, `tabindex="-1"` in Obsidian, whose arrow keys, Space
+    /// and Enter on it moved nothing (`s03` `afterKeys`).
     fn render_ribbon_page(
         &self,
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
-        let (on, other) = self.ribbon_lists();
+        // The button came up, over the rows or anywhere else: the drag is
+        // over and nothing else says so.
+        if self.ribbon_drag.is_some() && !cx.has_active_drag() {
+            let this = cx.entity().downgrade();
+            cx.defer(move |cx| {
+                let _ = this.update(cx, |this, cx| this.drop_ribbon(cx));
+            });
+        }
+        let held = self
+            .ribbon_drag
+            .filter(|_| cx.has_active_drag())
+            .map(|(plugin, _)| plugin);
+        let other = self.ribbon_lists().1;
+        let on = self.shown_ribbon();
+        let count = on.len();
         let t = &theme.tokens;
         let control = |id: SharedString, icon: &'static str, label: &'static str| {
             div()
@@ -7643,57 +7751,95 @@ impl SettingsView {
                         .child(item.label),
                 )
         };
-        let mut page = div()
+        let page = div()
             .id("settings-ribbon")
             .overflow_y_scroll()
             .size_full()
             .flex()
             .flex_col();
+        // The rows on the ribbon alone, so that their box is what a held
+        // handle is measured against.
+        let mut rows = div()
+            .id("settings-ribbon-rows")
+            .flex()
+            .flex_col()
+            .on_drag_move(
+                cx.listener(move |this, event: &DragMoveEvent<RibbonMove>, _, cx| {
+                    let over = pin_drop_index(
+                        f32::from(event.event.position.y),
+                        f32::from(event.bounds.top()),
+                        f32::from(event.bounds.size.height),
+                        count,
+                    );
+                    let next = Some((event.drag(cx).plugin, over));
+                    if this.ribbon_drag != next {
+                        this.ribbon_drag = next;
+                        cx.notify();
+                    }
+                }),
+            );
         for item in &on {
             let plugin = item.plugin;
-            page = page.child(
-                row(item).child(
-                    div()
-                        .flex()
-                        .flex_row()
-                        .items_center()
-                        .gap_1()
-                        .child(
-                            control(
-                                SharedString::from(format!("settings-ribbon-delete-{plugin}")),
-                                "x",
-                                "Delete",
+            let drag = RibbonMove {
+                plugin,
+                label: item.label,
+            };
+            rows = rows.child(
+                row(item)
+                    // The held row is an empty place among the others
+                    // (`drag-ghost-hidden`): its name is under the pointer.
+                    .when(held == Some(plugin), |d| d.invisible())
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap_1()
+                            .child(
+                                control(
+                                    SharedString::from(format!("settings-ribbon-delete-{plugin}")),
+                                    "x",
+                                    "Delete",
+                                )
+                                // Which button: every row's is "Delete".
+                                .a11y_described(item.label)
+                                .cursor_pointer()
+                                .hover(|s| s.bg(t.background_modifier_hover))
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
+                                        cx.stop_propagation();
+                                        if this.click_dismissed_a_popover(cx) {
+                                            return;
+                                        }
+                                        cx.emit(SettingsEvent::Ribbon {
+                                            plugin,
+                                            hidden: true,
+                                        });
+                                    },
+                                )),
                             )
-                            // Which button: every row's is "Delete".
-                            .a11y_described(item.label)
-                            .cursor_pointer()
-                            .hover(|s| s.bg(t.background_modifier_hover))
-                            .on_click(cx.listener(
-                                move |this, _, _, cx| {
-                                    cx.stop_propagation();
-                                    if this.click_dismissed_a_popover(cx) {
-                                        return;
-                                    }
-                                    cx.emit(SettingsEvent::Ribbon {
-                                        plugin,
-                                        hidden: true,
-                                    });
-                                },
-                            )),
-                        )
-                        // `mod-drag-handle`: drawn, inert.
-                        .child(
-                            control(
-                                SharedString::from(format!("settings-ribbon-drag-{plugin}")),
-                                "menu",
-                                "Drag to rearrange (not in Scoria yet)",
-                            )
-                            .a11y_described(item.label)
-                            .a11y_disabled(true),
-                        ),
-                ),
+                            // `mod-drag-handle`.
+                            .child(
+                                control(
+                                    SharedString::from(format!("settings-ribbon-drag-{plugin}")),
+                                    "menu",
+                                    "Drag to rearrange",
+                                )
+                                .a11y_described(item.label)
+                                // A mouse control only: Obsidian's handle is
+                                // `tabindex="-1"` and no key moved a row, so
+                                // assistive technology is told it does
+                                // nothing rather than offered a button that
+                                // does not act; the mouse still drags it.
+                                .a11y_disabled(true)
+                                .cursor_grab()
+                                .hover(|s| s.bg(t.background_modifier_hover))
+                                .on_drag(drag, |drag, _, _, cx| cx.new(|_| drag.clone())),
+                            ),
+                    ),
             );
         }
+        let mut page = page.child(rows);
         if !other.is_empty() {
             // `.setting-item-heading` of the second `setting-group`.
             page = page.child(

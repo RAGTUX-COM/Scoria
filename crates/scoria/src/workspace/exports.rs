@@ -12,6 +12,9 @@
 //! the modal, says `PDF Saved to <absolute path>` and opens the PDF in the
 //! system's viewer. Cancelled at the dialog, nothing is written and the
 //! modal stays open.
+//!
+//! The graph's **Copy screenshot** is here too: the view drawn by
+//! `scoria-export` ([`scoria_export::graph`]) and put on the clipboard.
 
 use super::*;
 use crate::export_modals::{ImageExportEvent, PdfExportEvent};
@@ -21,6 +24,88 @@ use scoria_export as ex;
 use scoria_formats::config::PdfExportSettings;
 
 impl Workspace {
+    /// **Copy screenshot** on the graph's More options, a local graph tab's
+    /// or the dock's Local graph tab: the view as drawn, a PNG of its size
+    /// in device pixels on a transparent ground, on the clipboard, and the
+    /// notice Obsidian 1.15.1 gave, "Screenshot copied to the clipboard."
+    /// (`graph-screenshot-ribbon-drag.mjs`, `s01`).
+    ///
+    /// A large graph takes seconds to draw, so it says "Copying the
+    /// screenshot…" first, and a second pick while one is under way is
+    /// ignored. The dock's pane is copied only while it is on screen: its
+    /// view keeps the box it was last painted in, which a collapsed dock or
+    /// another tab leaves stale.
+    pub(super) fn copy_graph_screenshot(
+        &mut self,
+        target: &file_menu::Target,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.copying_screenshot {
+            return;
+        }
+        let view = match target {
+            file_menu::Target::SideTab { shown, .. } => {
+                let showing =
+                    *shown && self.right_visible && self.right_tab == RightTab::LocalGraph;
+                if !showing {
+                    self.report("Show the local graph to copy its screenshot.", cx);
+                    return;
+                }
+                Some(self.local_graph.clone())
+            }
+            file_menu::Target::Leaf {
+                local_graph: true, ..
+            } => self.active_local_graph_view(),
+            _ => Some(self.graph.clone()),
+        };
+        let theme = cx.global::<Theme>().clone();
+        let ratio = window.scale_factor();
+        let line_height = f32::from(window.line_height());
+        let Some(shot) = view.and_then(|v| v.read(cx).screenshot(&theme, ratio, line_height))
+        else {
+            return;
+        };
+        if let Err(why) = ex::graph::checked_size(&shot) {
+            self.report(format!("Could not copy the screenshot: {why}"), cx);
+            return;
+        }
+        if shot.is_slow() {
+            self.report("Copying the screenshot…", cx);
+        }
+        self.copying_screenshot = true;
+        cx.spawn(async move |this, cx| {
+            let made = cx
+                .background_executor()
+                .spawn(async move {
+                    let fonts = ex::Fonts::new(crate::assets::export_fonts());
+                    let png = ex::graph_png(&shot, &fonts)?;
+                    let written = crate::clipboard_extra::write_png(&png);
+                    Ok::<_, String>((png, written))
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                use crate::clipboard_extra::Written;
+                this.copying_screenshot = false;
+                let written = made.and_then(|(png, written)| match written {
+                    Written::Gpui => {
+                        let image = gpui::Image::from_bytes(gpui::ImageFormat::Png, png);
+                        cx.write_to_clipboard(ClipboardItem::new_image(&image));
+                        Ok(())
+                    }
+                    Written::Done => Ok(()),
+                    Written::Failed(why) => Err(why),
+                });
+                match written {
+                    Ok(()) => this.report("Screenshot copied to the clipboard.", cx),
+                    Err(why) => this.report(format!("Could not copy the screenshot: {why}"), cx),
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     /// The exports' check callbacks; `None` for any other id.
     pub(super) fn exports_can_run(&self, id: &str, cx: &App) -> Option<bool> {
         match id {

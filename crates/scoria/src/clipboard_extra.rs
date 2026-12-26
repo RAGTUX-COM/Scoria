@@ -12,6 +12,11 @@
 //! what it was before: the plain text, or an image. Nothing is read on the
 //! other platforms yet (gpui's macOS and Windows clipboards have the same
 //! gap; their native calls are left for a session on those machines).
+//!
+//! One write goes the same way: an image ([`write_png`]). gpui's Wayland
+//! clipboard offers text alone, so an image item would put an empty offer
+//! on the clipboard; `wl-copy` serves the PNG instead. gpui writes images
+//! on X11, macOS and Windows itself.
 
 use std::path::PathBuf;
 
@@ -23,6 +28,33 @@ pub struct Extra {
     /// The `text/html` on offer, when it was asked for and there are no
     /// files.
     pub html: Option<String>,
+}
+
+/// What [`write_png`] did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+// Only the Linux tools ever succeed or fail here; elsewhere gpui writes.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub enum Written {
+    /// The desktop's tool holds the image.
+    Done,
+    /// Not a session the tool serves: gpui writes the image.
+    Gpui,
+    /// The tool is missing or failed; the reason, for the notice.
+    Failed(String),
+}
+
+/// Puts `png` on the clipboard as `image/png` through the desktop's tool,
+/// where gpui cannot. Blocks for as long as the tool takes to read it.
+pub fn write_png(png: &[u8]) -> Written {
+    #[cfg(target_os = "linux")]
+    {
+        linux::write_png(png)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = png;
+        Written::Gpui
+    }
 }
 
 /// Reads the clipboard's files, and its HTML when `want_html`.
@@ -156,5 +188,54 @@ mod linux {
                 .filter(|h| !h.trim().is_empty());
         }
         extra
+    }
+
+    pub(super) fn write_png(png: &[u8]) -> super::Written {
+        use super::Written;
+        use std::io::Write;
+        if !matches!(session(), Some(Session::Wayland)) {
+            return Written::Gpui;
+        }
+        // wl-copy reads its input, forks a child to serve the selection and
+        // exits, so the wait is short; the child outlives it, as the copy
+        // must.
+        let child = Command::new("wl-copy")
+            .args(["--type", "image/png"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+        let mut child = match child {
+            Ok(child) => child,
+            Err(err) => return Written::Failed(format!("wl-copy: {err}")),
+        };
+        // Fed from a thread of its own: a tool that stalls before reading
+        // would otherwise block this thread on a full pipe for good. Killing
+        // the tool on the deadline closes the pipe, which ends the writer.
+        let feeder = child.stdin.take().map(|mut stdin| {
+            let png = png.to_vec();
+            std::thread::spawn(move || stdin.write_all(&png).is_ok())
+        });
+        let start = Instant::now();
+        loop {
+            match child.try_wait() {
+                Ok(Some(status)) => {
+                    let fed = feeder.and_then(|f| f.join().ok()).unwrap_or(true);
+                    return if status.success() && fed {
+                        Written::Done
+                    } else {
+                        Written::Failed(format!("wl-copy: {status}"))
+                    };
+                }
+                Ok(None) if start.elapsed() < DEADLINE * 4 => {
+                    std::thread::sleep(Duration::from_millis(3));
+                }
+                _ => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Written::Failed("wl-copy did not finish".into());
+                }
+            }
+        }
     }
 }

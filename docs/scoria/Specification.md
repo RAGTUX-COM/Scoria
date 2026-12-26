@@ -7156,14 +7156,38 @@ nothing else:
   "bases:Create new base": false } }
 ```
 
-The back button returns to the tab's rows. (Re-adding from Other ribbon items and the drag were
-not driven.) Scoria's row opens the page (`scoria::ribbon`, `SettingsView::render_ribbon_page`):
-the list in ribbon order, Delete writing the entry `true` at once and nothing else, and Other
-ribbon items. A click on an Other ribbon items row writes the entry back to `false` in its place,
-the inverse of Delete and the value a shown button holds, which is inferred, not observed. The drag
-handle is drawn and does nothing, since what a reorder writes was not read. A file with no
-`hiddenItems` gets the fresh vault's map (every button on the ribbon `false`, in ribbon order)
-before the entry is set. The ribbon hides the buttons `hiddenItems` marks `true`.
+The back button returns to the tab's rows.
+
+**The drag and putting a button back**, read on 2026-12-26 with
+`tools/obsidian-probe/graph-screenshot-ribbon-drag.mjs` (`results/2026-12-26-graph-screenshot-ribbon-drag.json`,
+`s03` to `s05`, Obsidian 1.15.1, Settings as the modal). The handle (`tabindex="-1"`,
+`aria-label="Drag to rearrange"`) is a mouse drag, not an HTML5 one: while it is held the rows
+move under the pointer, the held row stays in the list as an empty place (`setting-item
+drag-ghost-hidden`), a `drag-reorder-ghost` follows the pointer and the body takes `is-grabbing`.
+Let go, the order is written at once: the third row ("Create new canvas") dragged above the
+first moved its entry to the front of `hiddenItems`, and the first dragged below the last moved
+it to the end, every value unchanged and nothing else in the file touched; the ribbon took the
+new order on the same frame, and after a relaunch it was drawn in the map's order. **The key
+order of `hiddenItems` is the ribbon's order.** Focusing the handle and pressing Down, Space,
+Down and Enter moved nothing. Delete on "Open graph view" turned its entry `true` in place (the
+button stays in the ribbon's DOM, `display: none`); a click on its Other ribbon items row turned
+it back to `false` in place, and the button came back in its old place on the page and the
+ribbon.
+
+Scoria's row opens the page (`scoria::ribbon`, `SettingsView::render_ribbon_page`): the list in
+ribbon order, Delete writing the entry `true` at once and nothing else, and Other ribbon items,
+whose row writes the entry back to `false` in its place. The handle drags as the Command palette
+tab's pins do: the rows drawn in the order letting go would leave, the held row an empty place,
+its name under the pointer; let go, the button's entry moves to just before the entry of the
+row now after it, or after the last button on the ribbon's (`ribbon::move_before`), and
+`workspace.json` is written at once. (The config writer skips a write whose value equals the
+file's with keys in any order; `hiddenItems` is the one map whose order it compares,
+`scoria_vault::layouts_equal`.) A write that fails leaves the page, the ribbon and the file on
+the old order. The ribbon and the page draw the buttons in the map's key
+order (`ribbon::ordered`); a button with no entry (its plugin turned on after the map was
+written) goes after the others, which is inferred. A file with no `hiddenItems` gets the fresh
+vault's map (every button on the ribbon `false`, in ribbon order) before the entry is set or
+moved. The ribbon hides the buttons `hiddenItems` marks `true`.
 
 **Zoom level** ("Controls the overall zoom level of the app.") is `input.slider[type=range]`
 `min="-2.5" max="3" step="0.5"` — the limits and step of Zoom in and Zoom out
@@ -7216,6 +7240,20 @@ canvas and a PDF. Its menus (sections by `---`):
   Open linked view --- the three system rows --- --- Delete file.
 - **a canvas**: the same with **Export as image** (`lucide-image`, `action`) after Bookmark....
 - **the graph**: Split right · Split down --- Copy screenshot (`lucide-image`) · Bookmark....
+  **Copy screenshot** (2026-12-26, `graph-screenshot-ribbon-drag.mjs` `s01`) writes one
+  `image/png` to the clipboard (`navigator.clipboard.write`, nothing else on offer) and says
+  "Screenshot copied to the clipboard.": the graph as the view shows it at its zoom and pan,
+  nodes, links and labels, on a **transparent** ground (RGBA, every pixel off the drawing
+  `(0, 0, 0, 0)`), the view's size in device pixels — 1256 by 922 for a 1256 by 922 view at a
+  device pixel ratio of 1, 892 by 826 for a 446 by 413 view at 2. No submenu, no modal. Scoria
+  draws the same picture from the view's state with tiny-skia (`scoria_export::graph`) at the
+  window's scale factor, the labels shaped by cosmic-text in the interface font with the
+  system's fonts as fallback (a character no font has is left out, not boxed), and on Wayland
+  hands it to `wl-copy`, gpui's Wayland clipboard offering text alone. A graph large enough to
+  take a while says "Copying the screenshot…" first (Scoria's own notice; Obsidian's large-graph
+  behaviour was not read), a pick while a copy is under way is ignored, an image over 16,384
+  pixels on a side or 256 MiB is refused with a notice, and the dock's Local graph is copied only
+  while it is on screen.
 - **an empty tab**: Split right · Split down.
 
 ## Observed tab group behavior, Obsidian 1.14.4 (installer build 1.13.7)
@@ -16475,7 +16513,9 @@ around Alpha (all five notes); the linked tab came back linked, with its default
 ### Not settled: the local graph pane
 - Whether an unlinked local graph in the main area goes on following the active file after the
   one move the probe saw (its linked leaf closing).
-- Pin and Link with tab on the sidebar pane, and the Copy screenshot row's output.
+- Pin and Link with tab on the sidebar pane, and the Copy screenshot row's output (the global
+  graph's is read, [[#Observed Interface tab and view header actions, Obsidian 1.15.1]];
+  Scoria's local graph rows copy their view the same way).
 
 ## Observed Link with tab, Obsidian 1.15.1
 

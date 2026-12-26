@@ -280,6 +280,10 @@ pub enum Pick {
     /// own group.
     SplitRight,
     SplitDown,
+    /// "Copy screenshot" on the graph's and the local graph's menus: the
+    /// view as drawn, a PNG, on the clipboard
+    /// (`graph-screenshot-ribbon-drag.mjs`, `s01`).
+    CopyScreenshot,
     /// "Make a copy".
     Duplicate,
     Move,
@@ -665,11 +669,12 @@ pub enum Target {
     /// `s05`).
     View(String),
     /// **More options** over a leaf with no file: the graph view
-    /// (`graph`) and the empty tab. Obsidian 1.15.1's are Split right and
-    /// Split down, and the graph's adds Copy screenshot and Bookmark...
-    /// after a separator (`2026-12-12-interface-tab.json`, `s05`). Copy
-    /// screenshot is left out: Scoria cannot capture a view's pixels.
-    Leaf { graph: bool },
+    /// (`graph`), a local graph's tab (`local_graph`) and the empty tab.
+    /// Obsidian 1.15.1's are Split right and Split down, and the graph's
+    /// adds Copy screenshot and Bookmark... after a separator
+    /// (`2026-12-12-interface-tab.json`, `s05`); a linked local graph's
+    /// adds Copy screenshot alone ([[Specification#Menus and controls]]).
+    Leaf { graph: bool, local_graph: bool },
     /// **More options** over a markdown leaf: [`Target::View`]'s rows under
     /// a first row, "Backlinks in document", checked while the leaf shows
     /// the block (`tools/obsidian-probe/results/2026-11-09-panes-workspaces-headings.json`,
@@ -1404,11 +1409,14 @@ pub fn items(target: &Target) -> Vec<Item> {
             linked,
         } => side_tab_items(kind, *shown, *pinned, *linked),
         Target::Note { path, backlinks } => note_items(path, *backlinks),
-        Target::Leaf { graph } => {
+        Target::Leaf { graph, local_graph } => {
             let mut rows = vec![
                 item("Split right", "separator-vertical", S::Open, P::SplitRight),
                 item("Split down", "separator-horizontal", S::Open, P::SplitDown),
             ];
+            if *graph || *local_graph {
+                rows.push(copy_screenshot_row());
+            }
             if *graph {
                 // The graph's own bookmark: what `bookmark-current-view`
                 // makes of a graph leaf.
@@ -1547,7 +1555,7 @@ fn export_image_row(path: &str) -> Option<Item> {
 /// Backlinks, Outgoing links, All properties, Outline, File properties and
 /// Footnotes have Close, ---, Pin, Link with tab..., ---, Move to new
 /// window, and on the tab their dock shows Split right, which Obsidian
-/// draws disabled, and Split down.
+/// draws disabled, and Split down; the local graph's then Copy screenshot.
 ///
 /// Close is run for every pane. Pin is run where a pin is only the flag and
 /// the icon, on Bookmarks and All properties, and on the four panes that
@@ -1559,9 +1567,7 @@ fn export_image_row(path: &str) -> Option<Item> {
 /// cannot leave for a window of its own or share its dock with a second
 /// group either. Those rows are listed and marked [`Pick::NotBuilt`]. The
 /// local graph's tab has the same rows and Copy screenshot after them
-/// (probe of the local graph, [[Specification#Menus and controls]]), which
-/// is left out here as it is from the graph's More options: Scoria cannot
-/// capture a view's pixels.
+/// (probe of the local graph, [[Specification#Menus and controls]]).
 fn side_tab_items(kind: &str, shown: bool, pinned: bool, linked: bool) -> Vec<Item> {
     use Pick as P;
     use Section as S;
@@ -1613,8 +1619,22 @@ fn side_tab_items(kind: &str, shown: bool, pinned: bool, linked: bool) -> Vec<It
             S::Open,
             P::SplitDown,
         )));
+        // A pane in a collapsed dock or behind another tab has no picture.
+        if kind == "localgraph" {
+            out.push(copy_screenshot_row());
+        }
     }
     out
+}
+
+/// "Copy screenshot", `lucide-image`, after the splits' separator.
+fn copy_screenshot_row() -> Item {
+    item(
+        "Copy screenshot",
+        "image",
+        Section::Action,
+        Pick::CopyScreenshot,
+    )
 }
 
 fn tab_items(
@@ -2894,7 +2914,17 @@ mod tests {
                 ],
                 "{kind}, not the tab shown"
             );
-            let rows = items(&side(kind, true, false));
+            let mut rows = items(&side(kind, true, false));
+            // The local graph's ends in Copy screenshot after a separator,
+            // as the 2026-11-22 probe drew it.
+            if kind == "localgraph" {
+                let last = rows.pop().unwrap();
+                assert_eq!(
+                    (last.label.as_ref(), last.icon, last.pick),
+                    ("Copy screenshot", "image", Pick::CopyScreenshot)
+                );
+                assert_eq!(last.section.name(), "action");
+            }
             assert_eq!(
                 drawn_items(&rows),
                 [
@@ -3254,8 +3284,8 @@ mod tests {
     /// (`2026-12-12-interface-tab.json`, `s05`): a PDF, an image, an audio
     /// file and a video take the base leaf's menu; a canvas's adds Export
     /// as image after Bookmark...; the graph's and the empty tab's are
-    /// their splits, the graph's with Bookmark... after a separator (its
-    /// Copy screenshot left out).
+    /// their splits, the graph's with Copy screenshot (`lucide-image`) and
+    /// Bookmark... after a separator, a local graph's with Copy screenshot.
     #[test]
     fn the_other_leaf_kinds_more_options_are_the_probes() {
         let base = drawn(&Target::View("Shelf/Rocks.base".into()));
@@ -3272,15 +3302,28 @@ mod tests {
             .unwrap();
         assert_eq!(export.pick, Pick::Command("canvas:export-as-image"));
         assert_eq!(export.icon, "image");
+        let leaf = |graph, local_graph| Target::Leaf { graph, local_graph };
         assert_eq!(
-            drawn(&Target::Leaf { graph: true }),
-            ["Split right", "Split down", "---", "Bookmark..."]
+            drawn(&leaf(true, false)),
+            [
+                "Split right",
+                "Split down",
+                "---",
+                "Copy screenshot",
+                "Bookmark..."
+            ]
         );
+        let shot = items(&leaf(true, false))
+            .into_iter()
+            .find(|i| i.label == "Copy screenshot")
+            .unwrap();
+        assert_eq!((shot.icon, shot.pick), ("image", Pick::CopyScreenshot));
         assert_eq!(
-            drawn(&Target::Leaf { graph: false }),
-            ["Split right", "Split down"]
+            drawn(&leaf(false, true)),
+            ["Split right", "Split down", "---", "Copy screenshot"]
         );
-        assert_eq!(Target::Leaf { graph: true }.path(), "");
+        assert_eq!(drawn(&leaf(false, false)), ["Split right", "Split down"]);
+        assert_eq!(leaf(true, false).path(), "");
     }
 
     fn tab(path: &str, ix: usize, tabs: usize, pinned: bool, active: bool) -> Target {

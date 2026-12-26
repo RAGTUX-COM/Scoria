@@ -16,6 +16,7 @@ scoria-formats.workspace = true
 scoria-canvas.workspace = true
 krilla.workspace = true
 ab_glyph.workspace = true
+cosmic-text.workspace = true
 tiny-skia.workspace = true
 resvg.workspace = true
 png.workspace = true

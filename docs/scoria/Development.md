@@ -190,7 +190,7 @@ reads the files from the disk itself:
 | | `hotkeys.json` rewritten with a binding for Toggle bold | `list_commands` gives the command that hotkey, without a restart |
 | | the config folder listed at the end | no `*.scoria-tmp` left by the writes above, each a temporary file renamed over its target |
 | `pane-reload` | `Alpha.md` in the left pane, `Beta.md` in the right, `alwaysUpdateLinks` on; F2, `Delta`, Enter in the right pane | `Alpha.md` holds `[[Delta]]`, and so does the left group's editor (`groups.items[].editor`) before any click |
-| | `editor:focus-left`, `type` at the start | the file is the typing with the rewritten link, nothing in `kept`, no notice naming another program |
+| | `editor:focus-left`, Ctrl+End, `type` under the rewritten line (where a stale pane met a conflict and a refused save) | the file is the rewritten link with the typing under it, nothing in `kept`, no notice naming another program or saying "modified externally" |
 | | `editor:focus-right`, a line appended to `Alpha.md` by the check itself | the left group's editor holds the line, clean, and the file is as written |
 
 The quit key is sent as `secondary-q`, which gpui resolves to Cmd+Q on macOS and Ctrl+Q elsewhere,

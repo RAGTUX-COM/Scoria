@@ -59,6 +59,9 @@ const QUIT_KEY: &str = "secondary-q";
 /// The same for the canvas's Select all.
 const SELECT_ALL_KEY: &str = "secondary-a";
 
+/// The same for the end of the note.
+const END_KEY: &str = "secondary-end";
+
 /// How long one thing may take to show up: a notice, an autosave (two
 /// seconds after the first unsaved change), a merge (a second after the
 /// other program's write), an exit. Generous, because a CI runner draws in
@@ -481,8 +484,10 @@ fn other_pane_reloads(run: &Run) -> Result<(), String> {
         "the left pane's editor to hold the rewritten link while the right pane is active",
     )?;
 
-    // -- Typed into there, it saves over the rewritten file with nothing
-    // kept and no word of another program.
+    // -- Typed into there at the end of the note, right under the rewritten
+    // line, it saves over the rewritten file with nothing kept and no word
+    // of another program. A pane still holding the old line met a conflict
+    // there, and its save was refused under "changed by another program".
     app.call("command", json!({"id": "editor:focus-left"}))?;
     app.wait_state("the left pane to be the active one", |state| {
         state["file"]["path"] == json!(ALPHA)
@@ -490,18 +495,22 @@ fn other_pane_reloads(run: &Run) -> Result<(), String> {
     // The keyboard comes back from the rename's field a frame later.
     app.call("wait_idle", json!({"frames": 2, "timeout_ms": 30_000}))?;
     app.call("focus", json!({"set": "editor"}))?;
-    app.call("set_selection", json!({"start": 0}))?;
-    app.type_text("X ")?;
-    let typed = "X Alpha body\n\nLink to [[Delta]].\n";
+    let reply = app.call("keys", json!({"keys": [END_KEY]}))?;
+    if reply["handled"] != json!([true]) {
+        return Err(format!("nothing took {END_KEY}: {reply}"));
+    }
+    app.type_text("Y")?;
+    let typed = "Alpha body\n\nLink to [[Delta]].\nY";
     app.wait_file(
         ALPHA,
         typed,
-        "the autosave to write the typing beside the rewritten link",
+        "the autosave to write the typing under the rewritten link",
     )?;
     let state = app.wait_state("the note to count as saved, nothing kept", |state| {
         state["file"]["dirty"] == json!(false) && state["kept"] == json!([])
     })?;
-    if state["notices"].to_string().contains("another program") {
+    let notices = state["notices"].to_string();
+    if notices.contains("another program") || notices.contains("modified externally") {
         return Err(format!(
             "Scoria's own link rewrite was taken for another program's: `notices` is {}",
             state["notices"]
@@ -513,7 +522,7 @@ fn other_pane_reloads(run: &Run) -> Result<(), String> {
     app.wait_state("the right pane to be the active one", |state| {
         state["file"]["path"] == json!("Delta.md")
     })?;
-    let appended = "X Alpha body\n\nLink to [[Delta]].\n\nA line from another program\n";
+    let appended = "Alpha body\n\nLink to [[Delta]].\nY\nA line from another program\n";
     app.write(ALPHA, appended)?;
     app.wait_group_text(
         ALPHA,

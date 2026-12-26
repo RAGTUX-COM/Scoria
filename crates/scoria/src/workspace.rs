@@ -8469,38 +8469,75 @@ impl Workspace {
         state: &Arc<VaultState>,
         cx: &mut Context<Self>,
     ) {
-        let mut reload = Vec::new();
-        for (ix, group) in self.groups.iter().enumerate() {
-            if ix == self.active_group {
-                continue;
-            }
-            let Some(path) = group
-                .tabs
-                .get(group.active_tab)
-                .and_then(|t| t.path.as_deref())
-            else {
-                continue;
-            };
-            if FileKind::from_path(path) != FileKind::Markdown
-                || !changes.files.iter().any(|c| c.path() == path)
-            {
-                continue;
-            }
-            let editor = group.editor.read(cx);
-            if editor.name.as_ref() != path || editor.is_scratch() || editor.is_dirty() {
-                continue;
-            }
-            let Ok(text) = std::fs::read_to_string(state.vault().absolute(path)) else {
-                continue;
-            };
-            if !editor.matches_file(&text) {
-                reload.push((group.editor.clone(), text));
-            }
-        }
-        for (editor, text) in reload {
+        let behind: Vec<_> = (0..self.groups.len())
+            .filter(|ix| *ix != self.active_group)
+            .filter_map(|ix| self.group_behind_disk(ix, Some(changes), state, cx))
+            .collect();
+        for (editor, text) in behind {
             editor.update(cx, |e, cx| e.reload(text, cx));
             self.views_follow(&editor, cx);
         }
+    }
+
+    /// Scoria itself has just written the files of `changes` (a rename's
+    /// link rewrites, a heading rename's, the Note composer's): every
+    /// group's editor showing one of them with nothing unsaved, the active
+    /// one's included, takes the new bytes as one step of its own history
+    /// ([`Editor::absorb`]), as it does when a Bases cell writes the note.
+    /// Ctrl+Z there then takes the rewrite back in the buffer, which the
+    /// autosave writes as an edit of the file it now is. Called before
+    /// [`Self::after_changes`], whose reload then finds nothing to do.
+    fn absorb_own_writes(&mut self, changes: &Changes, cx: &mut Context<Self>) {
+        let Some(state) = self.state.clone() else {
+            return;
+        };
+        let behind: Vec<_> = (0..self.groups.len())
+            .filter_map(|ix| self.group_behind_disk(ix, Some(changes), &state, cx))
+            .collect();
+        for (editor, text) in behind {
+            editor.update(cx, |e, cx| e.absorb(&text, cx));
+            self.views_follow(&editor, cx);
+        }
+    }
+
+    /// The note group `ix` shows: the active group's is `current`, the
+    /// others' their active tab's.
+    fn shown_note(&self, ix: usize) -> Option<String> {
+        if ix == self.active_group {
+            return self.current.clone();
+        }
+        let group = self.groups.get(ix)?;
+        group.tabs.get(group.active_tab)?.path.clone()
+    }
+
+    /// Group `ix`'s editor and the bytes on disk of the note it shows, when
+    /// that note is among `changes` (every note, for `None`), the editor
+    /// holds it with nothing unsaved, and the bytes are not what it holds.
+    /// `None` for anything else -- above all for an editor with unsaved
+    /// edits, which only the kept edits' rules may touch.
+    fn group_behind_disk(
+        &self,
+        ix: usize,
+        changes: Option<&Changes>,
+        state: &VaultState,
+        cx: &App,
+    ) -> Option<(Entity<Editor>, String)> {
+        let path = self.shown_note(ix)?;
+        if FileKind::from_path(&path) != FileKind::Markdown {
+            return None;
+        }
+        if let Some(changes) = changes {
+            if !changes.files.iter().any(|c| c.path() == path) {
+                return None;
+            }
+        }
+        let group = self.groups.get(ix)?;
+        let editor = group.editor.read(cx);
+        if editor.name.as_ref() != path || editor.is_scratch() || editor.is_dirty() {
+            return None;
+        }
+        let text = std::fs::read_to_string(state.vault().absolute(&path)).ok()?;
+        (!editor.matches_file(&text)).then(|| (group.editor.clone(), text))
     }
 
     /// Called once the startup flags have run, so `wait_loaded` can answer
@@ -14391,6 +14428,7 @@ impl Workspace {
                 if n == 1 { "was" } else { "were" }
             )),
         };
+        self.absorb_own_writes(&outcome.changes, cx);
         self.after_changes(outcome.changes, cx);
         if let Some(current) = self.current.clone() {
             self.explorer.update(cx, |e, cx| e.follow(&current, cx));
@@ -14494,6 +14532,7 @@ impl Workspace {
         }
         match state.write_link_rewrites(&plan.rewrites) {
             Ok((changes, stale)) => {
+                self.absorb_own_writes(&changes, cx);
                 self.after_changes(changes, cx);
                 if !stale.is_empty() {
                     let n = stale.len();
@@ -16248,11 +16287,16 @@ impl Workspace {
         group.properties = self.properties;
     }
 
-    /// Makes group `ix` the live one. Nothing is reloaded — its views still
-    /// show its note — but everything that follows the active note (the
-    /// explorer's highlight, the graph's centre, the right dock, the status
-    /// bar) is pointed at it, and a note that went away while the group was
-    /// off screen is let go of the way the watcher would have.
+    /// Makes group `ix` the live one. Its views still show its note, and
+    /// everything that follows the active note (the explorer's highlight,
+    /// the graph's centre, the right dock, the status bar) is pointed at it;
+    /// a note that went away while the group was off screen is let go of the
+    /// way the watcher would have. A note the watcher has not yet said
+    /// changed (it waits a moment before it says anything, and some of
+    /// Scoria's own writes reach the app only through it) is read once, and
+    /// an editor holding it with nothing unsaved takes the file as it is
+    /// now, so that what is typed next goes into that: the cost is one read
+    /// of the note's file per group switch.
     fn load_group(&mut self, ix: usize, cx: &mut Context<Self>) {
         self.reset_preview(cx);
         // The keyboard leaves every other group, and a field open in one
@@ -16292,6 +16336,10 @@ impl Workspace {
         match (self.current.clone(), self.state.clone()) {
             (Some(path), Some(state)) => {
                 if state.vault().absolute(&path).is_file() {
+                    if let Some((editor, text)) = self.group_behind_disk(ix, None, &state, cx) {
+                        editor.update(cx, |e, cx| e.reload(text, cx));
+                        self.views_follow(&editor, cx);
+                    }
                     self.explorer.update(cx, |e, cx| e.follow(&path, cx));
                     self.graph
                         .update(cx, |g, cx| g.set_current(Some(path.clone()), cx));

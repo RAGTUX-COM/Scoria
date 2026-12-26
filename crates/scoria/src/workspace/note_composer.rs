@@ -833,6 +833,7 @@ impl Workspace {
             self.flush_save(cx);
             match state.write_link_rewrites(&links.rewrites) {
                 Ok((changes, stale)) => {
+                    self.absorb_own_writes(&changes, cx);
                     self.after_changes(changes, cx);
                     let kept: Vec<&scoria_cache::Rewrite> = links
                         .rewrites

@@ -33,7 +33,7 @@ fn normalize(path: &str) -> String {
     path.replace('\\', "/").trim_matches('/').to_string()
 }
 
-fn basename_no_ext(path: &str) -> &str {
+pub(crate) fn basename_no_ext(path: &str) -> &str {
     let name = path.rsplit('/').next().unwrap_or(path);
     match name.rsplit_once('.') {
         Some((stem, _)) if !stem.is_empty() => stem,
@@ -78,22 +78,25 @@ impl LinkResolver {
         r
     }
 
-    pub fn insert(&mut self, path: &str) {
+    /// Makes `path` known; says whether it was not already.
+    pub fn insert(&mut self, path: &str) -> bool {
         let path = normalize(path);
         if !self.files.insert(path.clone()) {
-            return;
+            return false;
         }
         self.by_lower.insert(path.to_lowercase(), path.clone());
         self.by_basename
             .entry(basename_no_ext(&path).to_lowercase())
             .or_default()
             .push(path);
+        true
     }
 
-    pub fn remove(&mut self, path: &str) {
+    /// Forgets `path`; says whether it was known.
+    pub fn remove(&mut self, path: &str) -> bool {
         let path = normalize(path);
         if !self.files.remove(&path) {
-            return;
+            return false;
         }
         self.by_lower.remove(&path.to_lowercase());
         if let Some(v) = self
@@ -102,6 +105,7 @@ impl LinkResolver {
         {
             v.retain(|p| p != &path);
         }
+        true
     }
 
     pub fn len(&self) -> usize {

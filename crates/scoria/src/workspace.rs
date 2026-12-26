@@ -7998,8 +7998,14 @@ impl Workspace {
         });
         self.refresh_tag_tree(&state);
         self.refresh_property_rows(&state);
-        self.switcher
-            .update(cx, |s, cx| s.set_state(state.clone(), cx));
+        // Its rows are built when it opens, unless it is open now.
+        if self.modal == Modal::Switcher {
+            self.switcher
+                .update(cx, |s, cx| s.set_state(state.clone(), cx));
+        } else {
+            self.switcher
+                .update(cx, |s, _| s.set_state_later(state.clone()));
+        }
         self.search
             .update(cx, |s, cx| s.set_state(state.clone(), cx));
         self.graph

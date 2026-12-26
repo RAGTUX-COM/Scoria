@@ -18,8 +18,10 @@ group and of both sidebars are tab lists of tabs with the active one selected, t
 open-link question, Settings, the palette, the switcher and a chooser are modal dialogs, named
 where they have a title, and a notice is announced as it comes up; and the nine titled modals
 that were left are dialogs too, and the Files pane's header, a note's view header, the sidebar
-toggles and a filter's "Clear search" are buttons with names. The note itself is still
-silent, and so is what is inside Settings. This is a parity gap, and still a large one; but the platform is in place and
+toggles and a filter's "Clear search" are buttons with names; and Settings' sections are a tab
+list and its rows' controls are switches, combo boxes, sliders, fields and buttons named by
+their rows. The note itself is still
+silent. This is a parity gap, and still a large one; but the platform is in place and
 five kinds of surface went through it end to end, so the rest is work of a known shape. This
 note records where the support comes from, what it gives and withholds, what Obsidian exposes,
 what Scoria exposes so far, how to check it, and the order of what is next.
@@ -156,6 +158,15 @@ D-Bus session and an accessibility bus of its own, read with libatspi, the libra
 | `set_modal()` on the dialog's raw node | the state `modal` |
 | `Role::Alert` + label | `notification` with that name |
 | `set_live(Live::Polite)` on its raw node | the event `object:announcement` with the node's name and `polite`, once when the node comes up and again whenever its name changes |
+| `Role::Switch` + label + `.aria_toggled(…)` | `toggle button` with that name, `pressed` while it is on (and `read-only` where the node is disabled) |
+| `Role::ComboBox` + label + `.aria_value(…)` | `combo box` with that name. **The value reaches nothing**: the adapter gives a string value to a label alone, so the option showing is told by a child (below) |
+| `Role::MenuListOption` + label, selected, as a synthetic child of the combo box | `menu item` with that name, `selectable selected`: what a closed dropdown shows |
+| `Role::Slider` + label + `.aria_numeric_value`, `_min_`, `_max_`, `_step` | `slider` with that name and the Value interface: the current value, the ends and the increment; `SetCurrentValue` arrives as `Action::SetValue` with a number. `Increment` and `Decrement` are advertised and no AT-SPI client can ask for either: the Action interface carries `click` alone |
+| `Role::ColorWell` + label | `button` with that name |
+| `Role::Heading` + label + `.aria_level(…)` | `heading` with that name; the level reaches nothing |
+| `Role::List`, `Role::ListItem` + label | `list`, `list item` with that name, `posinset` and `setsize` as an option has them |
+| `Role::TextInput` + label + `.aria_value(…)` on an element that is no field | `entry` with that name, `editable single-line selectable-text`, and **no text**: the Text interface needs text runs, which a field's closed face does not have |
+| `.on_a11y_action(Action::Click, …)` | the `click` action, answered by the handler rather than by a press at the node's centre |
 | `.aria_keyshortcuts(…)` on an option | **nothing**: the adapter gives an action no key binding |
 | `set_disabled()` on a button's raw node | **nothing**: `accesskit_atspi_common` 0.19.1 says `enabled sensitive` of every node but a read-only or disabled field, so a disabled button reads as any other |
 | `.aria_level(…)`, `.aria_expanded(…)`, `.aria_size_of_set(…)` on a row | **nothing.** `accesskit_atspi_common` 0.19.1 has no mapping for a level or for expanded and collapsed, and reads `setsize` from the container only |
@@ -220,9 +231,18 @@ less than "Chromium gives it for free" suggests:
   confirmation and Delete file, read on 2026-12-25: no `dialog`, no `aria-modal`, a title that
   is text tied to nothing, a close cross without a label. Their `<button>`s are buttons named
   by their text, a confirmation's "Don't ask again" is a named check box, and a setting row's
-  toggle, dropdown or slider has a role and no name. The open-link question's and Settings'
-  trees have not been probed, nor a notice's; their names here are the titles Obsidian draws,
-  which are recorded with each.
+  toggle, dropdown or slider has a role and no name. The open-link question's tree has not
+  been probed, nor a notice's; their names here are the titles Obsidian draws, which are
+  recorded with each.
+- Settings, read on 2026-12-25 ([[Specification#Settings]]): the modal is a `generic` and its
+  section list is no tab list, each section a focusable `generic` with its text and the one
+  showing marked by a class alone. A row's title and description are text tied to nothing: its
+  toggle is a `checkbox`, its dropdown a `combobox` with its value, its slider a `slider` with
+  its numbers, its number field a `spinbutton`, its colour a `ColorWell`, **each without a
+  name**; a text field is named by its placeholder when it has one. `<button>`s are named by
+  their text and the icons by an `aria-label` ("Restore default", "Options", "Customize this
+  command", "Delete hotkey", "Add a command...", "Delete", "Drag to rearrange"), except the
+  modal's close cross, a page's back chevron and the Spellcheck row's cog, which have none.
 
 ## What Scoria exposes
 
@@ -243,7 +263,14 @@ any element with an id `.a11y_button(name)`, `.a11y_toggle_button(name, pressed)
 `.a11y_tree_row(name, set, keyboard)`, `.a11y_list_box(size)`,
 `.a11y_option(name, set, selected)`, `.a11y_tab_list(size)`, `.a11y_tab(name, set, selected)`,
 `.a11y_dialog(name, description)`, `.a11y_keyboard(here)`, `.a11y_notice(text)`,
-`.a11y_disabled(disabled)` and `.a11y_checkbox(name, checked)`;
+`.a11y_disabled(disabled)`, `.a11y_checkbox(name, checked)`, and for a setting row
+`.a11y_switch(name, description, on)`, `.a11y_combo_box(ComboBox)`,
+`.a11y_slider(name, description, Slider, on_set)`,
+`.a11y_field_face(name, description, value, placeholder)`,
+`.a11y_color_well(name, description, value)`, `.a11y_row_button(label, row)`,
+`.a11y_described(description)`, `.a11y_heading(name, level)`, `.a11y_list(size)`,
+`.a11y_list_item(name, set)` and `.a11y_on_click(listener)`; `said` is what every one of them
+passes a string through (a NUL is taken out: [[#Settings, 2026-12-25]] has why);
 `set_positions` counts a flat list of rows into sets by their depths, `shown_position` a
 sidebar's tab among the tabs its sidebar shows, `mode_switch_name` and `sidebar_toggle_name`
 hold the two names that are not a label on the element, and `ListFocus` ties a field to the list its
@@ -269,10 +296,10 @@ arrows move through (below). Add the next role there, once, when a surface needs
 | A sidebar's tab icons (`dock_tab`, both sidebars) | a `page tab list` of `page tab`s named by the pane ("Files", "Outline"), `selected` on the one showing, its position among the tabs the sidebar shows, `click` | the same |
 | A prompt (`prompt.rs`: rename, move, delete, every question asked through it) | a `dialog`, `modal`, named by its title, the lines under the title as its description; its buttons are `button`s named by their labels with `click`. With a field, the field has the focus inside the dialog; without one, the dialog itself has it | all of it but the names |
 | The open-link question (`open_link.rs`) | a `dialog`, `modal`, named "Open external link?", the text and the address as its description; the control the keyboard's ring is on (Cancel on opening, then as Tab moves it) is the focus | the same |
-| Settings as the vault window's modal (`settings.rs`) | a `dialog`, `modal`, named "Settings" as its own window is titled; it has the focus until a field of its takes it. **Nothing inside it has a node** but its text fields (step 2 below) | the same |
+| Settings as the vault window's modal (`settings.rs`) | a `dialog`, `modal`, named "Settings" as its own window is titled; it has the focus until a field of its takes it (in a window of its own it is a `panel` under the `frame` "Settings"). The section list is a `page tab list`, `vertical`, of `page tab`s named by their titles, the one showing `selected`, each with its place among them. A row's control is named by the row's title and described by the row's description: a toggle is a `toggle button` with `pressed` (a switch in gpui's tree); a dropdown a `combo box` whose child says the option showing, and its opened list a `list box` of options with the chosen one `selected`; a slider a `slider` with its value, ends and step, settable through the Value interface; a text or number field an `entry`, the closed face and the open input alike; the accent's swatch a `button`; a row's button a `button` named by its label and described by the row; a row that opens a page a `button` named by the row. Group titles are `heading`s. The Hotkeys rows are a `list` of `list item`s named by the command and described by its hotkeys ("Blank" with none, "Press hotkey..." while one is awaited), with `button`s "Delete hotkey", "Customize this command" and "Restore default"; the pinned commands are a `list` too, each with "Delete" and "Drag to rearrange", under the `heading` "Pinned commands" with "Add a command...". A plugin's own tab is made of the same controls. A control Scoria draws and does not act on yet is in the tree and disabled. See [[#Settings, 2026-12-25]] | all of it but `expanded` on a dropdown, a disabled control's state (a switch reads `read-only`, nothing else says it), a heading's level, and the text of a closed field |
 | The palette, the switcher, a chooser | the box around the field and the list is a `dialog`, `modal`, without a name: they have no title | the role and the state |
-| Debug info, Download attachments, Copy search results, Frontmatter migration, Export to PDF, Export as image (`debug_info.rs`, `download_modal.rs`, `copy_results.rs`, `migrate_modal.rs`, `export_modals.rs`) | a `dialog`, `modal`, named by its title, which has the focus; the migration's two paragraphs (or "Finished!") and an export's sentence ("Export “Alpha” to PDF with the settings below.") are its description; its buttons are `button`s named by their labels, with `click`. **Nothing else inside has a node**: not the text, not a setting row's toggle, dropdown or slider | the dialog; the buttons are Obsidian's |
-| Manage workspace layouts, File recovery (`layouts.rs`, `recovery_modal.rs`) | the same, with the focus on the field inside the dialog; a layout's row has `button`s Load and Delete layout. File recovery is named by the file's name, which is the title it draws ("File recovery" before a file is chosen) | the same |
+| Debug info, Download attachments, Copy search results, Frontmatter migration, Export to PDF, Export as image (`debug_info.rs`, `download_modal.rs`, `copy_results.rs`, `migrate_modal.rs`, `export_modals.rs`) | a `dialog`, `modal`, named by its title, which has the focus; the migration's two paragraphs (or "Finished!") and an export's sentence ("Export “Alpha” to PDF with the settings below.") are its description; its buttons are `button`s named by their labels, with `click`. The setting rows of Copy search results, Export to PDF and Export as image are controls as Settings' are: a `toggle button` ("Show path", "Include file name as title", "Landscape", "Show logo", "Privacy mode"), a `combo box` ("Link style", "List prefix", "Page size", "Margin", "Viewport") with its `list box` when open, a `slider` ("Downscale percent", "Zoom"). **The text has no node** | the dialog; the buttons are Obsidian's; the rows' names are Scoria's (Obsidian's controls have none) |
+| Manage workspace layouts, File recovery (`layouts.rs`, `recovery_modal.rs`) | the same, with the focus on the field inside the dialog; a layout's row has `button`s Load and Delete layout. File recovery is named by the file's name, which is the title it draws ("File recovery" before a file is chosen), and its "Show changes" is a `toggle button` of that name | the same |
 | The Note composer's prompt (`composer_prompt.rs`) | the picker is a `dialog` without a name around its field, as the palette is; the confirmation is `dialog` "Merge file" with its question as the description, a `check box` "Don't ask again" (`checked` when ticked) and `button`s Merge and Cancel. The third stage, the links question, is a prompt | the dialog; the check box and the buttons are Obsidian's |
 | A notice (`render_notices`) | a `notification` named by its text, a polite live region: `object:announcement` when it comes up; its button ("Undo") a `button` | all of it; Obsidian's notice has not been probed |
 | The editor's suggestion popup, the slash commands' included (`suggest.rs`) | a `list box` of `list item`s with the name, `selected`, the position and the size, the detail at a row's right as the description, and `click`, which writes the row | the same. **The keyboard's row is not the focus**: the editor has no node, so there is no field to name the row (below) |
@@ -338,7 +365,11 @@ Two more hold the third probe's JSON to the source: the view header's, the Files
 line breaks as spaces, the arrows are `disabled` exactly while they have nowhere to go, and
 1.15.1's toggles have no name while the names used are 1.16.2's labels; and no modal of
 Obsidian's is a dialog, its title and its buttons' text being the strings Scoria's modal is
-made with.
+made with. Three more are the Settings step's: Obsidian's setting controls have a role and
+no name, its section list no tab and no selected state, and Scoria's sections are called what
+Obsidian's are (the fourth probe's JSON, so an Obsidian that names its controls fails here and
+the departure can be looked at again); the icons' names are Obsidian's `aria-label`s and the
+three without one have no node; and a slider's request lands on its grid and inside its ends.
 
 ## How to check
 
@@ -349,7 +380,8 @@ tools/atspi-probe/session.sh start      # a headless sway with a virtual keyboar
 tools/atspi-probe/session.sh on         # org.a11y.Status.IsEnabled = true, in that session only
 tools/atspi-probe/session.sh run nix-shell --run "$CARGO_TARGET_DIR/debug/scoria <vault> --new-window --control <socket>"
 tools/atspi-probe/session.sh dump       # the tree, as an outline; --json FILE, --click NAME
-                                        # [--role ROLE], --focused, --select NAME START END,
+                                        # [--role ROLE] [--within ROLE[=NAME]], --focused,
+                                        # --select NAME START END, --set-value NAME NUMBER,
                                         # --listen SECONDS
 tools/atspi-probe/session.sh stop
 ```
@@ -359,7 +391,10 @@ where it has the Text interface, its text, caret and selection. `--focused` prin
 object that says it has the focus, under the path to it; `--select` moves a field's selection
 or caret the way a screen reader's review commands do; `--role` with `--click` takes the first
 object of that name and role (a note's `page tab` rather than its row in Files, which comes
-first); `--listen` prints the announcements made while it waits, which is the only way to see
+first); `--within` with either looks only under the first object of a role, or of a role and a
+name (`dialog`, `frame=Settings`), which is how a section of Settings is told from the sidebar
+tab of the same name behind it; `--set-value` sets a slider through the Value interface, and the
+outline shows an object with that interface as `value=16 in 10..30 step 1`; `--listen` prints the announcements made while it waits, which is the only way to see
 a live region work, since an announcement is an event and leaves nothing in the tree.
 
 **The tree without a bus client.** The control socket's `a11y_tree` (`scoria_a11y_tree` over
@@ -634,11 +669,169 @@ against the probe's JSON. Screenshots of the debug builds before and after the p
 1000 with a note editing and reading, differ in those 16 by 16 pixels and nowhere else, so the
 roles moved nothing.
 
+### Settings, 2026-12-25
+
+The second step of the order: what is inside Settings, and the setting rows the nine titled
+modals had been left without. Obsidian's tree was probed first
+(`tools/obsidian-probe/accessibility-settings.mjs`, [[Specification#Settings]]).
+
+**The one departure from the names rule.** Obsidian gives a setting's toggle, dropdown, slider,
+number field and colour a role and no name; the title beside each is text tied to nothing. A
+control without a name is the rule's case for no node at all, and a Settings of nodeless
+controls is no Settings. So here, and only here, the name is not an observed `aria-label`: it
+is the row's own title, the string Obsidian draws beside the control, and the row's
+description is the control's description. Nothing is invented; a string that was on screen is
+tied to the control it was written for. The icons keep the rule: they take Obsidian's
+`aria-label`s, and the three it gives none (the modal's close cross, a page's back chevron, the
+Spellcheck row's cog) have no node. `a11y.rs` holds the probe's JSON to both halves.
+
+What the surfaces say is in the table of [[#What Scoria exposes]]. How it is made:
+
+- **A toggle is a switch**, not a check box: it is drawn as one and AccessKit has the role,
+  which AT-SPI is told as a toggle button with `pressed`. Obsidian's is a check box by its
+  markup.
+- **A dropdown's value is a child.** AT-SPI is given a string value for a label and for nothing
+  else, so a combo box named "Default editing mode" said nothing of "Live Preview". The combo
+  box has one synthetic child, a selected option named by the value, which is also the shape
+  Chromium gives a `<select>` (its options are under it whether it is open or not).
+- **The opened list is not under its combo box.** The list is drawn deferred, over the rows
+  below it, and gpui builds a deferred element's node under the window: the `list box` is a
+  sibling of the dialog, after it, with its options `selected` and counted. Nothing ties the
+  two (`controls` needs the list's node id, which [[#What Scoria exposes|`ListFocus`]] works out
+  for a field and a setting row does not yet), and `expanded` reaches no AT-SPI client.
+- **A slider answers `SetValue`.** `slider_request` in `a11y.rs` turns what a client asks
+  (a number, or a step up or down) into a value on the slider's own grid and inside its ends,
+  or into nothing when it would change nothing, and the row sets it as a click on the track's
+  cell does. The track's node is the track: the cells stay as they were.
+- **A text field has two elements and one name.** Scoria draws a field's value as plain text
+  until a click puts the real input in its place. The closed face is a text input named by the
+  row; the input that replaces it takes the same name and description
+  (`TextInput::set_a11y_label`) in place of its placeholder, so the object a client clicked and
+  the object that then has the focus are called the same. Only one of the two is ever drawn, so
+  nothing tracks the field's focus handle twice.
+- **A click is answered where the control is.** gpui answers a client's `click` with a press at
+  the node's centre, and a section is longer than its window: "Slash commands", below the fold
+  of Core plugins, took the click and did nothing. `a11y_on_click` registers one closure for the
+  mouse's click and for the client's, so a control scrolled out of sight acts. The rows of the
+  section list, the toggles, dropdowns, fields, buttons and the hotkey and plugin rows use it;
+  the modals' rows, which do not scroll, keep gpui's.
+- **A control that does nothing is still there.** A row Scoria draws for Obsidian's sake and
+  does not act on (General's "Check for updates", "Language", the vault's name and folder) has
+  its node, with no `click` and disabled. AT-SPI says the second of a switch alone
+  (`read-only`).
+- **Plugin text is the host's text.** A plugin's tab is drawn from rows the host has already
+  held to its limits (lengths, no control characters, a text area's line breaks shown as a
+  mark), and a control's name, description and value are those same strings: what is read out
+  is what is drawn, and nothing reaches the tree that did not pass the host.
+
+Checked in debug builds of the commit before and of this one, in a private session, on a vault
+of four notes with a theme, a snippet and two pinned commands:
+
+- Before: `dialog "Settings"` with a child only on Hotkeys (its filter field) and nothing else
+  in any section. After: every section's controls, as above. Dumps of each section, of a
+  dropdown open, of a plugin's tab, of Settings in a window of its own and of the four modals
+  are in `tools/atspi-probe/results/2026-12-25-settings-*.json`.
+- Every section opened through AT-SPI as the modal and as its own window, Tab pressed
+  thirty-six times and Shift+Tab four in each (the modal only: the control socket's keys go to
+  a vault window), every text field opened and left, the first three dropdowns of each opened
+  and shut: no panic, and nothing written to the vault.
+- One control of each kind operated through AT-SPI on one vault and with the mouse on another,
+  `state` read after each of twenty-one steps: a toggle on and off, a dropdown opened and an
+  option taken, Font size and Indent visual width set, Zoom level set and restored, a field
+  opened, typed into and entered, two core plugins toggled below the fold, a hotkey added and
+  a pinned command deleted. The same `state` at every step, and `app.json`,
+  `core-plugins.json`, `hotkeys.json`, `templates.json` and `command-palette.json` byte for
+  byte the same. A plugin's tab the same way (toggle, slider, dropdown, field, button), with
+  its `data.json` read after each step; and the rows of Export to PDF, Export as image, Copy
+  search results and File recovery against `state`.
+- Screenshots of the two builds at 1600 by 1000, of seventeen sections, of a dropdown open and
+  of three modals: every file the same, byte for byte. The roles moved nothing.
+
+What the trees showed that is not as one would guess:
+
+- **Tab goes nowhere in Settings.** The dialog keeps the focus through every Tab, in both
+  builds (the control socket reports the key unhandled): Settings has no ring among its controls except the pinned commands'. In Obsidian Tab
+  stops on the section showing, then on each row and its controls. A screen reader's own
+  navigation reaches everything and `click` works it, but the keyboard alone does not, which
+  is a gap in Settings and not in its tree.
+- **A closed field does not say its text on Linux.** The face is an `entry` with its name, its
+  description and its placeholder, and no Text interface: the value is in gpui's tree and no
+  further. Opened, the field reads its text as every field does.
+- **One difference between the two ways was seen, in Export as image, and it was the slider.**
+  A second click on its open "Viewport" leaves the list open, by the mouse and through AT-SPI
+  alike (the press outside shuts it and the click opens it again). The next step set "Zoom":
+  the mouse's press on the track is a press outside the list and shut it, a client's
+  `SetValue` is no press and left it up, so one Escape closed the modal after the mouse and
+  only the list after the client. A slider's request now shuts an open list before it sets
+  the value, in the two export modals, in Settings and in a plugin's tab. Settings' own
+  dropdowns shut on the second click either way.
+- **A plugin's row can be named twice over by its plugin**: a row that is a button alone has
+  the label for a title, and the button then has a name and no description.
+- **The plugin list's toggle is named by what the row draws**, "Test Guest v0.0.0", the version
+  being part of the title there.
+- Not run: Orca's log, and anything on macOS or Windows.
+
+**Reviewed the same day**, in debug builds through AT-SPI, with Settings as the modal and in a
+window of its own. What was found and changed:
+
+- **Two rows of one title were one node, and a debug build panicked.** A row's element id was
+  made of its title, and gpui refuses two nodes under one id (`Duplicate a11y node id`: a panic
+  in a debug build, the second control missing from the tree in a release one). Two installed
+  plugins of one name and version did it on opening Community plugins, and two headings a
+  plugin gives one name would in its tab. A repeat of a title now has the number of the repeat
+  in its id (`rows_called_the_same`). A community plugin whose id is a section's or a core
+  plugin's (`general`) did the same to the section list; its tab's id is now its
+  own.
+- **A NUL in any name took Scoria off the accessibility bus.** A name goes to AT-SPI as a D-Bus
+  string, which cannot hold a NUL, and the bus drops the application that sends one: the window
+  is gone from the tree until a restart. `"name": "A\u0000B"` in an installed plugin's
+  `manifest.json` did it on opening Community plugins; so did a heading `# a\0b` in the
+  Outline, which is older than this step. `a11y::said` takes the NUL out of every name,
+  description, value and placeholder the trait passes on (a text field's becomes a space, to
+  keep its offsets). A line break, a bell, a direction override, a non-character and a name of
+  10,000 characters all went through whole, and are told as they are drawn.
+- **The pages a row opens** were walked: CSS snippets, the three fonts, Excluded files and the
+  ribbon's configuration. Every row's button was "Delete" and nothing said of what; each is
+  now described by its row (the font, the rule, the ribbon button's label). A button deleted
+  from the ribbon went to "Other ribbon items" as a row without a node, so a client could not
+  put it back: that row is a `button` named by its label now. The ribbon's "Drag to rearrange
+  (not in Scoria yet)" is disabled. Still without nodes: a font's suggestions, the Add
+  exclusion form's suggestions and its field's name, and the colour picker's square and bar
+  (its field is an `entry` named by its placeholder, "#rrggbb").
+- **What held.** Every section and page opened, every toggle clicked on and off, every
+  dropdown opened (an option taken by a client's click in five of them), every field opened and typed in, a
+  hotkey recorded, deleted and restored, a pinned command added from the suggester, deleted
+  and dragged, each slider set through the Value interface to a number above its top, below
+  its bottom, between two steps, infinite and `NaN`: no panic and nothing off the grid.
+  Sixteen sequences that depend on what a press does besides the click (a list open and a
+  click on another control, on a tab, on the same dropdown, on the chosen option; a field open
+  and a click on another field or a tab; a hotkey awaited and a click on a tab, a filter or
+  another row) ended in the same state by the mouse and by a client. A right click, a middle
+  click, a click with Ctrl or Shift, a double click, a press dragged off before the release
+  and a release after a press elsewhere did the same, in eighteen cases over a toggle, a dropdown, a tab,
+  a hotkey's and a pinned command's buttons, the accent's swatch and a row that opens a page,
+  in the build before this step and in this one. A click on the object of a row the Hotkeys filter has taken away
+  does nothing: the object has no action left. A control that is drawn and dead has none.
+- **The tree costs nothing that could be measured.** Release builds, Hotkeys (210 rows),
+  Community plugins with 150 installed and Editor, sixty scroll steps each with a frame forced
+  after every one, accessibility off and on: 22 to 31 ms a step either way (a software
+  renderer in a headless session), the two inside each other's spread. Eleven screenshots of
+  the release builds of `main` and of this step (ten sections and a plugin's tab) are the same
+  files byte for byte.
+- **A dropdown in Settings has no keyboard**: Down and Enter with its list open are not
+  handled (the file suggester's are). It is the same gap as Tab's, and older than this step.
+- **An installed plugin's row is told as it is drawn**, and it is drawn as its manifest has
+  it: a direction override in a manifest's name reaches the list of plugins, on screen and in
+  the tree, though the plugin's own tab and its rows are escaped (`open_link::shown`).
+
 ### The order from here
 
 1. **A stacked group's spines** as tabs, which is what was left of this step.
-2. **The Settings window**: form controls against `settings.rs`'s rows; toggles are the first
-   real use of `pressed`. The panel is a dialog already when it is a modal.
+2. **The Settings window**: done 2026-12-25, see [[#Settings, 2026-12-25]]. Left of it: Tab
+   moves among Settings' controls nowhere but in the pinned commands, a dropdown's list is not
+   tied to its combo box and takes no keys, and the pages a row opens (CSS snippets, a font,
+   Excluded files, the ribbon) have their buttons named and described and no more: their
+   suggestion lists are no list boxes.
 3. **The reading view**: headings with levels, lists, links, tables, from `scoria-markdown`'s
    tree, never a second parser. Text has to be given ids to exist at all.
 4. **The editor**, the hardest: a multi-line text input with the text, the caret and the

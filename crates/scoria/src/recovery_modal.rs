@@ -369,6 +369,7 @@ impl Render for RecoveryModal {
         let on = self.show_changes;
         let toggle = div()
             .id("file-recovery-show-changes")
+            .a11y_switch("Show changes", "", on)
             .flex()
             .flex_row()
             .items_center()

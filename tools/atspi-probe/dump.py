@@ -11,6 +11,8 @@ Run it inside the private session `session.sh` starts, never on the desktop:
     tools/atspi-probe/session.sh run tools/atspi-probe/dump.py --focused
     tools/atspi-probe/session.sh run tools/atspi-probe/dump.py --select "Search..." 0 3
     tools/atspi-probe/session.sh run tools/atspi-probe/dump.py --listen 10
+    tools/atspi-probe/session.sh run tools/atspi-probe/dump.py --set-value "Font size" 20
+    tools/atspi-probe/session.sh run tools/atspi-probe/dump.py --within dialog --click "Backlinks"
 
 `--click NAME` runs the first action (AccessKit names it `click`) of the
 first object called NAME and reports what it returned (`--role ROLE` with
@@ -22,8 +24,15 @@ two are equal, through the Text interface, as a screen reader's review
 commands do; `--listen SECONDS` prints the announcements made in that time
 (`object:announcement`, what a live region sends when it comes up or its
 text changes: the source, the text and whether it is polite or assertive),
-one line each as they arrive; `--app` keeps only
-the applications whose name contains the string. An object with the Text
+one line each as they arrive; `--set-value NAME NUMBER` sets a slider through
+the Value interface, as a screen reader's slider commands do; `--within
+ROLE` with `--click` or `--set-value` looks only under the first object of
+that role (`dialog`: a section of Settings rather than the sidebar tab of
+the same name behind it; `frame=Settings` for the first of that role and
+that name, Settings in a window of its own); `--app` keeps only
+the applications whose name contains the string. An object with the Value
+interface is shown with its value and its range (`value=16 in 10..30 step
+1`). An object with the Text
 interface is shown with its text, its caret and its selections, and every
 object with its attributes (`level`, `posinset`, `setsize`,
 `placeholder-text`) and its relations (`controller-for=(list box)`, each
@@ -96,6 +105,14 @@ def describe(node):
         ]
     if relations:
         out["relations"] = relations
+    value = node.get_value_iface()
+    if value is not None:
+        out["value"] = {
+            "current": Atspi.Value.get_current_value(value),
+            "minimum": Atspi.Value.get_minimum_value(value),
+            "maximum": Atspi.Value.get_maximum_value(value),
+            "increment": Atspi.Value.get_minimum_increment(value),
+        }
     component = node.get_component_iface()
     if component is not None:
         e = component.get_extents(Atspi.CoordType.WINDOW)
@@ -143,6 +160,11 @@ def outline(tree, depth=0, lines=None):
         parts.append("text=" + json.dumps(text["text"]) + f" caret={text['caret']}")
         for start, end in text["selections"]:
             parts.append(f"selection={start}..{end}")
+    if "value" in tree:
+        v = tree["value"]
+        parts.append(
+            f"value={v['current']:g} in {v['minimum']:g}..{v['maximum']:g} step {v['increment']:g}"
+        )
     if tree.get("actions"):
         parts.append("actions=" + ",".join(tree["actions"]))
     lines.append("  " * depth + " ".join(parts))
@@ -163,12 +185,26 @@ def find(node, name, role=None):
     return None
 
 
+def find_role(node, role, name=None):
+    if node.get_role_name() == role and name in (None, node.get_name()):
+        return node
+    for i in range(node.get_child_count()):
+        child = node.get_child_at_index(i)
+        if child is not None:
+            hit = find_role(child, role, name)
+            if hit is not None:
+                return hit
+    return None
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--app", default="", help="only applications whose name contains this")
     ap.add_argument("--json", metavar="FILE", help="write the tree as JSON")
     ap.add_argument("--click", metavar="NAME", help="run the first action of the object called NAME")
-    ap.add_argument("--role", metavar="ROLE", help="with --click: only an object of this role (\"page tab\"), for a name two objects share")
+    ap.add_argument("--role", metavar="ROLE", help="with --click or --set-value: only an object of this role (\"page tab\"), for a name two objects share")
+    ap.add_argument("--within", metavar="ROLE", help="with --click or --set-value: look only under the first object of this role (\"dialog\"), or of this role and name (\"frame=Settings\")")
+    ap.add_argument("--set-value", nargs=2, metavar=("NAME", "NUMBER"), help="set the slider called NAME to NUMBER through the Value interface")
     ap.add_argument("--select", nargs=3, metavar=("NAME", "START", "END"), help="select START..END (characters) in the field called NAME; START = END moves the caret")
     ap.add_argument("--focused", action="store_true", help="print only the object that has the focus")
     ap.add_argument("--listen", type=float, metavar="SECONDS", help="print the announcements (live regions) made in SECONDS")
@@ -203,6 +239,28 @@ def main():
         app = desktop.get_child_at_index(i)
         if app is not None and args.app.lower() in (app.get_name() or "").lower():
             apps.append(app)
+
+    if args.within:
+        role, _, name = args.within.partition("=")
+        apps = [root for root in (find_role(app, role, name or None) for app in apps) if root is not None]
+        if not apps:
+            print(f"no object of role {args.within!r}", file=sys.stderr)
+            return 1
+
+    if args.set_value:
+        name, number = args.set_value[0], float(args.set_value[1])
+        for app in apps:
+            node = find(app, name, args.role)
+            if node is None:
+                continue
+            value = node.get_value_iface()
+            if value is None:
+                print(f"{name!r} has no value interface", file=sys.stderr)
+                return 1
+            print(f"value of {name!r} to {number:g}: {Atspi.Value.set_current_value(value, number)}")
+            return 0
+        print(f"no object called {name!r}", file=sys.stderr)
+        return 1
 
     if args.click:
         for app in apps:

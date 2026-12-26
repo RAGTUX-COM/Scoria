@@ -10,7 +10,7 @@
 //! row of cells, one per step, so a click lands on a value without the
 //! track being measured.
 
-use crate::a11y::Accessible;
+use crate::a11y::{Accessible, ComboBox, Slider};
 use crate::search::{menu, menu_item, toggle};
 use crate::theme::{Theme, FONT_UI_SMALL, FONT_UI_SMALLER};
 use gpui::{
@@ -190,13 +190,15 @@ fn select_field(
 }
 
 /// A slider of `steps` cells, the first `filled` of them filled, its value
-/// shown at its left.
+/// shown at its left. `track` is handed the element the cells are in, to
+/// say what the slider is to assistive technology.
 fn slider_cells(
     id: &'static str,
     steps: usize,
     filled: usize,
     value: SharedString,
     theme: &Theme,
+    track: impl FnOnce(gpui::Stateful<gpui::Div>) -> gpui::Stateful<gpui::Div>,
     mut cell: impl FnMut(usize, gpui::Stateful<gpui::Div>) -> gpui::Stateful<gpui::Div>,
 ) -> AnyElement {
     let width = TRACK / steps as f32;
@@ -212,7 +214,7 @@ fn slider_cells(
                 .child(value),
         )
         .child(
-            div()
+            track(div().id((id, steps)))
                 .flex()
                 .flex_row()
                 .items_center()
@@ -317,12 +319,24 @@ impl PdfExport {
 
     fn select(&self, which: PdfSelect, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
         let open = self.open == Some(which);
-        let (ix, label) = match which {
-            PdfSelect::PageSize => (0, self.settings.page_size.name()),
-            PdfSelect::Margin => (1, self.settings.margin.label()),
+        let (ix, label, name, options) = match which {
+            PdfSelect::PageSize => (
+                0,
+                self.settings.page_size.name(),
+                "Page size",
+                PageSize::ALL.len(),
+            ),
+            PdfSelect::Margin => (1, self.settings.margin.label(), "Margin", Margin::ALL.len()),
         };
-        let field = select_field(("pdf-export-select", ix), label, open, theme).on_click(
-            cx.listener(move |this, event: &ClickEvent, _, cx| {
+        let field = select_field(("pdf-export-select", ix), label, open, theme)
+            .a11y_combo_box(ComboBox {
+                name: name.into(),
+                description: "".into(),
+                value: label.into(),
+                expanded: open,
+                disabled: false,
+            })
+            .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                 this.menu_at = event.position();
                 this.open = if this.open == Some(which) {
                     None
@@ -330,11 +344,11 @@ impl PdfExport {
                     Some(which)
                 };
                 cx.notify();
-            }),
-        );
+            }));
         let popup = open.then(|| {
-            let mut list =
-                menu("pdf-export-menu", theme).on_mouse_down_out(cx.listener(|this, _, _, cx| {
+            let mut list = menu("pdf-export-menu", theme)
+                .a11y_list_box(options)
+                .on_mouse_down_out(cx.listener(|this, _, _, cx| {
                     this.open = None;
                     cx.notify();
                 }));
@@ -349,6 +363,11 @@ impl PdfExport {
                                 size.name(),
                                 size == self.settings.page_size,
                                 theme,
+                            )
+                            .a11y_option(
+                                size.name(),
+                                (ix + 1, options),
+                                size == self.settings.page_size,
                             )
                             .on_click(cx.listener(
                                 move |this, _, _, cx| {
@@ -370,6 +389,11 @@ impl PdfExport {
                                 margin.label(),
                                 margin == self.settings.margin,
                                 theme,
+                            )
+                            .a11y_option(
+                                margin.label(),
+                                (ix + 1, options),
+                                margin == self.settings.margin,
                             )
                             .on_click(cx.listener(
                                 move |this, _, _, cx| {
@@ -411,6 +435,31 @@ impl Render for PdfExport {
             percent - 9,
             percent.to_string().into(),
             &theme,
+            |track| {
+                let view = cx.entity().downgrade();
+                track.a11y_slider(
+                    "Downscale percent",
+                    "",
+                    Slider {
+                        value: percent as f64,
+                        min: 10.,
+                        max: 100.,
+                        step: 1.,
+                        shown: percent.to_string().into(),
+                    },
+                    move |value, _, cx| {
+                        view.update(cx, |this, cx| {
+                            // A press on the track shuts an open list (it
+                            // is a press outside it); a client's request
+                            // is no press, so it is shut here.
+                            this.open = None;
+                            this.settings.downscale_percent = value as u8;
+                            cx.notify();
+                        })
+                        .ok();
+                    },
+                )
+            },
             |ix, cell| {
                 let value = (ix + 10) as u8;
                 cell.on_mouse_down(
@@ -458,6 +507,7 @@ impl Render for PdfExport {
             "Include file name as title",
             None,
             toggle(("pdf-export-toggle", 0), s.include_name, &theme)
+                .a11y_switch("Include file name as title", "", s.include_name)
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.settings.include_name = !this.settings.include_name;
                     this.include_touched = true;
@@ -476,6 +526,7 @@ impl Render for PdfExport {
             "Landscape",
             None,
             toggle(("pdf-export-toggle", 1), s.landscape, &theme)
+                .a11y_switch("Landscape", "", s.landscape)
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.settings.landscape = !this.settings.landscape;
                     cx.notify();
@@ -631,20 +682,26 @@ impl ImageExport {
         } else {
             "Full canvas"
         };
-        let field = select_field(("image-export-select", 0), label, self.open, theme).on_click(
-            cx.listener(|this, event: &ClickEvent, _, cx| {
+        let field = select_field(("image-export-select", 0), label, self.open, theme)
+            .a11y_combo_box(ComboBox {
+                name: "Viewport".into(),
+                description: "".into(),
+                value: label.into(),
+                expanded: self.open,
+                disabled: false,
+            })
+            .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
                 this.menu_at = event.position();
                 this.open = !this.open;
                 cx.notify();
-            }),
-        );
+            }));
         let popup = self.open.then(|| {
-            let mut list = menu("image-export-menu", theme).on_mouse_down_out(cx.listener(
-                |this, _, _, cx| {
+            let mut list = menu("image-export-menu", theme)
+                .a11y_list_box(2)
+                .on_mouse_down_out(cx.listener(|this, _, _, cx| {
                     this.open = false;
                     cx.notify();
-                },
-            ));
+                }));
             for (ix, (title, on)) in [("Full canvas", false), ("Viewport only", true)]
                 .into_iter()
                 .enumerate()
@@ -658,6 +715,7 @@ impl ImageExport {
                         on == self.viewport_only(),
                         theme,
                     )
+                    .a11y_option(title, (ix + 1, 2), on == self.viewport_only())
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.set_viewport_only(on);
                         this.open = false;
@@ -698,6 +756,35 @@ impl Render for ImageExport {
             cell + 1,
             format!("{:.2}", 2f64.powf(o.zoom)).into(),
             &theme,
+            |track| {
+                let view = cx.entity().downgrade();
+                // The slider's own number is the exponent it steps by; the
+                // scale drawn beside it is its text.
+                track.a11y_slider(
+                    "Zoom",
+                    "",
+                    Slider {
+                        value: zoom_of(cell),
+                        min: zoom_of(0),
+                        max: zoom_of(ZOOM_STEPS - 1),
+                        step: 0.05,
+                        shown: format!("{:.2}", 2f64.powf(o.zoom)).into(),
+                    },
+                    move |value, _, cx| {
+                        let ix = ((value + 1.0) / 0.05)
+                            .round()
+                            .clamp(0.0, (ZOOM_STEPS - 1) as f64)
+                            as usize;
+                        view.update(cx, |this, cx| {
+                            // As a press on the track shuts the open list.
+                            this.open = false;
+                            this.options.zoom = zoom_of(ix);
+                            cx.notify();
+                        })
+                        .ok();
+                    },
+                )
+            },
             |ix, c| {
                 let value = zoom_of(ix);
                 c.on_mouse_down(
@@ -753,6 +840,11 @@ impl Render for ImageExport {
             // Obsidian's line names its own logo; the mark here is Scoria's.
             Some("This will add a Scoria logo to the bottom left.".into()),
             toggle(("image-export-toggle", 0), o.show_logo, &theme)
+                .a11y_switch(
+                    "Show logo",
+                    "This will add a Scoria logo to the bottom left.",
+                    o.show_logo,
+                )
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.options.show_logo = !this.options.show_logo;
                     cx.notify();
@@ -764,6 +856,11 @@ impl Render for ImageExport {
             "Privacy mode",
             Some("This will obscure any text on your canvas.".into()),
             toggle(("image-export-toggle", 1), o.privacy, &theme)
+                .a11y_switch(
+                    "Privacy mode",
+                    "This will obscure any text on your canvas.",
+                    o.privacy,
+                )
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.options.privacy = !this.options.privacy;
                     cx.notify();

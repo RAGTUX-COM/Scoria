@@ -8404,6 +8404,7 @@ impl Workspace {
                 }
             }
         }
+        self.reload_other_groups(&changes, &state, cx);
         if let Some(current) = self.current.clone() {
             let removed = changes
                 .files
@@ -8446,6 +8447,60 @@ impl Workspace {
             }
         }
         cx.notify();
+    }
+
+    /// Every group but the active one whose shown note is among `changes`
+    /// takes the file as it is now, in its editor and its reading view, when
+    /// it holds nothing unsaved: whoever changed the file (a rename's link
+    /// rewrite made in another pane, another program), the pane went on
+    /// showing the old text, and typing into it later was typing into a
+    /// version the file no longer is -- a merge under "modified externally"
+    /// for Scoria's own change, or a refused save. The active group's note
+    /// is `show_file`'s, which follows.
+    ///
+    /// The bytes are read from the disk here, and a buffer that already is
+    /// them (a save of this note in another pane, absorbed when it was made)
+    /// is left alone. One with unsaved edits is the kept edits' business:
+    /// `retry_held` merges the change in at the next save, or keeps them
+    /// under a notice.
+    fn reload_other_groups(
+        &mut self,
+        changes: &Changes,
+        state: &Arc<VaultState>,
+        cx: &mut Context<Self>,
+    ) {
+        let mut reload = Vec::new();
+        for (ix, group) in self.groups.iter().enumerate() {
+            if ix == self.active_group {
+                continue;
+            }
+            let Some(path) = group
+                .tabs
+                .get(group.active_tab)
+                .and_then(|t| t.path.as_deref())
+            else {
+                continue;
+            };
+            if FileKind::from_path(path) != FileKind::Markdown
+                || !changes.files.iter().any(|c| c.path() == path)
+            {
+                continue;
+            }
+            let editor = group.editor.read(cx);
+            if editor.name.as_ref() != path || editor.is_scratch() || editor.is_dirty() {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(state.vault().absolute(path)) else {
+                continue;
+            };
+            if !editor.matches_file(&text) {
+                reload.push((group.editor.clone(), text));
+            }
+        }
+        for (editor, text) in reload {
+            editor.update(cx, |e, cx| e.reload(text, cx));
+            self.views_follow(&editor, cx);
+        }
     }
 
     /// Called once the startup flags have run, so `wait_loaded` can answer
@@ -20032,7 +20087,17 @@ impl Workspace {
                 .enumerate()
                 .map(|(ix, g)| {
                     let view = self.group_view(ix);
+                    // The group's own editor, active or not: what a pane
+                    // that is not the active one holds, which `editor`
+                    // below cannot say.
+                    let e = g.editor.read(cx);
+                    let editor = json!({
+                        "path": (!e.name.is_empty()).then(|| e.name.to_string()),
+                        "dirty": e.is_dirty(),
+                        "text": text.then(|| e.text().to_string()),
+                    });
                     json!({
+                        "editor": editor,
                         "id": g.id,
                         "active_tab": view.active_tab,
                         "dimension": g.dimension(),

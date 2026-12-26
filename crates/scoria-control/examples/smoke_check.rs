@@ -8,7 +8,7 @@
 //!     [--timeout <secs>] [--only <check>]
 //! ```
 //!
-//! Five starts of the app (four on Windows), each on a throwaway vault with a configuration
+//! Six starts of the app (five on Windows), each on a throwaway vault with a configuration
 //! folder of its own (`SCORIA_CONFIG_DIR`), so nothing of the machine's is
 //! read or written:
 //!
@@ -33,6 +33,12 @@
 //!   bookmark added in the app straight afterwards leave what was written
 //!   from outside, byte for byte around their own change, and a hotkey
 //!   written from outside is the command's hotkey without a restart.
+//! - `pane-reload`: two panes, a note in the left one and another in the
+//!   right. The right one's note renamed with `alwaysUpdateLinks` on, which
+//!   rewrites a link in the left one's file: the left pane's editor takes
+//!   the new text without being clicked, and typing into it afterwards is
+//!   saved with the new link and no notice. Then another program appends a
+//!   line to the same file, and the left pane takes that too.
 //!
 //! Nothing here sleeps for a fixed time: every wait asks `state` or reads
 //! the file until what is expected is there, and fails with what was there
@@ -68,6 +74,7 @@ const CHECKS: &[(&str, Check)] = &[
     #[cfg(unix)]
     ("term-note", sigterm_saves_a_note),
     ("config-outside", config_changed_outside),
+    ("pane-reload", other_pane_reloads),
 ];
 
 /// What every check is given.
@@ -444,6 +451,82 @@ fn config_changed_outside(run: &Run) -> Result<(), String> {
     Ok(())
 }
 
+/// A note shown in the pane that is not active, whose file changes: by a
+/// rename's link rewrite made in the other pane, then by another program.
+fn other_pane_reloads(run: &Run) -> Result<(), String> {
+    const ALPHA: &str = "Alpha.md";
+    let files = [
+        (ALPHA, "Alpha body\n\nLink to [[Beta]].\n"),
+        ("Beta.md", "Beta body\n"),
+        (".obsidian/app.json", "{\"alwaysUpdateLinks\": true}"),
+    ];
+    let mut app = App::start(run, "panes", &files)?;
+    app.open(ALPHA)?;
+    app.call("command", json!({"id": "workspace:split-vertical"}))?;
+    app.open("Beta.md")?;
+
+    // -- Beta renamed to Delta in the right pane: Alpha's link is rewritten
+    // on disk, and the left pane's editor follows without a click.
+    app.call("keys", json!({"keys": ["f2"]}))?;
+    app.wait_state("the rename prompt, after F2", |state| {
+        state["modal"]["kind"].as_str().is_some_and(|k| k != "none")
+    })?;
+    app.type_text_anywhere("Delta")?;
+    app.call("keys", json!({"keys": ["enter"]}))?;
+    let renamed = "Alpha body\n\nLink to [[Delta]].\n";
+    app.wait_file(ALPHA, renamed, "the rename to rewrite the link in Alpha.md")?;
+    app.wait_group_text(
+        ALPHA,
+        renamed,
+        "the left pane's editor to hold the rewritten link while the right pane is active",
+    )?;
+
+    // -- Typed into there, it saves over the rewritten file with nothing
+    // kept and no word of another program.
+    app.call("command", json!({"id": "editor:focus-left"}))?;
+    app.wait_state("the left pane to be the active one", |state| {
+        state["file"]["path"] == json!(ALPHA)
+    })?;
+    // The keyboard comes back from the rename's field a frame later.
+    app.call("wait_idle", json!({"frames": 2, "timeout_ms": 30_000}))?;
+    app.call("focus", json!({"set": "editor"}))?;
+    app.call("set_selection", json!({"start": 0}))?;
+    app.type_text("X ")?;
+    let typed = "X Alpha body\n\nLink to [[Delta]].\n";
+    app.wait_file(
+        ALPHA,
+        typed,
+        "the autosave to write the typing beside the rewritten link",
+    )?;
+    let state = app.wait_state("the note to count as saved, nothing kept", |state| {
+        state["file"]["dirty"] == json!(false) && state["kept"] == json!([])
+    })?;
+    if state["notices"].to_string().contains("another program") {
+        return Err(format!(
+            "Scoria's own link rewrite was taken for another program's: `notices` is {}",
+            state["notices"]
+        ));
+    }
+
+    // -- Another program appends a line while the right pane is active.
+    app.call("command", json!({"id": "editor:focus-right"}))?;
+    app.wait_state("the right pane to be the active one", |state| {
+        state["file"]["path"] == json!("Delta.md")
+    })?;
+    let appended = "X Alpha body\n\nLink to [[Delta]].\n\nA line from another program\n";
+    app.write(ALPHA, appended)?;
+    app.wait_group_text(
+        ALPHA,
+        appended,
+        "the left pane's editor to take another program's line while the right pane is active",
+    )?;
+    app.expect_file(
+        ALPHA,
+        appended,
+        "nothing is written over the other program's line",
+    )
+}
+
 // ---- a running app ----------------------------------------------------------------------------
 
 /// One start of the app on a vault of its own. Dropping it stops the app if
@@ -544,6 +627,36 @@ impl App {
             ));
         }
         Ok(())
+    }
+
+    /// Types into whatever has the keyboard: a modal's field.
+    fn type_text_anywhere(&mut self, text: &str) -> Result<(), String> {
+        self.call("type", json!({"text": text})).map(|_| ())
+    }
+
+    /// Waits for the editor of the group showing `path` (active or not) to
+    /// hold `expected`, with nothing unsaved.
+    fn wait_group_text(&mut self, path: &str, expected: &str, what: &str) -> Result<(), String> {
+        let until = self.step_end();
+        loop {
+            let state = self.call("state", json!({"text": true}))?;
+            let editor = state["groups"]["items"]
+                .as_array()
+                .and_then(|groups| groups.iter().find(|g| g["editor"]["path"] == json!(path)))
+                .map(|g| g["editor"].clone())
+                .unwrap_or(Value::Null);
+            if editor["text"] == json!(expected) && editor["dirty"] == json!(false) {
+                return Ok(());
+            }
+            if Instant::now() >= until {
+                return Err(format!(
+                    "expected {what}: after {} s the editor on {path} is {editor}, `notices` is {}",
+                    STEP.as_secs(),
+                    state["notices"]
+                ));
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
     }
 
     /// Presses the quit key. The app may be gone before it has answered, so

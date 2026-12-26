@@ -13565,6 +13565,10 @@ copied: a changed line is always its whole removed and added rows.
   history cleared."), see [[#Observed tab title bar, new-tab focus, extraction Ctrl+Enter, File recovery's buttons and the file picker, Obsidian 1.15.0]].
 - Scoria's own store (not Obsidian's): `file-recovery/<vault id>.jsonl` under Scoria's
   configuration folder, the same `{path, ts, data}` records; see [[Development#File recovery, 2026-11-11]].
+  After 0.8.2 Scoria keeps an index of every line's path, time and place rather than reading the
+  file whole for each question; the file's format is unchanged, so an older release
+  reads it and it reads theirs. A last line a crash cut short is skipped and the next append begins
+  a line of its own; a store another running Scoria appended to, pruned or cleared is read again.
 
 ## Observed exports and the audio recorder, Obsidian 1.15.0 (installer build 1.13.7)
 

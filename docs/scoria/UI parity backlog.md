@@ -520,11 +520,18 @@ the baseline, the line grown to hold it as for a tall formula; a cursor on it sh
 as a block embed's does. A missing image is the "could not be found" box in both; Export to PDF
 prints the picture among the words. A picture alone on its line stays the block it was, and
 the lazy continuation `- item` / `  ![[pic.png]]` lost the empty line the reading view drew
-between the two. **Still open**: a note, PDF, base or audio embed sharing a line is still a block
-of its own (2026-12-25: for a note that is what Obsidian 1.15.1 draws too, a block between the
-words, and Live Preview now draws it so,
-[[Specification#Note embeds in headings, cells, callout titles and beside text, Obsidian 1.15.1]]); in Live Preview every wrapped row of a line with a picture shares the picture's
-height, where Obsidian grows only the row it is on. (2026-12-24: headings, cells and callout
+between the two. ~~**Still open**: a note, PDF, base or audio embed sharing a line is still a block
+of its own~~ -- that is what Obsidian 1.15.1 draws: a note (2026-12-25,
+[[Specification#Note embeds in headings, cells, callout titles and beside text, Obsidian 1.15.1]])
+and a PDF, a base, an audio file, a video and a canvas (2026-12-26,
+[[Specification#Embeds beside text, Obsidian 1.15.1]]) written among words are each a block
+between them, the words before it a row above and the words after it a row below, in both
+views, and Scoria draws every one so (driven in the app, 2026-12-26). ~~In Live Preview every
+wrapped row of a line with a picture shares the picture's height, where Obsidian grows only
+the row it is on~~ **Landed 2026-12-26**: measured (a picture on the third of six rows makes
+24, 24, 60, 24, 24, 24), and each row now grows only by its own pictures. **Still open**: the
+lazy continuation's picture stands about 9 px in (the two spaces' width), where Obsidian's
+stands at the item's text, 24.3 px in. (2026-12-24: headings, cells and callout
 titles measured in Obsidian 1.15.1, and Live Preview's picture now stands on the line's foot,
 not the baseline, the line exactly its height, see
 [[#An embed inside a heading, a table cell or a callout title renders as literal `![[Name]]`]].)
@@ -537,9 +544,11 @@ same. `build_widgets` now walks lists and quotes at any depth and makes every pa
 embed a widget whose span starts at the embed, not the line; the editor shapes the bytes before it
 through the line's own Live Preview display (`- ` is `•`, `- [ ] ` its box, `> ` nothing plus the
 bar), paints that at the widget's foot and lays the embed out after it in the width left. A
-callout was already a widget whole. **Still open**: an embed sharing its paragraph with text --
+callout was already a widget whole. ~~**Still open**: an embed sharing its paragraph with text --
 `Look: ![[real.png]] here` and the lazy continuation `- item` / `  ![[pic.png]]`, which Obsidian
-draws on a no-bullet line of its own at the item's indent -- is the inline placement below.
+draws on a no-bullet line of its own at the item's indent -- is the inline placement below.~~
+Both landed with the inline half above (2026-12-11) and were driven in the app on 2026-12-26;
+what is left of the lazy continuation is the picture's indent, listed there.
 (A click on a nested widget's box, the `☐` beside an image, was listed here too; re-driven on
 Windows on 2026-11-04 it toggles `- [ ]` and `- [x]` both ways and autosaves, so it is struck.
 The same run saw a stray `-` painted after that box once it was checked, see

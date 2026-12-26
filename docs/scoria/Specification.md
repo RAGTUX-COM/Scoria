@@ -3693,9 +3693,10 @@ Scoria (2026-12-11):
 - **Live Preview.** A picture no cursor touches is drawn over a run of no-break spaces its width;
   a cursor touching its source shows the source, as a block image embed's does, and the
   pictures beside it stay drawn. A click on the picture lands at one end of its source, which
-  reveals it. Every wrapped row of a line with a picture is as tall as the line's tallest
-  picture needs, where Obsidian grows only the row the picture is on. A remote
-  picture that failed to load shows its source.
+  reveals it. Only the wrapped row a picture is on grows, to its own tallest picture; the
+  line's other rows keep the text's height (since 2026-12-26, measured:
+  [[#Embeds beside text, Obsidian 1.15.1]]). A remote picture that failed to load shows
+  its source.
 - **Export to PDF** prints the picture among the words, its line as tall as it; a remote or
   missing one is its alt text or name, muted.
 
@@ -3831,6 +3832,57 @@ caret at its source; the row Obsidian leaves under an embed that ends its line, 
 that starts it, is not drawn; a line has one such widget, a second embed on it staying a link;
 and Export to PDF prints a note embedded in a heading, a cell or a title as its name, muted,
 not as the note.
+
+## Embeds beside text, Obsidian 1.15.1
+
+Observed on 2026-12-26 over CDP (`tools/obsidian-probe/embeds-beside-text.mjs`, results
+`tools/obsidian-probe/results/2026-12-26-embeds-beside-text.json`), Obsidian 1.15.1 on Linux
+(the window title read `Obsidian 1.15.1` at the start and the end of the run; installer build
+`obsidian/1.13.7`) in a private headless sway with its own data folder (`updateDisabled`), the
+default theme, a 700 px line, a 120 x 60 PNG. The two questions the passes above left: what a
+PDF, a base, an audio file, a video and a canvas written among words draw, and which rows of a
+wrapped paragraph a picture among its words makes taller. Each row was found from the client
+rects of the line's characters.
+
+**A file embed beside text.** `pdf Look ![[doc.pdf]] here`, and the same with `![[b.base]]`,
+`![[a.wav]]`, `![[v.mp4]]`, `![[c.canvas]]` and `![[doc.pdf#page=1]]`: in both views the embed
+is a block between the words, as a note's is
+([[#Note embeds in headings, cells, callout titles and beside text, Obsidian 1.15.1]]) -- the
+words before it a row above (24 px), the embed across the line's 700 px, the words after it a
+row below. Reading view: `span.internal-embed` inside the `<p>`, `display: block` (the PDF's
+`flex`); a 48 px audio player makes the `<p>` 96 tall, a 186 px video 234. Live Preview: one
+`cm-line` holding a `div.internal-embed` between two `cm-widgetBuffer`s, the same heights. With
+the cursor on the line (ch 2, away from the embed) the embed stays drawn and the line keeps
+its height.
+
+**A picture in a wrapped paragraph.** `LONG ![[pic.png]] LONG`, where `LONG` is 33 words, the
+picture landing on the third of six rows:
+
+| | Rows, top to bottom | Line |
+| --- | --- | --- |
+| Live Preview | 24, 24, **60**, 24, 24, 24 | 180 |
+| Reading view | 24, 24, **66** (60 + the 6 under the baseline), 24, 24, 24 | 186 |
+
+Only the row the picture is on grows. `start ![[pic.png]] LONG` grows only the first row (Live
+Preview 60, 24, 24: 108), `LONG ![[pic.png]]` only the last, and a 120 x 60 picture on the first
+row with a 100 x 50 one starting the fourth makes 60, 24, 24, **50**, 24, 24 (206): each row is
+as tall as its own tallest picture. A 20 x 10 picture grows nothing (six rows of 24, 144). The
+cursor on the line (ch 2) leaves every picture drawn and every height the same. The lazy
+continuation `- item` / `  ![[pic.png]]` is the `list-line-nobullet` line of the 2026-11-04
+pass, 61.2 tall, the picture 24.3 px in (at the item's text, past the marker); `- item two
+![[pic.png]] tail` is one 62.4 line with the bullet and the words at its foot.
+
+Scoria, since 2026-12-26: Live Preview grows each wrapped row by what its own pictures need
+(`row_lifts`), where before every row of the line took the tallest picture's height. The
+row's text stands at the row's foot; the caret, a selection, a search match, a squiggle, a
+task's box, a formula and a click all go by the row's own top (`Shaped::text_top`,
+`row_at`). gpui paints a wrapped line's rows one height apart, so a line whose rows differ is
+painted once per row, each clipped to its row's text. The file embeds and the reading view
+were already as above. Held by `only_the_wrapped_row_a_picture_is_on_grows` and
+`a_live_preview_line_is_as_tall_as_its_tallest_picture`. Where Scoria still differs: the
+lazy continuation's picture stands at the two spaces' width (about 9 px in), not at the item's
+text (24.3); with the cursor on a file embed's line Live Preview shows the line's source and
+not the embed (the note embed's entry above).
 
 ## The unique and choose-vault URI actions, Obsidian 1.15.1
 

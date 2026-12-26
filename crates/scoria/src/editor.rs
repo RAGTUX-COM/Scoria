@@ -712,20 +712,51 @@ impl Default for Palette {
 }
 
 /// A line painted in the last frame: where it sat and how many rows it wrapped to.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 struct VisibleLine {
     line: usize,
     /// Top of the line relative to the element's origin.
     top: Pixels,
     rows: usize,
-    /// Height of each row: the body line height, more for a heading.
+    /// Height of each row's text: the body line height, more for a heading.
     row_height: Pixels,
+    /// How much taller than its text a picture made each row
+    /// ([`Shaped::lifts`]); empty when none did.
+    lifts: Arc<[Pixels]>,
 }
 
 impl VisibleLine {
     fn height(&self) -> Pixels {
-        self.row_height * self.rows as f32
+        row_top(self.row_height, &self.lifts, self.rows)
     }
+
+    /// The top of the text on wrapped row `row`, from the line's top: under
+    /// whatever a picture on the row stands over.
+    fn text_top(&self, row: usize) -> Pixels {
+        row_top(self.row_height, &self.lifts, row) + row_lift(&self.lifts, row)
+    }
+}
+
+/// How far wrapped row `row` of a line starts below the line's top: every
+/// row above it is its text's `height` plus what a picture on it added.
+fn row_top(height: Pixels, lifts: &[Pixels], row: usize) -> Pixels {
+    lifts
+        .iter()
+        .take(row)
+        .fold(height * row as f32, |top, lift| top + *lift)
+}
+
+/// What a picture on wrapped row `row` added to its height.
+fn row_lift(lifts: &[Pixels], row: usize) -> Pixels {
+    lifts.get(row).copied().unwrap_or_default()
+}
+
+/// The wrapped row of a line `rows` rows long that a point `y` below the
+/// line's top is on; one past either end is the row at that end.
+fn row_at(height: Pixels, lifts: &[Pixels], rows: usize, y: Pixels) -> usize {
+    (0..rows)
+        .find(|&r| y < row_top(height, lifts, r + 1))
+        .unwrap_or(rows.saturating_sub(1))
 }
 
 /// A left press on a link in a block Live Preview renders (a table's cell,
@@ -781,16 +812,20 @@ impl WidgetLinkPress {
 /// lost lines to an edit) and before the next paint. Shaping a line the
 /// buffer does not have is an index out of bounds.
 fn hit_row(visible: &[VisibleLine], y: Pixels, lines: usize) -> Option<(VisibleLine, usize, bool)> {
-    let first = *visible.first()?;
+    let first = visible.first()?;
     let hit = match visible
         .iter()
         .find(|v| y >= v.top && y < v.top + v.height())
     {
-        Some(v) => (*v, ((y - v.top) / v.row_height).floor() as usize, true),
-        None if y < first.top => (first, 0, false),
+        Some(v) => (
+            v.clone(),
+            row_at(v.row_height, &v.lifts, v.rows, y - v.top),
+            true,
+        ),
+        None if y < first.top => (first.clone(), 0, false),
         None => {
-            let last = *visible.last()?;
-            (last, last.rows.saturating_sub(1), false)
+            let last = visible.last()?;
+            (last.clone(), last.rows.saturating_sub(1), false)
         }
     };
     (hit.0.line < lines).then_some(hit)
@@ -802,27 +837,94 @@ fn hit_row(visible: &[VisibleLine], y: Pixels, lines: usize) -> Option<(VisibleL
 /// message on a line, padded 4 px above and below, as the reading view's.
 const MISSING_BOX_HEIGHT: f32 = 30.;
 
+/// One pass of painting a line's text ([`Shaped::text_bands`]): where
+/// from, at what line height, clipped to which band.
+type TextPass = (Point<Pixels>, Pixels, Option<Bounds<Pixels>>);
+
+/// [`Shaped::text_bands`] for a line at `origin` of `rows` rows, each `rh`
+/// tall plus its lift.
+fn text_passes(
+    origin: Point<Pixels>,
+    rh: Pixels,
+    lifts: &[Pixels],
+    rows: usize,
+    gap: Pixels,
+) -> Vec<TextPass> {
+    if lifts.iter().all(|l| *l <= px(0.)) {
+        return vec![(origin, rh, None)];
+    }
+    let text_top = |r: usize| row_top(rh, lifts, r) + row_lift(lifts, r);
+    if rows == 1 {
+        return vec![(point(origin.x, origin.y + text_top(0)), rh, None)];
+    }
+    let height = rh + gap * 2.;
+    (0..rows)
+        .map(|r| {
+            let top = origin.y + text_top(r);
+            let band = Bounds::new(
+                point(origin.x - px(10_000.), top - gap),
+                size(px(20_000.), height),
+            );
+            (
+                point(origin.x, top - gap - height * r as f32),
+                height,
+                Some(band),
+            )
+        })
+        .collect()
+}
+
 struct Shaped {
     display: DisplayLine,
     /// The whole line as gpui shaped it: wrapped at the text's width when
     /// it runs left to right, unwrapped when it runs right to left (and
     /// then only what nothing below reads through `rtl`).
     line: WrappedLine,
+    /// The height of a row's text: the line height, a heading's taller
+    /// one, grown for a tall formula anywhere on the line.
     row_height: Pixels,
-    /// How much taller than its text a picture made each row: the text
-    /// and everything drawn on it is painted this much lower, half of it
-    /// already by gpui's centring in the taller row, so it stands at the
-    /// row's foot with the picture above.
-    lift: Pixels,
+    /// How much taller than its text a picture made each wrapped row, by
+    /// row; empty when none did. Only the row a picture is on grows, as
+    /// Obsidian grows only that row of a `cm-line`: the row's text stands
+    /// at its foot, under the picture's top, and everything drawn on the
+    /// text is painted that much lower.
+    lifts: Arc<[Pixels]>,
     /// A right-to-left line's rows, broken and laid out here.
     rtl: Option<RtlRows>,
 }
 
 impl Shaped {
-    /// Where the text is painted from, given where the line is: lowered by
-    /// half the lift, gpui centring the rest.
-    fn text_origin(&self, origin: Point<Pixels>) -> Point<Pixels> {
-        point(origin.x, origin.y + self.lift / 2.)
+    /// How far wrapped row `row` starts below the line's top.
+    fn row_top(&self, row: usize) -> Pixels {
+        row_top(self.row_height, &self.lifts, row)
+    }
+
+    /// The top of the text on wrapped row `row`, from the line's top.
+    fn text_top(&self, row: usize) -> Pixels {
+        self.row_top(row) + row_lift(&self.lifts, row)
+    }
+
+    /// The whole height of wrapped row `row`, a picture on it included.
+    fn row_h(&self, row: usize) -> Pixels {
+        self.row_height + row_lift(&self.lifts, row)
+    }
+
+    /// How to paint the text so that each row stands on its own foot,
+    /// given where the line is: one pass for the whole line when its rows
+    /// are evenly spaced, and otherwise one per row, since gpui paints a
+    /// wrapped line's rows one line height apart. Each pass is where to
+    /// paint from, the line height to paint with and the band it is
+    /// clipped to, which shows only its own row.
+    ///
+    /// `gap` is room for the glyphs to spill past their row (a stacked
+    /// diacritic, a tall fallback glyph): a per-row pass paints with a line
+    /// height `2 * gap` taller than the row, gpui centring the text in it,
+    /// so the rows its pass did not want stand `2 * gap` clear of its own
+    /// and its band can reach `gap` past the row on both sides without
+    /// showing any of them. A run's background fills the line height, so
+    /// its pass asks for no gap.
+    fn text_bands(&self, origin: Point<Pixels>, gap: Pixels) -> Vec<TextPass> {
+        text_passes(origin, self.row_height, &self.lifts, self.rows(), gap)
     }
 
     fn rows(&self) -> usize {
@@ -868,7 +970,7 @@ impl Shaped {
     }
 
     fn height(&self) -> Pixels {
-        self.row_height * self.rows() as f32
+        self.row_top(self.rows())
     }
 
     /// The display byte each wrapped row after the first begins at.
@@ -902,10 +1004,11 @@ impl Shaped {
         }
     }
 
-    /// Where display byte `d` stands from the line's top-left corner.
+    /// Where display byte `d` stands from the line's top-left corner: the
+    /// top of its row's text, which a picture on the row stands over.
     fn display_point(&self, d: usize) -> Point<Pixels> {
         let (row, x) = self.display_row_and_x(d);
-        point(x, self.row_height * row as f32)
+        point(x, self.text_top(row))
     }
 
     /// The wrapped row and x of display byte `d`.
@@ -3562,13 +3665,13 @@ impl Editor {
                 return;
             };
             let (row, _) = shaped.row_and_x(c.col);
-            let rh = shaped.row_height;
+            let rh = shaped.row_h(row);
             // Line 0's first row brings the header above it into view too,
             // so the document start shows the inline title.
             let row_px = if c.line == 0 && row == 0 {
                 px(0.)
             } else {
-                self.row_top(c.line, rh * row as f32)
+                self.row_top(c.line, shaped.row_top(row))
             };
             (c.line, row_px, rh)
         };
@@ -5758,7 +5861,7 @@ impl Editor {
         let (row, x) = shaped.row_and_x(state.range.start.min(state.range.end));
         let rh = shaped.row_height;
         let origin = self.layout.bounds.origin;
-        let top = self.layout.cursor_top - origin.y + rh * row as f32;
+        let top = self.layout.cursor_top - origin.y + shaped.text_top(row);
         Some(Anchor {
             x: self.layout.content_x - origin.x + x,
             top,
@@ -5829,7 +5932,7 @@ impl Editor {
         }
         let vl = self.layout.visible.iter().find(|v| v.line == hit.line)?;
         let (row, x) = hit.shaped.row_and_x(range.start);
-        let top = self.layout.bounds.origin.y + vl.top + vl.row_height * row as f32;
+        let top = self.layout.bounds.origin.y + vl.top + vl.text_top(row);
         let anchor = Bounds::new(
             point(self.layout.content_x + x, top),
             size(px(1.), vl.row_height),
@@ -7810,7 +7913,7 @@ impl Editor {
         let cursor = self.cursor();
         let (row, x) = shaped.row_and_x(cursor.col);
         let rh = shaped.row_height;
-        let top = self.layout.cursor_top + rh * row as f32;
+        let top = self.layout.cursor_top + shaped.text_top(row);
         let (left, top) = caret_menu_point(
             f32::from(self.layout.content_x + x),
             f32::from(top),
@@ -8799,7 +8902,7 @@ impl EntityInputHandler for Editor {
         let rh = shaped.row_height;
         let (row, x0) = shaped.row_and_x(start);
         let (_, x1) = shaped.row_and_x(end);
-        let y = self.layout.cursor_top + rh * row as f32;
+        let y = self.layout.cursor_top + shaped.text_top(row);
         let x = self.layout.content_x;
         Some(Bounds::from_corners(
             point(x + x0, y),
@@ -9508,11 +9611,7 @@ fn line_guides(
     // A wrapped line's further rows start at the text's edge (Scoria has
     // no hanging indent), so its guides stop with its first row rather
     // than cross them.
-    let height = if shaped.rows() > 1 {
-        shaped.row_height
-    } else {
-        shaped.height()
-    };
+    let height = shaped.row_h(0);
     // A code block's text is the monospace `--code-size`, 0.875 em.
     let em = font_size * shaped.display.scale * if code { 0.875 } else { 1. };
     let rtl = shaped.is_rtl();
@@ -9587,37 +9686,74 @@ fn shape_display(
         }
         row_height += extra;
     }
-    // A line with a picture in it grows to hold the picture standing on
-    // the row's foot, as CodeMirror's line grows around Obsidian's inline
-    // image embed (`vertical-align: bottom`): the line is as tall as the
-    // picture, the text stands at its foot, and every wrapped row of the
-    // line shares the height, as they do for a formula.
-    let lift = px(picture_lift(
-        f32::from(row_height),
-        display.images.iter().map(|i| i.picture.height),
-    ));
-    row_height += lift;
-    Shaped {
+    let mut shaped = Shaped {
         display,
         line,
         row_height,
-        lift,
+        lifts: Arc::from([]),
         rtl,
+    };
+    // A row with a picture on it grows to hold the picture standing on
+    // the row's foot, as CodeMirror's line grows around Obsidian's inline
+    // image embed (`vertical-align: bottom`): the row is as tall as its
+    // tallest picture, its text stands at its foot, and the line's other
+    // rows keep their own height.
+    if !shaped.display.images.is_empty() {
+        let pictures = shaped.display.images.iter().map(|i| {
+            let (row, _) = shaped.display_row_and_x(i.display.start);
+            (row, i.picture.height)
+        });
+        let lifts = row_lifts(f32::from(row_height), shaped.rows(), pictures);
+        if lifts.iter().any(|l| *l > 0.) {
+            shaped.lifts = lifts.into_iter().map(px).collect();
+        }
+    }
+    shaped
+}
+
+/// How much taller than its text each wrapped row of a Live Preview line
+/// grows for the pictures on it, given each picture's row and height: a
+/// row's tallest picture stands on the row's foot, so the row becomes
+/// exactly as tall as it, and a picture no taller than the row grows
+/// nothing. Obsidian 1.15.1's inline image embed in a `cm-line` is
+/// `vertical-align: bottom`: a 60 px picture makes a 24 px row 60 tall,
+/// its foot 6 px under the text's baseline, a 10 px one leaves the row 24
+/// tall with its foot on the row's foot, and the line's other wrapped rows
+/// stay 24 tall ([[Specification#Image embeds in headings, table cells and
+/// callout titles, Obsidian 1.15.1]], [[Specification#Embeds beside text,
+/// Obsidian 1.15.1]]).
+fn row_lifts(
+    row_height: f32,
+    rows: usize,
+    pictures: impl IntoIterator<Item = (usize, f32)>,
+) -> Vec<f32> {
+    let mut lifts = vec![0f32; rows.max(1)];
+    for (row, height) in pictures {
+        if let Some(lift) = lifts.get_mut(row) {
+            *lift = lift.max(height - row_height);
+        }
+    }
+    lifts
+}
+
+/// Runs `f` with the paint clipped to `band` when there is one: one row's
+/// text of a line whose rows are not evenly spaced ([`Shaped::text_bands`]).
+/// A band wholly outside what is shown is not painted at all: each pass
+/// walks every glyph of the line, so a long paragraph with a picture
+/// would otherwise cost its rows times its glyphs.
+fn in_band(window: &mut Window, band: Option<Bounds<Pixels>>, f: impl FnOnce(&mut Window)) {
+    match band {
+        Some(bounds) if band_shown(window.content_mask().bounds, bounds) => {
+            window.with_content_mask(Some(gpui::ContentMask { bounds }), f)
+        }
+        Some(_) => {}
+        None => f(window),
     }
 }
 
-/// How much taller than its text row a Live Preview line grows for the
-/// pictures in it: the tallest picture stands on the row's foot, so the
-/// row becomes exactly as tall as it, and a picture no taller than the row
-/// grows nothing. Obsidian 1.15.1's inline image embed in a `cm-line` is
-/// `vertical-align: bottom`: a 60 px picture makes a 24 px line 60 tall,
-/// its foot 6 px under the text's baseline, and a 10 px one leaves the
-/// line 24 tall with its foot on the line's foot
-/// ([[Specification#Image embeds in headings, table cells and callout
-/// titles, Obsidian 1.15.1]]).
-fn picture_lift(row_height: f32, pictures: impl IntoIterator<Item = f32>) -> f32 {
-    let tallest = pictures.into_iter().fold(0f32, f32::max);
-    (tallest - row_height).max(0.)
+/// Whether a row's band reaches into the part of the window `shown`.
+fn band_shown(shown: Bounds<Pixels>, band: Bounds<Pixels>) -> bool {
+    band.top() < shown.bottom() && band.bottom() > shown.top()
 }
 
 struct EditorElement {
@@ -10129,9 +10265,7 @@ impl Element for EditorElement {
                             beside(end..first_text.len(), window)
                         })
                         .flatten();
-                    let tail_height = tail
-                        .as_ref()
-                        .map_or(px(0.), |t| t.row_height * t.rows() as f32);
+                    let tail_height = tail.as_ref().map_or(px(0.), |t| t.height());
                     // A rendered fence in a list item starts at its
                     // backticks, and what comes before them on the line
                     // stays a line of its own above the widget, which then
@@ -10143,7 +10277,7 @@ impl Element for EditorElement {
                     {
                         lh
                     } else if let (true, Some(p)) = (widget.before, prefix.as_ref()) {
-                        p.row_height * p.rows() as f32
+                        p.height()
                     } else {
                         px(0.)
                     };
@@ -10307,6 +10441,7 @@ impl Element for EditorElement {
                             top: y - bounds.origin.y,
                             rows: 1,
                             row_height: height,
+                            lifts: Arc::from([]),
                         },
                         // The widget's own box: a lead line above it is
                         // the line's, and a click there opens the source.
@@ -10340,9 +10475,13 @@ impl Element for EditorElement {
                 );
                 let rows = shaped.rows();
                 let rh = shaped.row_height;
+                // The first row's whole height, a picture on it included:
+                // what the gutter's number, a fold's arrow and a fence's
+                // flair centre on.
+                let rh0 = shaped.row_h(0);
                 let height = shaped.height();
                 if line == scroll_line && scroll_px - lead >= height + editor.trail_of(line) {
-                    scroll_px = lead + (height - rh).max(px(0.));
+                    scroll_px = lead + (height - shaped.row_h(rows - 1)).max(px(0.));
                     y = bounds.origin.y - scroll_px + lead;
                 }
                 // Each picture over its placeholder, its foot on the foot
@@ -10487,7 +10626,7 @@ impl Element for EditorElement {
                         element.prepaint_at(
                             point(
                                 content_x + content_width - measured.width - px(6.),
-                                y + (rh - measured.height).max(px(0.)) / 2.,
+                                y + (rh0 - measured.height).max(px(0.)) / 2.,
                             ),
                             window,
                             cx,
@@ -10503,7 +10642,7 @@ impl Element for EditorElement {
                         g,
                         line,
                         y,
-                        rh,
+                        rh0,
                     ));
                 }
                 if chrome.indent_guides {
@@ -10564,7 +10703,7 @@ impl Element for EditorElement {
                             content_x - offset
                         };
                         element.prepaint_at(
-                            point(centre - px(8.), y + (rh - px(16.)).max(px(0.)) / 2.),
+                            point(centre - px(8.), y + (rh0 - px(16.)).max(px(0.)) / 2.),
                             window,
                             cx,
                         );
@@ -10594,8 +10733,8 @@ impl Element for EditorElement {
                             if x1 > x0 {
                                 decor_quads.push(fill(
                                     Bounds::new(
-                                        point(content_x + x0, y + rh * r as f32),
-                                        size(x1 - x0, rh),
+                                        point(content_x + x0, y + shaped.row_top(r)),
+                                        size(x1 - x0, shaped.row_h(r)),
                                     ),
                                     color,
                                 ));
@@ -10630,8 +10769,8 @@ impl Element for EditorElement {
                             if x1 > x0 {
                                 selection_quads.push(fill(
                                     Bounds::new(
-                                        point(content_x + x0, y + rh * r as f32),
-                                        size(x1 - x0, rh),
+                                        point(content_x + x0, y + shaped.row_top(r)),
+                                        size(x1 - x0, shaped.row_h(r)),
                                     ),
                                     palette.selection,
                                 ));
@@ -10664,11 +10803,10 @@ impl Element for EditorElement {
                         };
                         // On a row a picture made taller the caret is the
                         // text's height, at the row's foot where the text is.
-                        let lift = shaped.lift;
                         cursor_quads.push(fill(
                             Bounds::new(
-                                point(content_x + x, y + rh * row as f32 + lift),
-                                size(width, rh - lift),
+                                point(content_x + x, y + shaped.text_top(row)),
+                                size(width, rh),
                             ),
                             color,
                         ));
@@ -10683,6 +10821,7 @@ impl Element for EditorElement {
                         top: y - bounds.origin.y,
                         rows,
                         row_height: rh,
+                        lifts: shaped.lifts.clone(),
                     },
                     shaped,
                 ));
@@ -10829,7 +10968,7 @@ impl Element for EditorElement {
             let first = lines
                 .first()
                 .filter(|(v, _)| v.line == scroll_line)
-                .map(|(v, _)| v.row_height * v.rows as f32 + lead)
+                .map(|(v, _)| v.height() + lead)
                 .or_else(|| {
                     widgets
                         .first()
@@ -10907,10 +11046,10 @@ impl Element for EditorElement {
             // Run backgrounds (code, highlights) are a pass of their own,
             // under the guides.
             for (visible, shaped) in prepaint.lines.iter() {
-                let origin = shaped.text_origin(point(content_x, bounds.origin.y + visible.top));
+                let origin = point(content_x, bounds.origin.y + visible.top);
                 if let Some(rtl) = &shaped.rtl {
                     for (r, row) in rtl.rows.iter().enumerate() {
-                        let at = rtl_row_origin(origin, rtl, r, visible.row_height);
+                        let at = rtl_row_origin(origin, rtl, r, shaped.text_top(r));
                         let _ = row.line.paint_background(
                             at,
                             visible.row_height,
@@ -10922,26 +11061,32 @@ impl Element for EditorElement {
                     }
                     continue;
                 }
-                let _ = shaped.line.paint_background(
-                    origin,
-                    visible.row_height,
-                    TextAlign::Left,
-                    None,
-                    window,
-                    cx,
-                );
+                for (at, height, band) in shaped.text_bands(origin, px(0.)) {
+                    in_band(window, band, |window| {
+                        let _ = shaped.line.paint_background(
+                            at,
+                            height,
+                            TextAlign::Left,
+                            None,
+                            window,
+                            cx,
+                        );
+                    });
+                }
             }
             for quad in prepaint.guides.drain(..) {
                 window.paint_quad(quad);
             }
             for (visible, shaped) in prepaint.lines.iter() {
-                // Lowered under a picture that made the row taller: the
-                // text, its formulas, scripts, boxes and underlines alike.
-                let origin = shaped.text_origin(point(content_x, bounds.origin.y + visible.top));
+                // Each row's text is lowered under a picture that made the
+                // row taller ([`Shaped::text_top`]): the text, its formulas,
+                // scripts, boxes and underlines alike, which place
+                // themselves by `display_point` from the line's top.
+                let origin = point(content_x, bounds.origin.y + visible.top);
                 match &shaped.rtl {
                     Some(rtl) => {
                         for (r, row) in rtl.rows.iter().enumerate() {
-                            let at = rtl_row_origin(origin, rtl, r, visible.row_height);
+                            let at = rtl_row_origin(origin, rtl, r, shaped.text_top(r));
                             let _ = row.line.paint(
                                 at,
                                 visible.row_height,
@@ -10953,14 +11098,19 @@ impl Element for EditorElement {
                         }
                     }
                     None => {
-                        let _ = shaped.line.paint(
-                            origin,
-                            visible.row_height,
-                            TextAlign::Left,
-                            None,
-                            window,
-                            cx,
-                        );
+                        let gap = visible.row_height / 2.;
+                        for (at, height, band) in shaped.text_bands(origin, gap) {
+                            in_band(window, band, |window| {
+                                let _ = shaped.line.paint(
+                                    at,
+                                    height,
+                                    TextAlign::Left,
+                                    None,
+                                    window,
+                                    cx,
+                                );
+                            });
+                        }
                     }
                 }
                 // Inline formulas over their placeholders, on the text
@@ -11062,6 +11212,7 @@ impl Element for EditorElement {
                             .then_some(&rtl_boxes as &crate::spellcheck::RowBoxes<'_>),
                         origin,
                         visible.row_height,
+                        &|row| shaped.text_top(row),
                         window,
                     );
                 }
@@ -11207,8 +11358,8 @@ impl Element for EditorElement {
         let mut visible: Vec<VisibleLine> = prepaint
             .lines
             .iter()
-            .map(|(v, _)| *v)
-            .chain(prepaint.widgets.iter().map(|w| w.visible))
+            .map(|(v, _)| v.clone())
+            .chain(prepaint.widgets.iter().map(|w| w.visible.clone()))
             .collect();
         visible.sort_by_key(|v| v.line);
         let layout = Layout {
@@ -11366,6 +11517,7 @@ mod tests {
             top: px(20.) * line as f32,
             rows: 2,
             row_height: px(10.),
+            lifts: Arc::from([]),
         };
         let painted: Vec<VisibleLine> = (0..6).map(line).collect();
         // As painted: line 4's second row, and the rows above and below.
@@ -11533,11 +11685,118 @@ mod tests {
     /// a 20 x 10 one leaves the line 24.
     #[test]
     fn a_live_preview_line_is_as_tall_as_its_tallest_picture() {
-        assert_eq!(picture_lift(24., [60.]), 36.);
-        assert_eq!(24. + picture_lift(24., [10., 60., 50.]), 60.);
-        assert_eq!(28. + picture_lift(28., [50.]), 50.);
-        assert_eq!(picture_lift(24., [10.]), 0.);
-        assert_eq!(picture_lift(24., []), 0.);
+        assert_eq!(row_lifts(24., 1, [(0, 60.)]), [36.]);
+        assert_eq!(row_lifts(24., 1, [(0, 10.), (0, 60.), (0, 50.)]), [36.]);
+        assert_eq!(row_lifts(28., 1, [(0, 50.)]), [22.]);
+        assert_eq!(row_lifts(24., 1, [(0, 10.)]), [0.]);
+        assert_eq!(row_lifts(24., 1, []), [0.]);
+    }
+
+    /// Only the wrapped row a picture is on grows, each to its own tallest
+    /// picture; the line's other rows keep the text's height. Obsidian
+    /// 1.15.1, a 700 px paragraph line: words, a 120 x 60 picture on the
+    /// third row, words, makes rows of 24, 24, 60, 24, 24 and 24 (180 in
+    /// all), and a 60 px picture on the first row and a 100 x 50 one
+    /// starting the fourth makes 60, 24, 24, 50, 24, 24 (206).
+    #[test]
+    fn only_the_wrapped_row_a_picture_is_on_grows() {
+        let lifts = row_lifts(24., 6, [(2, 60.)]);
+        assert_eq!(lifts, [0., 0., 36., 0., 0., 0.]);
+        let lifts: Vec<Pixels> = lifts.into_iter().map(px).collect();
+        assert_eq!(row_top(px(24.), &lifts, 6), px(180.));
+        assert_eq!(row_top(px(24.), &lifts, 2), px(48.));
+        assert_eq!(row_top(px(24.), &lifts, 3), px(108.));
+        let two: Vec<Pixels> = row_lifts(24., 6, [(0, 60.), (3, 50.)])
+            .into_iter()
+            .map(px)
+            .collect();
+        assert_eq!(row_top(px(24.), &two, 6), px(206.));
+        // A picture's row past the line's last (a stale layout) grows nothing.
+        assert_eq!(row_lifts(24., 2, [(5, 60.)]), [0., 0.]);
+        // Where a point falls: the tall row takes all 60 px of itself.
+        assert_eq!(row_at(px(24.), &lifts, 6, px(47.)), 1);
+        assert_eq!(row_at(px(24.), &lifts, 6, px(48.)), 2);
+        assert_eq!(row_at(px(24.), &lifts, 6, px(107.)), 2);
+        assert_eq!(row_at(px(24.), &lifts, 6, px(108.)), 3);
+        assert_eq!(row_at(px(24.), &lifts, 6, px(500.)), 5);
+        // The painted line answers the same: a click on the tall row's
+        // picture, above its words, is on that row; the text of the row
+        // under it starts 108 px down.
+        let painted = [VisibleLine {
+            line: 0,
+            top: px(0.),
+            rows: 6,
+            row_height: px(24.),
+            lifts: lifts.into(),
+        }];
+        assert_eq!(painted[0].height(), px(180.));
+        // 60 px is the tall row's picture, which a uniform 24 px pitch
+        // would put on row 2 as well; 100 px is still its picture (the old
+        // pitch put it on row 4) and 175 px is the last row (row 7, past
+        // the end, at the old pitch).
+        assert_eq!(hit_row(&painted, px(60.), 1).map(|h| h.1), Some(2));
+        assert_eq!(hit_row(&painted, px(100.), 1).map(|h| h.1), Some(2));
+        assert_eq!(hit_row(&painted, px(110.), 1).map(|h| h.1), Some(3));
+        assert_eq!(
+            hit_row(&painted, px(175.), 1).map(|h| (h.1, h.2)),
+            Some((5, true))
+        );
+        assert_eq!(painted[0].text_top(2), px(84.));
+        assert_eq!(painted[0].text_top(3), px(108.));
+    }
+
+    /// A line whose rows differ is painted once per row: each pass from
+    /// an origin that puts its own row's text at the row's text top, gpui
+    /// spacing the rows `rh + 2 * gap` apart, and clipped to that row's
+    /// text plus `gap` either side -- which reaches neither the row above
+    /// nor the row below as that pass paints them. Even rows, and a single
+    /// row, are one pass with no clip.
+    #[test]
+    fn a_line_with_a_tall_row_is_painted_one_row_at_a_time() {
+        let o = point(px(100.), px(1000.));
+        let (rh, gap) = (px(24.), px(12.));
+        let lifts = [px(0.), px(0.), px(36.), px(0.)];
+        let passes = text_passes(o, rh, &lifts, 4, gap);
+        assert_eq!(passes.len(), 4);
+        // Text tops: 0, 24, 84 (under the 60 px picture's top at 48), 108.
+        for (r, text_top) in [0., 24., 84., 108.].into_iter().enumerate() {
+            let (at, height, band) = passes[r];
+            let band = band.expect("a band per row");
+            assert_eq!(height, px(48.));
+            // Row r of the pass is centred in its 48 px: its text's top is
+            // `gap` below the row's top in the pass.
+            assert_eq!(at.y + height * r as f32 + gap, o.y + px(text_top));
+            assert_eq!(band.top(), o.y + px(text_top) - gap);
+            assert_eq!(band.bottom(), o.y + px(text_top) + rh + gap);
+            // The rows this pass did not want: their text ends `gap` above
+            // the band and starts `gap` below it.
+            if r > 0 {
+                let above = at.y + height * (r - 1) as f32 + gap + rh;
+                assert_eq!(band.top() - above, gap);
+            }
+            let below = at.y + height * (r + 1) as f32 + gap;
+            assert_eq!(below - band.bottom(), gap);
+        }
+        // The background pass asks for no gap: the row's own height.
+        let back = text_passes(o, rh, &lifts, 4, px(0.));
+        assert_eq!(back[2].1, rh);
+        assert_eq!(
+            back[2].2.map(|b| (b.top(), b.size.height)),
+            Some((px(1084.), rh))
+        );
+        // Even rows and one row: one pass, unclipped.
+        assert_eq!(text_passes(o, rh, &[], 4, gap), vec![(o, rh, None)]);
+        assert_eq!(
+            text_passes(o, rh, &[px(36.)], 1, gap),
+            vec![(point(px(100.), px(1036.)), rh, None)]
+        );
+        // A band off the screen is not painted.
+        let shown = Bounds::new(point(px(0.), px(0.)), size(px(800.), px(1050.)));
+        let shown_rows: Vec<bool> = passes
+            .iter()
+            .map(|p| band_shown(shown, p.2.unwrap()))
+            .collect();
+        assert_eq!(shown_rows, [true, true, false, false]);
     }
 
     /// Another text's spans can end inside a character of this line's; the

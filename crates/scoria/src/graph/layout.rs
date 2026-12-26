@@ -6,6 +6,8 @@
 //! and their default strengths follow `graph.json`: `centerStrength`,
 //! `repelStrength`, `linkStrength`, `linkDistance`.
 
+use std::sync::{Arc, Mutex};
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Forces {
     pub center: f32,
@@ -39,8 +41,8 @@ pub struct Body {
 #[derive(Debug, Clone)]
 pub struct Layout {
     pub bodies: Vec<Body>,
-    /// Pairs of body indexes.
-    pub edges: Vec<(u32, u32)>,
+    /// Pairs of body indexes, shared so a copy of the layout is cheap.
+    pub edges: Arc<Vec<(u32, u32)>>,
     pub forces: Forces,
     /// Simulated annealing temperature; the layout stops when it cools.
     pub alpha: f32,
@@ -54,7 +56,7 @@ const THETA: f32 = 0.9;
 
 impl Layout {
     /// Places `n` nodes on a spiral so the first steps are not degenerate.
-    pub fn new(n: usize, edges: Vec<(u32, u32)>, forces: Forces) -> Layout {
+    pub fn new(n: usize, edges: impl Into<Arc<Vec<(u32, u32)>>>, forces: Forces) -> Layout {
         let mut bodies = Vec::with_capacity(n);
         for i in 0..n {
             let angle = i as f32 * 2.399_963; // golden angle
@@ -70,7 +72,7 @@ impl Layout {
         }
         Layout {
             bodies,
-            edges,
+            edges: edges.into(),
             forces,
             alpha: 1.0,
             iterations: 0,
@@ -104,7 +106,7 @@ impl Layout {
             tree.apply(b.x, b.y, i, f.repel * 1500.0, &mut fx[i], &mut fy[i]);
         }
         // Attraction along edges.
-        for &(a, b) in &self.edges {
+        for &(a, b) in self.edges.iter() {
             let (a, b) = (a as usize, b as usize);
             if a == b || a >= n || b >= n {
                 continue;
@@ -142,6 +144,58 @@ impl Layout {
         }
         self.alpha += (0.0 - self.alpha) * ALPHA_DECAY;
         self.iterations += 1;
+    }
+
+    /// Runs `steps` simulation steps on the layout behind `shared` without
+    /// holding its lock while they run, and returns whether it has settled.
+    ///
+    /// The lock is taken twice, briefly: to copy the bodies out, and to put
+    /// the moved ones back. A step at 15,000 nodes takes tens of
+    /// milliseconds, and the UI thread locks the same layout to paint, hit
+    /// test and frame it, so stepping under the lock stalled every frame for
+    /// as long as the step ran. Whatever the UI thread did to the layout in
+    /// the meantime wins: a body pinned (being dragged) keeps the place it
+    /// was dragged to, a body pinned when the copy was made keeps the place
+    /// the UI thread left it, and a reheat or a new set of forces is kept.
+    pub fn step_shared(shared: &Mutex<Layout>, steps: usize) -> bool {
+        let mut work = {
+            let l = shared.lock().unwrap_or_else(|e| e.into_inner());
+            if l.is_settled() || l.bodies.is_empty() {
+                return true;
+            }
+            Layout {
+                bodies: l.bodies.clone(),
+                edges: l.edges.clone(),
+                forces: l.forces,
+                alpha: l.alpha,
+                iterations: l.iterations,
+            }
+        };
+        let (alpha_before, forces_before) = (work.alpha, work.forces);
+        let pinned_before: Vec<bool> = work.bodies.iter().map(|b| b.pinned).collect();
+        for _ in 0..steps {
+            work.step();
+        }
+        let mut l = shared.lock().unwrap_or_else(|e| e.into_inner());
+        if l.bodies.len() != work.bodies.len() {
+            return l.is_settled();
+        }
+        for ((now, moved), was_pinned) in l.bodies.iter_mut().zip(&work.bodies).zip(pinned_before) {
+            if now.pinned || was_pinned {
+                continue;
+            }
+            now.x = moved.x;
+            now.y = moved.y;
+            now.vx = moved.vx;
+            now.vy = moved.vy;
+        }
+        // A reheat or a slider moved while the steps ran outranks the
+        // cooling they did.
+        if l.alpha == alpha_before && l.forces == forces_before {
+            l.alpha = work.alpha;
+        }
+        l.iterations = work.iterations;
+        l.is_settled()
     }
 
     /// Bounding box of all bodies: `(min_x, min_y, max_x, max_y)`.
@@ -361,6 +415,51 @@ mod tests {
             .all(|b| b.x.is_finite() && b.y.is_finite()));
         assert_eq!((layout.bodies[2].x, layout.bodies[2].y), (px, py));
         assert!(dist(&layout.bodies[0], &layout.bodies[1]) > 1.0);
+    }
+
+    #[test]
+    fn stepping_a_shared_layout_matches_stepping_it_in_place() {
+        let edges = vec![(0, 1), (1, 2), (2, 0), (3, 0)];
+        let mut alone = Layout::new(4, edges.clone(), Forces::default());
+        let shared = Mutex::new(Layout::new(4, edges, Forces::default()));
+        for _ in 0..50 {
+            alone.step();
+            alone.step();
+            Layout::step_shared(&shared, 2);
+        }
+        let shared = shared.into_inner().unwrap();
+        assert_eq!(shared.bodies, alone.bodies);
+        assert_eq!(shared.alpha, alone.alpha);
+        assert_eq!(shared.iterations, alone.iterations);
+        // Settled, it does nothing and says so.
+        let shared = Mutex::new(shared);
+        while !Layout::step_shared(&shared, 2) {}
+        let before = shared.lock().unwrap().bodies.clone();
+        assert!(Layout::step_shared(&shared, 2));
+        assert_eq!(shared.lock().unwrap().bodies, before);
+    }
+
+    #[test]
+    fn a_dragged_body_stays_put_and_a_reheat_restarts_a_shared_layout() {
+        // The view drags a node by pinning it and moving it in the shared
+        // layout; the steps run beside it must leave it where it was put.
+        let shared = Mutex::new(Layout::new(3, vec![(0, 1), (1, 2)], Forces::default()));
+        {
+            let mut l = shared.lock().unwrap();
+            l.bodies[1].pinned = true;
+            l.bodies[1].x = 500.0;
+            l.bodies[1].y = -500.0;
+        }
+        Layout::step_shared(&shared, 2);
+        {
+            let l = shared.lock().unwrap();
+            assert_eq!((l.bodies[1].x, l.bodies[1].y), (500.0, -500.0));
+            assert!(l.bodies[0].x != 0.0 || l.bodies[0].y != 0.0);
+        }
+        shared.lock().unwrap().alpha = 0.001;
+        assert!(Layout::step_shared(&shared, 2));
+        shared.lock().unwrap().reheat();
+        assert!(!Layout::step_shared(&shared, 2));
     }
 
     #[test]

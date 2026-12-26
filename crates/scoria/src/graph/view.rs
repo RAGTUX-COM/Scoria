@@ -7,6 +7,7 @@
 //! note, the local graph the current note and its neighbors.
 
 use super::layout::{Forces, Layout};
+use super::raster::{self, RasterJob, RasterKey, RASTER_EDGES, RASTER_NODES};
 use super::timelapse;
 use crate::search::inputs;
 use crate::text_input::{InputEvent, TextInput};
@@ -15,8 +16,8 @@ use crate::workspace::VaultState;
 use gpui::{
     actions, canvas, div, fill, point, prelude::*, px, size, App, Bounds, Context, DispatchPhase,
     Entity, EventEmitter, FocusHandle, Focusable, HitboxBehavior, Hsla, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, Pixels, Point, ScrollEvent,
-    SharedString, Subscription, Task, TextAlign, Window,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, Pixels, Point, RenderImage,
+    ScrollEvent, SharedString, Subscription, Task, TextAlign, Window,
 };
 use scoria_formats::config::{GraphColor, GraphColorGroup, GraphConfig};
 use scoria_formats::FileKind;
@@ -334,6 +335,78 @@ pub struct Node {
     pub color: Option<Hsla>,
 }
 
+/// A node's radius at scale 1, from its link count and `nodeSizeMultiplier`.
+pub(super) fn node_radius(degree: usize, mult: f32) -> f32 {
+    (2.5 + (degree as f32).sqrt() * 1.2) * mult
+}
+
+/// The theme colours the graph is drawn in, copied out so the bitmap drawn
+/// off the UI thread uses the same ones.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Palette {
+    /// Obsidian's `.graph-view.color-line`, `--graph-line`.
+    pub line: Hsla,
+    /// `.color-arrow` is `--text-normal`, at half opacity when drawn.
+    pub arrow: Hsla,
+    pub accent: Hsla,
+    pub node: Hsla,
+    pub attachment: Hsla,
+    pub unresolved: Hsla,
+    pub tag: Hsla,
+    pub focused: Hsla,
+}
+
+impl Palette {
+    fn of(theme: &Theme) -> Palette {
+        let t = &theme.tokens;
+        Palette {
+            line: t.graph_line,
+            arrow: t.text_normal,
+            accent: t.interactive_accent,
+            node: t.graph_node,
+            attachment: t.graph_node_attachment,
+            unresolved: t.graph_node_unresolved,
+            tag: t.graph_node_tag,
+            focused: t.graph_node_focused,
+        }
+    }
+}
+
+/// The colour node `i` is filled (or, unresolved, ringed) with.
+///
+/// `.graph-view.color-fill-*` (probe of 2026-11-04): an unresolved note is
+/// its colour at half opacity; the open note is `--graph-node-focused` and a
+/// hovered one `.color-fill-highlight`, the interactive accent.
+pub(super) fn node_color(
+    node: &Node,
+    i: usize,
+    hovered: Option<usize>,
+    current: Option<usize>,
+    dim: bool,
+    palette: &Palette,
+) -> Hsla {
+    let mut color = match node.kind {
+        NodeKind::Note => node.color.unwrap_or(palette.node),
+        NodeKind::Attachment => palette.attachment,
+        NodeKind::Unresolved => {
+            let mut c = palette.unresolved;
+            c.a *= 0.5;
+            c
+        }
+        NodeKind::Tag => palette.tag,
+    };
+    if Some(i) == current {
+        color = palette.focused;
+    }
+    if Some(i) == hovered {
+        color = palette.accent;
+    }
+    if dim {
+        color.a *= 0.3;
+    }
+    color
+}
+
 /// The options a `localgraph` leaf keeps in its own state and never in
 /// `graph.json`: the Depth slider and the three direction toggles at the top
 /// of its Filters section, with the values Obsidian opens a local graph at.
@@ -470,6 +543,19 @@ pub struct GraphView {
     /// Counts timelapse runs, so a run started over stops the old one's
     /// clock.
     timelapse_run: u64,
+    /// Counts the layouts this view has made, so a bitmap of an old one is
+    /// known to be stale.
+    layout_serial: u64,
+    /// The latest bitmap of a graph too large to paint as shapes.
+    raster: Option<Raster>,
+    /// The key of the bitmap being drawn, while one is.
+    raster_job: Option<RasterKey>,
+}
+
+/// A finished bitmap and what it was drawn from.
+struct Raster {
+    key: RasterKey,
+    image: Arc<RenderImage>,
 }
 
 /// A timelapse in progress: the whole graph it is bringing back, the step
@@ -554,6 +640,9 @@ impl GraphView {
             timelapse: None,
             timelapse_run: 0,
             pane: false,
+            layout_serial: 0,
+            raster: None,
+            raster_job: None,
         }
     }
 
@@ -804,7 +893,8 @@ impl GraphView {
                 .filter_map(|(i, n)| layout.bodies.get(i).map(|b| (n.id.clone(), (b.x, b.y))))
                 .collect()
         };
-        let mut layout = Layout::new(built.nodes.len(), built.edges.clone(), self.forces());
+        let edges = Arc::new(built.edges);
+        let mut layout = Layout::new(built.nodes.len(), edges.clone(), self.forces());
         for (i, node) in built.nodes.iter().enumerate() {
             layout.bodies[i].mass = 1.0 + (node.degree as f32).sqrt() * 0.5;
             if let Some((x, y)) = old.get(&node.id) {
@@ -830,10 +920,11 @@ impl GraphView {
             .map(|(i, n)| (n.id.clone(), i))
             .collect();
         self.nodes = Arc::new(built.nodes);
-        self.edges = Arc::new(built.edges);
+        self.edges = edges;
         self.neighbors = Arc::new(built.neighbors);
         self.hovered = None;
         self.layout = Arc::new(Mutex::new(layout));
+        self.layout_serial += 1;
         // The loop over the old layout breaks on its next tick, when it sees
         // the swap; clearing the flag here is what lets the new layout get a
         // loop of its own, instead of inheriting a `running` that is already
@@ -876,13 +967,7 @@ impl GraphView {
                 let shared = layout.clone();
                 let settled = cx
                     .background_executor()
-                    .spawn(async move {
-                        let mut l = shared.lock().unwrap_or_else(|e| e.into_inner());
-                        for _ in 0..2 {
-                            l.step();
-                        }
-                        l.is_settled()
-                    })
+                    .spawn(async move { Layout::step_shared(&shared, 2) })
                     .await;
                 let alive = this
                     .update(cx, |view, cx| {
@@ -917,6 +1002,48 @@ impl GraphView {
         self.start_simulation(cx);
     }
 
+    /// Starts drawing the bitmap `key` describes on the background executor,
+    /// from the layout's positions as they are now; the view repaints with
+    /// it when it is done.
+    fn request_raster(&mut self, mut key: RasterKey, cx: &mut Context<Self>) {
+        let positions: Vec<(f32, f32)> = {
+            let layout = self.layout.lock().unwrap_or_else(|e| e.into_inner());
+            key.iterations = layout.iterations;
+            layout.bodies.iter().map(|b| (b.x, b.y)).collect()
+        };
+        self.raster_job = Some(key.clone());
+        let job = RasterJob {
+            key,
+            positions,
+            nodes: self.nodes.clone(),
+            edges: self.edges.clone(),
+            neighbors: self.neighbors.clone(),
+        };
+        cx.spawn(async move |this, cx| {
+            let drawn = cx
+                .background_executor()
+                .spawn(async move {
+                    let image = raster::rasterize(&job).and_then(raster::Bitmap::into_image);
+                    image.map(|image| Raster {
+                        key: job.key,
+                        image,
+                    })
+                })
+                .await;
+            this.update(cx, |view, cx| {
+                view.raster_job = None;
+                if let Some(drawn) = drawn {
+                    if let Some(old) = view.raster.replace(drawn) {
+                        cx.drop_image(old.image, None);
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     // ----- geometry --------------------------------------------------------------
 
     fn center(&self) -> Point<f32> {
@@ -940,8 +1067,7 @@ impl GraphView {
     }
 
     fn node_radius(&self, node: &Node) -> f32 {
-        let mult = self.config.node_size_multiplier.unwrap_or(1.0);
-        (2.5 + (node.degree as f32).sqrt() * 1.2) * mult
+        node_radius(node.degree, self.config.node_size_multiplier.unwrap_or(1.0))
     }
 
     /// Zoom level from which labels show: later for bigger graphs, as
@@ -1326,11 +1452,12 @@ impl GraphView {
     /// panel has no such button; its timelapse button shows only while the
     /// panel is closed, and is [`Self::animate`].
     fn restart_layout(&mut self, cx: &mut Context<Self>) {
-        let mut layout = Layout::new(self.nodes.len(), (*self.edges).clone(), self.forces());
+        let mut layout = Layout::new(self.nodes.len(), self.edges.clone(), self.forces());
         for (i, node) in self.nodes.iter().enumerate() {
             layout.bodies[i].mass = 1.0 + (node.degree as f32).sqrt() * 0.5;
         }
         self.layout = Arc::new(Mutex::new(layout));
+        self.layout_serial += 1;
         self.running = false;
         self.user_adjusted = false;
         self.start_simulation(cx);
@@ -2490,213 +2617,8 @@ impl Render for GraphView {
                         window.insert_hitbox(bounds, HitboxBehavior::Normal)
                     },
                     move |bounds, hitbox, window, cx| {
-                        let theme = cx.global::<Theme>().clone();
+                        paint_graph(&paint_entity, bounds, window, cx);
                         let line_height = window.line_height();
-                        let (
-                            nodes,
-                            edges,
-                            positions,
-                            radii,
-                            hovered,
-                            current_ix,
-                            highlight,
-                            scale,
-                            line_mult,
-                            label_from,
-                            arrows,
-                        ) = {
-                            let view = paint_entity.read(cx);
-                            let layout = view.layout.lock().unwrap_or_else(|e| e.into_inner());
-                            let positions: Vec<Point<Pixels>> = layout
-                                .bodies
-                                .iter()
-                                .map(|b| view.to_screen(b.x, b.y))
-                                .collect();
-                            let radii: Vec<f32> =
-                                view.nodes.iter().map(|n| view.node_radius(n)).collect();
-                            let hovered = view.hovered;
-                            let current_ix = view
-                                .current
-                                .as_ref()
-                                .and_then(|c| view.index.get(c))
-                                .copied();
-                            let highlight: HashSet<usize> = match hovered {
-                                Some(h) => {
-                                    let mut s: HashSet<usize> = view
-                                        .neighbors
-                                        .get(h)
-                                        .cloned()
-                                        .unwrap_or_default()
-                                        .into_iter()
-                                        .collect();
-                                    s.insert(h);
-                                    s
-                                }
-                                None => HashSet::new(),
-                            };
-                            (
-                                view.nodes.clone(),
-                                view.edges.clone(),
-                                positions,
-                                radii,
-                                hovered,
-                                current_ix,
-                                highlight,
-                                view.scale,
-                                view.config.line_size_multiplier.unwrap_or(1.0),
-                                view.label_threshold(),
-                                view.config.show_arrow.unwrap_or(false),
-                            )
-                        };
-                        window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
-                            // Edges: one stroked path for plain ones, one for highlighted.
-                            let mut plain = PathBuilder::stroke(px(1.0 * line_mult));
-                            let mut bright = PathBuilder::stroke(px(1.5 * line_mult));
-                            // Arrowheads, filled, at the target end of each
-                            // edge just outside the node.
-                            let mut plain_heads = PathBuilder::fill();
-                            let mut bright_heads = PathBuilder::fill();
-                            let mut any_plain = false;
-                            let mut any_bright = false;
-                            let node_scale = scale.clamp(0.35, 1.6);
-                            for &(a, b) in edges.iter() {
-                                let (pa, pb) = (positions[a as usize], positions[b as usize]);
-                                if !bounds.contains(&pa) && !bounds.contains(&pb) {
-                                    continue;
-                                }
-                                let on = hovered.is_some()
-                                    && highlight.contains(&(a as usize))
-                                    && highlight.contains(&(b as usize));
-                                let (line, heads) = if on {
-                                    any_bright = true;
-                                    (&mut bright, &mut bright_heads)
-                                } else {
-                                    any_plain = true;
-                                    (&mut plain, &mut plain_heads)
-                                };
-                                line.move_to(pa);
-                                line.line_to(pb);
-                                if arrows {
-                                    let r = radii[b as usize] * node_scale;
-                                    if let Some([tip, left, right]) =
-                                        arrowhead(pa, pb, r, 4.0 + 2.0 * line_mult)
-                                    {
-                                        heads.move_to(tip);
-                                        heads.line_to(left);
-                                        heads.line_to(right);
-                                        heads.close();
-                                    }
-                                }
-                            }
-                            // Obsidian's `.graph-view.color-line` is
-                            // `--graph-line`, opaque; `.color-arrow` is
-                            // `--text-normal` at half opacity. Both fade
-                            // while a node is hovered.
-                            let fade = if hovered.is_some() { 0.4 } else { 1.0 };
-                            let mut edge_color = theme.tokens.graph_line;
-                            edge_color.a *= fade;
-                            let mut head_color = theme.tokens.text_normal;
-                            head_color.a *= 0.5 * fade;
-                            if any_plain {
-                                if let Ok(path) = plain.build() {
-                                    window.paint_path(path, edge_color);
-                                }
-                                if arrows {
-                                    if let Ok(path) = plain_heads.build() {
-                                        window.paint_path(path, head_color);
-                                    }
-                                }
-                            }
-                            if any_bright {
-                                if let Ok(path) = bright.build() {
-                                    window.paint_path(path, theme.tokens.interactive_accent);
-                                }
-                                if arrows {
-                                    if let Ok(path) = bright_heads.build() {
-                                        window.paint_path(path, theme.tokens.interactive_accent);
-                                    }
-                                }
-                            }
-                            // Nodes.
-                            let style = window.text_style();
-                            let font_size = px(11.);
-                            let mut labels = 0;
-                            for (i, node) in nodes.iter().enumerate() {
-                                let p = positions[i];
-                                let r = px(radii[i] * scale.clamp(0.35, 1.6));
-                                if p.x + r < bounds.left()
-                                    || p.x - r > bounds.right()
-                                    || p.y + r < bounds.top()
-                                    || p.y - r > bounds.bottom()
-                                {
-                                    continue;
-                                }
-                                let dim = hovered.is_some() && !highlight.contains(&i);
-                                // `.graph-view.color-fill-*` (probe of
-                                // 2026-11-04): an unresolved note is its
-                                // colour at half opacity; the open note is
-                                // `--graph-node-focused` and a hovered one
-                                // `.color-fill-highlight`, the interactive
-                                // accent.
-                                let mut color = match node.kind {
-                                    NodeKind::Note => node.color.unwrap_or(theme.tokens.graph_node),
-                                    NodeKind::Attachment => theme.tokens.graph_node_attachment,
-                                    NodeKind::Unresolved => {
-                                        let mut c = theme.tokens.graph_node_unresolved;
-                                        c.a *= 0.5;
-                                        c
-                                    }
-                                    NodeKind::Tag => theme.tokens.graph_node_tag,
-                                };
-                                if Some(i) == current_ix {
-                                    color = theme.tokens.graph_node_focused;
-                                }
-                                if Some(i) == hovered {
-                                    color = theme.tokens.interactive_accent;
-                                }
-                                if dim {
-                                    color.a *= 0.3;
-                                }
-                                let d = r * 2.;
-                                let mut quad =
-                                    fill(Bounds::new(point(p.x - r, p.y - r), size(d, d)), color);
-                                quad.corner_radii = gpui::Corners::all(r);
-                                if node.kind == NodeKind::Unresolved {
-                                    quad.background = gpui::transparent_black().into();
-                                    quad.border_widths = gpui::Edges::all(px(1.));
-                                    quad.border_color = color;
-                                }
-                                window.paint_quad(quad);
-                                // Labels fade in with zoom; the hovered node always shows.
-                                let show_label = Some(i) == hovered
-                                    || Some(i) == current_ix
-                                    || (scale >= label_from && labels < 400 && !dim);
-                                if show_label {
-                                    labels += 1;
-                                    let mut run = style.to_run(node.label.len());
-                                    run.color = if dim {
-                                        theme.tokens.text_faint
-                                    } else {
-                                        theme.tokens.graph_text
-                                    };
-                                    let line = window.text_system().shape_line(
-                                        node.label.clone(),
-                                        font_size,
-                                        &[run],
-                                        None,
-                                    );
-                                    let origin = point(p.x - line.width / 2., p.y + r + px(3.));
-                                    let _ = line.paint(
-                                        origin,
-                                        line_height,
-                                        TextAlign::Left,
-                                        None,
-                                        window,
-                                        cx,
-                                    );
-                                }
-                            }
-                        });
 
                         let e = paint_entity.clone();
                         let hb = hitbox.clone();
@@ -2787,32 +2709,299 @@ impl Render for GraphView {
     }
 }
 
-/// The three corners of an arrowhead on the edge from `from` to `to`, its
-/// tip `radius` short of `to` so it sits on the node's rim; `None` for an
-/// edge too short to carry one.
+/// What one paint of the graph reads from the view.
+struct PaintInput {
+    nodes: Arc<Vec<Node>>,
+    edges: Arc<Vec<(u32, u32)>>,
+    positions: Vec<Point<Pixels>>,
+    radii: Vec<f32>,
+    hovered: Option<usize>,
+    current_ix: Option<usize>,
+    highlight: HashSet<usize>,
+    scale: f32,
+    line_mult: f32,
+    label_from: f32,
+    arrows: bool,
+    key: RasterKey,
+    raster: Option<(RasterKey, Arc<RenderImage>)>,
+    raster_busy: bool,
+}
+
+/// Paints the graph into `bounds`: as shapes, or for a graph with too many
+/// edges or nodes on screen as the bitmap [`raster`] draws off the UI thread,
+/// with the labels over it either way.
+fn paint_graph(
+    entity: &Entity<GraphView>,
+    bounds: Bounds<Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let theme = cx.global::<Theme>().clone();
+    let line_height = window.line_height();
+    let palette = Palette::of(&theme);
+    let input = {
+        let view = entity.read(cx);
+        let layout = view.layout.lock().unwrap_or_else(|e| e.into_inner());
+        let positions: Vec<Point<Pixels>> = layout
+            .bodies
+            .iter()
+            .map(|b| view.to_screen(b.x, b.y))
+            .collect();
+        let radii: Vec<f32> = view.nodes.iter().map(|n| view.node_radius(n)).collect();
+        let hovered = view.hovered;
+        let current_ix = view
+            .current
+            .as_ref()
+            .and_then(|c| view.index.get(c))
+            .copied();
+        let highlight: HashSet<usize> = match hovered {
+            Some(h) => {
+                let mut s: HashSet<usize> = view
+                    .neighbors
+                    .get(h)
+                    .cloned()
+                    .unwrap_or_default()
+                    .into_iter()
+                    .collect();
+                s.insert(h);
+                s
+            }
+            None => HashSet::new(),
+        };
+        let center = view.center();
+        let line_mult = view.config.line_size_multiplier.unwrap_or(1.0);
+        let arrows = view.config.show_arrow.unwrap_or(false);
+        let key = RasterKey {
+            serial: view.layout_serial,
+            iterations: layout.iterations,
+            scale: view.scale,
+            center: (
+                center.x - f32::from(bounds.origin.x),
+                center.y - f32::from(bounds.origin.y),
+            ),
+            size: (f32::from(bounds.size.width), f32::from(bounds.size.height)),
+            scale_factor: window.scale_factor(),
+            hovered,
+            current: current_ix,
+            line_mult,
+            node_mult: view.config.node_size_multiplier.unwrap_or(1.0),
+            arrows,
+            palette,
+        };
+        PaintInput {
+            nodes: view.nodes.clone(),
+            edges: view.edges.clone(),
+            positions,
+            radii,
+            hovered,
+            current_ix,
+            highlight,
+            scale: view.scale,
+            line_mult,
+            label_from: view.label_threshold(),
+            arrows,
+            key,
+            raster: view
+                .raster
+                .as_ref()
+                .map(|r| (r.key.clone(), r.image.clone())),
+            raster_busy: view.raster_job.is_some(),
+        }
+    };
+    let PaintInput {
+        nodes,
+        edges,
+        positions,
+        radii,
+        hovered,
+        current_ix,
+        highlight,
+        scale,
+        line_mult,
+        label_from,
+        arrows,
+        key,
+        raster,
+        raster_busy,
+    } = input;
+    let node_scale = scale.clamp(0.35, 1.6);
+    let node_visible = |i: usize| {
+        let p = positions[i];
+        let r = px(radii[i] * node_scale);
+        !(p.x + r < bounds.left()
+            || p.x - r > bounds.right()
+            || p.y + r < bounds.top()
+            || p.y - r > bounds.bottom())
+    };
+    let edge_visible = |&(a, b): &(u32, u32)| {
+        bounds.contains(&positions[a as usize]) || bounds.contains(&positions[b as usize])
+    };
+    // What is on screen decides how it is drawn, so a large graph zoomed in
+    // far enough is drawn as shapes again.
+    let visible_edges = edges.iter().filter(|e| edge_visible(e)).count();
+    let visible_nodes = (0..nodes.len()).filter(|&i| node_visible(i)).count();
+    let as_bitmap = visible_edges > RASTER_EDGES || visible_nodes > RASTER_NODES;
+    // A bitmap of an earlier layout is still shown until this one's comes:
+    // a timelapse or a rebuild replaces the layout faster than a bitmap is
+    // drawn. With none at all yet, a graph not far over the line is painted
+    // as shapes for the frame or two the first one takes; a larger one shows
+    // only its labels until it comes.
+    let raster = raster.filter(|_| as_bitmap);
+    let shapes = !as_bitmap
+        || (raster.is_none()
+            && visible_edges <= 4 * RASTER_EDGES
+            && visible_nodes <= 4 * RASTER_NODES);
+    if as_bitmap && !raster_busy && raster.as_ref().is_none_or(|(k, _)| *k != key) {
+        let key = key.clone();
+        entity.update(cx, |view, cx| view.request_raster(key, cx));
+    }
+    window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
+        if let Some((drawn, image)) = &raster {
+            // A bitmap from an earlier camera is moved and scaled to this
+            // one until the next is ready.
+            let k = key.scale / drawn.scale.max(f32::MIN_POSITIVE);
+            let origin = point(
+                bounds.origin.x + px(key.center.0 - drawn.center.0 * k),
+                bounds.origin.y + px(key.center.1 - drawn.center.1 * k),
+            );
+            let size = size(px(drawn.size.0 * k), px(drawn.size.1 * k));
+            let _ = window.paint_image(
+                bounds,
+                Bounds::new(origin, size),
+                gpui::Corners::default(),
+                image.clone(),
+                0,
+                false,
+            );
+        }
+        if shapes {
+            // Edges: one stroked path for plain ones, one for highlighted.
+            let mut plain = PathBuilder::stroke(px(1.0 * line_mult));
+            let mut bright = PathBuilder::stroke(px(1.5 * line_mult));
+            // Arrowheads, filled, at the target end of each
+            // edge just outside the node.
+            let mut plain_heads = PathBuilder::fill();
+            let mut bright_heads = PathBuilder::fill();
+            let mut any_plain = false;
+            let mut any_bright = false;
+            for edge in edges.iter() {
+                if !edge_visible(edge) {
+                    continue;
+                }
+                let &(a, b) = edge;
+                let (pa, pb) = (positions[a as usize], positions[b as usize]);
+                let on = hovered.is_some()
+                    && highlight.contains(&(a as usize))
+                    && highlight.contains(&(b as usize));
+                let (line, heads) = if on {
+                    any_bright = true;
+                    (&mut bright, &mut bright_heads)
+                } else {
+                    any_plain = true;
+                    (&mut plain, &mut plain_heads)
+                };
+                line.move_to(pa);
+                line.line_to(pb);
+                if arrows {
+                    let r = radii[b as usize] * node_scale;
+                    if let Some([tip, left, right]) = arrowhead(pa, pb, r, 4.0 + 2.0 * line_mult) {
+                        heads.move_to(tip);
+                        heads.line_to(left);
+                        heads.line_to(right);
+                        heads.close();
+                    }
+                }
+            }
+            // Obsidian's `.graph-view.color-line` is
+            // `--graph-line`, opaque; `.color-arrow` is
+            // `--text-normal` at half opacity. Both fade
+            // while a node is hovered.
+            let fade = if hovered.is_some() { 0.4 } else { 1.0 };
+            let mut edge_color = palette.line;
+            edge_color.a *= fade;
+            let mut head_color = palette.arrow;
+            head_color.a *= 0.5 * fade;
+            if any_plain {
+                if let Ok(path) = plain.build() {
+                    window.paint_path(path, edge_color);
+                }
+                if arrows {
+                    if let Ok(path) = plain_heads.build() {
+                        window.paint_path(path, head_color);
+                    }
+                }
+            }
+            if any_bright {
+                if let Ok(path) = bright.build() {
+                    window.paint_path(path, palette.accent);
+                }
+                if arrows {
+                    if let Ok(path) = bright_heads.build() {
+                        window.paint_path(path, palette.accent);
+                    }
+                }
+            }
+        }
+        // Nodes, and their labels.
+        let any_labels = hovered.is_some() || current_ix.is_some() || scale >= label_from;
+        if !shapes && !any_labels {
+            return;
+        }
+        let style = window.text_style();
+        let font_size = px(11.);
+        let mut labels = 0;
+        for (i, node) in nodes.iter().enumerate() {
+            if !node_visible(i) {
+                continue;
+            }
+            let p = positions[i];
+            let r = px(radii[i] * node_scale);
+            let dim = hovered.is_some() && !highlight.contains(&i);
+            if shapes {
+                let color = node_color(node, i, hovered, current_ix, dim, &palette);
+                let d = r * 2.;
+                let mut quad = fill(Bounds::new(point(p.x - r, p.y - r), size(d, d)), color);
+                quad.corner_radii = gpui::Corners::all(r);
+                if node.kind == NodeKind::Unresolved {
+                    quad.background = gpui::transparent_black().into();
+                    quad.border_widths = gpui::Edges::all(px(1.));
+                    quad.border_color = color;
+                }
+                window.paint_quad(quad);
+            }
+            // Labels fade in with zoom; the hovered node always shows.
+            let show_label = Some(i) == hovered
+                || Some(i) == current_ix
+                || (scale >= label_from && labels < 400 && !dim);
+            if show_label {
+                labels += 1;
+                let mut run = style.to_run(node.label.len());
+                run.color = if dim {
+                    theme.tokens.text_faint
+                } else {
+                    theme.tokens.graph_text
+                };
+                let line =
+                    window
+                        .text_system()
+                        .shape_line(node.label.clone(), font_size, &[run], None);
+                let origin = point(p.x - line.width / 2., p.y + r + px(3.));
+                let _ = line.paint(origin, line_height, TextAlign::Left, None, window, cx);
+            }
+        }
+    });
+}
+
+/// [`raster::arrowhead`] in pixels.
 fn arrowhead(
     from: Point<Pixels>,
     to: Point<Pixels>,
     radius: f32,
     length: f32,
 ) -> Option<[Point<Pixels>; 3]> {
-    let dx = f32::from(to.x) - f32::from(from.x);
-    let dy = f32::from(to.y) - f32::from(from.y);
-    let len = (dx * dx + dy * dy).sqrt();
-    if len <= radius + length {
-        return None;
-    }
-    let (ux, uy) = (dx / len, dy / len);
-    let tip = (f32::from(to.x) - ux * radius, f32::from(to.y) - uy * radius);
-    let base = (tip.0 - ux * length, tip.1 - uy * length);
-    let half = length * 0.5;
-    let left = (base.0 - uy * half, base.1 + ux * half);
-    let right = (base.0 + uy * half, base.1 - ux * half);
-    Some([
-        point(px(tip.0), px(tip.1)),
-        point(px(left.0), px(left.1)),
-        point(px(right.0), px(right.1)),
-    ])
+    let plain = |p: Point<Pixels>| (f32::from(p.x), f32::from(p.y));
+    raster::arrowhead(plain(from), plain(to), radius, length)
+        .map(|corners| corners.map(|(x, y)| point(px(x), px(y))))
 }
 
 #[cfg(test)]

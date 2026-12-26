@@ -120,6 +120,7 @@ mod download_modal;
 
 // Show debug info and Show release notes: the app's commands about itself.
 mod app_info;
+mod layout_disk;
 #[cfg(feature = "plugins")]
 mod missing_plugins;
 mod modal_rule;
@@ -4977,6 +4978,16 @@ pub struct Workspace {
     unsaved_note: Option<Task<()>>,
     /// Why the last unasked write of `workspace.json` was refused.
     layout_refusal: Option<String>,
+    /// Every write of `workspace.json`, in order, off the main thread or
+    /// on it ([`layout_disk::LayoutDisk`]); one for each vault opened, made
+    /// at its first write ([`Self::layout_disk`]).
+    layout_disk: Option<layout_disk::LayoutDisk>,
+    /// The write under way off the main thread, until its answer is back
+    /// ([`Self::save_layout_unasked`]).
+    layout_io: Option<Task<()>>,
+    /// What the window knows of the file: what it holds, what is being
+    /// written to it.
+    layout_book: layout_disk::LayoutBook,
     /// The app is going whatever is answered ([`Self::on_termination`]).
     terminated: bool,
     git_busy: bool,
@@ -6126,6 +6137,9 @@ impl Workspace {
             layout_write: None,
             unsaved_note: None,
             layout_refusal: None,
+            layout_disk: None,
+            layout_io: None,
+            layout_book: layout_disk::LayoutBook::default(),
             terminated: false,
             git_busy: false,
             git_timer: None,
@@ -9738,6 +9752,9 @@ impl Workspace {
         // So is what a field holds, which a closing group would write.
         self.drop_open_fields(cx);
         self.current = None;
+        // A layout write under way is finished first: the reloaded vault's
+        // start sweeps the config folder for temporary files.
+        self.settle_layout_writes(cx);
         self.forget_vault(cx);
         self.history.clear();
         self.history_ix = 0;
@@ -19113,6 +19130,9 @@ impl Workspace {
             .is_some_and(|right| leaf_of_kind(right, "footnotes").is_some());
         self.restore_local_graph(&layout, cx);
         self.restore_side_tabs(&layout, cx);
+        // A write still under way is of the layout this one replaced: its
+        // answer must not put that back in `layout`.
+        self.layout_book.loaded(Some(layout.clone()));
         self.layout = Some(layout);
     }
 
@@ -19530,50 +19550,95 @@ impl Workspace {
     }
 
     /// [`Self::save_layout`] less the notice: the reason the file was not
-    /// written. Nothing is written, and nothing read, when the layout is
-    /// what the file was last known to hold.
+    /// written. Made at once, the main thread waiting ([`Self::write_layout_file`]);
+    /// nothing is written, and nothing read, when the layout is what the
+    /// file was last known to hold.
     fn write_layout(&mut self, cx: &mut Context<Self>) -> Result<(), String> {
         let Some(state) = self.state.clone() else {
             return Ok(());
         };
+        let fresh = self.describe_layout(cx);
+        self.write_layout_file(&state, fresh, cx)
+    }
+
+    /// The layout as `workspace.json` is to hold it, the linked tabs and
+    /// views brought up to date first.
+    fn describe_layout(&mut self, cx: &mut Context<Self>) -> Value {
         self.sync_linked_tabs(cx);
         self.sync_local_graph_tabs(cx);
         self.sync_linked_views(cx);
-        let fresh = self.layout_json(cx);
-        if self.layout.as_ref() == Some(&fresh) {
+        self.layout_json(cx)
+    }
+
+    /// `workspace.json` written whole from the layout in hand
+    /// ([`Vault::write_workspace_json`]) now, the main thread waiting for
+    /// it: after the write under way off it, if any, and in place of one
+    /// still waiting ([`layout_disk::LayoutDisk::write_now`]), so this is
+    /// the last word on the file. Nothing is written when the file holds
+    /// `fresh` already. A disk that does not answer within
+    /// [`layout_disk::LAYOUT_WAIT`] is given up on, so that a termination
+    /// is not held for good by its layout.
+    ///
+    /// The whole file, not a merge into it: `fresh` already carries every
+    /// key the file had, and a merge would keep a `floating` the last
+    /// popout's closing took out.
+    fn write_layout_file(
+        &mut self,
+        state: &Arc<VaultState>,
+        fresh: Value,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        let Some(disk) = self.layout_disk() else {
             return Ok(());
+        };
+        let holds = self.layout_book.file_holds(&fresh);
+        let now = disk.write_now(
+            &fresh,
+            holds.then_some(&fresh),
+            layout_disk::LAYOUT_WAIT,
+            sudden_exit::layout_write(state),
+        );
+        let now = match now {
+            Ok(now) => now,
+            Err(err) => {
+                self.layout_book.not_written_now();
+                return Err(err);
+            }
+        };
+        match now.result {
+            Some(Err(err)) => {
+                self.layout_book.not_written_now();
+                return Err(err);
+            }
+            Some(Ok(Some(name))) => self.say_layout_set_aside(&state.config_dir(), &name, cx),
+            Some(Ok(None)) | None => {}
         }
-        // The whole file, not a merge into it: `fresh` already carries
-        // every key the file had, and a merge would keep a `floating` the
-        // last popout's closing took out.
-        let written = self.write_layout_file(&state, &fresh, cx);
-        written.map_err(|err| err.to_string())?;
+        self.layout_book.written_now(now.number, fresh.clone());
         self.layout = Some(fresh);
         Ok(())
     }
 
-    /// `workspace.json` written whole from the layout in hand
-    /// ([`Vault::write_workspace_json`]). A file that did not parse, now
-    /// or when this window read it, is written over like any other, as
-    /// Obsidian does, but not unseen: its bytes are kept beside it and the
-    /// window says where.
-    fn write_layout_file(
-        &mut self,
-        state: &VaultState,
-        fresh: &Value,
-        cx: &mut Context<Self>,
-    ) -> Result<(), VaultError> {
-        let aside = state.vault().write_workspace_json(fresh)?;
-        if let Some(name) = aside {
-            self.report(
-                format!(
-                    "workspace.json could not be read. What it held is kept as {}/{name} and the layout was written anew",
-                    state.config_dir()
-                ),
-                cx,
-            );
+    /// The writes of this vault's `workspace.json`, made the first time
+    /// they are asked for. `None` with no vault open.
+    fn layout_disk(&mut self) -> Option<layout_disk::LayoutDisk> {
+        if self.layout_disk.is_none() {
+            let state = self.state.as_ref()?;
+            let path = state.root.join(state.config_dir()).join("workspace.json");
+            self.layout_disk = Some(layout_disk::LayoutDisk::for_file(&path));
         }
-        Ok(())
+        self.layout_disk.clone()
+    }
+
+    /// A file that did not parse, now or when this window read it, is
+    /// written over like any other, as Obsidian does, but not unseen: its
+    /// bytes were kept beside it as `name`, and the window says where.
+    fn say_layout_set_aside(&mut self, config_dir: &str, name: &str, cx: &mut Context<Self>) {
+        self.report(
+            format!(
+                "workspace.json could not be read. What it held is kept as {config_dir}/{name} and the layout was written anew"
+            ),
+            cx,
+        );
     }
 
     /// Settings' Ribbon menu configuration page: `plugin`'s button taken off
@@ -19585,19 +19650,15 @@ impl Workspace {
         let (Some(state), Some(item)) = (self.state.clone(), ribbon::by_plugin(plugin)) else {
             return;
         };
-        self.sync_linked_tabs(cx);
-        self.sync_local_graph_tabs(cx);
-        self.sync_linked_views(cx);
-        let mut fresh = self.layout_json(cx);
+        let mut fresh = self.describe_layout(cx);
         let (on_ribbon, _) = ribbon::page(ribbon::hidden_items(Some(&fresh)), |p| {
             settings::plugin_enabled(&state, p)
         });
         if ribbon::set_hidden(&mut fresh, item, &on_ribbon, hidden) {
-            if let Err(err) = self.write_layout_file(&state, &fresh, cx) {
+            if let Err(err) = self.write_layout_file(&state, fresh, cx) {
                 self.report(format!("workspace.json could not be written: {err}"), cx);
                 return;
             }
-            self.layout = Some(fresh);
         }
         self.push_ribbon_to_settings(cx);
         cx.notify();

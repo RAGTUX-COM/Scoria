@@ -14549,8 +14549,8 @@ Scoria plugin's `data.json` is written by `scoria_vault::write_config_file`:
   the target; the folder is then synced (Unix). The bytes written are the ones the write in place
   wrote: every byte and round-trip test stands unchanged.
 - `workspace.json` alone goes without the folder's sync (the copy of an unparseable one is synced
-  like the rest). It is written on the main thread a second after every layout change, and the
-  folder's sync was half of what that cost. Without it a power cut may bring back the file of
+  like the rest). It is written a second after every layout change (on the main thread until
+  2026-12-26, off it since), and the folder's sync was half of what that cost. Without it a power cut may bring back the file of
   before the rename: the layout of a second earlier, whole, never a cut one, since the new file's
   own bytes were waited for before it was renamed. A kill of the process loses nothing either way.
 - The new file takes the old one's permission bits (a `0600` `app.json` stays `0600`; they are set
@@ -14599,11 +14599,16 @@ Scoria plugin's `data.json` is written by `scoria_vault::write_config_file`:
   no config file, snippet or theme has it, the folder is a dot folder the Files view and the
   index never list, and the watcher's event for it names no file Scoria follows. It is removed on every failure. One a killed process
   left is removed when the vault is next opened in the app (`Vault::remove_stale_config_temps`:
-  regular files of that name in the config folder and in each plugin's folder, nothing else). A
-  second Scoria on the vault may so remove one in use; that write's rename then fails and it is
-  made in place (driven: one process writing `app.json` as fast as it could while another opened
-  the vault 259 576 times in ten seconds, no write lost or refused; and in the app, 33 starts of
-  a second Scoria during 493 setting changes in the first, no notice in either).
+  regular files of that name in the config folder and in each plugin's folder, nothing else),
+  except those of the process itself (since 2026-12-26: a vault opened again or the app reloaded
+  while a layout write of the same process was under way removed that write's temporary file). A
+  second Scoria on the vault may so remove one in use; that write's rename then finds its
+  temporary file gone, and the write is made again through a new one, once; the second time the
+  error is the answer and nothing is written in place, since a temporary file that vanished says
+  nothing of whether the folder takes a rename (until 2026-12-26 such a write went in place).
+  Driven before that change: one process writing `app.json` as fast as it could while another
+  opened the vault 259 576 times in ten seconds, no write lost or refused; and in the app, 33
+  starts of a second Scoria during 493 setting changes in the first, no notice in either.
 - `write_in_flight`, which keeps the unanswered-signal watchdog from ending the process (for
   sixty seconds from the signal, see below), holds from before the temporary file is made until
   after the rename.
@@ -14665,6 +14670,36 @@ without the folder's sync: **5.4 ms on ext4** for the write. In the app with 200
 layout; frames away from a write were up to 8 ms late with that many tabs anyway. Measured by
 `config_write_cost`, an ignored test of `scoria-vault` (`SCORIA_WRITE_COST_DIR=<folder>`), and
 over the control socket.
+
+*Off the main thread (2026-12-26).* With 50 tabs in four groups (a 26 kB `workspace.json`,
+release build) the layout's write held the main thread 17 ms (median of 21; 8 to 32) on ext4 on
+NVMe and 270 ms on a FUSE mount answering each write call 20 ms late; with the write moved off
+it, the same script held the main thread 1.5 ms (median; 1.0 to 2.1) and 1.1 ms (0.9 to 1.9).
+The layout is still
+described on the main thread (about 1 ms: the views are what is asked) and compared with the
+newest layout written or handed over; the file is then read, compared, set aside when it does not
+parse, written and renamed by a thread of the background executor. One write at a time, always
+of the newest layout handed over: a change made while a write is under way waits for it, and
+several such changes are written once, as the last of them. The way out's write (a quit, a
+termination signal, the session ending, the compositor gone, another vault opened, and the
+ribbon page's change) is still finished before the app goes on: the main thread waits while a
+thread of its own waits for a write under way, drops one still waiting and writes, so it is the
+file's last word. The main thread waits sixty seconds at most, the write under way included, so
+that a disk that never answers (an `fsync` on a mount that is gone) cannot hold a termination
+the main thread has already taken, which the signal watchdog no longer ends; the quit then goes
+on without waiting and says so. The write it gave up on keeps its turn: it lands if the disk
+answers while Scoria still runs, unless a newer layout is in the file by then. The turn is the
+file's for the life of the process, kept across a vault left and opened again and across a
+reload, and every layout has a number from one counter, so no write ever lands over a newer
+one. A reload, which does not save the layout, first waits for the write under way and the one
+handed over after it, as a quit does. A write that fails is said once per reason, as before; one
+that panics inside Scoria is said as a failure.
+
+Layouts are compared with their keys' order: moving a ribbon button reorders only
+`left-ribbon.hiddenItems`, and the file must get that. The layout as read is compared without
+it, once, at the first frame after it was restored: Obsidian writes some keys in another order
+than Scoria describes them, which is no change of anybody's, and an idle start and quit on a
+file Obsidian wrote writes nothing. From then on the window's own description is the baseline.
 
 ### Not settled: a config file changed by another program
 

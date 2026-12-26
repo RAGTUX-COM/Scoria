@@ -340,6 +340,10 @@ pub struct TextInput {
     /// have one: assistive technology is told the field controls it and
     /// which of its rows is highlighted.
     a11y_list: Option<ListFocus>,
+    /// The name and the description assistive technology is told in place
+    /// of the placeholder, for a field that stands in a labelled row: a
+    /// setting's title and the text under it.
+    a11y_label: Option<(SharedString, SharedString)>,
     pad_left: Pixels,
     pad_right: Pixels,
     /// The box's height; 30 px is Obsidian's `--input-height`, and the
@@ -368,6 +372,7 @@ impl TextInput {
             placeholder: placeholder.into(),
             search: false,
             a11y_list: None,
+            a11y_label: None,
             pad_left: px(8.),
             pad_right: px(8.),
             height: px(30.),
@@ -401,6 +406,13 @@ impl TextInput {
     /// draws `list`'s probe before the field (see [`ListFocus`]).
     pub fn set_a11y_list(&mut self, list: ListFocus) {
         self.a11y_list = Some(list);
+    }
+
+    /// Names the field for assistive technology by the row it stands in
+    /// (`None` goes back to the placeholder, the name Obsidian's fields
+    /// have). The placeholder is still told as the placeholder.
+    pub fn set_a11y_label(&mut self, label: Option<(SharedString, SharedString)>) {
+        self.a11y_label = label;
     }
 
     /// Room at the left for a glyph the owner draws over the field, the
@@ -819,6 +831,10 @@ impl Render for TextInput {
                     select_entity.update(cx, |input, cx| input.select(anchor, head, cx))
                 },
             )
+            .when_some(self.a11y_label.clone(), |d, (name, description)| {
+                d.aria_label(crate::a11y::said(name))
+                    .a11y_described(description)
+            })
             .on_action(cx.listener(Self::left))
             .on_action(cx.listener(Self::right))
             .on_action(cx.listener(Self::home))

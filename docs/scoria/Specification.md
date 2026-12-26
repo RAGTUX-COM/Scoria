@@ -17601,6 +17601,60 @@ picker, the newest version's row in File recovery, and a button elsewhere (Expor
 in the migration, Merge, Delete). Not opened: Download attachments (the command raised nothing on
 a note without a remote image), Copy search results and Export as image.
 
+### Settings
+
+`tools/obsidian-probe/accessibility-settings.mjs`, 2026-12-25, the same way: 1.15.1 (the title
+says so at the start and at the end of the run; `"updateDisabled": true`), a private headless
+sway, CDP on 9587, `"settingsPopoutWindow": false` in `app.json` so that Settings is the main
+window's modal, Restricted mode answered at the trust question and community plugins turned on
+later for one fixture plugin. Results in `results/2026-12-25-accessibility-settings.json`.
+
+**The modal** (`div.modal.mod-settings`) is a `generic`, as every modal is: no `dialog`, no
+`aria-modal`. Its close cross (`.modal-header-button`) has no label. **The section list** is
+no tab list: a `searchbox` named by its placeholder, "Search settings...", the group titles as
+text, and each section (`.vertical-tab-nav-item`) a focusable `generic` (`tabindex="-1"`) with
+its text and no role, `aria-selected` or `aria-current`. The section showing has the class
+`is-active` and nothing in the tree. The sections: General, Appearance, Interface, Editor,
+Files and links, Hotkeys, Keychain, Core plugins, Community plugins, and one per core plugin
+with settings (Backlinks, Canvas, Command palette, Daily notes, File recovery, Note composer,
+Page preview, Quick switcher, Sync, Templates in the fixture's vault).
+
+**A row** (`.setting-item`) is a focusable `generic`, and Tab stops on it; a row that opens a
+page is `mod-navigable`. Its title and description are text tied to no control. **The
+controls**, each read in every section:
+
+| Control | Element | Role | Name | What else it says |
+|---|---|---|---|---|
+| toggle | `label.checkbox-container` (`tabindex="0"`) around `input[type=checkbox]` | `checkbox` | **none** (the label holds no text) | `checked` |
+| dropdown | `select.dropdown` | `combobox` | **none** | its value (the option showing), `hasPopup: menu`, `expanded`; under it a `MenuListPopup` of `option`s whether open or not |
+| slider | `input[type=range]` | `slider` | **none** | `valuenow`, `valuemin`, `valuemax` |
+| number | `input[type=number]` | `spinbutton` | **none** | its value |
+| colour | `input[type=color]` | `ColorWell` | **none** | its value, a hex |
+| text | `input[type=text]` | `textbox` | its placeholder, or **none** without one | its value |
+| text area | `textarea` | `textbox` | **none** | `multiline` |
+| button | `<button>` | `button` | its text (Check for updates, Choose, Manage, Browse, View, Clear, Rebuild) | |
+| icon | `.clickable-icon` (`tabindex="0"`) | `generic` | its `aria-label` | `aria-disabled` on "Restore default" while the row is at its default (Accent color, Font size) |
+
+The icons' labels: "Restore default" (Accent color, Font size, Zoom level, Indent visual width,
+the Canvas zoom threshold, Custom app icon, and a customized hotkey's row), "Open themes
+folder", "Options" and "Hotkeys" (a core plugin's row), "More options" (a community plugin's
+row), "Reload plugins", "Open plugins folder", "Reload snippets", "Open snippets folder", "Add a
+command...", "Delete" and "Drag to rearrange" (a pinned command, and a row of the ribbon page),
+"Customize this command", "Delete hotkey", "Check now", "Add secret". Three have none: the
+Spellcheck row's cog, a page's back chevron (`.setting-page-back-button`) and the modal's close
+cross. The search fields are named by their placeholders: "Filter..." (Hotkeys), "Search
+plugins...", "Search installed plugins...", "Enter font name...". "Spellcheck languages" is a
+`select` whose value is "+".
+
+**Hotkeys.** A row is a `.setting-item` like any other, its hotkeys text in
+`.setting-hotkey` spans, with "Delete hotkey" on each and
+"Customize this command" after them; while one is being pressed the row shows "Press
+hotkey...", and a customized row gains "Restore default".
+
+**Operated.** A click on a toggle changes `checked` and nothing else; a choice in a dropdown
+changes its value. Tab stops once in the section list, on the section showing, then on each
+row and after it on the row's links and controls, in document order.
+
 ### What Scoria does with it
 
 Scoria takes the names and not the roles, see [[Accessibility#What Scoria exposes]]: a named
@@ -17611,6 +17665,15 @@ named by the row's text, which is all Obsidian's have. The view header's buttons
 place the two agree, role and name. The sidebar toggles take 1.16.2's names, 1.15.1 having
 none; a titled modal is a dialog named by its title, with its buttons named by their text and
 "Don't ask again" a check box, as Obsidian's are.
+
+**Settings is the one deliberate departure**, 2026-12-25. Obsidian's setting controls have a
+role and no name: a screen reader lands on "check box, checked" and has to read backwards for
+which one. Scoria names each control by its row's title and gives it the row's description, so
+the toggle is "Line numbers", "Show line numbers in the gutter."; it calls the toggle a switch
+(Obsidian's is a check box drawn as one), the section list a tab list with the section showing
+selected, and the modal a dialog. The icons take Obsidian's `aria-label`s, and the three it
+gives none are given none. `a11y.rs` holds the probe's JSON to this: a later Obsidian that
+names its controls fails a test there, and the departure can be looked at again.
 
 ## Observed workspace events, Obsidian 1.15.1
 

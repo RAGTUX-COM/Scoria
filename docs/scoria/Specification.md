@@ -7182,7 +7182,8 @@ its name under the pointer; let go, the button's entry moves to just before the 
 row now after it, or after the last button on the ribbon's (`ribbon::move_before`), and
 `workspace.json` is written at once. (The config writer skips a write whose value equals the
 file's with keys in any order; `hiddenItems` is the one map whose order it compares,
-`scoria_vault::ORDERED_MAPS`.) The ribbon and the page draw the buttons in the map's key
+`scoria_vault::layouts_equal`.) A write that fails leaves the page, the ribbon and the file on
+the old order. The ribbon and the page draw the buttons in the map's key
 order (`ribbon::ordered`); a button with no entry (its plugin turned on after the map was
 written) goes after the others, which is inferred. A file with no `hiddenItems` gets the fresh
 vault's map (every button on the ribbon `false`, in ribbon order) before the entry is set or
@@ -7245,9 +7246,14 @@ canvas and a PDF. Its menus (sections by `---`):
   nodes, links and labels, on a **transparent** ground (RGBA, every pixel off the drawing
   `(0, 0, 0, 0)`), the view's size in device pixels — 1256 by 922 for a 1256 by 922 view at a
   device pixel ratio of 1, 892 by 826 for a 446 by 413 view at 2. No submenu, no modal. Scoria
-  draws the same picture from the view's state with tiny-skia (`scoria_export::graph`, the
-  labels in Inter) at the window's scale factor, and on Wayland hands it to `wl-copy`, gpui's
-  Wayland clipboard offering text alone.
+  draws the same picture from the view's state with tiny-skia (`scoria_export::graph`) at the
+  window's scale factor, the labels shaped by cosmic-text in the interface font with the
+  system's fonts as fallback (a character no font has is left out, not boxed), and on Wayland
+  hands it to `wl-copy`, gpui's Wayland clipboard offering text alone. A graph large enough to
+  take a while says "Copying the screenshot…" first (Scoria's own notice; Obsidian's large-graph
+  behaviour was not read), a pick while a copy is under way is ignored, an image over 16,384
+  pixels on a side or 256 MiB is refused with a notice, and the dock's Local graph is copied only
+  while it is on screen.
 - **an empty tab**: Split right · Split down.
 
 ## Observed tab group behavior, Obsidian 1.14.4 (installer build 1.13.7)

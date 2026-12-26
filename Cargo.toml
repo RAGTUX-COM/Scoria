@@ -121,6 +121,9 @@ rustybuzz = "0.20"
 # database prunes a face with no `m` glyph (every KaTeX size face) and cannot
 # tell the KaTeX italics from the uprights (no italic flag in the files).
 ab_glyph = "0.2"
+# Already in the tree through gpui's Linux renderer: shapes the graph
+# screenshot's labels with the system's fonts as fallback (scoria-export).
+cosmic-text = "0.19"
 # Already in the tree through gpui; crates/scoria/build.rs compiles the icon
 # and VERSIONINFO into scoria.exe with it, and does nothing off Windows.
 embed-resource = "3"

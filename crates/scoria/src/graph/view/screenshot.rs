@@ -71,6 +71,7 @@ impl GraphView {
             width,
             height,
             ratio,
+            font: theme.ui_font.to_string(),
             ..GraphShot::default()
         };
         // Links: the plain ones under the highlighted ones, as painted.

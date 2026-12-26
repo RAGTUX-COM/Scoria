@@ -1314,7 +1314,12 @@ impl Vault {
                             } else {
                                 fresh.clone()
                             };
-                            if new == old && same_order(name, &new, &old) {
+                            let same = if name == "workspace.json" {
+                                layouts_equal(&new, &old)
+                            } else {
+                                new == old
+                            };
+                            if same {
                                 self.see(
                                     name,
                                     SeenConfig {
@@ -1717,6 +1722,36 @@ impl Vault {
     }
 }
 
+/// The maps of `workspace.json` whose key order is data, by path: a write
+/// that only reorders one of them is a change. `left-ribbon.hiddenItems` is
+/// the ribbon's order, which a drag on Settings' Ribbon menu configuration
+/// page rewrites (`2026-12-26-graph-screenshot-ribbon-drag.json`, `s03`).
+const ORDERED_MAPS: &[&[&str]] = &[&["left-ribbon", "hiddenItems"]];
+
+/// Whether every map of [`ORDERED_MAPS`] lists its keys in the same order in
+/// `a` and `b`.
+fn same_order(a: &serde_json::Value, b: &serde_json::Value) -> bool {
+    ORDERED_MAPS.iter().all(|path| {
+        let keys = |v: &serde_json::Value| {
+            path.iter()
+                .try_fold(v, |v, k| v.get(k))
+                .and_then(serde_json::Value::as_object)
+                .map(|m| m.keys().cloned().collect::<Vec<_>>())
+        };
+        keys(a) == keys(b)
+    })
+}
+
+/// Whether two `workspace.json` layouts say the same thing: `==`, which
+/// compares objects without regard to key order, and the same key order in
+/// the maps where order is data ([`ORDERED_MAPS`]: the ribbon's
+/// `left-ribbon.hiddenItems`). Whatever skips a layout write because nothing
+/// changed should ask this rather than `==`, or a ribbon drag, which only
+/// reorders, never reaches the file.
+pub fn layouts_equal(a: &serde_json::Value, b: &serde_json::Value) -> bool {
+    a == b && same_order(a, b)
+}
+
 /// Merges `fresh` (a config value as its type serializes it) into `old` (the
 /// file as it is on disk), so that writing a value nothing changed rewrites
 /// nothing.
@@ -1728,29 +1763,6 @@ impl Vault {
 /// A key only `old` has stays: either the type does not model it, or it
 /// skips serializing it when empty, and neither is a reason to drop what
 /// Obsidian wrote.
-/// The maps of a config file whose key order is data, by file and path: a
-/// write that only reorders one of them is a change. `left-ribbon.hiddenItems`
-/// is the ribbon's order, which a drag on Settings' Ribbon menu configuration
-/// page rewrites (`2026-12-26-graph-screenshot-ribbon-drag.json`, `s03`).
-const ORDERED_MAPS: &[(&str, &[&str])] = &[("workspace.json", &["left-ribbon", "hiddenItems"])];
-
-/// Whether every map of [`ORDERED_MAPS`] in `name` lists its keys in the
-/// same order in `a` and `b`.
-fn same_order(name: &str, a: &serde_json::Value, b: &serde_json::Value) -> bool {
-    ORDERED_MAPS
-        .iter()
-        .filter(|(file, _)| *file == name)
-        .all(|(_, path)| {
-            let keys = |v: &serde_json::Value| {
-                path.iter()
-                    .try_fold(v, |v, k| v.get(k))
-                    .and_then(serde_json::Value::as_object)
-                    .map(|m| m.keys().cloned().collect::<Vec<_>>())
-            };
-            keys(a) == keys(b)
-        })
-}
-
 fn merge_config(old: serde_json::Value, fresh: serde_json::Value) -> serde_json::Value {
     use serde_json::Value;
     match (old, fresh) {
@@ -3531,5 +3543,34 @@ mod tests {
         println!("rename, both syncs     {renamed:.3?}");
         println!("rename, folder sync    {unsynced:.3?}");
         println!("rename, file sync      {layout:.3?}  (workspace.json)");
+    }
+
+    /// A layout that only reorders the ribbon's `hiddenItems` is a change,
+    /// one that only reorders any other map is not, and a changed value is.
+    #[test]
+    fn layouts_equal_minds_the_ribbon_order_alone() {
+        let a = serde_json::json!({
+            "main": { "id": "m", "type": "split" },
+            "left-ribbon": { "hiddenItems": { "switcher:Open quick switcher": false, "graph:Open graph view": false } }
+        });
+        let reordered_ribbon = serde_json::json!({
+            "main": { "id": "m", "type": "split" },
+            "left-ribbon": { "hiddenItems": { "graph:Open graph view": false, "switcher:Open quick switcher": false } }
+        });
+        let reordered_elsewhere = serde_json::json!({
+            "left-ribbon": { "hiddenItems": { "switcher:Open quick switcher": false, "graph:Open graph view": false } },
+            "main": { "type": "split", "id": "m" }
+        });
+        let changed = serde_json::json!({
+            "main": { "id": "m", "type": "split" },
+            "left-ribbon": { "hiddenItems": { "switcher:Open quick switcher": true, "graph:Open graph view": false } }
+        });
+        assert_eq!(a, reordered_ribbon, "== alone does not see the reorder");
+        assert!(!layouts_equal(&a, &reordered_ribbon));
+        assert!(layouts_equal(&a, &reordered_elsewhere));
+        assert!(!layouts_equal(&a, &changed));
+        assert!(layouts_equal(&a, &a.clone()));
+        let bare = serde_json::json!({ "main": {} });
+        assert!(layouts_equal(&bare, &bare.clone()));
     }
 }

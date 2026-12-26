@@ -2059,8 +2059,11 @@ Obsidian copied one `image/png`: the view's size in device pixels (1256 by 922 a
 892 by 826 for a 446 by 413 view at 2), a transparent ground, the nodes, links and labels where
 the view shows them, and the notice "Screenshot copied to the clipboard.". gpui cannot read a
 view's pixels, so Scoria draws the same state again with tiny-skia (`scoria_export::graph`, fed
-by `GraphView::screenshot`), labels in the app's Inter; on Wayland, whose gpui clipboard offers
-text only, `wl-copy` serves the PNG (`clipboard_extra::write_png`). Still open: what the
+by `GraphView::screenshot`), the labels shaped by cosmic-text in the interface font with system
+fallback; on Wayland, whose gpui clipboard offers text only, `wl-copy` serves the PNG
+(`clipboard_extra::write_png`). Still open: the shapes are tiny-skia (`draw_shapes`), which
+takes seconds on a 100,000-link graph, and want the graph view's faster rasteriser once both
+land; what the
 local graph panes' Copy screenshot copies was not probed (Scoria copies the same picture of that
 view), nor the screenshot in the light theme (the probe's theme switch did not take).
 

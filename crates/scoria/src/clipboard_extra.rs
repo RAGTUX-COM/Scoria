@@ -209,16 +209,24 @@ mod linux {
             Ok(child) => child,
             Err(err) => return Written::Failed(format!("wl-copy: {err}")),
         };
-        let fed = child
-            .stdin
-            .take()
-            .map(|mut stdin| stdin.write_all(png))
-            .unwrap_or(Ok(()));
+        // Fed from a thread of its own: a tool that stalls before reading
+        // would otherwise block this thread on a full pipe for good. Killing
+        // the tool on the deadline closes the pipe, which ends the writer.
+        let feeder = child.stdin.take().map(|mut stdin| {
+            let png = png.to_vec();
+            std::thread::spawn(move || stdin.write_all(&png).is_ok())
+        });
         let start = Instant::now();
         loop {
             match child.try_wait() {
-                Ok(Some(status)) if status.success() && fed.is_ok() => return Written::Done,
-                Ok(Some(status)) => return Written::Failed(format!("wl-copy: {status}")),
+                Ok(Some(status)) => {
+                    let fed = feeder.and_then(|f| f.join().ok()).unwrap_or(true);
+                    return if status.success() && fed {
+                        Written::Done
+                    } else {
+                        Written::Failed(format!("wl-copy: {status}"))
+                    };
+                }
                 Ok(None) if start.elapsed() < DEADLINE * 4 => {
                     std::thread::sleep(Duration::from_millis(3));
                 }

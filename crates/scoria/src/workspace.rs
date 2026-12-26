@@ -4724,6 +4724,9 @@ pub struct Workspace {
     /// Whether the right dock has a `localgraph` leaf: `workspace.json`
     /// had one. `graph:open-local` makes a linked tab, not this.
     local_graph_open: bool,
+    /// A graph screenshot is being drawn or handed to the clipboard: a
+    /// second Copy screenshot is ignored until it is done.
+    copying_screenshot: bool,
     /// The views of the local-graph tabs, by leaf id, with their event
     /// subscriptions ([`local_graph_tab`]).
     local_graph_tabs: HashMap<String, (Entity<GraphView>, Subscription)>,
@@ -6025,6 +6028,7 @@ impl Workspace {
             graph,
             local_graph,
             local_graph_open: false,
+            copying_screenshot: false,
             local_graph_tabs: HashMap::new(),
             linking: Default::default(),
             linked_views: Default::default(),
@@ -19602,6 +19606,7 @@ impl Workspace {
         if ribbon::set_hidden(&mut fresh, item, &on_ribbon, hidden) {
             if let Err(err) = self.write_layout_file(&state, &fresh, cx) {
                 self.report(format!("workspace.json could not be written: {err}"), cx);
+                self.push_ribbon_to_settings(cx);
                 return;
             }
             self.layout = Some(fresh);
@@ -19636,6 +19641,9 @@ impl Workspace {
         if ribbon::move_before(&mut fresh, item, before, &on_ribbon) {
             if let Err(err) = self.write_layout_file(&state, &fresh, cx) {
                 self.report(format!("workspace.json could not be written: {err}"), cx);
+                // Settings already drew the move: give it back the map
+                // the ribbon and the file still hold.
+                self.push_ribbon_to_settings(cx);
                 return;
             }
             self.layout = Some(fresh);

@@ -7826,6 +7826,12 @@ impl SettingsView {
                                     "Drag to rearrange",
                                 )
                                 .a11y_described(item.label)
+                                // A mouse control only: Obsidian's handle is
+                                // `tabindex="-1"` and no key moved a row, so
+                                // assistive technology is told it does
+                                // nothing rather than offered a button that
+                                // does not act; the mouse still drags it.
+                                .a11y_disabled(true)
                                 .cursor_grab()
                                 .hover(|s| s.bg(t.background_modifier_hover))
                                 .on_drag(drag, |drag, _, _, cx| cx.new(|_| drag.clone())),

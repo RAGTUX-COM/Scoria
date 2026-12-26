@@ -29,14 +29,31 @@ impl Workspace {
     /// in device pixels on a transparent ground, on the clipboard, and the
     /// notice Obsidian 1.15.1 gave, "Screenshot copied to the clipboard."
     /// (`graph-screenshot-ribbon-drag.mjs`, `s01`).
+    ///
+    /// A large graph takes seconds to draw, so it says "Copying the
+    /// screenshot…" first, and a second pick while one is under way is
+    /// ignored. The dock's pane is copied only while it is on screen: its
+    /// view keeps the box it was last painted in, which a collapsed dock or
+    /// another tab leaves stale.
     pub(super) fn copy_graph_screenshot(
         &mut self,
         target: &file_menu::Target,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.copying_screenshot {
+            return;
+        }
         let view = match target {
-            file_menu::Target::SideTab { .. } => Some(self.local_graph.clone()),
+            file_menu::Target::SideTab { shown, .. } => {
+                let showing =
+                    *shown && self.right_visible && self.right_tab == RightTab::LocalGraph;
+                if !showing {
+                    self.report("Show the local graph to copy its screenshot.", cx);
+                    return;
+                }
+                Some(self.local_graph.clone())
+            }
             file_menu::Target::Leaf {
                 local_graph: true, ..
             } => self.active_local_graph_view(),
@@ -49,6 +66,14 @@ impl Workspace {
         else {
             return;
         };
+        if let Err(why) = ex::graph::checked_size(&shot) {
+            self.report(format!("Could not copy the screenshot: {why}"), cx);
+            return;
+        }
+        if shot.is_slow() {
+            self.report("Copying the screenshot…", cx);
+        }
+        self.copying_screenshot = true;
         cx.spawn(async move |this, cx| {
             let made = cx
                 .background_executor()
@@ -61,24 +86,18 @@ impl Workspace {
                 .await;
             this.update(cx, |this, cx| {
                 use crate::clipboard_extra::Written;
-                match made {
-                    Ok((png, written)) => {
-                        let written = match written {
-                            Written::Gpui => {
-                                let image = gpui::Image::from_bytes(gpui::ImageFormat::Png, png);
-                                cx.write_to_clipboard(ClipboardItem::new_image(&image));
-                                Ok(())
-                            }
-                            Written::Done => Ok(()),
-                            Written::Failed(why) => Err(why),
-                        };
-                        match written {
-                            Ok(()) => this.report("Screenshot copied to the clipboard.", cx),
-                            Err(why) => {
-                                this.report(format!("Could not copy the screenshot: {why}"), cx)
-                            }
-                        }
+                this.copying_screenshot = false;
+                let written = made.and_then(|(png, written)| match written {
+                    Written::Gpui => {
+                        let image = gpui::Image::from_bytes(gpui::ImageFormat::Png, png);
+                        cx.write_to_clipboard(ClipboardItem::new_image(&image));
+                        Ok(())
                     }
+                    Written::Done => Ok(()),
+                    Written::Failed(why) => Err(why),
+                });
+                match written {
+                    Ok(()) => this.report("Screenshot copied to the clipboard.", cx),
                     Err(why) => this.report(format!("Could not copy the screenshot: {why}"), cx),
                 }
             })

@@ -84,9 +84,10 @@ gate-status:
 # `tools/ci/launch-check.sh` on the debug build, as the "App build and launch"
 # job runs it: the window comes up and paints, and the edits of
 # `smoke_check` (Ctrl+Q after typing, another program's write, a refused
-# quit) are on disk. On Linux it wants Xvfb, openbox, xwd and imagemagick on
-# the path; SCORIA_LAUNCH_DISPLAY=native uses the display you have, where the
-# windows come up on your screen.
+# quit, a rename, move or delete after typing, a failed save) are on disk. On
+# Linux it wants Xvfb, openbox, xwd and imagemagick on the path;
+# SCORIA_LAUNCH_DISPLAY=native uses the display you have, where the windows
+# come up on your screen.
 [group("tests")]
 launch-check:
     cargo build --locked -p scoria

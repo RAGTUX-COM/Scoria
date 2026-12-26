@@ -4979,13 +4979,15 @@ pub struct Workspace {
     /// Why the last unasked write of `workspace.json` was refused.
     layout_refusal: Option<String>,
     /// Every write of `workspace.json`, in order, off the main thread or
-    /// on it ([`layout_disk::LayoutDisk`]); one for each vault opened.
-    layout_disk: layout_disk::LayoutDisk,
-    /// The write under way off the main thread, and the newest layout
-    /// handed to it with its number, until its answer is back
+    /// on it ([`layout_disk::LayoutDisk`]); one for each vault opened, made
+    /// at its first write ([`Self::layout_disk`]).
+    layout_disk: Option<layout_disk::LayoutDisk>,
+    /// The write under way off the main thread, until its answer is back
     /// ([`Self::save_layout_unasked`]).
     layout_io: Option<Task<()>>,
-    layout_sent: Option<(u64, Value)>,
+    /// What the window knows of the file: what it holds, what is being
+    /// written to it.
+    layout_book: layout_disk::LayoutBook,
     /// The app is going whatever is answered ([`Self::on_termination`]).
     terminated: bool,
     git_busy: bool,
@@ -6135,9 +6137,9 @@ impl Workspace {
             layout_write: None,
             unsaved_note: None,
             layout_refusal: None,
-            layout_disk: layout_disk::LayoutDisk::default(),
+            layout_disk: None,
             layout_io: None,
-            layout_sent: None,
+            layout_book: layout_disk::LayoutBook::default(),
             terminated: false,
             git_busy: false,
             git_timer: None,
@@ -9750,6 +9752,9 @@ impl Workspace {
         // So is what a field holds, which a closing group would write.
         self.drop_open_fields(cx);
         self.current = None;
+        // A layout write under way is finished first: the reloaded vault's
+        // start sweeps the config folder for temporary files.
+        self.settle_layout_writes(cx);
         self.forget_vault(cx);
         self.history.clear();
         self.history_ix = 0;
@@ -19125,10 +19130,10 @@ impl Workspace {
             .is_some_and(|right| leaf_of_kind(right, "footnotes").is_some());
         self.restore_local_graph(&layout, cx);
         self.restore_side_tabs(&layout, cx);
-        self.layout = Some(layout);
         // A write still under way is of the layout this one replaced: its
         // answer must not put that back in `layout`.
-        self.layout_sent = None;
+        self.layout_book.loaded(Some(layout.clone()));
+        self.layout = Some(layout);
     }
 
     /// Makes the groups a `main` node describes: each with its own views,
@@ -19583,26 +19588,45 @@ impl Workspace {
         fresh: Value,
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
-        let disk = self.layout_disk.clone();
-        let vault = state.clone();
-        let written = disk.write_now(
+        let Some(disk) = self.layout_disk() else {
+            return Ok(());
+        };
+        let holds = self.layout_book.file_holds(&fresh);
+        let now = disk.write_now(
             &fresh,
-            self.layout.as_ref(),
+            holds.then_some(&fresh),
             layout_disk::LAYOUT_WAIT,
-            move |layout| {
-                vault
-                    .vault()
-                    .write_workspace_json(layout)
-                    .map_err(|err| err.to_string())
-            },
+            sudden_exit::layout_write(state),
         );
-        // Whatever was handed to the other thread is answered by this.
-        self.layout_sent = None;
-        if let Some(name) = written?.transpose()?.flatten() {
-            self.say_layout_set_aside(&state.config_dir(), &name, cx);
+        let now = match now {
+            Ok(now) => now,
+            Err(err) => {
+                self.layout_book.not_written_now();
+                return Err(err);
+            }
+        };
+        match now.result {
+            Some(Err(err)) => {
+                self.layout_book.not_written_now();
+                return Err(err);
+            }
+            Some(Ok(Some(name))) => self.say_layout_set_aside(&state.config_dir(), &name, cx),
+            Some(Ok(None)) | None => {}
         }
+        self.layout_book.written_now(now.number, fresh.clone());
         self.layout = Some(fresh);
         Ok(())
+    }
+
+    /// The writes of this vault's `workspace.json`, made the first time
+    /// they are asked for. `None` with no vault open.
+    fn layout_disk(&mut self) -> Option<layout_disk::LayoutDisk> {
+        if self.layout_disk.is_none() {
+            let state = self.state.as_ref()?;
+            let path = state.root.join(state.config_dir()).join("workspace.json");
+            self.layout_disk = Some(layout_disk::LayoutDisk::for_file(&path));
+        }
+        self.layout_disk.clone()
     }
 
     /// A file that did not parse, now or when this window read it, is

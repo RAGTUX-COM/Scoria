@@ -14599,11 +14599,16 @@ Scoria plugin's `data.json` is written by `scoria_vault::write_config_file`:
   no config file, snippet or theme has it, the folder is a dot folder the Files view and the
   index never list, and the watcher's event for it names no file Scoria follows. It is removed on every failure. One a killed process
   left is removed when the vault is next opened in the app (`Vault::remove_stale_config_temps`:
-  regular files of that name in the config folder and in each plugin's folder, nothing else). A
-  second Scoria on the vault may so remove one in use; that write's rename then fails and it is
-  made in place (driven: one process writing `app.json` as fast as it could while another opened
-  the vault 259 576 times in ten seconds, no write lost or refused; and in the app, 33 starts of
-  a second Scoria during 493 setting changes in the first, no notice in either).
+  regular files of that name in the config folder and in each plugin's folder, nothing else),
+  except those of the process itself (since 2026-12-26: a vault opened again or the app reloaded
+  while a layout write of the same process was under way removed that write's temporary file). A
+  second Scoria on the vault may so remove one in use; that write's rename then finds its
+  temporary file gone, and the write is made again through a new one, once; the second time the
+  error is the answer and nothing is written in place, since a temporary file that vanished says
+  nothing of whether the folder takes a rename (until 2026-12-26 such a write went in place).
+  Driven before that change: one process writing `app.json` as fast as it could while another
+  opened the vault 259 576 times in ten seconds, no write lost or refused; and in the app, 33
+  starts of a second Scoria during 493 setting changes in the first, no notice in either.
 - `write_in_flight`, which keeps the unanswered-signal watchdog from ending the process (for
   sixty seconds from the signal, see below), holds from before the temporary file is made until
   after the rename.
@@ -14682,7 +14687,19 @@ thread of its own waits for a write under way, drops one still waiting and write
 file's last word. The main thread waits sixty seconds at most, the write under way included, so
 that a disk that never answers (an `fsync` on a mount that is gone) cannot hold a termination
 the main thread has already taken, which the signal watchdog no longer ends; the quit then goes
-on without the layout and says why. A write that fails is said once per reason, as before.
+on without waiting and says so. The write it gave up on keeps its turn: it lands if the disk
+answers while Scoria still runs, unless a newer layout is in the file by then. The turn is the
+file's for the life of the process, kept across a vault left and opened again and across a
+reload, and every layout has a number from one counter, so no write ever lands over a newer
+one. A reload, which does not save the layout, first waits for the write under way and the one
+handed over after it, as a quit does. A write that fails is said once per reason, as before; one
+that panics inside Scoria is said as a failure.
+
+Layouts are compared with their keys' order: moving a ribbon button reorders only
+`left-ribbon.hiddenItems`, and the file must get that. The layout as read is compared without
+it, once, at the first frame after it was restored: Obsidian writes some keys in another order
+than Scoria describes them, which is no change of anybody's, and an idle start and quit on a
+file Obsidian wrote writes nothing. From then on the window's own description is the baseline.
 
 ### Not settled: a config file changed by another program
 

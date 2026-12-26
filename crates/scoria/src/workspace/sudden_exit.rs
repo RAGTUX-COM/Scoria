@@ -182,6 +182,19 @@ fn says_refusal(last: Option<&str>, now: &str) -> bool {
     last != Some(now)
 }
 
+/// The write of a layout to `state`'s `workspace.json`, for any thread.
+pub(super) fn layout_write(
+    state: &Arc<VaultState>,
+) -> impl FnOnce(&Value) -> layout_disk::LayoutResult + Send + 'static {
+    let state = state.clone();
+    move |layout| {
+        state
+            .vault()
+            .write_workspace_json(layout)
+            .map_err(|err| err.to_string())
+    }
+}
+
 impl Workspace {
     /// The app is going and cannot be kept: a signal, the session ending,
     /// the compositor gone. Everything a quit writes is written
@@ -249,6 +262,13 @@ impl Workspace {
             return;
         }
         if self.layout_write.is_none() {
+            // The first frame after a layout was restored: the window's own
+            // description of it is what later ones are compared with, key
+            // order included, before anybody could have changed it.
+            if self.layout_book.needs_baseline() {
+                let fresh = self.describe_layout(cx);
+                self.layout_book.file_holds(&fresh);
+            }
             self.layout_write = Some(cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(LAYOUT_WRITE_DELAY).await;
                 this.update(cx, |ws, cx| {
@@ -281,12 +301,14 @@ impl Workspace {
             return;
         }
         let fresh = self.describe_layout(cx);
-        let known = self.layout_sent.as_ref().map(|(_, l)| l);
-        if known.or(self.layout.as_ref()) == Some(&fresh) {
+        if !self.layout_book.wants_write(&fresh) {
             return;
         }
-        let number = self.layout_disk.queue(fresh.clone());
-        self.layout_sent = Some((number, fresh));
+        let Some(disk) = self.layout_disk() else {
+            return;
+        };
+        let number = disk.queue(fresh.clone());
+        self.layout_book.handed(number, fresh);
         self.start_layout_io(cx);
     }
 
@@ -294,36 +316,29 @@ impl Workspace {
     /// that one starts the next when its answer is back, so no more than
     /// one thread ever waits on the file, however long a write takes.
     fn start_layout_io(&mut self, cx: &mut Context<Self>) {
-        let Some(state) = self.state.clone() else {
+        let (Some(state), Some(disk)) = (self.state.clone(), self.layout_disk()) else {
             return;
         };
         if self.layout_io.is_some() {
             return;
         }
-        let disk = self.layout_disk.clone();
         self.layout_io = Some(cx.spawn(async move |this, cx| {
             let writer = disk.clone();
+            let write = layout_write(&state);
             let written = cx
                 .background_executor()
-                .spawn(async move {
-                    writer.write_queued(|layout| {
-                        state
-                            .vault()
-                            .write_workspace_json(layout)
-                            .map_err(|err| err.to_string())
-                    })
-                })
+                .spawn(async move { writer.write_queued(write) })
                 .await;
             this.update(cx, |ws, cx| {
-                // Another vault's since.
-                if !ws.layout_disk.same(&disk) {
+                // Another vault's since, or this one's opened again.
+                if !ws.layout_disk.as_ref().is_some_and(|d| d.same(&disk)) {
                     return;
                 }
                 ws.layout_io = None;
                 if let Some(written) = written {
                     ws.layout_written(written, cx);
                 }
-                if ws.layout_disk.has_queued() && !ws.terminated {
+                if disk.has_queued() && !ws.terminated {
                     ws.start_layout_io(cx);
                 }
             })
@@ -331,18 +346,32 @@ impl Workspace {
         }));
     }
 
+    /// Writes what waits for `workspace.json` before the vault is let go of
+    /// without a save of the layout (a reload): the write under way and the
+    /// layout handed over after it, the main thread waiting for them as for
+    /// a quit's ([`layout_disk::LayoutDisk::settle`]). Otherwise the new
+    /// vault's start would find a temporary file of a write still going on.
+    pub(super) fn settle_layout_writes(&mut self, cx: &mut Context<Self>) {
+        let (Some(state), Some(disk)) = (self.state.clone(), self.layout_disk.clone()) else {
+            return;
+        };
+        self.layout_io = None;
+        match disk.settle(layout_disk::LAYOUT_WAIT, layout_write(&state)) {
+            Ok(Some(written)) => self.layout_written(written, cx),
+            Ok(None) => {}
+            Err(err) => self.report(format!("workspace.json could not be written: {err}"), cx),
+        }
+    }
+
     /// A write made off the main thread is back. Only the answer for the
     /// newest layout handed over is what the file now holds, or the reason
     /// it does not; an older one's is past (a newer write follows it, or a
     /// write on the main thread came after it).
     fn layout_written(&mut self, written: layout_disk::Written, cx: &mut Context<Self>) {
+        let ok = written.result.is_ok();
         let newest = self
-            .layout_sent
-            .as_ref()
-            .is_some_and(|(n, _)| *n == written.number);
-        if newest {
-            self.layout_sent = None;
-        }
+            .layout_book
+            .answered(written.number, written.layout.clone(), ok);
         match written.result {
             Ok(aside) => {
                 if let Some(name) = aside {
@@ -366,15 +395,16 @@ impl Workspace {
 
     /// The vault is being left: nothing waits to be written to it, and the
     /// hook has nothing of it to copy. A write under way off the main
-    /// thread finishes (the quit's own write waited for it) and its answer
-    /// is dropped.
+    /// thread was waited for (the quit's own write, or
+    /// [`Self::settle_layout_writes`]), or was given up on and keeps its
+    /// turn on the file; its answer is dropped.
     pub(super) fn drop_unasked_writes(&mut self) {
         self.layout_write = None;
         self.unsaved_note = None;
         self.layout_refusal = None;
-        self.layout_disk = layout_disk::LayoutDisk::default();
+        self.layout_disk = None;
         self.layout_io = None;
-        self.layout_sent = None;
+        self.layout_book = layout_disk::LayoutBook::default();
         *UNSAVED.lock() = None;
     }
 }

@@ -8,7 +8,7 @@
 //!     [--timeout <secs>] [--only <check>]
 //! ```
 //!
-//! Five starts of the app (four on Windows), each on a throwaway vault with a configuration
+//! Ten starts of the app (nine on Windows), each on a throwaway vault with a configuration
 //! folder of its own (`SCORIA_CONFIG_DIR`), so nothing of the machine's is
 //! read or written:
 //!
@@ -33,6 +33,23 @@
 //!   bookmark added in the app straight afterwards leave what was written
 //!   from outside, byte for byte around their own change, and a hotkey
 //!   written from outside is the command's hotkey without a restart.
+//! - `rename-typed`: a note renamed (`workspace:edit-file-title`), then
+//!   moved (`file-explorer:move-file`), then its folder renamed in the Files
+//!   view (F2), each straight after typing into it. The typing is in the
+//!   file under its new path each time, and nothing is left at an old one.
+//! - `delete-typed`: a note deleted to the vault's `.trash` straight after
+//!   typing into it. The trashed file holds the typing.
+//! - `pane-deleted`: a note in the second of two panes deleted by another
+//!   program, and the pane then clicked into, which once panicked. The app
+//!   is still there and the click made that pane active.
+//! - `rename-kept-canvas`: a canvas whose nudge is kept over another
+//!   program's write, renamed in the app. The kept edits follow it to the
+//!   new name, the file keeps the other program's bytes, and "Save a copy"
+//!   writes the nudge beside the new name.
+//! - `save-failed`: a note made read-only under typing. The failed autosave
+//!   stays in `kept`; Ctrl+Q pressed twice at once, with the folder
+//!   read-only too, is refused; writable again, the note takes the typing
+//!   by itself.
 //!
 //! Nothing here sleeps for a fixed time: every wait asks `state` or reads
 //! the file until what is expected is there, and fails with what was there
@@ -68,6 +85,11 @@ const CHECKS: &[(&str, Check)] = &[
     #[cfg(unix)]
     ("term-note", sigterm_saves_a_note),
     ("config-outside", config_changed_outside),
+    ("rename-typed", rename_and_move_typed),
+    ("delete-typed", delete_typed),
+    ("pane-deleted", click_pane_deleted_outside),
+    ("rename-kept-canvas", rename_kept_canvas),
+    ("save-failed", failed_save_and_quit_twice),
 ];
 
 /// What every check is given.
@@ -444,6 +466,357 @@ fn config_changed_outside(run: &Run) -> Result<(), String> {
     Ok(())
 }
 
+/// A note renamed, then moved, then its folder renamed, each straight after
+/// typing into it, before the autosave: the typing goes with the file every
+/// time, and nothing is left at a name the file had.
+fn rename_and_move_typed(run: &Run) -> Result<(), String> {
+    const RENAMED: &str = "typed before the rename ";
+    const MOVED: &str = "typed before the move ";
+    const FOLDER: &str = "typed before the folder's rename ";
+    let mut app = App::start(
+        run,
+        "rename",
+        &[("Typed.md", "first line\n"), ("Shelf/Other.md", "other\n")],
+    )?;
+    app.open("Typed.md")?;
+
+    // -- Rename, from the prompt `workspace:edit-file-title` opens.
+    app.type_text(RENAMED)?;
+    app.answer_prompt("workspace:edit-file-title", "Renamed")?;
+    app.wait_settled_at(
+        "Renamed.md",
+        &[RENAMED],
+        "the note renamed straight after typing",
+    )?;
+    app.expect_gone(&["Typed.md", "Typed 1.md", "Renamed 1.md"], "the rename")?;
+
+    // -- Move, from the prompt `file-explorer:move-file` opens.
+    app.type_text(MOVED)?;
+    app.answer_prompt("file-explorer:move-file", "Shelf")?;
+    app.wait_settled_at(
+        "Shelf/Renamed.md",
+        &[RENAMED, MOVED],
+        "the note moved into a folder straight after typing",
+    )?;
+    app.expect_gone(&["Renamed.md"], "the move")?;
+
+    // -- The folder above it renamed, in the Files view: Shelf is its first
+    // row, wherever the ring starts, so enough Up presses reach it, and F2
+    // opens the row's own field with the name selected.
+    app.type_text(FOLDER)?;
+    app.call("focus", json!({"set": "explorer"}))?;
+    let reply = app.call("keys", json!({"keys": ["up", "up", "up", "up", "f2"]}))?;
+    if reply["handled"] != json!([true, true, true, true, true]) {
+        return Err(format!("the Files view did not take Up and F2: {reply}"));
+    }
+    app.type_into_field("Moved")?;
+    app.call("keys", json!({"keys": ["enter"]}))?;
+    app.wait_settled_at(
+        "Moved/Renamed.md",
+        &[RENAMED, MOVED, FOLDER],
+        "the note whose folder was renamed straight after typing",
+    )?;
+    app.expect_gone(&["Shelf", "Shelf/Renamed.md"], "the folder's rename")?;
+    app.call("quit", json!({}))?;
+    app.wait_exit()?;
+    app.expect_gone(&["Shelf", "Typed.md", "Renamed.md"], "the quit")?;
+    app.wait_file_where("Moved/Renamed.md", "the typing, after the quit", |text| {
+        [RENAMED, MOVED, FOLDER].iter().all(|t| text.contains(t))
+    })
+}
+
+/// A note deleted to the vault's `.trash` straight after typing into it:
+/// the trashed file holds the typing, which the delete saves first.
+fn delete_typed(run: &Run) -> Result<(), String> {
+    const TYPED: &str = "typed just before the delete ";
+    let mut app = App::start(
+        run,
+        "delete",
+        &[
+            ("Doomed.md", "first line\nsecond line\n"),
+            ("Other.md", "other\n"),
+            (
+                ".obsidian/app.json",
+                "{\"trashOption\": \"local\", \"promptDelete\": false}",
+            ),
+        ],
+    )?;
+    app.open("Doomed.md")?;
+    app.type_text(TYPED)?;
+    app.call("command", json!({"id": "app:delete-file"}))?;
+    app.wait_file_where(".trash/Doomed.md", "the trashed note", |text| {
+        text.contains(TYPED) && text.contains("second line")
+    })
+    .map_err(|e| format!("the delete lost the typing: {e}"))?;
+    app.expect_gone(&["Doomed.md", "Doomed 1.md"], "the delete")?;
+    let state = app.call("state", json!({}))?;
+    if state["kept"] != json!([]) {
+        return Err(format!(
+            "with the typing in the trashed note nothing was to be kept, `kept` is {}",
+            state["kept"]
+        ));
+    }
+    app.call("quit", json!({}))?;
+    app.wait_exit()?;
+    app.expect_gone(&["Doomed.md", "Doomed 1.md"], "the quit")
+}
+
+/// A note in the second of two panes, with nothing unsaved, deleted by
+/// another program, and then the pane clicked into. That click once panicked
+/// (`TextBuffer::line_range`): the press makes the pane active, which
+/// empties its buffer, and the editor then resolved the press against the
+/// lines of the frame before.
+fn click_pane_deleted_outside(run: &Run) -> Result<(), String> {
+    let lines: String = (1..=40)
+        .map(|n| format!("line {n} of the note\n"))
+        .collect();
+    let mut app = App::start(
+        run,
+        "pane",
+        &[("Left.md", "the left pane\n"), ("Gone.md", &lines)],
+    )?;
+    app.open("Left.md")?;
+    app.call("command", json!({"id": "workspace:split-vertical"}))?;
+    app.open("Gone.md")?;
+    app.call("command", json!({"id": "editor:focus-left"}))?;
+    app.wait_state("the left pane to be the active one again", |state| {
+        state["file"]["path"] == json!("Left.md")
+    })?;
+    let state = app.call("state", json!({}))?;
+    let (width, height) = (
+        state["window"]["width"].as_f64().unwrap_or(0.0),
+        state["window"]["height"].as_f64().unwrap_or(0.0),
+    );
+    if width < 400.0 || height < 300.0 {
+        return Err(format!(
+            "no window size to click in: `window` is {}",
+            state["window"]
+        ));
+    }
+
+    std::fs::remove_file(app.vault.join("Gone.md"))
+        .map_err(|e| format!("cannot delete Gone.md: {e}"))?;
+    let until = app.step_end();
+    loop {
+        let files = app.call("list_files", json!({}))?;
+        if !files.to_string().contains("\"Gone.md\"") {
+            break;
+        }
+        if Instant::now() >= until {
+            return Err(format!(
+                "the app was to see Gone.md deleted by another program, `list_files` still has \
+                 it: {files}"
+            ));
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    app.call("wait_idle", json!({"frames": 2, "timeout_ms": 10_000}))?;
+
+    // Low in the right pane, on a line the note had and the emptied buffer
+    // does not: three quarters across the main area, between the docks.
+    let dock = |side: &str| {
+        let dock = &state["docks"][side];
+        match dock["visible"] {
+            Value::Bool(true) => dock["width"].as_f64().unwrap_or(0.0),
+            _ => 0.0,
+        }
+    };
+    let (left, right) = (dock("left"), width - dock("right"));
+    let (x, y) = (left + (right - left) * 0.75, height * 0.6);
+    let clicked = [
+        ("mouse", json!({"action": "down", "x": x, "y": y})),
+        ("wait_idle", json!({"frames": 1, "timeout_ms": 10_000})),
+        ("mouse", json!({"action": "up", "x": x, "y": y})),
+        ("wait_idle", json!({"frames": 2, "timeout_ms": 10_000})),
+    ]
+    .into_iter()
+    .try_for_each(|(method, params)| app.call(method, params).map(|_| ()));
+    if let Err(e) = clicked {
+        // A panic takes a moment to end the process after the socket closes.
+        std::thread::sleep(Duration::from_millis(500));
+        return Err(match app.exited()? {
+            Some(status) => format!(
+                "a click into the pane whose note another program deleted ended the app with \
+                 {status} ({e})"
+            ),
+            None => format!("a click into the pane whose note another program deleted: {e}"),
+        });
+    }
+    if let Some(status) = app.exited()? {
+        return Err(format!(
+            "a click into the pane whose note another program deleted ended the app: {status}"
+        ));
+    }
+    // The click was in the right pane: it made that pane's group the active
+    // one.
+    let state = app.call("state", json!({}))?;
+    let right = state["groups"]["items"][1]["id"].clone();
+    if right.is_null() || state["groups"]["active"] != right {
+        return Err(format!(
+            "the click at ({x}, {y}) was to land in the right pane and make its group active; \
+             `groups` is {}",
+            state["groups"]
+        ));
+    }
+    app.call("quit", json!({}))?;
+    app.wait_exit()
+}
+
+/// A canvas whose edits are kept (another program changed it under them),
+/// renamed in Scoria: the edits follow the file to its new name rather than
+/// the new name's bytes being loaded over them, and "Save a copy" writes
+/// them beside it.
+fn rename_kept_canvas(run: &Run) -> Result<(), String> {
+    const BOARD: &str = "{\"nodes\":[{\"id\":\"c1\",\"type\":\"text\",\"text\":\"A card\",\
+        \"x\":0,\"y\":0,\"width\":250,\"height\":60}],\"edges\":[]}";
+    const THEIRS: &str = "{\"nodes\":[{\"id\":\"c1\",\"type\":\"text\",\"text\":\"Their card\",\
+        \"x\":0,\"y\":0,\"width\":250,\"height\":60}],\"edges\":[]}";
+    let mut app = App::start(run, "kept", &[("Board.canvas", BOARD)])?;
+    app.open("Board.canvas")?;
+    app.call("focus", json!({"set": "canvas"}))?;
+    let reply = app.call("keys", json!({"keys": [SELECT_ALL_KEY, "right"]}))?;
+    if reply["handled"] != json!([true, true]) {
+        return Err(format!(
+            "the canvas did not take Select all and Right: {reply}"
+        ));
+    }
+    app.call(
+        "write_file",
+        json!({"path": "Board.canvas", "text": THEIRS}),
+    )?;
+    app.wait_state(
+        "`kept` to list the canvas as changed, after another program wrote it under a nudge",
+        |state| {
+            state["kept"][0]["path"] == json!("Board.canvas")
+                && state["kept"][0]["why"] == json!("changed")
+        },
+    )?;
+
+    app.answer_prompt("workspace:edit-file-title", "Plan")?;
+    app.wait_state(
+        "the kept edits to follow the canvas to Plan.canvas (`kept` naming it, the canvas unsaved)",
+        |state| {
+            state["kept"][0]["path"] == json!("Plan.canvas")
+                && state["kept"].as_array().is_some_and(|k| k.len() == 1)
+                && state["canvas"]["dirty"] == json!(true)
+        },
+    )?;
+    app.expect_gone(&["Board.canvas"], "the rename")?;
+    app.expect_file(
+        "Plan.canvas",
+        THEIRS,
+        "a rename writes no kept edit over the file",
+    )?;
+
+    let reply = app.call(
+        "notice_action",
+        json!({"action": "copy", "path": "Plan.canvas"}),
+    )?;
+    if reply["copy"] != json!("Plan 1.canvas") {
+        return Err(format!(
+            "\"Save a copy\" was to write the kept edits to Plan 1.canvas, but answered {reply}"
+        ));
+    }
+    let copy = app.read("Plan 1.canvas")?;
+    let card = serde_json::from_str::<Value>(&copy).unwrap_or(Value::Null);
+    if !(card["nodes"][0]["x"].as_f64().is_some_and(|x| x > 0.0)
+        && card["nodes"][0]["text"] == json!("A card"))
+    {
+        return Err(format!(
+            "the copy was to hold the nudged card, A card right of x = 0; Plan 1.canvas holds {copy}"
+        ));
+    }
+    app.call("quit", json!({}))?;
+    app.wait_exit()?;
+    app.expect_file(
+        "Plan.canvas",
+        THEIRS,
+        "the file is the other program's to the end",
+    )
+}
+
+/// A save that fails (the note made read-only) is not forgotten once its
+/// passing notice has gone: `kept` lists it for as long as it fails, and it
+/// is written once the note takes a write again. Meanwhile Ctrl+Q pressed
+/// twice at once, with the folder read-only too so that no copy can be
+/// written either, is refused: the second press may not lose the edits the
+/// first refused for.
+fn failed_save_and_quit_twice(run: &Run) -> Result<(), String> {
+    const NOTE: &str = "notes/Locked.md";
+    const TYPED: &str = "typed into a note that takes no write ";
+    let mut app = App::start(run, "failed", &[(NOTE, "first line\nsecond line\n")])?;
+    app.open(NOTE)?;
+    let file = app.vault.join(NOTE);
+    let mut file_lock = ReadOnlyFile::new(&file);
+    if !file_lock.enforced() {
+        println!(
+            "smoke_check: SKIPPED the failed save: {} takes writes though made read-only",
+            file.display()
+        );
+        return Ok(());
+    }
+    app.type_text(TYPED)?;
+    // The autosave, two seconds after the typing, fails.
+    app.wait_state(
+        "`kept` to list the note whose save failed, with both buttons",
+        |state| {
+            state["kept"][0]["path"] == json!(NOTE)
+                && state["kept"][0]["why"] == json!("save-failed")
+                && state["kept"][0]["actions"] == json!(["copy", "disk"])
+        },
+    )?;
+    app.expect_file(
+        NOTE,
+        "first line\nsecond line\n",
+        "a failed save leaves the file whole",
+    )?;
+
+    // -- Ctrl+Q twice in one go, nowhere to write a copy.
+    let folder = app.vault.join("notes");
+    let mut folder_lock = ReadOnly::new(&folder);
+    if folder_lock.enforced() {
+        let reply = app.call("keys", json!({"keys": [QUIT_KEY, QUIT_KEY]}))?;
+        if reply["handled"] != json!([true, true]) {
+            return Err(format!("nothing took {QUIT_KEY} twice: {reply}"));
+        }
+        app.wait_notice(
+            "are in no file. Do that again to lose them.",
+            "the refusal, after Ctrl+Q twice at once with edits neither the note nor a copy \
+             can take",
+        )?;
+        app.call("wait_idle", json!({"frames": 2, "timeout_ms": 10_000}))?;
+        if let Some(status) = app.exited()? {
+            return Err(format!(
+                "Ctrl+Q pressed twice at once was to be refused (unsaved edits, a read-only note \
+                 and folder), but the app exited with {status}; {NOTE} holds {:?}",
+                app.read(NOTE)
+            ));
+        }
+        app.call("ping", json!({}))?;
+    } else {
+        println!(
+            "smoke_check: SKIPPED the twice refused quit: {} takes new files though made read-only",
+            folder.display()
+        );
+    }
+    folder_lock.release();
+
+    // -- The note takes a write again: the save is tried again, by itself.
+    file_lock.release();
+    app.wait_file_where(
+        NOTE,
+        "the failed save tried again once the note is writable",
+        |text| text.contains(TYPED) && text.contains("second line"),
+    )?;
+    app.wait_state(
+        "the note to count as saved once its save went through (`kept` empty, not dirty)",
+        |state| state["kept"] == json!([]) && state["file"]["dirty"] == json!(false),
+    )?;
+    app.call("quit", json!({}))?;
+    app.wait_exit()?;
+    app.expect_gone(&["notes/Locked 1.md"], "the quit")
+}
+
 // ---- a running app ----------------------------------------------------------------------------
 
 /// One start of the app on a vault of its own. Dropping it stops the app if
@@ -686,6 +1059,101 @@ impl App {
         Ok(())
     }
 
+    /// Runs `command`, which opens a prompt with a name in its field, and
+    /// answers it with `name` in place of what the field held.
+    fn answer_prompt(&mut self, command: &str, name: &str) -> Result<(), String> {
+        self.call("command", json!({"id": command}))?;
+        self.wait_state(&format!("the prompt `{command}` opens"), |state| {
+            state["modal"]["kind"] == json!("prompt")
+        })?;
+        self.type_into_field(name)?;
+        let reply = self.call("keys", json!({"keys": ["enter"]}))?;
+        if reply["handled"] != json!([true]) {
+            return Err(format!(
+                "the prompt of `{command}` did not take Enter: {reply}"
+            ));
+        }
+        self.wait_state(&format!("the prompt of `{command}` to close"), |state| {
+            state["modal"]["kind"] == json!("none")
+        })
+        .map(|_| ())
+    }
+
+    /// Replaces what the focused field holds with `text`.
+    fn type_into_field(&mut self, text: &str) -> Result<(), String> {
+        self.call("keys", json!({"keys": [SELECT_ALL_KEY]}))?;
+        let reply = self.call("type", json!({"text": text}))?;
+        if reply["target"] == json!("editor") || reply["target"] == json!("none") {
+            return Err(format!(
+                "{text:?} was to be typed into a field, but went to {}",
+                reply["target"]
+            ));
+        }
+        Ok(())
+    }
+
+    /// Waits for the note at `path` to be the open file, saved, nothing of
+    /// it kept, and to hold each of `typed` on disk.
+    fn wait_settled_at(&mut self, path: &str, typed: &[&str], what: &str) -> Result<(), String> {
+        self.wait_state(
+            &format!("{what} to be open as {path}, saved (`file.dirty` false, nothing in `kept`)"),
+            |state| {
+                state["file"]["path"] == json!(path)
+                    && state["file"]["dirty"] == json!(false)
+                    && state["kept"] == json!([])
+            },
+        )?;
+        self.wait_file_where(path, &format!("{what}, with the typing"), |text| {
+            typed.iter().all(|t| text.contains(t))
+        })
+    }
+
+    /// Fails if any of `paths` is in the vault: a name a file had before
+    /// `what`, or a copy that was not to be written.
+    fn expect_gone(&self, paths: &[&str], what: &str) -> Result<(), String> {
+        let there: Vec<&str> = paths
+            .iter()
+            .copied()
+            .filter(|path| self.vault.join(path).exists())
+            .collect();
+        if there.is_empty() {
+            Ok(())
+        } else {
+            let mut listed = Vec::new();
+            list_tree(&self.vault, "", &mut listed);
+            Err(format!(
+                "after {what} {there:?} was to be gone from the vault, which holds {listed:?}"
+            ))
+        }
+    }
+
+    /// Waits for the file at `path` to be there and its text to satisfy
+    /// `met`.
+    fn wait_file_where(
+        &self,
+        path: &str,
+        what: &str,
+        met: impl Fn(&str) -> bool,
+    ) -> Result<(), String> {
+        let until = self.step_end();
+        loop {
+            let found = self.read(path);
+            if found.as_deref().is_ok_and(&met) {
+                return Ok(());
+            }
+            if Instant::now() >= until {
+                let mut listed = Vec::new();
+                list_tree(&self.vault, "", &mut listed);
+                return Err(format!(
+                    "expected {what} in {path}; after {} s it reads {found:?}, and the vault \
+                     holds {listed:?}",
+                    STEP.as_secs()
+                ));
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+    }
+
     /// Waits for the file to hold exactly `expected`.
     fn wait_file(&self, path: &str, expected: &str, what: &str) -> Result<(), String> {
         let until = self.step_end();
@@ -735,6 +1203,77 @@ fn connect(child: &mut Child, socket: &Path, deadline: Instant) -> Result<Client
             }
             Err(_) => {}
         }
+    }
+}
+
+/// Every file and folder under `folder`, vault-relative, for an error that
+/// has to say where things went.
+fn list_tree(folder: &Path, prefix: &str, out: &mut Vec<String>) {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return;
+    };
+    let mut entries: Vec<_> = entries.flatten().collect();
+    entries.sort_by_key(|e| e.file_name());
+    for entry in entries {
+        let name = format!("{prefix}{}", entry.file_name().to_string_lossy());
+        if entry.path().is_dir() {
+            list_tree(&entry.path(), &format!("{name}/"), out);
+            out.push(format!("{name}/"));
+        } else {
+            out.push(name);
+        }
+    }
+}
+
+// ---- a file that takes no write ---------------------------------------------------------------
+
+/// A file made read-only, and writable again when this is released or
+/// dropped.
+struct ReadOnlyFile<'a> {
+    file: &'a Path,
+    held: bool,
+}
+
+impl<'a> ReadOnlyFile<'a> {
+    fn new(file: &'a Path) -> Self {
+        set_file_read_only(file, true);
+        ReadOnlyFile { file, held: true }
+    }
+
+    /// Whether the file now refuses a write, tried rather than assumed (root
+    /// writes it all the same). Opening for writing changes nothing.
+    fn enforced(&self) -> bool {
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(self.file)
+            .is_err()
+    }
+
+    fn release(&mut self) {
+        if std::mem::take(&mut self.held) {
+            set_file_read_only(self.file, false);
+        }
+    }
+}
+
+impl Drop for ReadOnlyFile<'_> {
+    fn drop(&mut self) {
+        self.release();
+    }
+}
+
+/// The read-only attribute on Windows, the write bits on Unix.
+fn set_file_read_only(file: &Path, on: bool) {
+    if let Ok(meta) = std::fs::metadata(file) {
+        let mut permissions = meta.permissions();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            permissions.set_mode(if on { 0o444 } else { 0o644 });
+        }
+        #[cfg(not(unix))]
+        permissions.set_readonly(on);
+        let _ = std::fs::set_permissions(file, permissions);
     }
 }
 

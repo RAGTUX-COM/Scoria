@@ -172,8 +172,8 @@ display); `jig launch-check` builds the debug app and runs it.
 The same script then runs `crates/scoria-control/examples/smoke_check.rs` (2026-12-25), which is
 the only automated check of what the app crate does with a key or with another program's write:
 that crate has no gpui test harness, and Ctrl+Q saving nothing shipped in every release until it
-was driven by hand ([[#Unsaved canvas and base edits, 2026-12-24]]). It starts the app five more
-times (four on Windows), each on a throwaway vault with a configuration folder of its own (`SCORIA_CONFIG_DIR`), and
+was driven by hand ([[#Unsaved canvas and base edits, 2026-12-24]]). It starts the app ten more
+times (nine on Windows), each on a throwaway vault with a configuration folder of its own (`SCORIA_CONFIG_DIR`), and
 reads the files from the disk itself:
 
 | Check (`--only`) | Driven | Has to hold |
@@ -189,6 +189,15 @@ reads the files from the disk itself:
 | | `bookmarks.json` rewritten with one bookmark, then `bookmarks:bookmark-current-view` and Enter | both bookmarks, the outside one first with its unknown keys |
 | | `hotkeys.json` rewritten with a binding for Toggle bold | `list_commands` gives the command that hotkey, without a restart |
 | | the config folder listed at the end | no `*.scoria-tmp` left by the writes above, each a temporary file renamed over its target |
+| `rename-typed` | `type`, then `workspace:edit-file-title` answered at once | the note open under its new name, saved, the file there holds the typing, no file at the old name and no copy |
+| | `type`, then `file-explorer:move-file` answered at once | the same in the folder it moved to |
+| | `type`, then the folder above it renamed in the Files view (Up to its row, F2, the name, Enter) | the same under the renamed folder, the old folder gone; after `quit` still so |
+| `delete-typed` | `trashOption` `local` and `promptDelete` off, `type`, `app:delete-file` at once | `.trash/` holds the note with the typing, no file left at its name, nothing in `kept` |
+| `pane-deleted` | a note in the right of two panes, the left one active, the note deleted by the check itself, then a mouse down and up low in the right pane | the process still there and answering, and the right pane's group active (the click landed); this click once panicked in `TextBuffer::line_range` |
+| `rename-kept-canvas` | a card nudged, `write_file` changing the canvas, `workspace:edit-file-title` to `Plan` | `state.kept` names `Plan.canvas` and the canvas is still unsaved, no `Board.canvas`, the file the written bytes; `notice_action` `copy` writes `Plan 1.canvas` with the nudged card |
+| `save-failed` | the note made read-only, `type` | `state.kept` lists it as `save-failed` with both buttons once the autosave fails, the file as it was |
+| | the folder made read-only too, the quit key twice in one `keys` | the "Do that again to lose them" notice and the process still there |
+| | both writable again | the note holds the typing by itself and counts as saved; `quit` writes no copy |
 
 The quit key is sent as `secondary-q`, which gpui resolves to Cmd+Q on macOS and Ctrl+Q elsewhere,
 as the app binds it. Nothing waits a fixed time: each wait asks `state` or reads the file every
@@ -203,6 +212,19 @@ seconds; the three together took 3.7 s on the debug build under Xvfb and lavapip
 `cx.defer` of the Quit handler taken out again, all three fail: the note's bytes without the
 typing and no `workspace.json`, the app gone with exit 0 where the refusal was to be, and the
 card at `x` 0.
+
+The five checks after `config-outside` came on 2026-12-26 for behaviours that had been driven only.
+Each was shown to fail with what it guards taken out of a local build: `delete-typed` without
+`save_before_delete` (the trashed note held the old bytes), `rename-kept-canvas` without
+`kept_renamed` (`kept` emptied and the renamed file loaded in place of the nudge), `save-failed`
+without `save_failed`'s record (no `kept` entry) and with `gives_way` ignoring `REFUSED_FOR` (the app
+went at the second press), `rename-typed` without the `flush_save` before a rename and the editors'
+`set_name` after it (`Renamed.md` without the typing and a `Typed 1.md` beside it; without `set_name` alone it passed,
+the flush having put the typing on disk first), and `pane-deleted` with neither the emptying of
+another group's editor on a deleted note nor `hit_row`'s line check (the panic; without the line
+check alone it passed, the pane being empty by then, so the check fails only when both go). All
+ten took 12.4 to 17.1 s in five runs in a row on the debug build here (the five before them 6.0 to
+8.6 s of that), and 25.6 and 34.7 s with a release build of the app running beside them.
 
 **The app's tests and lint.** The library job tests and lints every crate but the app
 (`--exclude scoria`), since only the app job installs what gpui builds against. After the launch

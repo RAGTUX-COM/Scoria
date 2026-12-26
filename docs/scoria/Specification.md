@@ -14548,6 +14548,11 @@ Scoria plugin's `data.json` is written by `scoria_vault::write_config_file`:
   `O_EXCL`, so never an existing file), are waited for (`fdatasync`), and the file is renamed over
   the target; the folder is then synced (Unix). The bytes written are the ones the write in place
   wrote: every byte and round-trip test stands unchanged.
+- `workspace.json` alone goes without the folder's sync (the copy of an unparseable one is synced
+  like the rest). It is written on the main thread a second after every layout change, and the
+  folder's sync was half of what that cost. Without it a power cut may bring back the file of
+  before the rename: the layout of a second earlier, whole, never a cut one, since the new file's
+  own bytes were waited for before it was renamed. A kill of the process loses nothing either way.
 - The new file takes the old one's permission bits (a `0600` `app.json` stays `0600`; they are set
   before the first byte is written), its group where that is not the one new files get (a folder
   with the set-group-id bit, a file given to a shared group), its owner where the process may
@@ -14651,9 +14656,14 @@ both keys at the end, no notice, quiet afterwards).
 *What it costs.* Per write of a 6 kB file, median of 200: 0.03 ms on tmpfs (0.02 in place);
 2.3 ms on ZFS (0.04 in place); **10 ms on ext4 on an NVMe disk** (0.04 in place), half of it the
 file's sync and half the folder's. The layout's write is on the main thread, at most once a
-second and only when the layout changed, so on such a disk a layout change costs one late frame
-where it cost none. Measured by `config_write_cost`, an ignored test of `scoria-vault`
-(`SCORIA_WRITE_COST_DIR=<folder>`).
+second and only when the layout changed (driven: a sidebar toggled every 70 ms, a note opened
+every 100 ms, tabs opened and closed, never two writes closer than 1.01 s), which is why it goes
+without the folder's sync: **5.4 ms on ext4** for the write. In the app with 200 tabs open (a
+`workspace.json` of 79 kB) the main thread was held 10 to 11 ms at a layout write on ext4, 15 to
+17 ms with both syncs and 4 to 5 ms on tmpfs, where what is left is building and comparing the
+layout; frames away from a write were up to 8 ms late with that many tabs anyway. Measured by
+`config_write_cost`, an ignored test of `scoria-vault` (`SCORIA_WRITE_COST_DIR=<folder>`), and
+over the control socket.
 
 ### Not settled: a config file changed by another program
 

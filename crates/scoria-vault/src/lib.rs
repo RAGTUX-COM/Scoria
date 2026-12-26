@@ -249,7 +249,8 @@ fn is_config_temp(name: &str) -> bool {
 /// process is killed half way, is the old file or the new one and never a
 /// cut one: the bytes go to a temporary file in the same folder, are waited
 /// for (`fdatasync`), and the file is renamed over `path`; the folder is
-/// then synced where the platform has that. Obsidian writes these files in
+/// then synced where the platform has that (not for `workspace.json`,
+/// [`Vault::write_workspace_json`]). Obsidian writes these files in
 /// place ([[Specification#Observed a config file changed by another program, Obsidian 1.15.1]]);
 /// this is a deliberate difference. Notes, canvases, bases and attachments
 /// are not written this way: their inode is theirs to keep.
@@ -274,11 +275,12 @@ fn is_config_temp(name: &str) -> bool {
 /// [`write_in_flight`] holds from before the temporary file is made until
 /// the rename is done.
 pub fn write_config_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    write_config_file_with(path, bytes, &|file| file.sync_data(), None).map(|_| ())
+    write_config_file_with(path, bytes, &|file| file.sync_data(), None, true).map(|_| ())
 }
 
 /// [`write_config_file`] for a file whose bytes were read as `was` (`None`
-/// for no file) and the new ones made from them: when the file is no
+/// inside for no file; `None` outside asks nothing) and the new ones made
+/// from them: when the file is no
 /// longer those bytes at the moment of the rename, because another program
 /// wrote it while the temporary file was being written and waited for,
 /// nothing is written and the answer is `false`, for the caller to read
@@ -286,12 +288,27 @@ pub fn write_config_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 /// bytes made from the older file over the newer one, in a window as long
 /// as the sync (10 ms on some disks) where the write in place had one of
 /// microseconds.
+///
+/// `sync_folder` is whether the folder is synced after the rename. Without
+/// it a power cut may bring the old file back, whole and never a cut one,
+/// since the new file's bytes were waited for before the rename: right for
+/// the layout, which is written a second after every change on the main
+/// thread and loses at most that change, and half the wait (5 ms of 10 on
+/// ext4).
 fn write_config_file_if_still(
     path: &Path,
     bytes: &[u8],
-    was: Option<&[u8]>,
+    was: Option<Option<&[u8]>>,
+    sync_folder: bool,
 ) -> std::io::Result<bool> {
-    write_config_file_with(path, bytes, &|file| file.sync_data(), Some(was))
+    write_config_file_with(path, bytes, &|file| file.sync_data(), was, sync_folder)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many times this thread synced a folder after a rename: what a
+    /// test asks, since the sync leaves nothing behind to look at.
+    static FOLDER_SYNCS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// Says once per process that a config file was written in place, and why.
@@ -310,6 +327,7 @@ fn write_config_file_with(
     bytes: &[u8],
     sync: Sync,
     still: Option<Option<&[u8]>>,
+    sync_folder: bool,
 ) -> std::io::Result<bool> {
     let in_place = |why: &dyn std::fmt::Display| {
         say_written_in_place(path, why);
@@ -335,7 +353,7 @@ fn write_config_file_with(
         }
         options.open(path)?;
     }
-    match write_by_rename(path, bytes, old.as_ref(), sync, still) {
+    match write_by_rename(path, bytes, old.as_ref(), sync, still, sync_folder) {
         Ok(written) => Ok(written),
         Err(err) => in_place(&err),
     }
@@ -351,6 +369,7 @@ fn write_by_rename(
     old: Option<&std::fs::Metadata>,
     sync: Sync,
     still: Option<Option<&[u8]>>,
+    sync_folder: bool,
 ) -> std::io::Result<bool> {
     use std::io::Write;
     use std::sync::atomic::Ordering;
@@ -433,11 +452,18 @@ fn write_by_rename(
     }
     // The rename itself is in the folder: without this a power cut may
     // bring the old file back, whole. Not on Windows, where a folder
-    // cannot be opened to be flushed.
+    // cannot be opened to be flushed, and not where the caller can do
+    // without (the layout).
     #[cfg(unix)]
-    if let Ok(dir) = std::fs::File::open(dir) {
-        dir.sync_all().ok();
+    if sync_folder {
+        if let Ok(dir) = std::fs::File::open(dir) {
+            dir.sync_all().ok();
+        }
+        #[cfg(test)]
+        FOLDER_SYNCS.with(|n| n.set(n.get() + 1));
     }
+    #[cfg(not(unix))]
+    let _ = sync_folder;
     Ok(true)
 }
 
@@ -1321,12 +1347,13 @@ impl Vault {
             source,
         })?;
         let text = if bom { format!("\u{feff}{text}") } else { text };
-        let written = if hold && !anew {
-            write_config_file_if_still(&path, text.as_bytes(), raw.as_deref())
-        } else {
-            write_config_file(&path, text.as_bytes()).map(|()| true)
-        }
-        .map_err(|source| VaultError::Io { path, source })?;
+        // The layout goes without the folder's sync: it is written on the
+        // main thread a second after every change, and the worst a power
+        // cut then does is bring back the layout of a second before.
+        let still = (hold && !anew).then_some(raw.as_deref());
+        let written =
+            write_config_file_if_still(&path, text.as_bytes(), still, name != "workspace.json")
+                .map_err(|source| VaultError::Io { path, source })?;
         if !written {
             return Ok(false);
         }
@@ -3050,6 +3077,7 @@ mod tests {
                 file.sync_data()
             },
             None,
+            true,
         )
         .unwrap();
         assert!(seen_writing.get());
@@ -3108,6 +3136,7 @@ mod tests {
             b"{\"a\":2}",
             &|_| Err(std::io::Error::other("no")),
             None,
+            true,
         )
         .unwrap();
         assert_eq!(ino(&path), before);
@@ -3314,21 +3343,22 @@ mod tests {
         let theirs = b"{\"vimMode\":true,\"theirs\":1}";
         let outside = |_: &fs::File| fs::write(&path, theirs);
         let written =
-            write_config_file_with(&path, b"{\"ours\":1}", &outside, Some(Some(&was))).unwrap();
+            write_config_file_with(&path, b"{\"ours\":1}", &outside, Some(Some(&was)), true)
+                .unwrap();
         assert!(!written);
         assert_eq!(fs::read(&path).unwrap(), theirs);
         assert_eq!(temps_in(&config), Vec::<String>::new());
         // Unchanged, it is written; and so is a file that was not there
         // and still is not.
         let quiet = |file: &fs::File| file.sync_data();
-        assert!(write_config_file_with(&path, b"{}", &quiet, Some(Some(theirs))).unwrap());
+        assert!(write_config_file_with(&path, b"{}", &quiet, Some(Some(theirs)), true).unwrap());
         assert_eq!(fs::read(&path).unwrap(), b"{}");
         let new = config.join("new.json");
-        assert!(write_config_file_with(&new, b"{}", &quiet, Some(None)).unwrap());
+        assert!(write_config_file_with(&new, b"{}", &quiet, Some(None), true).unwrap());
         // One that appeared meanwhile is not written over.
         let other = config.join("other.json");
         let appears = |_: &fs::File| fs::write(&other, "{\"theirs\":2}");
-        assert!(!write_config_file_with(&other, b"{}", &appears, Some(None)).unwrap());
+        assert!(!write_config_file_with(&other, b"{}", &appears, Some(None), true).unwrap());
         assert_eq!(fs::read_to_string(&other).unwrap(), "{\"theirs\":2}");
         // Through the vault: the change another program made in that
         // moment is merged around, not lost. (The moment itself cannot be
@@ -3401,6 +3431,44 @@ mod tests {
         assert_eq!(temps_in(&config), Vec::<String>::new());
     }
 
+    /// Every config file's rename is followed by a sync of the folder but
+    /// the layout's, which is written too often to wait for it.
+    #[cfg(unix)]
+    #[test]
+    fn the_folder_is_synced_after_every_config_write_but_the_layouts() {
+        use std::os::unix::fs::MetadataExt;
+        let dir = sample_vault();
+        let vault = Vault::open(dir.path()).unwrap();
+        let config = dir.path().join(".obsidian");
+        let syncs = || FOLDER_SYNCS.with(std::cell::Cell::get);
+        let ino = |name: &str| fs::metadata(config.join(name)).unwrap().ino();
+        let mut app = vault.app_config().unwrap();
+        app.readable_line_length = Some(false);
+        let (before, was) = (syncs(), ino("app.json"));
+        vault.write_config("app.json", &app).unwrap();
+        assert_eq!(syncs(), before + 1);
+        assert_ne!(ino("app.json"), was, "written by rename");
+        vault
+            .replace_config("hotkeys.json", &serde_json::json!({"a": []}))
+            .unwrap();
+        assert_eq!(syncs(), before + 2);
+        // The layout: renamed all the same, the file's own bytes waited for
+        // (a_config_file_is_replaced_by_a_rename…), the folder not.
+        let layout = serde_json::json!({"main": {"id": "a"}});
+        vault.write_workspace_json(&layout).unwrap();
+        let was = ino("workspace.json");
+        let layout = serde_json::json!({"main": {"id": "b"}});
+        vault.write_workspace_json(&layout).unwrap();
+        assert_ne!(ino("workspace.json"), was, "written by rename");
+        assert_eq!(syncs(), before + 2);
+        // The copy of a layout that did not parse is kept for good, and
+        // is synced like any other file.
+        fs::write(config.join("workspace.json"), "{cut").unwrap();
+        vault.write_workspace_json(&layout).unwrap();
+        assert_eq!(syncs(), before + 3);
+        assert_eq!(temps_in(&config), Vec::<String>::new());
+    }
+
     /// What one config write costs, for the layout's on the main thread:
     /// `SCORIA_WRITE_COST_DIR=<folder> cargo test -p scoria-vault
     /// config_write_cost -- --ignored --nocapture`.
@@ -3428,12 +3496,16 @@ mod tests {
         let synced = time(&|| write_no_follow_synced(&path, &bytes).unwrap());
         let renamed = time(&|| write_config_file(&path, &bytes).unwrap());
         let unsynced = time(&|| {
-            write_config_file_with(&path, &bytes, &|_| Ok(()), None).unwrap();
+            write_config_file_with(&path, &bytes, &|_| Ok(()), None, true).unwrap();
+        });
+        let layout = time(&|| {
+            write_config_file_with(&path, &bytes, &|file| file.sync_data(), None, false).unwrap();
         });
         println!("ms (median, 95th, worst) in {}", dir.path().display());
         println!("in place, no sync      {in_place:.3?}");
         println!("in place, fdatasync    {synced:.3?}");
         println!("rename, both syncs     {renamed:.3?}");
         println!("rename, folder sync    {unsynced:.3?}");
+        println!("rename, file sync      {layout:.3?}  (workspace.json)");
     }
 }

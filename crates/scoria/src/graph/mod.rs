@@ -1,8 +1,9 @@
 //! Graph view: notes as nodes, resolved links as edges.
 
 pub mod layout;
+pub(crate) mod raster;
 mod timelapse;
-mod view;
+pub(crate) mod view;
 
 pub(crate) use view::full_document;
 #[cfg(test)]

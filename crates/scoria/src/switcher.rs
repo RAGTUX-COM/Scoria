@@ -9,6 +9,7 @@
 use crate::a11y::{Accessible, ListFocus};
 use crate::assets::icon;
 use crate::keys::OS;
+use crate::superseded::Generation;
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme::Theme;
 use crate::workspace::VaultState;
@@ -306,6 +307,39 @@ struct Item {
     ranges: Vec<Range<usize>>,
 }
 
+/// `c`'s score for a non-empty `query`, after its kind's penalty, and the
+/// ranges to light; `None` when it does not match.
+fn score(c: &Candidate, query: &str) -> Option<(f64, Vec<Range<usize>>)> {
+    let (score, ranges) = if c.kind == ItemKind::File {
+        // The name first; the whole shown path at a small penalty, lit
+        // where it matched (`Folder/` in `Folder/Beta`). The name ends the
+        // path, so a path that does not match has a name that does not
+        // either: the path is tried first.
+        let path = fuzzy_match(query, &c.label).map(|m| (m.score - 2.0, m.ranges))?;
+        let name = fuzzy_match(query, &c.label[c.name_start..]).map(|m| {
+            let ranges = m
+                .ranges
+                .iter()
+                .map(|r| r.start + c.name_start..r.end + c.name_start)
+                .collect::<Vec<_>>();
+            (m.score, ranges)
+        });
+        match name {
+            Some(n) if n.0 >= path.0 => n,
+            _ => path,
+        }
+    } else {
+        fuzzy_match(query, &c.label).map(|m| (m.score, m.ranges))?
+    };
+    let penalty = match c.kind {
+        ItemKind::File | ItemKind::Create => 0.0,
+        ItemKind::Bookmark(_) => 0.25,
+        ItemKind::Alias => 0.5,
+        ItemKind::Unresolved => 3.0,
+    };
+    Some((score - penalty, ranges))
+}
+
 /// The rows for `query`: the recent files while it is empty, otherwise
 /// every fuzzy match best first, or the query itself as a note to create
 /// when nothing matches. Excluded files are not among the recent files and
@@ -329,50 +363,37 @@ fn rank(candidates: &[Candidate], recent: &[String], query: &str) -> Vec<Item> {
             }
         }
     } else {
-        for c in candidates {
-            let best = if c.kind == ItemKind::File {
-                // The name first; the whole shown path at a small penalty,
-                // lit where it matched (`Folder/` in `Folder/Beta`).
-                let name = fuzzy_match(query, &c.label[c.name_start..]).map(|m| {
-                    let ranges = m
-                        .ranges
-                        .iter()
-                        .map(|r| r.start + c.name_start..r.end + c.name_start)
-                        .collect::<Vec<_>>();
-                    (m.score, ranges)
-                });
-                let path = fuzzy_match(query, &c.label).map(|m| (m.score - 2.0, m.ranges));
-                match (name, path) {
-                    (Some(n), Some(p)) => Some(if n.0 >= p.0 { n } else { p }),
-                    (n, p) => n.or(p),
-                }
-            } else {
-                fuzzy_match(query, &c.label).map(|m| (m.score, m.ranges))
-            };
-            if let Some((score, ranges)) = best {
-                let penalty = match c.kind {
-                    ItemKind::File | ItemKind::Create => 0.0,
-                    ItemKind::Bookmark(_) => 0.25,
-                    ItemKind::Alias => 0.5,
-                    ItemKind::Unresolved => 3.0,
-                };
-                items.push((
-                    score - penalty,
-                    Item {
-                        candidate: c.clone(),
-                        ranges,
-                    },
-                ));
-            }
-        }
-        items.sort_by(|a, b| {
-            a.1.candidate
-                .downranked
-                .cmp(&b.1.candidate.downranked)
+        // The matches are kept as indices; only the MAX_RESULTS best are
+        // sorted and cloned.
+        let mut hits: Vec<(f64, usize, Vec<Range<usize>>)> = candidates
+            .iter()
+            .enumerate()
+            .filter_map(|(ix, c)| score(c, query).map(|(s, ranges)| (s, ix, ranges)))
+            .collect();
+        let order = |a: &(f64, usize, Vec<Range<usize>>), b: &(f64, usize, Vec<Range<usize>>)| {
+            let (ca, cb) = (&candidates[a.1], &candidates[b.1]);
+            ca.downranked
+                .cmp(&cb.downranked)
                 .then_with(|| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal))
-                .then_with(|| a.1.candidate.label.len().cmp(&b.1.candidate.label.len()))
-                .then_with(|| a.1.candidate.path.cmp(&b.1.candidate.path))
-        });
+                .then_with(|| ca.label.len().cmp(&cb.label.len()))
+                .then_with(|| ca.path.cmp(&cb.path))
+                // Full ties keep the candidates' order, as a stable sort did.
+                .then_with(|| a.1.cmp(&b.1))
+        };
+        if hits.len() > MAX_RESULTS {
+            hits.select_nth_unstable_by(MAX_RESULTS - 1, order);
+            hits.truncate(MAX_RESULTS);
+        }
+        hits.sort_unstable_by(order);
+        items.extend(hits.into_iter().map(|(s, ix, ranges)| {
+            (
+                s,
+                Item {
+                    candidate: candidates[ix].clone(),
+                    ranges,
+                },
+            )
+        }));
         if items.is_empty() {
             items.push((
                 0.0,
@@ -471,9 +492,15 @@ fn instructions() -> [(&'static str, &'static str); 3] {
 pub struct QuickSwitcher {
     input: Entity<TextInput>,
     state: Option<Arc<VaultState>>,
-    candidates: Vec<Candidate>,
+    /// Shared with the ranking in flight on the background executor.
+    candidates: Arc<Vec<Candidate>>,
     recent: Vec<String>,
     items: Vec<Item>,
+    /// The query `items` were ranked for, trimmed, against the candidates
+    /// as they are now; `None` while a ranking is in flight.
+    ranked: Option<String>,
+    /// Supersedes a ranking in flight when the query changes again.
+    ranking: Generation,
     selected: usize,
     scroll: ScrollHandle,
     /// The highlighted row, as the field tells it to assistive technology.
@@ -500,16 +527,24 @@ impl QuickSwitcher {
                     InputEvent::Changed => this.refresh(cx),
                     InputEvent::Submit => this.act(Gesture::open(Place::Here), cx),
                     InputEvent::Cancel => cx.emit(SwitcherEvent::Close),
-                    InputEvent::Up => this.select(this.selected.saturating_sub(1), cx),
-                    InputEvent::Down => this.select(this.selected + 1, cx),
+                    InputEvent::Up => {
+                        this.catch_up(cx);
+                        this.select(this.selected.saturating_sub(1), cx)
+                    }
+                    InputEvent::Down => {
+                        this.catch_up(cx);
+                        this.select(this.selected + 1, cx)
+                    }
                 }),
             ];
         QuickSwitcher {
             input,
             state: None,
-            candidates: Vec::new(),
+            candidates: Arc::new(Vec::new()),
             recent: Vec::new(),
             items: Vec::new(),
+            ranked: None,
+            ranking: Generation::default(),
             selected: 0,
             scroll: ScrollHandle::new(),
             a11y,
@@ -572,7 +607,7 @@ impl QuickSwitcher {
         }
         drop(vault);
         drop(cache);
-        self.candidates = candidates;
+        self.candidates = Arc::new(candidates);
         self.state = Some(state);
         self.reload_bookmarks();
         self.refresh(cx);
@@ -581,10 +616,10 @@ impl QuickSwitcher {
     /// The bookmark rows again: a bookmark added or renamed changes no
     /// file, so nothing else would rebuild them before the next open.
     fn reload_bookmarks(&mut self) {
-        self.candidates
-            .retain(|c| !matches!(c.kind, ItemKind::Bookmark(_)));
+        let candidates = Arc::make_mut(&mut self.candidates);
+        candidates.retain(|c| !matches!(c.kind, ItemKind::Bookmark(_)));
         if let Some(state) = self.state.as_ref().filter(|s| s.bookmarks_enabled()) {
-            bookmark_candidates(&state.bookmarks().items, "", &mut self.candidates);
+            bookmark_candidates(&state.bookmarks().items, "", candidates);
         }
     }
 
@@ -624,9 +659,56 @@ impl QuickSwitcher {
         })
     }
 
+    /// The rows for the field's text. The empty query's recent files are
+    /// listed at once; any other query is ranked against the whole vault
+    /// on the background executor, so that a key press does not wait for
+    /// it, and the rows already shown stay until the ranking for the
+    /// newest text arrives.
     fn refresh(&mut self, cx: &mut Context<Self>) {
         let query = self.input.read(cx).text().trim().to_string();
-        self.items = rank(&self.candidates, &self.recent, &query);
+        let ticket = self.ranking.next();
+        if query.is_empty() {
+            let items = rank(&self.candidates, &self.recent, &query);
+            self.show(items, query, cx);
+            return;
+        }
+        self.ranked = None;
+        let candidates = self.candidates.clone();
+        let on_arrival = ticket.clone();
+        cx.spawn(async move |this, cx| {
+            // A ranking a newer key superseded while it waited for a thread
+            // is not started.
+            let ranked = cx
+                .background_executor()
+                .spawn(async move {
+                    (!ticket.superseded()).then(|| (rank(&candidates, &[], &query), query))
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                if let Some((items, query)) = ranked.filter(|_| !on_arrival.superseded()) {
+                    this.show(items, query, cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// The rows for the field's text as it is now: a gesture acts on
+    /// these, never on rows ranked for an earlier text that are still
+    /// showing because the newest ranking has not arrived.
+    fn catch_up(&mut self, cx: &mut Context<Self>) {
+        let query = self.input.read(cx).text().trim().to_string();
+        if self.ranked.as_ref() != Some(&query) {
+            self.ranking.stop();
+            let items = rank(&self.candidates, &self.recent, &query);
+            self.show(items, query, cx);
+        }
+    }
+
+    fn show(&mut self, items: Vec<Item>, query: String, cx: &mut Context<Self>) {
+        self.items = items;
+        self.ranked = Some(query);
         self.selected = 0;
         self.scroll.scroll_to_item(0);
         cx.notify();
@@ -641,8 +723,16 @@ impl QuickSwitcher {
         cx.notify();
     }
 
-    /// Carries out `gesture` on the selected row.
+    /// Carries out `gesture` on the selected row of the rows for the text
+    /// as typed.
     fn act(&mut self, gesture: Gesture, cx: &mut Context<Self>) {
+        self.catch_up(cx);
+        self.act_on_selected(gesture, cx);
+    }
+
+    /// Carries out `gesture` on the selected row as it is shown: a click
+    /// picks the row it landed on, whatever text it was ranked for.
+    fn act_on_selected(&mut self, gesture: Gesture, cx: &mut Context<Self>) {
         let query = self.input.read(cx).text().to_string();
         let event = match self.items.get(self.selected) {
             Some(item) => event_for(&item.candidate, &query, gesture),
@@ -748,12 +838,12 @@ impl QuickSwitcher {
             .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                 let m = event.modifiers();
                 this.selected = ix;
-                this.act(click_gesture(crate::keys::mod_held(&m), m.alt, false), cx);
+                this.act_on_selected(click_gesture(crate::keys::mod_held(&m), m.alt, false), cx);
             }))
             .on_aux_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                 if event.is_middle_click() {
                     this.selected = ix;
-                    this.act(click_gesture(false, false, true), cx);
+                    this.act_on_selected(click_gesture(false, false, true), cx);
                 }
             }))
             .child(
@@ -1280,5 +1370,152 @@ mod tests {
             let keys: Vec<&str> = instructions().iter().map(|(k, _)| *k).collect();
             assert_eq!(keys, ["ctrl ↵", "ctrl alt ↵", "shift ↵"]);
         }
+    }
+
+    /// `rank` as it was before it kept only the best rows: every match
+    /// cloned, all of them sorted (stably), then cut.
+    fn rank_reference(candidates: &[Candidate], query: &str) -> Vec<Item> {
+        let mut items: Vec<(f64, Item)> = Vec::new();
+        for c in candidates {
+            let best = if c.kind == ItemKind::File {
+                let name = fuzzy_match(query, &c.label[c.name_start..]).map(|m| {
+                    let ranges = m
+                        .ranges
+                        .iter()
+                        .map(|r| r.start + c.name_start..r.end + c.name_start)
+                        .collect::<Vec<_>>();
+                    (m.score, ranges)
+                });
+                let path = fuzzy_match(query, &c.label).map(|m| (m.score - 2.0, m.ranges));
+                match (name, path) {
+                    (Some(n), Some(p)) => Some(if n.0 >= p.0 { n } else { p }),
+                    (n, p) => n.or(p),
+                }
+            } else {
+                fuzzy_match(query, &c.label).map(|m| (m.score, m.ranges))
+            };
+            if let Some((score, ranges)) = best {
+                let penalty = match c.kind {
+                    ItemKind::File | ItemKind::Create => 0.0,
+                    ItemKind::Bookmark(_) => 0.25,
+                    ItemKind::Alias => 0.5,
+                    ItemKind::Unresolved => 3.0,
+                };
+                items.push((
+                    score - penalty,
+                    Item {
+                        candidate: c.clone(),
+                        ranges,
+                    },
+                ));
+            }
+        }
+        items.sort_by(|a, b| {
+            a.1.candidate
+                .downranked
+                .cmp(&b.1.candidate.downranked)
+                .then_with(|| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal))
+                .then_with(|| a.1.candidate.label.len().cmp(&b.1.candidate.label.len()))
+                .then_with(|| a.1.candidate.path.cmp(&b.1.candidate.path))
+        });
+        items
+            .into_iter()
+            .map(|(_, i)| i)
+            .take(MAX_RESULTS)
+            .collect()
+    }
+
+    /// A row as everything that shows or acts on it.
+    fn row(i: &Item) -> String {
+        format!("{:?}", (&i.candidate, &i.ranges))
+    }
+
+    /// Keeping only the best MAX_RESULTS returns
+    /// the rows, ranges and order the full sort did: over files in folders,
+    /// excluded files, aliases, unresolved targets and bookmarks, with
+    /// queries that match a handful, more than MAX_RESULTS, or nearly all,
+    /// and with full ties (the same label, length and path from different
+    /// kinds, and exact duplicates) that only the candidates' order breaks.
+    #[test]
+    fn the_bounded_ranking_matches_the_full_sort() {
+        let mut candidates = Vec::new();
+        let words = [
+            "alpha",
+            "Beta",
+            "gamma",
+            "Delta",
+            "épée",
+            "İstanbul",
+            "proj",
+        ];
+        for i in 0..400 {
+            let w = words[i % words.len()];
+            let folder = ["", "Projects/", "Archive/", "Daily/Notes/", "Ünï/"][i % 5];
+            let path = format!("{folder}{w} {} note.md", i % 37);
+            candidates.push(Candidate::file(&path, i % 11 == 0));
+            if i % 3 == 0 {
+                candidates.push(Candidate {
+                    path: path.clone(),
+                    label: format!("{w} alias {}", i % 13),
+                    name_start: 0,
+                    note: Some(shown_path(&path).to_string()),
+                    kind: ItemKind::Alias,
+                    downranked: i % 11 == 0,
+                });
+            }
+            if i % 7 == 0 {
+                let target = format!("{w} {} note", i % 37);
+                candidates.push(Candidate {
+                    path: target.clone(),
+                    label: target,
+                    name_start: 0,
+                    note: None,
+                    kind: ItemKind::Unresolved,
+                    downranked: false,
+                });
+            }
+        }
+        // Exact duplicates and a non-file row with a file's label and path.
+        candidates.push(Candidate::file("alpha 1 note.md", false));
+        candidates.push(Candidate::file("alpha 1 note.md", false));
+        candidates.push(Candidate {
+            path: "alpha 1 note.md".into(),
+            label: "alpha 1 note".into(),
+            name_start: 0,
+            note: None,
+            kind: ItemKind::Unresolved,
+            downranked: false,
+        });
+        bookmark_candidates(&bookmarks(), "", &mut candidates);
+        for query in [
+            "a",
+            "al",
+            "alpha",
+            "note",
+            "1",
+            "proj",
+            "p n",
+            "Projects/",
+            "épée",
+            "i",
+            "istan",
+            "alias 1",
+            "gamma 3 note",
+            "e",
+            "Daily/Notes/delta",
+            "tech",
+            "folder",
+        ] {
+            let got: Vec<String> = rank(&candidates, &[], query).iter().map(row).collect();
+            let want: Vec<String> = rank_reference(&candidates, query).iter().map(row).collect();
+            assert!(!want.is_empty(), "{query:?} matched nothing");
+            assert_eq!(got, want, "{query:?}");
+        }
+        assert_eq!(rank(&candidates, &[], "a").len(), MAX_RESULTS);
+        assert!(rank_reference(&candidates, "zzzq").is_empty());
+        assert_eq!(
+            rank(&candidates, &[], "zzzq")[0].candidate.kind,
+            ItemKind::Create
+        );
     }
 }

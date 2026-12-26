@@ -684,6 +684,7 @@ fn event_for(pick: Pick, target: &Target) -> Option<ExplorerEvent> {
         | Pick::ToggleBacklinksInDocument
         | Pick::SplitRight
         | Pick::SplitDown
+        | Pick::CopyScreenshot
         | Pick::RenameProperty
         | Pick::DeleteProperty
         | Pick::SetPropertyType(_)

@@ -1298,7 +1298,8 @@ impl Vault {
                         // an escaped `\/` would otherwise be reformatted by a
                         // write that changed nothing. Objects compare without
                         // regard to key order; nothing Scoria writes reorders
-                        // a map on purpose.
+                        // a map on purpose but the ones in [`ORDERED_MAPS`],
+                        // whose order is what the write changes.
                         Ok(old) => {
                             let new = if outside {
                                 // With nothing held (there was no file when
@@ -1313,7 +1314,7 @@ impl Vault {
                             } else {
                                 fresh.clone()
                             };
-                            if new == old {
+                            if new == old && same_order(name, &new, &old) {
                                 self.see(
                                     name,
                                     SeenConfig {
@@ -1727,6 +1728,29 @@ impl Vault {
 /// A key only `old` has stays: either the type does not model it, or it
 /// skips serializing it when empty, and neither is a reason to drop what
 /// Obsidian wrote.
+/// The maps of a config file whose key order is data, by file and path: a
+/// write that only reorders one of them is a change. `left-ribbon.hiddenItems`
+/// is the ribbon's order, which a drag on Settings' Ribbon menu configuration
+/// page rewrites (`2026-12-26-graph-screenshot-ribbon-drag.json`, `s03`).
+const ORDERED_MAPS: &[(&str, &[&str])] = &[("workspace.json", &["left-ribbon", "hiddenItems"])];
+
+/// Whether every map of [`ORDERED_MAPS`] in `name` lists its keys in the
+/// same order in `a` and `b`.
+fn same_order(name: &str, a: &serde_json::Value, b: &serde_json::Value) -> bool {
+    ORDERED_MAPS
+        .iter()
+        .filter(|(file, _)| *file == name)
+        .all(|(_, path)| {
+            let keys = |v: &serde_json::Value| {
+                path.iter()
+                    .try_fold(v, |v, k| v.get(k))
+                    .and_then(serde_json::Value::as_object)
+                    .map(|m| m.keys().cloned().collect::<Vec<_>>())
+            };
+            keys(a) == keys(b)
+        })
+}
+
 fn merge_config(old: serde_json::Value, fresh: serde_json::Value) -> serde_json::Value {
     use serde_json::Value;
     match (old, fresh) {

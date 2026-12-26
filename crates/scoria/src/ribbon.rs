@@ -6,8 +6,16 @@
 //! to `true` and changes nothing else
 //! (`tools/obsidian-probe/results/2026-12-12-interface-tab.json`, `s04`).
 //!
-//! The main window's ribbon draws from [`ITEMS`] and [`is_hidden`]; the
-//! Settings page lists from [`page`] and writes through [`set_hidden`].
+//! The map's key order is the ribbon's order. Dragging a row of the page
+//! moves the button's entry to its new place in the map and changes
+//! nothing else, the ribbon follows at once, and a relaunch draws the
+//! buttons in that order; a hidden button's entry keeps its place, and
+//! putting it back puts it back there
+//! (`2026-12-26-graph-screenshot-ribbon-drag.json`, `s03` to `s05`).
+//!
+//! The main window's ribbon draws from [`ordered`] and [`is_hidden`]; the
+//! Settings page lists from [`page`] and writes through [`set_hidden`] and
+//! [`move_before`].
 
 use serde_json::{Map, Value};
 
@@ -179,6 +187,24 @@ pub fn is_hidden(items: Option<&Map<String, Value>>, plugin: &str) -> bool {
     })
 }
 
+/// Every button in ribbon order: those with an entry in `hiddenItems` in
+/// the order of their entries, which is the order a drag on the Settings
+/// page leaves and the order Obsidian draws after a relaunch (`s05`), then
+/// those without one in [`ITEMS`]' order. That a button with no entry (its
+/// plugin turned on after the map was written) goes after the others is
+/// inferred, not observed.
+pub fn ordered(items: Option<&Map<String, Value>>) -> Vec<&'static Item> {
+    let place = |item: &Item| {
+        items
+            .and_then(|items| items.keys().position(|key| item.owns(key)))
+            .unwrap_or(usize::MAX)
+    };
+    let mut out: Vec<&'static Item> = ITEMS.iter().collect();
+    // Stable: the buttons with no entry keep the table's order.
+    out.sort_by_key(|item| place(item));
+    out
+}
+
 /// The Ribbon menu configuration page's two lists, in ribbon order: the
 /// buttons on the ribbon, each with Delete and a drag handle, and under
 /// "Other ribbon items" the ones Delete took off. A button whose plugin
@@ -187,8 +213,8 @@ pub fn page(
     items: Option<&Map<String, Value>>,
     enabled: impl Fn(&str) -> bool,
 ) -> (Vec<Item>, Vec<Item>) {
-    ITEMS
-        .iter()
+    ordered(items)
+        .into_iter()
         .filter(|i| enabled(i.plugin))
         .partition(|i| !is_hidden(items, i.plugin))
 }
@@ -205,9 +231,36 @@ pub fn page(
 /// where Obsidian keeps it. Every other key, and every entry of a button
 /// Scoria does not draw, stays as it was.
 pub fn set_hidden(layout: &mut Value, item: &Item, ribbon: &[Item], hidden: bool) -> bool {
-    let Some(object) = layout.as_object_mut() else {
+    let Some(items) = hidden_items_mut(layout, ribbon) else {
         return false;
     };
+    let mut changed = false;
+    let mut found = false;
+    for (key, value) in items.iter_mut() {
+        if item.owns(key) {
+            found = true;
+            if value.as_bool() != Some(hidden) {
+                *value = Value::Bool(hidden);
+                changed = true;
+            }
+        }
+    }
+    if !found {
+        items.insert(item.key(), Value::Bool(hidden));
+        changed = true;
+    }
+    changed
+}
+
+/// `layout`'s `hiddenItems`, made first when the file has none: the map
+/// Obsidian writes on a fresh vault, one `false` per button on the ribbon
+/// (`ribbon`, in ribbon order), in a `left-ribbon` placed after `main`,
+/// `left` and `right`. `None` when the layout is not an object.
+fn hidden_items_mut<'a>(
+    layout: &'a mut Value,
+    ribbon: &[Item],
+) -> Option<&'a mut Map<String, Value>> {
+    let object = layout.as_object_mut()?;
     if !object.get("left-ribbon").is_some_and(Value::is_object) {
         let at = ["main", "left", "right"]
             .iter()
@@ -245,25 +298,58 @@ pub fn set_hidden(layout: &mut Value, item: &Item, ribbon: &[Item], hidden: bool
             .collect();
         ribbon_object.insert("hiddenItems".into(), Value::Object(fresh));
     }
-    let items = ribbon_object
+    ribbon_object
         .get_mut("hiddenItems")
         .and_then(Value::as_object_mut)
-        .expect("made an object above");
+}
+
+/// Moves `item`'s entry in `layout`'s `hiddenItems` to just before
+/// `before`'s, or after the last button on the ribbon when `before` is
+/// `None` (the row dropped at the end of the list), returning whether the
+/// order changed. This is what a drag on the Ribbon menu configuration
+/// page wrote in Obsidian 1.15.1: the third row dragged to the top moved
+/// its entry first, the first dragged to the bottom moved it last, and
+/// every value and every other key stayed as it was
+/// (`2026-12-26-graph-screenshot-ribbon-drag.json`, `s03`). A file with no
+/// map gets the fresh one first, as [`set_hidden`] does, and a button on
+/// the ribbon with no entry gets a `false` at the end before it moves.
+pub fn move_before(
+    layout: &mut Value,
+    item: &Item,
+    before: Option<&Item>,
+    ribbon: &[Item],
+) -> bool {
+    if before.is_some_and(|b| b.plugin == item.plugin) {
+        return false;
+    }
+    let Some(items) = hidden_items_mut(layout, ribbon) else {
+        return false;
+    };
     let mut changed = false;
-    let mut found = false;
-    for (key, value) in items.iter_mut() {
-        if item.owns(key) {
-            found = true;
-            if value.as_bool() != Some(hidden) {
-                *value = Value::Bool(hidden);
-                changed = true;
-            }
+    for shown in ribbon.iter().chain([item]).chain(before) {
+        if !items.keys().any(|key| shown.owns(key)) {
+            items.insert(shown.key(), Value::Bool(false));
+            changed = true;
         }
     }
-    if !found {
-        items.insert(item.key(), Value::Bool(hidden));
-        changed = true;
+    let Some(key) = items.keys().find(|key| item.owns(key)).cloned() else {
+        return changed;
+    };
+    let from = items.keys().position(|k| *k == key).unwrap_or(0);
+    let Some((key, value)) = items.shift_remove_entry(&key) else {
+        return changed;
+    };
+    let at = match before {
+        Some(before) => items.keys().position(|k| before.owns(k)),
+        // After the last entry of a button on the ribbon.
+        None => items
+            .keys()
+            .rposition(|k| ribbon.iter().any(|shown| shown.owns(k)))
+            .map(|ix| ix + 1),
     }
+    .unwrap_or(items.len());
+    changed |= at != from;
+    items.shift_insert(at, key, value);
     changed
 }
 
@@ -563,5 +649,156 @@ mod tests {
                 "bases:Create new base",
             ]
         );
+    }
+
+    fn keys(layout: &Value) -> Vec<String> {
+        hidden_items(Some(layout))
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect()
+    }
+
+    /// The 2026-12-26 probe's drags, one after the other on the fresh
+    /// vault's file (`s03`): the third row to the top wrote its entry
+    /// first, then the first row to the bottom wrote it last; every value
+    /// and every other key stayed, and the page and the ribbon followed.
+    #[test]
+    fn a_drag_moves_the_entry_and_the_ribbon_follows() {
+        let mut layout: Value = serde_json::from_str(FRESH).unwrap();
+        let canvas = by_plugin("canvas").unwrap();
+        let switcher = by_plugin("switcher").unwrap();
+        assert!(move_before(&mut layout, canvas, Some(switcher), &shown()));
+        let expected = FRESH.replace(
+            "      \"switcher:Open quick switcher\": false,\n      \"graph:Open graph view\": false,\n      \"canvas:Create new canvas\": false,\n",
+            "      \"canvas:Create new canvas\": false,\n      \"switcher:Open quick switcher\": false,\n      \"graph:Open graph view\": false,\n",
+        );
+        assert_eq!(pretty(&layout), expected);
+        let labels = |l: &Value| {
+            page(hidden_items(Some(l)), probe_plugins)
+                .0
+                .iter()
+                .map(|i| i.plugin)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            labels(&layout),
+            [
+                "canvas",
+                "switcher",
+                "graph",
+                "daily-notes",
+                "templates",
+                "command-palette",
+                "bases"
+            ]
+        );
+        // Dropped below the last row.
+        let ribbon = page(hidden_items(Some(&layout)), probe_plugins).0;
+        assert!(move_before(&mut layout, canvas, None, &ribbon));
+        assert_eq!(
+            keys(&layout),
+            [
+                "switcher:Open quick switcher",
+                "graph:Open graph view",
+                "daily-notes:Open today's daily note",
+                "templates:Insert template",
+                "command-palette:Open command palette",
+                "bases:Create new base",
+                "canvas:Create new canvas",
+            ]
+        );
+        assert_eq!(*labels(&layout).last().unwrap(), "canvas");
+        // Dropped where it already is: nothing to write.
+        let ribbon = page(hidden_items(Some(&layout)), probe_plugins).0;
+        assert!(!move_before(&mut layout, canvas, None, &ribbon));
+        let graph = by_plugin("graph").unwrap();
+        let daily = by_plugin("daily-notes").unwrap();
+        assert!(!move_before(&mut layout, graph, Some(daily), &ribbon));
+    }
+
+    /// The drag through the vault's own layout writer, on disk: a write that
+    /// only reorders `hiddenItems` is a change and reaches the file, which
+    /// is the probe's file with the canvas entry moved, byte for byte.
+    #[test]
+    fn a_drag_writes_workspace_json_as_obsidian_did() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = dir.path().join(".obsidian");
+        std::fs::create_dir_all(&config).unwrap();
+        std::fs::write(config.join("workspace.json"), FRESH).unwrap();
+        let vault = scoria_vault::Vault::open(dir.path()).unwrap();
+        let mut layout: Value = serde_json::from_str(FRESH).unwrap();
+        let canvas = by_plugin("canvas").unwrap();
+        move_before(&mut layout, canvas, by_plugin("switcher"), &shown());
+        vault.write_workspace_json(&layout).unwrap();
+        let written = std::fs::read_to_string(config.join("workspace.json")).unwrap();
+        assert_eq!(written, pretty(&layout));
+        assert!(written.find("canvas:").unwrap() < written.find("switcher:").unwrap());
+    }
+
+    /// A hidden button's entry keeps its place while the others move round
+    /// it, and putting it back puts it back there (`s04`: Delete turned the
+    /// entry `true` in place, the Other ribbon items row turned it `false`
+    /// in place and the button came back where it had been).
+    #[test]
+    fn a_hidden_entry_keeps_its_place() {
+        let mut layout: Value = serde_json::from_str(FRESH).unwrap();
+        let graph = by_plugin("graph").unwrap();
+        set_hidden(&mut layout, graph, &shown(), true);
+        let ribbon = page(hidden_items(Some(&layout)), probe_plugins).0;
+        assert!(!ribbon.contains(graph));
+        // The switcher dragged below the last row on the ribbon.
+        let switcher = by_plugin("switcher").unwrap();
+        assert!(move_before(&mut layout, switcher, None, &ribbon));
+        let k = keys(&layout);
+        assert_eq!(k[0], "graph:Open graph view");
+        assert_eq!(k.last().unwrap(), "switcher:Open quick switcher");
+        set_hidden(&mut layout, graph, &ribbon, false);
+        let (on, off) = page(hidden_items(Some(&layout)), probe_plugins);
+        assert!(off.is_empty());
+        assert_eq!(on[0].plugin, "graph");
+    }
+
+    /// With no map, the ribbon is the table's order; a button the map has
+    /// no entry for goes after the ones it has; and a drag on a file with
+    /// no `left-ribbon` writes the fresh map first, then moves the entry.
+    #[test]
+    fn the_order_without_a_map_and_without_an_entry() {
+        let order = |l: Option<&Value>| {
+            ordered(hidden_items(l))
+                .iter()
+                .map(|i| i.plugin)
+                .collect::<Vec<_>>()
+        };
+        let table: Vec<_> = ITEMS.iter().map(|i| i.plugin).collect();
+        assert_eq!(order(None), table);
+        let layout: Value = serde_json::from_str(FRESH).unwrap();
+        let with_map = order(Some(&layout));
+        assert_eq!(
+            with_map[..7],
+            table
+                .iter()
+                .copied()
+                .filter(|p| probe_plugins(p))
+                .collect::<Vec<_>>()[..]
+        );
+        assert_eq!(
+            with_map[7..],
+            ["zk-prefixer", "random-note", "audio-recorder", "workspaces"]
+        );
+        let mut bare = serde_json::json!({ "main": {}, "left": {}, "right": {}, "active": "a" });
+        let bases = by_plugin("bases").unwrap();
+        assert!(move_before(
+            &mut bare,
+            bases,
+            Some(by_plugin("switcher").unwrap()),
+            &shown()
+        ));
+        let k = keys(&bare);
+        assert_eq!(k.len(), 7);
+        assert_eq!(k[0], "bases:Create new base");
+        assert_eq!(k[1], "switcher:Open quick switcher");
+        let top: Vec<_> = bare.as_object().unwrap().keys().cloned().collect();
+        assert_eq!(top, ["main", "left", "right", "left-ribbon", "active"]);
     }
 }

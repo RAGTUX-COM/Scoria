@@ -12,6 +12,9 @@
 //! the modal, says `PDF Saved to <absolute path>` and opens the PDF in the
 //! system's viewer. Cancelled at the dialog, nothing is written and the
 //! modal stays open.
+//!
+//! The graph's **Copy screenshot** is here too: the view drawn by
+//! `scoria-export` ([`scoria_export::graph`]) and put on the clipboard.
 
 use super::*;
 use crate::export_modals::{ImageExportEvent, PdfExportEvent};
@@ -21,6 +24,69 @@ use scoria_export as ex;
 use scoria_formats::config::PdfExportSettings;
 
 impl Workspace {
+    /// **Copy screenshot** on the graph's More options, a local graph tab's
+    /// or the dock's Local graph tab: the view as drawn, a PNG of its size
+    /// in device pixels on a transparent ground, on the clipboard, and the
+    /// notice Obsidian 1.15.1 gave, "Screenshot copied to the clipboard."
+    /// (`graph-screenshot-ribbon-drag.mjs`, `s01`).
+    pub(super) fn copy_graph_screenshot(
+        &mut self,
+        target: &file_menu::Target,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let view = match target {
+            file_menu::Target::SideTab { .. } => Some(self.local_graph.clone()),
+            file_menu::Target::Leaf {
+                local_graph: true, ..
+            } => self.active_local_graph_view(),
+            _ => Some(self.graph.clone()),
+        };
+        let theme = cx.global::<Theme>().clone();
+        let ratio = window.scale_factor();
+        let line_height = f32::from(window.line_height());
+        let Some(shot) = view.and_then(|v| v.read(cx).screenshot(&theme, ratio, line_height))
+        else {
+            return;
+        };
+        cx.spawn(async move |this, cx| {
+            let made = cx
+                .background_executor()
+                .spawn(async move {
+                    let fonts = ex::Fonts::new(crate::assets::export_fonts());
+                    let png = ex::graph_png(&shot, &fonts)?;
+                    let written = crate::clipboard_extra::write_png(&png);
+                    Ok::<_, String>((png, written))
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                use crate::clipboard_extra::Written;
+                match made {
+                    Ok((png, written)) => {
+                        let written = match written {
+                            Written::Gpui => {
+                                let image = gpui::Image::from_bytes(gpui::ImageFormat::Png, png);
+                                cx.write_to_clipboard(ClipboardItem::new_image(&image));
+                                Ok(())
+                            }
+                            Written::Done => Ok(()),
+                            Written::Failed(why) => Err(why),
+                        };
+                        match written {
+                            Ok(()) => this.report("Screenshot copied to the clipboard.", cx),
+                            Err(why) => {
+                                this.report(format!("Could not copy the screenshot: {why}"), cx)
+                            }
+                        }
+                    }
+                    Err(why) => this.report(format!("Could not copy the screenshot: {why}"), cx),
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     /// The exports' check callbacks; `None` for any other id.
     pub(super) fn exports_can_run(&self, id: &str, cx: &App) -> Option<bool> {
         match id {

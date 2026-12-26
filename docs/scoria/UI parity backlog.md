@@ -2005,10 +2005,11 @@ row and its chevron are drawn, inert and tagged "not in Scoria yet", the page is
 options is now on every leaf's header, as 1.15.1 draws it: a canvas, a PDF, an image, an audio
 file and a video take the base's menu (`file_menu::Target::View`), the canvas's with Export as
 image; the graph and the empty tab take their splits (`Target::Leaf`), the graph's with
-Bookmark.... Still open: the ribbon page (the list, Delete, Other ribbon items, the drag), the
-Zoom level row's Restore default button, the graph's Copy screenshot, Settings embedded in the
-vault window (the toggle off), and the `separator-horizontal` icon Split down draws in every
-such menu, which is not cut yet.
+Bookmark.... Still open: ~~the ribbon page (the list, Delete, Other ribbon items, the drag)~~, ~~the
+Zoom level row's Restore default button~~, ~~the graph's Copy screenshot~~, Settings embedded in the
+vault window (the toggle off), and ~~the `separator-horizontal` icon Split down draws in every
+such menu, which is not cut yet~~. (The ribbon page and Restore default landed 2026-12-12, the
+icon is bundled, and the drag and Copy screenshot landed 2026-12-26: see below.)
 
 **Landed 2026-12-12, the ribbon page, Restore default and Settings as a modal** (issue #47),
 from the same probe. **Ribbon menu configuration** opens its page (`Page::RibbonMenu`,
@@ -2028,15 +2029,40 @@ drawn before the range (`rotate-ccw`, faint and inert at 0) and sets 0 through t
 `lucide-x` close; it owns the keyboard as the other modals do, since the workspace's hotkeys
 stand down while `modal` is set, so the Hotkeys tab still captures a chord the vault binds. A
 Settings window still up when the toggle goes off is brought forward until it is closed. Still
-open: the ribbon page's **drag** (drawn, inert, its tooltip saying so; what a reorder writes was
+open: ~~the ribbon page's **drag** (drawn, inert, its tooltip saying so; what a reorder writes was
 not read, nor whether the ribbon follows `hiddenItems`' key order, so Scoria's ribbon keeps its
-own order); **putting a button back** from Other ribbon items is built as the inverse of Delete
+own order)~~; ~~**putting a button back** from Other ribbon items is built as the inverse of Delete
 (the entry back to `false` in place) but that click was not driven, so a probe should confirm
-the write and where the button returns; the modal's size on a narrow window (Scoria uses
+the write and where the button returns~~ (both **landed 2026-12-26**, see the next paragraph); the modal's size on a narrow window (Scoria uses
 `min(90vw, 1100px)` by `80vh`, but a 2026-11-02 run measured the modal filling a 900-px window)
 and the close button's place, neither measured; whether a click outside the modal closes it
-(Scoria's does not); and the graph's Copy screenshot and the `separator-horizontal` icon as
-before.
+(Scoria's does not); and ~~the graph's Copy screenshot and the `separator-horizontal` icon as
+before~~ (the icon is bundled; Copy screenshot **landed 2026-12-26**).
+
+**Landed 2026-12-26, the ribbon page's drag and the graph's Copy screenshot**, from
+`tools/obsidian-probe/graph-screenshot-ribbon-drag.mjs` on Obsidian 1.15.1
+(`results/2026-12-26-graph-screenshot-ribbon-drag.json`). **The drag**: Obsidian's handle is a
+mouse drag (not an HTML5 one) that moves the rows under the pointer as it goes, the held row an
+empty place (`drag-ghost-hidden`) and its name under the pointer (`drag-reorder-ghost`); let go,
+it rewrites `left-ribbon.hiddenItems` with the button's entry in its new place and every value as
+it was, `workspace.json` at once, and the ribbon takes the order on the same frame and after a
+relaunch: the map's key order is the ribbon's order. Scoria's handle does the same
+(`ribbon::move_before`, `SettingsEvent::RibbonMove`, `Workspace::move_ribbon_button`), drawn the
+way the Command palette tab's pins are dragged, and the ribbon and the page draw in the map's
+order (`ribbon::ordered`); a button with no entry goes after the others, which is inferred. The
+handle is `tabindex="-1"` in Obsidian and its arrow keys, Space and Enter moved nothing, so it
+stays a mouse control here too. Putting a button back from Other ribbon items was driven too: the
+entry turned `false` in place and the button came back where it had been, which is what Scoria
+already did. **Copy screenshot** (`lucide-image`) is on the graph's More options, a local graph
+tab's More options and the dock's Local graph tab menu (`file_menu::Pick::CopyScreenshot`).
+Obsidian copied one `image/png`: the view's size in device pixels (1256 by 922 at a ratio of 1,
+892 by 826 for a 446 by 413 view at 2), a transparent ground, the nodes, links and labels where
+the view shows them, and the notice "Screenshot copied to the clipboard.". gpui cannot read a
+view's pixels, so Scoria draws the same state again with tiny-skia (`scoria_export::graph`, fed
+by `GraphView::screenshot`), labels in the app's Inter; on Wayland, whose gpui clipboard offers
+text only, `wl-copy` serves the PNG (`clipboard_extra::write_png`). Still open: what the
+local graph panes' Copy screenshot copies was not probed (Scoria copies the same picture of that
+view), nor the screenshot in the light theme (the probe's theme switch did not take).
 
 **Obsidian.** "Window frame style" sits in Settings → Interface with `hidden` (the Linux default),
 `custom` and `native`, needs a restart, and writes nothing under `.obsidian` — the choice is kept

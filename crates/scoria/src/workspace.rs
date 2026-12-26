@@ -5808,6 +5808,9 @@ impl Workspace {
                     SettingsEvent::Ribbon { plugin, hidden } => {
                         this.set_ribbon_hidden(plugin, *hidden, cx)
                     }
+                    SettingsEvent::RibbonMove { plugin, before } => {
+                        this.move_ribbon_button(plugin, *before, cx)
+                    }
                     SettingsEvent::PluginSetting { plugin, id, value } => {
                         this.change_plugin_setting(plugin, id, value.clone(), cx)
                     }
@@ -15160,6 +15163,7 @@ impl Workspace {
         let target = match self.active_backlinks_in_document() {
             _ if path.is_empty() => file_menu::Target::Leaf {
                 graph: self.mode == ViewMode::Graph,
+                local_graph: self.active_local_graph_view().is_some(),
             },
             Some(backlinks) if self.current.as_deref() == Some(path.as_str()) => {
                 file_menu::Target::Note { path, backlinks }
@@ -17952,7 +17956,9 @@ impl Workspace {
     /// random note and a new base, each while its plugin is on ([`ribbon::ITEMS`]).
     /// `workspace.json`'s `left-ribbon.hiddenItems` hides an entry by the plugin
     /// id its key starts with, which Settings' Ribbon menu configuration page
-    /// writes through [`Self::set_ribbon_hidden`]. Settings is not here:
+    /// writes through [`Self::set_ribbon_hidden`], and its key order is the
+    /// buttons' order ([`ribbon::ordered`]), which the page's drag writes
+    /// through [`Self::move_ribbon_button`]. Settings is not here:
     /// Obsidian 1.14 leaves `.side-dock-settings` empty and puts the gear in
     /// the sidebar's footer, the vault profile.
     fn render_ribbon(&self, theme: &Theme, cx: &mut Context<Self>) -> gpui::Div {
@@ -18050,9 +18056,10 @@ impl Workspace {
                     this.run_command(id, window, cx);
                 }))
         };
-        // The buttons, their icons and their names are `ribbon::ITEMS`'s.
-        let buttons: Vec<_> = ribbon::ITEMS
-            .iter()
+        // The buttons, their icons and their names are `ribbon::ITEMS`'s,
+        // in the order of `hiddenItems`.
+        let buttons: Vec<_> = ribbon::ordered(hidden_items)
+            .into_iter()
             .filter(|i| enabled(i.plugin) && !hidden(i.plugin))
             .map(|i| match i.command {
                 "random-note" => random_button(i.id, i.icon, i.label),
@@ -19593,6 +19600,40 @@ impl Workspace {
             settings::plugin_enabled(&state, p)
         });
         if ribbon::set_hidden(&mut fresh, item, &on_ribbon, hidden) {
+            if let Err(err) = self.write_layout_file(&state, &fresh, cx) {
+                self.report(format!("workspace.json could not be written: {err}"), cx);
+                return;
+            }
+            self.layout = Some(fresh);
+        }
+        self.push_ribbon_to_settings(cx);
+        cx.notify();
+    }
+
+    /// Settings' Ribbon menu configuration page: `plugin`'s button dragged
+    /// to just before `before`'s, or after the last when `None`, in
+    /// `left-ribbon.hiddenItems`. Obsidian 1.15.1 wrote `workspace.json` at
+    /// once and its ribbon took the new order on the same frame
+    /// (`2026-12-26-graph-screenshot-ribbon-drag.json`, `s03`), so this
+    /// writes now, as [`Self::set_ribbon_hidden`] does.
+    fn move_ribbon_button(
+        &mut self,
+        plugin: &str,
+        before: Option<&'static str>,
+        cx: &mut Context<Self>,
+    ) {
+        let (Some(state), Some(item)) = (self.state.clone(), ribbon::by_plugin(plugin)) else {
+            return;
+        };
+        self.sync_linked_tabs(cx);
+        self.sync_local_graph_tabs(cx);
+        self.sync_linked_views(cx);
+        let mut fresh = self.layout_json(cx);
+        let (on_ribbon, _) = ribbon::page(ribbon::hidden_items(Some(&fresh)), |p| {
+            settings::plugin_enabled(&state, p)
+        });
+        let before = before.and_then(ribbon::by_plugin);
+        if ribbon::move_before(&mut fresh, item, before, &on_ribbon) {
             if let Err(err) = self.write_layout_file(&state, &fresh, cx) {
                 self.report(format!("workspace.json could not be written: {err}"), cx);
                 return;
@@ -21415,6 +21456,7 @@ impl Workspace {
             // to, which the button made active before the menu opened.
             Pick::SplitRight => self.split(SplitDirection::Vertical, window, cx),
             Pick::SplitDown => self.split(SplitDirection::Horizontal, window, cx),
+            Pick::CopyScreenshot => self.copy_graph_screenshot(target, window, cx),
             // "Delete file" on the view header's menu: the same prompt the
             // Files view's Delete raises. The explorer's own menu is not
             // drawn here, so this is the one path that reaches it.
@@ -28873,7 +28915,13 @@ mod tests {
             (T::Folder("Notes".into()), file("Notes", true)),
             (tab(""), None),
             (T::Blank, None),
-            (T::Leaf { graph: true }, None),
+            (
+                T::Leaf {
+                    graph: true,
+                    local_graph: false,
+                },
+                None,
+            ),
             (
                 T::SideTab {
                     kind: "footnotes",

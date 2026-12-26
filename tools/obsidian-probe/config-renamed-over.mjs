@@ -17,6 +17,11 @@
 //        Obsidian's memory; a setting and a hotkey changed in Obsidian, read
 //        back out of Scoria (the next write's bytes, `list_commands`);
 //        Scoria's notices
+//   s03b four files of core plugins the first run left out (`daily-notes.json`,
+//        `templates.json`, `zk-prefixer.json`, `file-recovery.json`): written
+//        from outside in place and by rename, then saved by the plugin
+//   s03c with SCORIA_BIN: `workspace.json` renamed over by Scoria while
+//        Obsidian holds the vault, then written by Obsidian, three rounds
 //   s04  the version again
 //
 // Phases: fixtures | run. ONLY=<regex> picks steps. SCORIA_LD_LIBRARY_PATH is
@@ -309,6 +314,90 @@ await step('s03-scoria-beside', async (r) => {
     sc.close();
     await sleep(1500);
     r.listingAfterQuit = listing();
+  } finally {
+    child.kill('SIGTERM');
+    await sleep(500);
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+// Four more files of core plugins, which Obsidian does not read again
+// (config-outside-change.mjs): the outside write in place and by rename, then
+// the plugin's own save over each, which is where a renamed-over file could
+// tell.
+const MORE = [
+  { id: 'daily-notes', file: 'daily-notes.json', outside: '{"folder": "Daily@N@", "format": "YYYY-MM-DD"}\n' },
+  { id: 'templates', file: 'templates.json', outside: '{"folder": "Tpl@N@"}\n' },
+  { id: 'zk-prefixer', file: 'zk-prefixer.json', outside: '{"folder": "Zk@N@", "format": "YYYYMMDDHHmm"}\n' },
+  { id: 'file-recovery', file: 'file-recovery.json', outside: '{"intervalMinutes": 1@N@, "keepDays": 8}\n' },
+];
+await step('s03b-four-more-files', async (r) => {
+  r.files = {};
+  for (const t of MORE) {
+    const f = r.files[t.file] = { trials: [] };
+    const id = JSON.stringify(t.id);
+    f.enabled = await ev(`const p = app.internalPlugins.plugins[${id}]; if (!p.enabled) await p.enable(true); await sleep(300); return p.enabled;`);
+    for (const how of ['in place', 'rename']) {
+      const s = { how, inoBefore: ino(t.file), memBefore: await ev(options(t.id)) };
+      const bytes = outsideOf(t);
+      if (how === 'rename') await writeByRename(t.file, bytes); else fs.writeFileSync(cfg(t.file), bytes);
+      s.inoAfterOutside = ino(t.file);
+      s.followedMs = await until(() => ev(options(t.id)), s.memBefore, 3000);
+      s.memAfter = await ev(options(t.id));
+      // The plugin's own save, as its settings tab makes it.
+      s.act = await ev(`const p = app.internalPlugins.plugins[${id}]; const i = p.instance;
+        try { i.options = Object.assign({}, i.options, { mine: (i.options.mine || 0) + 1 });
+          if (typeof p.saveData === 'function') { await p.saveData(i.options); return 'plugin.saveData'; }
+          if (typeof i.saveSettings === 'function') { await i.saveSettings(p); return 'instance.saveSettings'; }
+          return 'no save found'; } catch (e) { return 'error: ' + e; }`);
+      s.fileAfterSave = await settle(t.file, 1000, 5000);
+      s.inoAfterSave = ino(t.file);
+      try { JSON.parse(s.fileAfterSave); s.parses = true; } catch { s.parses = false; }
+      s.notices = await notices();
+      f.trials.push(s);
+    }
+  }
+  r.listing = listing();
+});
+
+// `workspace.json`, which Obsidian never reads again while it runs: Scoria
+// renames a new file over it while Obsidian has the vault open, Obsidian then
+// changes its own layout and writes the file, and Scoria writes once more.
+await step('s03c-layout-renamed-over', async (r) => {
+  if (!SCORIA_BIN) { r.skipped = 'no SCORIA_BIN'; return; }
+  const home = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'sc-'));
+  const sock = path.join(home, 's.sock');
+  const child = spawn(SCORIA_BIN, [VAULT, '--control', sock], { env: { ...process.env, SCORIA_CONFIG_DIR: path.join(home, 'config'), ...(process.env.SCORIA_LD_LIBRARY_PATH ? { LD_LIBRARY_PATH: process.env.SCORIA_LD_LIBRARY_PATH } : {}) }, stdio: 'ignore' });
+  const parses = (text) => { try { JSON.parse(text); return true; } catch { return false; } };
+  const W = 'workspace.json';
+  try {
+    let sc = null;
+    for (let i = 0; i < 300 && !sc; i++) { try { sc = await scoriaClient(sock); } catch { await sleep(100); } }
+    if (!sc) throw new Error('no control socket');
+    await sc.call('wait_loaded', { timeout_ms: 60000 });
+    const steps = r.steps = [];
+    for (let i = 0; i < 3; i++) {
+      const s = { round: i, inoBefore: ino(W), before: read(W) };
+      // Scoria changes its layout; the file is renamed over a second later.
+      await sc.call('open_path', { path: ['Beta.md', 'Gamma.md', 'Alpha.md'][i] });
+      s.scoriaWroteMs = await until(() => ino(W), s.inoBefore, 5000);
+      s.inoAfterScoria = ino(W); s.afterScoriaParses = parses(await settle(W, 800, 4000));
+      // Obsidian holds the vault: its own layout change writes the file.
+      const mine = read(W);
+      s.obsidianAct = await ev(`await app.workspace.openLinkText(${JSON.stringify(['Gamma', 'Alpha', 'Beta'][i])}, '', ${i === 1}); return app.workspace.getActiveFile()?.path;`);
+      s.obsidianWroteMs = await until(() => read(W), mine, 8000);
+      const theirs = await settle(W, 1200, 6000);
+      s.inoAfterObsidian = ino(W); s.afterObsidianParses = parses(theirs);
+      s.obsidianWroteItsLayout = (theirs || '').includes(['Gamma.md', 'Alpha.md', 'Beta.md'][i]);
+      s.obsidianNotices = await notices(); s.scoriaNotices = (await sc.call('state')).notices;
+      steps.push(s);
+    }
+    r.obsidianAlive = await ev(`return typeof app.workspace.getLeaf === 'function';`);
+    r.listing = listing();
+    await sc.call('quit').catch(() => {});
+    sc.close();
+    await sleep(1500);
+    r.finalParses = parses(read(W)); r.listingAfterQuit = listing();
   } finally {
     child.kill('SIGTERM');
     await sleep(500);

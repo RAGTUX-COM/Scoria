@@ -127,6 +127,78 @@ pub fn write_no_follow_synced(path: &Path, bytes: &[u8]) -> std::io::Result<()> 
     write_whole(path, bytes, Some(&|file| file.sync_data()))
 }
 
+/// Writes a file that must be new: it is made only if nothing has the name
+/// at the moment of the open (`O_CREAT | O_EXCL`, which no link at the name
+/// gets through either, broken or not), and otherwise the answer is
+/// [`std::io::ErrorKind::AlreadyExists`] and nothing is touched. A check that
+/// the name is free followed by [`write_no_follow`] would empty a file
+/// another program (a sync tool) put there in between. A write that fails
+/// half way (a full disk) takes the file away again. Not waited for, like
+/// [`write_no_follow`].
+pub fn write_new_no_follow(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let _writing = Writing::start();
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW);
+    }
+    let mut file = options.open(path)?;
+    let written = file.write_all(bytes);
+    if written.is_err() {
+        drop(file);
+        std::fs::remove_file(path).ok();
+    }
+    written
+}
+
+/// Renames `from` to `to` only if nothing is at `to` at the moment of the
+/// rename, where the system can say so in one call: `renameat2` with
+/// `RENAME_NOREPLACE` on Linux, `renamex_np` with `RENAME_EXCL` on macOS.
+/// Something there is [`std::io::ErrorKind::AlreadyExists`], and nothing
+/// moves. Where the call is missing or refused as unknown (a Linux kernel
+/// before 3.15, a file system that does not take the flag), and on Windows
+/// and the rest, this is [`std::fs::rename`], which replaces: the caller's
+/// own check that `to` is free is all there is then.
+pub fn rename_no_replace(from: &Path, to: &Path) -> std::io::Result<()> {
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let c = |p: &Path| {
+            std::ffi::CString::new(p.as_os_str().as_bytes())
+                .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))
+        };
+        let (old, new) = (c(from)?, c(to)?);
+        // On Linux the system call and not glibc's wrapper, which an older
+        // glibc lacks: a kernel without it answers ENOSYS.
+        #[cfg(target_os = "linux")]
+        let answer = unsafe {
+            libc::syscall(
+                libc::SYS_renameat2,
+                libc::AT_FDCWD,
+                old.as_ptr(),
+                libc::AT_FDCWD,
+                new.as_ptr(),
+                libc::RENAME_NOREPLACE,
+            )
+        };
+        #[cfg(target_os = "macos")]
+        let answer = unsafe { libc::renamex_np(old.as_ptr(), new.as_ptr(), libc::RENAME_EXCL) };
+        if answer == 0 {
+            return Ok(());
+        }
+        let err = std::io::Error::last_os_error();
+        // ENOTSUP is EOPNOTSUPP on Linux and its own number on macOS.
+        let unknown = [libc::ENOSYS, libc::EINVAL, libc::EOPNOTSUPP, libc::ENOTSUP];
+        if !err.raw_os_error().is_some_and(|n| unknown.contains(&n)) {
+            return Err(err);
+        }
+    }
+    std::fs::rename(from, to)
+}
+
 /// Whether a failed sync says only that this kind of file has none (a pipe,
 /// some network and FUSE mounts): the write itself went through. Taken for
 /// a failure, such a mount would refuse every save and put the old bytes

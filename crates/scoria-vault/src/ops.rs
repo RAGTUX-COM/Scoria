@@ -142,9 +142,34 @@ const TAKEN_TRIES: usize = 64;
 /// Whether `to` names the same entry as `from` in another case, which a
 /// case-insensitive file system has: renaming `a.md` to `A.md` there is not
 /// a move onto something else.
+///
+/// The entries themselves are compared, never what they point at: on a
+/// case-sensitive file system a link `a.md` to the note `A.md` resolves to
+/// the same file, and taking the two for one entry would put the link over
+/// the note. On Unix the two names have to give the same device and inode
+/// without following a link; elsewhere neither may be a link, and the two
+/// must resolve to the same path.
 fn same_entry(from: &str, to: &str, from_abs: &Path, to_abs: &Path) -> bool {
-    from.eq_ignore_ascii_case(to)
-        && std::fs::canonicalize(from_abs).ok() == std::fs::canonicalize(to_abs).ok()
+    if !from.eq_ignore_ascii_case(to) {
+        return false;
+    }
+    let (Ok(a), Ok(b)) = (
+        std::fs::symlink_metadata(from_abs),
+        std::fs::symlink_metadata(to_abs),
+    ) else {
+        return false;
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        a.dev() == b.dev() && a.ino() == b.ino()
+    }
+    #[cfg(not(unix))]
+    {
+        !a.file_type().is_symlink()
+            && !b.file_type().is_symlink()
+            && std::fs::canonicalize(from_abs).ok() == std::fs::canonicalize(to_abs).ok()
+    }
 }
 
 /// The folder part of a vault path (`""` at the root).
@@ -224,6 +249,18 @@ impl Vault {
     }
 
     fn numbered_path(&self, folder: &str, stem: &str, ext: &str, first: usize) -> String {
+        self.numbered_path_where(folder, stem, ext, first, |rel| self.exists(rel))
+    }
+
+    /// [`Vault::numbered_path`] with `taken` saying which names are not free.
+    fn numbered_path_where(
+        &self,
+        folder: &str,
+        stem: &str,
+        ext: &str,
+        first: usize,
+        taken: impl Fn(&str) -> bool,
+    ) -> String {
         let with_ext = |name: &str| {
             if ext.is_empty() {
                 join(folder, name)
@@ -232,13 +269,13 @@ impl Vault {
             }
         };
         let plain = with_ext(stem);
-        if !self.exists(&plain) {
+        if !taken(&plain) {
             return plain;
         }
         let mut n = first;
         loop {
             let candidate = with_ext(&format!("{stem} {n}"));
-            if !self.exists(&candidate) {
+            if !taken(&candidate) {
                 return candidate;
             }
             n += 1;
@@ -595,12 +632,15 @@ impl Vault {
             std::fs::create_dir_all(parent).map_err(io("create folder", parent))?;
         }
         let moved = self.rename_plan(from, to);
+        race_point(&to_abs);
         // The destination is free, or `from` itself in another case, or a
         // link that points at nothing: the check passes those, and the
-        // last two the rename has to go over.
-        let over = same_entry(from, to, &from_abs, &to_abs)
-            || std::fs::symlink_metadata(&to_abs).is_ok_and(|m| m.file_type().is_symlink());
-        race_point(&to_abs);
+        // last two the rename has to go over. Anything else found here
+        // arrived after the check, and the rename refuses it.
+        let broken_link = std::fs::symlink_metadata(&to_abs)
+            .is_ok_and(|m| m.file_type().is_symlink())
+            && std::fs::metadata(&to_abs).is_err();
+        let over = broken_link || same_entry(from, to, &from_abs, &to_abs);
         let renamed = if over {
             std::fs::rename(&from_abs, &to_abs)
         } else {
@@ -665,19 +705,17 @@ impl Vault {
             Some((s, e)) if !s.is_empty() && abs.is_file() => (s, e),
             _ => (name, ""),
         };
-        // What another program puts at the free name after the check is not
-        // replaced: the next number is tried ([`crate::rename_no_replace`]).
+        // Nothing in `.trash` is ever gone over: a name anything has, a link
+        // to nothing included, is taken, and what another program puts at
+        // the free name after the check is not replaced either; the next
+        // number is tried ([`crate::rename_no_replace`]).
+        let taken = |rel: &str| std::fs::symlink_metadata(self.absolute(rel)).is_ok();
         let mut tries = 0;
         loop {
-            let target = self.numbered_path(".trash", stem, ext, 2);
+            let target = self.numbered_path_where(".trash", stem, ext, 2, taken);
             let target_abs = self.entry_path(&target)?;
-            let over = std::fs::symlink_metadata(&target_abs).is_ok();
             race_point(&target_abs);
-            let moved = if over {
-                std::fs::rename(&abs, &target_abs)
-            } else {
-                crate::rename_no_replace(&abs, &target_abs)
-            };
+            let moved = crate::rename_no_replace(&abs, &target_abs);
             match moved {
                 Err(err)
                     if err.kind() == std::io::ErrorKind::AlreadyExists && tries < TAKEN_TRIES =>
@@ -1165,6 +1203,70 @@ mod tests {
         assert_eq!(fs::read_to_string(r.join(".trash/A.md")).unwrap(), "theirs");
         assert_eq!(fs::read_to_string(r.join(".trash/A 2.md")).unwrap(), "a");
         assert!(!r.join("A.md").exists());
+    }
+
+    /// A case-sensitive file system: `a.md` a link to the note `A.md`
+    /// resolves to the same file, but it is another entry, and renaming it
+    /// to `A.md` would put the link over the note.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_link_is_never_renamed_over_the_note_it_points_at() {
+        let (dir, mut v) = vault();
+        let r = dir.path();
+        std::os::unix::fs::symlink("A.md", r.join("a.md")).unwrap();
+        assert!(matches!(
+            v.check_rename("a.md", "A.md"),
+            Err(OpError::DestinationExists)
+        ));
+        assert!(matches!(
+            v.rename("a.md", "A.md"),
+            Err(OpError::DestinationExists)
+        ));
+        assert!(!fs::symlink_metadata(r.join("A.md"))
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        assert_eq!(fs::read_to_string(r.join("A.md")).unwrap(), "a");
+        assert!(fs::symlink_metadata(r.join("a.md"))
+            .unwrap()
+            .file_type()
+            .is_symlink());
+    }
+
+    /// A link that appears at the destination after the check, one that
+    /// points at a file, is not gone over as a broken one is.
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[test]
+    fn a_rename_never_replaces_a_link_that_appears_at_the_destination() {
+        let (dir, mut v) = vault();
+        let r = dir.path();
+        let target = r.join("Sub/S.md");
+        race_once(move |path| std::os::unix::fs::symlink(&target, path).unwrap());
+        assert!(matches!(
+            v.rename("A.md", "B.md"),
+            Err(OpError::DestinationExists)
+        ));
+        assert_eq!(fs::read_to_string(r.join("A.md")).unwrap(), "a");
+        assert!(fs::symlink_metadata(r.join("B.md"))
+            .unwrap()
+            .file_type()
+            .is_symlink());
+    }
+
+    /// Nothing in `.trash` is gone over, a link to nothing included.
+    #[cfg(unix)]
+    #[test]
+    fn a_local_trash_never_goes_over_a_broken_link_there() {
+        let (dir, mut v) = vault();
+        let r = dir.path();
+        fs::create_dir(r.join(".trash")).unwrap();
+        std::os::unix::fs::symlink(r.join("nowhere"), r.join(".trash/A.md")).unwrap();
+        v.trash("A.md", TrashOption::Local).unwrap();
+        assert!(fs::symlink_metadata(r.join(".trash/A.md"))
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        assert_eq!(fs::read_to_string(r.join(".trash/A 2.md")).unwrap(), "a");
     }
 
     #[test]

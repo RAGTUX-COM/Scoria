@@ -88,6 +88,11 @@ struct Last {
     hash: Option<u64>,
 }
 
+/// How many bytes at the end of what was read the index keeps a hash of:
+/// enough to tell a file that was replaced from one that only grew, without
+/// reading a long last line again before every question.
+const PRINT: u64 = 4096;
+
 /// What the store knows of its file: every snapshot's path, time and place,
 /// and how far the file has been read.
 #[derive(Debug, Default)]
@@ -97,21 +102,23 @@ struct Index {
     last: HashMap<Arc<str>, Last>,
     /// The bytes read: the file up to and including its last newline.
     len: u64,
-    /// The last line read, where it starts and a hash of its bytes: the same
-    /// bytes in the same place say the file is the one read, grown at most.
-    tail_start: u64,
-    tail_hash: u64,
+    /// A hash of the last [`PRINT`] bytes read and of [`Index::len`]: the
+    /// same bytes in the same place say the file is the one read, grown at
+    /// most.
+    print: u64,
     /// The file's device and inode, where there are such things: a pruning
     /// store writes a new file over the old one.
     id: Option<(u64, u64)>,
+    /// A whole record at the very end with no newline after it (written by
+    /// something that does not end its lines, or by a crash just before
+    /// the newline): shown, but not counted as read, so the line it becomes
+    /// is read again.
+    open: Option<Entry>,
 }
 
 impl Index {
     fn push(&mut self, path: &str, ts: i64, offset: u64, len: u64) {
-        let path = match self.last.get_key_value(path) {
-            Some((key, _)) => key.clone(),
-            None => Arc::from(path),
-        };
+        let path = self.intern(path);
         let entry = self.entries.len();
         self.entries.push(Entry {
             path: path.clone(),
@@ -133,41 +140,87 @@ impl Index {
         }
     }
 
-    /// Whether `f` still holds, at the same place, the last line read.
-    fn tail_matches(&self, f: &mut File) -> std::io::Result<bool> {
+    fn intern(&self, path: &str) -> Arc<str> {
+        match self.last.get_key_value(path) {
+            Some((key, _)) => key.clone(),
+            None => Arc::from(path),
+        }
+    }
+
+    /// Whether `f` still holds, at the same place, the end of what was read.
+    fn print_matches(&self, f: &mut File) -> std::io::Result<bool> {
         if self.len == 0 {
             return Ok(true);
         }
-        let mut line = vec![0; (self.len - self.tail_start) as usize];
-        f.seek(SeekFrom::Start(self.tail_start))?;
-        if f.read_exact(&mut line).is_err() {
-            return Ok(false);
-        }
-        Ok(hash_bytes(&line) == self.tail_hash)
+        Ok(print(f, self.len).ok() == Some(self.print))
     }
 
     /// Reads the lines of `f` past [`Index::len`]. A last line with no
-    /// newline yet is left for later; a line that is not a snapshot is
+    /// newline yet is not counted as read; a line that is not a snapshot is
     /// passed over.
     fn scan(&mut self, f: &mut File) -> std::io::Result<()> {
+        self.open = None;
         f.seek(SeekFrom::Start(self.len))?;
-        let mut reader = std::io::BufReader::with_capacity(1 << 18, f);
+        let mut reader = std::io::BufReader::with_capacity(1 << 18, &mut *f);
         let mut line = Vec::new();
+        let start = self.len;
         loop {
             line.clear();
             reader.read_until(b'\n', &mut line)?;
-            if line.last() != Some(&b'\n') {
-                return Ok(());
-            }
             let offset = self.len;
             let len = line.len() as u64;
-            if let Ok(head) = serde_json::from_slice::<Head>(&line) {
+            let head = serde_json::from_slice::<Head>(&line).ok();
+            if line.last() != Some(&b'\n') {
+                if let Some(head) = head {
+                    self.open = Some(Entry {
+                        path: self.intern(&head.path),
+                        ts: head.ts,
+                        offset,
+                        len,
+                    });
+                }
+                break;
+            }
+            if let Some(head) = head {
                 self.push(&head.path, head.ts, offset, len);
             }
-            self.tail_start = offset;
-            self.tail_hash = hash_bytes(&line);
             self.len = offset + len;
         }
+        drop(reader);
+        if self.len != start {
+            self.print = print(f, self.len)?;
+        }
+        Ok(())
+    }
+
+    /// `path`'s entries, the open one included.
+    fn of<'a>(&'a self, path: &'a str) -> impl Iterator<Item = &'a Entry> + 'a {
+        self.entries
+            .iter()
+            .chain(self.open.iter())
+            .filter(move |e| &*e.path == path)
+    }
+}
+
+/// Where a test may change the file under a store.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Point {
+    /// [`SnapshotStore::of`], between reading the index and the lines.
+    Read,
+    /// [`SnapshotStore::prune`], between reading the index and the copy.
+    Copy,
+    /// [`SnapshotStore::prune`], between the copy and the rename.
+    Rename,
+}
+
+#[cfg(test)]
+#[derive(Default)]
+struct Hook(Option<Box<dyn FnMut(Point) + Send>>);
+
+#[cfg(test)]
+impl std::fmt::Debug for Hook {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("Hook")
     }
 }
 
@@ -181,6 +234,8 @@ pub struct SnapshotStore {
     memory: Vec<Snapshot>,
     /// The file's index, read the first time it is needed.
     index: Option<Index>,
+    #[cfg(test)]
+    hook: Hook,
 }
 
 impl SnapshotStore {
@@ -203,14 +258,23 @@ impl SnapshotStore {
     pub fn at(file: Option<PathBuf>) -> SnapshotStore {
         SnapshotStore {
             file,
-            memory: Vec::new(),
-            index: None,
+            ..SnapshotStore::default()
         }
     }
 
     pub fn file(&self) -> Option<&Path> {
         self.file.as_deref()
     }
+
+    #[cfg(test)]
+    fn poke(&mut self, point: Point) {
+        if let Some(hook) = &mut self.hook.0 {
+            hook(point);
+        }
+    }
+
+    #[cfg(not(test))]
+    fn poke(&mut self, _: Point) {}
 
     /// Every snapshot, oldest first, read whole from the file. A line that
     /// does not parse is skipped.
@@ -246,7 +310,7 @@ impl SnapshotStore {
         let id = file_id(&meta);
         let same = match &self.index {
             Some(index) => {
-                index.id == id && meta.len() >= index.len && index.tail_matches(&mut f)?
+                index.id == id && meta.len() >= index.len && index.print_matches(&mut f)?
             }
             None => false,
         };
@@ -259,6 +323,8 @@ impl SnapshotStore {
         let index = self.index.as_mut().expect("just set");
         if meta.len() > index.len {
             index.scan(&mut f)?;
+        } else {
+            index.open = None;
         }
         Ok(())
     }
@@ -278,10 +344,11 @@ impl SnapshotStore {
         let mut out = Vec::new();
         for attempt in 0..2 {
             let _ = self.sync();
+            self.poke(Point::Read);
             let Some(index) = &self.index else {
                 return Vec::new();
             };
-            let entries: Vec<&Entry> = index.entries.iter().filter(|e| &*e.path == path).collect();
+            let entries: Vec<&Entry> = index.of(path).collect();
             let whole;
             (out, whole) = read_entries(&file, &entries);
             if whole {
@@ -305,7 +372,10 @@ impl SnapshotStore {
                 let _ = self.sync();
                 self.index
                     .iter()
-                    .flat_map(|index| index.last.keys().map(|p| p.to_string()))
+                    .flat_map(|index| {
+                        let open = index.open.iter().map(|e| &e.path);
+                        index.last.keys().chain(open).map(|p| p.to_string())
+                    })
                     .collect()
             }
         };
@@ -326,14 +396,26 @@ impl SnapshotStore {
             return Some((last.ts, Some(hash(&last.data))));
         };
         let index = self.index.as_mut()?;
+        let hash_of = |e: &Entry| read_entries(file, &[e]).0.first().map(|s| hash(&s.data));
+        // The open record, when it is the last: its hash is not kept, as
+        // the line it becomes is read again.
+        let last_ts = index.last.get(path).map_or(i64::MIN, |l| l.ts);
+        if let Some(open) = index
+            .open
+            .as_ref()
+            .filter(|e| &*e.path == path && e.ts >= last_ts)
+        {
+            if now - open.ts < interval_ms {
+                return Some((open.ts, None));
+            }
+            return Some((open.ts, hash_of(open)));
+        }
         let last = index.last.get_mut(path)?;
         if now - last.ts < interval_ms {
             return Some((last.ts, None));
         }
         if last.hash.is_none() {
-            let entry = &index.entries[last.entry];
-            let (read, _) = read_entries(file, &[entry]);
-            last.hash = read.first().map(|s| hash(&s.data));
+            last.hash = hash_of(&index.entries[last.entry]);
         }
         Some((last.ts, last.hash))
     }
@@ -363,6 +445,7 @@ impl SnapshotStore {
             Some(file) => {
                 let mut line = serde_json::to_string(&record).map_err(std::io::Error::other)?;
                 line.push('\n');
+                let _lock = lock(file);
                 append(file, line.as_bytes())?;
                 // The new line is indexed by the next question, with
                 // whatever another store appended around it.
@@ -375,58 +458,77 @@ impl SnapshotStore {
     /// Drops every snapshot older than `keep_ms` before `now`. The file is
     /// rewritten only when something goes: the lines kept are copied as
     /// they are, and so is anything appended since the index was read.
+    ///
+    /// Another Scoria's store takes the same lock for its appends, prunes
+    /// and clears, so none of them lands while the copy is made. An older
+    /// Scoria takes none, so the file is looked at once more just before
+    /// the rename: when it is no longer the file copied, at the length
+    /// copied, nothing is renamed and nothing is pruned.
     pub fn prune(&mut self, now: i64, keep_ms: i64) -> std::io::Result<usize> {
         let Some(file) = self.file.clone() else {
             let before = self.memory.len();
             self.memory.retain(|s| now - s.ts <= keep_ms);
             return Ok(before - self.memory.len());
         };
+        let _lock = lock(&file);
         self.sync()?;
         let Some(index) = self.index.take() else {
             return Ok(0);
         };
-        let kept: Vec<&Entry> = index
+        let dropped = index
             .entries
             .iter()
-            .filter(|e| now - e.ts <= keep_ms)
-            .collect();
-        let dropped = index.entries.len() - kept.len();
+            .filter(|e| now - e.ts > keep_ms)
+            .count();
         if dropped == 0 {
             self.index = Some(index);
             return Ok(0);
         }
+        self.poke(Point::Copy);
         let mut src = File::open(&file)?;
-        if file_id(&src.metadata()?) != index.id || !index.tail_matches(&mut src)? {
-            // Replaced since the index was read: another store has pruned.
+        let src_meta = src.metadata()?;
+        if file_id(&src_meta) != index.id
+            || src_meta.len() < index.len
+            || !index.print_matches(&mut src)?
+        {
+            // Replaced since the index was read.
             return Ok(0);
         }
-        let tmp = file.with_extension("jsonl.tmp");
-        let mut out = std::io::BufWriter::new(File::create(&tmp)?);
-        let mut fresh = Index::default();
-        let mut line = Vec::new();
-        for e in &kept {
-            line.resize(e.len as usize, 0);
-            src.seek(SeekFrom::Start(e.offset))?;
-            src.read_exact(&mut line)?;
-            out.write_all(&line)?;
-            fresh.push(&e.path, e.ts, fresh.len, e.len);
-            fresh.tail_start = fresh.len;
-            fresh.tail_hash = hash_bytes(&line);
-            fresh.len += e.len;
+        sweep_temps(&file);
+        let (tmp, out) = temp_beside(&file)?;
+        let copied = copy_kept(&index, now, keep_ms, &mut src, out);
+        let (fresh, rest, out) = match copied {
+            Ok(copied) => copied,
+            Err(e) => {
+                std::fs::remove_file(&tmp).ok();
+                return Err(e);
+            }
+        };
+        self.poke(Point::Rename);
+        let copied_to = index.len + rest;
+        let still = std::fs::metadata(&file)
+            .is_ok_and(|m| file_id(&m) == file_id(&src_meta) && m.len() == copied_to)
+            && File::open(&file)
+                .and_then(|mut f| print(&mut f, copied_to))
+                .ok()
+                == print(&mut src, copied_to).ok();
+        if !still {
+            drop(out);
+            std::fs::remove_file(&tmp).ok();
+            return Ok(0);
         }
-        src.seek(SeekFrom::Start(index.len))?;
-        let rest = std::io::copy(&mut src, &mut out)?;
-        let out = out.into_inner().map_err(|e| e.into_error())?;
-        out.sync_all()?;
         if fresh.len + rest == 0 {
             drop(out);
-            std::fs::remove_file(&tmp)?;
+            std::fs::remove_file(&tmp).ok();
             remove(&file)?;
+            self.index = Some(Index::default());
             return Ok(dropped);
         }
-        fresh.id = file_id(&out.metadata()?);
         drop(out);
-        std::fs::rename(&tmp, &file)?;
+        if let Err(e) = crate::rename_over(&tmp, &file) {
+            std::fs::remove_file(&tmp).ok();
+            return Err(e);
+        }
         self.index = Some(fresh);
         Ok(dropped)
     }
@@ -436,10 +538,127 @@ impl SnapshotStore {
         self.index = None;
         self.memory.clear();
         match &self.file {
-            Some(file) => remove(file),
+            Some(file) => {
+                let _lock = lock(file);
+                remove(file)
+            }
             None => Ok(()),
         }
     }
+}
+
+/// The lines of `index` no older than `keep_ms` before `now` copied from
+/// `src` into `out`, and then whatever `src` holds past what was read; the
+/// new file's index (which ends with the kept lines), the length of what
+/// followed, and `out`, its bytes waited for.
+fn copy_kept(
+    index: &Index,
+    now: i64,
+    keep_ms: i64,
+    src: &mut File,
+    out: File,
+) -> std::io::Result<(Index, u64, File)> {
+    let mut out = std::io::BufWriter::new(out);
+    let mut fresh = Index::default();
+    let mut line = Vec::new();
+    for e in index.entries.iter().filter(|e| now - e.ts <= keep_ms) {
+        line.resize(e.len as usize, 0);
+        src.seek(SeekFrom::Start(e.offset))?;
+        src.read_exact(&mut line)?;
+        out.write_all(&line)?;
+        fresh.push(&e.path, e.ts, fresh.len, e.len);
+        fresh.len += e.len;
+    }
+    src.seek(SeekFrom::Start(index.len))?;
+    let rest = std::io::copy(src, &mut out)?;
+    let mut out = out.into_inner().map_err(|e| e.into_error())?;
+    out.sync_all()?;
+    fresh.id = file_id(&out.metadata()?);
+    if fresh.len > 0 {
+        fresh.print = print(&mut out, fresh.len)?;
+    }
+    Ok((fresh, rest, out))
+}
+
+/// The lock a store holds while it appends, prunes or clears: an advisory
+/// lock on `<file>.lock`, which is never removed. `None` where the file
+/// system has no locks, and the store goes on without.
+fn lock(file: &Path) -> Option<File> {
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir).ok()?;
+    }
+    let mut name = file.as_os_str().to_os_string();
+    name.push(".lock");
+    let lock = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(name)
+        .ok()?;
+    lock.lock().ok()?;
+    Some(lock)
+}
+
+/// A new temporary file beside `file`, named as the config files' are
+/// (`.<file>.<pid>-<n>.scoria-tmp`, [`crate::write_config_file`]), so two
+/// prunes never write into one.
+fn temp_beside(file: &Path) -> std::io::Result<(PathBuf, File)> {
+    let (Some(dir), Some(name)) = (file.parent(), file.file_name()) else {
+        return Err(std::io::ErrorKind::InvalidInput.into());
+    };
+    for _ in 0..8 {
+        let n = crate::CONFIG_TEMPS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let temp = dir.join(format!(
+            ".{}.{}-{n}{}",
+            name.to_string_lossy(),
+            std::process::id(),
+            crate::CONFIG_TEMP_SUFFIX
+        ));
+        match std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(&temp)
+        {
+            Ok(f) => return Ok((temp, f)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Err(std::io::ErrorKind::AlreadyExists.into())
+}
+
+/// Removes the temporary files a prune of `file` left when its process
+/// ended half way. Called with the lock held, when no other prune that
+/// takes it can be writing one.
+fn sweep_temps(file: &Path) {
+    let (Some(dir), Some(name)) = (file.parent(), file.file_name()) else {
+        return;
+    };
+    let prefix = format!(".{}.", name.to_string_lossy());
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let other = entry.file_name();
+        let other = other.to_string_lossy();
+        if other.starts_with(&prefix) && crate::is_config_temp(&other) {
+            std::fs::remove_file(entry.path()).ok();
+        }
+    }
+}
+
+/// A hash of the [`PRINT`] bytes of `f` that end at `len`, and of `len`.
+fn print(f: &mut File, len: u64) -> std::io::Result<u64> {
+    use std::hash::{Hash, Hasher};
+    let start = len.saturating_sub(PRINT);
+    let mut bytes = vec![0; (len - start) as usize];
+    f.seek(SeekFrom::Start(start))?;
+    f.read_exact(&mut bytes)?;
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    len.hash(&mut h);
+    bytes.hash(&mut h);
+    Ok(h.finish())
 }
 
 /// `entries`' snapshots, read from `file` one line each; and whether every
@@ -510,13 +729,6 @@ fn file_id(meta: &std::fs::Metadata) -> Option<(u64, u64)> {
 #[cfg(not(unix))]
 fn file_id(_: &std::fs::Metadata) -> Option<(u64, u64)> {
     None
-}
-
-fn hash_bytes(bytes: &[u8]) -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    bytes.hash(&mut h);
-    h.finish()
 }
 
 /// Sixteen hex digits for a vault folder, as the fold records name theirs.
@@ -884,6 +1096,199 @@ mod tests {
         assert_eq!(store.prune(10_000, 1).unwrap(), 5);
         assert!(!file.exists());
         assert!(store.paths().is_empty());
+    }
+
+    /// Runs `change` once, at `point`, the first time the store gets there.
+    fn at_point(store: &mut SnapshotStore, point: Point, change: impl FnOnce() + Send + 'static) {
+        let mut change = Some(change);
+        store.hook = Hook(Some(Box::new(move |p| {
+            if p == point {
+                if let Some(change) = change.take() {
+                    change();
+                }
+            }
+        })));
+    }
+
+    /// `text` put in place of `file` as a pruning store does: a new file
+    /// renamed over it.
+    fn replace(file: &Path, text: &str) {
+        let tmp = file.with_extension("other");
+        std::fs::write(&tmp, text).unwrap();
+        std::fs::rename(&tmp, file).unwrap();
+    }
+
+    /// An older Scoria (which takes no lock) appends while the prune copies:
+    /// its line is copied too, and the prune still drops what it should.
+    #[test]
+    fn a_prune_keeps_a_line_appended_after_its_index_was_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("v.jsonl");
+        std::fs::write(
+            &file,
+            [line("A.md", 0, "a"), line("B.md", 1000, "b")].concat(),
+        )
+        .unwrap();
+        let mut store = SnapshotStore::at(Some(file.clone()));
+        let other = file.clone();
+        at_point(&mut store, Point::Copy, move || {
+            append(&other, line("C.md", 1500, "c").as_bytes()).unwrap();
+        });
+        assert_eq!(store.prune(2000, 1500).unwrap(), 1);
+        let paths: Vec<_> = old_reader(&file).into_iter().map(|s| s.path).collect();
+        assert_eq!(paths, ["B.md", "C.md"]);
+        assert_eq!(store.paths(), ["B.md", "C.md"]);
+    }
+
+    /// The file was replaced between the index and the copy (an older
+    /// Scoria pruned or cleared it and wrote more): the prune copies
+    /// nothing from offsets that are no longer the lines it read, and
+    /// leaves the new file as it is.
+    #[test]
+    fn a_prune_leaves_a_file_replaced_before_its_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("v.jsonl");
+        std::fs::write(
+            &file,
+            [line("A.md", 0, "a"), line("B.md", 1000, "b")].concat(),
+        )
+        .unwrap();
+        let mut store = SnapshotStore::at(Some(file.clone()));
+        let newer: String = (0..6)
+            .map(|i| line("New.md", 1900 + i, "new text"))
+            .collect();
+        let (other, text) = (file.clone(), newer.clone());
+        at_point(&mut store, Point::Copy, move || replace(&other, &text));
+        assert_eq!(store.prune(2000, 1500).unwrap(), 0);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), newer);
+        assert_eq!(store.paths(), ["New.md"]);
+    }
+
+    /// The file changed while the copy was made, by a store that takes no
+    /// lock: cleared and written again, or appended to. Nothing is renamed
+    /// over it and nothing it holds is lost.
+    #[test]
+    fn a_prune_renames_nothing_over_a_file_changed_during_its_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("v.jsonl");
+        let old = [line("A.md", 0, "a"), line("B.md", 1000, "b")].concat();
+        std::fs::write(&file, &old).unwrap();
+        let mut store = SnapshotStore::at(Some(file.clone()));
+        let other = file.clone();
+        at_point(&mut store, Point::Rename, move || {
+            std::fs::remove_file(&other).unwrap();
+            append(&other, line("New.md", 1900, "n").as_bytes()).unwrap();
+        });
+        assert_eq!(store.prune(2000, 1500).unwrap(), 0);
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            line("New.md", 1900, "n")
+        );
+        assert_eq!(store.paths(), ["New.md"]);
+
+        std::fs::write(&file, &old).unwrap();
+        let mut store = SnapshotStore::at(Some(file.clone()));
+        let other = file.clone();
+        at_point(&mut store, Point::Rename, move || {
+            append(&other, line("C.md", 1900, "c").as_bytes()).unwrap();
+        });
+        assert_eq!(store.prune(2000, 1500).unwrap(), 0);
+        assert_eq!(old_reader(&file).len(), 3);
+        // Asked again, it prunes.
+        assert_eq!(store.prune(2000, 1500).unwrap(), 1);
+        let paths: Vec<_> = old_reader(&file).into_iter().map(|s| s.path).collect();
+        assert_eq!(paths, ["B.md", "C.md"]);
+    }
+
+    /// The file changed between the index and the reading of a file's
+    /// lines: each line is checked against the index, and the index is read
+    /// again rather than a wrong snapshot shown.
+    #[test]
+    fn lines_moved_under_the_index_are_read_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("v.jsonl");
+        let (a, b) = (line("A.md", 1000, "aaaa"), line("B.md", 2000, "bbbb"));
+        assert_eq!(a.len(), b.len());
+        std::fs::write(&file, format!("{a}{b}")).unwrap();
+        let mut store = SnapshotStore::at(Some(file.clone()));
+        assert_eq!(store.paths(), ["A.md", "B.md"]);
+        let other = file.clone();
+        let swapped = format!("{b}{a}");
+        at_point(&mut store, Point::Read, move || {
+            std::fs::write(&other, swapped).unwrap();
+        });
+        let of: Vec<_> = store.of("A.md").into_iter().map(|s| s.data).collect();
+        assert_eq!(of, ["aaaa"]);
+        assert_eq!(store.of("B.md")[0].data, "bbbb");
+    }
+
+    /// A whole record with no newline after it is shown, and the next
+    /// append keeps it.
+    #[test]
+    fn a_last_record_with_no_newline_is_shown() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("v.jsonl");
+        let b = line("B.md", 2000, "b1");
+        std::fs::write(
+            &file,
+            format!("{}{}", line("A.md", 1000, "a1"), b.trim_end()),
+        )
+        .unwrap();
+        let mut store = SnapshotStore::at(Some(file.clone()));
+        assert_eq!(store.paths(), ["A.md", "B.md"]);
+        assert_eq!(store.of("B.md")[0].data, "b1");
+        // It is B.md's last text: not taken again.
+        assert!(!store.snapshot("B.md", "b1", 9000, 0).unwrap());
+        assert!(store.snapshot("C.md", "c1", 9000, 0).unwrap());
+        assert_eq!(store.paths(), ["A.md", "B.md", "C.md"]);
+        assert_eq!(store.of("B.md").len(), 1);
+        assert_eq!(old_reader(&file).len(), 3);
+    }
+
+    /// While another store holds the lock (a prune of another Scoria), an
+    /// append waits for it.
+    #[test]
+    fn an_append_waits_for_the_lock() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("v.jsonl");
+        let held = lock(&file).expect("a lock in a temporary folder");
+        let other = file.clone();
+        let writer = std::thread::spawn(move || {
+            SnapshotStore::at(Some(other))
+                .snapshot("A.md", "a", 1000, 0)
+                .unwrap()
+        });
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        assert!(!file.exists());
+        drop(held);
+        assert!(writer.join().unwrap());
+        assert_eq!(old_reader(&file).len(), 1);
+    }
+
+    /// Two prunes never share a temporary file, and one left by a prune
+    /// that died is swept by the next.
+    #[test]
+    fn a_prune_takes_a_temporary_file_of_its_own() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("v.jsonl");
+        let (one, _f1) = temp_beside(&file).unwrap();
+        let (two, _f2) = temp_beside(&file).unwrap();
+        assert_ne!(one, two);
+        let unrelated = dir.path().join(".w.jsonl.1-1.scoria-tmp");
+        std::fs::write(&unrelated, "").unwrap();
+        std::fs::write(
+            &file,
+            [line("A.md", 0, "a"), line("B.md", 1000, "b")].concat(),
+        )
+        .unwrap();
+        let mut store = SnapshotStore::at(Some(file.clone()));
+        assert_eq!(store.prune(2000, 1500).unwrap(), 1);
+        let left: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .filter(|n| n.ends_with(".scoria-tmp"))
+            .collect();
+        assert_eq!(left, [".w.jsonl.1-1.scoria-tmp"]);
     }
 
     #[test]

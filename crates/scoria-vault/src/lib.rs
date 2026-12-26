@@ -222,17 +222,17 @@ fn write_whole(path: &Path, bytes: &[u8], sync: Option<Sync>) -> std::io::Result
 /// What the name of a config file's temporary file ends in
 /// ([`write_config_file`]): no config file, snippet or theme has it, and
 /// the name starts with a dot.
-const CONFIG_TEMP_SUFFIX: &str = ".scoria-tmp";
+pub(crate) const CONFIG_TEMP_SUFFIX: &str = ".scoria-tmp";
 
 /// Counts the temporary files of this process, so two writes of one file
 /// at once take two names.
-static CONFIG_TEMPS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+pub(crate) static CONFIG_TEMPS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Whether `name` is a temporary file of [`write_config_file`], Scoria's
 /// own: `.<file>.<pid>-<n>.scoria-tmp`, both numbers in digits. Nothing
 /// else is ever removed as one, so a file somebody named `.notes.scoria-tmp`
 /// stays.
-fn is_config_temp(name: &str) -> bool {
+pub(crate) fn is_config_temp(name: &str) -> bool {
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     name.strip_prefix('.')
         .and_then(|name| name.strip_suffix(CONFIG_TEMP_SUFFIX))
@@ -552,7 +552,7 @@ fn copy_extended_attributes(path: &Path, new: &std::fs::File) -> std::io::Result
 
 /// `temp` renamed over `path`, which may exist.
 #[cfg(not(windows))]
-fn rename_over(temp: &Path, path: &Path) -> std::io::Result<()> {
+pub(crate) fn rename_over(temp: &Path, path: &Path) -> std::io::Result<()> {
     std::fs::rename(temp, path)
 }
 
@@ -563,7 +563,7 @@ fn rename_over(temp: &Path, path: &Path) -> std::io::Result<()> {
 /// in all; after that the caller writes in place, which such a program
 /// usually allows.
 #[cfg(windows)]
-fn rename_over(temp: &Path, path: &Path) -> std::io::Result<()> {
+pub(crate) fn rename_over(temp: &Path, path: &Path) -> std::io::Result<()> {
     let mut tries = 0;
     loop {
         match std::fs::rename(temp, path) {

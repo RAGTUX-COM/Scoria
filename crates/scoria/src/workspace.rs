@@ -19784,6 +19784,11 @@ impl Workspace {
             self.save_folds(&path, cx);
         }
         self.save_layout(cx);
+        // The snapshots the last saves asked for, taken on the store's own
+        // thread, are written before the app or the vault goes.
+        if let Some(state) = &self.state {
+            state.flush_snapshots();
+        }
     }
 
     /// Settings' "Relaunch": everything is saved as on quit, and only when

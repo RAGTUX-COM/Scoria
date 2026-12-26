@@ -56,18 +56,38 @@ impl Recovery {
         });
         rx.recv().ok()
     }
+
+    /// Waits for every job queued so far (the snapshots a quit's last save
+    /// asked for), for at most [`FLUSH_PATIENCE`]; false when it gave up or
+    /// the store's thread is gone.
+    pub(super) fn flush(&self) -> bool {
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.queue(move |_| {
+            let _ = tx.send(());
+        });
+        rx.recv_timeout(FLUSH_PATIENCE).is_ok()
+    }
 }
+
+/// How long a quit or a change of vault waits for the snapshots still
+/// queued: well inside the 60 s a signal's watchdog gives a write.
+const FLUSH_PATIENCE: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// The store for the vault at `root`, which its thread first prunes by
 /// `keepDays`. Tests keep theirs in memory, so no run writes under the
 /// developer's configuration folder.
 pub(super) fn open_store(root: &Path, config: &FileRecoveryConfig) -> Recovery {
-    let mut store = if cfg!(test) {
+    let store = if cfg!(test) {
         SnapshotStore::at(None)
     } else {
         SnapshotStore::for_vault(root)
     };
-    let (now, keep) = (now_millis(), keep_ms(config));
+    spawn_store(store, now_millis(), keep_ms(config))
+}
+
+/// `store`'s thread, which prunes what is older than `keep` before `now`
+/// and then takes the jobs as they come.
+fn spawn_store(mut store: SnapshotStore, now: i64, keep: i64) -> Recovery {
     let (jobs, queued) = std::sync::mpsc::channel::<Job>();
     let _ = std::thread::Builder::new()
         .name("file-recovery".into())
@@ -148,6 +168,12 @@ impl VaultState {
 
     pub(super) fn snapshot_paths(&self) -> Vec<String> {
         self.recovery.ask(|store| store.paths()).unwrap_or_default()
+    }
+
+    /// Waits for the snapshots still queued, before a quit or a change of
+    /// vault ([`Recovery::flush`]).
+    pub(super) fn flush_snapshots(&self) -> bool {
+        self.recovery.flush()
     }
 
     /// Restore: the snapshot's text over its file, which is written at
@@ -385,6 +411,46 @@ mod tests {
             .collect();
         names.sort();
         assert_eq!(names, ["Note.md", "pic.png"]);
+    }
+
+    /// The store's own thread over a store in a file: it prunes at open,
+    /// takes queued snapshots in order, answers after them, and a flush
+    /// waits for them. A thread that died answers nothing and hangs nobody.
+    #[test]
+    fn the_store_thread_over_a_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("v.jsonl");
+        let record = |path: &str, ts: i64, data: &str| {
+            let s = Snapshot {
+                path: path.into(),
+                ts,
+                data: data.into(),
+            };
+            format!("{}\n", serde_json::to_string(&s).unwrap())
+        };
+        std::fs::write(
+            &file,
+            [record("Old.md", 0, "old"), record("Kept.md", 9_000, "kept")].concat(),
+        )
+        .unwrap();
+        let recovery = spawn_store(SnapshotStore::at(Some(file.clone())), 10_000, 5_000);
+        for i in 0..20 {
+            recovery.queue(move |store| {
+                store
+                    .snapshot(&format!("N{i}.md"), "text", 10_000 + i, 0)
+                    .unwrap();
+            });
+        }
+        assert!(recovery.flush());
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(!text.contains("Old.md"));
+        assert_eq!(text.lines().count(), 21);
+        let paths = recovery.ask(|store| store.paths()).unwrap();
+        assert_eq!(paths.len(), 21);
+        assert_eq!(paths[0], "Kept.md");
+        recovery.queue(|_| panic!("the store's thread dies"));
+        assert!(!recovery.flush());
+        assert!(recovery.ask(|store| store.paths()).is_none());
     }
 
     #[test]

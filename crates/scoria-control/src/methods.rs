@@ -270,7 +270,9 @@ pub const METHODS: &[MethodSpec] = &[
     ),
     m(
         "type",
-        "Type text into whatever is focused: the editor, a modal's input, or nothing.",
+        "Type text into whatever is focused: the editor, a modal's input, or nothing. The quick \
+         switcher ranks a typed query in the background: while `state.modal.pending` is true its \
+         rows are still those of an earlier text (Enter waits for the new ones).",
         &[p(
             "text",
             ParamType::Str,

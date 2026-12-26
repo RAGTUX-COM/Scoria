@@ -38,6 +38,21 @@ pub fn fuzzy_match(query: &str, candidate: &str) -> Option<FuzzyMatch> {
             ranges: Vec::new(),
         });
     }
+    // Most candidates do not hold the query's characters in order at all:
+    // turn them away before allocating the score table. The test is the
+    // table's own (each candidate character lowered the same way), so it
+    // rejects exactly the candidates the table would.
+    let mut want = q.iter();
+    let mut next = want.next();
+    for c in candidate.chars() {
+        let Some(w) = next else { break };
+        if c.to_lowercase().next().unwrap_or(c) == *w {
+            next = want.next();
+        }
+    }
+    if next.is_some() {
+        return None;
+    }
     let cand: Vec<(usize, char)> = candidate.char_indices().collect();
     let lower: Vec<char> = cand
         .iter()
@@ -200,6 +215,19 @@ mod tests {
         assert!(fuzzy_match("abc", "cba").is_none());
         assert!(fuzzy_match("abcd", "abc").is_none());
         assert_eq!(fuzzy_match("", "anything").unwrap().score, 0.0);
+        // The early rejection lowers as the score table does: the query
+        // whole, a candidate character by its first lowercase character.
+        assert!(fuzzy_match("ABC", "xaxbxc").is_some());
+        assert!(fuzzy_match("abc", "XAXBXC").is_some());
+        assert!(fuzzy_match("a b", "ab").is_some());
+        assert!(fuzzy_match("ist", "İstanbul").is_some());
+        assert!(fuzzy_match("aab", "ab").is_none());
+        // A known quirk the rejection keeps, not a rule: a query's `İ`
+        // lowers to `i` and U+0307 while a candidate's lowers to `i` alone,
+        // so `İst` has never matched `İstanbul` (nor a query's `σ` a
+        // candidate's `ς`). Asserted so the early rejection is seen to
+        // agree with the table here too; fixing it is a separate change.
+        assert!(fuzzy_match("İst", "İstanbul").is_none());
     }
 
     #[test]

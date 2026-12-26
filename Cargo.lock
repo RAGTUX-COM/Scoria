@@ -5682,6 +5682,7 @@ dependencies = [
  "serde_yaml",
  "smallvec",
  "tempfile",
+ "tiny-skia",
  "ureq",
  "windows 0.62.2",
  "x11rb",

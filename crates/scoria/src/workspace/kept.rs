@@ -829,7 +829,7 @@ impl Workspace {
     /// The text of `editor` was changed for it: the reading view of its
     /// group, and the panes when that group is the active one, follow it
     /// rather than the file, which is behind.
-    fn views_follow(&mut self, editor: &Entity<Editor>, cx: &mut Context<Self>) {
+    pub(super) fn views_follow(&mut self, editor: &Entity<Editor>, cx: &mut Context<Self>) {
         let (path, text) = {
             let e = editor.read(cx);
             (e.name.to_string(), e.text().to_string())

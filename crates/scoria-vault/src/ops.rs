@@ -113,6 +113,65 @@ fn io<'p>(action: &'static str, path: &'p Path) -> impl FnOnce(std::io::Error) -
     }
 }
 
+#[cfg(test)]
+type Race = Option<Box<dyn FnMut(&Path)>>;
+
+#[cfg(test)]
+thread_local! {
+    /// What a test does between a name's check and the call that makes or
+    /// moves it: another program taking the name in that moment.
+    static RACE: std::cell::RefCell<Race> = const { std::cell::RefCell::new(None) };
+}
+
+/// The moment after a name was found free and before the call that takes
+/// it, with the absolute path about to be taken. Nothing outside tests.
+fn race_point(_path: &Path) {
+    #[cfg(test)]
+    RACE.with(|race| {
+        if let Some(race) = race.borrow_mut().as_mut() {
+            race(_path)
+        }
+    });
+}
+
+/// How many times a new file or copy moves on to the next free name after
+/// finding its name taken at the moment of the write: a bound, in case the
+/// check and the write ever disagree for good.
+const TAKEN_TRIES: usize = 64;
+
+/// Whether `to` names the same entry as `from` in another case, which a
+/// case-insensitive file system has: renaming `a.md` to `A.md` there is not
+/// a move onto something else.
+///
+/// The entries themselves are compared, never what they point at: on a
+/// case-sensitive file system a link `a.md` to the note `A.md` resolves to
+/// the same file, and taking the two for one entry would put the link over
+/// the note. On Unix the two names have to give the same device and inode
+/// without following a link; elsewhere neither may be a link, and the two
+/// must resolve to the same path.
+fn same_entry(from: &str, to: &str, from_abs: &Path, to_abs: &Path) -> bool {
+    if !from.eq_ignore_ascii_case(to) {
+        return false;
+    }
+    let (Ok(a), Ok(b)) = (
+        std::fs::symlink_metadata(from_abs),
+        std::fs::symlink_metadata(to_abs),
+    ) else {
+        return false;
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        a.dev() == b.dev() && a.ino() == b.ino()
+    }
+    #[cfg(not(unix))]
+    {
+        !a.file_type().is_symlink()
+            && !b.file_type().is_symlink()
+            && std::fs::canonicalize(from_abs).ok() == std::fs::canonicalize(to_abs).ok()
+    }
+}
+
 /// The folder part of a vault path (`""` at the root).
 pub fn folder_of(path: &str) -> &str {
     match path.rfind('/') {
@@ -190,6 +249,18 @@ impl Vault {
     }
 
     fn numbered_path(&self, folder: &str, stem: &str, ext: &str, first: usize) -> String {
+        self.numbered_path_where(folder, stem, ext, first, |rel| self.exists(rel))
+    }
+
+    /// [`Vault::numbered_path`] with `taken` saying which names are not free.
+    fn numbered_path_where(
+        &self,
+        folder: &str,
+        stem: &str,
+        ext: &str,
+        first: usize,
+        taken: impl Fn(&str) -> bool,
+    ) -> String {
         let with_ext = |name: &str| {
             if ext.is_empty() {
                 join(folder, name)
@@ -198,13 +269,13 @@ impl Vault {
             }
         };
         let plain = with_ext(stem);
-        if !self.exists(&plain) {
+        if !taken(&plain) {
             return plain;
         }
         let mut n = first;
         loop {
             let candidate = with_ext(&format!("{stem} {n}"));
-            if !self.exists(&candidate) {
+            if !taken(&candidate) {
                 return candidate;
             }
             n += 1;
@@ -251,7 +322,9 @@ impl Vault {
     }
 
     /// Creates a markdown note (and its folders) with `text`. Fails when the
-    /// path exists.
+    /// path exists, also when something takes it between the check and the
+    /// write: the file is made new ([`crate::write_new_no_follow`]) and never
+    /// opened over one that is there.
     pub fn create_note(&mut self, path: &str, text: &str) -> Result<Vec<FileChange>, OpError> {
         validate_path(path)?;
         if self.exists(path) {
@@ -261,8 +334,12 @@ impl Vault {
         if let Some(parent) = abs.parent() {
             std::fs::create_dir_all(parent).map_err(io("create folder", parent))?;
         }
-        crate::write_no_follow(&abs, text.as_bytes()).map_err(io("create", &abs))?;
-        Ok(self.refresh_path(&abs))
+        race_point(&abs);
+        match crate::write_new_no_follow(&abs, text.as_bytes()) {
+            Ok(()) => Ok(self.refresh_path(&abs)),
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => Err(OpError::Exists),
+            Err(err) => Err(io("create", &abs)(err)),
+        }
     }
 
     /// Creates an empty folder (and its parents).
@@ -310,11 +387,37 @@ impl Vault {
             Some((s, e)) if !s.is_empty() && !meta.is_dir() => (s, e),
             _ => (name, ""),
         };
-        let target = self.available_path(folder, stem, ext);
-        let to_abs = self.write_path(&target)?;
+        // The copy (a file, or a folder's top) is made only if nothing has
+        // the name; one that another program takes after the check moves
+        // the copy on to the next free number.
+        let mut tries = 0;
+        let (target, to_abs) = loop {
+            let target = self.available_path(folder, stem, ext);
+            let to_abs = self.write_path(&target)?;
+            race_point(&to_abs);
+            let made = if meta.is_dir() {
+                std::fs::create_dir(&to_abs).map_err(io("create folder", &to_abs))
+            } else {
+                copy_new(&from_abs, &to_abs).map_err(|err| {
+                    if err.kind() != std::io::ErrorKind::AlreadyExists {
+                        self.refresh_path(&to_abs);
+                    }
+                    io("copy", &from_abs)(err)
+                })
+            };
+            match made {
+                Ok(()) => break (target, to_abs),
+                Err(OpError::Io { source, .. })
+                    if source.kind() == std::io::ErrorKind::AlreadyExists
+                        && tries < TAKEN_TRIES =>
+                {
+                    tries += 1;
+                }
+                Err(err) => return Err(err),
+            }
+        };
         let mut left_out = Vec::new();
         let stopped = if meta.is_dir() {
-            std::fs::create_dir(&to_abs).map_err(io("create folder", &to_abs))?;
             FolderCopy::new(&self.root, &to_abs)
                 .and_then(|mut copy| {
                     let copied = copy.fill(&from_abs, &to_abs, "");
@@ -323,10 +426,6 @@ impl Vault {
                 })
                 .err()
         } else {
-            if let Err(err) = copy_new(&from_abs, &to_abs) {
-                self.refresh_path(&to_abs);
-                return Err(io("copy", &from_abs)(err));
-            }
             None
         };
         // Whatever landed before a failure is on disk, and the list has to
@@ -353,13 +452,27 @@ impl Vault {
         bytes: &[u8],
     ) -> Result<(String, Vec<FileChange>), OpError> {
         let folder = folder.trim_matches('/');
-        let target = self.available_path(folder, stem, ext);
-        validate_path(&target)?;
-        let abs = self.write_path(&target)?;
-        if let Some(parent) = abs.parent() {
-            std::fs::create_dir_all(parent).map_err(io("create folder", parent))?;
-        }
-        crate::write_no_follow(&abs, bytes).map_err(io("write", &abs))?;
+        // Made new, never opened over a file: one another program puts at
+        // the free name after the check moves this one on to the next.
+        let mut tries = 0;
+        let (target, abs) = loop {
+            let target = self.available_path(folder, stem, ext);
+            validate_path(&target)?;
+            let abs = self.write_path(&target)?;
+            if let Some(parent) = abs.parent() {
+                std::fs::create_dir_all(parent).map_err(io("create folder", parent))?;
+            }
+            race_point(&abs);
+            match crate::write_new_no_follow(&abs, bytes) {
+                Ok(()) => break (target, abs),
+                Err(err)
+                    if err.kind() == std::io::ErrorKind::AlreadyExists && tries < TAKEN_TRIES =>
+                {
+                    tries += 1;
+                }
+                Err(err) => return Err(io("write", &abs)(err)),
+            }
+        };
         let mut changes = Vec::new();
         // A folder the attachment brought with it is indexed too.
         let mut at = String::new();
@@ -488,9 +601,7 @@ impl Vault {
         let to_abs = self.entry_path(to)?;
         // A case-only rename of the same entry is allowed; anything else
         // already at the destination is not.
-        let same_entry = from.eq_ignore_ascii_case(to)
-            && std::fs::canonicalize(&from_abs).ok() == std::fs::canonicalize(&to_abs).ok();
-        if to_abs.exists() && !same_entry {
+        if to_abs.exists() && !same_entry(from, to, &from_abs, &to_abs) {
             return Err(OpError::DestinationExists);
         }
         if to.starts_with(&format!("{from}/")) {
@@ -501,6 +612,13 @@ impl Vault {
 
     /// Renames or moves a file or folder. Returns every file that moved as
     /// `(old path, new path)`, so links can be rewritten.
+    ///
+    /// Something another program puts at the destination after the check
+    /// is not replaced: the rename fails as if it had been there before
+    /// ([`crate::rename_no_replace`]; on Linux and macOS, where the system
+    /// can refuse in the same call, and elsewhere the check alone stands). A
+    /// case-only rename of the same entry, and a broken link at the
+    /// destination, are renamed as before.
     pub fn rename(&mut self, from: &str, to: &str) -> Result<Vec<(String, String)>, OpError> {
         let from = from.trim_matches('/');
         let to = to.trim_matches('/');
@@ -514,7 +632,24 @@ impl Vault {
             std::fs::create_dir_all(parent).map_err(io("create folder", parent))?;
         }
         let moved = self.rename_plan(from, to);
-        std::fs::rename(&from_abs, &to_abs).map_err(io("rename", &from_abs))?;
+        race_point(&to_abs);
+        // The destination is free, or `from` itself in another case, or a
+        // link that points at nothing: the check passes those, and the
+        // last two the rename has to go over. Anything else found here
+        // arrived after the check, and the rename refuses it.
+        let broken_link = std::fs::symlink_metadata(&to_abs)
+            .is_ok_and(|m| m.file_type().is_symlink())
+            && std::fs::metadata(&to_abs).is_err();
+        let over = broken_link || same_entry(from, to, &from_abs, &to_abs);
+        let renamed = if over {
+            std::fs::rename(&from_abs, &to_abs)
+        } else {
+            crate::rename_no_replace(&from_abs, &to_abs)
+        };
+        renamed.map_err(|err| match err.kind() {
+            std::io::ErrorKind::AlreadyExists => OpError::DestinationExists,
+            _ => io("rename", &from_abs)(err),
+        })?;
         let before = self.arrivals_under(from);
         self.refresh_path(&from_abs);
         self.refresh_path(&to_abs);
@@ -570,9 +705,26 @@ impl Vault {
             Some((s, e)) if !s.is_empty() && abs.is_file() => (s, e),
             _ => (name, ""),
         };
-        let target = self.numbered_path(".trash", stem, ext, 2);
-        let target_abs = self.entry_path(&target)?;
-        std::fs::rename(&abs, &target_abs).map_err(io("move to .trash", &abs))
+        // Nothing in `.trash` is ever gone over: a name anything has, a link
+        // to nothing included, is taken, and what another program puts at
+        // the free name after the check is not replaced either; the next
+        // number is tried ([`crate::rename_no_replace`]).
+        let taken = |rel: &str| std::fs::symlink_metadata(self.absolute(rel)).is_ok();
+        let mut tries = 0;
+        loop {
+            let target = self.numbered_path_where(".trash", stem, ext, 2, taken);
+            let target_abs = self.entry_path(&target)?;
+            race_point(&target_abs);
+            let moved = crate::rename_no_replace(&abs, &target_abs);
+            match moved {
+                Err(err)
+                    if err.kind() == std::io::ErrorKind::AlreadyExists && tries < TAKEN_TRIES =>
+                {
+                    tries += 1;
+                }
+                moved => return moved.map_err(io("move to .trash", &abs)),
+            }
+        }
     }
 }
 
@@ -910,6 +1062,229 @@ mod tests {
 
     fn paths(v: &Vault) -> Vec<&str> {
         v.files().iter().map(|f| f.path.as_str()).collect()
+    }
+
+    /// Another program puts `bytes` at the first name taken after its
+    /// check, once: the race a sync tool can win.
+    fn race_once(make: impl FnOnce(&Path) + 'static) {
+        let mut make = Some(make);
+        RACE.with(|race| {
+            *race.borrow_mut() = Some(Box::new(move |path: &Path| {
+                if let Some(make) = make.take() {
+                    make(path)
+                }
+            }))
+        });
+    }
+
+    fn file_appears(bytes: &'static str) {
+        race_once(move |path| fs::write(path, bytes).unwrap());
+    }
+
+    #[test]
+    fn a_new_note_never_empties_a_file_that_appears_after_the_check() {
+        let (dir, mut v) = vault();
+        file_appears("theirs");
+        assert!(matches!(
+            v.create_note("New.md", "mine"),
+            Err(OpError::Exists)
+        ));
+        assert_eq!(
+            fs::read_to_string(dir.path().join("New.md")).unwrap(),
+            "theirs"
+        );
+        // Nothing in the way: made as before.
+        v.create_note("Other.md", "mine").unwrap();
+        assert_eq!(
+            fs::read_to_string(dir.path().join("Other.md")).unwrap(),
+            "mine"
+        );
+        assert!(paths(&v).contains(&"Other.md"));
+    }
+
+    #[test]
+    fn an_attachment_moves_on_when_its_name_is_taken_after_the_check() {
+        let (dir, mut v) = vault();
+        file_appears("theirs");
+        let (path, changes) = v.add_attachment("att", "pic", "png", b"mine").unwrap();
+        assert_eq!(path, "att/pic 1.png");
+        assert_eq!(
+            fs::read_to_string(dir.path().join("att/pic.png")).unwrap(),
+            "theirs"
+        );
+        assert_eq!(
+            fs::read_to_string(dir.path().join("att/pic 1.png")).unwrap(),
+            "mine"
+        );
+        assert!(changes.contains(&FileChange::Added("att/pic 1.png".into())));
+    }
+
+    #[test]
+    fn a_copy_moves_on_when_its_name_is_taken_after_the_check() {
+        let (dir, mut v) = vault();
+        let r = dir.path();
+        file_appears("theirs");
+        let copied = v.duplicate("Sub/S.md").unwrap();
+        assert_eq!(copied.path, "Sub/S 2.md");
+        assert_eq!(fs::read_to_string(r.join("Sub/S 1.md")).unwrap(), "theirs");
+        assert_eq!(fs::read_to_string(r.join("Sub/S 2.md")).unwrap(), "s");
+        // A folder's copy: a folder that appears is not filled.
+        race_once(|path| {
+            fs::create_dir(path).unwrap();
+            fs::write(path.join("theirs.md"), "t").unwrap();
+        });
+        let copied = v.duplicate("Sub/Deep").unwrap();
+        assert_eq!(copied.path, "Sub/Deep 2");
+        let names = |p: &str| {
+            let mut names: Vec<_> = fs::read_dir(r.join(p))
+                .unwrap()
+                .map(|e| e.unwrap().file_name().into_string().unwrap())
+                .collect();
+            names.sort();
+            names
+        };
+        assert_eq!(names("Sub/Deep 1"), ["theirs.md"]);
+        assert_eq!(names("Sub/Deep 2"), ["D.md"]);
+    }
+
+    /// Only Linux and macOS refuse in the rename itself (`RENAME_NOREPLACE`,
+    /// `RENAME_EXCL`).
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[test]
+    fn a_rename_never_replaces_what_appears_at_the_destination_after_the_check() {
+        let (dir, mut v) = vault();
+        let r = dir.path();
+        file_appears("theirs");
+        assert!(matches!(
+            v.rename("A.md", "B.md"),
+            Err(OpError::DestinationExists)
+        ));
+        assert_eq!(fs::read_to_string(r.join("A.md")).unwrap(), "a");
+        assert_eq!(fs::read_to_string(r.join("B.md")).unwrap(), "theirs");
+        // A move into another folder, and a folder, the same; an empty
+        // folder at the destination is one a plain rename would replace.
+        file_appears("theirs");
+        assert!(matches!(
+            v.rename("A.md", "Inbox/A.md"),
+            Err(OpError::DestinationExists)
+        ));
+        race_once(|path| fs::create_dir(path).unwrap());
+        assert!(matches!(
+            v.rename("Sub/Deep", "Inbox/Deep"),
+            Err(OpError::DestinationExists)
+        ));
+        assert!(r.join("Sub/Deep/D.md").is_file());
+        assert!(paths(&v).contains(&"Sub/Deep/D.md"));
+        // With nothing in the way, a rename and a folder move go through.
+        v.rename("A.md", "C.md").unwrap();
+        v.rename("Sub/Deep", "Elsewhere/Deep").unwrap();
+        assert!(r.join("C.md").is_file() && r.join("Elsewhere/Deep/D.md").is_file());
+    }
+
+    /// The check passes a link that points at nothing, and the rename goes
+    /// over it, as before.
+    #[cfg(unix)]
+    #[test]
+    fn a_rename_still_goes_over_a_broken_link_at_the_destination() {
+        let (dir, mut v) = vault();
+        let r = dir.path();
+        std::os::unix::fs::symlink(r.join("nowhere"), r.join("B.md")).unwrap();
+        v.rename("A.md", "B.md").unwrap();
+        assert_eq!(fs::read_to_string(r.join("B.md")).unwrap(), "a");
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[test]
+    fn a_local_trash_moves_on_when_its_name_is_taken_after_the_check() {
+        let (dir, mut v) = vault();
+        let r = dir.path();
+        file_appears("theirs");
+        v.trash("A.md", TrashOption::Local).unwrap();
+        assert_eq!(fs::read_to_string(r.join(".trash/A.md")).unwrap(), "theirs");
+        assert_eq!(fs::read_to_string(r.join(".trash/A 2.md")).unwrap(), "a");
+        assert!(!r.join("A.md").exists());
+    }
+
+    /// A case-sensitive file system: `a.md` a link to the note `A.md`
+    /// resolves to the same file, but it is another entry, and renaming it
+    /// to `A.md` would put the link over the note.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_link_is_never_renamed_over_the_note_it_points_at() {
+        let (dir, mut v) = vault();
+        let r = dir.path();
+        std::os::unix::fs::symlink("A.md", r.join("a.md")).unwrap();
+        assert!(matches!(
+            v.check_rename("a.md", "A.md"),
+            Err(OpError::DestinationExists)
+        ));
+        assert!(matches!(
+            v.rename("a.md", "A.md"),
+            Err(OpError::DestinationExists)
+        ));
+        assert!(!fs::symlink_metadata(r.join("A.md"))
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        assert_eq!(fs::read_to_string(r.join("A.md")).unwrap(), "a");
+        assert!(fs::symlink_metadata(r.join("a.md"))
+            .unwrap()
+            .file_type()
+            .is_symlink());
+    }
+
+    /// A link that appears at the destination after the check, one that
+    /// points at a file, is not gone over as a broken one is.
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[test]
+    fn a_rename_never_replaces_a_link_that_appears_at_the_destination() {
+        let (dir, mut v) = vault();
+        let r = dir.path();
+        let target = r.join("Sub/S.md");
+        race_once(move |path| std::os::unix::fs::symlink(&target, path).unwrap());
+        assert!(matches!(
+            v.rename("A.md", "B.md"),
+            Err(OpError::DestinationExists)
+        ));
+        assert_eq!(fs::read_to_string(r.join("A.md")).unwrap(), "a");
+        assert!(fs::symlink_metadata(r.join("B.md"))
+            .unwrap()
+            .file_type()
+            .is_symlink());
+    }
+
+    /// Nothing in `.trash` is gone over, a link to nothing included.
+    #[cfg(unix)]
+    #[test]
+    fn a_local_trash_never_goes_over_a_broken_link_there() {
+        let (dir, mut v) = vault();
+        let r = dir.path();
+        fs::create_dir(r.join(".trash")).unwrap();
+        std::os::unix::fs::symlink(r.join("nowhere"), r.join(".trash/A.md")).unwrap();
+        v.trash("A.md", TrashOption::Local).unwrap();
+        assert!(fs::symlink_metadata(r.join(".trash/A.md"))
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        assert_eq!(fs::read_to_string(r.join(".trash/A 2.md")).unwrap(), "a");
+    }
+
+    #[test]
+    fn a_new_file_is_made_only_where_nothing_is() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("n.md");
+        crate::write_new_no_follow(&path, b"one").unwrap();
+        let err = crate::write_new_no_follow(&path, b"two").unwrap_err();
+        assert_eq!(err.kind(), std::io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read(&path).unwrap(), b"one");
+        #[cfg(unix)]
+        {
+            // Nor through a link, also one to nothing.
+            let link = dir.path().join("link.md");
+            std::os::unix::fs::symlink(dir.path().join("target.md"), &link).unwrap();
+            assert!(crate::write_new_no_follow(&link, b"x").is_err());
+            assert!(!dir.path().join("target.md").exists());
+        }
     }
 
     /// "New folder" in Obsidian 1.15.0 (2026-11-16,

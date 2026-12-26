@@ -127,6 +127,78 @@ pub fn write_no_follow_synced(path: &Path, bytes: &[u8]) -> std::io::Result<()> 
     write_whole(path, bytes, Some(&|file| file.sync_data()))
 }
 
+/// Writes a file that must be new: it is made only if nothing has the name
+/// at the moment of the open (`O_CREAT | O_EXCL`, which no link at the name
+/// gets through either, broken or not), and otherwise the answer is
+/// [`std::io::ErrorKind::AlreadyExists`] and nothing is touched. A check that
+/// the name is free followed by [`write_no_follow`] would empty a file
+/// another program (a sync tool) put there in between. A write that fails
+/// half way (a full disk) takes the file away again. Not waited for, like
+/// [`write_no_follow`].
+pub fn write_new_no_follow(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let _writing = Writing::start();
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW);
+    }
+    let mut file = options.open(path)?;
+    let written = file.write_all(bytes);
+    if written.is_err() {
+        drop(file);
+        std::fs::remove_file(path).ok();
+    }
+    written
+}
+
+/// Renames `from` to `to` only if nothing is at `to` at the moment of the
+/// rename, where the system can say so in one call: `renameat2` with
+/// `RENAME_NOREPLACE` on Linux, `renamex_np` with `RENAME_EXCL` on macOS.
+/// Something there is [`std::io::ErrorKind::AlreadyExists`], and nothing
+/// moves. Where the call is missing or refused as unknown (a Linux kernel
+/// before 3.15, a file system that does not take the flag), and on Windows
+/// and the rest, this is [`std::fs::rename`], which replaces: the caller's
+/// own check that `to` is free is all there is then.
+pub fn rename_no_replace(from: &Path, to: &Path) -> std::io::Result<()> {
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let c = |p: &Path| {
+            std::ffi::CString::new(p.as_os_str().as_bytes())
+                .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))
+        };
+        let (old, new) = (c(from)?, c(to)?);
+        // On Linux the system call and not glibc's wrapper, which an older
+        // glibc lacks: a kernel without it answers ENOSYS.
+        #[cfg(target_os = "linux")]
+        let answer = unsafe {
+            libc::syscall(
+                libc::SYS_renameat2,
+                libc::AT_FDCWD,
+                old.as_ptr(),
+                libc::AT_FDCWD,
+                new.as_ptr(),
+                libc::RENAME_NOREPLACE,
+            )
+        };
+        #[cfg(target_os = "macos")]
+        let answer = unsafe { libc::renamex_np(old.as_ptr(), new.as_ptr(), libc::RENAME_EXCL) };
+        if answer == 0 {
+            return Ok(());
+        }
+        let err = std::io::Error::last_os_error();
+        // ENOTSUP is EOPNOTSUPP on Linux and its own number on macOS.
+        let unknown = [libc::ENOSYS, libc::EINVAL, libc::EOPNOTSUPP, libc::ENOTSUP];
+        if !err.raw_os_error().is_some_and(|n| unknown.contains(&n)) {
+            return Err(err);
+        }
+    }
+    std::fs::rename(from, to)
+}
+
 /// Whether a failed sync says only that this kind of file has none (a pipe,
 /// some network and FUSE mounts): the write itself went through. Taken for
 /// a failure, such a mount would refuse every save and put the old bytes
@@ -222,27 +294,46 @@ fn write_whole(path: &Path, bytes: &[u8], sync: Option<Sync>) -> std::io::Result
 /// What the name of a config file's temporary file ends in
 /// ([`write_config_file`]): no config file, snippet or theme has it, and
 /// the name starts with a dot.
-const CONFIG_TEMP_SUFFIX: &str = ".scoria-tmp";
+pub(crate) const CONFIG_TEMP_SUFFIX: &str = ".scoria-tmp";
 
 /// Counts the temporary files of this process, so two writes of one file
 /// at once take two names.
-static CONFIG_TEMPS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+pub(crate) static CONFIG_TEMPS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-/// Whether `name` is a temporary file of [`write_config_file`], Scoria's
-/// own: `.<file>.<pid>-<n>.scoria-tmp`, both numbers in digits. Nothing
-/// else is ever removed as one, so a file somebody named `.notes.scoria-tmp`
-/// stays.
-fn is_config_temp(name: &str) -> bool {
+/// The process id in `name` when it is a temporary file of
+/// [`write_config_file`], Scoria's own: `.<file>.<pid>-<n>.scoria-tmp`,
+/// both numbers in digits. Nothing else is ever removed as one, so a file
+/// somebody named `.notes.scoria-tmp` stays.
+pub(crate) fn config_temp_pid(name: &str) -> Option<u32> {
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-    name.strip_prefix('.')
+    let (file, numbers) = name
+        .strip_prefix('.')
         .and_then(|name| name.strip_suffix(CONFIG_TEMP_SUFFIX))
-        .and_then(|name| name.rsplit_once('.'))
-        .is_some_and(|(file, numbers)| {
-            !file.is_empty()
-                && numbers
-                    .split_once('-')
-                    .is_some_and(|(pid, n)| digits(pid) && digits(n))
-        })
+        .and_then(|name| name.rsplit_once('.'))?;
+    let (pid, n) = numbers.split_once('-')?;
+    if file.is_empty() || !digits(pid) || !digits(n) {
+        return None;
+    }
+    // A number too long for a process id is still Scoria's name.
+    Some(pid.parse().unwrap_or(u32::MAX))
+}
+
+/// What [`write_by_rename`] answers when its own temporary file was gone
+/// at the rename: somebody removed it (another Scoria's sweep of stale
+/// temporary files), which is no reason to write in place.
+#[derive(Debug)]
+struct TempGone;
+
+impl std::fmt::Display for TempGone {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the temporary file was removed before the rename")
+    }
+}
+
+impl std::error::Error for TempGone {}
+
+fn is_temp_gone(err: &std::io::Error) -> bool {
+    err.get_ref().is_some_and(|inner| inner.is::<TempGone>())
 }
 
 /// Writes a config file so that a reader, or whatever is left after the
@@ -353,9 +444,20 @@ fn write_config_file_with(
         }
         options.open(path)?;
     }
-    match write_by_rename(path, bytes, old.as_ref(), sync, still, sync_folder) {
-        Ok(written) => Ok(written),
-        Err(err) => in_place(&err),
+    // The write in place is for a folder or a file that cannot take the
+    // rename. A temporary file that vanished before its rename says nothing
+    // of either: it is made again once, and the second time the error is
+    // the answer.
+    let mut tries = 0;
+    loop {
+        match write_by_rename(path, bytes, old.as_ref(), sync, still, sync_folder) {
+            Ok(written) => return Ok(written),
+            Err(err) if is_temp_gone(&err) && tries == 0 => tries += 1,
+            Err(err) if is_temp_gone(&err) => {
+                return Err(std::io::Error::new(std::io::ErrorKind::NotFound, TempGone));
+            }
+            Err(err) => return in_place(&err),
+        }
     }
 }
 
@@ -444,7 +546,16 @@ fn write_by_rename(
         if changed() {
             return Ok(false);
         }
-        rename_over(&temp, path).map(|()| true)
+        rename_over(&temp, path).map(|()| true).map_err(|err| {
+            let gone = err.kind() == std::io::ErrorKind::NotFound
+                && std::fs::symlink_metadata(&temp).is_err()
+                && std::fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir());
+            if gone {
+                std::io::Error::new(std::io::ErrorKind::NotFound, TempGone)
+            } else {
+                err
+            }
+        })
     });
     if !matches!(done, Ok(true)) {
         std::fs::remove_file(&temp).ok();
@@ -552,7 +663,7 @@ fn copy_extended_attributes(path: &Path, new: &std::fs::File) -> std::io::Result
 
 /// `temp` renamed over `path`, which may exist.
 #[cfg(not(windows))]
-fn rename_over(temp: &Path, path: &Path) -> std::io::Result<()> {
+pub(crate) fn rename_over(temp: &Path, path: &Path) -> std::io::Result<()> {
     std::fs::rename(temp, path)
 }
 
@@ -563,7 +674,7 @@ fn rename_over(temp: &Path, path: &Path) -> std::io::Result<()> {
 /// in all; after that the caller writes in place, which such a program
 /// usually allows.
 #[cfg(windows)]
-fn rename_over(temp: &Path, path: &Path) -> std::io::Result<()> {
+pub(crate) fn rename_over(temp: &Path, path: &Path) -> std::io::Result<()> {
     let mut tries = 0;
     loop {
         match std::fs::rename(temp, path) {
@@ -1688,9 +1799,10 @@ impl Vault {
 
     /// Removes the temporary files a killed Scoria left in the config
     /// folder and in each plugin's folder ([`write_config_file`]): only
-    /// regular files under Scoria's own temporary name. One that a running
-    /// Scoria is writing this moment may go too; its rename then fails and
-    /// that write is made in place. Returns how many were removed.
+    /// regular files under Scoria's own temporary name, and none of this
+    /// process's. One that another running Scoria is writing this moment
+    /// may go too; that write then makes its temporary file again
+    /// ([`write_config_file`]). Returns how many were removed.
     pub fn remove_stale_config_temps(&self) -> usize {
         // Not through a link: what is behind one is not Scoria's folder.
         let Ok(config) = self.write_path(&self.config_dir) else {
@@ -1700,9 +1812,16 @@ impl Vault {
             let Ok(entries) = std::fs::read_dir(dir) else {
                 return 0;
             };
+            // Not this process's own: a write of it may be under way (a
+            // vault opened again, the app reloaded, while a layout is
+            // written), and a temporary file of a write cut short by this
+            // process's end is never left by a running one.
+            let own = std::process::id();
             entries
                 .flatten()
-                .filter(|e| is_config_temp(&e.file_name().to_string_lossy()))
+                .filter(|e| {
+                    config_temp_pid(&e.file_name().to_string_lossy()).is_some_and(|p| p != own)
+                })
                 .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
                 .filter(|e| std::fs::remove_file(e.path()).is_ok())
                 .count()
@@ -3071,7 +3190,7 @@ mod tests {
             .unwrap()
             .flatten()
             .map(|e| e.file_name().to_string_lossy().into_owned())
-            .filter(|name| is_config_temp(name))
+            .filter(|name| config_temp_pid(name).is_some())
             .collect()
     }
 
@@ -3264,6 +3383,11 @@ mod tests {
             config.join(".app.json.12-.scoria-tmp"),
             config.join(".app.json.x-1.scoria-tmp"),
             config.join("..1-1.scoria-tmp"),
+            // This process's own: a write of it may be under way.
+            config.join(format!(
+                ".workspace.json.{}-3.scoria-tmp",
+                std::process::id()
+            )),
         ];
         for file in stale.iter().chain(&kept) {
             fs::write(file, "x").unwrap();
@@ -3280,6 +3404,56 @@ mod tests {
         assert_eq!(vault.remove_stale_config_temps(), 0);
         // A temporary file is no file of the vault and no config file.
         assert!(vault.files().iter().all(|f| !f.path.contains("scoria-tmp")));
+    }
+
+    #[test]
+    fn a_temporary_file_removed_before_its_rename_is_made_again_never_written_in_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("workspace.json");
+        fs::write(&path, "{\"old\":1}").unwrap();
+        let inode = |p: &Path| {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::MetadataExt;
+                fs::metadata(p).unwrap().ino()
+            }
+            #[cfg(not(unix))]
+            {
+                let _ = p;
+                0
+            }
+        };
+        let before = inode(&path);
+        // Another Scoria's sweep removes the temporary file while it is
+        // being synced: the first time only, then twice in a row.
+        let sweep = |times: usize| {
+            let left = std::cell::Cell::new(times);
+            let folder = dir.path().to_path_buf();
+            move |_: &std::fs::File| {
+                if left.get() > 0 {
+                    left.set(left.get() - 1);
+                    for temp in temps_in(&folder) {
+                        fs::remove_file(folder.join(temp)).unwrap();
+                    }
+                }
+                Ok(())
+            }
+        };
+        let once = sweep(1);
+        assert!(write_config_file_with(&path, b"{\"new\":2}", &once, None, false).unwrap());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{\"new\":2}");
+        // Renamed over, not written into.
+        #[cfg(unix)]
+        assert_ne!(inode(&path), before);
+        let _ = before;
+        let always = sweep(2);
+        let err =
+            write_config_file_with(&path, b"{\"newer\":3}", &always, None, false).unwrap_err();
+        assert_eq!(err.kind(), std::io::ErrorKind::NotFound);
+        assert!(is_temp_gone(&err), "{err}");
+        // The file is as it was, whole: no write in place.
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{\"new\":2}");
+        assert_eq!(temps_in(dir.path()), Vec::<String>::new());
     }
 
     #[test]

@@ -820,18 +820,89 @@ window of its own. What was found and changed:
   files byte for byte.
 - **A dropdown in Settings has no keyboard**: Down and Enter with its list open are not
   handled (the file suggester's are). It is the same gap as Tab's, and older than this step.
+  Both closed the next day: [[#Settings keyboard, 2026-12-26]].
 - **An installed plugin's row is told as it is drawn**, and it is drawn as its manifest has
   it: a direction override in a manifest's name reaches the list of plugins, on screen and in
-  the tree, though the plugin's own tab and its rows are escaped (`open_link::shown`).
+  the tree, though the plugin's own tab and its rows are escaped (`open_link::shown`). The
+  list is escaped too since [[#Settings keyboard, 2026-12-26]].
+
+### Settings keyboard, 2026-12-26
+
+**Tab moves through Settings**, in the vault window's modal and in a window of its own. The
+order is Obsidian 1.15.1's ([[Specification#Settings]]: Tab stops once in the section list,
+on the section showing, then on each row's controls in document order): the section showing,
+a page's back chevron, then every control Scoria acts on, left to right in its row and row by
+row (a folder, cog or Options icon before the control, "Restore default" before a slider or
+the accent's swatch). Shift+Tab goes back; both go round from the last stop to the first, the
+keyboard staying in the dialog. A control drawn and not acted on, a disabled one and a
+heading are not stops. The ring is 2 px of `--background-modifier-border-focus` along the
+control's edge, and the list scrolls to the control it lands on. A click takes the ring away.
+
+The keys, where the Specification is silent a desktop's: on the section list Up and Down show
+the section above or below, Home and End the first and the last (a tab list's keys); Space
+flips a toggle (a check box's key; Enter does not); Enter and Space press a button, an icon
+and a row that opens a page; Enter opens a text field, Enter in it writes and Escape abandons,
+and Tab out of it writes and moves on, as a click away does; a slider takes Left and Down for a
+step down, Right and Up for a step up, Home and End for its ends; Enter, Space or Alt+Down open
+a dropdown on the option it shows, Up, Down, Home and End move among its options, Enter,
+Space or Alt+Up choose, and Escape shuts the list and leaves the keyboard on the dropdown; the
+same three open a file suggester, whose own box then has the keyboard. The Hotkeys tab's stops
+are its filter (which has the keyboard), its four chips and each row's "Delete hotkey",
+"Restore default" and "Customize this command"; Enter on the last waits for the chord as a
+click does, the row saying "Press hotkey..." and "Escape cancels" (Scoria's words, also its
+description: every other key is recorded, Tab and Space included). The Command palette tab
+keeps Obsidian's own keys ([[#Settings, 2026-12-25]]).
+
+**A held key acts once**, unless it only moves: Tab, the section list's arrows, an open list's
+and a slider's repeat; Enter, Space and Alt with an arrow do not (a held Space flipped a toggle
+37 times in two seconds, and a held Enter on "Delete hotkey" deleted it, then began a capture
+and recorded Enter). A held key never begins or feeds a capture. **A stop that is no longer
+shown acts on nothing**: a Hotkeys row the filter takes away (by a chip, or once its last
+hotkey is deleted under "Assigned") leaves the ring on the filter, a deleted pinned row on the
+"+", a row an option hides on the section list, and the ring is always drawn where the
+keyboard is.
+
+**The focus follows the ring.** The control the ring is on is the active descendant of the
+panel (`a11y_keyboard`), so a screen reader is told it as the focus with the name and the
+state it already had: checked through AT-SPI (`dump.py --focused`), the section list's
+`page tab "Appearance" [focused selected]`, then `combo box "Base color scheme"` with its
+description, then the swatch's `button "Accent color"`. With a dropdown's list open the combo
+box keeps the focus: the list is drawn deferred, a sibling of the dialog in the tree, where an
+option's claim is dropped (the dialog was told as the focus when an option claimed it), so the
+option the keyboard is on is not said yet.
+
+**gpui makes a key a click.** The release of Enter or Space over a focused element with a
+click listener is a click (`ClickEvent::Keyboard`), and the panel's own listener reads a click
+as one away from what is open: the list Enter opened shut again as the key came up. The panel
+now ignores the keyboard's clicks. The control socket's `keys` sends no release, so only real
+key presses showed it.
+
+**Not stops yet**: the CSS snippets page's search box and its two buttons, the font, Excluded
+files, dictionary and ribbon pages' own controls (only the back chevron and the section list
+are reached there), the Spellcheck languages' pills and "+", a file suggester's clear button,
+and the modal's close cross.
+
+**The Community plugins list's text is escaped.** A manifest's name, version, author and
+description were drawn whole: a direction override turned `evil‮txt.exe v1.0 By Mallory` into
+"evilMallory yB 0.1v exe.txt", a line break split the title, forty combining marks were drawn
+over the row above, and a name of thousands of characters pushed the toggle off the row. Each
+now goes through `open_link::shown_label_start` (the name and the author at most 64
+characters, the version 32, the description 600, cut between grapheme clusters), and a title
+wider than the column wraps. That is `shown_start` but for the joiners writing and emoji need,
+kept where they join something: a zero-width non-joiner or joiner (Persian, a Hindi conjunct,
+an emoji family), a variation selector (`❤️`), a subdivision flag's tags. When a field runs
+right to left each field of the title is wrapped in a first-strong isolate, so an Arabic name
+and its author keep their places. The text was never read as markup, a link, an icon or a
+path: it is drawn as text.
 
 ### The order from here
 
 1. **A stacked group's spines** as tabs, which is what was left of this step.
-2. **The Settings window**: done 2026-12-25, see [[#Settings, 2026-12-25]]. Left of it: Tab
-   moves among Settings' controls nowhere but in the pinned commands, a dropdown's list is not
-   tied to its combo box and takes no keys, and the pages a row opens (CSS snippets, a font,
-   Excluded files, the ribbon) have their buttons named and described and no more: their
-   suggestion lists are no list boxes.
+2. **The Settings window**: done 2026-12-25, see [[#Settings, 2026-12-25]], and its keyboard
+   2026-12-26, see [[#Settings keyboard, 2026-12-26]]. Left of it: a dropdown's list is not
+   tied to its combo box, so the option the keyboard is on is not said; the pages a row opens
+   (CSS snippets, a font, Excluded files, the ribbon) have their buttons named and described
+   and no Tab stops, and their suggestion lists are no list boxes.
 3. **The reading view**: headings with levels, lists, links, tables, from `scoria-markdown`'s
    tree, never a second parser. Text has to be given ids to exist at all.
 4. **The editor**, the hardest: a multi-line text input with the text, the caret and the

@@ -120,6 +120,7 @@ mod download_modal;
 
 // Show debug info and Show release notes: the app's commands about itself.
 mod app_info;
+mod layout_disk;
 #[cfg(feature = "plugins")]
 mod missing_plugins;
 mod modal_rule;
@@ -714,7 +715,7 @@ pub struct VaultState {
     zk_prefixer: RwLock<ZkPrefixerConfig>,
     file_recovery: RwLock<FileRecoveryConfig>,
     /// File recovery's snapshots, kept outside the vault.
-    recovery: std::sync::Mutex<scoria_vault::recovery::SnapshotStore>,
+    recovery: file_recovery::Recovery,
     webviewer: RwLock<WebviewerConfig>,
     pub plugin_manifests: Vec<PluginManifest>,
     /// `command-palette.json`: the pinned commands, which Settings changes.
@@ -1213,7 +1214,7 @@ impl VaultState {
             note_composer: RwLock::new(note_composer),
             zk_prefixer: RwLock::new(zk_prefixer),
             file_recovery: RwLock::new(file_recovery),
-            recovery: std::sync::Mutex::new(recovery),
+            recovery,
             webviewer: RwLock::new(webviewer),
             plugin_manifests,
             palette: RwLock::new(palette),
@@ -4980,6 +4981,16 @@ pub struct Workspace {
     unsaved_note: Option<Task<()>>,
     /// Why the last unasked write of `workspace.json` was refused.
     layout_refusal: Option<String>,
+    /// Every write of `workspace.json`, in order, off the main thread or
+    /// on it ([`layout_disk::LayoutDisk`]); one for each vault opened, made
+    /// at its first write ([`Self::layout_disk`]).
+    layout_disk: Option<layout_disk::LayoutDisk>,
+    /// The write under way off the main thread, until its answer is back
+    /// ([`Self::save_layout_unasked`]).
+    layout_io: Option<Task<()>>,
+    /// What the window knows of the file: what it holds, what is being
+    /// written to it.
+    layout_book: layout_disk::LayoutBook,
     /// The app is going whatever is answered ([`Self::on_termination`]).
     terminated: bool,
     git_busy: bool,
@@ -6133,6 +6144,9 @@ impl Workspace {
             layout_write: None,
             unsaved_note: None,
             layout_refusal: None,
+            layout_disk: None,
+            layout_io: None,
+            layout_book: layout_disk::LayoutBook::default(),
             terminated: false,
             git_busy: false,
             git_timer: None,
@@ -8005,8 +8019,14 @@ impl Workspace {
         });
         self.refresh_tag_tree(&state);
         self.refresh_property_rows(&state);
-        self.switcher
-            .update(cx, |s, cx| s.set_state(state.clone(), cx));
+        // Its rows are built when it opens, unless it is open now.
+        if self.modal == Modal::Switcher {
+            self.switcher
+                .update(cx, |s, cx| s.set_state(state.clone(), cx));
+        } else {
+            self.switcher
+                .update(cx, |s, _| s.set_state_later(state.clone()));
+        }
         self.search
             .update(cx, |s, cx| s.set_state(state.clone(), cx));
         self.graph
@@ -8411,6 +8431,7 @@ impl Workspace {
                 }
             }
         }
+        self.reload_other_groups(&changes, &state, cx);
         if let Some(current) = self.current.clone() {
             let removed = changes
                 .files
@@ -8453,6 +8474,76 @@ impl Workspace {
             }
         }
         cx.notify();
+    }
+
+    /// Every group but the active one whose shown note is among `changes`
+    /// takes the file as it is now, in its editor and its reading view, when
+    /// it holds nothing unsaved: whoever changed the file (a rename's link
+    /// rewrite made in another pane, another program), the pane went on
+    /// showing the old text, and typing into it later was typing into a
+    /// version the file no longer is -- a merge under "modified externally"
+    /// for Scoria's own change, or a refused save. The active group's note
+    /// is `show_file`'s, which follows.
+    ///
+    /// The bytes are read from the disk here, and a buffer that already is
+    /// them (a save of this note in another pane, absorbed when it was made)
+    /// is left alone. One with unsaved edits is the kept edits' business:
+    /// `retry_held` merges the change in at the next save, or keeps them
+    /// under a notice.
+    fn reload_other_groups(
+        &mut self,
+        changes: &Changes,
+        state: &Arc<VaultState>,
+        cx: &mut Context<Self>,
+    ) {
+        let behind: Vec<_> = (0..self.groups.len())
+            .filter(|ix| *ix != self.active_group)
+            .filter_map(|ix| self.group_behind_disk(ix, Some(changes), state, cx))
+            .collect();
+        for (editor, text) in behind {
+            editor.update(cx, |e, cx| e.reload(text, cx));
+            self.views_follow(&editor, cx);
+        }
+    }
+
+    /// The note group `ix` shows: the active group's is `current`, the
+    /// others' their active tab's.
+    fn shown_note(&self, ix: usize) -> Option<String> {
+        if ix == self.active_group {
+            return self.current.clone();
+        }
+        let group = self.groups.get(ix)?;
+        group.tabs.get(group.active_tab)?.path.clone()
+    }
+
+    /// Group `ix`'s editor and the bytes on disk of the note it shows, when
+    /// that note is among `changes` (every note, for `None`), the editor
+    /// holds it with nothing unsaved, and the bytes are not what it holds.
+    /// `None` for anything else -- above all for an editor with unsaved
+    /// edits, which only the kept edits' rules may touch.
+    fn group_behind_disk(
+        &self,
+        ix: usize,
+        changes: Option<&Changes>,
+        state: &VaultState,
+        cx: &App,
+    ) -> Option<(Entity<Editor>, String)> {
+        let path = self.shown_note(ix)?;
+        if FileKind::from_path(&path) != FileKind::Markdown {
+            return None;
+        }
+        if let Some(changes) = changes {
+            if !changes.files.iter().any(|c| c.path() == path) {
+                return None;
+            }
+        }
+        let group = self.groups.get(ix)?;
+        let editor = group.editor.read(cx);
+        if editor.name.as_ref() != path || editor.is_scratch() || editor.is_dirty() {
+            return None;
+        }
+        let text = std::fs::read_to_string(state.vault().absolute(&path)).ok()?;
+        (!editor.matches_file(&text)).then(|| (group.editor.clone(), text))
     }
 
     /// Called once the startup flags have run, so `wait_loaded` can answer
@@ -9745,6 +9836,9 @@ impl Workspace {
         // So is what a field holds, which a closing group would write.
         self.drop_open_fields(cx);
         self.current = None;
+        // A layout write under way is finished first: the reloaded vault's
+        // start sweeps the config folder for temporary files.
+        self.settle_layout_writes(cx);
         self.forget_vault(cx);
         self.history.clear();
         self.history_ix = 0;
@@ -16201,11 +16295,16 @@ impl Workspace {
         group.properties = self.properties;
     }
 
-    /// Makes group `ix` the live one. Nothing is reloaded — its views still
-    /// show its note — but everything that follows the active note (the
-    /// explorer's highlight, the graph's centre, the right dock, the status
-    /// bar) is pointed at it, and a note that went away while the group was
-    /// off screen is let go of the way the watcher would have.
+    /// Makes group `ix` the live one. Its views still show its note, and
+    /// everything that follows the active note (the explorer's highlight,
+    /// the graph's centre, the right dock, the status bar) is pointed at it;
+    /// a note that went away while the group was off screen is let go of the
+    /// way the watcher would have. A note the watcher has not yet said
+    /// changed (it waits a moment before it says anything, and some of
+    /// Scoria's own writes reach the app only through it) is read once, and
+    /// an editor holding it with nothing unsaved takes the file as it is
+    /// now, so that what is typed next goes into that: the cost is one read
+    /// of the note's file per group switch.
     fn load_group(&mut self, ix: usize, cx: &mut Context<Self>) {
         self.reset_preview(cx);
         // The keyboard leaves every other group, and a field open in one
@@ -16245,6 +16344,10 @@ impl Workspace {
         match (self.current.clone(), self.state.clone()) {
             (Some(path), Some(state)) => {
                 if state.vault().absolute(&path).is_file() {
+                    if let Some((editor, text)) = self.group_behind_disk(ix, None, &state, cx) {
+                        editor.update(cx, |e, cx| e.reload(text, cx));
+                        self.views_follow(&editor, cx);
+                    }
                     self.explorer.update(cx, |e, cx| e.follow(&path, cx));
                     self.graph
                         .update(cx, |g, cx| g.set_current(Some(path.clone()), cx));
@@ -19124,6 +19227,9 @@ impl Workspace {
             .is_some_and(|right| leaf_of_kind(right, "footnotes").is_some());
         self.restore_local_graph(&layout, cx);
         self.restore_side_tabs(&layout, cx);
+        // A write still under way is of the layout this one replaced: its
+        // answer must not put that back in `layout`.
+        self.layout_book.loaded(Some(layout.clone()));
         self.layout = Some(layout);
     }
 
@@ -19541,50 +19647,95 @@ impl Workspace {
     }
 
     /// [`Self::save_layout`] less the notice: the reason the file was not
-    /// written. Nothing is written, and nothing read, when the layout is
-    /// what the file was last known to hold.
+    /// written. Made at once, the main thread waiting ([`Self::write_layout_file`]);
+    /// nothing is written, and nothing read, when the layout is what the
+    /// file was last known to hold.
     fn write_layout(&mut self, cx: &mut Context<Self>) -> Result<(), String> {
         let Some(state) = self.state.clone() else {
             return Ok(());
         };
+        let fresh = self.describe_layout(cx);
+        self.write_layout_file(&state, fresh, cx)
+    }
+
+    /// The layout as `workspace.json` is to hold it, the linked tabs and
+    /// views brought up to date first.
+    fn describe_layout(&mut self, cx: &mut Context<Self>) -> Value {
         self.sync_linked_tabs(cx);
         self.sync_local_graph_tabs(cx);
         self.sync_linked_views(cx);
-        let fresh = self.layout_json(cx);
-        if self.layout.as_ref() == Some(&fresh) {
+        self.layout_json(cx)
+    }
+
+    /// `workspace.json` written whole from the layout in hand
+    /// ([`Vault::write_workspace_json`]) now, the main thread waiting for
+    /// it: after the write under way off it, if any, and in place of one
+    /// still waiting ([`layout_disk::LayoutDisk::write_now`]), so this is
+    /// the last word on the file. Nothing is written when the file holds
+    /// `fresh` already. A disk that does not answer within
+    /// [`layout_disk::LAYOUT_WAIT`] is given up on, so that a termination
+    /// is not held for good by its layout.
+    ///
+    /// The whole file, not a merge into it: `fresh` already carries every
+    /// key the file had, and a merge would keep a `floating` the last
+    /// popout's closing took out.
+    fn write_layout_file(
+        &mut self,
+        state: &Arc<VaultState>,
+        fresh: Value,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        let Some(disk) = self.layout_disk() else {
             return Ok(());
+        };
+        let holds = self.layout_book.file_holds(&fresh);
+        let now = disk.write_now(
+            &fresh,
+            holds.then_some(&fresh),
+            layout_disk::LAYOUT_WAIT,
+            sudden_exit::layout_write(state),
+        );
+        let now = match now {
+            Ok(now) => now,
+            Err(err) => {
+                self.layout_book.not_written_now();
+                return Err(err);
+            }
+        };
+        match now.result {
+            Some(Err(err)) => {
+                self.layout_book.not_written_now();
+                return Err(err);
+            }
+            Some(Ok(Some(name))) => self.say_layout_set_aside(&state.config_dir(), &name, cx),
+            Some(Ok(None)) | None => {}
         }
-        // The whole file, not a merge into it: `fresh` already carries
-        // every key the file had, and a merge would keep a `floating` the
-        // last popout's closing took out.
-        let written = self.write_layout_file(&state, &fresh, cx);
-        written.map_err(|err| err.to_string())?;
+        self.layout_book.written_now(now.number, fresh.clone());
         self.layout = Some(fresh);
         Ok(())
     }
 
-    /// `workspace.json` written whole from the layout in hand
-    /// ([`Vault::write_workspace_json`]). A file that did not parse, now
-    /// or when this window read it, is written over like any other, as
-    /// Obsidian does, but not unseen: its bytes are kept beside it and the
-    /// window says where.
-    fn write_layout_file(
-        &mut self,
-        state: &VaultState,
-        fresh: &Value,
-        cx: &mut Context<Self>,
-    ) -> Result<(), VaultError> {
-        let aside = state.vault().write_workspace_json(fresh)?;
-        if let Some(name) = aside {
-            self.report(
-                format!(
-                    "workspace.json could not be read. What it held is kept as {}/{name} and the layout was written anew",
-                    state.config_dir()
-                ),
-                cx,
-            );
+    /// The writes of this vault's `workspace.json`, made the first time
+    /// they are asked for. `None` with no vault open.
+    fn layout_disk(&mut self) -> Option<layout_disk::LayoutDisk> {
+        if self.layout_disk.is_none() {
+            let state = self.state.as_ref()?;
+            let path = state.root.join(state.config_dir()).join("workspace.json");
+            self.layout_disk = Some(layout_disk::LayoutDisk::for_file(&path));
         }
-        Ok(())
+        self.layout_disk.clone()
+    }
+
+    /// A file that did not parse, now or when this window read it, is
+    /// written over like any other, as Obsidian does, but not unseen: its
+    /// bytes were kept beside it as `name`, and the window says where.
+    fn say_layout_set_aside(&mut self, config_dir: &str, name: &str, cx: &mut Context<Self>) {
+        self.report(
+            format!(
+                "workspace.json could not be read. What it held is kept as {config_dir}/{name} and the layout was written anew"
+            ),
+            cx,
+        );
     }
 
     /// Settings' Ribbon menu configuration page: `plugin`'s button taken off
@@ -19596,20 +19747,16 @@ impl Workspace {
         let (Some(state), Some(item)) = (self.state.clone(), ribbon::by_plugin(plugin)) else {
             return;
         };
-        self.sync_linked_tabs(cx);
-        self.sync_local_graph_tabs(cx);
-        self.sync_linked_views(cx);
-        let mut fresh = self.layout_json(cx);
+        let mut fresh = self.describe_layout(cx);
         let (on_ribbon, _) = ribbon::page(ribbon::hidden_items(Some(&fresh)), |p| {
             settings::plugin_enabled(&state, p)
         });
         if ribbon::set_hidden(&mut fresh, item, &on_ribbon, hidden) {
-            if let Err(err) = self.write_layout_file(&state, &fresh, cx) {
+            if let Err(err) = self.write_layout_file(&state, fresh, cx) {
                 self.report(format!("workspace.json could not be written: {err}"), cx);
                 self.push_ribbon_to_settings(cx);
                 return;
             }
-            self.layout = Some(fresh);
         }
         self.push_ribbon_to_settings(cx);
         cx.notify();
@@ -19630,23 +19777,19 @@ impl Workspace {
         let (Some(state), Some(item)) = (self.state.clone(), ribbon::by_plugin(plugin)) else {
             return;
         };
-        self.sync_linked_tabs(cx);
-        self.sync_local_graph_tabs(cx);
-        self.sync_linked_views(cx);
-        let mut fresh = self.layout_json(cx);
+        let mut fresh = self.describe_layout(cx);
         let (on_ribbon, _) = ribbon::page(ribbon::hidden_items(Some(&fresh)), |p| {
             settings::plugin_enabled(&state, p)
         });
         let before = before.and_then(ribbon::by_plugin);
         if ribbon::move_before(&mut fresh, item, before, &on_ribbon) {
-            if let Err(err) = self.write_layout_file(&state, &fresh, cx) {
+            if let Err(err) = self.write_layout_file(&state, fresh, cx) {
                 self.report(format!("workspace.json could not be written: {err}"), cx);
                 // Settings already drew the move: give it back the map
                 // the ribbon and the file still hold.
                 self.push_ribbon_to_settings(cx);
                 return;
             }
-            self.layout = Some(fresh);
         }
         self.push_ribbon_to_settings(cx);
         cx.notify();
@@ -19833,6 +19976,11 @@ impl Workspace {
             self.save_folds(&path, cx);
         }
         self.save_layout(cx);
+        // The snapshots the last saves asked for, taken on the store's own
+        // thread, are written before the app or the vault goes.
+        if let Some(state) = &self.state {
+            state.flush_snapshots();
+        }
     }
 
     /// Settings' "Relaunch": everything is saved as on quit, and only when
@@ -20081,7 +20229,17 @@ impl Workspace {
                 .enumerate()
                 .map(|(ix, g)| {
                     let view = self.group_view(ix);
+                    // The group's own editor, active or not: what a pane
+                    // that is not the active one holds, which `editor`
+                    // below cannot say.
+                    let e = g.editor.read(cx);
+                    let editor = json!({
+                        "path": (!e.name.is_empty()).then(|| e.name.to_string()),
+                        "dirty": e.is_dirty(),
+                        "text": text.then(|| e.text().to_string()),
+                    });
                     json!({
+                        "editor": editor,
                         "id": g.id,
                         "active_tab": view.active_tab,
                         "dimension": g.dimension(),

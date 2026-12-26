@@ -8,6 +8,7 @@ use scoria_formats::config::PropertyTypes;
 use scoria_formats::properties::{reserved_type, PropertyType, Value};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
 
 /// One tag as the tag pane shows it: merged case-insensitively across inline
 /// and frontmatter occurrences.
@@ -62,6 +63,66 @@ pub struct MetadataCache {
     tags: BTreeMap<String, TagEntry>,
     /// See [`MetadataCache::notes_revision`].
     notes_revision: u64,
+    /// Paths that came into link resolution or left it since links were
+    /// last resolved: what [`MetadataCache::reresolve`] has to catch up on.
+    pending: BTreeSet<String>,
+    /// A link's key ([`link_stem`], folded) -> the notes and canvases with a
+    /// link under it. A set, not a list: a note everything links to has
+    /// every note under its key, and each one's re-index takes itself out.
+    by_key: HashMap<String, HashSet<Arc<str>>>,
+    /// Note or canvas path -> its links' keys, each once. A source's keys
+    /// follow from its links and its path alone, so re-resolving it leaves
+    /// them be.
+    keys_of: HashMap<String, Vec<String>>,
+    /// Tests of the incremental pass turn the fall-back to a full one off:
+    /// their vaults are small enough to take it every time.
+    #[cfg(test)]
+    always_incremental: bool,
+}
+
+/// What a link's resolution can depend on: the stem of the last segment of
+/// its path (`Note` for `Folder/Note.md#Heading`), which [`fold`] makes the
+/// link's key. Every file the resolver looks at for the link has a name
+/// whose [`file_key`] starts with that key, so a link whose key is not a
+/// prefix of a file's resolves the same with or without that file. A path
+/// whose last segment is `.` or `..` (or that has none) names a folder by
+/// where the source is, and gets the empty key, which is a prefix of every
+/// name. A link to the source itself (`[[#Heading]]`) has the source's own
+/// stem: it is looked up by the source's path, which a file named as it is
+/// in other capitals takes over.
+fn link_stem<'a>(target: &'a str, source: &'a str) -> &'a str {
+    let raw = match target {
+        "" => source,
+        target => target,
+    };
+    match raw.rsplit(['/', '\\']).find(|s| !s.is_empty()) {
+        None | Some(".") | Some("..") => "",
+        Some(last) => crate::resolver::basename_no_ext(last),
+    }
+}
+
+/// A file's name, folded as a link's key is.
+fn file_key(path: &str) -> String {
+    fold(
+        path.rsplit(['/', '\\'])
+            .find(|s| !s.is_empty())
+            .unwrap_or(""),
+    )
+}
+
+/// Lowercased a character at a time, with the final sigma as the plain
+/// one: two strings equal under the resolver's `to_lowercase` are equal
+/// here, and a prefix stays a prefix (the context-dependent final sigma is
+/// the one thing `to_lowercase` does that a character-wise lowering does
+/// not).
+fn fold(s: &str) -> String {
+    if s.is_ascii() {
+        return s.to_ascii_lowercase();
+    }
+    s.chars()
+        .flat_map(char::to_lowercase)
+        .map(|c| if c == 'ς' { 'σ' } else { c })
+        .collect()
 }
 
 /// The next [`MetadataCache::notes_revision`]: one counter for every cache,
@@ -124,13 +185,21 @@ impl MetadataCache {
 
     /// Makes a non-note file (an attachment) known to link resolution.
     pub fn add_path(&mut self, path: &str) {
-        self.resolver.insert(path);
+        self.know(path);
+    }
+
+    /// Makes `path` known to link resolution, and remembers it for
+    /// [`MetadataCache::reresolve`] if it was not.
+    fn know(&mut self, path: &str) {
+        if self.resolver.insert(path) {
+            self.pending.insert(path.to_string());
+        }
     }
 
     /// Replaces (or adds) one note's record and re-derives its edges.
     pub fn insert_file(&mut self, path: String, meta: CachedMetadata) {
         self.remove_file(&path);
-        self.resolver.insert(&path);
+        self.know(&path);
         self.link_edges(&path, &meta);
         for tag in all_tags(&meta) {
             let entry = self.tags.entry(tag.to_lowercase()).or_default();
@@ -147,7 +216,7 @@ impl MetadataCache {
     /// Replaces (or adds) one canvas's links and re-derives its edges.
     pub fn insert_canvas(&mut self, path: String, links: CanvasLinks) {
         self.remove_file(&path);
-        self.resolver.insert(&path);
+        self.know(&path);
         self.canvas_edges(&path, &links);
         self.canvases.insert(path, links);
     }
@@ -196,34 +265,63 @@ impl MetadataCache {
     }
 
     fn link_edges(&mut self, path: &str, meta: &CachedMetadata) {
-        let links = meta
-            .links
-            .iter()
-            .chain(meta.embeds.iter())
-            .map(|l| l.link.as_str())
-            .chain(meta.frontmatter_links.iter().map(|l| l.link.as_str()))
-            .map(|l| (l.to_string(), false))
-            .collect();
-        self.edges(path, links);
+        self.edges(path, note_links(meta));
     }
 
     fn canvas_edges(&mut self, path: &str, canvas: &CanvasLinks) {
-        let links = canvas
-            .links()
-            .map(|(link, card)| (link.to_string(), card))
-            .collect();
-        self.edges(path, links);
+        self.edges(path, canvas_links(canvas));
     }
 
     /// Files `path`'s links under what they resolve to. `file_card` marks a
     /// canvas's file card, whose link is a vault path: one that no file
     /// stands behind is kept as Obsidian keeps it, without its `.md`.
     fn edges(&mut self, path: &str, links: Vec<(String, bool)>) {
+        let targets = link_paths(&links);
+        self.index_keys(path, &targets);
+        self.resolve_targets(path, &links, &targets);
+    }
+
+    /// Files `path` under its links' keys, for [`MetadataCache::reresolve`].
+    /// `targets` are the links' paths ([`link_paths`]).
+    fn index_keys(&mut self, path: &str, targets: &[&str]) {
+        // Done for every link at load: a key is allocated once per source.
+        let mut stems: Vec<&str> = targets.iter().map(|t| link_stem(t, path)).collect();
+        stems.sort_unstable();
+        stems.dedup();
+        let mut keys: Vec<String> = stems.into_iter().map(fold).collect();
+        keys.sort_unstable();
+        keys.dedup();
+        if keys.is_empty() {
+            return;
+        }
+        let source: Arc<str> = Arc::from(path);
+        for key in &keys {
+            match self.by_key.get_mut(key.as_str()) {
+                Some(sources) => {
+                    sources.insert(source.clone());
+                }
+                None => {
+                    self.by_key
+                        .insert(key.clone(), HashSet::from([source.clone()]));
+                }
+            }
+        }
+        self.keys_of.insert(path.to_string(), keys);
+    }
+
+    /// The resolved and unresolved edges of `path`'s links, and the
+    /// backlinks they make.
+    fn resolve_links(&mut self, path: &str, links: &[(String, bool)]) {
+        self.resolve_targets(path, links, &link_paths(links));
+    }
+
+    /// [`MetadataCache::resolve_links`] with the links' paths already
+    /// taken out of them.
+    fn resolve_targets(&mut self, path: &str, links: &[(String, bool)], targets: &[&str]) {
         let mut resolved: BTreeMap<String, usize> = BTreeMap::new();
         let mut unresolved: BTreeMap<String, usize> = BTreeMap::new();
-        for (link, file_card) in &links {
-            let link = link.as_str();
-            match self.resolver.resolve(link, path) {
+        for ((_, file_card), target) in links.iter().zip(targets) {
+            match self.resolver.resolve_path(target, path) {
                 Some(target) => {
                     let target = target.to_string();
                     self.backlinks
@@ -233,7 +331,6 @@ impl MetadataCache {
                     *resolved.entry(target).or_default() += 1;
                 }
                 None => {
-                    let target = scoria_markdown::parse_linktext(link).path;
                     let target = match target.strip_suffix(".md") {
                         Some(stem) if *file_card => stem,
                         _ => target,
@@ -251,6 +348,19 @@ impl MetadataCache {
     }
 
     fn unlink_edges(&mut self, path: &str) {
+        self.unresolve_links(path);
+        for key in self.keys_of.remove(path).unwrap_or_default() {
+            if let Some(sources) = self.by_key.get_mut(&key) {
+                sources.remove(path);
+                if sources.is_empty() {
+                    self.by_key.remove(&key);
+                }
+            }
+        }
+    }
+
+    /// Takes out what [`MetadataCache::resolve_links`] put in for `path`.
+    fn unresolve_links(&mut self, path: &str) {
         if let Some(targets) = self.resolved.remove(path) {
             for target in targets.keys() {
                 if let Some(sources) = self.backlinks.get_mut(target) {
@@ -264,12 +374,92 @@ impl MetadataCache {
         self.unresolved.remove(path);
     }
 
-    /// Re-derives every link edge, after files were added or removed and
-    /// links elsewhere may resolve differently.
+    /// Brings every link edge up to date after files came or went, when
+    /// links elsewhere may resolve differently. Only the notes and canvases
+    /// with a link that could have looked at one of those files are
+    /// resolved again (see [`link_stem`]): the result is
+    /// [`MetadataCache::reresolve_all`]'s.
+    ///
+    /// Never much dearer than resolving everything: when the sources to
+    /// redo come to half of them, or finding them has looked at more
+    /// entries than there are sources (a name many keys are prefixes of,
+    /// many links ending in `..`, a batch of many files), every link is
+    /// resolved again instead.
     pub fn reresolve(&mut self) {
+        let pending = std::mem::take(&mut self.pending);
+        if pending.is_empty() {
+            return;
+        }
+        let all = self.files.len() + self.canvases.len();
+        let mut sources: HashSet<Arc<str>> = HashSet::new();
+        let mut looked = pending.len();
+        for path in &pending {
+            let name = file_key(path);
+            let prefixes = name
+                .char_indices()
+                .map(|(i, _)| i)
+                .chain([name.len()])
+                .map(|i| &name[..i]);
+            for prefix in prefixes {
+                if let Some(found) = self.by_key.get(prefix) {
+                    looked += found.len();
+                    if looked > all && self.may_resolve_everything() {
+                        return self.resolve_everything();
+                    }
+                    sources.extend(found.iter().cloned());
+                }
+            }
+        }
+        if sources.len() * 2 > all && self.may_resolve_everything() {
+            return self.resolve_everything();
+        }
+        for source in sources {
+            let links = match (self.files.get(&*source), self.canvases.get(&*source)) {
+                (Some(meta), _) => note_links(meta),
+                (None, Some(canvas)) => canvas_links(canvas),
+                (None, None) => continue,
+            };
+            self.unresolve_links(&source);
+            self.resolve_links(&source, &links);
+        }
+    }
+
+    fn may_resolve_everything(&self) -> bool {
+        #[cfg(test)]
+        return !self.always_incremental;
+        #[cfg(not(test))]
+        true
+    }
+
+    /// Every note's and canvas's links resolved again, the keys kept.
+    fn resolve_everything(&mut self) {
         self.resolved.clear();
         self.unresolved.clear();
         self.backlinks.clear();
+        let all: Vec<(String, Vec<(String, bool)>)> = self
+            .files
+            .iter()
+            .map(|(p, m)| (p.clone(), note_links(m)))
+            .chain(
+                self.canvases
+                    .iter()
+                    .map(|(p, c)| (p.clone(), canvas_links(c))),
+            )
+            .collect();
+        for (path, links) in &all {
+            self.resolve_links(path, links);
+        }
+    }
+
+    /// Re-derives every link edge from scratch: what
+    /// [`MetadataCache::reresolve`] does for the links that need it.
+    pub fn reresolve_all(&mut self) {
+        self.pending.clear();
+        self.resolved.clear();
+        self.unresolved.clear();
+        self.backlinks.clear();
+        self.by_key.clear();
+        self.keys_of.clear();
         let files: Vec<(String, CachedMetadata)> = self
             .files
             .iter()
@@ -315,7 +505,9 @@ impl MetadataCache {
     /// Removes a path from link resolution (after a delete or rename).
     pub fn forget_path(&mut self, path: &str) {
         self.remove_file(path);
-        self.resolver.remove(path);
+        if self.resolver.remove(path) {
+            self.pending.insert(path.to_string());
+        }
     }
 
     /// Resolved outgoing links of `path`: target path -> count.
@@ -403,6 +595,34 @@ impl MetadataCache {
         }
         tags
     }
+}
+
+/// A note's links, embeds and property links, as [`MetadataCache::edges`]
+/// takes them.
+fn note_links(meta: &CachedMetadata) -> Vec<(String, bool)> {
+    meta.links
+        .iter()
+        .chain(meta.embeds.iter())
+        .map(|l| l.link.as_str())
+        .chain(meta.frontmatter_links.iter().map(|l| l.link.as_str()))
+        .map(|l| (l.to_string(), false))
+        .collect()
+}
+
+/// Each link's path: its text less the subpath and the alias.
+fn link_paths(links: &[(String, bool)]) -> Vec<&str> {
+    links
+        .iter()
+        .map(|(l, _)| scoria_markdown::parse_linktext(l).path)
+        .collect()
+}
+
+/// A canvas's links, as [`MetadataCache::edges`] takes them.
+fn canvas_links(canvas: &CanvasLinks) -> Vec<(String, bool)> {
+    canvas
+        .links()
+        .map(|(link, card)| (link.to_string(), card))
+        .collect()
 }
 
 /// One row of the All properties pane: a property key as the vault uses it.
@@ -1009,5 +1229,409 @@ mod tests {
         assert_eq!(c.backlinks("Home.md").len(), 1);
         c.add_path("Assets/new.png");
         assert_eq!(c.resolve("new.png", "Home.md"), Some("Assets/new.png"));
+    }
+
+    /// Fails unless `c`'s edges, once [`MetadataCache::reresolve`] has
+    /// caught up, are the ones a full re-resolve derives.
+    #[track_caller]
+    fn assert_caught_up(c: &mut MetadataCache, step: &str) {
+        c.reresolve();
+        assert!(c.pending.is_empty());
+        let mut full = c.clone();
+        full.reresolve_all();
+        assert_eq!(c.resolved, full.resolved, "resolved links after {step}");
+        assert_eq!(
+            c.unresolved, full.unresolved,
+            "unresolved links after {step}"
+        );
+        assert_eq!(c.backlinks, full.backlinks, "backlinks after {step}");
+        assert_eq!(c.by_key, full.by_key, "link keys after {step}");
+        assert_eq!(c.keys_of, full.keys_of, "link keys after {step}");
+    }
+
+    fn target<'a>(c: &'a MetadataCache, source: &str) -> Vec<&'a str> {
+        c.resolved_links(source)
+            .map(|r| r.keys().map(String::as_str).collect())
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn a_note_that_shadows_another_takes_its_links_and_gives_them_back() {
+        let mut c = MetadataCache::new(
+            LinkResolver::new(["Far/Away/Note.md", "Other.md", "Deep/Src.md"]),
+            [
+                ("Far/Away/Note.md", index_markdown("x")),
+                ("Other.md", index_markdown("[[Note]] [[note#H|n]]")),
+                ("Deep/Src.md", index_markdown("[[Note]]")),
+            ],
+        );
+        c.always_incremental = true;
+        assert_caught_up(&mut c, "load");
+        assert_eq!(target(&c, "Other.md"), ["Far/Away/Note.md"]);
+        // A shorter path wins.
+        c.insert_file("Mid/Note.md".into(), index_markdown(""));
+        assert_caught_up(&mut c, "a shorter one");
+        assert_eq!(target(&c, "Other.md"), ["Mid/Note.md"]);
+        // The source's own folder wins over the shorter one.
+        c.insert_file("Deep/NOTE.md".into(), index_markdown(""));
+        assert_caught_up(&mut c, "one in the source's folder");
+        assert_eq!(target(&c, "Deep/Src.md"), ["Deep/NOTE.md"]);
+        assert_eq!(target(&c, "Other.md"), ["Mid/Note.md"]);
+        // The root wins over everything.
+        c.insert_file("Note.md".into(), index_markdown(""));
+        assert_caught_up(&mut c, "one at the root");
+        assert_eq!(target(&c, "Other.md"), ["Note.md"]);
+        assert_eq!(target(&c, "Deep/Src.md"), ["Note.md"]);
+        assert!(c.backlinks("Mid/Note.md").is_empty());
+        // And going away un-shadows them again, one at a time.
+        c.forget_path("Note.md");
+        assert_caught_up(&mut c, "the root one gone");
+        assert_eq!(target(&c, "Deep/Src.md"), ["Deep/NOTE.md"]);
+        assert_eq!(target(&c, "Other.md"), ["Mid/Note.md"]);
+        // A rename out of the shadowing name, and one more out of the way.
+        c.forget_path("Mid/Note.md");
+        c.insert_file("Mid/Renamed.md".into(), index_markdown(""));
+        assert_caught_up(&mut c, "a rename");
+        assert_eq!(target(&c, "Other.md"), ["Deep/NOTE.md"]);
+        c.forget_path("Deep/NOTE.md");
+        c.insert_file("Deep/Other name.md".into(), index_markdown(""));
+        assert_caught_up(&mut c, "another rename");
+        assert_eq!(target(&c, "Other.md"), ["Far/Away/Note.md"]);
+        assert_eq!(c.backlinks("Far/Away/Note.md").len(), 3);
+    }
+
+    #[test]
+    fn an_unresolved_link_resolves_when_its_note_comes_and_not_when_it_goes() {
+        let mut c = MetadataCache::new(
+            LinkResolver::new(["A.md", "Sub/B.md"]),
+            [
+                (
+                    "A.md",
+                    index_markdown("[[Missing]] [[Sub/Later]] [[../Up]]"),
+                ),
+                (
+                    "Sub/B.md",
+                    index_markdown("[[../Up]] [[./Here]] [[/Missing.md]]"),
+                ),
+            ],
+        );
+        c.always_incremental = true;
+        assert_caught_up(&mut c, "load");
+        assert_eq!(c.unresolved_links("A.md").unwrap().len(), 3);
+        c.insert_file("Missing.md".into(), index_markdown(""));
+        assert_caught_up(&mut c, "Missing made");
+        assert_eq!(target(&c, "A.md"), ["Missing.md"]);
+        assert_eq!(target(&c, "Sub/B.md"), ["Missing.md"]);
+        c.insert_file("Sub/Later.md".into(), index_markdown(""));
+        c.insert_file("Up.md".into(), index_markdown(""));
+        c.insert_file("Sub/Here.md".into(), index_markdown(""));
+        assert_caught_up(&mut c, "three made at once");
+        assert_eq!(
+            target(&c, "Sub/B.md"),
+            ["Missing.md", "Sub/Here.md", "Up.md"]
+        );
+        assert_eq!(target(&c, "A.md"), ["Missing.md", "Sub/Later.md"]);
+        c.forget_path("Missing.md");
+        c.insert_file("Found.md".into(), index_markdown(""));
+        assert_caught_up(&mut c, "Missing renamed");
+        assert_eq!(c.unresolved_links("A.md").unwrap().get("Missing"), Some(&1));
+        assert!(c.backlinks("Found.md").is_empty());
+    }
+
+    #[test]
+    fn attachments_and_canvases_come_and_go_from_link_resolution() {
+        let mut c = MetadataCache::new(
+            LinkResolver::new(["Home.md"]),
+            [(
+                "Home.md",
+                index_markdown("![[pic.png]] [[pic]] ![[Board.canvas]] [[doc.pdf#page=2]]"),
+            )],
+        );
+        let canvas = r#"{"nodes":[
+            {"id":"a","type":"file","file":"Assets/pic.png","x":0,"y":0,"width":1,"height":1},
+            {"id":"b","type":"file","file":"Home.md","x":0,"y":0,"width":1,"height":1},
+            {"id":"c","type":"text","text":"[[pic]] [[Later]]","x":0,"y":0,"width":1,"height":1}]}"#;
+        c.insert_canvas("Board.canvas".into(), crate::index_canvas(canvas));
+        c.always_incremental = true;
+        assert_caught_up(&mut c, "load");
+        assert_eq!(target(&c, "Home.md"), ["Board.canvas"]);
+        c.add_path("Assets/pic.png");
+        c.add_path("doc.pdf");
+        assert_caught_up(&mut c, "attachments added");
+        assert_eq!(
+            target(&c, "Home.md"),
+            ["Assets/pic.png", "Board.canvas", "doc.pdf"]
+        );
+        assert_eq!(target(&c, "Board.canvas"), ["Assets/pic.png", "Home.md"]);
+        // A note of the same name takes the link without an extension.
+        c.insert_file("Notes/pic.md".into(), index_markdown("[[Board]]"));
+        assert_caught_up(&mut c, "a note named as the picture");
+        assert_eq!(c.resolve("pic", "Home.md"), Some("Notes/pic.md"));
+        assert_eq!(c.backlinks("Notes/pic.md").len(), 1);
+        c.insert_file("Later.md".into(), index_markdown(""));
+        assert_caught_up(&mut c, "a note a text card names");
+        assert_eq!(c.canvas_backlinks("Later.md").len(), 1);
+        c.forget_path("Assets/pic.png");
+        c.forget_path("Board.canvas");
+        assert_caught_up(&mut c, "the picture and the canvas gone");
+        assert_eq!(
+            c.unresolved_links("Home.md").unwrap().get("pic.png"),
+            Some(&1)
+        );
+        c.add_path("Assets/PIC.PNG");
+        assert_caught_up(&mut c, "the picture back in capitals");
+        assert_eq!(c.resolve("pic.png", "Home.md"), Some("Assets/PIC.PNG"));
+    }
+
+    #[test]
+    fn the_final_sigma_is_folded_as_the_resolver_lowercases() {
+        let mut c = MetadataCache::new(
+            LinkResolver::new(["A.md"]),
+            [("A.md", index_markdown("[[ΟΔΟΣ]] [[Σοφος.md]]"))],
+        );
+        c.always_incremental = true;
+        c.insert_file("Οδος.md".into(), index_markdown(""));
+        c.insert_file("Dir/ΣΟΦΟΣ.md".into(), index_markdown(""));
+        assert_caught_up(&mut c, "Greek names");
+        assert_eq!(target(&c, "A.md"), ["Dir/ΣΟΦΟΣ.md", "Οδος.md"]);
+    }
+
+    /// Hundreds of random adds, removes and renames of notes, attachments
+    /// and canvases over a few names that shadow one another, a batch at a
+    /// time, each checked against a full re-resolve.
+    #[test]
+    fn incremental_reresolve_matches_a_full_one_over_random_changes() {
+        // Folders named as notes are, names equal only without case (the
+        // dotted capital I, the final sigma) or not at all (`ß` and `SS`,
+        // composed and decomposed é), dotted names.
+        const FOLDERS: [&str; 7] = ["", "A", "A/B", "Deep/Nested", "a", "Note", "İx"];
+        const NAMES: [&str; 13] = [
+            "Note", "note", "Plan", "pic", "v1.2", "Οδος", "ΟΔΟΣ", "İx", "i̇x", "ß", "SS", "\u{e9}",
+            "e\u{301}",
+        ];
+        const EXTS: [&str; 4] = ["md", "md", "png", "canvas"];
+        const LINKS: [&str; 30] = [
+            "İX",
+            "i̇x",
+            "ß",
+            "ss",
+            "\u{e9}",
+            "e\u{301}",
+            "a.b",
+            "Note/Plan",
+            "Note/..",
+            "İx/Note",
+            "v1",
+            "Οδοσ",
+            "Note",
+            "note.md",
+            "A/Note",
+            "../Note",
+            "./Plan",
+            "Plan#H",
+            "pic.png",
+            "pic",
+            "Missing",
+            "A/..",
+            "#Heading",
+            "B/Plan",
+            "/Note",
+            "ΟΔΟΣ",
+            "v1.2",
+            "Deep/Nested/pic",
+            "..",
+            "a/b/plan.md",
+        ];
+        let put = |c: &mut MetadataCache, path: &str, links: &[&str]| {
+            if path.ends_with(".md") {
+                let body: String = links.iter().map(|l| format!("[[{l}]] ")).collect();
+                c.insert_file(path.to_string(), index_markdown(&body));
+            } else if path.ends_with(".canvas") {
+                let nodes: Vec<String> = links
+                    .iter()
+                    .enumerate()
+                    .map(|(i, l)| {
+                        format!(
+                            r#"{{"id":"n{i}","type":"text","text":"[[{l}]]","x":0,"y":0,"width":1,"height":1}},{{"id":"f{i}","type":"file","file":"{l}.md","x":0,"y":0,"width":1,"height":1}}"#
+                        )
+                    })
+                    .collect();
+                let json = format!(r#"{{"nodes":[{}]}}"#, nodes.join(","));
+                c.insert_canvas(path.to_string(), crate::index_canvas(&json));
+            } else {
+                c.add_path(path);
+            }
+        };
+        for start in [0x5eed_1234_abcd_0042_u64, 1, 2, 3, 0xdead_beef] {
+            let mut seed: u64 = start;
+            let mut next = move |n: usize| {
+                seed = seed
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                ((seed >> 33) as usize) % n
+            };
+            // Half the runs with the fall-back to a full pass, half without.
+            let mut c = MetadataCache {
+                always_incremental: start % 2 == 0,
+                ..MetadataCache::default()
+            };
+            let mut present: Vec<String> = Vec::new();
+            for round in 0..250 {
+                for _ in 0..1 + next(3) {
+                    let folder = FOLDERS[next(FOLDERS.len())];
+                    let stem = match folder {
+                        "" => NAMES[next(NAMES.len())].to_string(),
+                        f => format!("{f}/{}", NAMES[next(NAMES.len())]),
+                    };
+                    let path = format!("{stem}.{}", EXTS[next(EXTS.len())]);
+                    let links: Vec<&str> = (0..next(5)).map(|_| LINKS[next(LINKS.len())]).collect();
+                    match next(6) {
+                        // A folder moved: everything in it, in one batch.
+                        5 => {
+                            let (from, to) = (FOLDERS[next(FOLDERS.len())], folder);
+                            if from.is_empty() || from == to {
+                                continue;
+                            }
+                            for ix in 0..present.len() {
+                                let Some(rest) = present[ix].strip_prefix(&format!("{from}/"))
+                                else {
+                                    continue;
+                                };
+                                let new = match to {
+                                    "" => rest.to_string(),
+                                    to => format!("{to}/{rest}"),
+                                };
+                                if present.contains(&new) {
+                                    continue;
+                                }
+                                let old = std::mem::replace(&mut present[ix], new.clone());
+                                c.forget_path(&old);
+                                put(&mut c, &new, &links);
+                            }
+                        }
+                        // Made and deleted again in one batch.
+                        4 if !present.contains(&path) => {
+                            put(&mut c, &path, &links);
+                            c.forget_path(&path);
+                        }
+                        0 if !present.is_empty() => {
+                            let gone = present.swap_remove(next(present.len()));
+                            c.forget_path(&gone);
+                        }
+                        // A rename to the new stem, keeping the kind.
+                        1 if !present.is_empty() => {
+                            let ix = next(present.len());
+                            let old = present[ix].clone();
+                            let ext = old.rsplit_once('.').map_or("md", |(_, e)| e);
+                            let new = format!("{stem}.{ext}");
+                            if !present.contains(&new) {
+                                c.forget_path(&old);
+                                put(&mut c, &new, &links);
+                                present[ix] = new;
+                            }
+                        }
+                        _ => {
+                            put(&mut c, &path, &links);
+                            if !present.contains(&path) {
+                                present.push(path);
+                            }
+                        }
+                    }
+                }
+                assert_caught_up(&mut c, &format!("round {round} of run {start:#x}"));
+            }
+            assert!(c.len() > 3, "the run kept some notes");
+        }
+    }
+
+    #[test]
+    fn a_case_only_rename_from_another_program_keeps_its_links() {
+        let mut c = MetadataCache::new(
+            LinkResolver::new(["note.md", "Sub/x.md"]),
+            [
+                ("note.md", index_markdown("[[#H]] [[/note]]")),
+                (
+                    "Sub/x.md",
+                    index_markdown("[[/Note]] [[../note.md]] [[NOTE]]"),
+                ),
+            ],
+        );
+        c.always_incremental = true;
+        // The watcher's batch, sorted: the new path, then the old one gone.
+        c.insert_file("Note.md".into(), index_markdown("[[#H]] [[/note]]"));
+        c.forget_path("note.md");
+        assert_caught_up(&mut c, "a case-only rename");
+        assert_eq!(target(&c, "Sub/x.md"), ["Note.md"]);
+        assert_eq!(target(&c, "Note.md"), ["Note.md"]);
+        assert_eq!(c.backlinks("Note.md").len(), 5);
+    }
+
+    /// The fastest of three runs of `f`, after `setup` each time.
+    fn fastest<T>(mut setup: impl FnMut() -> T, mut f: impl FnMut(T)) -> std::time::Duration {
+        (0..3)
+            .map(|_| {
+                let input = setup();
+                let t = std::time::Instant::now();
+                f(input);
+                t.elapsed()
+            })
+            .min()
+            .unwrap()
+    }
+
+    /// A note every other note links to: making or renaming a file under
+    /// its name, or re-indexing every note, costs about what resolving
+    /// everything again does, not that times the number of notes (a list
+    /// of sources per key made each re-index walk the hub's whole list).
+    #[test]
+    fn a_hub_note_keeps_reresolving_within_a_full_pass() {
+        const NOTES: usize = 4000;
+        let notes: Vec<(String, CachedMetadata)> = (0..NOTES)
+            .map(|i| (format!("N{i}.md"), index_markdown("[[Home]] [[Home#Top]]")))
+            .chain([("Home.md".to_string(), index_markdown("# Top"))])
+            .collect();
+        let paths: Vec<&str> = notes.iter().map(|(p, _)| p.as_str()).collect();
+        let build = || MetadataCache::new(LinkResolver::new(&paths), notes.clone());
+        let hub = build();
+        let full = fastest(|| hub.clone(), |mut c| c.reresolve_all());
+        let new = fastest(|| (), |_| drop(build()));
+        let made = fastest(
+            || {
+                let mut c = hub.clone();
+                c.insert_file("Home 2.md".into(), index_markdown(""));
+                c
+            },
+            |mut c| c.reresolve(),
+        );
+        let renamed = fastest(
+            || hub.clone(),
+            |mut c| {
+                c.forget_path("Home.md");
+                c.insert_file("Homepage.md".into(), index_markdown("# Top"));
+                c.reresolve();
+            },
+        );
+        let reindexed = fastest(
+            || hub.clone(),
+            |mut c| {
+                for (path, meta) in &notes {
+                    c.insert_file(path.clone(), meta.clone());
+                }
+            },
+        );
+        assert!(made <= full * 2, "made {made:?}, a full pass {full:?}");
+        assert!(
+            renamed <= full * 2,
+            "renamed {renamed:?}, a full pass {full:?}"
+        );
+        assert!(
+            reindexed <= new * 3,
+            "re-indexed {reindexed:?}, built {new:?}"
+        );
+        let mut c = hub.clone();
+        c.forget_path("Home.md");
+        c.insert_file("Homepage.md".into(), index_markdown("# Top"));
+        assert_caught_up(&mut c, "the hub renamed");
+        assert_eq!(c.unresolved_links("N7.md").unwrap().get("Home"), Some(&2));
     }
 }

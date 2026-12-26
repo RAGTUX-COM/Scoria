@@ -28,17 +28,56 @@ pub(super) struct RecoveryState {
     _subscription: Subscription,
 }
 
-/// The store for the vault at `root`, pruned by `keepDays`. Tests keep
-/// theirs in memory, so no run writes under the developer's configuration
-/// folder.
-pub(super) fn open_store(root: &Path, config: &FileRecoveryConfig) -> SnapshotStore {
+type Job = Box<dyn FnOnce(&mut SnapshotStore) + Send>;
+
+/// The vault's snapshot store, owned by a thread of its own: reading the
+/// store and pruning it when the vault opens, and appending a snapshot on a
+/// save, hold up neither the vault's loading nor the window. A question
+/// waits for the jobs queued before it, so the modal lists a snapshot that
+/// a save just asked for.
+pub(super) struct Recovery {
+    jobs: std::sync::mpsc::Sender<Job>,
+}
+
+impl Recovery {
+    fn queue(&self, job: impl FnOnce(&mut SnapshotStore) + Send + 'static) {
+        let _ = self.jobs.send(Box::new(job));
+    }
+
+    /// `ask`'s answer, once the jobs before it are done; `None` when the
+    /// store's thread is gone.
+    fn ask<R: Send + 'static>(
+        &self,
+        ask: impl FnOnce(&mut SnapshotStore) -> R + Send + 'static,
+    ) -> Option<R> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.queue(move |store| {
+            let _ = tx.send(ask(store));
+        });
+        rx.recv().ok()
+    }
+}
+
+/// The store for the vault at `root`, which its thread first prunes by
+/// `keepDays`. Tests keep theirs in memory, so no run writes under the
+/// developer's configuration folder.
+pub(super) fn open_store(root: &Path, config: &FileRecoveryConfig) -> Recovery {
     let mut store = if cfg!(test) {
         SnapshotStore::at(None)
     } else {
         SnapshotStore::for_vault(root)
     };
-    let _ = store.prune(now_millis(), keep_ms(config));
-    store
+    let (now, keep) = (now_millis(), keep_ms(config));
+    let (jobs, queued) = std::sync::mpsc::channel::<Job>();
+    let _ = std::thread::Builder::new()
+        .name("file-recovery".into())
+        .spawn(move || {
+            let _ = store.prune(now, keep);
+            for job in queued {
+                job(&mut store);
+            }
+        });
+    Recovery { jobs }
 }
 
 fn interval_ms(config: &FileRecoveryConfig) -> i64 {
@@ -77,42 +116,38 @@ pub(super) fn restored_notice(ts: i64, now: i64) -> String {
 }
 
 impl VaultState {
-    /// Takes a snapshot of `path` holding `text` now, if one is due and the
-    /// File recovery plugin is on. A store that cannot be written is left
-    /// silently: a snapshot is a convenience, never a reason to stop a save.
-    pub(super) fn take_snapshot(&self, path: &str, text: &str) -> bool {
+    /// Asks for a snapshot of `path` holding `text` now, taken if one is due
+    /// and the File recovery plugin is on. It is taken on the store's
+    /// thread; a store that cannot be written is left silently: a snapshot
+    /// is a convenience, never a reason to stop a save.
+    pub(super) fn take_snapshot(&self, path: &str, text: &str) {
         if !snapshotted(path) || !self.core_plugin_enabled("file-recovery") {
-            return false;
+            return;
         }
         let interval = interval_ms(&self.file_recovery());
-        self.recovery
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .snapshot(path, text, now_millis(), interval)
-            .unwrap_or(false)
+        let (path, text, now) = (path.to_string(), text.to_string(), now_millis());
+        self.recovery.queue(move |store| {
+            let _ = store.snapshot(&path, &text, now, interval);
+        });
     }
 
     /// `path`'s snapshots, newest first.
     pub(super) fn snapshots_of(&self, path: &str) -> Vec<Snapshot> {
+        let path = path.to_string();
         self.recovery
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .of(path)
+            .ask(move |store| store.of(&path))
+            .unwrap_or_default()
     }
 
     /// "Clear history": the vault's whole store emptied.
     pub(super) fn clear_snapshots(&self) -> std::io::Result<()> {
         self.recovery
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clear()
+            .ask(|store| store.clear())
+            .unwrap_or_else(|| Err(std::io::Error::other("the store is closed")))
     }
 
     pub(super) fn snapshot_paths(&self) -> Vec<String> {
-        self.recovery
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .paths()
+        self.recovery.ask(|store| store.paths()).unwrap_or_default()
     }
 
     /// Restore: the snapshot's text over its file, which is written at
@@ -309,12 +344,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("Note.md"), "one\n").unwrap();
         let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
-        assert!(state.take_snapshot("Note.md", "one\n"));
-        assert!(state.take_snapshot("Other.md", "other\n"));
+        state.take_snapshot("Note.md", "one\n");
+        state.take_snapshot("Other.md", "other\n");
+        assert_eq!(state.snapshot_paths(), ["Note.md", "Other.md"]);
         state.clear_snapshots().unwrap();
         assert!(state.snapshot_paths().is_empty());
         assert!(state.snapshots_of("Note.md").is_empty());
-        assert!(state.take_snapshot("Note.md", "one\n"));
+        state.take_snapshot("Note.md", "one\n");
         assert_eq!(state.snapshot_paths(), ["Note.md"]);
         assert_eq!(CLEARED_NOTICE, "Local history cleared.");
     }
@@ -328,13 +364,16 @@ mod tests {
         std::fs::write(root.join("Note.md"), "Version one.\n").unwrap();
         std::fs::write(root.join("pic.png"), [0u8; 4]).unwrap();
         let state = VaultState::load(&root.to_path_buf()).unwrap();
-        assert!(state.take_snapshot("Note.md", "Version one.\n"));
-        assert!(!state.take_snapshot("Note.md", "Version two.\n"));
-        assert!(!state.take_snapshot("pic.png", "x"));
-        assert!(state.take_snapshot("Board.canvas", "{}"));
+        state.take_snapshot("Note.md", "Version one.\n");
+        // Within the interval: not taken.
+        state.take_snapshot("Note.md", "Version two.\n");
+        state.take_snapshot("pic.png", "x");
+        state.take_snapshot("Board.canvas", "{}");
         assert_eq!(state.snapshot_paths(), ["Board.canvas", "Note.md"]);
         std::fs::write(root.join("Note.md"), "Version three.\n").unwrap();
-        let snap = state.snapshots_of("Note.md").remove(0);
+        let mut of = state.snapshots_of("Note.md");
+        assert_eq!(of.len(), 1);
+        let snap = of.remove(0);
         state.restore_snapshot(&snap).unwrap();
         assert_eq!(
             std::fs::read_to_string(root.join("Note.md")).unwrap(),
@@ -358,6 +397,7 @@ mod tests {
         )
         .unwrap();
         let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
-        assert!(!state.take_snapshot("Note.md", "x"));
+        state.take_snapshot("Note.md", "x");
+        assert!(state.snapshot_paths().is_empty());
     }
 }

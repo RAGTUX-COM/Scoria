@@ -714,7 +714,7 @@ pub struct VaultState {
     zk_prefixer: RwLock<ZkPrefixerConfig>,
     file_recovery: RwLock<FileRecoveryConfig>,
     /// File recovery's snapshots, kept outside the vault.
-    recovery: std::sync::Mutex<scoria_vault::recovery::SnapshotStore>,
+    recovery: file_recovery::Recovery,
     webviewer: RwLock<WebviewerConfig>,
     pub plugin_manifests: Vec<PluginManifest>,
     /// `command-palette.json`: the pinned commands, which Settings changes.
@@ -1213,7 +1213,7 @@ impl VaultState {
             note_composer: RwLock::new(note_composer),
             zk_prefixer: RwLock::new(zk_prefixer),
             file_recovery: RwLock::new(file_recovery),
-            recovery: std::sync::Mutex::new(recovery),
+            recovery,
             webviewer: RwLock::new(webviewer),
             plugin_manifests,
             palette: RwLock::new(palette),

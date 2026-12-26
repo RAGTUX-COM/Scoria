@@ -13,12 +13,22 @@
 //! is older than `intervalMinutes` (or there is none), and one identical to
 //! the file's last snapshot is not taken again. Snapshots older than
 //! `keepDays` are dropped by [`SnapshotStore::prune`].
+//!
+//! The store holds no text in memory: an index of every line's path, time
+//! and place in the file is read once, and only the snapshots of the file
+//! the modal shows are read whole. The file may change under it — another
+//! Scoria on the same vault appends to it, prunes or clears it — so every
+//! question first reads what was added since, or the whole file again when
+//! it was replaced. A line cut short (a crash mid-append) is skipped, and
+//! the next append starts a line of its own rather than joining it.
 
 use scoria_text::merge::{line_steps, LineStep};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
-use std::io::{BufRead, Write};
+use std::fs::File;
+use std::io::{BufRead, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// One snapshot: the vault path, the time in Unix milliseconds and the
 /// file's whole text, Obsidian's record.
@@ -29,6 +39,138 @@ pub struct Snapshot {
     pub data: String,
 }
 
+/// A line of the file read for the index: a [`Snapshot`] whose text is
+/// checked to be a string and then dropped.
+#[derive(Deserialize)]
+struct Head<'a> {
+    #[serde(borrow)]
+    path: std::borrow::Cow<'a, str>,
+    ts: i64,
+    #[serde(rename = "data")]
+    _data: AnyText,
+}
+
+/// A JSON string, not kept.
+struct AnyText;
+
+impl<'de> Deserialize<'de> for AnyText {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        struct V;
+        impl serde::de::Visitor<'_> for V {
+            type Value = AnyText;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("a string")
+            }
+            fn visit_str<E>(self, _: &str) -> Result<AnyText, E> {
+                Ok(AnyText)
+            }
+        }
+        d.deserialize_str(V)
+    }
+}
+
+/// Where one snapshot's line is in the file.
+#[derive(Debug, Clone)]
+struct Entry {
+    path: Arc<str>,
+    ts: i64,
+    /// The line's first byte, and its length with the newline.
+    offset: u64,
+    len: u64,
+}
+
+/// A path's last snapshot: its time, its entry, and the hash of its text
+/// once that has been read.
+#[derive(Debug, Clone, Copy)]
+struct Last {
+    ts: i64,
+    entry: usize,
+    hash: Option<u64>,
+}
+
+/// What the store knows of its file: every snapshot's path, time and place,
+/// and how far the file has been read.
+#[derive(Debug, Default)]
+struct Index {
+    /// In the file's order.
+    entries: Vec<Entry>,
+    last: HashMap<Arc<str>, Last>,
+    /// The bytes read: the file up to and including its last newline.
+    len: u64,
+    /// The last line read, where it starts and a hash of its bytes: the same
+    /// bytes in the same place say the file is the one read, grown at most.
+    tail_start: u64,
+    tail_hash: u64,
+    /// The file's device and inode, where there are such things: a pruning
+    /// store writes a new file over the old one.
+    id: Option<(u64, u64)>,
+}
+
+impl Index {
+    fn push(&mut self, path: &str, ts: i64, offset: u64, len: u64) {
+        let path = match self.last.get_key_value(path) {
+            Some((key, _)) => key.clone(),
+            None => Arc::from(path),
+        };
+        let entry = self.entries.len();
+        self.entries.push(Entry {
+            path: path.clone(),
+            ts,
+            offset,
+            len,
+        });
+        let last = self.last.entry(path).or_insert(Last {
+            ts: i64::MIN,
+            entry,
+            hash: None,
+        });
+        if ts >= last.ts {
+            *last = Last {
+                ts,
+                entry,
+                hash: None,
+            };
+        }
+    }
+
+    /// Whether `f` still holds, at the same place, the last line read.
+    fn tail_matches(&self, f: &mut File) -> std::io::Result<bool> {
+        if self.len == 0 {
+            return Ok(true);
+        }
+        let mut line = vec![0; (self.len - self.tail_start) as usize];
+        f.seek(SeekFrom::Start(self.tail_start))?;
+        if f.read_exact(&mut line).is_err() {
+            return Ok(false);
+        }
+        Ok(hash_bytes(&line) == self.tail_hash)
+    }
+
+    /// Reads the lines of `f` past [`Index::len`]. A last line with no
+    /// newline yet is left for later; a line that is not a snapshot is
+    /// passed over.
+    fn scan(&mut self, f: &mut File) -> std::io::Result<()> {
+        f.seek(SeekFrom::Start(self.len))?;
+        let mut reader = std::io::BufReader::with_capacity(1 << 18, f);
+        let mut line = Vec::new();
+        loop {
+            line.clear();
+            reader.read_until(b'\n', &mut line)?;
+            if line.last() != Some(&b'\n') {
+                return Ok(());
+            }
+            let offset = self.len;
+            let len = line.len() as u64;
+            if let Ok(head) = serde_json::from_slice::<Head>(&line) {
+                self.push(&head.path, head.ts, offset, len);
+            }
+            self.tail_start = offset;
+            self.tail_hash = hash_bytes(&line);
+            self.len = offset + len;
+        }
+    }
+}
+
 /// The snapshots of one vault.
 #[derive(Debug, Default)]
 pub struct SnapshotStore {
@@ -37,9 +179,8 @@ pub struct SnapshotStore {
     file: Option<PathBuf>,
     /// Every snapshot, for a store in memory only.
     memory: Vec<Snapshot>,
-    /// Each path's last snapshot: its time and a hash of its text. Read
-    /// from the file the first time it is needed.
-    last: Option<HashMap<String, (i64, u64)>>,
+    /// The file's index, read the first time it is needed.
+    index: Option<Index>,
 }
 
 impl SnapshotStore {
@@ -58,12 +199,12 @@ impl SnapshotStore {
         }))
     }
 
-    /// A store in `file`, or in memory with `None`.
+    /// A store in `file`, or in memory with `None`. Nothing is read yet.
     pub fn at(file: Option<PathBuf>) -> SnapshotStore {
         SnapshotStore {
             file,
             memory: Vec::new(),
-            last: None,
+            index: None,
         }
     }
 
@@ -71,48 +212,130 @@ impl SnapshotStore {
         self.file.as_deref()
     }
 
-    /// Every snapshot, oldest first. A line that does not parse is skipped.
+    /// Every snapshot, oldest first, read whole from the file. A line that
+    /// does not parse is skipped.
     pub fn all(&self) -> Vec<Snapshot> {
         let Some(file) = &self.file else {
             return self.memory.clone();
         };
-        let Ok(f) = std::fs::File::open(file) else {
+        let Ok(bytes) = std::fs::read(file) else {
             return Vec::new();
         };
-        std::io::BufReader::new(f)
-            .lines()
-            .map_while(Result::ok)
-            .filter_map(|line| serde_json::from_str(&line).ok())
+        bytes
+            .split(|&b| b == b'\n')
+            .filter_map(|line| serde_json::from_slice(line).ok())
             .collect()
     }
 
+    /// Brings the index up to the file: reads it whole the first time, and
+    /// again when it was replaced or cut (another store pruned or cleared
+    /// it); otherwise only the lines added since, by this store or another.
+    fn sync(&mut self) -> std::io::Result<()> {
+        let Some(file) = &self.file else {
+            return Ok(());
+        };
+        let mut f = match File::open(file) {
+            Ok(f) => f,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                self.index = Some(Index::default());
+                return Ok(());
+            }
+            Err(e) => return Err(e),
+        };
+        let meta = f.metadata()?;
+        let id = file_id(&meta);
+        let same = match &self.index {
+            Some(index) => {
+                index.id == id && meta.len() >= index.len && index.tail_matches(&mut f)?
+            }
+            None => false,
+        };
+        if !same {
+            self.index = Some(Index {
+                id,
+                ..Index::default()
+            });
+        }
+        let index = self.index.as_mut().expect("just set");
+        if meta.len() > index.len {
+            index.scan(&mut f)?;
+        }
+        Ok(())
+    }
+
     /// `path`'s snapshots, newest first.
-    pub fn of(&self, path: &str) -> Vec<Snapshot> {
-        let mut out: Vec<Snapshot> = self.all().into_iter().filter(|s| s.path == path).collect();
+    pub fn of(&mut self, path: &str) -> Vec<Snapshot> {
+        let Some(file) = self.file.clone() else {
+            let mut out: Vec<Snapshot> = self
+                .memory
+                .iter()
+                .filter(|s| s.path == path)
+                .cloned()
+                .collect();
+            out.sort_by_key(|s| std::cmp::Reverse(s.ts));
+            return out;
+        };
+        let mut out = Vec::new();
+        for attempt in 0..2 {
+            let _ = self.sync();
+            let Some(index) = &self.index else {
+                return Vec::new();
+            };
+            let entries: Vec<&Entry> = index.entries.iter().filter(|e| &*e.path == path).collect();
+            let whole;
+            (out, whole) = read_entries(&file, &entries);
+            if whole {
+                break;
+            }
+            // A line was not where the index had it: the file changed
+            // between the two reads. Read it again, once.
+            if attempt == 0 {
+                self.index = None;
+            }
+        }
         out.sort_by_key(|s| std::cmp::Reverse(s.ts));
         out
     }
 
     /// The paths that have snapshots, sorted.
-    pub fn paths(&self) -> Vec<String> {
-        let mut out: Vec<String> = self.all().into_iter().map(|s| s.path).collect();
+    pub fn paths(&mut self) -> Vec<String> {
+        let mut out: Vec<String> = match &self.file {
+            None => self.memory.iter().map(|s| s.path.clone()).collect(),
+            Some(_) => {
+                let _ = self.sync();
+                self.index
+                    .iter()
+                    .flat_map(|index| index.last.keys().map(|p| p.to_string()))
+                    .collect()
+            }
+        };
         out.sort();
         out.dedup();
         out
     }
 
-    fn last(&mut self) -> &mut HashMap<String, (i64, u64)> {
-        if self.last.is_none() {
-            let mut map = HashMap::new();
-            for s in self.all() {
-                let entry = map.entry(s.path.clone()).or_insert((i64::MIN, 0));
-                if s.ts >= entry.0 {
-                    *entry = (s.ts, hash(&s.data));
-                }
-            }
-            self.last = Some(map);
+    /// The time and the text's hash of `path`'s last snapshot, the text read
+    /// only when `now` is past the interval and the hash is asked for.
+    fn last_of(&mut self, path: &str, now: i64, interval_ms: i64) -> Option<(i64, Option<u64>)> {
+        let Some(file) = &self.file else {
+            let last = self
+                .memory
+                .iter()
+                .filter(|s| s.path == path)
+                .reduce(|a, b| if b.ts >= a.ts { b } else { a })?;
+            return Some((last.ts, Some(hash(&last.data))));
+        };
+        let index = self.index.as_mut()?;
+        let last = index.last.get_mut(path)?;
+        if now - last.ts < interval_ms {
+            return Some((last.ts, None));
         }
-        self.last.as_mut().expect("just filled")
+        if last.hash.is_none() {
+            let entry = &index.entries[last.entry];
+            let (read, _) = read_entries(file, &[entry]);
+            last.hash = read.first().map(|s| hash(&s.data));
+        }
+        Some((last.ts, last.hash))
     }
 
     /// Takes a snapshot of `path` holding `text` at `now` (Unix ms) when it
@@ -125,9 +348,9 @@ impl SnapshotStore {
         now: i64,
         interval_ms: i64,
     ) -> std::io::Result<bool> {
-        let h = hash(text);
-        if let Some(&(ts, last_hash)) = self.last().get(path) {
-            if last_hash == h || now - ts < interval_ms {
+        let _ = self.sync();
+        if let Some((ts, last_hash)) = self.last_of(path, now, interval_ms) {
+            if now - ts < interval_ms || last_hash == Some(hash(text)) {
                 return Ok(false);
             }
         }
@@ -138,65 +361,162 @@ impl SnapshotStore {
         };
         match &self.file {
             Some(file) => {
-                if let Some(dir) = file.parent() {
-                    std::fs::create_dir_all(dir)?;
-                }
-                let mut f = std::fs::OpenOptions::new()
-                    .create(true)
-                    .append(true)
-                    .open(file)?;
                 let mut line = serde_json::to_string(&record).map_err(std::io::Error::other)?;
                 line.push('\n');
-                f.write_all(line.as_bytes())?;
+                append(file, line.as_bytes())?;
+                // The new line is indexed by the next question, with
+                // whatever another store appended around it.
             }
             None => self.memory.push(record),
         }
-        self.last().insert(path.to_string(), (now, h));
         Ok(true)
     }
 
     /// Drops every snapshot older than `keep_ms` before `now`. The file is
-    /// rewritten only when something goes.
+    /// rewritten only when something goes: the lines kept are copied as
+    /// they are, and so is anything appended since the index was read.
     pub fn prune(&mut self, now: i64, keep_ms: i64) -> std::io::Result<usize> {
-        let all = self.all();
-        let kept: Vec<Snapshot> = all
+        let Some(file) = self.file.clone() else {
+            let before = self.memory.len();
+            self.memory.retain(|s| now - s.ts <= keep_ms);
+            return Ok(before - self.memory.len());
+        };
+        self.sync()?;
+        let Some(index) = self.index.take() else {
+            return Ok(0);
+        };
+        let kept: Vec<&Entry> = index
+            .entries
             .iter()
-            .filter(|s| now - s.ts <= keep_ms)
-            .cloned()
+            .filter(|e| now - e.ts <= keep_ms)
             .collect();
-        let dropped = all.len() - kept.len();
-        if dropped > 0 {
-            self.replace(kept)?;
+        let dropped = index.entries.len() - kept.len();
+        if dropped == 0 {
+            self.index = Some(index);
+            return Ok(0);
         }
+        let mut src = File::open(&file)?;
+        if file_id(&src.metadata()?) != index.id || !index.tail_matches(&mut src)? {
+            // Replaced since the index was read: another store has pruned.
+            return Ok(0);
+        }
+        let tmp = file.with_extension("jsonl.tmp");
+        let mut out = std::io::BufWriter::new(File::create(&tmp)?);
+        let mut fresh = Index::default();
+        let mut line = Vec::new();
+        for e in &kept {
+            line.resize(e.len as usize, 0);
+            src.seek(SeekFrom::Start(e.offset))?;
+            src.read_exact(&mut line)?;
+            out.write_all(&line)?;
+            fresh.push(&e.path, e.ts, fresh.len, e.len);
+            fresh.tail_start = fresh.len;
+            fresh.tail_hash = hash_bytes(&line);
+            fresh.len += e.len;
+        }
+        src.seek(SeekFrom::Start(index.len))?;
+        let rest = std::io::copy(&mut src, &mut out)?;
+        let out = out.into_inner().map_err(|e| e.into_error())?;
+        out.sync_all()?;
+        if fresh.len + rest == 0 {
+            drop(out);
+            std::fs::remove_file(&tmp)?;
+            remove(&file)?;
+            return Ok(dropped);
+        }
+        fresh.id = file_id(&out.metadata()?);
+        drop(out);
+        std::fs::rename(&tmp, &file)?;
+        self.index = Some(fresh);
         Ok(dropped)
     }
 
     /// "Clear history": every snapshot gone.
     pub fn clear(&mut self) -> std::io::Result<()> {
-        self.replace(Vec::new())
+        self.index = None;
+        self.memory.clear();
+        match &self.file {
+            Some(file) => remove(file),
+            None => Ok(()),
+        }
     }
+}
 
-    fn replace(&mut self, records: Vec<Snapshot>) -> std::io::Result<()> {
-        self.last = None;
-        let Some(file) = &self.file else {
-            self.memory = records;
-            return Ok(());
-        };
-        if records.is_empty() {
-            return match std::fs::remove_file(file) {
-                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
-                _ => Ok(()),
-            };
-        }
-        let mut text = String::new();
-        for r in &records {
-            text.push_str(&serde_json::to_string(r).map_err(std::io::Error::other)?);
-            text.push('\n');
-        }
-        let tmp = file.with_extension("jsonl.tmp");
-        std::fs::write(&tmp, text)?;
-        std::fs::rename(&tmp, file)
+/// `entries`' snapshots, read from `file` one line each; and whether every
+/// line held the snapshot the index said it did.
+fn read_entries(file: &Path, entries: &[&Entry]) -> (Vec<Snapshot>, bool) {
+    if entries.is_empty() {
+        return (Vec::new(), true);
     }
+    let Ok(mut f) = File::open(file) else {
+        return (Vec::new(), false);
+    };
+    let mut out = Vec::with_capacity(entries.len());
+    let mut line = Vec::new();
+    for e in entries {
+        line.resize(e.len as usize, 0);
+        let read = f
+            .seek(SeekFrom::Start(e.offset))
+            .and_then(|_| f.read_exact(&mut line));
+        match read
+            .ok()
+            .and_then(|_| serde_json::from_slice::<Snapshot>(&line).ok())
+        {
+            Some(s) if s.path == *e.path && s.ts == e.ts => out.push(s),
+            _ => return (out, false),
+        }
+    }
+    (out, true)
+}
+
+/// Appends `line` to `file`, after a newline when the file does not end in
+/// one (a crash cut its last line short), so the two do not run together.
+fn append(file: &Path, line: &[u8]) -> std::io::Result<()> {
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .read(true)
+        .append(true)
+        .open(file)?;
+    let len = f.metadata()?.len();
+    let mut out = Vec::with_capacity(line.len() + 1);
+    if len > 0 {
+        let mut last = [0u8];
+        f.seek(SeekFrom::Start(len - 1))?;
+        f.read_exact(&mut last)?;
+        if last[0] != b'\n' {
+            out.push(b'\n');
+        }
+    }
+    out.extend_from_slice(line);
+    f.write_all(&out)
+}
+
+fn remove(file: &Path) -> std::io::Result<()> {
+    match std::fs::remove_file(file) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
+#[cfg(unix)]
+fn file_id(meta: &std::fs::Metadata) -> Option<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    Some((meta.dev(), meta.ino()))
+}
+
+#[cfg(not(unix))]
+fn file_id(_: &std::fs::Metadata) -> Option<(u64, u64)> {
+    None
+}
+
+fn hash_bytes(bytes: &[u8]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut h);
+    h.finish()
 }
 
 /// Sixteen hex digits for a vault folder, as the fold records name theirs.
@@ -407,6 +727,163 @@ mod tests {
         assert!(store.all().is_empty());
         // A cleared store snapshots afresh.
         assert!(store.snapshot("A.md", "new", 9 * day, 7 * day).unwrap());
+    }
+
+    /// The lines the 0.8 release reads: each a whole `Snapshot`, a line
+    /// that is not one skipped.
+    fn old_reader(file: &Path) -> Vec<Snapshot> {
+        std::fs::read_to_string(file)
+            .unwrap()
+            .lines()
+            .filter_map(|l| serde_json::from_str(l).ok())
+            .collect()
+    }
+
+    fn line(path: &str, ts: i64, data: &str) -> String {
+        let s = Snapshot {
+            path: path.into(),
+            ts,
+            data: data.into(),
+        };
+        format!("{}\n", serde_json::to_string(&s).unwrap())
+    }
+
+    /// A store the 0.8 release wrote, with a line it could not parse in it,
+    /// is read as it was; what this one appends the 0.8 release reads.
+    #[test]
+    fn a_store_written_by_the_old_release_is_read_and_stays_readable() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("v.jsonl");
+        let old = [
+            line("A.md", 1000, "a1\n"),
+            "not json\n".to_string(),
+            line("B.md", 1500, "b \"q\"\n\ttab"),
+            line("A.md", 2000, "a2 ünï\n"),
+        ]
+        .concat();
+        std::fs::write(&file, &old).unwrap();
+        let mut store = SnapshotStore::at(Some(file.clone()));
+        assert_eq!(store.paths(), ["A.md", "B.md"]);
+        let of: Vec<_> = store.of("A.md").into_iter().map(|s| s.data).collect();
+        assert_eq!(of, ["a2 ünï\n", "a1\n"]);
+        // A.md's last text is known, so the same text is not taken again.
+        assert!(!store.snapshot("A.md", "a2 ünï\n", 9000, 0).unwrap());
+        assert!(store.snapshot("A.md", "a3", 9000, 0).unwrap());
+        assert_eq!(store.of("A.md")[0].data, "a3");
+        // The old lines are untouched and the new one is the old format.
+        let bytes = std::fs::read_to_string(&file).unwrap();
+        assert!(bytes.starts_with(&old));
+        assert_eq!(old_reader(&file), store.all());
+        assert_eq!(old_reader(&file).len(), 4);
+    }
+
+    /// A crash mid-append leaves a last line cut short: it is skipped, and
+    /// the next snapshot is a line of its own, which both releases read.
+    #[test]
+    fn a_line_cut_short_is_skipped_and_the_next_append_starts_afresh() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("v.jsonl");
+        let whole = line("A.md", 1000, "a1");
+        let cut = &line("B.md", 2000, "b1")[..15];
+        std::fs::write(&file, format!("{whole}{cut}")).unwrap();
+        let mut store = SnapshotStore::at(Some(file.clone()));
+        assert_eq!(store.paths(), ["A.md"]);
+        assert!(store.snapshot("B.md", "b2", 3000, 0).unwrap());
+        assert_eq!(store.paths(), ["A.md", "B.md"]);
+        assert_eq!(store.of("B.md")[0].data, "b2");
+        let read = old_reader(&file);
+        assert_eq!(read.len(), 2);
+        assert_eq!(read[1].data, "b2");
+        // Pruning keeps both and drops nothing that parsed.
+        assert_eq!(store.prune(3000, 10_000).unwrap(), 0);
+        assert_eq!(store.prune(3000, 1_500).unwrap(), 1);
+        assert_eq!(
+            old_reader(&file),
+            [Snapshot {
+                path: "B.md".into(),
+                ts: 3000,
+                data: "b2".into()
+            }]
+        );
+    }
+
+    /// Two stores on one file, as two running Scorias on one vault: each
+    /// sees what the other appends, a prune by one loses none of the
+    /// other's snapshots, and a clear by one empties the other.
+    #[test]
+    fn a_second_store_on_the_same_file_is_followed() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("v.jsonl");
+        let mut one = SnapshotStore::at(Some(file.clone()));
+        let mut two = SnapshotStore::at(Some(file.clone()));
+        assert!(one.snapshot("A.md", "a1", 1000, 0).unwrap());
+        assert!(one.snapshot("B.md", "b1", 1000, 0).unwrap());
+        assert_eq!(two.paths(), ["A.md", "B.md"]);
+        assert!(two.snapshot("C.md", "c1", 5000, 0).unwrap());
+        assert!(two.snapshot("A.md", "a2", 5000, 0).unwrap());
+        // One has its index; it reads the lines two added.
+        assert_eq!(one.paths(), ["A.md", "B.md", "C.md"]);
+        let of: Vec<_> = one.of("A.md").into_iter().map(|s| s.data).collect();
+        assert_eq!(of, ["a2", "a1"]);
+        // Two's text is A.md's last: one does not take it again.
+        assert!(!one.snapshot("A.md", "a2", 9000, 0).unwrap());
+        // Two prunes (a new file under the same name); one notices.
+        assert_eq!(two.prune(6000, 2000).unwrap(), 2);
+        assert_eq!(one.paths(), ["A.md", "C.md"]);
+        assert_eq!(one.of("A.md").len(), 1);
+        assert!(one.snapshot("B.md", "b2", 7000, 0).unwrap());
+        assert_eq!(two.of("B.md")[0].data, "b2");
+        // Lines appended after a store's index was read survive its prune.
+        let mut three = SnapshotStore::at(Some(file.clone()));
+        assert_eq!(three.paths().len(), 3);
+        one.snapshot("D.md", "d1", 8000, 0).unwrap();
+        assert_eq!(three.prune(8000, 2500).unwrap(), 2);
+        assert_eq!(
+            old_reader(&file)
+                .iter()
+                .map(|s| s.path.as_str())
+                .collect::<Vec<_>>(),
+            ["B.md", "D.md"]
+        );
+        assert_eq!(one.paths(), ["B.md", "D.md"]);
+        assert_eq!(two.of("D.md")[0].data, "d1");
+        two.clear().unwrap();
+        assert!(one.paths().is_empty());
+        assert!(one.snapshot("D.md", "d1", 9000, 0).unwrap());
+    }
+
+    /// A store kept by this release is read by the 0.8 release's reader,
+    /// pruned or not, and one it rewrote is read back here.
+    #[test]
+    fn a_pruned_store_is_the_old_format_both_ways() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("v.jsonl");
+        let mut store = SnapshotStore::at(Some(file.clone()));
+        for i in 0..20 {
+            store
+                .snapshot(
+                    &format!("N{}.md", i % 3),
+                    &format!("text {i}\n\"x\""),
+                    i * 100,
+                    0,
+                )
+                .unwrap();
+        }
+        assert_eq!(store.prune(2000, 1000).unwrap(), 10);
+        assert_eq!(old_reader(&file), store.all());
+        assert_eq!(store.all().len(), 10);
+        // The old release rewrites it its own way (as its prune did).
+        let text: String = old_reader(&file)
+            .iter()
+            .filter(|s| s.ts >= 1500)
+            .map(|s| format!("{}\n", serde_json::to_string(s).unwrap()))
+            .collect();
+        std::fs::write(&file, text).unwrap();
+        let of: Vec<_> = store.of("N1.md").into_iter().map(|s| s.ts).collect();
+        assert_eq!(of, [1900, 1600]);
+        assert_eq!(store.prune(10_000, 1).unwrap(), 5);
+        assert!(!file.exists());
+        assert!(store.paths().is_empty());
     }
 
     #[test]

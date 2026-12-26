@@ -1835,6 +1835,41 @@ impl Honored {
     }
 }
 
+/// The most characters of a manifest's name, or of its author, the
+/// Community plugins list shows; past it the rest is `…`.
+const MANIFEST_NAME_SHOWN: usize = 64;
+/// The most of a manifest's version.
+const MANIFEST_VERSION_SHOWN: usize = 32;
+/// The most of a manifest's description: a dozen lines of the row.
+const MANIFEST_DESCRIPTION_SHOWN: usize = 600;
+
+/// An installed plugin's row in the Community plugins list, from its
+/// manifest: the title (`name vversion By author`, as Obsidian writes it)
+/// and the description. All four are whoever wrote the manifest's, so each
+/// goes through [`crate::open_link::shown_start`], as a plugin's own tab
+/// and a link's words do: a line break, a tab, a direction override, a
+/// zero-width or private-use character, a NUL and a pile of combining
+/// marks is shown as its number (`‹U+202E›`) rather than drawn, so that
+/// none can break the row into lines, turn the rest of it round or hide
+/// where one field ends; and each is cut short with `…`, so a name of
+/// thousands of characters cannot push the toggle off the row. The text is
+/// drawn as text and no more: a row reads no markup, link, icon name or
+/// path out of it.
+fn manifest_text(name: &str, version: &str, author: &str, description: &str) -> (String, String) {
+    use crate::open_link::shown_start;
+    let mut title = shown_start(name, MANIFEST_NAME_SHOWN);
+    if !version.is_empty() {
+        title.push_str(&format!(
+            " v{}",
+            shown_start(version, MANIFEST_VERSION_SHOWN)
+        ));
+    }
+    if !author.is_empty() {
+        title.push_str(&format!(" By {}", shown_start(author, MANIFEST_NAME_SHOWN)));
+    }
+    (title, shown_start(description, MANIFEST_DESCRIPTION_SHOWN))
+}
+
 /// For each row of a list, how many rows before it have its title and are
 /// a heading or not as it is: 0 for all of them but a repeat.
 fn rows_called_the_same(items: &[Item]) -> Vec<usize> {
@@ -2299,23 +2334,235 @@ fn pin_edit(
     Ok(None)
 }
 
-/// Where Tab (or Shift+Tab, `back`) takes the keyboard in the Command
-/// palette tab from `focus`, over the rows `ids`: the "+", then each row
-/// and its Delete in turn, and out of the list past either end.
-fn pin_tab_stop(focus: Option<&PinFocus>, ids: &[String], back: bool) -> Option<PinFocus> {
+/// The Command palette tab's stops in Tab's order: the "+", then each row
+/// and its Delete in turn.
+fn pin_stops(ids: &[String]) -> Vec<PinFocus> {
     let mut stops = vec![PinFocus::Add];
     for id in ids {
         stops.push(PinFocus::Row(id.clone()));
         stops.push(PinFocus::Delete(id.clone()));
     }
-    let at = focus.and_then(|f| stops.iter().position(|s| s == f));
-    let next = match (at, back) {
-        (None, false) => Some(0),
-        (None, true) => stops.len().checked_sub(1),
-        (Some(at), false) => Some(at + 1),
-        (Some(at), true) => at.checked_sub(1),
+    stops
+}
+
+/// Where Tab (or Shift+Tab, `back`) takes the keyboard from `at` among
+/// `stops`, the stops of what Settings shows in their order: the next one,
+/// round from the last to the first and back, since the keyboard stays
+/// inside the dialog. From nowhere, or from a stop that has gone, Tab goes
+/// to the first and Shift+Tab to the last.
+fn tab_stop<T: PartialEq + Clone>(stops: &[T], at: Option<&T>, back: bool) -> Option<T> {
+    let count = stops.len();
+    if count == 0 {
+        return None;
+    }
+    let next = match (at.and_then(|f| stops.iter().position(|s| s == f)), back) {
+        (None, false) => 0,
+        (None, true) => count - 1,
+        (Some(ix), false) => (ix + 1) % count,
+        (Some(ix), true) => (ix + count - 1) % count,
     };
-    next.and_then(|ix| stops.get(ix).cloned())
+    stops.get(next).cloned()
+}
+
+/// Where the keyboard is in Settings: what its ring is on and what Enter,
+/// Space and the arrows act on. Obsidian 1.15.1's Tab stopped once in the
+/// section list, on the section showing, then on each row's links and
+/// controls in document order ([[Specification#Settings]]); these are
+/// those stops, one per control Scoria acts on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Stop {
+    /// The section list, on the section showing.
+    Nav,
+    /// A page's back chevron.
+    Back,
+    /// A control of a row, by the row's title and the number of the rows
+    /// of that title before it ([`rows_called_the_same`]).
+    Row {
+        name: SharedString,
+        nth: usize,
+        part: Part,
+    },
+    /// The Command palette tab's "+", a pinned row or its Delete.
+    Pin(PinFocus),
+    /// The Hotkeys tab's "Filter..." field, which has the keyboard itself.
+    HotkeySearch,
+    /// One of the Hotkeys tab's chips.
+    HotkeyChip(HotkeyFilter),
+    /// "Delete hotkey" on a command's `n`th hotkey.
+    HotkeyDelete(String, usize),
+    /// "Restore default" on a customized command.
+    HotkeyRestore(String),
+    /// "Customize this command".
+    HotkeyAdd(String),
+}
+
+/// Which control of a row a [`Stop::Row`] is on, in the order the row
+/// draws them, left to right.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Part {
+    /// "Open themes folder".
+    Folder,
+    /// The Spellcheck row's cog, which opens its page.
+    Cog,
+    /// A plugin row's "Options".
+    Gear,
+    /// "Restore default" before a slider, the accent or the app icon.
+    Restore,
+    /// The row's own control: the toggle, the dropdown, the field, the
+    /// slider, the button, the swatch, "Choose", or a row that opens a
+    /// page.
+    Main,
+    /// The app icon's "Relaunch".
+    Relaunch,
+}
+
+/// A row's dropdown, by what its options are and how a choice is made.
+#[derive(Debug, Clone)]
+enum MenuOf {
+    Typed(Typed),
+    Picker(Picker),
+    Plugin(PluginCell),
+}
+
+/// The keyboard's ring over a control: Obsidian's focus outline, 2 px of
+/// `--background-modifier-border-focus` along the control's edge, drawn
+/// over it rather than as its border so that arriving moves nothing.
+/// `claim` tells assistive technology that the control is the focus, which
+/// one element at most may say in a frame, and only under the focused
+/// node. An open dropdown keeps it: its list is drawn deferred, a sibling
+/// of the dialog in the tree rather than under it, where an option's claim
+/// would be dropped and the dialog told as the focus instead.
+fn keyboard_ring(
+    element: gpui::Stateful<gpui::Div>,
+    ring: bool,
+    claim: bool,
+    theme: &Theme,
+) -> gpui::Stateful<gpui::Div> {
+    ring_of(element, ring, claim, px(4.), theme)
+}
+
+/// The ring round a toggle, whose track is a pill.
+fn keyboard_ring_pill(
+    element: gpui::Stateful<gpui::Div>,
+    ring: bool,
+    theme: &Theme,
+) -> gpui::Stateful<gpui::Div> {
+    ring_of(element, ring, true, px(10.), theme)
+}
+
+/// The ring drawn just inside the control's edge: the controls stand at
+/// the right end of their rows, where the list clips anything drawn past
+/// them.
+fn ring_of(
+    element: gpui::Stateful<gpui::Div>,
+    ring: bool,
+    claim: bool,
+    radius: Pixels,
+    theme: &Theme,
+) -> gpui::Stateful<gpui::Div> {
+    let element = element.a11y_keyboard(ring && claim);
+    if !ring {
+        return element;
+    }
+    element.relative().child(
+        div()
+            .absolute()
+            .inset_0()
+            .rounded(radius)
+            .border_2()
+            .border_color(theme.tokens.background_modifier_border_focus),
+    )
+}
+
+/// The value an arrow key moves a slider to: `step` cells along `cells`
+/// from the cell `now` is in, held at the ends; Home and End are a step of
+/// `isize::MIN` and `isize::MAX`.
+fn slider_step<T: PartialOrd + Copy>(cells: &[T], now: T, step: isize) -> Option<T> {
+    let last = cells.len().checked_sub(1)?;
+    // The last cell at or below the value, or the first.
+    let at = cells.iter().rposition(|c| *c <= now).unwrap_or(0);
+    let to = match step {
+        isize::MIN => 0,
+        isize::MAX => last,
+        step => at.saturating_add_signed(step).min(last),
+    };
+    cells.get(to).copied()
+}
+
+/// The controls of a row the keyboard stops on, in the order the row
+/// draws them. A control drawn and not acted on, a disabled one and a
+/// heading have none. `relaunch`: the app icon has changed, and its row
+/// shows "Relaunch".
+fn row_parts(item: &Item, relaunch: bool) -> Vec<Part> {
+    let mut parts = Vec::new();
+    if item.heading {
+        return parts;
+    }
+    if item.folder.is_some() {
+        parts.push(Part::Folder);
+    }
+    if item.cog.is_some() {
+        parts.push(Part::Cog);
+    }
+    if item.gear.is_some() {
+        parts.push(Part::Gear);
+    }
+    if let Some(cell) = &item.plugin {
+        let acts = !cell.disabled
+            && match &cell.control {
+                PluginControl::None => false,
+                // Shown and left alone: see `plugin_row_item`.
+                PluginControl::Text { value, .. } => !value.contains('\n'),
+                _ => true,
+            };
+        if acts {
+            parts.push(Part::Main);
+        }
+        return parts;
+    }
+    match &item.control {
+        Control::Toggle(_) if item.flag.is_some() => parts.push(Part::Main),
+        Control::Dropdown(_) if item.typed.is_some() || item.picker.is_some() => {
+            parts.push(Part::Main)
+        }
+        Control::Text(_) | Control::File { .. } if item.field.is_some() => parts.push(Part::Main),
+        Control::Slider(_) => {
+            if let Some(number) = item.number {
+                if number.restore.is_some() {
+                    parts.push(Part::Restore);
+                }
+                parts.push(Part::Main);
+            }
+        }
+        Control::Button(_) if item.button.is_some() => parts.push(Part::Main),
+        Control::Color(_) => parts.extend([Part::Restore, Part::Main]),
+        Control::Navigable(_) if item.page.is_some() => parts.push(Part::Main),
+        Control::AppIcon(name) => {
+            if !name.is_empty() {
+                parts.push(Part::Restore);
+            }
+            parts.push(Part::Main);
+            if relaunch {
+                parts.push(Part::Relaunch);
+            }
+        }
+        _ => {}
+    }
+    parts
+}
+
+/// An open dropdown's highlighted option after `key`, of `count` options:
+/// Up and Down move it and stop at the ends, Home and End go to them.
+fn menu_move(at: usize, count: usize, key: &str) -> usize {
+    let last = count.saturating_sub(1);
+    match key {
+        "up" => at.saturating_sub(1),
+        "down" => (at + 1).min(last),
+        "home" | "pageup" => 0,
+        "end" | "pagedown" => last,
+        _ => at,
+    }
+    .min(last)
 }
 
 /// The row `step` rows below (or above) the row `id`, if there is one.
@@ -2836,8 +3083,13 @@ pub struct SettingsView {
     /// panel while `adding_pin`.
     pin_chooser: Entity<Chooser>,
     adding_pin: bool,
-    /// What the keyboard is on in the Command palette tab.
-    pin_focus: Option<PinFocus>,
+    /// What the keyboard is on ([`Stop`]); `None` until Tab is pressed,
+    /// and again after a click, which takes the ring away.
+    kb: Option<Stop>,
+    /// The option an open dropdown's keyboard is on, until it is chosen
+    /// or the list is shut; `None` while the list was opened by a click
+    /// and no key has moved in it.
+    menu_at: Option<usize>,
     /// The pin whose handle is held and the row it is over just now
     /// ([`pin_drop_index`]), while a handle is dragged.
     pin_drag: Option<(String, usize)>,
@@ -2897,7 +3149,7 @@ impl SettingsView {
                     return;
                 }
                 this.adding_pin = false;
-                this.pin_focus = Some(PinFocus::Add);
+                this.kb = Some(Stop::Pin(PinFocus::Add));
                 if let ChooserEvent::Chosen(id) = event {
                     let id = id.clone();
                     this.edit_pins(cx, |config| config.pin(&id));
@@ -3020,7 +3272,8 @@ impl SettingsView {
             exclusion_selected: 0,
             pin_chooser,
             adding_pin: false,
-            pin_focus: None,
+            kb: None,
+            menu_at: None,
             pin_drag: None,
             ribbon_hidden: None,
             plugin_tabs: Vec::new(),
@@ -3150,12 +3403,38 @@ impl SettingsView {
         self.font_scroll = UniformListScrollHandle::new();
         self.adding_exclusion = false;
         self.page = Some(page);
+        // Opened from the keyboard, the page's back chevron has it next.
+        if self.kb.is_some() {
+            self.kb = Some(Stop::Back);
+        }
         self.focus_tab(window, cx);
         cx.notify();
     }
 
-    /// Back out of a page to the tab's own rows.
+    /// Back out of a page to the tab's own rows. With the keyboard in use,
+    /// it goes back to the row that opened the page.
     fn close_page(&mut self, cx: &mut Context<Self>) {
+        if let (Some(page), Some(_)) = (self.page.take(), &self.kb) {
+            let items = self.items(self.tab);
+            self.kb = items
+                .iter()
+                .zip(rows_called_the_same(&items))
+                .find_map(|(item, nth)| {
+                    let part = if item.page == Some(page) {
+                        Part::Main
+                    } else if item.cog == Some(page) {
+                        Part::Cog
+                    } else {
+                        return None;
+                    };
+                    Some(Stop::Row {
+                        name: item.name.clone(),
+                        nth,
+                        part,
+                    })
+                })
+                .or(Some(Stop::Nav));
+        }
         self.page = None;
         cx.notify();
     }
@@ -3179,7 +3458,8 @@ impl SettingsView {
         self.page = None;
         self.adding_exclusion = false;
         self.adding_pin = false;
-        self.pin_focus = None;
+        self.kb = None;
+        self.menu_at = None;
         self.pin_drag = None;
         // A filter typed last time would otherwise be what the next thing
         // typed appends to.
@@ -3238,7 +3518,7 @@ impl SettingsView {
                 "dragging": self.pin_drag.as_ref().map(|(id, index)| json!({ "id": id, "over": index })),
                 "rows": listed.iter().map(|(_, name)| name.as_ref()).collect::<Vec<_>>(),
                 "ids": listed.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(),
-                "focus": match &self.pin_focus {
+                "focus": match &self.pin_focus() {
                     None => Value::Null,
                     Some(PinFocus::Add) => json!("add"),
                     Some(PinFocus::Row(id)) => json!(format!("row {id}")),
@@ -3251,11 +3531,13 @@ impl SettingsView {
         };
         json!({
             "tab": self.tab.id(),
+            "keyboard": self.kb.as_ref().map(|stop| self.describe_stop(stop)),
             "page": self.page.map(Page::title),
             "font_page": font_page,
             "ribbon_page": ribbon_page,
             "pins": pins,
             "menu": self.menu,
+            "menu_at": self.menu.and(self.menu_at),
             "editing": self.editing.map(|field| field.key),
             "hotkey_search": self.hotkey_search.read(cx).text(),
             "capturing": self.capturing,
@@ -3328,7 +3610,14 @@ impl SettingsView {
     }
 
     fn focus_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.tab == Tab::Hotkeys {
+        // The Hotkeys tab gives its filter the keyboard, unless the ring is
+        // on another of its stops, whose Space and Enter the filter would
+        // take for typing.
+        let ring_elsewhere = self
+            .kb
+            .as_ref()
+            .is_some_and(|stop| *stop != Stop::HotkeySearch);
+        if self.tab == Tab::Hotkeys && self.page.is_none() && !ring_elsewhere {
             window.focus(&self.hotkey_search.focus_handle(cx), cx);
         } else {
             window.focus(&self.focus_handle, cx);
@@ -3340,7 +3629,8 @@ impl SettingsView {
         // the user, so leaving the tab is one of the moments that writes.
         self.dismiss_open_controls(cx);
         self.tab = tab;
-        self.pin_focus = None;
+        // A section chosen from the keyboard keeps it in the section list.
+        self.kb = self.kb.as_ref().map(|_| Stop::Nav);
         self.items_scroll.set_offset(point(px(0.), px(0.)));
         // A page belongs to the tab that opened it.
         self.page = None;
@@ -3352,7 +3642,7 @@ impl SettingsView {
         // Escape in the "Add a command..." suggester closes that alone.
         if self.adding_pin {
             self.adding_pin = false;
-            self.pin_focus = Some(PinFocus::Add);
+            self.kb = Some(Stop::Pin(PinFocus::Add));
             self.focus_tab(window, cx);
             cx.notify();
             return;
@@ -3374,8 +3664,10 @@ impl SettingsView {
                 self.focus_tab(window, cx);
                 cx.notify();
             }
+            // The keyboard stays on the dropdown the list was open under.
             Escape::Popover => {
                 self.menu = None;
+                self.menu_at = None;
                 cx.notify();
             }
             Escape::Page => {
@@ -3492,45 +3784,52 @@ impl SettingsView {
         cx.notify();
     }
 
-    /// The keys of the Command palette tab, as Obsidian 1.15.1 answered
-    /// them (`s06`, `s09`): Tab and Shift+Tab walk the "+", the rows and
-    /// their Deletes; on a row, Down and Up go to the next row, Alt+Down and
-    /// Alt+Up move the row itself and keep the keyboard on it, and Enter
-    /// goes to its Delete; Enter and Space press the "+" or a Delete.
-    /// Whether the key was one of them.
+    /// What the keyboard is on in the Command palette tab, if it is there.
+    fn pin_focus(&self) -> Option<PinFocus> {
+        match &self.kb {
+            Some(Stop::Pin(focus)) => Some(focus.clone()),
+            _ => None,
+        }
+    }
+
+    /// The keys of the Command palette tab but Tab, as Obsidian 1.15.1
+    /// answered them (`s06`, `s09`): on a row, Down and Up go to the next
+    /// row, Alt+Down and Alt+Up move the row itself and keep the keyboard
+    /// on it, and Enter goes to its Delete; Enter and Space press the "+"
+    /// or a Delete. Tab and Shift+Tab walk the "+", the rows and their
+    /// Deletes among the rest of [`Self::stops`]. Whether the key was one
+    /// of them.
     fn pin_key(
         &mut self,
-        event: &KeyDownEvent,
+        focus: PinFocus,
+        key: &str,
+        m: &gpui::Modifiers,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let stroke = &event.keystroke;
-        let m = &stroke.modifiers;
         let plain = !m.control && !m.alt && !m.shift && !m.platform;
         let alt_only = m.alt && !m.control && !m.shift && !m.platform;
         let ids: Vec<String> = self.pin_rows().into_iter().map(|(id, _)| id).collect();
-        match (stroke.key.as_str(), self.pin_focus.clone()) {
-            ("tab", focus) if !m.control && !m.alt && !m.platform => {
-                self.pin_focus = pin_tab_stop(focus.as_ref(), &ids, m.shift);
-            }
-            (key @ ("down" | "up"), Some(PinFocus::Row(id))) if plain || alt_only => {
+        match (key, focus) {
+            (key @ ("down" | "up"), PinFocus::Row(id)) if plain || alt_only => {
                 let step = if key == "down" { 1 } else { -1 };
                 if let Some(other) = pin_neighbour(&ids, &id, step) {
                     if alt_only {
                         self.edit_pins(cx, |config| config.move_pin(&id, &other));
                     } else {
-                        self.pin_focus = Some(PinFocus::Row(other));
+                        self.kb = Some(Stop::Pin(PinFocus::Row(other)));
                     }
                 }
             }
-            ("enter", Some(PinFocus::Row(id))) if plain => {
-                self.pin_focus = Some(PinFocus::Delete(id));
+            ("enter", PinFocus::Row(id)) if plain => {
+                self.kb = Some(Stop::Pin(PinFocus::Delete(id)));
             }
-            ("enter" | "space", Some(PinFocus::Delete(id))) if plain => {
-                self.pin_focus = None;
+            ("enter" | "space", PinFocus::Delete(id)) if plain => {
+                // The row has gone; the ring waits on the "+".
+                self.kb = Some(Stop::Pin(PinFocus::Add));
                 self.edit_pins(cx, |config| config.unpin(&id));
             }
-            ("enter" | "space", Some(PinFocus::Add)) if plain => {
+            ("enter" | "space", PinFocus::Add) if plain => {
                 self.open_pin_chooser(window, cx);
             }
             _ => return false,
@@ -3568,7 +3867,7 @@ impl SettingsView {
             .map(|(id, _)| id.clone());
         let rows = self.shown_pin_rows();
         let count = rows.len();
-        let focus = self.pin_focus.clone();
+        let focus = self.pin_focus();
         let hover = t.background_modifier_hover;
         let ring = t.interactive_accent;
         let control = |id: SharedString, icon: &'static str, label: &'static str, focused: bool| {
@@ -3688,7 +3987,7 @@ impl SettingsView {
                     return;
                 }
                 let id = delete_id.clone();
-                this.pin_focus = None;
+                this.kb = None;
                 this.edit_pins(cx, |config| config.unpin(&id));
             }));
             let handle = control(
@@ -3727,7 +4026,7 @@ impl SettingsView {
                         if this.click_dismissed_a_popover(cx) {
                             return;
                         }
-                        this.pin_focus = Some(PinFocus::Row(click_id.clone()));
+                        this.kb = Some(Stop::Pin(PinFocus::Row(click_id.clone())));
                         this.focus_tab(window, cx);
                         cx.notify();
                     }))
@@ -3863,13 +4162,16 @@ impl SettingsView {
     /// The suggester's button (`combobox-button mod-file`): the stored path
     /// or the placeholder, `lucide-file-question` before a path no file
     /// has, a `lucide-x` while there is a value, `chevrons-up-down`; and
-    /// under it, while open, the "Search..." box over the rows.
+    /// under it, while open, the "Search..." box over the rows. `ring`: the
+    /// keyboard is on it.
+    #[allow(clippy::too_many_arguments)]
     fn render_file_field(
         &self,
         item: &Item,
         value: &SharedString,
         any: bool,
         missing: bool,
+        ring: bool,
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
@@ -3891,6 +4193,7 @@ impl SettingsView {
                 expanded: open,
                 disabled: false,
             })
+            .map(|d| keyboard_ring(d, ring, !open, theme))
             .flex()
             .flex_row()
             .items_center()
@@ -4109,21 +4412,14 @@ impl SettingsView {
         cx.notify();
     }
 
-    /// The chord pressed while capturing, as the binding for that command.
+    /// A key pressed in the panel: the chord a ⊕ is waiting for, else the
+    /// keyboard's own keys ([`Self::keyboard`]).
     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if self.capturing.is_none()
-            && self.tab == PINS_TAB
-            && self.page.is_none()
-            && !self.adding_pin
-            && self.menu.is_none()
-            && self.editing.is_none()
-        {
-            if self.pin_key(event, window, cx) {
-                cx.stop_propagation();
-            }
-            return;
-        }
         let Some(id) = self.capturing.clone() else {
+            if self.keyboard(event, window, cx) {
+                cx.stop_propagation();
+                cx.notify();
+            }
             return;
         };
         cx.stop_propagation();
@@ -4144,6 +4440,645 @@ impl SettingsView {
             },
             &id,
         );
+    }
+
+    // ----- the keyboard ------------------------------------------------------
+
+    /// The keys that move the ring and work what it is on, Obsidian's
+    /// where [[Specification#Settings]] says what Obsidian does and a
+    /// desktop's otherwise:
+    ///
+    /// - Tab and Shift+Tab go through [`Self::stops`], round from the last
+    ///   to the first, leaving an open field (written, as a click away
+    ///   writes it) or an open list (shut, nothing chosen) on the way;
+    /// - on the section list Up and Down show the section above or below,
+    ///   Home and End the first and the last;
+    /// - Space flips a toggle; Enter and Space press a button or a row that
+    ///   opens a page; Enter opens a field for typing;
+    /// - a slider takes Left and Down for a step down, Right and Up for a
+    ///   step up, Home and End for its ends;
+    /// - Enter, Space or Alt+Down open a dropdown, and with its list open
+    ///   Up, Down, Home and End move among the options, Enter, Space or
+    ///   Alt+Up choose the one the keyboard is on, and Escape (the `Close`
+    ///   action) shuts it and leaves the keyboard on the dropdown.
+    ///
+    /// Whether the key was one of them.
+    fn keyboard(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        // A suggester or a question over the panel has the keyboard.
+        if self.adding_pin || self.confirming || self.adding_exclusion {
+            return false;
+        }
+        let stroke = &event.keystroke;
+        let m = &stroke.modifiers;
+        // Ctrl and Cmd chords belong to the workspace and the fields.
+        if m.control || m.platform || m.function {
+            return false;
+        }
+        let key = stroke.key.as_str();
+        let plain = !m.alt && !m.shift;
+        if key == "tab" && !m.alt {
+            let from = self.current_stop(window, cx);
+            if self.editing.is_some() {
+                self.commit_field(cx);
+            }
+            self.menu = None;
+            self.menu_at = None;
+            let stops = self.stops(cx);
+            self.kb = tab_stop(&stops, from.as_ref(), m.shift);
+            self.arrive(window, cx);
+            return true;
+        }
+        // An open dropdown's list.
+        if let Some((stop, menu)) = self.open_list() {
+            let count = self.menu_len(&menu);
+            let at = self
+                .menu_at
+                .filter(|at| *at < count)
+                .unwrap_or_else(|| self.menu_selected(&menu));
+            match key {
+                "up" if m.alt && !m.shift => self.choose(menu, at, window, cx),
+                "up" | "down" | "home" | "end" | "pageup" | "pagedown" if plain => {
+                    self.menu_at = Some(menu_move(at, count, key));
+                }
+                "enter" | "space" if plain => self.choose(menu, at, window, cx),
+                _ => return false,
+            }
+            self.kb = Some(stop);
+            return true;
+        }
+        // A field, a file suggester or the accent picker takes its own keys.
+        if self.editing.is_some() || self.menu.is_some() {
+            return false;
+        }
+        match self.kb.clone() {
+            Some(stop) => self.act(stop, key, m, window, cx),
+            None => false,
+        }
+    }
+
+    /// Where the keyboard is, counting an open field or list as being on
+    /// the control it belongs to, whether a click or a key opened it, and
+    /// the Hotkeys filter while it has the keyboard.
+    fn current_stop(&self, window: &Window, cx: &App) -> Option<Stop> {
+        if self.tab == Tab::Hotkeys
+            && self.page.is_none()
+            && self.hotkey_search.focus_handle(cx).is_focused(window)
+        {
+            return Some(Stop::HotkeySearch);
+        }
+        if self.menu.is_some() || self.editing.is_some() {
+            let items = self.shown_items(cx)?;
+            let open = items
+                .iter()
+                .zip(rows_called_the_same(&items))
+                .find(|(item, _)| self.is_open(item));
+            if let Some((item, nth)) = open {
+                return Some(Stop::Row {
+                    name: item.name.clone(),
+                    nth,
+                    part: Part::Main,
+                });
+            }
+        }
+        self.kb.clone()
+    }
+
+    /// Whether the row's control has its list or its field open.
+    fn is_open(&self, item: &Item) -> bool {
+        if let Some(cell) = &item.plugin {
+            let key = format!("{}-{}", cell.plugin, cell.id);
+            let listed =
+                self.menu == Some(PLUGIN_MENU) && self.plugin_open.as_deref() == Some(&key);
+            let typed = self.editing.is_some_and(|f| f.same(&PLUGIN_FIELD))
+                && self
+                    .plugin_editing
+                    .as_ref()
+                    .is_some_and(|(plugin, id, _)| *plugin == cell.plugin && *id == cell.id);
+            return listed || typed;
+        }
+        if let Some(menu) = self.menu {
+            let accent = matches!(item.control, Control::Color(_)) && menu == ACCENT_COLOR.key;
+            if accent
+                || item.typed.is_some_and(|t| t.key == menu)
+                || item.picker.as_ref().is_some_and(|p| p.key == menu)
+                || item.field.is_some_and(|f| f.key == menu)
+            {
+                return true;
+            }
+        }
+        self.editing
+            .is_some_and(|editing| item.field.is_some_and(|f| f.same(&editing)))
+    }
+
+    /// The rows of what is shown, when it is made of rows: a section's,
+    /// or the CSS snippets page's.
+    fn shown_items(&self, cx: &App) -> Option<Vec<Item>> {
+        match self.page {
+            Some(Page::CssSnippets) => {
+                let query = self.snippet_search.read(cx).text().to_string();
+                let state = self.state.as_ref()?;
+                Some(Self::snippet_items(state, &self.css, &query))
+            }
+            Some(_) => None,
+            None if self.tab == Tab::Hotkeys => None,
+            None if self.tab == PINS_TAB && self.state.is_some() => None,
+            None => Some(self.items(self.tab)),
+        }
+    }
+
+    /// The stops of what is shown, in Tab's order: the section showing in
+    /// the list at the left, then a page's back chevron, then what the
+    /// section or page holds, left to right and top to bottom.
+    fn stops(&self, cx: &App) -> Vec<Stop> {
+        let mut stops = vec![Stop::Nav];
+        if self.page.is_some() {
+            stops.push(Stop::Back);
+        }
+        if let Some(items) = self.shown_items(cx) {
+            for (item, nth) in items.iter().zip(rows_called_the_same(&items)) {
+                stops.extend(
+                    row_parts(item, self.app_icon.changed)
+                        .into_iter()
+                        .map(|part| Stop::Row {
+                            name: item.name.clone(),
+                            nth,
+                            part,
+                        }),
+                );
+            }
+        } else if self.page.is_none() && self.tab == Tab::Hotkeys {
+            stops.push(Stop::HotkeySearch);
+            stops.extend(HotkeyFilter::ALL.iter().map(|f| Stop::HotkeyChip(*f)));
+            for c in self
+                .hotkey_rows
+                .iter()
+                .filter_map(|ix| self.all_commands.get(*ix))
+            {
+                stops.extend((0..c.hotkeys.len()).map(|n| Stop::HotkeyDelete(c.id.clone(), n)));
+                if c.custom {
+                    stops.push(Stop::HotkeyRestore(c.id.clone()));
+                }
+                stops.push(Stop::HotkeyAdd(c.id.clone()));
+            }
+        } else if self.page.is_none() && self.tab == PINS_TAB {
+            let ids: Vec<String> = self.pin_rows().into_iter().map(|(id, _)| id).collect();
+            stops.extend(pin_stops(&ids).into_iter().map(Stop::Pin));
+        }
+        stops
+    }
+
+    /// The part of the row `name` (the `nth` of that title) the ring is
+    /// on, if it is on that row.
+    fn ring_on(&self, name: &str, nth: usize) -> Option<Part> {
+        match &self.kb {
+            Some(Stop::Row {
+                name: n,
+                nth: k,
+                part,
+            }) if n == name && *k == nth => Some(*part),
+            _ => None,
+        }
+    }
+
+    /// A stop as the control socket's state dump says it: what it is and,
+    /// for a row's control, the row's title.
+    fn describe_stop(&self, stop: &Stop) -> Value {
+        match stop {
+            Stop::Nav => json!({ "at": "section", "name": self.tab_title(self.tab).as_ref() }),
+            Stop::Back => json!({ "at": "back" }),
+            Stop::Row { name, nth, part } => json!({
+                "at": match part {
+                    Part::Folder => "folder",
+                    Part::Cog => "cog",
+                    Part::Gear => "options",
+                    Part::Restore => "restore",
+                    Part::Main => "control",
+                    Part::Relaunch => "relaunch",
+                },
+                "name": name.as_ref(),
+                "nth": nth,
+            }),
+            Stop::Pin(PinFocus::Add) => json!({ "at": "pin add" }),
+            Stop::Pin(PinFocus::Row(id)) => json!({ "at": "pin row", "id": id }),
+            Stop::Pin(PinFocus::Delete(id)) => json!({ "at": "pin delete", "id": id }),
+            Stop::HotkeySearch => json!({ "at": "hotkey filter" }),
+            Stop::HotkeyChip(filter) => json!({ "at": "hotkey chip", "name": filter.label() }),
+            Stop::HotkeyDelete(id, n) => json!({ "at": "hotkey delete", "id": id, "n": n }),
+            Stop::HotkeyRestore(id) => json!({ "at": "hotkey restore", "id": id }),
+            Stop::HotkeyAdd(id) => json!({ "at": "hotkey add", "id": id }),
+        }
+    }
+
+    /// The ring has moved to a new stop: the keyboard goes to the filter
+    /// field for the Hotkeys filter and to the panel for every other stop,
+    /// and the stop is scrolled into sight.
+    fn arrive(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.kb == Some(Stop::HotkeySearch) {
+            window.focus(&self.hotkey_search.focus_handle(cx), cx);
+        } else {
+            window.focus(&self.focus_handle, cx);
+        }
+        match self.kb.clone() {
+            // The CSS snippets page's list has no scroll handle of its own,
+            // and is seldom longer than the panel.
+            Some(Stop::Row { name, nth, .. }) if self.page.is_none() => {
+                if let Some(items) = self.shown_items(cx) {
+                    let at = items
+                        .iter()
+                        .zip(rows_called_the_same(&items))
+                        .position(|(item, k)| item.name == name && k == nth);
+                    if let Some(at) = at {
+                        self.items_scroll.scroll_to_item(at);
+                    }
+                }
+            }
+            Some(Stop::HotkeyDelete(id, _) | Stop::HotkeyRestore(id) | Stop::HotkeyAdd(id)) => {
+                let at = self
+                    .hotkey_rows
+                    .iter()
+                    .position(|ix| self.all_commands.get(*ix).is_some_and(|c| c.id == id));
+                if let Some(at) = at {
+                    self.hotkey_scroll
+                        .scroll_to_item(at, ScrollStrategy::Center);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// A key on the stop the ring is on. Whether it did something.
+    fn act(
+        &mut self,
+        stop: Stop,
+        key: &str,
+        m: &gpui::Modifiers,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let press = !m.alt && !m.shift && matches!(key, "enter" | "space");
+        match stop {
+            Stop::Nav => {
+                if m.alt || m.shift {
+                    return false;
+                }
+                let order = self.nav_order();
+                let Some(last) = order.len().checked_sub(1) else {
+                    return false;
+                };
+                let at = order.iter().position(|t| *t == self.tab).unwrap_or(0);
+                let to = match key {
+                    "up" => at.saturating_sub(1),
+                    "down" => (at + 1).min(last),
+                    "home" => 0,
+                    "end" => last,
+                    _ => return false,
+                };
+                if order[to] != self.tab {
+                    self.select_tab(order[to], window, cx);
+                }
+                self.kb = Some(Stop::Nav);
+                true
+            }
+            Stop::Back if press => {
+                self.dismiss_open_controls(cx);
+                self.close_page(cx);
+                self.focus_tab(window, cx);
+                true
+            }
+            Stop::Pin(focus) => self.pin_key(focus, key, m, window, cx),
+            Stop::HotkeyChip(filter) if press => {
+                self.hotkey_filter = filter;
+                self.refresh_hotkeys(cx);
+                true
+            }
+            Stop::HotkeyDelete(id, n) if press => {
+                let hotkey = (self.all_commands.iter())
+                    .find(|c| c.id == id)
+                    .and_then(|c| c.hotkeys.get(n).cloned());
+                if let Some(hotkey) = hotkey {
+                    self.remove_hotkey(&id, hotkey, cx);
+                }
+                self.kb = Some(Stop::HotkeyAdd(id));
+                true
+            }
+            Stop::HotkeyRestore(id) if press => {
+                self.restore_default_hotkeys(&id, cx);
+                self.kb = Some(Stop::HotkeyAdd(id));
+                true
+            }
+            Stop::HotkeyAdd(id) if press => {
+                self.start_capture(id, window, cx);
+                true
+            }
+            Stop::Row { name, nth, part } => {
+                let Some(items) = self.shown_items(cx) else {
+                    return false;
+                };
+                let found = items
+                    .iter()
+                    .zip(rows_called_the_same(&items))
+                    .find(|(item, k)| item.name == name && *k == nth)
+                    .map(|(item, _)| item.clone());
+                let Some(item) = found else {
+                    return false;
+                };
+                self.act_on_row(&item, &name, nth, part, key, m, window, cx)
+            }
+            _ => false,
+        }
+    }
+
+    /// A key on one control of a row. Whether it did something.
+    #[allow(clippy::too_many_arguments)]
+    fn act_on_row(
+        &mut self,
+        item: &Item,
+        name: &SharedString,
+        nth: usize,
+        part: Part,
+        key: &str,
+        m: &gpui::Modifiers,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let plain = !m.alt && !m.shift;
+        let press = plain && matches!(key, "enter" | "space");
+        match part {
+            Part::Folder if press => {
+                if let Some(folder) = item.folder {
+                    self.open_css_folder(folder, cx);
+                }
+                true
+            }
+            Part::Cog if press => {
+                if let Some(page) = item.cog {
+                    self.open_page(page, window, cx);
+                }
+                true
+            }
+            Part::Gear if press => {
+                if let Some(tab) = item.gear {
+                    self.select_tab(tab, window, cx);
+                }
+                true
+            }
+            Part::Restore if press => {
+                match &item.control {
+                    Control::Slider(_) => {
+                        let now = self
+                            .state
+                            .as_ref()
+                            .zip(item.number)
+                            .map(|(s, n)| (n.read)(s));
+                        if let (Some(number), Some(now)) = (item.number, now) {
+                            match number.restore {
+                                Some(default) if default != now => {
+                                    self.set_number(number, default, window, cx)
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                    Control::Color(_) => self.reset_accent(window, cx),
+                    Control::AppIcon(_) => {
+                        self.restore_app_icon(cx);
+                        // "Restore default" goes with the icon.
+                        self.kb = Some(Stop::Row {
+                            name: name.clone(),
+                            nth,
+                            part: Part::Main,
+                        });
+                    }
+                    _ => return false,
+                }
+                true
+            }
+            Part::Relaunch if press => {
+                self.relaunch(cx);
+                true
+            }
+            Part::Main => self.act_on_control(item, key, m, window, cx),
+            _ => false,
+        }
+    }
+
+    /// A key on a row's own control. Whether it did something.
+    fn act_on_control(
+        &mut self,
+        item: &Item,
+        key: &str,
+        m: &gpui::Modifiers,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let plain = !m.alt && !m.shift;
+        let press = plain && matches!(key, "enter" | "space");
+        let space = plain && key == "space";
+        let enter = plain && key == "enter";
+        let alt_down = m.alt && !m.shift && key == "down";
+        let arrow = |key: &str| -> Option<isize> {
+            if !plain {
+                return None;
+            }
+            match key {
+                "left" | "down" => Some(-1),
+                "right" | "up" => Some(1),
+                "home" => Some(isize::MIN),
+                "end" => Some(isize::MAX),
+                _ => None,
+            }
+        };
+        if let Some(menu) = Self::menu_of(item) {
+            if press || alt_down {
+                self.open_menu_of(menu, cx);
+                return true;
+            }
+            return false;
+        }
+        if let Some(cell) = &item.plugin {
+            match &cell.control {
+                PluginControl::Toggle(on) if space => {
+                    self.change_plugin_setting(cell, PluginValue::Toggle(!on), window, cx)
+                }
+                PluginControl::Text { .. } if enter => self.edit_plugin_field(cell, window, cx),
+                PluginControl::Slider {
+                    min,
+                    max,
+                    step,
+                    value,
+                } => {
+                    let Some(by) = arrow(key) else {
+                        return false;
+                    };
+                    let cells = slider_cells(*min, *max, *step);
+                    if let Some(to) = slider_step(&cells, *value, by).filter(|to| to != value) {
+                        self.change_plugin_setting(cell, PluginValue::Slider(to), window, cx);
+                    }
+                }
+                PluginControl::Button { .. } if press => {
+                    self.change_plugin_setting(cell, PluginValue::Click, window, cx)
+                }
+                _ => return false,
+            }
+            return true;
+        }
+        match &item.control {
+            Control::Toggle(_) if space => {
+                if let Some(flag) = item.flag.clone() {
+                    self.toggle_flag(flag, window, cx);
+                }
+            }
+            Control::Text(_) if enter => {
+                if let Some(field) = item.field {
+                    self.edit_field(field, window, cx);
+                }
+            }
+            Control::Slider(_) => {
+                let (Some(number), Some(by)) = (item.number, arrow(key)) else {
+                    return false;
+                };
+                let Some(now) = self.state.as_ref().map(|s| (number.read)(s)) else {
+                    return false;
+                };
+                if let Some(to) = slider_step(&number.cells(), now, by).filter(|to| *to != now) {
+                    self.set_number(number, to, window, cx);
+                }
+            }
+            Control::Button(_) if press => {
+                if let Some(action) = item.button {
+                    self.press_button(action, window, cx);
+                }
+            }
+            Control::Color(_) if press => self.open_picker(window, cx),
+            Control::Navigable(_) if press => {
+                if let Some(page) = item.page {
+                    self.open_page(page, window, cx);
+                }
+            }
+            Control::AppIcon(_) if press => self.choose_app_icon(window, cx),
+            Control::File { any, .. } if press || alt_down => {
+                if let Some(field) = item.field {
+                    self.open_file_pick(field, *any, window, cx);
+                }
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// The dropdown a row carries, if it acts.
+    fn menu_of(item: &Item) -> Option<MenuOf> {
+        if let Some(cell) = &item.plugin {
+            return match &cell.control {
+                PluginControl::Dropdown { .. } if !cell.disabled => {
+                    Some(MenuOf::Plugin(cell.clone()))
+                }
+                _ => None,
+            };
+        }
+        if !matches!(item.control, Control::Dropdown(_)) {
+            return None;
+        }
+        // The vault's options before a table's, as the row draws them.
+        if let Some(picker) = &item.picker {
+            return Some(MenuOf::Picker(picker.clone()));
+        }
+        item.typed.map(MenuOf::Typed)
+    }
+
+    /// The dropdown whose list is open and the stop it is, if any.
+    fn open_list(&self) -> Option<(Stop, MenuOf)> {
+        self.menu?;
+        // The CSS snippets page has no dropdowns; a section's rows do.
+        let items = match self.page {
+            None if self.tab != Tab::Hotkeys && self.tab != PINS_TAB => self.items(self.tab),
+            _ => return None,
+        };
+        items
+            .iter()
+            .zip(rows_called_the_same(&items))
+            .filter(|(item, _)| self.is_open(item))
+            .find_map(|(item, nth)| {
+                let menu = Self::menu_of(item)?;
+                let stop = Stop::Row {
+                    name: item.name.clone(),
+                    nth,
+                    part: Part::Main,
+                };
+                Some((stop, menu))
+            })
+    }
+
+    fn menu_len(&self, menu: &MenuOf) -> usize {
+        match menu {
+            MenuOf::Typed(typed) => typed.options.len(),
+            MenuOf::Picker(picker) => picker.options.len(),
+            MenuOf::Plugin(cell) => match &cell.control {
+                PluginControl::Dropdown { options, .. } => options.len(),
+                _ => 0,
+            },
+        }
+    }
+
+    /// The option a dropdown shows.
+    fn menu_selected(&self, menu: &MenuOf) -> usize {
+        match menu {
+            MenuOf::Typed(typed) => self.selected_of(*typed),
+            MenuOf::Picker(picker) => picker.selected,
+            MenuOf::Plugin(cell) => match &cell.control {
+                PluginControl::Dropdown { options, value } => {
+                    options.iter().position(|(v, _)| v == value).unwrap_or(0)
+                }
+                _ => 0,
+            },
+        }
+    }
+
+    /// Opens a dropdown's list from the keyboard, on the option it shows.
+    fn open_menu_of(&mut self, menu: MenuOf, cx: &mut Context<Self>) {
+        self.commit_field(cx);
+        self.menu_at = Some(self.menu_selected(&menu));
+        match menu {
+            MenuOf::Typed(typed) => self.menu = Some(typed.key),
+            MenuOf::Picker(picker) => self.menu = Some(picker.key),
+            MenuOf::Plugin(cell) => {
+                self.menu = Some(PLUGIN_MENU);
+                self.plugin_open = Some(format!("{}-{}", cell.plugin, cell.id));
+            }
+        }
+        cx.notify();
+    }
+
+    /// Option `ix` of a dropdown chosen, as a click on it chooses it; the
+    /// list shuts.
+    fn choose(&mut self, menu: MenuOf, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu_at = None;
+        match menu {
+            MenuOf::Typed(typed) => self.pick(typed, ix, window, cx),
+            MenuOf::Picker(picker) => match picker.options.get(ix) {
+                Some((_, value)) => self.pick_theme(&value.clone(), window, cx),
+                None => self.menu = None,
+            },
+            MenuOf::Plugin(cell) => {
+                let PluginControl::Dropdown { options, value } = &cell.control else {
+                    self.menu = None;
+                    return;
+                };
+                match options.get(ix) {
+                    Some((picks, _)) if picks != value => {
+                        let picks = picks.clone();
+                        self.change_plugin_setting(&cell, PluginValue::Dropdown(picks), window, cx)
+                    }
+                    _ => self.menu = None,
+                }
+            }
+        }
+        cx.notify();
     }
 
     /// Takes one binding off a command. A default binding taken off writes
@@ -4946,13 +5881,8 @@ impl SettingsView {
         if n > 0 {
             items.push(heading("Installed plugins"));
             for m in &state.plugin_manifests {
-                let mut title = m.name.clone();
-                if !m.version.is_empty() {
-                    title.push_str(&format!(" v{}", m.version));
-                }
-                if !m.author.is_empty() {
-                    title.push_str(&format!(" By {}", m.author));
-                }
+                let (title, description) =
+                    manifest_text(&m.name, &m.version, &m.author, &m.description);
                 #[cfg(feature = "plugins")]
                 if let Some(permissions) = m
                     .extra
@@ -4965,7 +5895,7 @@ impl SettingsView {
                     let grants = permissions.grants();
                     let description = format!(
                         "{} · Scoria WASM · May: {}",
-                        m.description,
+                        description,
                         if grants.is_empty() {
                             "post notices only".to_string()
                         } else {
@@ -4983,7 +5913,7 @@ impl SettingsView {
                 items.push(
                     toggle(
                         &title,
-                        &m.description,
+                        &description,
                         state.community_plugins().contains(&m.id),
                         Flag::CommunityPlugin(m.id.clone()),
                     )
@@ -5002,8 +5932,9 @@ impl SettingsView {
                 items.push(heading("Missing plugins"));
             }
             for id in gone {
+                // The id is read from a file anything may have written.
                 items.push(toggle(
-                    &id,
+                    &crate::open_link::shown_start(&id, MANIFEST_NAME_SHOWN),
                     MISSING_PLUGIN,
                     true,
                     Flag::NativePlugin(id.clone()),
@@ -5565,9 +6496,11 @@ impl SettingsView {
             Tab::Community(id) => format!("settings-nav-community:{id}"),
             tab => format!("settings-nav-{}", tab.id()),
         };
+        let ringed = active && self.kb == Some(Stop::Nav);
         div()
             .id(SharedString::from(id))
             .a11y_tab(self.tab_title(tab), (at + 1, order.len()), active)
+            .map(|d| keyboard_ring(d, ringed, true, theme))
             .mx_2()
             .px_2()
             .py(px(5.))
@@ -5589,14 +6522,19 @@ impl SettingsView {
             .child(self.tab_title(tab))
     }
 
+    /// A row's control; `ring` is the part of the row the keyboard is
+    /// on, if it is on this row.
     fn render_control(
         &self,
         item: &Item,
+        ring: Option<Part>,
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
+        let main = ring == Some(Part::Main);
+        let restore_ring = ring == Some(Part::Restore);
         if let Some(cell) = &item.plugin {
-            return self.render_plugin_control(item, cell, theme, cx);
+            return self.render_plugin_control(item, cell, main, theme, cx);
         }
         match &item.control {
             Control::None => div().into_any_element(),
@@ -5620,6 +6558,7 @@ impl SettingsView {
                         this.toggle_flag(flag.clone(), window, cx)
                     }))
                     .child(toggle)
+                    .map(|d| keyboard_ring_pill(d, main, theme))
                     .into_any_element()
             }
             // A dropdown whose options are the vault's: the same control
@@ -5644,6 +6583,7 @@ impl SettingsView {
                     .child(div().text_color(theme.tokens.text_muted).child("▾"));
                 let open = self.menu == Some(pick.key);
                 let selected = pick.selected;
+                let lit = self.menu_at.filter(|_| open).unwrap_or(selected);
                 div()
                     .relative()
                     .child(
@@ -5669,7 +6609,8 @@ impl SettingsView {
                                     cx.notify();
                                 }
                             }))
-                            .child(shown),
+                            .child(shown)
+                            .map(|d| keyboard_ring(d, main, true, theme)),
                     )
                     .when(open, |d| {
                         d.child(deferred(
@@ -5705,7 +6646,7 @@ impl SettingsView {
                                             .py_1()
                                             .text_size(px(12.))
                                             .cursor_pointer()
-                                            .when(ix == selected, |d| {
+                                            .when(ix == lit, |d| {
                                                 d.bg(theme.tokens.background_modifier_hover)
                                             })
                                             .hover(|s| s.bg(theme.tokens.background_modifier_hover))
@@ -5795,6 +6736,7 @@ impl SettingsView {
                             .a11y_button("Restore default")
                             .a11y_described(item.name.clone())
                             .a11y_disabled(at_default)
+                            .map(|d| keyboard_ring(d, restore_ring, true, theme))
                             .flex()
                             .items_center()
                             .justify_center()
@@ -5826,6 +6768,7 @@ impl SettingsView {
                         div()
                             .id("settings-accent-swatch")
                             .a11y_color_well(item.name.clone(), item.desc.clone(), stored.clone())
+                            .map(|d| keyboard_ring(d, main && !open, true, theme))
                             .size(px(22.))
                             .rounded_full()
                             .bg(swatch)
@@ -5876,6 +6819,7 @@ impl SettingsView {
                 };
                 let selected = self.selected_of(typed);
                 let open = self.menu == Some(typed.key);
+                let lit = self.menu_at.filter(|_| open).unwrap_or(selected);
                 div()
                     .relative()
                     .child(
@@ -5905,7 +6849,8 @@ impl SettingsView {
                                 this.menu = Some(typed.key);
                                 cx.notify();
                             }))
-                            .child(shown),
+                            .child(shown)
+                            .map(|d| keyboard_ring(d, main, true, theme)),
                     )
                     .when(open, |d| {
                         // Deferred, or the rows after this one paint over
@@ -5944,7 +6889,7 @@ impl SettingsView {
                                         .py_1()
                                         .text_size(px(12.))
                                         .cursor_pointer()
-                                        .when(ix == selected, |d| {
+                                        .when(ix == lit, |d| {
                                             d.bg(theme.tokens.background_modifier_hover)
                                         })
                                         .hover(|s| s.bg(theme.tokens.background_modifier_hover))
@@ -5986,6 +6931,7 @@ impl SettingsView {
                         value.clone(),
                         field.placeholder,
                     )
+                    .map(|d| keyboard_ring(d, main, true, theme))
                     .min_w(px(160.))
                     .max_w(px(320.))
                     .px_2()
@@ -6090,6 +7036,7 @@ impl SettingsView {
                         .a11y_button("Restore default")
                         .a11y_described(item.name.clone())
                         .a11y_disabled(at_default)
+                        .map(|d| keyboard_ring(d, restore_ring, true, theme))
                         .flex()
                         .items_center()
                         .justify_center()
@@ -6155,6 +7102,7 @@ impl SettingsView {
                                     }
                                 },
                             )
+                            .map(|d| keyboard_ring(d, main, true, theme))
                             .flex()
                             .flex_row()
                             .items_center()
@@ -6211,6 +7159,7 @@ impl SettingsView {
                 shown
                     .id(SharedString::from(format!("settings-button-{}", item.name)))
                     .a11y_row_button(label.clone(), item.name.clone())
+                    .map(|d| keyboard_ring(d, main, true, theme))
                     .cursor_pointer()
                     .hover(|s| s.bg(theme.tokens.interactive_hover))
                     .a11y_on_click(cx.listener(move |this, _, window, cx| {
@@ -6227,14 +7176,15 @@ impl SettingsView {
                 value,
                 any,
                 missing,
-            } => self.render_file_field(item, value, *any, *missing, theme, cx),
+            } => self.render_file_field(item, value, *any, *missing, main, theme, cx),
             Control::AppIcon(name) => {
                 let chosen = !name.is_empty();
-                let button = |id: &'static str, label: &'static str, cta: bool| {
+                let button = |id: &'static str, label: &'static str, cta: bool, ringed: bool| {
                     div()
                         .id(id)
                         .a11y_button(label)
                         .a11y_described(item.name.clone())
+                        .map(|d| keyboard_ring(d, ringed, true, theme))
                         .px_3()
                         .py(px(3.))
                         .rounded_sm()
@@ -6270,6 +7220,7 @@ impl SettingsView {
                                 .id("settings-icon-reset")
                                 .a11y_button("Restore default")
                                 .a11y_described(item.name.clone())
+                                .map(|d| keyboard_ring(d, restore_ring, true, theme))
                                 .flex()
                                 .items_center()
                                 .justify_center()
@@ -6293,24 +7244,30 @@ impl SettingsView {
                         )
                     })
                     .child(
-                        button("settings-icon-choose", "Choose", false).a11y_on_click(cx.listener(
-                            |this, _, window, cx| {
+                        button("settings-icon-choose", "Choose", false, main).a11y_on_click(
+                            cx.listener(|this, _, window, cx| {
                                 cx.stop_propagation();
                                 if this.click_dismissed_a_popover(cx) {
                                     return;
                                 }
                                 this.choose_app_icon(window, cx)
-                            },
-                        )),
+                            }),
+                        ),
                     )
                     .when(self.app_icon.changed, |d| {
                         d.child(
-                            button("settings-icon-relaunch", "Relaunch", true).a11y_on_click(
-                                cx.listener(|this, _, _, cx| {
+                            button(
+                                "settings-icon-relaunch",
+                                "Relaunch",
+                                true,
+                                ring == Some(Part::Relaunch),
+                            )
+                            .a11y_on_click(cx.listener(
+                                |this, _, _, cx| {
                                     cx.stop_propagation();
                                     this.relaunch(cx)
-                                }),
-                            ),
+                                },
+                            )),
                         )
                     })
                     .into_any_element()
@@ -6675,6 +7632,7 @@ impl SettingsView {
         &self,
         item: &Item,
         cell: &PluginCell,
+        ring: bool,
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
@@ -6703,6 +7661,7 @@ impl SettingsView {
                             }))
                     })
                     .child(toggle_face(on, theme))
+                    .map(|d| keyboard_ring_pill(d, ring, theme))
                     .into_any_element()
             }
             PluginControl::Text { area, .. }
@@ -6745,7 +7704,8 @@ impl SettingsView {
                     face.into_any_element()
                 } else {
                     let cell = cell.clone();
-                    face.cursor_text()
+                    keyboard_ring(face, ring, true, theme)
+                        .cursor_text()
                         .a11y_on_click(cx.listener(move |this, _, window, cx| {
                             cx.stop_propagation();
                             if this.click_dismissed_a_popover(cx) {
@@ -6763,6 +7723,10 @@ impl SettingsView {
                 let open = self.menu == Some(PLUGIN_MENU)
                     && self.plugin_open.as_deref() == Some(key.as_str());
                 let opens = key.clone();
+                let lit = self
+                    .menu_at
+                    .filter(|_| open)
+                    .or_else(|| options.iter().position(|(v, _)| v == value));
                 div()
                     .relative()
                     .child(
@@ -6789,7 +7753,8 @@ impl SettingsView {
                                     },
                                 ))
                             })
-                            .child(dropdown_face(label.clone(), theme)),
+                            .child(dropdown_face(label.clone(), theme))
+                            .map(|d| keyboard_ring(d, ring, true, theme)),
                     )
                     .when(open, |d| {
                         d.child(deferred(
@@ -6825,7 +7790,7 @@ impl SettingsView {
                                             .py_1()
                                             .text_size(px(12.))
                                             .cursor_pointer()
-                                            .when(selected, |d| {
+                                            .when(lit == Some(ix), |d| {
                                                 d.bg(theme.tokens.background_modifier_hover)
                                             })
                                             .hover(|s| s.bg(theme.tokens.background_modifier_hover))
@@ -6900,6 +7865,7 @@ impl SettingsView {
                                 },
                             )
                             .a11y_disabled(!live)
+                            .map(|d| keyboard_ring(d, ring, true, theme))
                             .flex()
                             .flex_row()
                             .items_center()
@@ -6949,6 +7915,7 @@ impl SettingsView {
                     .id(SharedString::from(format!("settings-button-{key}")))
                     .a11y_row_button(text.clone(), item.name.clone())
                     .a11y_disabled(!live)
+                    .map(|d| keyboard_ring(d, ring, true, theme))
                     .px_3()
                     .py(px(3.))
                     .rounded_sm()
@@ -7118,6 +8085,7 @@ impl SettingsView {
         // A navigable row is `tappable`: the whole row opens the page, not
         // only the chevron at its end.
         let page = item.page;
+        let ring = self.ring_on(&item.name, nth);
         div()
             .id(row_id("settings-row", &item.name, nth))
             .flex()
@@ -7134,6 +8102,9 @@ impl SettingsView {
                 // reads as from its contents.
                 d.a11y_button(item.name.clone())
                     .a11y_described(item.desc.clone())
+                    // Inside the row: it is as wide as the list, which
+                    // clips what is drawn past its sides.
+                    .map(|d| keyboard_ring(d, ring == Some(Part::Main), true, theme))
                     .cursor_pointer()
                     .hover(|s| s.bg(theme.tokens.background_modifier_hover))
                     .a11y_on_click(cx.listener(move |this, _, window, cx| {
@@ -7157,7 +8128,11 @@ impl SettingsView {
                             .items_center()
                             .gap_2()
                             .child(
+                                // A title wider than the column (a long
+                                // manifest name's) wraps inside it rather
+                                // than running under the control.
                                 div()
+                                    .min_w_0()
                                     .text_size(px(14.))
                                     .text_color(theme.tokens.text_normal)
                                     .child(item.name.clone()),
@@ -7207,10 +8182,17 @@ impl SettingsView {
                             theme,
                             cx,
                         )
+                        .map(|d| keyboard_ring(d, ring == Some(Part::Folder), true, theme))
                     }))
-                    .children(item.cog.map(|page| self.cog_button(page, theme, cx)))
-                    .children(item.gear.map(|tab| self.gear_button(tab, theme, cx)))
-                    .child(self.render_control(item, theme, cx)),
+                    .children(item.cog.map(|page| {
+                        self.cog_button(page, theme, cx)
+                            .map(|d| keyboard_ring(d, ring == Some(Part::Cog), true, theme))
+                    }))
+                    .children(item.gear.map(|tab| {
+                        self.gear_button(tab, theme, cx)
+                            .map(|d| keyboard_ring(d, ring == Some(Part::Gear), true, theme))
+                    }))
+                    .child(self.render_control(item, ring, theme, cx)),
             )
             .into_any_element()
     }
@@ -8386,6 +9368,10 @@ impl SettingsView {
                                 .id(SharedString::from(format!("hotkey-remove-{}-{hix}", c.id)))
                                 .a11y_button("Delete hotkey")
                                 .a11y_described(hotkey_label(h))
+                                .map(|d| {
+                                    let here = Stop::HotkeyDelete(c.id.clone(), hix);
+                                    keyboard_ring(d, self.kb.as_ref() == Some(&here), true, &theme)
+                                })
                                 .cursor_pointer()
                                 .text_color(theme.tokens.text_faint)
                                 .hover(|s| s.text_color(theme.tokens.text_normal))
@@ -8420,6 +9406,10 @@ impl SettingsView {
                     icon(format!("hotkey-add-{}", c.id), "⊕", &theme)
                         .a11y_button("Customize this command")
                         .a11y_described(c.name.clone())
+                        .map(|d| {
+                            let here = Stop::HotkeyAdd(c.id.clone());
+                            keyboard_ring(d, self.kb.as_ref() == Some(&here), true, &theme)
+                        })
                         .a11y_on_click(cx.listener(move |this, _, window, cx| {
                             this.start_capture(id.clone(), window, cx)
                         }))
@@ -8430,6 +9420,10 @@ impl SettingsView {
                         icon(format!("hotkey-restore-{}", c.id), "↺", &theme)
                             .a11y_button("Restore default")
                             .a11y_described(c.name.clone())
+                            .map(|d| {
+                                let here = Stop::HotkeyRestore(c.id.clone());
+                                keyboard_ring(d, self.kb.as_ref() == Some(&here), true, &theme)
+                            })
                             .a11y_on_click(cx.listener(move |this, _, _, cx| {
                                 this.restore_default_hotkeys(&id, cx)
                             }))
@@ -8512,6 +9506,7 @@ impl SettingsView {
                 div()
                     .id(SharedString::from(format!("hotkey-filter-{}", f.label())))
                     .a11y_toggle_button(f.label(), active)
+                    .map(|d| keyboard_ring(d, self.kb == Some(Stop::HotkeyChip(f)), true, theme))
                     .px_2()
                     .py(px(2.))
                     .rounded_sm()
@@ -8716,7 +9711,29 @@ impl Render for SettingsView {
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::close_action))
             .on_key_down(cx.listener(Self::key_down))
-            .on_click(cx.listener(|this, _, _, cx| this.dismiss_open_controls(cx)))
+            // gpui makes the release of an Enter or a Space over the
+            // focused panel a click too; that one is the keyboard's, which
+            // has done what it does on the way down, and is no click away
+            // from what is open (it would shut the list Enter opened).
+            .on_click(cx.listener(|this, event: &gpui::ClickEvent, _, cx| {
+                if !event.is_keyboard() {
+                    this.dismiss_open_controls(cx)
+                }
+            }))
+            // A press of the mouse anywhere in the panel takes the ring
+            // away, as a browser's focus ring goes for a click: the
+            // keyboard starts again from the section list. The press
+            // reaches this before the click it begins lands anywhere.
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    if this.kb.is_some() || this.menu_at.is_some() {
+                        this.kb = None;
+                        this.menu_at = None;
+                        cx.notify();
+                    }
+                }),
+            )
             // The backdrop is outside the panel, and it closes the modal on
             // mouse up; writing on the way down is what keeps a click there
             // from losing what was typed.
@@ -8788,6 +9805,14 @@ impl Render for SettingsView {
                                         d.child(
                                             div()
                                                 .id("settings-page-back")
+                                                .map(|d| {
+                                                    keyboard_ring(
+                                                        d,
+                                                        self.kb == Some(Stop::Back),
+                                                        true,
+                                                        &theme,
+                                                    )
+                                                })
                                                 .flex()
                                                 .items_center()
                                                 .justify_center()
@@ -9598,10 +10623,11 @@ mod tests {
     #[test]
     fn the_command_palette_tab_walks_the_plus_the_rows_and_their_deletes() {
         let ids = vec!["a".to_string(), "b".to_string()];
+        let stops = pin_stops(&ids);
         let mut focus = None;
         let mut seen = Vec::new();
         for _ in 0..6 {
-            focus = pin_tab_stop(focus.as_ref(), &ids, false);
+            focus = tab_stop(&stops, focus.as_ref(), false);
             seen.push(focus.clone());
         }
         assert_eq!(
@@ -9612,29 +10638,280 @@ mod tests {
                 Some(PinFocus::Delete("a".into())),
                 Some(PinFocus::Row("b".into())),
                 Some(PinFocus::Delete("b".into())),
-                None,
+                // Round again: the keyboard stays in the dialog.
+                Some(PinFocus::Add),
             ]
         );
         assert_eq!(
-            pin_tab_stop(None, &ids, true),
+            tab_stop(&stops, None, true),
             Some(PinFocus::Delete("b".into()))
         );
-        assert_eq!(pin_tab_stop(Some(&PinFocus::Add), &ids, true), None);
         assert_eq!(
-            pin_tab_stop(Some(&PinFocus::Row("b".into())), &ids, true),
+            tab_stop(&stops, Some(&PinFocus::Add), true),
+            Some(PinFocus::Delete("b".into()))
+        );
+        assert_eq!(
+            tab_stop(&stops, Some(&PinFocus::Row("b".into())), true),
             Some(PinFocus::Delete("a".into()))
         );
         // A row that has gone starts over at the "+".
         assert_eq!(
-            pin_tab_stop(Some(&PinFocus::Row("gone".into())), &ids, false),
+            tab_stop(&stops, Some(&PinFocus::Row("gone".into())), false),
             Some(PinFocus::Add)
         );
-        assert_eq!(pin_tab_stop(None, &[], false), Some(PinFocus::Add));
+        assert_eq!(tab_stop(&pin_stops(&[]), None, false), Some(PinFocus::Add));
+        assert_eq!(tab_stop::<PinFocus>(&[], None, false), None);
         assert_eq!(pin_neighbour(&ids, "a", 1), Some("b".to_string()));
         assert_eq!(pin_neighbour(&ids, "b", -1), Some("a".to_string()));
         assert_eq!(pin_neighbour(&ids, "a", -1), None);
         assert_eq!(pin_neighbour(&ids, "b", 1), None);
         assert_eq!(pin_neighbour(&ids, "gone", 1), None);
+    }
+
+    /// A slider's arrows go one cell at a time from the cell the value is
+    /// in and stop at the ends; Home and End go to them.
+    #[test]
+    fn a_sliders_arrows_step_along_its_cells() {
+        let cells = [10, 12, 14, 16, 18, 20];
+        assert_eq!(slider_step(&cells, 14, 1), Some(16));
+        assert_eq!(slider_step(&cells, 14, -1), Some(12));
+        assert_eq!(slider_step(&cells, 20, 1), Some(20));
+        assert_eq!(slider_step(&cells, 10, -1), Some(10));
+        assert_eq!(slider_step(&cells, 14, isize::MIN), Some(10));
+        assert_eq!(slider_step(&cells, 14, isize::MAX), Some(20));
+        // A value between two cells is in the lower one; one off the grid
+        // below the first is in the first.
+        assert_eq!(slider_step(&cells, 15, 1), Some(16));
+        assert_eq!(slider_step(&cells, 15, -1), Some(12));
+        assert_eq!(slider_step(&cells, 3, 1), Some(12));
+        assert_eq!(slider_step(&[0.0, 0.5, 1.0], 0.5, 1), Some(1.0));
+        assert_eq!(slider_step::<i64>(&[], 3, 1), None);
+    }
+
+    /// An open list's highlight moves with the arrows and stops at its
+    /// ends; Home, End and the page keys go to them.
+    #[test]
+    fn an_open_lists_arrows_stop_at_its_ends() {
+        assert_eq!(menu_move(0, 3, "down"), 1);
+        assert_eq!(menu_move(2, 3, "down"), 2);
+        assert_eq!(menu_move(0, 3, "up"), 0);
+        assert_eq!(menu_move(1, 3, "home"), 0);
+        assert_eq!(menu_move(1, 3, "end"), 2);
+        assert_eq!(menu_move(1, 3, "pagedown"), 2);
+        assert_eq!(menu_move(5, 3, "x"), 2);
+        assert_eq!(menu_move(0, 0, "down"), 0);
+    }
+
+    /// The controls of a row the keyboard stops on, left to right: every
+    /// control that acts, nothing drawn and dead, nothing on a heading.
+    #[test]
+    fn a_rows_stops_are_its_live_controls_in_order() {
+        let (_dir, state) = vault();
+        let parts = |items: Vec<Item>| -> Vec<(String, Vec<Part>)> {
+            items
+                .iter()
+                .map(|item| (item.name.to_string(), row_parts(item, false)))
+                .filter(|(_, parts)| !parts.is_empty())
+                .collect()
+        };
+        let editor = parts(SettingsView::editor_items(&state));
+        let names: Vec<&str> = editor.iter().map(|(n, _)| n.as_str()).collect();
+        assert!(names.contains(&"Line numbers"), "{names:?}");
+        // The zoom level row is a reset and then the slider, the font size
+        // row the slider alone.
+        let appearance = parts(SettingsView::appearance_items(
+            &state,
+            &CssFolders::default(),
+            None,
+        ));
+        let interface = parts(SettingsView::interface_items(&state));
+        let zoom = interface
+            .iter()
+            .find(|(n, _)| n == "Zoom level")
+            .expect("the row");
+        assert_eq!(zoom.1, [Part::Restore, Part::Main]);
+        let size = appearance
+            .iter()
+            .find(|(n, _)| n == "Font size")
+            .expect("the row");
+        assert_eq!(size.1, [Part::Main]);
+        let accent = appearance
+            .iter()
+            .find(|(n, _)| n == "Accent color")
+            .expect("the row");
+        assert_eq!(accent.1, [Part::Restore, Part::Main]);
+        let themes = appearance
+            .iter()
+            .find(|(n, _)| n == "Themes")
+            .expect("the row");
+        assert_eq!(themes.1, [Part::Folder, Part::Main]);
+        assert!(editor.iter().all(|(_, p)| !p.is_empty()));
+        // A heading and a control that is only drawn have none.
+        assert!(row_parts(&heading("Display"), false).is_empty());
+        assert!(row_parts(
+            &item("Web viewer data", "", Control::Button("Clear".into())),
+            false
+        )
+        .is_empty());
+        // A plugin's disabled control and its multi-line text have none.
+        let tab = plugin_tab(vec![
+            plugin_row("a", "Live", PluginControl::Toggle(true)),
+            PluginRow {
+                disabled: true,
+                ..plugin_row("b", "Dead", PluginControl::Toggle(true))
+            },
+            plugin_row(
+                "c",
+                "Lines",
+                PluginControl::Text {
+                    value: "one\ntwo".into(),
+                    placeholder: String::new(),
+                    area: true,
+                },
+            ),
+        ]);
+        let rows = parts(SettingsView::plugin_tab_items(&tab));
+        assert_eq!(rows, [("Live".to_string(), vec![Part::Main])]);
+    }
+
+    /// Text from a plugin's manifest, however it is written, is one line of
+    /// the Community plugins list of a bounded length, with every character
+    /// that would not show as itself shown as its number.
+    #[test]
+    fn a_hostile_manifest_is_shown_as_text_on_one_bounded_line() {
+        let dir = tempfile::tempdir().unwrap();
+        let plugins = dir.path().join(".obsidian/plugins");
+        let hostile = [
+            // A line break, a tab and a carriage return in each field.
+            (
+                "lines",
+                serde_json::json!({
+                    "id": "lines", "name": "Two\nLines", "version": "1.0\r\n9",
+                    "author": "A\tB", "description": "first line\nsecond line\u{2028}third",
+                }),
+            ),
+            // Direction overrides and isolates, which turn the rest round.
+            (
+                "bidi",
+                serde_json::json!({
+                    "id": "bidi", "name": "evil\u{202E}txt.exe", "version": "1\u{2066}0",
+                    "author": "\u{202B}Mallory", "description": "safe\u{202D}reversed\u{2069}",
+                }),
+            ),
+            // Markup, a link, an icon name and a path, which are text.
+            (
+                "markup",
+                serde_json::json!({
+                    "id": "markup", "name": "<b>Bold</b> [[Note]]", "version": "lucide-x",
+                    "author": "[me](https://example.com)",
+                    "description": "**strong** <img src=x onerror=alert(1)> ../../etc/passwd file:///etc/passwd obsidian://open?vault=x",
+                }),
+            ),
+            // NUL and the other controls, zero widths, private use, a pile
+            // of combining marks and a non-character.
+            (
+                "hidden",
+                serde_json::json!({
+                    "id": "hidden", "name": "A\u{0}B\u{7}C\u{200B}D\u{E000}E\u{FFFF}",
+                    "version": "", "author": "",
+                    "description": format!("Z{}", "\u{301}".repeat(40)),
+                }),
+            ),
+            // Very long fields.
+            (
+                "long",
+                serde_json::json!({
+                    "id": "long", "name": "N".repeat(10_000), "version": "9".repeat(5_000),
+                    "author": "W".repeat(10_000), "description": "d ".repeat(50_000),
+                }),
+            ),
+        ];
+        for (id, manifest) in &hostile {
+            let folder = plugins.join(id);
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::write(folder.join("manifest.json"), manifest.to_string()).unwrap();
+        }
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+        assert_eq!(
+            state.plugin_manifests.len(),
+            hostile.len(),
+            "every manifest read"
+        );
+        let rows: Vec<Item> = SettingsView::community_plugin_items(&state)
+            .into_iter()
+            .filter(|i| i.flag.is_some())
+            .collect();
+        assert_eq!(rows.len(), hostile.len());
+        let shows_as_itself = |c: char| {
+            !c.is_control()
+                && !(c.is_whitespace() && c != ' ')
+                && !matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}'
+                    | '\u{2060}'..='\u{206F}' | '\u{E000}'..='\u{F8FF}' | '\u{FFFF}')
+        };
+        for row in &rows {
+            for text in [&row.name, &row.desc] {
+                assert!(text.chars().all(shows_as_itself), "{text:?}");
+                assert!(!text.contains('\n'));
+            }
+            // Name, version and author at their most, and the joins.
+            assert!(
+                row.name.chars().count() <= 64 + 3 + 32 + 4 + 64 + 3,
+                "{}",
+                row.name.len()
+            );
+            assert!(row.desc.chars().count() <= MANIFEST_DESCRIPTION_SHOWN + 1);
+        }
+        let by_id = |id: &str| -> &Item {
+            let at = state
+                .plugin_manifests
+                .iter()
+                .position(|m| m.id == id)
+                .unwrap();
+            &rows[at]
+        };
+        assert_eq!(
+            by_id("lines").name,
+            "Two‹U+000A›Lines v1.0‹U+000D›‹U+000A›9 By A‹U+0009›B"
+        );
+        assert_eq!(
+            by_id("lines").desc,
+            "first line‹U+000A›second line‹U+2028›third"
+        );
+        assert_eq!(
+            by_id("bidi").name,
+            "evil‹U+202E›txt.exe v1‹U+2066›0 By ‹U+202B›Mallory"
+        );
+        // Markup, links, icon names and paths are left as the text they are.
+        assert_eq!(
+            by_id("markup").name,
+            "<b>Bold</b> [[Note]] vlucide-x By [me](https://example.com)"
+        );
+        assert!(by_id("markup").desc.starts_with("**strong** <img src=x"));
+        assert_eq!(
+            by_id("hidden").name,
+            "A‹U+0000›B‹U+0007›C‹U+200B›D‹U+E000›E‹U+FFFF›"
+        );
+        // Three marks stand on a character; the rest are numbered, and the
+        // description is cut short.
+        assert!(by_id("hidden")
+            .desc
+            .starts_with("Z\u{301}\u{301}\u{301}‹U+0301›"));
+        let long = by_id("long");
+        assert!(
+            long.name.starts_with(&format!("{}… v", "N".repeat(64))),
+            "{}",
+            &long.name[..80]
+        );
+        assert!(long.name.ends_with(&format!(" By {}…", "W".repeat(64))));
+        assert!(long.desc.ends_with('…'));
+        // The ids, which the toggles write, are the manifests' own.
+        let flags: Vec<Option<Flag>> = rows.iter().map(|r| r.flag.clone()).collect();
+        for (id, _) in &hostile {
+            assert!(
+                flags.contains(&Some(Flag::CommunityPlugin(id.to_string()))),
+                "{id}"
+            );
+        }
     }
 
     /// A pin added, moved and removed through

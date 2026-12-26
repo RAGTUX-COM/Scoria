@@ -1,0 +1,1047 @@
+{
+ "fixtures": {
+  "at": "2026-12-26T19:51:52.905Z"
+ },
+ "run": {
+  "startedAt": "2026-12-26T19:52:29.404Z",
+  "version": "New tab - scoria-probe-vault.Jl4dI5 - Obsidian 1.15.1",
+  "vault": "/run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5",
+  "steps": {
+   "w01-app-json-setConfig": {
+    "ok": true,
+    "traceWindowMs": 3000,
+    "t0": 1798314753096,
+    "info": {
+     "how": "setConfig readableLineLength",
+     "inoBefore": 13916,
+     "inoAfter": 13916,
+     "sameInode": true,
+     "changedAfterMs": 865,
+     "bytesAfter": "{\n  \"readableLineLength\": false\n}",
+     "dirEvents": {
+      "change .obsidian/app.json": 2,
+      "change .obsidian/appearance.json": 2
+     }
+    },
+    "t1": 1798314754669
+   },
+   "w02-bookmarks-json-addItem": {
+    "ok": true,
+    "traceWindowMs": 3000,
+    "t0": 1798314754669,
+    "info": {
+     "how": "addItem Alpha.md",
+     "inoBefore": 13918,
+     "inoAfter": 13918,
+     "sameInode": true,
+     "changedAfterMs": 0,
+     "bytesAfter": "{\n  \"items\": [\n    {\n      \"type\": \"file\",\n      \"ctime\": 1798221700149,\n      \"path\": \"Alpha.md\"\n    }\n  ]\n}",
+     "dirEvents": {
+      "change .obsidian/bookmarks.json": 3
+     }
+    },
+    "t1": 1798314755278
+   },
+   "w03-hotkeys-json-setHotkeys": {
+    "ok": true,
+    "traceWindowMs": 3000,
+    "t0": 1798314755279,
+    "info": {
+     "how": "setHotkeys",
+     "inoBefore": 13919,
+     "inoAfter": 13919,
+     "sameInode": true,
+     "changedAfterMs": 9,
+     "bytesAfter": "{\n  \"editor:toggle-italics\": [\n    {\n      \"modifiers\": [\n        \"Mod\",\n        \"Shift\"\n      ],\n      \"key\": \"I\"\n    }\n  ]\n}",
+     "dirEvents": {
+      "change .obsidian/hotkeys.json": 2
+     }
+    },
+    "t1": 1798314755915
+   },
+   "w04-types-json-setType": {
+    "ok": true,
+    "traceWindowMs": 3000,
+    "t0": 1798314755915,
+    "info": {
+     "how": "setType due date",
+     "inoBefore": 13920,
+     "inoAfter": 13920,
+     "sameInode": true,
+     "changedAfterMs": 5,
+     "bytesAfter": "{\n  \"types\": {\n    \"aliases\": \"aliases\",\n    \"cssclasses\": \"multitext\",\n    \"tags\": \"tags\",\n    \"due\": \"date\"\n  }\n}",
+     "dirEvents": {
+      "change .obsidian/types.json": 3
+     }
+    },
+    "t1": 1798314756504
+   },
+   "w05-workspace-json-tab-opened": {
+    "ok": true,
+    "traceWindowMs": 3000,
+    "t0": 1798314756505,
+    "info": {
+     "how": true,
+     "inoBefore": 14041,
+     "inoAfter": 14041,
+     "sameInode": true,
+     "changedAfterMs": 373,
+     "bytesAfter": "{\n  \"main\": {\n    \"id\": \"8642791a05a7e5d3\",\n    \"type\": \"split\",\n    \"children\": [\n      {\n        \"id\": \"149ddec8ead17b0c\",\n        \"type\": \"tabs\",\n        \"children\": [\n          {\n            \"id\": \"f8d3f63a581df23d\",\n            \"type\": \"leaf\",\n            \"state\": {\n              \"type\": \"markdown\",\n              \"state\": {\n                \"file\": \"Alpha.md\",\n                \"mode\": \"source\",\u2026",
+     "dirEvents": {
+      "change .obsidian/workspace.json": 2
+     }
+    },
+    "t1": 1798314758215
+   },
+   "w06-note-saved-after-typing": {
+    "ok": true,
+    "traceWindowMs": 5000,
+    "t0": 1798314758215,
+    "info": {
+     "how": "typed",
+     "inoBefore": 13923,
+     "inoAfter": 13923,
+     "sameInode": true,
+     "changedAfterMs": 0,
+     "bytesAfter": "# Typed\n\nTyped v1.\n typed words",
+     "dirEvents": {
+      "change .obsidian/workspace.json": 2,
+      "change ./Typed.md": 2
+     }
+    },
+    "t1": 1798314761576
+   },
+   "w07-canvas-saved-after-card-added": {
+    "ok": true,
+    "traceWindowMs": 5000,
+    "t0": 1798314761577,
+    "info": {
+     "how": "createTextNode",
+     "inoBefore": 13934,
+     "inoAfter": 13934,
+     "sameInode": true,
+     "changedAfterMs": 1818,
+     "bytesAfter": "{\n\t\"nodes\":[\n\t\t{\"id\":\"bd6675c198708c1c\",\"x\":0,\"y\":0,\"width\":200,\"height\":60,\"type\":\"text\",\"text\":\"probe card\"}\n\t],\n\t\"edges\":[]\n}",
+     "dirEvents": {
+      "change .obsidian/workspace.json": 2,
+      "change ./Board.canvas": 2
+     }
+    },
+    "t1": 1798314765290
+   },
+   "a01-app-outside-then-app-change": {
+    "ok": true,
+    "traceWindowMs": 3000,
+    "t0": 1798314765611,
+    "info": {
+     "memBefore": "[false,4]",
+     "memAfterOutside": "[true,8]",
+     "memFollowedAfterMs": 833,
+     "how": "setConfig readableLineLength",
+     "appWroteAfterMs": 1013,
+     "fileAfter": "{\n  \"showLineNumber\": true,\n  \"tabSize\": 8,\n  \"outsideKey\": 1,\n  \"readableLineLength\": false\n}",
+     "outsideKept": true,
+     "inoBefore": 13916,
+     "inoAfter": 13916
+    },
+    "t1": 1798314770265
+   },
+   "a02-bookmarks-outside-then-app-change": {
+    "ok": true,
+    "traceWindowMs": 3000,
+    "t0": 1798314770266,
+    "info": {
+     "memBefore": "[\"Alpha.md\"]",
+     "memAfterOutside": "[\"Beta.md\"]",
+     "memFollowedAfterMs": 138,
+     "how": "addItem R9.md",
+     "appWroteAfterMs": 20,
+     "fileAfter": "{\n  \"items\": [\n    {\n      \"type\": \"file\",\n      \"ctime\": 1798221700000,\n      \"path\": \"Beta.md\",\n      \"outsideField\": 1\n    },\n    {\n      \"type\": \"file\",\n      \"ctime\": 1798221700149,\n      \"path\": \"R9.md\"\n    }\n  ]\n}",
+     "outsideKept": true,
+     "inoBefore": 13918,
+     "inoAfter": 13918
+    },
+    "t1": 1798314773870
+   },
+   "a03-hotkeys-outside-then-app-change": {
+    "ok": true,
+    "traceWindowMs": 3000,
+    "t0": 1798314773870,
+    "info": {
+     "memBefore": "null",
+     "memAfterOutside": "[{\"modifiers\":[\"Mod\",\"Alt\"],\"key\":\"B\"}]",
+     "memFollowedAfterMs": 83,
+     "how": "setHotkeys toggle-code",
+     "appWroteAfterMs": 2,
+     "fileAfter": "{\n  \"editor:toggle-bold\": [\n    {\n      \"modifiers\": [\n        \"Mod\",\n        \"Alt\"\n      ],\n      \"key\": \"B\"\n    }\n  ],\n  \"outside:command\": [\n    {\n      \"modifiers\": [\n        \"Alt\"\n      ],\n      \"key\": \"Q\"\n    }\n  ],\n  \"editor:toggle-code\": [\n    {\n      \"modifiers\": [\n        \"Mod\",\n        \"Shift\"\n      ],\n      \"key\": \"K\"\n    }\n  ]\n}",
+     "outsideKept": true,
+     "inoBefore": 13919,
+     "inoAfter": 13919
+    },
+    "t1": 1798314777480
+   },
+   "a04-types-outside-then-app-change": {
+    "ok": true,
+    "traceWindowMs": 3000,
+    "t0": 1798314777481,
+    "info": {
+     "memBefore": "[null,null]",
+     "memAfterOutside": "[\"number\",\"checkbox\"]",
+     "memFollowedAfterMs": 98,
+     "how": "setType started datetime",
+     "appWroteAfterMs": 1,
+     "fileAfter": "{\n  \"types\": {\n    \"prio\": \"number\",\n    \"outsideprop\": \"checkbox\",\n    \"aliases\": \"aliases\",\n    \"cssclasses\": \"multitext\",\n    \"tags\": \"tags\",\n    \"started\": \"datetime\"\n  }\n}",
+     "outsideKept": true,
+     "inoBefore": 13920,
+     "inoAfter": 13920
+    },
+    "t1": 1798314781150
+   },
+   "x01-bookmarks-json-deleted-outside": {
+    "ok": true,
+    "traceWindowMs": 3000,
+    "t0": 1798314781150,
+    "info": {
+     "memBefore": "[\"Beta.md\",\"R9.md\"]",
+     "memAfterDelete": "[\"Beta.md\",\"R9.md\"]",
+     "fileAfterDelete": null,
+     "nextChangeWroteAfterMs": 6,
+     "fileAfterNextChange": "{\n  \"items\": [\n    {\n      \"type\": \"file\",\n      \"ctime\": 1798221700000,\n      \"path\": \"Beta.md\",\n      \"outsideField\": 1\n    },\n    {\n      \"type\": \"file\",\n      \"ctime\": 1798221700149,\n      \"path\": \"R9.md\"\n    },\n    {\n      \"type\": \"file\",\n      \"ctime\": 1798221700150,\n      \"path\": \"R8.md\"\n    }\n  ]\n}"
+    },
+    "t1": 1798314783077
+   },
+   "x02-app-json-deleted-outside": {
+    "ok": true,
+    "traceWindowMs": 3000,
+    "t0": 1798314783078,
+    "info": {
+     "memBefore": "[true,8,false]",
+     "memAfterDelete": "[false,4,true]",
+     "fileAfterDelete": null,
+     "nextChangeWroteAfterMs": 988,
+     "fileAfterNextChange": "{\n  \"spellcheck\": false\n}"
+    },
+    "t1": 1798314786048
+   },
+   "r01-open-twice-within-interval": {
+    "ok": true,
+    "traceWindowMs": 3000,
+    "t0": 1798314786048,
+    "info": {
+     "opts": {
+      "intervalMinutes": 5,
+      "keepDays": 7
+     },
+     "afterFirstOpen": [
+      {
+       "path": "R1.md",
+       "agoMs": 669,
+       "data": "# R1\n\nR1 v1.\n"
+      }
+     ],
+     "afterReopen": [
+      {
+       "path": "R1.md",
+       "agoMs": 2360,
+       "data": "# R1\n\nR1 v1.\n"
+      }
+     ],
+     "afterModify": [
+      {
+       "path": "R1.md",
+       "agoMs": 3173,
+       "data": "# R1\n\nR1 v1.\n"
+      }
+     ]
+    },
+    "t1": 1798314789551
+   },
+   "r02-reopen-after-interval-same-text": {
+    "ok": true,
+    "traceWindowMs": 3000,
+    "t0": 1798314789620,
+    "info": {
+     "first": [
+      {
+       "path": "R2.md",
+       "agoMs": 686,
+       "data": "# R2\n\nR2 v1.\n"
+      }
+     ],
+     "afterReopen": [
+      {
+       "path": "R2.md",
+       "agoMs": 5324,
+       "data": "# R2\n\nR2 v1.\n"
+      }
+     ],
+     "afterSameBytesModify": [
+      {
+       "path": "R2.md",
+       "agoMs": 9844,
+       "data": "# R2\n\nR2 v1.\n"
+      }
+     ]
+    },
+    "t1": 1798314799859
+   },
+   "r03-modify-after-interval-which-text": {
+    "ok": true,
+    "traceWindowMs": 3000,
+    "t0": 1798314799859,
+    "info": {
+     "first": [
+      {
+       "path": "R3.md",
+       "agoMs": 600,
+       "data": "# R3\n\nR3 v1.\n"
+      }
+     ],
+     "afterV2": [
+      {
+       "path": "R3.md",
+       "agoMs": 4937,
+       "data": "# R3\n\nR3 v1.\n"
+      },
+      {
+       "path": "R3.md",
+       "agoMs": 789,
+       "data": "# R3\n\nR3 v2.\n"
+      }
+     ],
+     "afterV3Soon": [
+      {
+       "path": "R3.md",
+       "agoMs": 5828,
+       "data": "# R3\n\nR3 v1.\n"
+      },
+      {
+       "path": "R3.md",
+       "agoMs": 1680,
+       "data": "# R3\n\nR3 v2.\n"
+      }
+     ],
+     "afterIdle": [
+      {
+       "path": "R3.md",
+       "agoMs": 9850,
+       "data": "# R3\n\nR3 v1.\n"
+      },
+      {
+       "path": "R3.md",
+       "agoMs": 5702,
+       "data": "# R3\n\nR3 v2.\n"
+      }
+     ],
+     "afterV4": [
+      {
+       "path": "R3.md",
+       "agoMs": 10622,
+       "data": "# R3\n\nR3 v1.\n"
+      },
+      {
+       "path": "R3.md",
+       "agoMs": 6474,
+       "data": "# R3\n\nR3 v2.\n"
+      },
+      {
+       "path": "R3.md",
+       "agoMs": 733,
+       "data": "# R3\n\nR3 v4.\n"
+      }
+     ]
+    },
+    "t1": 1798314810767
+   },
+   "r04-two-files-half-a-second-apart": {
+    "ok": true,
+    "traceWindowMs": 3000,
+    "t0": 1798314810768,
+    "info": {
+     "r5": [
+      {
+       "path": "R5.md",
+       "agoMs": 1382,
+       "data": "# R5\n\nR5 v1.\n"
+      }
+     ],
+     "r6": [
+      {
+       "path": "R6.md",
+       "agoMs": 677,
+       "data": "# R6\n\nR6 v1.\n"
+      }
+     ]
+    },
+    "t1": 1798314812370
+   },
+   "r05-outside-write-to-a-file-not-open": {
+    "ok": true,
+    "traceWindowMs": 3000,
+    "t0": 1798314812371,
+    "info": {
+     "afterOutside": [
+      {
+       "path": "R4.md",
+       "agoMs": 1477,
+       "data": "# R4\n\nR4 v2 from outside.\n"
+      }
+     ],
+     "afterSecondOutside": [
+      {
+       "path": "R4.md",
+       "agoMs": 6564,
+       "data": "# R4\n\nR4 v2 from outside.\n"
+      },
+      {
+       "path": "R4.md",
+       "agoMs": 1484,
+       "data": "# R4\n\nR4 v3 from outside.\n"
+      }
+     ]
+    },
+    "t1": 1798314819774
+   },
+   "r06-typing-for-ten-seconds": {
+    "ok": true,
+    "traceWindowMs": 13000,
+    "t0": 1798314819775,
+    "info": {
+     "first": [
+      {
+       "path": "R7.md",
+       "agoMs": 686,
+       "data": "# R7\n\nR7 v1.\n"
+      }
+     ],
+     "typedFromMs": 1798314820640,
+     "typedChars": 41,
+     "after": [
+      {
+       "msFromTypingStart": -718,
+       "len": 13,
+       "tail": " R7\n\nR7 v1.\n"
+      },
+      {
+       "msFromTypingStart": 4076,
+       "len": 32,
+       "tail": "789012345678"
+      },
+      {
+       "msFromTypingStart": 8292,
+       "len": 46,
+       "tail": "123456789012"
+      }
+     ],
+     "diskLen": 54
+    },
+    "t1": 1798314833349
+   },
+   "r07-canvas-and-base": {
+    "ok": true,
+    "traceWindowMs": 3000,
+    "t0": 1798314833350,
+    "info": {
+     "canvasOnOpen": [
+      {
+       "path": "Board.canvas",
+       "agoMs": 72571,
+       "data": "{\"nodes\":[],\"edges\":[]}"
+      },
+      {
+       "path": "Board.canvas",
+       "agoMs": 27998,
+       "data": "{\n\t\"nodes\":[\n\t\t{\"id\":\"bd6675c198708c1c\",\"x\":0,\"y\":0,\"width\":\u2026"
+      }
+     ],
+     "baseOnOpen": [
+      {
+       "path": "Table.base",
+       "agoMs": 1302,
+       "data": "views:\n  - type: table\n    name: Table\n"
+      }
+     ],
+     "baseAfterModify": [
+      {
+       "path": "Table.base",
+       "agoMs": 6505,
+       "data": "views:\n  - type: table\n    name: Table\n"
+      },
+      {
+       "path": "Table.base",
+       "agoMs": 1460,
+       "data": "views:\n  - type: table\n    name: Table\n    limit: 5\n"
+      }
+     ],
+     "canvasAfterModify": [
+      {
+       "path": "Board.canvas",
+       "agoMs": 79325,
+       "data": "{\"nodes\":[],\"edges\":[]}"
+      },
+      {
+       "path": "Board.canvas",
+       "agoMs": 34752,
+       "data": "{\n\t\"nodes\":[\n\t\t{\"id\":\"bd6675c198708c1c\",\"x\":0,\"y\":0,\"width\":\u2026"
+      },
+      {
+       "path": "Board.canvas",
+       "agoMs": 789,
+       "data": "{\"nodes\":[{\"id\":\"n1\",\"type\":\"text\",\"text\":\"x\",\"x\":0,\"y\":0,\"w\u2026"
+      }
+     ]
+    },
+    "t1": 1798314841101
+   },
+   "r08-rename-and-delete": {
+    "ok": true,
+    "traceWindowMs": 3000,
+    "t0": 1798314841101,
+    "info": {
+     "r2Before": 1,
+     "r2After": 1,
+     "renamedAfter": [],
+     "r3Before": 3,
+     "r3AfterDelete": 3,
+     "r3Exists": false
+    },
+    "t1": 1798314843022
+   },
+   "r09-copy-button-clipboard": {
+    "ok": true,
+    "traceWindowMs": 3000,
+    "t0": 1798314843022,
+    "info": {
+     "rows": [
+      "Sat, Dec 26, 2026 1:54 PM54 B",
+      "Sat, Dec 26, 2026 1:53 PM46 B",
+      "Sat, Dec 26, 2026 1:53 PM32 B",
+      "Sat, Dec 26, 2026 1:53 PM13 B"
+     ],
+     "shownText": "# R7\n\nR7 v1.\n01234567890123456789012345678901234567890",
+     "clicked": true,
+     "clipboard": "# R7\n\nR7 v1.\n01234567890123456789012345678901234567890",
+     "clipboardEqualsShown": true,
+     "notice": [
+      "Copied to your clipboard"
+     ]
+    },
+    "t1": 1798314845878
+   },
+   "r10-old-records-put-in": {
+    "ok": true,
+    "traceWindowMs": 3000,
+    "t0": 1798314845879,
+    "info": {
+     "opts": {
+      "intervalMinutes": 0.05,
+      "keepDays": 7
+     },
+     "at": [
+      {
+       "pollMs": 0,
+       "old": [
+        "eight days",
+        "six days"
+       ],
+       "r1": [
+        "# R1\n\nR1 v1.\n",
+        "# R1\n\nR1 v2.\n",
+        "R1 eight days"
+       ]
+      },
+      {
+       "pollMs": 2000,
+       "old": [
+        "eight days",
+        "six days"
+       ],
+       "r1": [
+        "# R1\n\nR1 v1.\n",
+        "# R1\n\nR1 v2.\n",
+        "R1 eight days"
+       ]
+      },
+      {
+       "pollMs": 4000,
+       "old": [
+        "eight days",
+        "six days"
+       ],
+       "r1": [
+        "# R1\n\nR1 v1.\n",
+        "# R1\n\nR1 v2.\n",
+        "R1 eight days"
+       ]
+      },
+      {
+       "pollMs": 6000,
+       "old": [
+        "eight days",
+        "six days"
+       ],
+       "r1": [
+        "# R1\n\nR1 v1.\n",
+        "# R1\n\nR1 v2.\n",
+        "R1 eight days"
+       ]
+      }
+     ]
+    },
+    "t1": 1798314854119
+   },
+   "r11-a-new-snapshot-after-old-records": {
+    "ok": true,
+    "traceWindowMs": 3000,
+    "t0": 1798314854119,
+    "info": {
+     "r5": [
+      "# R5\n\nR5 v1.\n",
+      "# R5\n\nR5 v2.\n"
+     ],
+     "old": [
+      "eight days",
+      "six days"
+     ],
+     "r1": [
+      "# R1\n\nR1 v1.\n",
+      "# R1\n\nR1 v2.\n",
+      "R1 eight days"
+     ]
+    },
+    "t1": 1798314856519
+   },
+   "r12-plugin-off-and-on": {
+    "ok": true,
+    "traceWindowMs": 3000,
+    "t0": 1798314856520,
+    "info": {
+     "how": {
+      "disable": "function",
+      "enable": "function",
+      "off": false,
+      "on": true
+     },
+     "optionsAfter": {
+      "intervalMinutes": 5,
+      "keepDays": 7
+     },
+     "old": [
+      "eight days",
+      "six days"
+     ],
+     "r1": [
+      "# R1\n\nR1 v1.\n",
+      "# R1\n\nR1 v2.\n",
+      "R1 eight days"
+     ]
+    },
+    "t1": 1798314860153
+   },
+   "s01-sigterm-after-typing": {
+    "ok": true,
+    "traceWindowMs": 3000,
+    "t0": 1798314860190,
+    "info": {
+     "pid": 2524023,
+     "msFromLastKey": 501,
+     "sentAt": 1798314864574,
+     "noteHeldTypingBeforeSignal": false,
+     "exitedAfterMs": 724,
+     "noteHoldsTyping": false,
+     "workspaceChanged": true,
+     "workspaceNamesTerm": true
+    },
+    "t1": 1798314866299
+   }
+  },
+  "order": [
+   "w01-app-json-setConfig",
+   "w02-bookmarks-json-addItem",
+   "w03-hotkeys-json-setHotkeys",
+   "w04-types-json-setType",
+   "w05-workspace-json-tab-opened",
+   "w06-note-saved-after-typing",
+   "w07-canvas-saved-after-card-added",
+   "a01-app-outside-then-app-change",
+   "a02-bookmarks-outside-then-app-change",
+   "a03-hotkeys-outside-then-app-change",
+   "a04-types-outside-then-app-change",
+   "x01-bookmarks-json-deleted-outside",
+   "x02-app-json-deleted-outside",
+   "r01-open-twice-within-interval",
+   "r02-reopen-after-interval-same-text",
+   "r03-modify-after-interval-which-text",
+   "r04-two-files-half-a-second-apart",
+   "r05-outside-write-to-a-file-not-open",
+   "r06-typing-for-ten-seconds",
+   "r07-canvas-and-base",
+   "r08-rename-and-delete",
+   "r09-copy-button-clipboard",
+   "r10-old-records-put-in",
+   "r11-a-new-snapshot-after-old-records",
+   "r12-plugin-off-and-on",
+   "s01-sigterm-after-typing"
+  ],
+  "optionsAtStart": {
+   "intervalMinutes": 5,
+   "keepDays": 7
+  },
+  "snapshotsAtStart": [
+   {
+    "path": "Alpha.md",
+    "agoMs": 1631,
+    "data": "# Alpha\n\nAlpha v1.\n"
+   }
+  ],
+  "versionBeforeSignal": "R7 - scoria-probe-vault.Jl4dI5 - Obsidian 1.15.1",
+  "snapshotsBeforeSignal": [
+   "Alpha.md 109 s ago: \"# Alpha\\n\\nAlpha v1.\\n\"",
+   "Beta.md 103 s ago: \"# Beta\\n\\nBeta v1.\\n\"",
+   "Typed.md 102 s ago: \"# Typed\\n\\nTyped v1.\\n\"",
+   "Board.canvas 98 s ago: \"{\\\"nodes\\\":[],\\\"edges\\\":[]}\"",
+   "R1.md 74 s ago: \"# R1\\n\\nR1 v1.\\n\"",
+   "R2.md 70 s ago: \"# R2\\n\\nR2 v1.\\n\"",
+   "R3.md 60 s ago: \"# R3\\n\\nR3 v1.\\n\"",
+   "R3.md 56 s ago: \"# R3\\n\\nR3 v2.\\n\"",
+   "Typed.md 54 s ago: \"# Typed\\n\\nTyped v1.\\n typed words\"",
+   "Board.canvas 54 s ago: \"{\\n\\t\\\"nodes\\\":[\\n\\t\\t{\\\"id\\\":\\\"bd6675c198708c1c\\\",\\\"x\\\":0,\\\"y\\\":0,\\\"width\\\":\u2026\"",
+   "R1.md 54 s ago: \"# R1\\n\\nR1 v2.\\n\"",
+   "R3.md 50 s ago: \"# R3\\n\\nR3 v4.\\n\"",
+   "R5.md 49 s ago: \"# R5\\n\\nR5 v1.\\n\"",
+   "R6.md 48 s ago: \"# R6\\n\\nR6 v1.\\n\"",
+   "R4.md 47 s ago: \"# R4\\n\\nR4 v2 from outside.\\n\"",
+   "R4.md 42 s ago: \"# R4\\n\\nR4 v3 from outside.\\n\"",
+   "R7.md 40 s ago: \"# R7\\n\\nR7 v1.\\n\"",
+   "R7.md 35 s ago: \"# R7\\n\\nR7 v1.\\n0123456789012345678\"",
+   "R7.md 31 s ago: \"# R7\\n\\nR7 v1.\\n012345678901234567890123456789012\"",
+   "Table.base 26 s ago: \"views:\\n  - type: table\\n    name: Table\\n\"",
+   "Table.base 21 s ago: \"views:\\n  - type: table\\n    name: Table\\n    limit: 5\\n\"",
+   "Board.canvas 20 s ago: \"{\\\"nodes\\\":[{\\\"id\\\":\\\"n1\\\",\\\"type\\\":\\\"text\\\",\\\"text\\\":\\\"x\\\",\\\"x\\\":0,\\\"y\\\":0,\\\"w\u2026\"",
+   "R7.md 17 s ago: \"# R7\\n\\nR7 v1.\\n01234567890123456789012345678901234567890\"",
+   "Old.md 691214 s ago: \"eight days\"",
+   "Old.md 518414 s ago: \"six days\"",
+   "R1.md 691214 s ago: \"R1 eight days\"",
+   "R5.md 6 s ago: \"# R5\\n\\nR5 v2.\\n\""
+  ]
+ },
+ "after-restart": {
+  "startedAt": "2026-12-26T19:54:33.310Z",
+  "version": "Term - scoria-probe-vault.Jl4dI5 - Obsidian 1.15.1",
+  "vault": "/run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5",
+  "steps": {},
+  "order": [],
+  "oldRecordsAfterRelaunch": [
+   {
+    "afterLaunchPollMs": 0,
+    "old": [
+     8,
+     6
+    ],
+    "r1": [
+     0,
+     0,
+     192
+    ]
+   },
+   {
+    "afterLaunchPollMs": 2500,
+    "old": [
+     8,
+     6
+    ],
+    "r1": [
+     0,
+     0,
+     192
+    ]
+   },
+   {
+    "afterLaunchPollMs": 5000,
+    "old": [
+     8,
+     6
+    ],
+    "r1": [
+     0,
+     0,
+     192
+    ]
+   },
+   {
+    "afterLaunchPollMs": 7500,
+    "old": [
+     8,
+     6
+    ],
+    "r1": [
+     0,
+     0,
+     192
+    ]
+   },
+   {
+    "afterLaunchPollMs": 10000,
+    "old": [
+     8,
+     6
+    ],
+    "r1": [
+     0,
+     0,
+     192
+    ]
+   },
+   {
+    "afterLaunchPollMs": 12500,
+    "old": [
+     8,
+     6
+    ],
+    "r1": [
+     0,
+     0,
+     192
+    ]
+   },
+   {
+    "afterLaunchPollMs": 15000,
+    "old": [
+     8,
+     6
+    ],
+    "r1": [
+     0,
+     0,
+     192
+    ]
+   },
+   {
+    "afterLaunchPollMs": 17500,
+    "old": [
+     8,
+     6
+    ],
+    "r1": [
+     0,
+     0,
+     192
+    ]
+   }
+  ],
+  "options": {
+   "intervalMinutes": 5,
+   "keepDays": 7
+  },
+  "termNote": "# Term\n\nTerm v1.\nT",
+  "termHoldsTyping": false,
+  "tabs": [
+   "markdown",
+   "markdown",
+   "Term.md"
+  ],
+  "snapshotsOfRestoredTabs": {
+   "Term.md": [
+    {
+     "agoS": 30.5,
+     "data": "# Term\n\nTerm v1.\n"
+    }
+   ]
+  },
+  "versionAtEnd": "Term - scoria-probe-vault.Jl4dI5 - Obsidian 1.15.1"
+ },
+ "summary": {
+  "trace": "strace-1.2524008",
+  "vault": "/run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5",
+  "callsOnVaultPaths": 321,
+  "writingCalls": 117,
+  "byName": {
+   "openat": 57,
+   "unlink": 1,
+   "write": 56,
+   "rename": 2,
+   "mkdir": 1
+  },
+  "renamesInVault": [
+   "rename(\"/run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/R2.md\", \"/run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/R2 renamed.md\") = 0",
+   "rename(\"/run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/R3.md\", \"/run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.trash/R3.md\") = 0"
+  ],
+  "syncsInVault": [],
+  "opensForWriting": {
+   ".OBSIDIANTEST O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC": 1,
+   ".obsidian/app.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC": 4,
+   ".obsidian/appearance.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC": 4,
+   ".obsidian/core-plugins.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC": 4,
+   ".obsidian/workspace.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC": 21,
+   ".obsidian/bookmarks.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC": 3,
+   ".obsidian/hotkeys.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC": 2,
+   ".obsidian/types.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC": 2,
+   "Typed.md O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC": 1,
+   "Board.canvas O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC": 2,
+   "R1.md O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC": 1,
+   "R2.md O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC": 1,
+   "R3.md O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC": 3,
+   "R7.md O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC": 5,
+   "Table.base O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC": 1,
+   "R5.md O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC": 1,
+   "Term.md O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC": 1
+  },
+  "steps": {
+   "w01-app-json-setConfig": [
+    "1057 ms pid 2531119 openat .obsidian/app.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 55</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/app.json>",
+    "1080 ms pid 2531122 write .obsidian/app.json 33 B = 33",
+    "1103 ms pid 2531121 openat .obsidian/appearance.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 55</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/appearance.json>",
+    "1104 ms pid 2531119 write .obsidian/appearance.json 24 B = 24"
+   ],
+   "w02-bookmarks-json-addItem": [
+    "85 ms pid 2531122 openat .obsidian/bookmarks.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 55</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/bookmarks.json>",
+    "147 ms pid 2531124 write .obsidian/bookmarks.json 109 B = 109"
+   ],
+   "w03-hotkeys-json-setHotkeys": [
+    "73 ms pid 2531124 openat .obsidian/hotkeys.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 55</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/hotkeys.json>",
+    "118 ms pid 2531121 write .obsidian/hotkeys.json 126 B = 126"
+   ],
+   "w04-types-json-setType": [
+    "25 ms pid 2531122 openat .obsidian/types.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 55</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/types.json>",
+    "49 ms pid 2531124 write .obsidian/types.json 115 B = 115"
+   ],
+   "w05-workspace-json-tab-opened": [
+    "1204 ms pid 2531124 openat .obsidian/workspace.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 55</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/workspace.json>",
+    "1223 ms pid 2531121 write .obsidian/workspace.json 5481 B = 5481"
+   ],
+   "w06-note-saved-after-typing": [
+    "1920 ms pid 2531119 openat .obsidian/workspace.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 55</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/workspace.json>",
+    "2066 ms pid 2531122 write .obsidian/workspace.json 5501 B = 5501",
+    "2754 ms pid 2531124 openat Typed.md O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 55</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/Typed.md>",
+    "2780 ms pid 2531122 write Typed.md 31 B = 31"
+   ],
+   "w07-canvas-saved-after-card-added": [
+    "1133 ms pid 2531119 openat .obsidian/workspace.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/workspace.json>",
+    "1134 ms pid 2531121 write .obsidian/workspace.json 5606 B = 5606",
+    "3190 ms pid 2531124 openat Board.canvas O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/Board.canvas>",
+    "3210 ms pid 2531119 write Board.canvas 128 B = 128"
+   ],
+   "a01-app-outside-then-app-change": [
+    "826 ms pid 2531122 openat .obsidian/workspace.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/workspace.json>",
+    "846 ms pid 2531121 write .obsidian/workspace.json 5537 B = 5537",
+    "4137 ms pid 2531119 openat .obsidian/app.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/app.json>",
+    "4146 ms pid 2531124 write .obsidian/app.json 94 B = 94",
+    "4155 ms pid 2531122 openat .obsidian/appearance.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/appearance.json>",
+    "4156 ms pid 2531121 write .obsidian/appearance.json 24 B = 24"
+   ],
+   "a02-bookmarks-outside-then-app-change": [
+    "3094 ms pid 2531119 openat .obsidian/bookmarks.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/bookmarks.json>",
+    "3099 ms pid 2531121 write .obsidian/bookmarks.json 220 B = 220"
+   ],
+   "a03-hotkeys-outside-then-app-change": [
+    "3091 ms pid 2531122 openat .obsidian/hotkeys.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/hotkeys.json>",
+    "3105 ms pid 2531124 write .obsidian/hotkeys.json 343 B = 343"
+   ],
+   "a04-types-outside-then-app-change": [
+    "3048 ms pid 2531121 openat .obsidian/types.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/types.json>",
+    "3054 ms pid 2531119 write .obsidian/types.json 176 B = 176"
+   ],
+   "x01-bookmarks-json-deleted-outside": [
+    "1700 ms pid 2531124 openat .obsidian/bookmarks.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/bookmarks.json>",
+    "1702 ms pid 2531121 write .obsidian/bookmarks.json 307 B = 307"
+   ],
+   "x02-app-json-deleted-outside": [
+    "2765 ms pid 2531122 openat .obsidian/app.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/app.json>",
+    "2782 ms pid 2531124 write .obsidian/app.json 25 B = 25",
+    "2841 ms pid 2531119 openat .obsidian/appearance.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/appearance.json>",
+    "2842 ms pid 2531124 write .obsidian/appearance.json 24 B = 24"
+   ],
+   "r01-open-twice-within-interval": [
+    "1170 ms pid 2531122 openat .obsidian/workspace.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/workspace.json>",
+    "1172 ms pid 2531119 write .obsidian/workspace.json 5550 B = 5550",
+    "2618 ms pid 2531124 openat R1.md O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/R1.md>",
+    "2623 ms pid 2531119 write R1.md 13 B = 13",
+    "2854 ms pid 2531121 openat .obsidian/workspace.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/workspace.json>",
+    "2863 ms pid 2531122 write .obsidian/workspace.json 5535 B = 5535"
+   ],
+   "r02-reopen-after-interval-same-text": [
+    "1219 ms pid 2531124 openat .obsidian/workspace.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/workspace.json>",
+    "1344 ms pid 2531121 write .obsidian/workspace.json 5541 B = 5541",
+    "2279 ms pid 2531121 openat .obsidian/workspace.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/workspace.json>",
+    "2363 ms pid 2531122 write .obsidian/workspace.json 5563 B = 5563",
+    "5950 ms pid 2531119 openat .obsidian/workspace.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/workspace.json>",
+    "5966 ms pid 2531124 write .obsidian/workspace.json 5563 B = 5563",
+    "9356 ms pid 2531121 openat R2.md O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/R2.md>",
+    "9375 ms pid 2531119 write R2.md 13 B = 13"
+   ],
+   "r03-modify-after-interval-which-text": [
+    "1149 ms pid 2531122 openat .obsidian/workspace.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/workspace.json>",
+    "1154 ms pid 2531121 write .obsidian/workspace.json 5548 B = 5548",
+    "4407 ms pid 2531119 openat R3.md O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/R3.md>",
+    "4409 ms pid 2531121 write R3.md 13 B = 13",
+    "5271 ms pid 2531122 openat R3.md O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/R3.md>",
+    "5282 ms pid 2531124 write R3.md 13 B = 13",
+    "10140 ms pid 2531119 openat R3.md O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/R3.md>",
+    "10143 ms pid 2531121 write R3.md 13 B = 13"
+   ],
+   "r04-two-files-half-a-second-apart": [
+    "1159 ms pid 2531122 openat .obsidian/workspace.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/workspace.json>",
+    "1166 ms pid 2531124 write .obsidian/workspace.json 5574 B = 5574"
+   ],
+   "r05-outside-write-to-a-file-not-open": [
+    "1089 ms pid 2531121 openat .obsidian/workspace.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/workspace.json>",
+    "1116 ms pid 2531124 write .obsidian/workspace.json 5602 B = 5602"
+   ],
+   "r06-typing-for-ten-seconds": [
+    "1138 ms pid 2531119 openat .obsidian/workspace.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/workspace.json>",
+    "1140 ms pid 2531121 write .obsidian/workspace.json 5587 B = 5587",
+    "2924 ms pid 2531122 openat R7.md O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/R7.md>",
+    "2948 ms pid 2531124 write R7.md 23 B = 23",
+    "4932 ms pid 2531121 openat R7.md O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/R7.md>",
+    "4934 ms pid 2531119 write R7.md 32 B = 32",
+    "6985 ms pid 2531124 openat R7.md O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/R7.md>",
+    "7023 ms pid 2531122 write R7.md 39 B = 39",
+    "9139 ms pid 2531121 openat R7.md O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/R7.md>",
+    "9140 ms pid 2531119 write R7.md 46 B = 46",
+    "11256 ms pid 2531121 openat R7.md O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/R7.md>",
+    "11287 ms pid 2531122 write R7.md 54 B = 54"
+   ],
+   "r07-canvas-and-base": [
+    "1172 ms pid 2531124 openat .obsidian/workspace.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/workspace.json>",
+    "1238 ms pid 2531119 write .obsidian/workspace.json 5560 B = 5560",
+    "2178 ms pid 2531121 openat .obsidian/workspace.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/workspace.json>",
+    "2184 ms pid 2531124 write .obsidian/workspace.json 5591 B = 5591",
+    "3595 ms pid 2531121 openat .obsidian/workspace.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/workspace.json>",
+    "3605 ms pid 2531124 write .obsidian/workspace.json 5633 B = 5633",
+    "6184 ms pid 2531119 openat Table.base O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/Table.base>",
+    "6186 ms pid 2531121 write Table.base 52 B = 52",
+    "6920 ms pid 2531124 openat Board.canvas O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/Board.canvas>",
+    "6921 ms pid 2531122 write Board.canvas 95 B = 95"
+   ],
+   "r08-rename-and-delete": [
+    "83 ms pid 2531121 rename R2.md R2 = 0",
+    "1101 ms pid 2531119 openat .obsidian/workspace.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/workspace.json>",
+    "1113 ms pid 2531121 write .obsidian/workspace.json 5641 B = 5641",
+    "1124 ms pid 2531119 mkdir .trash = 0",
+    "1127 ms pid 2531124 rename R3.md .trash/R3.md = 0"
+   ],
+   "r09-copy-button-clipboard": [
+    "1095 ms pid 2531122 openat .obsidian/workspace.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 57</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/workspace.json>",
+    "1108 ms pid 2531119 write .obsidian/workspace.json 5626 B = 5626"
+   ],
+   "r10-old-records-put-in": [],
+   "r11-a-new-snapshot-after-old-records": [
+    "4 ms pid 2531121 openat R5.md O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/R5.md>",
+    "5 ms pid 2531124 write R5.md 13 B = 13"
+   ],
+   "r12-plugin-off-and-on": [
+    "533 ms pid 2531122 openat .obsidian/core-plugins.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/core-plugins.json>",
+    "543 ms pid 2531119 write .obsidian/core-plugins.json 668 B = 668",
+    "1070 ms pid 2531122 openat .obsidian/core-plugins.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/core-plugins.json>",
+    "1076 ms pid 2531124 write .obsidian/core-plugins.json 667 B = 667"
+   ],
+   "s01-sigterm-after-typing": [
+    "3149 ms pid 2531121 openat Term.md O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/Term.md>",
+    "3176 ms pid 2531119 write Term.md 18 B = 18",
+    "3749 ms pid 2531124 openat .obsidian/workspace.json O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC = 56</run/user/1000/pb5/t/scoria-probe-vault.Jl4dI5/.obsidian/workspace.json>",
+    "3752 ms pid 2531122 write .obsidian/workspace.json 6004 B = 6004"
+   ]
+  }
+ },
+ "note": "First run, 2026-12-26, Obsidian under strace -f -ttt -y (the script before r13 and before r09 closed its modal properly). The renderer lagged real keys by seconds under strace and r09 left the File recovery modal's key scope behind, so s01 typed into nothing: read the signal from writes-and-recovery.json. summary.steps lists every write-side call on a vault path from each step's start to the next step's."
+}

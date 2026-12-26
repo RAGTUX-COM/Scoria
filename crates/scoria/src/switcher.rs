@@ -15,8 +15,8 @@ use crate::theme::Theme;
 use crate::workspace::VaultState;
 use gpui::{
     actions, div, prelude::*, px, App, ClickEvent, Context, Entity, EventEmitter, FocusHandle,
-    Focusable, FontWeight, HighlightStyle, KeyBinding, ScrollHandle, SharedString, StyledText,
-    Subscription, Window,
+    Focusable, FontWeight, HighlightStyle, KeyBinding, MouseButton, ScrollHandle, SharedString,
+    StyledText, Subscription, Window,
 };
 use scoria_cache::frontmatter_aliases;
 use scoria_formats::bookmarks::Bookmark;
@@ -501,6 +501,10 @@ pub struct QuickSwitcher {
     ranked: Option<String>,
     /// Supersedes a ranking in flight when the query changes again.
     ranking: Generation,
+    /// The row a mouse button went down on, and what it showed then: the
+    /// release acts on that, though a ranking that arrived while the
+    /// button was held has put another row at the same place.
+    pressed: Option<(usize, Candidate)>,
     selected: usize,
     scroll: ScrollHandle,
     /// The highlighted row, as the field tells it to assistive technology.
@@ -545,6 +549,7 @@ impl QuickSwitcher {
             items: Vec::new(),
             ranked: None,
             ranking: Generation::default(),
+            pressed: None,
             selected: 0,
             scroll: ScrollHandle::new(),
             a11y,
@@ -636,19 +641,31 @@ impl QuickSwitcher {
         self.input.update(cx, |i, cx| i.set_text(query, cx));
         window.focus(&self.input.focus_handle(cx), cx);
         self.refresh(cx);
+        // A query the switcher opens with is ranked before the first frame,
+        // which would otherwise show the last session's rows.
+        self.catch_up(cx);
+    }
+
+    /// Whether the rows shown were ranked for an earlier text than the
+    /// field's: a ranking is in flight.
+    fn pending(&self, cx: &App) -> bool {
+        self.ranked.as_deref() != Some(self.input.read(cx).text().trim())
     }
 
     /// What the switcher is showing, for the control socket's state dump. The
     /// switcher has no error line, so `error` is always null; it is in the
     /// dump so that every modal reports the same keys. `notes` is the line
     /// under each row (null for none), `empty` the text shown when there
-    /// is no row.
+    /// is no row. `pending` is true while the query is being ranked: the
+    /// rows are still those of an earlier text, and `empty` is null.
     pub fn describe(&self, rows: usize, cx: &App) -> Value {
         let total = self.items.len();
         let shown: Vec<&Item> = self.items.iter().take(rows).collect();
-        let empty = self.items.is_empty().then_some(NO_RECENT);
+        let pending = self.pending(cx);
+        let empty = (self.items.is_empty() && !pending).then_some(NO_RECENT);
         json!({
             "query": self.input.read(cx).text(),
+            "pending": pending,
             "selected": self.selected,
             "rows": shown.iter().map(|i| i.candidate.label.as_str()).collect::<Vec<_>>(),
             "notes": shown.iter().map(|i| i.candidate.note.as_deref()).collect::<Vec<_>>(),
@@ -745,6 +762,25 @@ impl QuickSwitcher {
         }
     }
 
+    /// A click released on row `ix`: carries out `gesture` on what the row
+    /// showed when the button went down there.
+    fn click(&mut self, ix: usize, gesture: Gesture, cx: &mut Context<Self>) {
+        self.selected = ix;
+        match self.pressed.take() {
+            Some((at, pressed)) if at == ix => {
+                let query = self.input.read(cx).text().to_string();
+                if let Some(event) = event_for(&pressed, &query, gesture) {
+                    cx.emit(event);
+                }
+            }
+            _ => self.act_on_selected(gesture, cx),
+        }
+    }
+
+    fn press(&mut self, ix: usize) {
+        self.pressed = self.items.get(ix).map(|i| (ix, i.candidate.clone()));
+    }
+
     fn create_from_query(&mut self, _: &CreateFromQuery, _: &mut Window, cx: &mut Context<Self>) {
         self.act(
             Gesture {
@@ -835,15 +871,25 @@ impl QuickSwitcher {
             .cursor_pointer()
             .when(selected, |d| d.bg(theme.tokens.background_modifier_hover))
             .hover(|s| s.bg(theme.tokens.background_modifier_hover))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _, _, _| this.press(ix)),
+            )
+            .on_mouse_down(
+                MouseButton::Middle,
+                cx.listener(move |this, _, _, _| this.press(ix)),
+            )
             .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                 let m = event.modifiers();
-                this.selected = ix;
-                this.act_on_selected(click_gesture(crate::keys::mod_held(&m), m.alt, false), cx);
+                this.click(
+                    ix,
+                    click_gesture(crate::keys::mod_held(&m), m.alt, false),
+                    cx,
+                );
             }))
             .on_aux_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                 if event.is_middle_click() {
-                    this.selected = ix;
-                    this.act_on_selected(click_gesture(false, false, true), cx);
+                    this.click(ix, click_gesture(false, false, true), cx);
                 }
             }))
             .child(
@@ -940,7 +986,9 @@ impl Render for QuickSwitcher {
                         .children(rows),
                 )
             })
-            .when(count == 0, |d| {
+            // Not while a ranking is in flight: the rows are not yet for
+            // the text typed.
+            .when(count == 0 && !self.pending(cx), |d| {
                 // `.suggestion-empty`.
                 d.child(
                     div()

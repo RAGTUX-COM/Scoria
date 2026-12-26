@@ -221,8 +221,13 @@ mod tests {
         assert!(fuzzy_match("abc", "XAXBXC").is_some());
         assert!(fuzzy_match("a b", "ab").is_some());
         assert!(fuzzy_match("ist", "İstanbul").is_some());
-        assert!(fuzzy_match("İst", "İstanbul").is_none());
         assert!(fuzzy_match("aab", "ab").is_none());
+        // A known quirk the rejection keeps, not a rule: a query's `İ`
+        // lowers to `i` and U+0307 while a candidate's lowers to `i` alone,
+        // so `İst` has never matched `İstanbul` (nor a query's `σ` a
+        // candidate's `ς`). Asserted so the early rejection is seen to
+        // agree with the table here too; fixing it is a separate change.
+        assert!(fuzzy_match("İst", "İstanbul").is_none());
     }
 
     #[test]

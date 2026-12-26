@@ -849,7 +849,18 @@ Space or Alt+Up choose, and Escape shuts the list and leaves the keyboard on the
 same three open a file suggester, whose own box then has the keyboard. The Hotkeys tab's stops
 are its filter (which has the keyboard), its four chips and each row's "Delete hotkey",
 "Restore default" and "Customize this command"; Enter on the last waits for the chord as a
-click does. The Command palette tab keeps Obsidian's own keys ([[#Settings, 2026-12-25]]).
+click does, the row saying "Press hotkey..." and "Escape cancels" (Scoria's words, also its
+description: every other key is recorded, Tab and Space included). The Command palette tab
+keeps Obsidian's own keys ([[#Settings, 2026-12-25]]).
+
+**A held key acts once**, unless it only moves: Tab, the section list's arrows, an open list's
+and a slider's repeat; Enter, Space and Alt with an arrow do not (a held Space flipped a toggle
+37 times in two seconds, and a held Enter on "Delete hotkey" deleted it, then began a capture
+and recorded Enter). A held key never begins or feeds a capture. **A stop that is no longer
+shown acts on nothing**: a Hotkeys row the filter takes away (by a chip, or once its last
+hotkey is deleted under "Assigned") leaves the ring on the filter, a deleted pinned row on the
+"+", a row an option hides on the section list, and the ring is always drawn where the
+keyboard is.
 
 **The focus follows the ring.** The control the ring is on is the active descendant of the
 panel (`a11y_keyboard`), so a screen reader is told it as the focus with the name and the
@@ -875,9 +886,14 @@ and the modal's close cross.
 description were drawn whole: a direction override turned `evil‮txt.exe v1.0 By Mallory` into
 "evilMallory yB 0.1v exe.txt", a line break split the title, forty combining marks were drawn
 over the row above, and a name of thousands of characters pushed the toggle off the row. Each
-now goes through `open_link::shown_start`, as a plugin's own tab does (the name and the author
-at most 64 characters, the version 32, the description 600), and a title wider than the column
-wraps. The text was never read as markup, a link, an icon or a path: it is drawn as text.
+now goes through `open_link::shown_label_start` (the name and the author at most 64
+characters, the version 32, the description 600, cut between grapheme clusters), and a title
+wider than the column wraps. That is `shown_start` but for the joiners writing and emoji need,
+kept where they join something: a zero-width non-joiner or joiner (Persian, a Hindi conjunct,
+an emoji family), a variation selector (`❤️`), a subdivision flag's tags. When a field runs
+right to left each field of the title is wrapped in a first-strong isolate, so an Arabic name
+and its author keep their places. The text was never read as markup, a link, an icon or a
+path: it is drawn as text.
 
 ### The order from here
 

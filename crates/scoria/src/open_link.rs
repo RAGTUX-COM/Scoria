@@ -229,6 +229,82 @@ pub fn shown_start(text: &str, most: usize) -> String {
     out
 }
 
+/// The most tag characters kept in a row: a subdivision flag
+/// (🏴 + `gbeng` + cancel) has six.
+const TAGS_KEPT: usize = 8;
+
+/// [`shown_start`] for a label that is somebody's name rather than an
+/// address: a plugin's name, its author, its description. The joiners
+/// that writing and emoji need are kept where they join something: a zero
+/// width non-joiner or joiner (Persian `می‌شود`, a Hindi conjunct, an
+/// emoji family), a variation selector (`❤️`) and the tag characters of
+/// a subdivision flag, each only after a character that shows (or a tag
+/// after a tag, a joiner after a variation selector), so no run of them
+/// can hide anything. Everything else [`shown_start`] numbers is still
+/// numbered: the direction marks, embeddings, overrides and isolates, the
+/// other invisible characters and the controls. The text is cut between
+/// grapheme clusters, so a cut never leaves half a flag or a letter
+/// without its mark. Links keep [`shown_start`], which keeps none of
+/// these.
+pub fn shown_label_start(text: &str, most: usize) -> String {
+    #[derive(Clone, Copy, PartialEq)]
+    enum Last {
+        /// Nothing yet, a space, or a character written as its number.
+        Nothing,
+        Shown,
+        Selector,
+        Tag(usize),
+        Joiner,
+    }
+    let mut out = String::new();
+    let mut length = 0;
+    let mut marks = Marks::default();
+    let mut last = Last::Nothing;
+    let mut at = 0;
+    while let Some(first) = text[at..].chars().next() {
+        let next = scoria_text::next_grapheme_boundary(text, at).max(at + first.len_utf8());
+        let mut piece = String::new();
+        for c in text[at..next].chars() {
+            let kept = match c {
+                '\u{200c}' | '\u{200d}' => {
+                    matches!(last, Last::Shown | Last::Selector).then_some(Last::Joiner)
+                }
+                '\u{fe00}'..='\u{fe0f}' | '\u{e0100}'..='\u{e01ef}' => {
+                    (last == Last::Shown).then_some(Last::Selector)
+                }
+                '\u{e0020}'..='\u{e007f}' => match last {
+                    Last::Shown => Some(Last::Tag(1)),
+                    Last::Tag(n) if n < TAGS_KEPT => Some(Last::Tag(n + 1)),
+                    _ => None,
+                },
+                _ => None,
+            };
+            if let Some(kept) = kept {
+                piece.push(c);
+                last = kept;
+            } else if marks.numbered(c) {
+                piece.push_str(&format!("‹U+{:04X}›", c as u32));
+                last = Last::Nothing;
+            } else {
+                piece.push(c);
+                last = if c.is_whitespace() {
+                    Last::Nothing
+                } else {
+                    Last::Shown
+                };
+            }
+        }
+        length += piece.chars().count();
+        if length > most {
+            out.push('…');
+            break;
+        }
+        out.push_str(&piece);
+        at = next;
+    }
+    out
+}
+
 /// What a refused address says: Obsidian's words for one it cannot read
 /// (it says nothing for `javascript:` and its like).
 pub fn refusal(address: &str) -> String {

@@ -1846,28 +1846,45 @@ const MANIFEST_DESCRIPTION_SHOWN: usize = 600;
 /// An installed plugin's row in the Community plugins list, from its
 /// manifest: the title (`name vversion By author`, as Obsidian writes it)
 /// and the description. All four are whoever wrote the manifest's, so each
-/// goes through [`crate::open_link::shown_start`], as a plugin's own tab
-/// and a link's words do: a line break, a tab, a direction override, a
-/// zero-width or private-use character, a NUL and a pile of combining
-/// marks is shown as its number (`‹U+202E›`) rather than drawn, so that
-/// none can break the row into lines, turn the rest of it round or hide
-/// where one field ends; and each is cut short with `…`, so a name of
-/// thousands of characters cannot push the toggle off the row. The text is
-/// drawn as text and no more: a row reads no markup, link, icon name or
-/// path out of it.
+/// goes through [`crate::open_link::shown_label_start`]: a line break, a
+/// tab, a direction mark or override, an isolate, a zero-width space, a
+/// private-use character, a NUL and a pile of combining marks is shown as
+/// its number (`‹U+202E›`) rather than drawn, so that none can break the
+/// row into lines, turn the rest of it round or hide where one field ends,
+/// while the joiners Persian, Hindi and emoji need are kept where they
+/// join; and each is cut short with `…` between grapheme clusters, so a
+/// name of thousands of characters cannot push the toggle off the row.
+/// When a field runs right to left, every field of the title is wrapped in
+/// a first-strong isolate (U+2068 … U+2069), so an Arabic name and an
+/// English author keep their places instead of the whole title being
+/// turned round. The text is drawn as text and no more: a row reads no
+/// markup, link, icon name or path out of it.
 fn manifest_text(name: &str, version: &str, author: &str, description: &str) -> (String, String) {
-    use crate::open_link::shown_start;
-    let mut title = shown_start(name, MANIFEST_NAME_SHOWN);
+    use crate::open_link::shown_label_start as shown;
+    let name = shown(name, MANIFEST_NAME_SHOWN);
+    let version = shown(version, MANIFEST_VERSION_SHOWN);
+    let author = shown(author, MANIFEST_NAME_SHOWN);
+    let rtl = [&name, &version, &author].iter().any(|field| {
+        field.chars().any(|c| {
+            scoria_text::bidi::strong_direction(c.encode_utf8(&mut [0; 4]))
+                == Some(scoria_text::bidi::Direction::Rtl)
+        })
+    });
+    let field = |text: &str| {
+        if rtl {
+            format!("\u{2068}{text}\u{2069}")
+        } else {
+            text.to_string()
+        }
+    };
+    let mut title = field(&name);
     if !version.is_empty() {
-        title.push_str(&format!(
-            " v{}",
-            shown_start(version, MANIFEST_VERSION_SHOWN)
-        ));
+        title.push_str(&format!(" v{}", field(&version)));
     }
     if !author.is_empty() {
-        title.push_str(&format!(" By {}", shown_start(author, MANIFEST_NAME_SHOWN)));
+        title.push_str(&format!(" By {}", field(&author)));
     }
-    (title, shown_start(description, MANIFEST_DESCRIPTION_SHOWN))
+    (title, shown(description, MANIFEST_DESCRIPTION_SHOWN))
 }
 
 /// For each row of a list, how many rows before it have its title and are
@@ -2474,21 +2491,20 @@ fn ring_of(
     )
 }
 
-/// The value an arrow key moves a slider to: `step` cells along `cells`
-/// from the cell `now` is in, held at the ends; Home and End are a step of
-/// `isize::MIN` and `isize::MAX`.
+/// The value an arrow key moves a slider to, of its `cells` (lowest first):
+/// a step down (`step < 0`) is the greatest cell below `now`, a step up the
+/// least cell above it, so a value stored between two cells goes to the
+/// next one either way and nothing is skipped; at or past an end there is
+/// none, and the value stays. Home and End are a step of `isize::MIN` and
+/// `isize::MAX`: the first and the last cell.
 fn slider_step<T: PartialOrd + Copy>(cells: &[T], now: T, step: isize) -> Option<T> {
-    let last = cells.len().checked_sub(1)?;
-    // The last cell at or below the value, or the first.
-    let at = cells.iter().rposition(|c| *c <= now).unwrap_or(0);
-    let to = match step {
-        isize::MIN => 0,
-        isize::MAX => last,
-        step => at.saturating_add_signed(step).min(last),
-    };
-    cells.get(to).copied()
+    match step {
+        isize::MIN => cells.first().copied(),
+        isize::MAX => cells.last().copied(),
+        step if step < 0 => cells.iter().rev().find(|c| **c < now).copied(),
+        _ => cells.iter().find(|c| **c > now).copied(),
+    }
 }
-
 /// The controls of a row the keyboard stops on, in the order the row
 /// draws them. A control drawn and not acted on, a disabled one and a
 /// heading have none. `relaunch`: the app icon has changed, and its row
@@ -2549,6 +2565,44 @@ fn row_parts(item: &Item, relaunch: bool) -> Vec<Part> {
         _ => {}
     }
     parts
+}
+
+/// Where the ring goes when the stop it is on is not among `stops` (what
+/// is shown now), or `None` when it is: a Hotkeys stop's row filtered away
+/// leaves it on the filter, a pinned row deleted on the "+", anything else
+/// on the section list.
+fn ring_settled(stop: &Stop, stops: &[Stop]) -> Option<Stop> {
+    if stops.contains(stop) {
+        return None;
+    }
+    let near = match stop {
+        Stop::HotkeySearch
+        | Stop::HotkeyChip(_)
+        | Stop::HotkeyDelete(..)
+        | Stop::HotkeyRestore(_)
+        | Stop::HotkeyAdd(_) => Stop::HotkeySearch,
+        Stop::Pin(_) => Stop::Pin(PinFocus::Add),
+        _ => Stop::Nav,
+    };
+    Some(if stops.contains(&near) {
+        near
+    } else {
+        Stop::Nav
+    })
+}
+
+/// What a capture's row says, after "Press hotkey...": Scoria's words.
+const CAPTURE_HINT: &str = "Escape cancels";
+
+/// Whether a held key's repeats act: those that only move (Tab, and the
+/// arrows of the section list, an open list, a slider or the pinned rows),
+/// never one that presses, toggles, deletes or opens.
+fn held_key_repeats(key: &str, m: &gpui::Modifiers) -> bool {
+    match key {
+        "tab" => !m.alt,
+        "up" | "down" | "left" | "right" | "pageup" | "pagedown" => !m.alt && !m.shift,
+        _ => false,
+    }
 }
 
 /// An open dropdown's highlighted option after `key`, of `count` options:
@@ -4423,6 +4477,11 @@ impl SettingsView {
             return;
         };
         cx.stop_propagation();
+        // A key held down repeats: the repeat of the key that began the
+        // capture (Enter on "Customize this command") is no chord pressed.
+        if event.is_held {
+            return;
+        }
         let Some(hotkey) = hotkey_from_keystroke(&event.keystroke) else {
             return;
         };
@@ -4481,6 +4540,13 @@ impl SettingsView {
         }
         let key = stroke.key.as_str();
         let plain = !m.alt && !m.shift;
+        // A held key repeats. Only moving repeats: Tab, an open list's
+        // arrows and a slider's (and the section list's). A repeated Enter
+        // or Space would press, toggle, delete or start a capture again and
+        // again. A field with the keyboard takes its own repeats.
+        if event.is_held && !held_key_repeats(key, m) {
+            return self.focus_handle.is_focused(window) && self.kb.is_some();
+        }
         if key == "tab" && !m.alt {
             let from = self.current_stop(window, cx);
             if self.editing.is_some() {
@@ -4674,6 +4740,23 @@ impl SettingsView {
         }
     }
 
+    /// Puts the ring on a stop that is shown when the one it is on has
+    /// gone: a Hotkeys stop's row filtered away (the filter has it then), a
+    /// pinned row deleted (the "+"), anything else (the section list).
+    /// Whether it moved.
+    fn settle_ring(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(stop) = self.kb.clone() else {
+            return false;
+        };
+        let Some(near) = ring_settled(&stop, &self.stops(cx)) else {
+            return false;
+        };
+        self.kb = Some(near);
+        self.arrive(window, cx);
+        cx.notify();
+        true
+    }
+
     /// The ring has moved to a new stop: the keyboard goes to the filter
     /// field for the Hotkeys filter and to the panel for every other stop,
     /// and the stop is scrolled into sight.
@@ -4720,6 +4803,12 @@ impl SettingsView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        // A stop that is no longer shown (a Hotkeys row the filter has
+        // taken away, a row an option hid) acts on nothing: the ring goes
+        // where it can be seen, and the key is spent.
+        if self.settle_ring(window, cx) {
+            return true;
+        }
         let press = !m.alt && !m.shift && matches!(key, "enter" | "space");
         match stop {
             Stop::Nav => {
@@ -9438,6 +9527,7 @@ impl SettingsView {
                     .collect();
                 if capturing {
                     said.push("Press hotkey...".into());
+                    said.push(CAPTURE_HINT.into());
                 } else if said.is_empty() {
                     said.push("Blank".into());
                 }
@@ -9485,6 +9575,16 @@ impl SettingsView {
                                         hotkey_chip("Press hotkey...".into(), &theme)
                                             .border_color(theme.tokens.interactive_accent)
                                             .text_color(theme.tokens.text_normal),
+                                    )
+                                    // Scoria's: every key but Escape is
+                                    // recorded, Tab and Space included, so
+                                    // the way out is said where the chord
+                                    // goes.
+                                    .child(
+                                        div()
+                                            .text_size(px(11.))
+                                            .text_color(theme.tokens.text_faint)
+                                            .child(CAPTURE_HINT),
                                     )
                                 })
                                 .children(restore)
@@ -9598,6 +9698,11 @@ impl Render for SettingsView {
         }
         if self.file_pick.is_none() && self.file_search.focus_handle(cx).is_focused(window) {
             self.focus_tab(window, cx);
+        }
+        // The ring is drawn where the keyboard is: a stop that has gone
+        // since the last frame (its row filtered away or hidden) gives way.
+        if self.capturing.is_none() {
+            self.settle_ring(window, cx);
         }
         let theme = cx.global::<Theme>().clone();
         // Embedded, the panel is a modal inside the vault window, whose
@@ -10675,15 +10780,24 @@ mod tests {
         let cells = [10, 12, 14, 16, 18, 20];
         assert_eq!(slider_step(&cells, 14, 1), Some(16));
         assert_eq!(slider_step(&cells, 14, -1), Some(12));
-        assert_eq!(slider_step(&cells, 20, 1), Some(20));
-        assert_eq!(slider_step(&cells, 10, -1), Some(10));
+        // At an end the value stays.
+        assert_eq!(slider_step(&cells, 20, 1), None);
+        assert_eq!(slider_step(&cells, 10, -1), None);
         assert_eq!(slider_step(&cells, 14, isize::MIN), Some(10));
         assert_eq!(slider_step(&cells, 14, isize::MAX), Some(20));
-        // A value between two cells is in the lower one; one off the grid
-        // below the first is in the first.
+        // A value between two cells goes to the next cell either way.
         assert_eq!(slider_step(&cells, 15, 1), Some(16));
-        assert_eq!(slider_step(&cells, 15, -1), Some(12));
-        assert_eq!(slider_step(&cells, 3, 1), Some(12));
+        assert_eq!(slider_step(&cells, 15, -1), Some(14));
+        // Past an end: towards the range it comes to the end, away from
+        // it the value stays.
+        assert_eq!(slider_step(&cells, 3, 1), Some(10));
+        assert_eq!(slider_step(&cells, 3, -1), None);
+        assert_eq!(slider_step(&cells, 25, -1), Some(20));
+        assert_eq!(slider_step(&cells, 25, 1), None);
+        // A Zoom level stored as -0.7 on a grid of halves.
+        let zoom = [-2.5, -2.0, -1.5, -1.0, -0.5, 0.0, 0.5];
+        assert_eq!(slider_step(&zoom, -0.7, -1), Some(-1.0));
+        assert_eq!(slider_step(&zoom, -0.7, 1), Some(-0.5));
         assert_eq!(slider_step(&[0.0, 0.5, 1.0], 0.5, 1), Some(1.0));
         assert_eq!(slider_step::<i64>(&[], 3, 1), None);
     }
@@ -10912,6 +11026,109 @@ mod tests {
                 "{id}"
             );
         }
+    }
+
+    /// Names in other scripts and emoji are shown as they are written:
+    /// the joiners they need are kept, an RTL field is isolated so the
+    /// title's fields keep their order, and a cut falls between grapheme
+    /// clusters.
+    #[test]
+    fn a_manifest_in_any_script_is_shown_as_written() {
+        let title = |n: &str, v: &str, a: &str| manifest_text(n, v, a, "").0;
+        let desc = |d: &str| manifest_text("x", "", "", d).1;
+        // Persian with a zero-width non-joiner, a Hindi conjunct with a
+        // joiner: kept.
+        assert_eq!(desc("می\u{200c}شود"), "می\u{200c}شود");
+        assert_eq!(title("क्\u{200d}ष नोट्स", "", ""), "क्\u{200d}ष नोट्स");
+        // An emoji family, a heart with its variation selector, a
+        // subdivision flag: kept whole.
+        let family = "Family 👨\u{200d}👩\u{200d}👧 Heart ❤\u{fe0f}";
+        assert_eq!(title(family, "", ""), family);
+        let flag = "🏴\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f} flag";
+        assert_eq!(desc(flag), flag);
+        // An Arabic name and author: each field isolated, so " v1.0 By "
+        // stays between them.
+        assert_eq!(
+            title("ملاحظات يومية", "1.0", "سارة"),
+            "\u{2068}ملاحظات يومية\u{2069} v\u{2068}1.0\u{2069} By \u{2068}سارة\u{2069}"
+        );
+        assert_eq!(
+            title("Daily", "2", "דנה"),
+            "\u{2068}Daily\u{2069} v\u{2068}2\u{2069} By \u{2068}דנה\u{2069}"
+        );
+        // An all-left-to-right title is not touched.
+        assert_eq!(title("Daily", "2", "Dana"), "Daily v2 By Dana");
+        // A cut never splits a flag or takes a letter's mark from it.
+        let capped = title(&format!("{}🇫🇷", "a".repeat(63)), "", "");
+        assert_eq!(capped, format!("{}…", "a".repeat(63)));
+        let marked = title(&format!("{}e\u{301}x", "a".repeat(63)), "", "");
+        assert_eq!(marked, format!("{}…", "a".repeat(63)));
+        // Joiners that join nothing, a run of them, and the direction
+        // marks are still numbered.
+        assert_eq!(desc("\u{200d}a"), "‹U+200D›a");
+        assert_eq!(desc(" \u{fe0f}"), " ‹U+FE0F›");
+        assert_eq!(desc("a\u{200d}\u{200d}b"), "a\u{200d}‹U+200D›b");
+        assert_eq!(
+            desc("a\u{200e}b\u{200f}c\u{2066}d"),
+            "a‹U+200E›b‹U+200F›c‹U+2066›d"
+        );
+        assert_eq!(
+            desc(&format!("🏴{}", "\u{e0061}".repeat(20)))
+                .matches("‹U+E0061›")
+                .count(),
+            12
+        );
+    }
+
+    /// Only the keys that move repeat while held; one that presses,
+    /// toggles, deletes or opens acts once.
+    #[test]
+    fn a_held_key_repeats_only_when_it_moves() {
+        let plain = gpui::Modifiers::default();
+        let shift = gpui::Modifiers {
+            shift: true,
+            ..Default::default()
+        };
+        let alt = gpui::Modifiers {
+            alt: true,
+            ..Default::default()
+        };
+        for key in ["tab", "up", "down", "left", "right"] {
+            assert!(held_key_repeats(key, &plain), "{key}");
+        }
+        assert!(held_key_repeats("tab", &shift));
+        for key in ["enter", "space", "escape", "home", "end", "a"] {
+            assert!(!held_key_repeats(key, &plain), "{key}");
+        }
+        // Alt+Down opens a dropdown and Alt+arrows move a pinned row.
+        assert!(!held_key_repeats("down", &alt));
+        assert!(!held_key_repeats("up", &alt));
+    }
+
+    /// A stop that is no longer shown gives way to one that is.
+    #[test]
+    fn a_stop_that_has_gone_gives_way_to_one_shown() {
+        let hotkeys = vec![
+            Stop::Nav,
+            Stop::HotkeySearch,
+            Stop::HotkeyChip(HotkeyFilter::All),
+        ];
+        let gone = Stop::HotkeyAdd("editor:toggle-bold".into());
+        assert_eq!(ring_settled(&gone, &hotkeys), Some(Stop::HotkeySearch));
+        let deleted = Stop::HotkeyDelete("editor:toggle-bold".into(), 0);
+        assert_eq!(ring_settled(&deleted, &hotkeys), Some(Stop::HotkeySearch));
+        assert_eq!(ring_settled(&Stop::HotkeySearch, &hotkeys), None);
+        let pins = vec![Stop::Nav, Stop::Pin(PinFocus::Add)];
+        let row = Stop::Pin(PinFocus::Delete("a".into()));
+        assert_eq!(ring_settled(&row, &pins), Some(Stop::Pin(PinFocus::Add)));
+        let hidden = Stop::Row {
+            name: "Attachment folder path".into(),
+            nth: 0,
+            part: Part::Main,
+        };
+        assert_eq!(ring_settled(&hidden, &[Stop::Nav]), Some(Stop::Nav));
+        // A Hotkeys stop on another section goes to the section list.
+        assert_eq!(ring_settled(&gone, &[Stop::Nav]), Some(Stop::Nav));
     }
 
     /// A pin added, moved and removed through

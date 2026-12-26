@@ -17821,15 +17821,19 @@ not act on, a disabled one and a heading are not stops; a page's back chevron is
 Obsidian). Tab goes round from the last stop to the first. What the probe did not record is a
 desktop's: Up, Down, Home and End on the section list show another section; Space flips a
 toggle; Enter and Space press a button or an icon; Enter opens a text field and Tab out of it
-writes; the arrows, Home and End step a slider; Enter, Space or Alt+Down open a dropdown, the
-arrows move in its list, Enter, Space or Alt+Up choose and Escape shuts it with the keyboard
-left on it. [[Accessibility#Settings keyboard, 2026-12-26]] has the rest.
+writes; the arrows, Home and End step a slider (to the next cell above or below the value,
+staying at an end); Enter, Space or Alt+Down open a dropdown, the arrows move in its list,
+Enter, Space or Alt+Up choose and Escape shuts it with the keyboard left on it. A held key
+repeats only when it moves. [[Accessibility#Settings keyboard, 2026-12-26]] has the rest.
 
 **A plugin's manifest in the Community plugins list** is somebody else's writing: its name,
-version, author and description are shown through `open_link::shown_start`, every character
-that would not show as itself (a line break, a tab, a direction override, a zero-width or
-private-use character, a pile of combining marks) as its number, each cut short with `…`
-(64 characters of the name and of the author, 32 of the version, 600 of the description).
+version, author and description are shown through `open_link::shown_label_start`, every
+character that would not show as itself (a line break, a tab, a direction mark, embedding,
+override or isolate, a zero-width space, a private-use character, a pile of combining marks)
+as its number, but the joiners, variation selectors and flag tags that join a character kept;
+each cut short with `…` between grapheme clusters (64 characters of the name and of the
+author, 32 of the version, 600 of the description); and with a right-to-left field, every
+field of the title in a first-strong isolate.
 What Obsidian does with such a manifest was not probed.
 
 ## Observed workspace events, Obsidian 1.15.1

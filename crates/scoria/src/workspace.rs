@@ -8479,27 +8479,6 @@ impl Workspace {
         }
     }
 
-    /// Scoria itself has just written the files of `changes` (a rename's
-    /// link rewrites, a heading rename's, the Note composer's): every
-    /// group's editor showing one of them with nothing unsaved, the active
-    /// one's included, takes the new bytes as one step of its own history
-    /// ([`Editor::absorb`]), as it does when a Bases cell writes the note.
-    /// Ctrl+Z there then takes the rewrite back in the buffer, which the
-    /// autosave writes as an edit of the file it now is. Called before
-    /// [`Self::after_changes`], whose reload then finds nothing to do.
-    fn absorb_own_writes(&mut self, changes: &Changes, cx: &mut Context<Self>) {
-        let Some(state) = self.state.clone() else {
-            return;
-        };
-        let behind: Vec<_> = (0..self.groups.len())
-            .filter_map(|ix| self.group_behind_disk(ix, Some(changes), &state, cx))
-            .collect();
-        for (editor, text) in behind {
-            editor.update(cx, |e, cx| e.absorb(&text, cx));
-            self.views_follow(&editor, cx);
-        }
-    }
-
     /// The note group `ix` shows: the active group's is `current`, the
     /// others' their active tab's.
     fn shown_note(&self, ix: usize) -> Option<String> {
@@ -14428,7 +14407,6 @@ impl Workspace {
                 if n == 1 { "was" } else { "were" }
             )),
         };
-        self.absorb_own_writes(&outcome.changes, cx);
         self.after_changes(outcome.changes, cx);
         if let Some(current) = self.current.clone() {
             self.explorer.update(cx, |e, cx| e.follow(&current, cx));
@@ -14532,7 +14510,6 @@ impl Workspace {
         }
         match state.write_link_rewrites(&plan.rewrites) {
             Ok((changes, stale)) => {
-                self.absorb_own_writes(&changes, cx);
                 self.after_changes(changes, cx);
                 if !stale.is_empty() {
                     let n = stale.len();

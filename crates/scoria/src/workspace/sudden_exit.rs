@@ -13,7 +13,9 @@
 //!   process after [`copy_noted_unsaved`].
 //! - **a kill or a power cut**, which runs nothing: `workspace.json` is
 //!   written within [`LAYOUT_WRITE_DELAY`] of a change instead of only on
-//!   the way out ([`Workspace::arm_unasked_writes`]).
+//!   the way out ([`Workspace::arm_unasked_writes`]), off the main thread
+//!   ([`layout_disk`]). The way out's own write is waited for by the main
+//!   thread, and comes after one under way.
 //! - **a panic on the main thread**: the hook [`install_panic_hook`] sets
 //!   writes each unsaved text it was last told of ([`UNSAVED`]) to a copy
 //!   beside its file, as a quit does for edits their file cannot take, and
@@ -236,10 +238,12 @@ impl Workspace {
     /// frame drawn nothing waits at all. Not before the startup flags have
     /// run: until then the window is still becoming what the file says.
     ///
-    /// On the main thread, since the views are what is asked. Measured
-    /// with 200 tabs (release build, 2026-12-25): 1.9 ms to describe the
-    /// layout and find it unchanged, 3 to 5 ms when it is written (an 82 kB
-    /// file), at most once a second and only while frames are drawn.
+    /// The layout is described on the main thread, since the views are
+    /// what is asked, and written off it ([`Self::save_layout_unasked`]).
+    /// Measured with 50 tabs in four groups (release build, 2026-12-26):
+    /// about 1 ms to describe the layout, at most once a second and only
+    /// while frames are drawn; the write it no longer waits for took 17 ms
+    /// (median) on ext4 and 270 ms on a slow mount.
     pub(super) fn arm_unasked_writes(&mut self, cx: &mut Context<Self>) {
         if self.state.is_none() || !self.started || self.terminated {
             return;
@@ -266,29 +270,111 @@ impl Workspace {
         }
     }
 
-    /// [`Self::save_layout`] when nobody asked: a file that cannot be
-    /// written is said once for each reason, not once a second.
+    /// [`Self::save_layout`] when nobody asked, and off the main thread:
+    /// the layout is described here (the views are what is asked) and,
+    /// when it is not what the file holds or is about to, handed to a
+    /// thread of the background executor to be written
+    /// ([`layout_disk::LayoutDisk`]). A file that cannot be written is said
+    /// once for each reason, not once a second.
     fn save_layout_unasked(&mut self, cx: &mut Context<Self>) {
         if self.state.is_none() || !self.started {
             return;
         }
-        match self.write_layout(cx) {
-            Ok(()) => self.layout_refusal = None,
-            Err(err) => {
+        let fresh = self.describe_layout(cx);
+        let known = self.layout_sent.as_ref().map(|(_, l)| l);
+        if known.or(self.layout.as_ref()) == Some(&fresh) {
+            return;
+        }
+        let number = self.layout_disk.queue(fresh.clone());
+        self.layout_sent = Some((number, fresh));
+        self.start_layout_io(cx);
+    }
+
+    /// Starts the write of the layout handed over, unless one is under way:
+    /// that one starts the next when its answer is back, so no more than
+    /// one thread ever waits on the file, however long a write takes.
+    fn start_layout_io(&mut self, cx: &mut Context<Self>) {
+        let Some(state) = self.state.clone() else {
+            return;
+        };
+        if self.layout_io.is_some() {
+            return;
+        }
+        let disk = self.layout_disk.clone();
+        self.layout_io = Some(cx.spawn(async move |this, cx| {
+            let writer = disk.clone();
+            let written = cx
+                .background_executor()
+                .spawn(async move {
+                    writer.write_queued(|layout| {
+                        state
+                            .vault()
+                            .write_workspace_json(layout)
+                            .map_err(|err| err.to_string())
+                    })
+                })
+                .await;
+            this.update(cx, |ws, cx| {
+                // Another vault's since.
+                if !ws.layout_disk.same(&disk) {
+                    return;
+                }
+                ws.layout_io = None;
+                if let Some(written) = written {
+                    ws.layout_written(written, cx);
+                }
+                if ws.layout_disk.has_queued() && !ws.terminated {
+                    ws.start_layout_io(cx);
+                }
+            })
+            .ok();
+        }));
+    }
+
+    /// A write made off the main thread is back. Only the answer for the
+    /// newest layout handed over is what the file now holds, or the reason
+    /// it does not; an older one's is past (a newer write follows it, or a
+    /// write on the main thread came after it).
+    fn layout_written(&mut self, written: layout_disk::Written, cx: &mut Context<Self>) {
+        let newest = self
+            .layout_sent
+            .as_ref()
+            .is_some_and(|(n, _)| *n == written.number);
+        if newest {
+            self.layout_sent = None;
+        }
+        match written.result {
+            Ok(aside) => {
+                if let Some(name) = aside {
+                    let config_dir = self.state.as_ref().map(|s| s.config_dir());
+                    self.say_layout_set_aside(&config_dir.unwrap_or_default(), &name, cx);
+                }
+                if newest {
+                    self.layout = Some(written.layout);
+                    self.layout_refusal = None;
+                }
+            }
+            Err(err) if newest => {
                 if says_refusal(self.layout_refusal.as_deref(), &err) {
                     self.report(format!("workspace.json could not be written: {err}"), cx);
                 }
                 self.layout_refusal = Some(err);
             }
+            Err(_) => {}
         }
     }
 
     /// The vault is being left: nothing waits to be written to it, and the
-    /// hook has nothing of it to copy.
+    /// hook has nothing of it to copy. A write under way off the main
+    /// thread finishes (the quit's own write waited for it) and its answer
+    /// is dropped.
     pub(super) fn drop_unasked_writes(&mut self) {
         self.layout_write = None;
         self.unsaved_note = None;
         self.layout_refusal = None;
+        self.layout_disk = layout_disk::LayoutDisk::default();
+        self.layout_io = None;
+        self.layout_sent = None;
         *UNSAVED.lock() = None;
     }
 }

@@ -14549,8 +14549,8 @@ Scoria plugin's `data.json` is written by `scoria_vault::write_config_file`:
   the target; the folder is then synced (Unix). The bytes written are the ones the write in place
   wrote: every byte and round-trip test stands unchanged.
 - `workspace.json` alone goes without the folder's sync (the copy of an unparseable one is synced
-  like the rest). It is written on the main thread a second after every layout change, and the
-  folder's sync was half of what that cost. Without it a power cut may bring back the file of
+  like the rest). It is written a second after every layout change (on the main thread until
+  2026-12-26, off it since), and the folder's sync was half of what that cost. Without it a power cut may bring back the file of
   before the rename: the layout of a second earlier, whole, never a cut one, since the new file's
   own bytes were waited for before it was renamed. A kill of the process loses nothing either way.
 - The new file takes the old one's permission bits (a `0600` `app.json` stays `0600`; they are set
@@ -14665,6 +14665,24 @@ without the folder's sync: **5.4 ms on ext4** for the write. In the app with 200
 layout; frames away from a write were up to 8 ms late with that many tabs anyway. Measured by
 `config_write_cost`, an ignored test of `scoria-vault` (`SCORIA_WRITE_COST_DIR=<folder>`), and
 over the control socket.
+
+*Off the main thread (2026-12-26).* With 50 tabs in four groups (a 26 kB `workspace.json`,
+release build) the layout's write held the main thread 17 ms (median of 21; 8 to 32) on ext4 on
+NVMe and 270 ms on a FUSE mount answering each write call 20 ms late; with the write moved off
+it, the same script held the main thread 1.5 ms (median; 1.0 to 2.1) and 1.1 ms (0.9 to 1.9).
+The layout is still
+described on the main thread (about 1 ms: the views are what is asked) and compared with the
+newest layout written or handed over; the file is then read, compared, set aside when it does not
+parse, written and renamed by a thread of the background executor. One write at a time, always
+of the newest layout handed over: a change made while a write is under way waits for it, and
+several such changes are written once, as the last of them. The way out's write (a quit, a
+termination signal, the session ending, the compositor gone, another vault opened, and the
+ribbon page's change) is still finished before the app goes on: the main thread waits while a
+thread of its own waits for a write under way, drops one still waiting and writes, so it is the
+file's last word. The main thread waits sixty seconds at most, the write under way included, so
+that a disk that never answers (an `fsync` on a mount that is gone) cannot hold a termination
+the main thread has already taken, which the signal watchdog no longer ends; the quit then goes
+on without the layout and says why. A write that fails is said once per reason, as before.
 
 ### Not settled: a config file changed by another program
 

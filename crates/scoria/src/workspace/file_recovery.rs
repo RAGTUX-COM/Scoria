@@ -44,17 +44,57 @@ impl Recovery {
         let _ = self.jobs.send(Box::new(job));
     }
 
-    /// `ask`'s answer, once the jobs before it are done; `None` when the
-    /// store's thread is gone.
+    /// `ask`'s answer, once the jobs before it are done; `None` when it
+    /// did not come within `patience` (the store waits on another Scoria's
+    /// lock, or reads a store that is very large) or the store's thread is
+    /// gone. An answer that comes later is dropped.
     fn ask<R: Send + 'static>(
         &self,
+        patience: std::time::Duration,
         ask: impl FnOnce(&mut SnapshotStore) -> R + Send + 'static,
     ) -> Option<R> {
         let (tx, rx) = std::sync::mpsc::channel();
         self.queue(move |store| {
             let _ = tx.send(ask(store));
         });
-        rx.recv().ok()
+        rx.recv_timeout(patience).ok()
+    }
+
+    /// [`Recovery::ask`] for a change: one that has not started within
+    /// `patience` is called off and never made, so a Clear the window said
+    /// failed does not empty the store later. One that has started is
+    /// waited for: the store's own patience with the lock bounds it.
+    fn change<R: Send + 'static>(
+        &self,
+        patience: std::time::Duration,
+        change: impl FnOnce(&mut SnapshotStore) -> R + Send + 'static,
+    ) -> Option<R> {
+        use std::sync::atomic::{AtomicU8, Ordering::SeqCst};
+        const WAITING: u8 = 0;
+        const STARTED: u8 = 1;
+        const CALLED_OFF: u8 = 2;
+        let state = Arc::new(AtomicU8::new(WAITING));
+        let (tx, rx) = std::sync::mpsc::channel();
+        let job = state.clone();
+        self.queue(move |store| {
+            if job
+                .compare_exchange(WAITING, STARTED, SeqCst, SeqCst)
+                .is_ok()
+            {
+                let _ = tx.send(change(store));
+            }
+        });
+        match rx.recv_timeout(patience) {
+            Ok(answer) => Some(answer),
+            Err(_)
+                if state
+                    .compare_exchange(WAITING, CALLED_OFF, SeqCst, SeqCst)
+                    .is_ok() =>
+            {
+                None
+            }
+            Err(_) => rx.recv().ok(),
+        }
     }
 
     /// Waits for every job queued so far (the snapshots a quit's last save
@@ -70,8 +110,22 @@ impl Recovery {
 }
 
 /// How long a quit or a change of vault waits for the snapshots still
-/// queued: well inside the 60 s a signal's watchdog gives a write.
+/// queued. After a signal has been taken nothing else ends the wait, so
+/// this is its bound.
 const FLUSH_PATIENCE: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// How long the window waits for the modal's answers, and for Clear's,
+/// before it says the store is busy.
+const QUESTION_PATIENCE: std::time::Duration = patience(2_000);
+const CLEAR_PATIENCE: std::time::Duration = patience(10_000);
+
+/// `ms`, or a tenth of it in tests.
+const fn patience(ms: u64) -> std::time::Duration {
+    std::time::Duration::from_millis(if cfg!(test) { ms / 10 } else { ms })
+}
+
+/// What the modal says when the store did not answer in time.
+pub(super) const BUSY_NOTICE: &str = "File recovery is busy. Try again in a moment.";
 
 /// The store for the vault at `root`, which its thread first prunes by
 /// `keepDays`. Tests keep theirs in memory, so no run writes under the
@@ -151,23 +205,24 @@ impl VaultState {
         });
     }
 
-    /// `path`'s snapshots, newest first.
+    /// `path`'s snapshots, newest first; none when the store is busy.
     pub(super) fn snapshots_of(&self, path: &str) -> Vec<Snapshot> {
         let path = path.to_string();
         self.recovery
-            .ask(move |store| store.of(&path))
+            .ask(QUESTION_PATIENCE, move |store| store.of(&path))
             .unwrap_or_default()
     }
 
     /// "Clear history": the vault's whole store emptied.
     pub(super) fn clear_snapshots(&self) -> std::io::Result<()> {
         self.recovery
-            .ask(|store| store.clear())
-            .unwrap_or_else(|| Err(std::io::Error::other("the store is closed")))
+            .change(CLEAR_PATIENCE, |store| store.clear())
+            .unwrap_or_else(|| Err(std::io::Error::other("File recovery is busy")))
     }
 
-    pub(super) fn snapshot_paths(&self) -> Vec<String> {
-        self.recovery.ask(|store| store.paths()).unwrap_or_default()
+    /// The paths with snapshots; `None` when the store is busy.
+    pub(super) fn snapshot_paths(&self) -> Option<Vec<String>> {
+        self.recovery.ask(QUESTION_PATIENCE, |store| store.paths())
     }
 
     /// Waits for the snapshots still queued, before a quit or a change of
@@ -268,8 +323,12 @@ impl Workspace {
         self.flush_save(cx);
         self.make_way(Modal::FileRecovery, window, cx);
         let snapshots_state = state.clone();
+        let paths = state.snapshot_paths().unwrap_or_else(|| {
+            self.report(BUSY_NOTICE.to_string(), cx);
+            Vec::new()
+        });
         let source = Source {
-            paths: state.snapshot_paths(),
+            paths,
             snapshots: Arc::new(move |p| snapshots_state.snapshots_of(p)),
         };
         let view = cx.new(|cx| RecoveryModal::new(source, &query, window, cx));
@@ -372,12 +431,12 @@ mod tests {
         let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
         state.take_snapshot("Note.md", "one\n");
         state.take_snapshot("Other.md", "other\n");
-        assert_eq!(state.snapshot_paths(), ["Note.md", "Other.md"]);
+        assert_eq!(state.snapshot_paths().unwrap(), ["Note.md", "Other.md"]);
         state.clear_snapshots().unwrap();
-        assert!(state.snapshot_paths().is_empty());
+        assert!(state.snapshot_paths().unwrap().is_empty());
         assert!(state.snapshots_of("Note.md").is_empty());
         state.take_snapshot("Note.md", "one\n");
-        assert_eq!(state.snapshot_paths(), ["Note.md"]);
+        assert_eq!(state.snapshot_paths().unwrap(), ["Note.md"]);
         assert_eq!(CLEARED_NOTICE, "Local history cleared.");
     }
 
@@ -395,7 +454,7 @@ mod tests {
         state.take_snapshot("Note.md", "Version two.\n");
         state.take_snapshot("pic.png", "x");
         state.take_snapshot("Board.canvas", "{}");
-        assert_eq!(state.snapshot_paths(), ["Board.canvas", "Note.md"]);
+        assert_eq!(state.snapshot_paths().unwrap(), ["Board.canvas", "Note.md"]);
         std::fs::write(root.join("Note.md"), "Version three.\n").unwrap();
         let mut of = state.snapshots_of("Note.md");
         assert_eq!(of.len(), 1);
@@ -445,12 +504,44 @@ mod tests {
         let text = std::fs::read_to_string(&file).unwrap();
         assert!(!text.contains("Old.md"));
         assert_eq!(text.lines().count(), 21);
-        let paths = recovery.ask(|store| store.paths()).unwrap();
+        let paths = recovery
+            .ask(QUESTION_PATIENCE, |store| store.paths())
+            .unwrap();
         assert_eq!(paths.len(), 21);
         assert_eq!(paths[0], "Kept.md");
         recovery.queue(|_| panic!("the store's thread dies"));
         assert!(!recovery.flush());
-        assert!(recovery.ask(|store| store.paths()).is_none());
+        assert!(recovery
+            .ask(QUESTION_PATIENCE, |store| store.paths())
+            .is_none());
+    }
+
+    /// A store that does not answer in time (it waits on another Scoria's
+    /// lock) holds the window up no longer than the patience: the modal's
+    /// questions come back empty and say so, Clear fails with a notice.
+    #[test]
+    fn a_busy_store_holds_the_window_up_for_a_moment_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+        state.take_snapshot("Note.md", "one\n");
+        let block = |for_: std::time::Duration| {
+            state
+                .recovery
+                .queue(move |_| std::thread::sleep(for_ + std::time::Duration::from_millis(200)));
+        };
+        block(QUESTION_PATIENCE);
+        let started = std::time::Instant::now();
+        assert_eq!(state.snapshot_paths(), None);
+        assert!(started.elapsed() < QUESTION_PATIENCE * 2);
+        block(QUESTION_PATIENCE);
+        assert!(state.snapshots_of("Note.md").is_empty());
+        block(CLEAR_PATIENCE);
+        let err = state.clear_snapshots().unwrap_err();
+        assert_eq!(err.to_string(), "File recovery is busy");
+        // Once it is done, it answers, and nothing was lost or cleared.
+        assert!(state.recovery.flush());
+        assert_eq!(state.snapshot_paths().unwrap(), ["Note.md"]);
+        assert_eq!(state.snapshots_of("Note.md").len(), 1);
     }
 
     #[test]
@@ -464,6 +555,6 @@ mod tests {
         .unwrap();
         let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
         state.take_snapshot("Note.md", "x");
-        assert!(state.snapshot_paths().is_empty());
+        assert!(state.snapshot_paths().unwrap().is_empty());
     }
 }

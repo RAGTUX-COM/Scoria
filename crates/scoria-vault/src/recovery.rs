@@ -181,8 +181,9 @@ impl Index {
                 }
                 break;
             }
-            if let Some(head) = head {
-                self.push(&head.path, head.ts, offset, len);
+            match head {
+                Some(head) => self.push(&head.path, head.ts, offset, len),
+                None => self.salvage(&line, offset),
             }
             self.len = offset + len;
         }
@@ -191,6 +192,25 @@ impl Index {
             self.print = print(f, self.len)?;
         }
         Ok(())
+    }
+
+    /// The records of a line that is not one record: where an older Scoria
+    /// appended a snapshot straight onto a line a crash had cut after a
+    /// whole record (`{…}{…}`), each is indexed in its place, up to the
+    /// first that does not parse.
+    fn salvage(&mut self, line: &[u8], offset: u64) {
+        let mut records = serde_json::Deserializer::from_slice(line).into_iter::<Head>();
+        let mut start = 0;
+        while let Some(Ok(head)) = records.next() {
+            let end = records.byte_offset();
+            let skipped = line[start..end]
+                .iter()
+                .take_while(|b| b.is_ascii_whitespace())
+                .count();
+            let at = start + skipped;
+            self.push(&head.path, head.ts, offset + at as u64, (end - at) as u64);
+            start = end;
+        }
     }
 
     /// `path`'s entries, the open one included.
@@ -445,7 +465,10 @@ impl SnapshotStore {
             Some(file) => {
                 let mut line = serde_json::to_string(&record).map_err(std::io::Error::other)?;
                 line.push('\n');
-                let _lock = lock(file);
+                // Without the lock when another store keeps it too long:
+                // appends do not cut one another, and a prune looks again
+                // before its rename.
+                let _lock = lock(file, APPEND_PATIENCE);
                 append(file, line.as_bytes())?;
                 // The new line is indexed by the next question, with
                 // whatever another store appended around it.
@@ -470,7 +493,10 @@ impl SnapshotStore {
             self.memory.retain(|s| now - s.ts <= keep_ms);
             return Ok(before - self.memory.len());
         };
-        let _lock = lock(&file);
+        let held = match lock(&file, PRUNE_PATIENCE) {
+            Lock::Busy => return Ok(0),
+            lock => lock,
+        };
         self.sync()?;
         let Some(index) = self.index.take() else {
             return Ok(0);
@@ -494,7 +520,11 @@ impl SnapshotStore {
             // Replaced since the index was read.
             return Ok(0);
         }
-        sweep_temps(&file);
+        // Only under the lock, when no other prune that takes it can be
+        // writing one.
+        if matches!(held, Lock::Held(_)) {
+            sweep_temps(&file);
+        }
         let (tmp, out) = temp_beside(&file)?;
         let copied = copy_kept(&index, now, keep_ms, &mut src, out);
         let (fresh, rest, out) = match copied {
@@ -538,10 +568,12 @@ impl SnapshotStore {
         self.index = None;
         self.memory.clear();
         match &self.file {
-            Some(file) => {
-                let _lock = lock(file);
-                remove(file)
-            }
+            Some(file) => match lock(file, CLEAR_PATIENCE) {
+                Lock::Busy => Err(std::io::Error::other(
+                    "another Scoria is changing the local history; try again",
+                )),
+                _lock => remove(file),
+            },
             None => Ok(()),
         }
     }
@@ -565,9 +597,14 @@ fn copy_kept(
         line.resize(e.len as usize, 0);
         src.seek(SeekFrom::Start(e.offset))?;
         src.read_exact(&mut line)?;
+        // A record salvaged from inside a line becomes a line of its own.
+        if line.last() != Some(&b'\n') {
+            line.push(b'\n');
+        }
         out.write_all(&line)?;
-        fresh.push(&e.path, e.ts, fresh.len, e.len);
-        fresh.len += e.len;
+        let len = line.len() as u64;
+        fresh.push(&e.path, e.ts, fresh.len, len);
+        fresh.len += len;
     }
     src.seek(SeekFrom::Start(index.len))?;
     let rest = std::io::copy(src, &mut out)?;
@@ -580,23 +617,61 @@ fn copy_kept(
     Ok((fresh, rest, out))
 }
 
+/// How long a store waits for the lock another store holds, by what it
+/// would do with it. Never without end: a holder stopped half way (a
+/// debugger, a frozen machine) or a configuration folder on a share that
+/// stopped answering must not park the store's thread, and with it the
+/// window's questions.
+const APPEND_PATIENCE: std::time::Duration = patience(2_000);
+const PRUNE_PATIENCE: std::time::Duration = patience(2_000);
+const CLEAR_PATIENCE: std::time::Duration = patience(5_000);
+
+/// `ms`, or a quarter of it in tests.
+const fn patience(ms: u64) -> std::time::Duration {
+    std::time::Duration::from_millis(if cfg!(test) { ms / 4 } else { ms })
+}
+
+/// The lock of [`lock`].
+enum Lock {
+    /// Held until dropped.
+    Held(#[allow(dead_code)] File),
+    /// The file system has no locks (or the lock file cannot be made): the
+    /// store goes on without.
+    Unsupported,
+    /// Another store kept it past the patience given.
+    Busy,
+}
+
 /// The lock a store holds while it appends, prunes or clears: an advisory
-/// lock on `<file>.lock`, which is never removed. `None` where the file
-/// system has no locks, and the store goes on without.
-fn lock(file: &Path) -> Option<File> {
+/// lock on `<file>.lock`, which is never removed, asked for again and again
+/// for at most `patience`.
+fn lock(file: &Path, patience: std::time::Duration) -> Lock {
     if let Some(dir) = file.parent() {
-        std::fs::create_dir_all(dir).ok()?;
+        if std::fs::create_dir_all(dir).is_err() {
+            return Lock::Unsupported;
+        }
     }
     let mut name = file.as_os_str().to_os_string();
     name.push(".lock");
-    let lock = std::fs::OpenOptions::new()
+    let Ok(lock) = std::fs::OpenOptions::new()
         .create(true)
         .truncate(false)
         .write(true)
         .open(name)
-        .ok()?;
-    lock.lock().ok()?;
-    Some(lock)
+    else {
+        return Lock::Unsupported;
+    };
+    let until = std::time::Instant::now() + patience;
+    loop {
+        match lock.try_lock() {
+            Ok(()) => return Lock::Held(lock),
+            Err(std::fs::TryLockError::WouldBlock) if std::time::Instant::now() < until => {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            Err(std::fs::TryLockError::WouldBlock) => return Lock::Busy,
+            Err(std::fs::TryLockError::Error(_)) => return Lock::Unsupported,
+        }
+    }
 }
 
 /// A new temporary file beside `file`, named as the config files' are
@@ -1245,24 +1320,94 @@ mod tests {
         assert_eq!(old_reader(&file).len(), 3);
     }
 
-    /// While another store holds the lock (a prune of another Scoria), an
-    /// append waits for it.
+    /// The lock, held as another Scoria's store holds it while it prunes.
+    fn held(file: &Path) -> File {
+        match lock(file, std::time::Duration::ZERO) {
+            Lock::Held(f) => f,
+            _ => panic!("no lock in a temporary folder"),
+        }
+    }
+
+    /// While another store holds the lock for a moment (a prune of another
+    /// Scoria), an append waits for it.
     #[test]
     fn an_append_waits_for_the_lock() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("v.jsonl");
-        let held = lock(&file).expect("a lock in a temporary folder");
+        let lock = held(&file);
         let other = file.clone();
         let writer = std::thread::spawn(move || {
             SnapshotStore::at(Some(other))
                 .snapshot("A.md", "a", 1000, 0)
                 .unwrap()
         });
-        std::thread::sleep(std::time::Duration::from_millis(150));
+        std::thread::sleep(APPEND_PATIENCE / 5);
         assert!(!file.exists());
-        drop(held);
+        drop(lock);
         assert!(writer.join().unwrap());
         assert_eq!(old_reader(&file).len(), 1);
+    }
+
+    /// A lock kept past the patience (a holder stopped half way, a share
+    /// that stopped answering) parks nothing: an append goes on without it,
+    /// a prune is left for another time, a clear says it could not.
+    #[test]
+    fn a_lock_kept_too_long_parks_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("v.jsonl");
+        std::fs::write(
+            &file,
+            [line("A.md", 0, "a"), line("B.md", 1000, "b")].concat(),
+        )
+        .unwrap();
+        let lock = held(&file);
+        let mut store = SnapshotStore::at(Some(file.clone()));
+
+        let started = std::time::Instant::now();
+        assert!(store.snapshot("C.md", "c", 2000, 0).unwrap());
+        assert!(started.elapsed() >= APPEND_PATIENCE);
+        assert_eq!(old_reader(&file).len(), 3);
+
+        let started = std::time::Instant::now();
+        assert_eq!(store.prune(2000, 1500).unwrap(), 0);
+        assert!(started.elapsed() >= PRUNE_PATIENCE);
+        assert_eq!(old_reader(&file).len(), 3);
+
+        let started = std::time::Instant::now();
+        assert!(store.clear().is_err());
+        assert!(started.elapsed() >= CLEAR_PATIENCE);
+        assert_eq!(old_reader(&file).len(), 3);
+
+        drop(lock);
+        assert_eq!(store.prune(2000, 1500).unwrap(), 1);
+        store.clear().unwrap();
+        assert!(!file.exists());
+    }
+
+    /// An older Scoria appended a snapshot straight onto a line a crash had
+    /// cut after a whole record: both records are shown, and a prune makes
+    /// each a line of its own.
+    #[test]
+    fn two_records_on_one_line_are_both_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("v.jsonl");
+        let (a, b, c) = (
+            line("A.md", 0, "a"),
+            line("B.md", 1000, "b"),
+            line("C.md", 1500, "c"),
+        );
+        let d = b.trim_end().replace("B.md", "D.md");
+        std::fs::write(&file, format!("{a}{d}{b}{c}")).unwrap();
+        let mut store = SnapshotStore::at(Some(file.clone()));
+        assert_eq!(store.paths(), ["A.md", "B.md", "C.md", "D.md"]);
+        assert_eq!(store.of("D.md")[0].data, "b");
+        assert_eq!(store.of("B.md")[0].data, "b");
+        // The old release reads neither of the two.
+        assert_eq!(old_reader(&file).len(), 2);
+        assert_eq!(store.prune(2000, 1500).unwrap(), 1);
+        let paths: Vec<_> = old_reader(&file).into_iter().map(|s| s.path).collect();
+        assert_eq!(paths, ["D.md", "B.md", "C.md"]);
+        assert_eq!(store.paths(), ["B.md", "C.md", "D.md"]);
     }
 
     /// Two prunes never share a temporary file, and one left by a prune

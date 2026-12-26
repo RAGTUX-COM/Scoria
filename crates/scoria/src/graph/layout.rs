@@ -149,39 +149,62 @@ impl Layout {
     /// Runs `steps` simulation steps on the layout behind `shared` without
     /// holding its lock while they run, and returns whether it has settled.
     ///
-    /// The lock is taken twice, briefly: to copy the bodies out, and to put
-    /// the moved ones back. A step at 15,000 nodes takes tens of
+    /// The lock is taken twice, briefly: to copy the bodies out
+    /// ([`Layout::detach`]), and to put the moved ones back
+    /// ([`Layout::merge`]). A step at 15,000 nodes takes tens of
     /// milliseconds, and the UI thread locks the same layout to paint, hit
     /// test and frame it, so stepping under the lock stalled every frame for
-    /// as long as the step ran. Whatever the UI thread did to the layout in
-    /// the meantime wins: a body pinned (being dragged) keeps the place it
-    /// was dragged to, a body pinned when the copy was made keeps the place
-    /// the UI thread left it, and a reheat or a new set of forces is kept.
+    /// as long as the step ran.
     pub fn step_shared(shared: &Mutex<Layout>, steps: usize) -> bool {
-        let mut work = {
-            let l = shared.lock().unwrap_or_else(|e| e.into_inner());
-            if l.is_settled() || l.bodies.is_empty() {
-                return true;
-            }
-            Layout {
-                bodies: l.bodies.clone(),
-                edges: l.edges.clone(),
-                forces: l.forces,
-                alpha: l.alpha,
-                iterations: l.iterations,
-            }
+        let Some(mut detached) = shared.lock().unwrap_or_else(|e| e.into_inner()).detach() else {
+            return true;
         };
-        let (alpha_before, forces_before) = (work.alpha, work.forces);
-        let pinned_before: Vec<bool> = work.bodies.iter().map(|b| b.pinned).collect();
-        for _ in 0..steps {
-            work.step();
+        detached.step(steps);
+        shared
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .merge(detached)
+    }
+
+    /// A copy of the layout to step away from it; `None` once it has
+    /// settled, or with no bodies.
+    pub fn detach(&self) -> Option<Detached> {
+        if self.is_settled() || self.bodies.is_empty() {
+            return None;
         }
-        let mut l = shared.lock().unwrap_or_else(|e| e.into_inner());
-        if l.bodies.len() != work.bodies.len() {
-            return l.is_settled();
+        Some(Detached {
+            work: Layout {
+                bodies: self.bodies.clone(),
+                edges: self.edges.clone(),
+                forces: self.forces,
+                alpha: self.alpha,
+                iterations: self.iterations,
+            },
+            at: self.bodies.iter().map(|b| (b.x, b.y)).collect(),
+            alpha: self.alpha,
+            forces: self.forces,
+        })
+    }
+
+    /// Takes back the positions a [`Detached`] copy stepped to, and returns
+    /// whether the layout has settled.
+    ///
+    /// Whatever the UI thread did to the layout in the meantime wins: a body
+    /// pinned now (being dragged) keeps its place, and so does one the UI
+    /// moved since the copy, which is a drag that began and ended inside
+    /// the steps; a reheat or a new set of forces is not cooled away.
+    pub fn merge(&mut self, detached: Detached) -> bool {
+        let Detached {
+            work,
+            at,
+            alpha,
+            forces,
+        } = detached;
+        if self.bodies.len() != work.bodies.len() {
+            return self.is_settled();
         }
-        for ((now, moved), was_pinned) in l.bodies.iter_mut().zip(&work.bodies).zip(pinned_before) {
-            if now.pinned || was_pinned {
+        for ((now, moved), was) in self.bodies.iter_mut().zip(&work.bodies).zip(at) {
+            if now.pinned || (now.x, now.y) != was {
                 continue;
             }
             now.x = moved.x;
@@ -189,13 +212,11 @@ impl Layout {
             now.vx = moved.vx;
             now.vy = moved.vy;
         }
-        // A reheat or a slider moved while the steps ran outranks the
-        // cooling they did.
-        if l.alpha == alpha_before && l.forces == forces_before {
-            l.alpha = work.alpha;
+        if self.alpha == alpha && self.forces == forces {
+            self.alpha = work.alpha;
         }
-        l.iterations = work.iterations;
-        l.is_settled()
+        self.iterations = work.iterations;
+        self.is_settled()
     }
 
     /// Bounding box of all bodies: `(min_x, min_y, max_x, max_y)`.
@@ -211,6 +232,25 @@ impl Layout {
             (0.0, 0.0, 0.0, 0.0)
         } else {
             out
+        }
+    }
+}
+
+/// A copy of a [`Layout`] being stepped apart from it, with what the
+/// layout was when it was taken, for [`Layout::merge`].
+pub struct Detached {
+    work: Layout,
+    /// Each body's position when the copy was taken.
+    at: Vec<(f32, f32)>,
+    alpha: f32,
+    forces: Forces,
+}
+
+impl Detached {
+    /// `steps` simulation steps of the copy.
+    pub fn step(&mut self, steps: usize) {
+        for _ in 0..steps {
+            self.work.step();
         }
     }
 }
@@ -460,6 +500,63 @@ mod tests {
         assert!(Layout::step_shared(&shared, 2));
         shared.lock().unwrap().reheat();
         assert!(!Layout::step_shared(&shared, 2));
+    }
+
+    /// A three-body layout, a copy of it taken, the copy stepped: what the
+    /// UI does between that and the merge is the test.
+    fn mid_step() -> (Layout, Detached) {
+        let layout = Layout::new(3, vec![(0, 1), (1, 2)], Forces::default());
+        let mut detached = layout.detach().unwrap();
+        detached.step(2);
+        (layout, detached)
+    }
+
+    #[test]
+    fn a_reheat_during_a_step_is_not_cooled_away() {
+        let mut layout = Layout::new(3, vec![(0, 1), (1, 2)], Forces::default());
+        layout.alpha = 0.1;
+        let mut detached = layout.detach().unwrap();
+        detached.step(2);
+        layout.reheat();
+        layout.merge(detached);
+        assert_eq!(layout.alpha, 0.3);
+    }
+
+    #[test]
+    fn a_forces_change_during_a_step_keeps_its_heat() {
+        let (mut layout, detached) = mid_step();
+        layout.forces.repel = 20.0;
+        layout.merge(detached);
+        assert_eq!(layout.alpha, 1.0);
+        // Without one, the steps' cooling is taken.
+        let (mut layout, detached) = mid_step();
+        layout.merge(detached);
+        assert!(layout.alpha < 1.0);
+    }
+
+    #[test]
+    fn a_body_pinned_during_a_step_stays_where_it_was() {
+        let (mut layout, detached) = mid_step();
+        let before = (layout.bodies[1].x, layout.bodies[1].y);
+        layout.bodies[1].pinned = true;
+        layout.merge(detached);
+        assert_eq!((layout.bodies[1].x, layout.bodies[1].y), before);
+        // The others moved.
+        let start = &Layout::new(3, Vec::new(), Forces::default()).bodies[2];
+        assert_ne!((layout.bodies[2].x, layout.bodies[2].y), (start.x, start.y));
+    }
+
+    #[test]
+    fn a_drag_inside_one_step_keeps_its_drop_point() {
+        // Pinned, moved and let go again, all while the copy was stepping:
+        // the body is not pinned at either end, and still keeps its place.
+        let (mut layout, detached) = mid_step();
+        layout.bodies[1].pinned = true;
+        layout.bodies[1].x = 9999.0;
+        layout.bodies[1].y = 9999.0;
+        layout.bodies[1].pinned = false;
+        layout.merge(detached);
+        assert_eq!((layout.bodies[1].x, layout.bodies[1].y), (9999.0, 9999.0));
     }
 
     #[test]

@@ -336,14 +336,14 @@ pub struct Node {
 }
 
 /// A node's radius at scale 1, from its link count and `nodeSizeMultiplier`.
-pub(super) fn node_radius(degree: usize, mult: f32) -> f32 {
+pub(crate) fn node_radius(degree: usize, mult: f32) -> f32 {
     (2.5 + (degree as f32).sqrt() * 1.2) * mult
 }
 
 /// The theme colours the graph is drawn in, copied out so the bitmap drawn
 /// off the UI thread uses the same ones.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Palette {
+pub(crate) struct Palette {
     /// Obsidian's `.graph-view.color-line`, `--graph-line`.
     pub line: Hsla,
     /// `.color-arrow` is `--text-normal`, at half opacity when drawn.
@@ -357,7 +357,7 @@ pub(super) struct Palette {
 }
 
 impl Palette {
-    fn of(theme: &Theme) -> Palette {
+    pub(crate) fn of(theme: &Theme) -> Palette {
         let t = &theme.tokens;
         Palette {
             line: t.graph_line,
@@ -377,7 +377,7 @@ impl Palette {
 /// `.graph-view.color-fill-*` (probe of 2026-11-04): an unresolved note is
 /// its colour at half opacity; the open note is `--graph-node-focused` and a
 /// hovered one `.color-fill-highlight`, the interactive accent.
-pub(super) fn node_color(
+pub(crate) fn node_color(
     node: &Node,
     i: usize,
     hovered: Option<usize>,
@@ -875,6 +875,12 @@ impl GraphView {
                 // The vault changed under a timelapse: the new graph is
                 // shown whole.
                 view.timelapse = None;
+                // A bitmap of the graph before a filter or a vault change
+                // is not a stand-in for the new one. A timelapse step keeps
+                // its bitmap: the graph only grows by a node.
+                if let Some(old) = view.raster.take() {
+                    cx.drop_image(old.image, None);
+                }
                 view.apply(built, cx);
             })
             .ok();
@@ -2781,7 +2787,9 @@ fn paint_graph(
             ),
             size: (f32::from(bounds.size.width), f32::from(bounds.size.height)),
             scale_factor: window.scale_factor(),
-            hovered,
+            // Hover is painted over the bitmap as shapes, so moving the
+            // pointer or dragging never waits for a new one.
+            hovered: None,
             current: current_ix,
             line_mult,
             node_mult: view.config.node_size_multiplier.unwrap_or(1.0),
@@ -2841,38 +2849,94 @@ fn paint_graph(
     let visible_edges = edges.iter().filter(|e| edge_visible(e)).count();
     let visible_nodes = (0..nodes.len()).filter(|&i| node_visible(i)).count();
     let as_bitmap = visible_edges > RASTER_EDGES || visible_nodes > RASTER_NODES;
-    // A bitmap of an earlier layout is still shown until this one's comes:
-    // a timelapse or a rebuild replaces the layout faster than a bitmap is
-    // drawn. With none at all yet, a graph not far over the line is painted
-    // as shapes for the frame or two the first one takes; a larger one shows
-    // only its labels until it comes.
-    let raster = raster.filter(|_| as_bitmap);
+    // A bitmap of an earlier layout of the same graph is still shown until
+    // this one's comes: a timelapse replaces the layout faster than a bitmap
+    // is drawn (a rebuild drops it). One whose camera is too far from this
+    // one to stand in for it, after a zoom or a pan made while the graph
+    // was drawn as shapes, is not shown. With no bitmap, a graph not far
+    // over the line is painted as shapes for the frame or two the next one
+    // takes; a larger one shows only its labels until it comes.
+    let fresh = raster.as_ref().is_some_and(|(drawn, _)| *drawn == key);
+    let raster = raster.and_then(|(drawn, image)| {
+        let placed = placed_bitmap(&drawn, &key, bounds)?;
+        as_bitmap.then_some((placed, image))
+    });
     let shapes = !as_bitmap
         || (raster.is_none()
             && visible_edges <= 4 * RASTER_EDGES
             && visible_nodes <= 4 * RASTER_NODES);
-    if as_bitmap && !raster_busy && raster.as_ref().is_none_or(|(k, _)| *k != key) {
+    if as_bitmap && !raster_busy && !fresh {
         let key = key.clone();
         entity.update(cx, |view, cx| view.request_raster(key, cx));
     }
     window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
-        if let Some((drawn, image)) = &raster {
+        // Edges reach thousands of pixels past the canvas when it is zoomed
+        // in, and gpui's cost for a path grows with its drawn length: each
+        // is cut to the canvas, a few pixels over so its ends stay hidden.
+        let clip_to = bounds.dilate(px(4.));
+        let clipped = |pa: Point<Pixels>, pb: Point<Pixels>| clip_segment(pa, pb, clip_to);
+        // Edges with both ends in `highlight`: drawn in the accent.
+        let paint_bright = |window: &mut Window| {
+            let mut bright = PathBuilder::stroke(px(1.5 * line_mult));
+            let mut bright_heads = PathBuilder::fill();
+            let mut any = false;
+            for edge in edges.iter() {
+                let &(a, b) = edge;
+                if !edge_visible(edge)
+                    || !highlight.contains(&(a as usize))
+                    || !highlight.contains(&(b as usize))
+                {
+                    continue;
+                }
+                let (pa, pb) = (positions[a as usize], positions[b as usize]);
+                let Some((ca, cb)) = clipped(pa, pb) else {
+                    continue;
+                };
+                any = true;
+                bright.move_to(ca);
+                bright.line_to(cb);
+                if arrows {
+                    let r = radii[b as usize] * node_scale;
+                    if let Some([tip, left, right]) = arrowhead(pa, pb, r, 4.0 + 2.0 * line_mult) {
+                        bright_heads.move_to(tip);
+                        bright_heads.line_to(left);
+                        bright_heads.line_to(right);
+                        bright_heads.close();
+                    }
+                }
+            }
+            if any {
+                if let Ok(path) = bright.build() {
+                    window.paint_path(path, palette.accent);
+                }
+                if arrows {
+                    if let Ok(path) = bright_heads.build() {
+                        window.paint_path(path, palette.accent);
+                    }
+                }
+            }
+        };
+        if let Some((placed, image)) = &raster {
             // A bitmap from an earlier camera is moved and scaled to this
             // one until the next is ready.
-            let k = key.scale / drawn.scale.max(f32::MIN_POSITIVE);
-            let origin = point(
-                bounds.origin.x + px(key.center.0 - drawn.center.0 * k),
-                bounds.origin.y + px(key.center.1 - drawn.center.1 * k),
-            );
-            let size = size(px(drawn.size.0 * k), px(drawn.size.1 * k));
             let _ = window.paint_image(
                 bounds,
-                Bounds::new(origin, size),
+                *placed,
                 gpui::Corners::default(),
                 image.clone(),
                 0,
                 false,
             );
+            if hovered.is_some() {
+                // The bitmap is drawn without hover. The rest of the graph
+                // fades under a veil of the background, which leaves it at
+                // about the third of its strength the shapes' fade does,
+                // and the hovered node's links go over it.
+                let mut veil = theme.tokens.background_primary;
+                veil.a = HOVER_VEIL;
+                window.paint_quad(fill(bounds, veil));
+                paint_bright(window);
+            }
         }
         if shapes {
             // Edges: one stroked path for plain ones, one for highlighted.
@@ -2900,8 +2964,12 @@ fn paint_graph(
                     any_plain = true;
                     (&mut plain, &mut plain_heads)
                 };
-                line.move_to(pa);
-                line.line_to(pb);
+                if let Some((ca, cb)) = clipped(pa, pb) {
+                    line.move_to(ca);
+                    line.line_to(cb);
+                }
+                // The arrowhead from the edge's true ends, so it sits on the
+                // target's rim.
                 if arrows {
                     let r = radii[b as usize] * node_scale;
                     if let Some([tip, left, right]) = arrowhead(pa, pb, r, 4.0 + 2.0 * line_mult) {
@@ -2944,6 +3012,7 @@ fn paint_graph(
         }
         // Nodes, and their labels.
         let any_labels = hovered.is_some() || current_ix.is_some() || scale >= label_from;
+        let over_bitmap = raster.is_some() && hovered.is_some();
         if !shapes && !any_labels {
             return;
         }
@@ -2957,7 +3026,7 @@ fn paint_graph(
             let p = positions[i];
             let r = px(radii[i] * node_scale);
             let dim = hovered.is_some() && !highlight.contains(&i);
-            if shapes {
+            if shapes || (over_bitmap && !dim) {
                 let color = node_color(node, i, hovered, current_ix, dim, &palette);
                 let d = r * 2.;
                 let mut quad = fill(Bounds::new(point(p.x - r, p.y - r), size(d, d)), color);
@@ -2990,6 +3059,75 @@ fn paint_graph(
             }
         }
     });
+}
+
+/// How opaque the veil over a bitmap is while a node is hovered: the shapes
+/// fade an edge to 0.4 of its strength and a node to 0.3.
+const HOVER_VEIL: f32 = 0.65;
+
+/// Where bitmap `drawn` goes for the camera in `key`: moved and scaled from
+/// its own. `None` when it is too far off to stand in, scaled more than
+/// twice either way or covering under three quarters of the canvas.
+fn placed_bitmap(
+    drawn: &RasterKey,
+    key: &RasterKey,
+    bounds: Bounds<Pixels>,
+) -> Option<Bounds<Pixels>> {
+    let k = key.scale / drawn.scale.max(f32::MIN_POSITIVE);
+    if !(0.5..=2.0).contains(&k) {
+        return None;
+    }
+    let placed = Bounds::new(
+        point(
+            bounds.origin.x + px(key.center.0 - drawn.center.0 * k),
+            bounds.origin.y + px(key.center.1 - drawn.center.1 * k),
+        ),
+        size(px(drawn.size.0 * k), px(drawn.size.1 * k)),
+    );
+    let shown = placed.intersect(&bounds);
+    let area =
+        |b: Bounds<Pixels>| f32::from(b.size.width).max(0.0) * f32::from(b.size.height).max(0.0);
+    (area(shown) >= 0.75 * area(bounds)).then_some(placed)
+}
+
+/// The part of the segment from `a` to `b` inside `rect` (Liang-Barsky), or
+/// `None` when none of it is.
+fn clip_segment(
+    a: Point<Pixels>,
+    b: Point<Pixels>,
+    rect: Bounds<Pixels>,
+) -> Option<(Point<Pixels>, Point<Pixels>)> {
+    let (x0, y0) = (f32::from(a.x), f32::from(a.y));
+    let (dx, dy) = (f32::from(b.x) - x0, f32::from(b.y) - y0);
+    let (mut t0, mut t1) = (0.0f32, 1.0f32);
+    for (p, q) in [
+        (-dx, x0 - f32::from(rect.left())),
+        (dx, f32::from(rect.right()) - x0),
+        (-dy, y0 - f32::from(rect.top())),
+        (dy, f32::from(rect.bottom()) - y0),
+    ] {
+        if p == 0.0 {
+            if q < 0.0 {
+                return None;
+            }
+        } else {
+            let t = q / p;
+            if p < 0.0 {
+                t0 = t0.max(t);
+            } else {
+                t1 = t1.min(t);
+            }
+        }
+    }
+    if t0 > t1 {
+        return None;
+    }
+    // An end already inside is kept exactly as it was.
+    let at = |t: f32| point(px(x0 + t * dx), px(y0 + t * dy));
+    Some((
+        if t0 == 0.0 { a } else { at(t0) },
+        if t1 == 1.0 { b } else { at(t1) },
+    ))
 }
 
 /// [`raster::arrowhead`] in pixels.
@@ -3419,5 +3557,61 @@ mod tests {
         assert_eq!(Slider::Depth.key(), "localJumps");
         assert_eq!(Slider::Depth.value_at(0.3), 2.0);
         assert_eq!(Slider::Depth.value_at(1.0), 5.0);
+    }
+
+    #[test]
+    fn an_edge_is_cut_to_the_canvas_and_an_end_inside_is_kept_exactly() {
+        let rect = Bounds::new(point(px(0.), px(0.)), size(px(100.), px(50.)));
+        let p = |x: f32, y: f32| point(px(x), px(y));
+        // One end inside, the other far off to the right: cut at x = 100.
+        let (a, b) = clip_segment(p(10.3, 20.7), p(10_010.3, 20.7), rect).unwrap();
+        assert_eq!(a, p(10.3, 20.7));
+        assert!((f32::from(b.x) - 100.0).abs() < 1e-3);
+        assert_eq!(b.y, px(20.7));
+        // Both ends inside: untouched.
+        assert_eq!(
+            clip_segment(p(1., 2.), p(3., 4.), rect),
+            Some((p(1., 2.), p(3., 4.)))
+        );
+        // Passing outside the corner: nothing.
+        assert_eq!(clip_segment(p(90., -40.), p(140., 10.), rect), None);
+    }
+
+    #[test]
+    fn a_bitmap_from_a_far_camera_is_not_a_stand_in() {
+        let bounds = Bounds::new(point(px(10.), px(20.)), size(px(400.), px(300.)));
+        let drawn = |scale: f32, center: (f32, f32)| raster::RasterKey {
+            serial: 1,
+            iterations: 0,
+            scale,
+            center,
+            size: (400., 300.),
+            scale_factor: 1.,
+            hovered: None,
+            current: None,
+            line_mult: 1.,
+            node_mult: 1.,
+            arrows: false,
+            palette: Palette {
+                line: gpui::black(),
+                arrow: gpui::black(),
+                accent: gpui::black(),
+                node: gpui::black(),
+                attachment: gpui::black(),
+                unresolved: gpui::black(),
+                tag: gpui::black(),
+                focused: gpui::black(),
+            },
+        };
+        let now = drawn(1.0, (200., 150.));
+        // The same camera: exactly the canvas.
+        assert_eq!(placed_bitmap(&now, &now, bounds), Some(bounds));
+        // Zoomed in 1.25 about the centre: grown about the centre.
+        let placed = placed_bitmap(&drawn(0.8, (200., 150.)), &now, bounds).unwrap();
+        assert_eq!(placed.size, size(px(500.), px(375.)));
+        assert_eq!(placed.center(), bounds.center());
+        // Panned by half the canvas, or zoomed 2.5 times: not shown.
+        assert_eq!(placed_bitmap(&drawn(1.0, (0., 150.)), &now, bounds), None);
+        assert_eq!(placed_bitmap(&drawn(0.4, (200., 150.)), &now, bounds), None);
     }
 }

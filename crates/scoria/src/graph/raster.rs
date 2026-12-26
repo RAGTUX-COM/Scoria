@@ -20,16 +20,16 @@ use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
 /// Edges on screen above which the graph is drawn as a bitmap. Vector edges
 /// cost the UI thread about 2.8 ms per thousand on the benchmark machine, so
 /// a graph at this many stays well inside a frame.
-pub(super) const RASTER_EDGES: usize = 4000;
+pub(crate) const RASTER_EDGES: usize = 4000;
 /// Nodes on screen above which the graph is drawn as a bitmap: each one is a
 /// quad gpui files in its scene's bounds tree, about 2.7 ms per thousand.
-pub(super) const RASTER_NODES: usize = 2000;
+pub(crate) const RASTER_NODES: usize = 2000;
 
 /// Everything a bitmap depends on. A finished bitmap whose key differs from
 /// the current one is stale: it is still painted, moved and scaled to the
 /// current camera, while the next one is drawn.
 #[derive(Debug, Clone, PartialEq)]
-pub(super) struct RasterKey {
+pub(crate) struct RasterKey {
     /// Which layout the positions come from; it changes when the view
     /// replaces its layout.
     pub serial: u64,
@@ -50,7 +50,7 @@ pub(super) struct RasterKey {
 }
 
 /// One bitmap to draw: the key, and the graph as it was when it was asked for.
-pub(super) struct RasterJob {
+pub(crate) struct RasterJob {
     pub key: RasterKey,
     /// World positions, one per node.
     pub positions: Vec<(f32, f32)>,
@@ -61,7 +61,7 @@ pub(super) struct RasterJob {
 
 /// A drawn bitmap: straight-alpha BGRA, which is what a gpui `RenderImage`
 /// holds, `width` by `height` device pixels.
-pub(super) struct Bitmap {
+pub(crate) struct Bitmap {
     pub width: u32,
     pub height: u32,
     pub bgra: Vec<u8>,
@@ -69,7 +69,7 @@ pub(super) struct Bitmap {
 
 impl Bitmap {
     /// The bitmap as the image gpui paints.
-    pub(super) fn into_image(self) -> Option<Arc<RenderImage>> {
+    pub(crate) fn into_image(self) -> Option<Arc<RenderImage>> {
         let buffer = image::RgbaImage::from_raw(self.width, self.height, self.bgra)?;
         Some(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))
     }
@@ -152,8 +152,10 @@ impl Strip<'_> {
 /// The union of `segments`, each `width` device pixels wide, in `color`.
 ///
 /// gpui fills every edge of one colour as a single path, so where edges
-/// cross the colour is laid down once rather than built up; taking each
-/// pixel's greatest coverage over the segments does the same.
+/// cross the colour is laid down once rather than built up. Each pixel's
+/// coverages are summed and capped at full: two lines half over a pixel
+/// cover it, as the union does, where the greater of the two left a dense
+/// mesh speckled.
 fn stroke_union(strip: &mut Strip, segments: &[Segment], width: f32, color: Premul) {
     let rows = strip.rows();
     let w = strip.width;
@@ -234,7 +236,7 @@ fn stroke_union(strip: &mut Strip, segments: &[Segment], width: f32, color: Prem
                 }
                 // No branch on `c > 0`: about half the pixels walked are
                 // just outside the line, and the cast saturates at zero.
-                *cell = (*cell).max((c * 255.0) as u8);
+                *cell = cell.saturating_add((c * 255.0) as u8);
                 across -= uy;
                 along += ux;
             }
@@ -323,7 +325,7 @@ fn by_strips(pixmap: &mut Pixmap, draw: impl Fn(&mut Strip) + Sync) {
 /// The edges and the nodes are drawn by hand, a strip of rows per worker:
 /// tiny-skia's anti-aliased hairlines took about 900 ms for the benchmark
 /// vault's 100,000 edges. The arrowheads, off by default, are tiny-skia's.
-pub(super) fn rasterize(job: &RasterJob) -> Option<Bitmap> {
+pub(crate) fn rasterize(job: &RasterJob) -> Option<Bitmap> {
     let key = &job.key;
     let sf = key.scale_factor;
     let width = (key.size.0 * sf).round().max(1.0) as u32;
@@ -454,7 +456,7 @@ pub(super) fn rasterize(job: &RasterJob) -> Option<Bitmap> {
 /// The three corners of an arrowhead on the edge from `from` to `to`, its
 /// tip `radius` short of `to` so it sits on the node's rim; `None` for an
 /// edge too short to carry one.
-pub(super) fn arrowhead(
+pub(crate) fn arrowhead(
     from: (f32, f32),
     to: (f32, f32),
     radius: f32,

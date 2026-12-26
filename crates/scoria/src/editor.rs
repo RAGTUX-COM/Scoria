@@ -837,6 +837,43 @@ fn hit_row(visible: &[VisibleLine], y: Pixels, lines: usize) -> Option<(VisibleL
 /// message on a line, padded 4 px above and below, as the reading view's.
 const MISSING_BOX_HEIGHT: f32 = 30.;
 
+/// One pass of painting a line's text ([`Shaped::text_bands`]): where
+/// from, at what line height, clipped to which band.
+type TextPass = (Point<Pixels>, Pixels, Option<Bounds<Pixels>>);
+
+/// [`Shaped::text_bands`] for a line at `origin` of `rows` rows, each `rh`
+/// tall plus its lift.
+fn text_passes(
+    origin: Point<Pixels>,
+    rh: Pixels,
+    lifts: &[Pixels],
+    rows: usize,
+    gap: Pixels,
+) -> Vec<TextPass> {
+    if lifts.iter().all(|l| *l <= px(0.)) {
+        return vec![(origin, rh, None)];
+    }
+    let text_top = |r: usize| row_top(rh, lifts, r) + row_lift(lifts, r);
+    if rows == 1 {
+        return vec![(point(origin.x, origin.y + text_top(0)), rh, None)];
+    }
+    let height = rh + gap * 2.;
+    (0..rows)
+        .map(|r| {
+            let top = origin.y + text_top(r);
+            let band = Bounds::new(
+                point(origin.x - px(10_000.), top - gap),
+                size(px(20_000.), height),
+            );
+            (
+                point(origin.x, top - gap - height * r as f32),
+                height,
+                Some(band),
+            )
+        })
+        .collect()
+}
+
 struct Shaped {
     display: DisplayLine,
     /// The whole line as gpui shaped it: wrapped at the text's width when
@@ -872,32 +909,22 @@ impl Shaped {
         self.row_height + row_lift(&self.lifts, row)
     }
 
-    /// Where to paint the text from so that each row stands on its own
-    /// foot, given where the line is: one origin for the whole line when
-    /// its rows are evenly spaced, and otherwise one per row, each with the
-    /// band of that row's text that the paint is clipped to, since gpui
-    /// paints a wrapped line's rows one `row_height` apart.
-    fn text_bands(&self, origin: Point<Pixels>) -> Vec<(Point<Pixels>, Option<Bounds<Pixels>>)> {
-        let rows = self.rows();
-        if self.lifts.iter().all(|l| *l <= px(0.)) {
-            return vec![(origin, None)];
-        }
-        if rows == 1 {
-            return vec![(point(origin.x, origin.y + self.text_top(0)), None)];
-        }
-        (0..rows)
-            .map(|r| {
-                let top = origin.y + self.text_top(r);
-                let band = Bounds::new(
-                    point(origin.x - px(10_000.), top),
-                    size(px(20_000.), self.row_height),
-                );
-                (
-                    point(origin.x, top - self.row_height * r as f32),
-                    Some(band),
-                )
-            })
-            .collect()
+    /// How to paint the text so that each row stands on its own foot,
+    /// given where the line is: one pass for the whole line when its rows
+    /// are evenly spaced, and otherwise one per row, since gpui paints a
+    /// wrapped line's rows one line height apart. Each pass is where to
+    /// paint from, the line height to paint with and the band it is
+    /// clipped to, which shows only its own row.
+    ///
+    /// `gap` is room for the glyphs to spill past their row (a stacked
+    /// diacritic, a tall fallback glyph): a per-row pass paints with a line
+    /// height `2 * gap` taller than the row, gpui centring the text in it,
+    /// so the rows its pass did not want stand `2 * gap` clear of its own
+    /// and its band can reach `gap` past the row on both sides without
+    /// showing any of them. A run's background fills the line height, so
+    /// its pass asks for no gap.
+    fn text_bands(&self, origin: Point<Pixels>, gap: Pixels) -> Vec<TextPass> {
+        text_passes(origin, self.row_height, &self.lifts, self.rows(), gap)
     }
 
     fn rows(&self) -> usize {
@@ -9711,11 +9738,22 @@ fn row_lifts(
 
 /// Runs `f` with the paint clipped to `band` when there is one: one row's
 /// text of a line whose rows are not evenly spaced ([`Shaped::text_bands`]).
+/// A band wholly outside what is shown is not painted at all: each pass
+/// walks every glyph of the line, so a long paragraph with a picture
+/// would otherwise cost its rows times its glyphs.
 fn in_band(window: &mut Window, band: Option<Bounds<Pixels>>, f: impl FnOnce(&mut Window)) {
     match band {
-        Some(bounds) => window.with_content_mask(Some(gpui::ContentMask { bounds }), f),
+        Some(bounds) if band_shown(window.content_mask().bounds, bounds) => {
+            window.with_content_mask(Some(gpui::ContentMask { bounds }), f)
+        }
+        Some(_) => {}
         None => f(window),
     }
+}
+
+/// Whether a row's band reaches into the part of the window `shown`.
+fn band_shown(shown: Bounds<Pixels>, band: Bounds<Pixels>) -> bool {
+    band.top() < shown.bottom() && band.bottom() > shown.top()
 }
 
 struct EditorElement {
@@ -11023,11 +11061,11 @@ impl Element for EditorElement {
                     }
                     continue;
                 }
-                for (at, band) in shaped.text_bands(origin) {
+                for (at, height, band) in shaped.text_bands(origin, px(0.)) {
                     in_band(window, band, |window| {
                         let _ = shaped.line.paint_background(
                             at,
-                            visible.row_height,
+                            height,
                             TextAlign::Left,
                             None,
                             window,
@@ -11060,11 +11098,12 @@ impl Element for EditorElement {
                         }
                     }
                     None => {
-                        for (at, band) in shaped.text_bands(origin) {
+                        let gap = visible.row_height / 2.;
+                        for (at, height, band) in shaped.text_bands(origin, gap) {
                             in_band(window, band, |window| {
                                 let _ = shaped.line.paint(
                                     at,
-                                    visible.row_height,
+                                    height,
                                     TextAlign::Left,
                                     None,
                                     window,
@@ -11691,10 +11730,73 @@ mod tests {
             lifts: lifts.into(),
         }];
         assert_eq!(painted[0].height(), px(180.));
+        // 60 px is the tall row's picture, which a uniform 24 px pitch
+        // would put on row 2 as well; 100 px is still its picture (the old
+        // pitch put it on row 4) and 175 px is the last row (row 7, past
+        // the end, at the old pitch).
         assert_eq!(hit_row(&painted, px(60.), 1).map(|h| h.1), Some(2));
+        assert_eq!(hit_row(&painted, px(100.), 1).map(|h| h.1), Some(2));
         assert_eq!(hit_row(&painted, px(110.), 1).map(|h| h.1), Some(3));
+        assert_eq!(
+            hit_row(&painted, px(175.), 1).map(|h| (h.1, h.2)),
+            Some((5, true))
+        );
         assert_eq!(painted[0].text_top(2), px(84.));
         assert_eq!(painted[0].text_top(3), px(108.));
+    }
+
+    /// A line whose rows differ is painted once per row: each pass from
+    /// an origin that puts its own row's text at the row's text top, gpui
+    /// spacing the rows `rh + 2 * gap` apart, and clipped to that row's
+    /// text plus `gap` either side -- which reaches neither the row above
+    /// nor the row below as that pass paints them. Even rows, and a single
+    /// row, are one pass with no clip.
+    #[test]
+    fn a_line_with_a_tall_row_is_painted_one_row_at_a_time() {
+        let o = point(px(100.), px(1000.));
+        let (rh, gap) = (px(24.), px(12.));
+        let lifts = [px(0.), px(0.), px(36.), px(0.)];
+        let passes = text_passes(o, rh, &lifts, 4, gap);
+        assert_eq!(passes.len(), 4);
+        // Text tops: 0, 24, 84 (under the 60 px picture's top at 48), 108.
+        for (r, text_top) in [0., 24., 84., 108.].into_iter().enumerate() {
+            let (at, height, band) = passes[r];
+            let band = band.expect("a band per row");
+            assert_eq!(height, px(48.));
+            // Row r of the pass is centred in its 48 px: its text's top is
+            // `gap` below the row's top in the pass.
+            assert_eq!(at.y + height * r as f32 + gap, o.y + px(text_top));
+            assert_eq!(band.top(), o.y + px(text_top) - gap);
+            assert_eq!(band.bottom(), o.y + px(text_top) + rh + gap);
+            // The rows this pass did not want: their text ends `gap` above
+            // the band and starts `gap` below it.
+            if r > 0 {
+                let above = at.y + height * (r - 1) as f32 + gap + rh;
+                assert_eq!(band.top() - above, gap);
+            }
+            let below = at.y + height * (r + 1) as f32 + gap;
+            assert_eq!(below - band.bottom(), gap);
+        }
+        // The background pass asks for no gap: the row's own height.
+        let back = text_passes(o, rh, &lifts, 4, px(0.));
+        assert_eq!(back[2].1, rh);
+        assert_eq!(
+            back[2].2.map(|b| (b.top(), b.size.height)),
+            Some((px(1084.), rh))
+        );
+        // Even rows and one row: one pass, unclipped.
+        assert_eq!(text_passes(o, rh, &[], 4, gap), vec![(o, rh, None)]);
+        assert_eq!(
+            text_passes(o, rh, &[px(36.)], 1, gap),
+            vec![(point(px(100.), px(1036.)), rh, None)]
+        );
+        // A band off the screen is not painted.
+        let shown = Bounds::new(point(px(0.), px(0.)), size(px(800.), px(1050.)));
+        let shown_rows: Vec<bool> = passes
+            .iter()
+            .map(|p| band_shown(shown, p.2.unwrap()))
+            .collect();
+        assert_eq!(shown_rows, [true, true, false, false]);
     }
 
     /// Another text's spans can end inside a character of this line's; the

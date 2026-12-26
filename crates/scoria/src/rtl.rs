@@ -122,14 +122,14 @@ pub fn rtl_rows(
 }
 
 /// Where row `r` of a right-to-left line whose top-left is `origin` is
-/// painted: right-aligned, `row_height` per row down.
+/// painted: right-aligned, its text's top `top` below the line's.
 pub fn rtl_row_origin(
     origin: Point<Pixels>,
     rtl: &RtlRows,
     r: usize,
-    row_height: Pixels,
+    top: Pixels,
 ) -> Point<Pixels> {
-    point(origin.x + rtl.offset(r), origin.y + row_height * r as f32)
+    point(origin.x + rtl.offset(r), origin.y + top)
 }
 
 /// A layout's glyphs as `(byte, x)`, in the order gpui keeps them (byte

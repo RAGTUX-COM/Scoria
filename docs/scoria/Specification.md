@@ -6356,7 +6356,8 @@ the global one plus four rows at the top of Filters:
 | Neighbor links | toggle | `localInterlinks` |
 
 **Unprobed after this pass:** whether a write is atomic (temp file plus
-rename) or in place; `colorGroups` edits and the Groups section's own add-group
+rename) or in place (in place, truncated and never synced, seen under `strace` 2026-12-26:
+[[#Observed how Obsidian writes files, and File recovery's snapshots, Obsidian 1.15.1]]); `colorGroups` edits and the Groups section's own add-group
 affordance, which has no `.setting-item` row to click; the `Animate` button;
 and whether a slider writes on `input` or only on `change`, which a real drag
 cannot separate because it fires both.
@@ -8443,7 +8444,8 @@ on 2026-11-04, see [[#The list layout's Indent properties, Obsidian 1.14.5]]); r
 a view through the Configure view page's name field; whether `groupOrder` is
 ever written by the UI; an embedded base in a note (`![[x.base]]`) and what
 `createAndEmbedBase` writes; a base inside a folder rather than the vault root;
-whether a write is atomic (temp-plus-rename) rather than in place.
+whether a write is atomic (temp-plus-rename) rather than in place (in place, truncated and
+never synced, seen under `strace` 2026-12-26 for a `vault.modify` of a base: [[#Observed how Obsidian writes files, and File recovery's snapshots, Obsidian 1.15.1]]).
 
 ## Observed Bases expression language, Obsidian 1.14.5 (installer build 1.13.7)
 
@@ -13557,9 +13559,12 @@ copied: a changed line is always its whole removed and added rows.
 ### Not settled: File recovery
 - The validation rule behind the table: why an emptied "History length" wrote `0` while a typed
   `0` and `0.5` were refused (an emptied interval, already 0, can be read either way).
-- Whether a snapshot is kept on every open or only when the last one is older than the interval;
-  what "History length" prunes and when; whether a canvas or a base is always snapshotted.
-- Copy's clipboard text; the modal's keyboard. (The diff view with "Show changes" on is read:
+- Settled 2026-12-26 ([[#Observed how Obsidian writes files, and File recovery's snapshots, Obsidian 1.15.1]]): when a snapshot is taken (on an open or a change once the
+  interval has passed and the text differs; a change inside it by a pass once a minute), what
+  "History length" prunes (each record older than it, in that pass), that a canvas and a base
+  are snapshotted, and Copy's clipboard text. Still open: whether the minute pass is ever
+  slower on a large store, a snapshot of a file with unsaved edits as a quit or a crash ends the
+  app, and the modal's keyboard. (The diff view with "Show changes" on is read:
   [[#File recovery's Show changes folds]].)
 - Whether Clear empties `backups`: it does (2026-11-15, 25 records to 0, the notice "Local
   history cleared."), see [[#Observed tab title bar, new-tab focus, extraction Ctrl+Enter, File recovery's buttons and the file picker, Obsidian 1.15.0]].
@@ -14371,7 +14376,9 @@ Read in Scoria's code on this date, not run beside it:
   at once, long notes and properties were not.
 - Edits unsaved in *both* panes, a note edited in a canvas card, and popout windows.
 - Quitting in the same moment as the outside write. (A quit by signal and a crash: [[#Observed when workspace.json is written, Obsidian 1.15.1]], 2026-12-25.)
-- Whether File recovery holds an edit that a deletion or a merge dropped.
+- Whether File recovery holds an edit that a deletion or a merge dropped. Partly settled
+  ([[#Observed how Obsidian writes files, and File recovery's snapshots, Obsidian 1.15.1]]): the snapshots of a deleted file stay in the store, but they hold only text that was on
+  disk, so an edit that was never saved is in none of them.
 - Obsidian Sync, Windows and macOS, whose file events may come later or in another order.
 
 ## Observed a config file changed by another program, Obsidian 1.15.1
@@ -14451,8 +14458,10 @@ then a launch. No notice, and no file moved aside or added:
 same before and after Obsidian's write, and a watch on the folder (`fs.watch`, so inotify) saw
 only `change` events on the file's own name: no temporary name, no `rename`. A file that did not
 exist was made under its own name. So a write cut short by a crash or a power cut leaves a cut
-file, which is the case of the two tables above. Not probed with `strace` (the session's ptrace
-scope allows it only on a child), nor whether the write is followed by a sync.
+file, which is the case of the two tables above. Seen under `strace` on 2026-12-26 (Obsidian
+started as strace's child): `openat` with `O_WRONLY|O_CREAT|O_TRUNC`, one `write` of the whole
+file, and no `fsync`, `fdatasync` or `rename`. See
+[[#Observed how Obsidian writes files, and File recovery's snapshots, Obsidian 1.15.1]].
 
 **Scoria.** One mechanism for every config file, in `scoria-vault`
 (`Vault::read_config`, `write_config`, `replace_config`; `config_merge::three_way`), and it is
@@ -14670,19 +14679,170 @@ over the control socket.
 
 - Obsidian on macOS, Windows and the mobile apps, and Obsidian Sync's own writes (which may not go
   through the same watcher).
-- What Obsidian does when a file is *removed* while it runs; Scoria writes it anew at the next
-  change, from the value in hand.
+- A file *removed* while Obsidian runs: observed for `app.json` and `bookmarks.json` only
+  ([[#Observed how Obsidian writes files, and File recovery's snapshots, Obsidian 1.15.1]]); the
+  other files are not. Scoria reads a followed file again when its bytes are not the ones
+  remembered, which a removed file's are not, so it takes the file's defaults (an empty bookmark
+  list included), where Obsidian keeps its bookmarks. That comes from reading the code, not from
+  a drive.
 - `types.json`, `graph.json`, `workspaces.json` and the files of the tabs not listed in
   the `config-outside` check of [[Development#Releases]] were not driven in the running Scoria with an
   outside write; they go through the same `Vault` calls, which the unit tests cover.
 - A second program writing between Scoria's read of the file and its write of it (microseconds):
   the write does not lock the file.
-- Whether Obsidian's write is followed by a sync, and `strace` of it.
+- Whether Obsidian's write is followed by a sync: it is not, on Linux (`strace`, 2026-12-26, see
+  [[#Observed how Obsidian writes files, and File recovery's snapshots, Obsidian 1.15.1]]). On
+  macOS and Windows it is not observed.
 - The write by rename on Windows and macOS in the running app (the unit tests run there in CI,
   the one with a file held open without `FILE_SHARE_DELETE` included), on a network share, and
   across a real power cut; what a sync tool makes of the temporary file in the moment it exists;
   whether the folder's sync, half the cost on ext4, is worth keeping.
 - A config file that is a symbolic link to a file inside the vault: refused like any link.
+
+## Observed how Obsidian writes files, and File recovery's snapshots, Obsidian 1.15.1
+
+Probed 2026-12-26 by `tools/obsidian-probe/writes-and-recovery.mjs` in a private headless sway
+(XWayland, `--ozone-platform=x11`). Each run used a data folder of the probe's own whose
+`obsidian.json` said `"updateDisabled": true`, and the window title read 1.15.1 at the start and
+at the end of every launch. There were five launches with relaunches. In the first, Obsidian ran
+as the child of `strace -f -ttt -y` (results in
+`tools/obsidian-probe/results/2026-12-26-writes-and-recovery-strace.json`, whose `summary` files
+every write-side call on a vault path under the step it came in). The second ran the whole script
+without strace, and three more ran the signal step alone, one per signal (results in
+`tools/obsidian-probe/results/2026-12-26-writes-and-recovery.json`). Scoria's PRs of 2026-12-25
+(signals and the layout's write, the merge of config files changed outside, writes by rename)
+chose behaviour where this section had no observation. Where they differ from what is recorded
+here is listed at the end.
+
+**How every file is written: in place, truncated, never synced.** Under strace, each of these
+writes was an `openat(…, O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC)` followed by one `write` of the
+whole file:
+
+- `app.json` (with `appearance.json` written straight after it at every `setConfig`)
+- `bookmarks.json`, `hotkeys.json` and `types.json`
+- `core-plugins.json`
+- `workspace.json`
+- a note saved after typing, a note changed by `vault.modify`
+- a canvas saved after a card was added
+- a base changed by `vault.modify`
+
+No call in the run on any vault path was `fsync`, `fdatasync` or `sync_file_range`. The inode was
+the same before and after every write, and the folder's watch saw only `change` events on the
+file's own name. A `rename` came only from a file being renamed (`R2.md` to `R2 renamed.md`) and
+from Delete (`R3.md` to `.trash/R3.md`, after a `mkdir` of `.trash`). How long after the change
+each write came, without strace:
+
+| Change | Written after |
+| --- | --- |
+| `setConfig` (`app.json`) | about 1 s (1009 ms) |
+| a bookmark added | 21 ms |
+| a hotkey set and saved | at once |
+| a property type set | at once |
+| a card added to a canvas | 1.9 s |
+
+**A config file rewritten from outside, then a change in the app.** This is the case of
+[[#Observed a config file changed by another program, Obsidian 1.15.1]], again, with 1.5 s left
+between the outside write and the change. Memory followed the outside write after:
+
+| File | Memory followed after |
+| --- | --- |
+| `app.json` | 529 ms (833 under strace) |
+| `bookmarks.json` | 58 ms |
+| `hotkeys.json` | 64 ms |
+| `types.json` | 59 ms |
+
+The change made afterwards in the app wrote the outside values, the unknown key and the
+unknown field kept, with its own change added: the outside bookmark and then the new one; the
+outside hotkeys, an unknown command's included, and then the new one; the outside types, then the
+three built-in ones, then the new one. With time to read the file again, nothing was lost; the
+loss happens only inside that time, as recorded there.
+
+**A config file deleted by another program.**
+
+- `bookmarks.json` deleted: memory kept both bookmarks, and no file was made until the next
+  change. The next bookmark added wrote the file 21 ms later, holding the two bookmarks from
+  memory (the outside one's unknown field included) and the new one.
+- `app.json` deleted: memory went back to the defaults within 1.5 s (`showLineNumber`
+  `true` → `false`, `tabSize` 8 → 4, `readableLineLength` `false` → `true`). The next change
+  wrote `{"spellcheck": false}` alone, about 1 s later, so every setting the file held was gone.
+
+**Signals.** SIGTERM, SIGHUP and SIGINT were each sent to the main process 500 ms after the last
+key typed into a note opened in a new tab. At the signal, neither the typing nor the tab was on
+disk. The process exited after 75, 308 and 76 ms. The note held the typing, `workspace.json` named
+the tab, and the relaunch restored both. This agrees with
+[[#Observed when workspace.json is written, Obsidian 1.15.1]].
+
+### File recovery's snapshots and History length
+
+The store is read straight out of the `<vault id>-backup` IndexedDB in the renderer. For most
+steps the interval was set in memory to 0.05 minutes (3 s), as an edit of the Settings field
+does; the first step ran on the default of 5 minutes.
+
+- **Opening a file takes a snapshot only when its text differs from the file's last one.** A
+  second open within the interval took none. So did an open after the interval with the text
+  unchanged, and a `vault.modify` that wrote the same bytes again. An open after the interval
+  with the text changed took one: R7 was opened again after typing, and its typed text was
+  snapshotted at once.
+- **A change after the interval is snapshotted at once, with the new text.** A
+  `vault.modify` 3.5 s after the last snapshot added a record holding the text just written.
+- **A change inside the interval is held back, not dropped.** It is taken by a pass that runs
+  once a minute, counted from the plugin's load, with the text the file has at that moment,
+  once the interval has passed since the file's last snapshot. Seen:
+  - Two runs, each with one pass in its first minute. That pass took the canvas's saved card,
+    the note's typed words, and R1's `vault.modify` made under the 5-minute interval, all at
+    the same instant.
+  - The plugin was turned off and on, then Q1 was changed 300 ms after its snapshot. The change
+    reached the store 56.2 s later, and the next change, made at once after that, 59.9 s after
+    it. The two landings were 60.0 s apart, at 159.5 and 219.5 s after the window opened.
+  - A change made, then replaced inside the interval before the pass came (R3's v3, written
+    0.9 s after v2), is never snapshotted. The interval applied is the one current at the pass:
+    R1's change was taken once the interval had become 3 s.
+- **The interval is counted per file.** R5 and R6 opened 0.5 s apart both got a snapshot.
+- **Typing.** The autosave writes every 2 s. Under a 3 s interval, ten seconds of typing (from
+  4.1 s, then 8.3 s after the first key) left snapshots holding the saved text at those moments.
+- **An outside write** to a note that is not open is snapshotted, with the new text, when the
+  interval has passed, as a change made in the app is.
+- **A canvas and a base** are both snapshotted on opening and on a change. This is the first
+  time a base was seen, so the plugin's "Snapshots are only saved for Markdown files" holds for
+  neither of them.
+- **A rename** leaves the file's snapshots under the old path, and the new path has none. **A
+  delete** (to `.trash`) leaves all of the file's snapshots in the store.
+- **Copy** puts the shown snapshot's text on the clipboard, byte for byte, and raises the notice
+  "Copied to your clipboard".
+- **History length prunes in the minute pass, by each record's age.** Records 8 and 6 days old
+  were put into the store under `keepDays: 7`. None of them went:
+  - within 6 s;
+  - when a snapshot of another file was taken;
+  - when the plugin was turned off and on;
+  - within 20 s of a relaunch, nor after one in the strace run.
+
+  The 8-day-old ones, two of them of files that also had recent snapshots, were gone by the end
+  of the next two passes. The 6-day-old one stayed. A file's only snapshot is pruned like any
+  other.
+- Turning the plugin off and on loads its options from `file-recovery.json` again: the interval
+  set in memory went back to the file's (here the defaults, 5 and 7).
+
+### Where Scoria differs
+
+These differences are recorded here and were not changed in Scoria:
+
+- **Config files, `workspace.json`, notes.** Scoria writes config files and `workspace.json`
+  through a temporary file and a rename, with a sync ("How Scoria writes them" in
+  [[#Observed a config file changed by another program, Obsidian 1.15.1]]). It saves a note, a
+  canvas and a base in place, but syncs the file first. Obsidian truncates in place and never
+  syncs. These differences are deliberate.
+- **A config file deleted outside.** By the code, not driven: Scoria reads it again as absent, so
+  the bookmarks in hand become an empty list. Obsidian keeps them and writes them back at the
+  next change. For `app.json` both go to the defaults.
+- **File recovery.**
+  - A change inside the interval is never snapshotted in Scoria unless another open, save or
+    change comes after the interval. Obsidian's minute pass takes it.
+  - Scoria prunes only when the vault opens. Obsidian prunes in the minute pass and not at the
+    open.
+  - Scoria snapshots notes and canvases but not bases, which Obsidian also snapshots.
+  - Scoria's Copy raises no notice.
+  - Opening with the text unchanged, the interval counted per file, and snapshots that stay put
+    across a rename and a delete agree.
 
 ## Observed line numbers, indentation guides and right-to-left, Obsidian 1.15.0
 
@@ -18405,7 +18565,8 @@ each action, after three quiet seconds.
   the same bytes.
 - **The write is in place.** The inode is the same before and after, the folder's watcher saw no
   other name, and the poller several times caught the file at size 0 just before the bytes arrived:
-  it is truncated and then written.
+  it is truncated and then written. Under `strace` (2026-12-26, [[#Observed how Obsidian writes files, and File recovery's snapshots, Obsidian 1.15.1]]) every write was an `openat`
+  with `O_TRUNC`, one `write`, and no sync.
 - A fresh vault has no `workspace.json` for about the first 0.7 s.
 - **Not observed:** whether a later write carries a scroll position or the cursor; SIGKILL.
 

@@ -71,6 +71,9 @@ futures.workspace = true
 # Already in the tree through gpui; a rendered PDF page is handed to gpui as
 # one of its `image` frames.
 image.workspace = true
+# Already in the tree through gpui: a graph too large to paint as shapes is
+# drawn into a bitmap off the UI thread.
+tiny-skia.workspace = true
 raw-window-handle.workspace = true
 smallvec.workspace = true
 

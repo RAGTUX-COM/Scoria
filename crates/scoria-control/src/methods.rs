@@ -169,7 +169,8 @@ pub const METHODS: &[MethodSpec] = &[
                 "text",
                 ParamType::Bool,
                 false,
-                "Include the open note's full text in `editor.text`. Default false.",
+                "Include the open note's full text in `editor.text`, and each group's in \
+                 `groups.items[].editor.text`. Default false.",
             ),
             p(
                 "rows",

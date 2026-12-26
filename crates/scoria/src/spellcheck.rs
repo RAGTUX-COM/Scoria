@@ -363,7 +363,10 @@ pub type RowBoxes<'a> = dyn Fn(usize, usize) -> Vec<(usize, Pixels, Pixels)> + '
 
 /// Paints the squiggles of one shaped line. `ranges` are source columns of
 /// the line; only the parts shown as typed (a [`Piece::Copy`]) are marked,
-/// so hidden markup and rendered widgets never carry one.
+/// so hidden markup and rendered widgets never carry one. `text_top` is
+/// how far below `origin` a wrapped row's text starts (lower than
+/// `row_height` per row where a picture made a row taller).
+#[allow(clippy::too_many_arguments)]
 pub fn paint_line(
     ranges: &[Range<usize>],
     display: &DisplayLine,
@@ -371,6 +374,7 @@ pub fn paint_line(
     rtl_boxes: Option<&RowBoxes<'_>>,
     origin: Point<Pixels>,
     row_height: Pixels,
+    text_top: &dyn Fn(usize) -> Pixels,
     window: &mut Window,
 ) {
     if ranges.is_empty() {
@@ -403,16 +407,15 @@ pub fn paint_line(
             let pieces = match rtl_boxes {
                 Some(boxes) => boxes(from, to)
                     .into_iter()
-                    .map(|(r, x0, x1)| (row_height * r as f32, x0, x1))
                     .filter(|(_, x0, x1)| x1 > x0)
                     .collect(),
                 None => segments(display, line, from, to, row_height),
             };
-            for (y, x0, x1) in pieces {
+            for (row, x0, x1) in pieces {
                 paint_wave(
                     origin.x + x0,
                     origin.x + x1,
-                    origin.y + y + box_bottom,
+                    origin.y + text_top(row) + box_bottom,
                     window,
                 );
             }
@@ -420,14 +423,14 @@ pub fn paint_line(
     }
 }
 
-/// The rows a display range covers: each row's top and the x span on it.
+/// The rows a display range covers: each row and the x span on it.
 fn segments(
     display: &DisplayLine,
     line: &WrappedLine,
     from: usize,
     to: usize,
     row_height: Pixels,
-) -> Vec<(Pixels, Pixels, Pixels)> {
+) -> Vec<(usize, Pixels, Pixels)> {
     let text = &display.text;
     let mut out: Vec<(Pixels, Pixels, Pixels)> = Vec::new();
     let mut bounds: Vec<usize> = (from..=to.min(text.len()))
@@ -452,7 +455,9 @@ fn segments(
     }
     out.extend(current);
     out.retain(|(_, a, b)| b > a);
-    out
+    out.into_iter()
+        .map(|(y, a, b)| ((y / row_height).round() as usize, a, b))
+        .collect()
 }
 
 /// Chromium's wave between two x's with its lowest point on `bottom`: a

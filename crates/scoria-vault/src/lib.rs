@@ -219,9 +219,382 @@ fn write_whole(path: &Path, bytes: &[u8], sync: Option<Sync>) -> std::io::Result
     written
 }
 
+/// What the name of a config file's temporary file ends in
+/// ([`write_config_file`]): no config file, snippet or theme has it, and
+/// the name starts with a dot.
+const CONFIG_TEMP_SUFFIX: &str = ".scoria-tmp";
+
+/// Counts the temporary files of this process, so two writes of one file
+/// at once take two names.
+static CONFIG_TEMPS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Whether `name` is a temporary file of [`write_config_file`], Scoria's
+/// own: `.<file>.<pid>-<n>.scoria-tmp`, both numbers in digits. Nothing
+/// else is ever removed as one, so a file somebody named `.notes.scoria-tmp`
+/// stays.
+fn is_config_temp(name: &str) -> bool {
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    name.strip_prefix('.')
+        .and_then(|name| name.strip_suffix(CONFIG_TEMP_SUFFIX))
+        .and_then(|name| name.rsplit_once('.'))
+        .is_some_and(|(file, numbers)| {
+            !file.is_empty()
+                && numbers
+                    .split_once('-')
+                    .is_some_and(|(pid, n)| digits(pid) && digits(n))
+        })
+}
+
+/// Writes a config file so that a reader, or whatever is left after the
+/// process is killed half way, is the old file or the new one and never a
+/// cut one: the bytes go to a temporary file in the same folder, are waited
+/// for (`fdatasync`), and the file is renamed over `path`; the folder is
+/// then synced where the platform has that (not for `workspace.json`,
+/// [`Vault::write_workspace_json`]). Obsidian writes these files in
+/// place ([[Specification#Observed a config file changed by another program, Obsidian 1.15.1]]);
+/// this is a deliberate difference. Notes, canvases, bases and attachments
+/// are not written this way: their inode is theirs to keep.
+///
+/// The new file takes the old one's permission bits, its group (and its
+/// owner where the process may give files away), and on Linux its extended
+/// attributes, an access control list among them. Where a rename cannot
+/// be what the write is, the file is written in place as before
+/// ([`write_no_follow`]) and that write's answer is the answer: a folder
+/// that takes no new file, a file with a second hard link, or an owner,
+/// group or attribute the new file cannot be given
+/// (a rename would part them), anything that is not a regular file (a
+/// symbolic link is refused as before, a pipe is written into), a rename
+/// the system refuses. A file that cannot be opened for writing is refused
+/// with the error the write in place gave: a rename asks the folder and
+/// not the file, and a read-only config file stays one.
+///
+/// The first write of a process that is made in place although the file is
+/// a regular one says so once on standard error, with the reason: nothing
+/// is wrong with such a write, but it is no longer one a kill cannot cut.
+///
+/// [`write_in_flight`] holds from before the temporary file is made until
+/// the rename is done.
+pub fn write_config_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    write_config_file_with(path, bytes, &|file| file.sync_data(), None, true).map(|_| ())
+}
+
+/// [`write_config_file`] for a file whose bytes were read as `was` (`None`
+/// inside for no file; `None` outside asks nothing) and the new ones made
+/// from them: when the file is no
+/// longer those bytes at the moment of the rename, because another program
+/// wrote it while the temporary file was being written and waited for,
+/// nothing is written and the answer is `false`, for the caller to read
+/// the file and make its bytes again. Without this the rename would put
+/// bytes made from the older file over the newer one, in a window as long
+/// as the sync (10 ms on some disks) where the write in place had one of
+/// microseconds.
+///
+/// `sync_folder` is whether the folder is synced after the rename. Without
+/// it a power cut may bring the old file back, whole and never a cut one,
+/// since the new file's bytes were waited for before the rename: right for
+/// the layout, which is written a second after every change on the main
+/// thread and loses at most that change, and half the wait (5 ms of 10 on
+/// ext4).
+fn write_config_file_if_still(
+    path: &Path,
+    bytes: &[u8],
+    was: Option<Option<&[u8]>>,
+    sync_folder: bool,
+) -> std::io::Result<bool> {
+    write_config_file_with(path, bytes, &|file| file.sync_data(), was, sync_folder)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many times this thread synced a folder after a rename: what a
+    /// test asks, since the sync leaves nothing behind to look at.
+    static FOLDER_SYNCS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Says once per process that a config file was written in place, and why.
+fn say_written_in_place(path: &Path, why: &dyn std::fmt::Display) {
+    static SAID: std::sync::Once = std::sync::Once::new();
+    SAID.call_once(|| {
+        eprintln!(
+            "scoria: {} is written in place, not through a temporary file and a rename: {why} (said once)",
+            path.display()
+        );
+    });
+}
+
+fn write_config_file_with(
+    path: &Path,
+    bytes: &[u8],
+    sync: Sync,
+    still: Option<Option<&[u8]>>,
+    sync_folder: bool,
+) -> std::io::Result<bool> {
+    let in_place = |why: &dyn std::fmt::Display| {
+        say_written_in_place(path, why);
+        write_whole(path, bytes, None).map(|()| true)
+    };
+    let _writing = Writing::start();
+    let old = match std::fs::symlink_metadata(path) {
+        Ok(meta) if !meta.is_file() => return write_whole(path, bytes, None).map(|()| true),
+        Ok(meta) => Some(meta),
+        Err(_) => None,
+    };
+    if let Some(_old) = &old {
+        // The file's own say, which a rename would not ask for.
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+            options.custom_flags(libc::O_NOFOLLOW);
+            if _old.nlink() > 1 {
+                return in_place(&"the file has a second hard link");
+            }
+        }
+        options.open(path)?;
+    }
+    match write_by_rename(path, bytes, old.as_ref(), sync, still, sync_folder) {
+        Ok(written) => Ok(written),
+        Err(err) => in_place(&err),
+    }
+}
+
+/// The temporary file and the rename of [`write_config_file`]. On any
+/// error the temporary file is gone again and `path` is as it was; so it
+/// is, with `false` for an answer, when `path` no longer holds the bytes
+/// `still` names.
+fn write_by_rename(
+    path: &Path,
+    bytes: &[u8],
+    old: Option<&std::fs::Metadata>,
+    sync: Sync,
+    still: Option<Option<&[u8]>>,
+    sync_folder: bool,
+) -> std::io::Result<bool> {
+    use std::io::Write;
+    use std::sync::atomic::Ordering;
+    let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
+        return Err(std::io::ErrorKind::InvalidInput.into());
+    };
+    let mut made = None;
+    for _ in 0..8 {
+        let n = CONFIG_TEMPS.fetch_add(1, Ordering::Relaxed);
+        let temp = dir.join(format!(
+            ".{}.{}-{n}{CONFIG_TEMP_SUFFIX}",
+            name.to_string_lossy(),
+            std::process::id()
+        ));
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.custom_flags(libc::O_NOFOLLOW);
+        }
+        match options.open(&temp) {
+            Ok(file) => {
+                made = Some((temp, file));
+                break;
+            }
+            // One an earlier process of this id left behind.
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(err) => return Err(err),
+        }
+    }
+    let Some((temp, mut file)) = made else {
+        return Err(std::io::ErrorKind::AlreadyExists.into());
+    };
+    let fill = |file: &mut std::fs::File| -> std::io::Result<()> {
+        #[cfg(unix)]
+        if let Some(old) = old {
+            use std::os::unix::fs::{MetadataExt, PermissionsExt};
+            let new = file.metadata()?;
+            // The old file's group, which a folder with the set-group-id
+            // bit or a file somebody gave to a shared group has apart from
+            // the one new files get; its owner only root can give. Refused,
+            // the write is the one in place, which keeps both. Before the
+            // permission bits: a change of owner drops set-id bits.
+            if (new.uid(), new.gid()) != (old.uid(), old.gid()) {
+                std::os::unix::fs::fchown(
+                    &*file,
+                    (new.uid() != old.uid()).then_some(old.uid()),
+                    (new.gid() != old.gid()).then_some(old.gid()),
+                )?;
+            }
+            #[cfg(target_os = "linux")]
+            copy_extended_attributes(path, file)?;
+            let mode = old.mode() & 0o7777;
+            if file.metadata()?.mode() & 0o7777 != mode {
+                file.set_permissions(std::fs::Permissions::from_mode(mode))?;
+            }
+        }
+        #[cfg(not(unix))]
+        let _ = old;
+        file.write_all(bytes)?;
+        match sync(file) {
+            Err(err) if !no_sync_here(&err) => Err(err),
+            _ => Ok(()),
+        }
+    };
+    let written = fill(&mut file);
+    drop(file);
+    // Asked last, with only the rename to come.
+    let changed = || still.is_some_and(|was| std::fs::read(path).ok().as_deref() != was);
+    let done = written.and_then(|()| {
+        if changed() {
+            return Ok(false);
+        }
+        rename_over(&temp, path).map(|()| true)
+    });
+    if !matches!(done, Ok(true)) {
+        std::fs::remove_file(&temp).ok();
+        return done;
+    }
+    // The rename itself is in the folder: without this a power cut may
+    // bring the old file back, whole. Not on Windows, where a folder
+    // cannot be opened to be flushed, and not where the caller can do
+    // without (the layout).
+    #[cfg(unix)]
+    if sync_folder {
+        if let Ok(dir) = std::fs::File::open(dir) {
+            dir.sync_all().ok();
+        }
+        #[cfg(test)]
+        FOLDER_SYNCS.with(|n| n.set(n.get() + 1));
+    }
+    #[cfg(not(unix))]
+    let _ = sync_folder;
+    Ok(true)
+}
+
+/// Gives `new` the extended attributes of the file at `path`: an access
+/// control list (`system.posix_acl_access`), a security label, and the
+/// `user.` ones other programs keep on a file, all of which a new file
+/// lacks and the write in place kept. One the new file already has with the
+/// same value (a label or a list it took from the folder) is left, and one
+/// it has that the old file has not is taken off it. An
+/// error, of one that cannot be set as of anything else, makes the write
+/// the one in place. A file system without them has none to give.
+#[cfg(target_os = "linux")]
+fn copy_extended_attributes(path: &Path, new: &std::fs::File) -> std::io::Result<()> {
+    use std::os::fd::AsRawFd;
+    use std::os::unix::ffi::OsStrExt;
+    let last = std::io::Error::last_os_error;
+    let c_path = std::ffi::CString::new(path.as_os_str().as_bytes())?;
+    let fd = new.as_raw_fd();
+    let mut names = vec![0u8; 1024];
+    let len = loop {
+        // SAFETY: `c_path` is a NUL-terminated string and `names` a buffer
+        // of the length given; the call writes no more than that.
+        let n =
+            unsafe { libc::llistxattr(c_path.as_ptr(), names.as_mut_ptr().cast(), names.len()) };
+        match usize::try_from(n) {
+            Ok(n) => break n,
+            Err(_) => match last().raw_os_error() {
+                Some(libc::ERANGE) => names.resize(names.len() * 4, 0),
+                Some(libc::ENOTSUP | libc::ENOSYS) => return Ok(()),
+                _ => return Err(last()),
+            },
+        }
+    };
+    let mut value = vec![0u8; 4096];
+    let mut held = vec![0u8; 4096];
+    for name in names[..len].split_inclusive(|b| *b == 0) {
+        let name = name.as_ptr().cast::<libc::c_char>();
+        let size = loop {
+            // SAFETY: `name` points at a NUL-terminated name inside `names`,
+            // and `value` is a buffer of the length given.
+            let n = unsafe {
+                libc::lgetxattr(
+                    c_path.as_ptr(),
+                    name,
+                    value.as_mut_ptr().cast(),
+                    value.len(),
+                )
+            };
+            match usize::try_from(n) {
+                Ok(n) => break n,
+                Err(_) if last().raw_os_error() == Some(libc::ERANGE) => {
+                    value.resize(value.len() * 4, 0);
+                }
+                Err(_) => return Err(last()),
+            }
+        };
+        held.resize(held.len().max(size), 0);
+        // SAFETY: as above, on the new file's descriptor.
+        let has = unsafe { libc::fgetxattr(fd, name, held.as_mut_ptr().cast(), held.len()) };
+        if usize::try_from(has).is_ok_and(|has| held[..has] == value[..size]) {
+            continue;
+        }
+        // SAFETY: as above; `value` holds `size` bytes read just now.
+        if unsafe { libc::fsetxattr(fd, name, value.as_ptr().cast(), size, 0) } != 0 {
+            return Err(last());
+        }
+    }
+    // And none the old file has not: in a folder with a default access
+    // control list a new file is given one, which would let in whoever the
+    // old file kept out.
+    let mut theirs = vec![0u8; 4096];
+    // SAFETY: `theirs` is a buffer of the length given.
+    let n = unsafe { libc::flistxattr(fd, theirs.as_mut_ptr().cast(), theirs.len()) };
+    let n = usize::try_from(n).map_err(|_| last())?;
+    for name in theirs[..n].split_inclusive(|b| *b == 0) {
+        let kept = names[..len]
+            .split_inclusive(|b| *b == 0)
+            .any(|old| old == name);
+        // SAFETY: `name` is a NUL-terminated name inside `theirs`.
+        if !kept && unsafe { libc::fremovexattr(fd, name.as_ptr().cast()) } != 0 {
+            return Err(last());
+        }
+    }
+    Ok(())
+}
+
+/// `temp` renamed over `path`, which may exist.
+#[cfg(not(windows))]
+fn rename_over(temp: &Path, path: &Path) -> std::io::Result<()> {
+    std::fs::rename(temp, path)
+}
+
+/// `temp` renamed over `path`, which may exist (`std::fs::rename` replaces
+/// on Windows too). Another program that has `path` open without sharing
+/// its deletion (a virus scanner, a sync tool, an editor) makes the rename
+/// fail for as long as it does, so it is tried again for a moment, 50 ms
+/// in all; after that the caller writes in place, which such a program
+/// usually allows.
+#[cfg(windows)]
+fn rename_over(temp: &Path, path: &Path) -> std::io::Result<()> {
+    let mut tries = 0;
+    loop {
+        match std::fs::rename(temp, path) {
+            // ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION.
+            Err(err) if tries < 5 && matches!(err.raw_os_error(), Some(5 | 32 | 33)) => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            done => return done,
+        }
+    }
+}
+
 /// The name, in the config folder, of the copy [`Vault::write_workspace_json`]
-/// keeps of a `workspace.json` that did not parse.
+/// keeps of a `workspace.json` that did not parse. A later one that differs
+/// goes beside it as `workspace.json.unreadable.2` and on, up to
+/// [`UNREADABLE_LAYOUTS`] copies.
 pub const UNREADABLE_LAYOUT: &str = "workspace.json.unreadable";
+
+/// How many copies of an unparseable `workspace.json` are kept: the first
+/// stays for good, and past this many the last name is written over.
+pub const UNREADABLE_LAYOUTS: usize = 5;
+
+/// The name of the `n`th copy, counted from 1.
+fn unreadable_layout_name(n: usize) -> String {
+    if n <= 1 {
+        UNREADABLE_LAYOUT.to_string()
+    } else {
+        format!("{UNREADABLE_LAYOUT}.{n}")
+    }
+}
 
 #[derive(Debug)]
 pub struct Vault {
@@ -836,7 +1209,7 @@ impl Vault {
         name: &str,
         value: &T,
     ) -> Result<(), VaultError> {
-        self.write_config_with(name, value, true)
+        self.write_config_with(name, value, true, false)
     }
 
     /// Writes one `.obsidian` config file whole, so that a key `value` no
@@ -851,15 +1224,41 @@ impl Vault {
         name: &str,
         value: &T,
     ) -> Result<(), VaultError> {
-        self.write_config_with(name, value, false)
+        self.write_config_with(name, value, false, false)
     }
 
+    /// `anew` writes the value whatever the file holds, parseable or not,
+    /// as though there were no file ([`Vault::write_workspace_json`]).
     fn write_config_with<T: serde::Serialize>(
         &self,
         name: &str,
         value: &T,
         merge: bool,
+        anew: bool,
     ) -> Result<(), VaultError> {
+        // Another program that writes the file while this write waits for
+        // its temporary file is met by reading the file and merging again
+        // ([`write_config_file_if_still`]); the third time the write goes
+        // ahead as it did before there was a wait.
+        for hold in [true, true, false] {
+            if self.write_config_once(name, value, merge, anew, hold)? {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    /// One go of [`Vault::write_config_with`]: `false` when `hold` is set
+    /// and the file changed between being read and being replaced, in
+    /// which case nothing was written.
+    fn write_config_once<T: serde::Serialize>(
+        &self,
+        name: &str,
+        value: &T,
+        merge: bool,
+        anew: bool,
+        hold: bool,
+    ) -> Result<bool, VaultError> {
         let path = self.write_path(&format!("{}/{name}", self.config_dir))?;
         let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
         std::fs::create_dir_all(&dir).map_err(|source| VaultError::Io {
@@ -870,7 +1269,7 @@ impl Vault {
             path: path.clone(),
             source,
         })?;
-        let raw = std::fs::read(&path).ok();
+        let raw = std::fs::read(&path).ok().filter(|_| !anew);
         // The file is not what Scoria last read or wrote: another program
         // (Obsidian on the same vault, a sync) changed it, and the value in
         // hand was made from the file as it was before. Only what this
@@ -923,7 +1322,7 @@ impl Vault {
                                         behind: outside,
                                     },
                                 );
-                                return Ok(());
+                                return Ok(true);
                             }
                             (bom, new)
                         }
@@ -948,8 +1347,16 @@ impl Vault {
             source,
         })?;
         let text = if bom { format!("\u{feff}{text}") } else { text };
-        write_no_follow(&path, text.as_bytes())
-            .map_err(|source| VaultError::Io { path, source })?;
+        // The layout goes without the folder's sync: it is written on the
+        // main thread a second after every change, and the worst a power
+        // cut then does is bring back the layout of a second before.
+        let still = (hold && !anew).then_some(raw.as_deref());
+        let written =
+            write_config_file_if_still(&path, text.as_bytes(), still, name != "workspace.json")
+                .map_err(|source| VaultError::Io { path, source })?;
+        if !written {
+            return Ok(false);
+        }
         self.see(
             name,
             SeenConfig {
@@ -958,7 +1365,7 @@ impl Vault {
                 behind: outside,
             },
         );
-        Ok(())
+        Ok(true)
     }
 
     pub fn app_config(&self) -> Result<AppConfig, VaultError> {
@@ -1169,13 +1576,20 @@ impl Vault {
     ///
     /// Nothing is discarded unseen, though: the bytes of a file that does
     /// not parse, or that did not when it was last read here, are first
-    /// copied beside it as [`UNREADABLE_LAYOUT`] (replacing an earlier
-    /// copy), and that name is returned for the caller to say. When the copy cannot be made the file is left alone
-    /// and the error returned. A layout equal to the file's writes nothing.
+    /// copied beside it ([`Vault::unreadable_layout_name`]: under
+    /// [`UNREADABLE_LAYOUT`], or the next free numbered name when a
+    /// different copy has that one), and the copy's name is returned for
+    /// the caller to say. When the copy cannot be made the file is left
+    /// alone and the error returned. A layout equal to the file's writes
+    /// nothing.
+    ///
+    /// The file is then replaced by a rename like every config file
+    /// ([`write_config_file`]), not emptied first: until the new layout is
+    /// whole on disk the old bytes are what is there.
     pub fn write_workspace_json(
         &self,
         layout: &serde_json::Value,
-    ) -> Result<Option<&'static str>, VaultError> {
+    ) -> Result<Option<String>, VaultError> {
         const NAME: &str = "workspace.json";
         let path = self.write_path(&format!("{}/{NAME}", self.config_dir))?;
         // `Some(false)` for a file that parses, `None` for one with
@@ -1201,24 +1615,104 @@ impl Vault {
             .filter(|raw| broken(raw).is_some_and(|broken| broken || unread));
         let mut aside = None;
         if let Some(raw) = unreadable {
-            let copy = self.write_path(&format!("{}/{UNREADABLE_LAYOUT}", self.config_dir))?;
-            let io = |path: &Path| {
-                let path = path.to_path_buf();
-                move |source| VaultError::Io { path, source }
-            };
-            write_no_follow(&copy, &raw).map_err(io(&copy))?;
-            // Emptied in place (the same file, as every config write is):
-            // an empty file reads as a missing one and takes the write.
-            write_no_follow(&path, b"").map_err(io(&path))?;
-            aside = Some(UNREADABLE_LAYOUT);
+            let (name, kept) = self.unreadable_layout_slot(&raw)?;
+            if !kept {
+                let copy = self.write_path(&format!("{}/{name}", self.config_dir))?;
+                write_config_file(&copy, &raw)
+                    .map_err(|source| VaultError::Io { path: copy, source })?;
+            }
+            aside = Some(name);
         }
         // Not compared with what was last seen: see above.
         self.seen
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .remove(NAME);
-        self.replace_config(NAME, layout)?;
+        // What was set aside is written over whole, whatever it says.
+        self.write_config_with(NAME, layout, false, aside.is_some())?;
         Ok(aside)
+    }
+
+    /// The name, in the config folder, that a `workspace.json` which does
+    /// not parse is copied to by the next layout write, for a notice made
+    /// before that write: the name of [`Vault::write_workspace_json`]'s
+    /// answer, as long as nothing changes the folder in between.
+    pub fn unreadable_layout_name(&self) -> String {
+        let path = self.root.join(&self.config_dir).join("workspace.json");
+        std::fs::read(path)
+            .ok()
+            .and_then(|raw| self.unreadable_layout_slot(&raw).ok())
+            .map_or_else(|| UNREADABLE_LAYOUT.to_string(), |(name, _)| name)
+    }
+
+    /// Where the copy of an unparseable layout `raw` goes, and whether it
+    /// is there already. An earlier copy is never replaced by a different
+    /// one: the copy with these bytes if there is one (so the same broken
+    /// file met twice is kept once), else the first free name of
+    /// `workspace.json.unreadable`, `.unreadable.2` … up to
+    /// [`UNREADABLE_LAYOUTS`]; with all of them taken the last is the one
+    /// that goes, and the earliest ones stay.
+    fn unreadable_layout_slot(&self, raw: &[u8]) -> Result<(String, bool), VaultError> {
+        let (mut free, mut last) = (None, None);
+        for n in 1..=UNREADABLE_LAYOUTS {
+            let name = unreadable_layout_name(n);
+            let path = self.root.join(&self.config_dir).join(&name);
+            match std::fs::symlink_metadata(&path) {
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    free.get_or_insert(name);
+                }
+                // A copy: a folder or a symbolic link somebody put under
+                // the name is neither read (a link may lead anywhere) nor
+                // written over, and the next name is as good.
+                Ok(meta) if meta.is_file() => {
+                    if std::fs::read(&path).is_ok_and(|held| held == raw) {
+                        return Ok((name, true));
+                    }
+                    last = Some(name);
+                }
+                _ => {}
+            }
+        }
+        // With no name free the last copy is the one that goes; with every
+        // name taken by something that is no copy, the first name's refusal
+        // is the answer.
+        let name = free.or(last).unwrap_or_else(|| unreadable_layout_name(1));
+        Ok((name, false))
+    }
+
+    /// Removes the temporary files a killed Scoria left in the config
+    /// folder and in each plugin's folder ([`write_config_file`]): only
+    /// regular files under Scoria's own temporary name. One that a running
+    /// Scoria is writing this moment may go too; its rename then fails and
+    /// that write is made in place. Returns how many were removed.
+    pub fn remove_stale_config_temps(&self) -> usize {
+        // Not through a link: what is behind one is not Scoria's folder.
+        let Ok(config) = self.write_path(&self.config_dir) else {
+            return 0;
+        };
+        let sweep = |dir: &Path| {
+            let Ok(entries) = std::fs::read_dir(dir) else {
+                return 0;
+            };
+            entries
+                .flatten()
+                .filter(|e| is_config_temp(&e.file_name().to_string_lossy()))
+                .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+                .filter(|e| std::fs::remove_file(e.path()).is_ok())
+                .count()
+        };
+        let mut removed = sweep(&config);
+        let plugins = self
+            .write_path(&format!("{}/plugins", self.config_dir))
+            .and_then(|dir| std::fs::read_dir(dir).map_err(|_| VaultError::NotADirectory(config)));
+        if let Ok(plugins) = plugins {
+            for plugin in plugins.flatten() {
+                if plugin.file_type().is_ok_and(|t| t.is_dir()) {
+                    removed += sweep(&plugin.path());
+                }
+            }
+        }
+        removed
     }
 }
 
@@ -2293,7 +2787,7 @@ mod tests {
         let cut = &written[..20];
         std::fs::write(&path, cut).unwrap();
         assert_eq!(
-            vault.write_workspace_json(&layout).unwrap(),
+            vault.write_workspace_json(&layout).unwrap().as_deref(),
             Some(UNREADABLE_LAYOUT)
         );
         assert_eq!(std::fs::read_to_string(&copy).unwrap(), cut);
@@ -2324,7 +2818,7 @@ mod tests {
         std::fs::write(&path, theirs).unwrap();
         let layout = serde_json::json!({"main": {"id": "a"}, "active": "a"});
         assert_eq!(
-            vault.write_workspace_json(&layout).unwrap(),
+            vault.write_workspace_json(&layout).unwrap().as_deref(),
             Some(UNREADABLE_LAYOUT)
         );
         assert_eq!(std::fs::read_to_string(&copy).unwrap(), theirs);
@@ -2533,5 +3027,485 @@ mod tests {
         }
         vault.write_bytes("Sub/a.md", b"b").unwrap();
         assert_eq!(fs::read_to_string(r.join("Sub/a.md")).unwrap(), "b");
+    }
+
+    /// The names in `dir` that are a config write's temporary file.
+    fn temps_in(dir: &Path) -> Vec<String> {
+        fs::read_dir(dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|name| is_config_temp(name))
+            .collect()
+    }
+
+    /// Whether this process is stopped by permission bits at all (root is
+    /// not, and neither is a Windows folder's read-only flag).
+    #[cfg(unix)]
+    fn permissions_bind(dir: &Path) -> bool {
+        use std::os::unix::fs::PermissionsExt;
+        let probe = dir.join("probe-dir");
+        fs::create_dir(&probe).unwrap();
+        fs::set_permissions(&probe, fs::Permissions::from_mode(0o555)).unwrap();
+        let bound = fs::write(probe.join("x"), "").is_err();
+        fs::set_permissions(&probe, fs::Permissions::from_mode(0o755)).unwrap();
+        fs::remove_dir_all(&probe).unwrap();
+        bound
+    }
+
+    #[test]
+    fn a_config_file_is_replaced_by_a_rename_and_no_temporary_file_stays() {
+        let dir = sample_vault();
+        let config = dir.path().join(".obsidian");
+        let path = config.join("app.json");
+        #[cfg(unix)]
+        let before = {
+            use std::os::unix::fs::{MetadataExt, PermissionsExt};
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+            fs::metadata(&path).unwrap().ino()
+        };
+        // Held open across the write: a reader that had the old file keeps
+        // reading the old file, whole.
+        let reader = fs::File::open(&path).unwrap();
+        // Counted as a write under way from the temporary file on.
+        let seen_writing = std::cell::Cell::new(false);
+        write_config_file_with(
+            &path,
+            b"{\"vimMode\":false}",
+            &|file| {
+                seen_writing.set(write_in_flight() && !temps_in(&config).is_empty());
+                file.sync_data()
+            },
+            None,
+            true,
+        )
+        .unwrap();
+        assert!(seen_writing.get());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{\"vimMode\":false}");
+        assert_eq!(temps_in(&config), Vec::<String>::new());
+        #[cfg(unix)]
+        {
+            use std::io::Read;
+            use std::os::unix::fs::{MetadataExt, PermissionsExt};
+            let after = fs::metadata(&path).unwrap();
+            assert_ne!(after.ino(), before);
+            assert_eq!(after.permissions().mode() & 0o7777, 0o600);
+            let mut old = String::new();
+            (&reader).read_to_string(&mut old).unwrap();
+            assert_eq!(old, r#"{"vimMode":true}"#);
+        }
+        drop(reader);
+        // A file that is not there yet is made the same way.
+        let new = config.join("new.json");
+        write_config_file(&new, b"{}").unwrap();
+        assert_eq!(fs::read_to_string(&new).unwrap(), "{}");
+        assert_eq!(temps_in(&config), Vec::<String>::new());
+        // And through the vault's own write, whose bytes are as before.
+        let vault = Vault::open(dir.path()).unwrap();
+        let mut app = vault.app_config().unwrap();
+        app.readable_line_length = Some(false);
+        vault.write_config("app.json", &app).unwrap();
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "{\n  \"vimMode\": false,\n  \"readableLineLength\": false\n}"
+        );
+        assert_eq!(temps_in(&config), Vec::<String>::new());
+    }
+
+    /// Where the rename cannot be the write, the write is the one in place
+    /// it always was, and says nothing when it works.
+    #[cfg(unix)]
+    #[test]
+    fn a_config_write_that_cannot_rename_is_made_in_place() {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        let dir = sample_vault();
+        let config = dir.path().join(".obsidian");
+        let path = config.join("app.json");
+        let ino = |p: &Path| fs::metadata(p).unwrap().ino();
+        let before = ino(&path);
+        // A second name for the file: a rename would leave it the old bytes.
+        let twin = dir.path().join("twin.json");
+        fs::hard_link(&path, &twin).unwrap();
+        write_config_file(&path, b"{\"a\":1}").unwrap();
+        assert_eq!(ino(&path), before);
+        assert_eq!(fs::read_to_string(&twin).unwrap(), "{\"a\":1}");
+        fs::remove_file(&twin).unwrap();
+        // The sync fails (a share that refuses it): in place.
+        write_config_file_with(
+            &path,
+            b"{\"a\":2}",
+            &|_| Err(std::io::Error::other("no")),
+            None,
+            true,
+        )
+        .unwrap();
+        assert_eq!(ino(&path), before);
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{\"a\":2}");
+        assert_eq!(temps_in(&config), Vec::<String>::new());
+        // A pipe is written into, not replaced by a file.
+        let pipe = config.join("pipe.json");
+        let c = std::ffi::CString::new(pipe.to_str().unwrap()).unwrap();
+        assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
+        let reader = std::thread::spawn({
+            let pipe = pipe.clone();
+            move || fs::read_to_string(pipe).unwrap()
+        });
+        write_config_file(&pipe, b"piped").unwrap();
+        assert_eq!(reader.join().unwrap(), "piped");
+        assert!(!fs::symlink_metadata(&pipe).unwrap().is_file());
+        // A symbolic link is refused as it was, inside the vault or not,
+        // and what it points at is not written.
+        let link = config.join("link.json");
+        std::os::unix::fs::symlink(&path, &link).unwrap();
+        assert!(write_config_file(&link, b"x").is_err());
+        assert!(fs::symlink_metadata(&link).unwrap().is_symlink());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{\"a\":2}");
+        fs::remove_file(&link).unwrap();
+        if !permissions_bind(dir.path()) {
+            return;
+        }
+        // A folder that takes no new file, the file itself writable.
+        fs::set_permissions(&config, fs::Permissions::from_mode(0o555)).unwrap();
+        let written = write_config_file(&path, b"{\"a\":3}");
+        fs::set_permissions(&config, fs::Permissions::from_mode(0o755)).unwrap();
+        written.unwrap();
+        assert_eq!(ino(&path), before);
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{\"a\":3}");
+        // A read-only file stays one, though its folder would take the
+        // rename: refused, bytes and inode as they were.
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o444)).unwrap();
+        assert!(write_config_file(&path, b"{\"a\":4}").is_err());
+        assert_eq!(ino(&path), before);
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{\"a\":3}");
+        assert_eq!(temps_in(&config), Vec::<String>::new());
+    }
+
+    /// Another program holding the file open without sharing its deletion:
+    /// the rename is refused, and the write goes in place.
+    #[cfg(windows)]
+    #[test]
+    fn a_config_file_another_program_holds_open_is_still_written() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = sample_vault();
+        let config = dir.path().join(".obsidian");
+        let path = config.join("app.json");
+        // FILE_SHARE_READ | FILE_SHARE_WRITE, no FILE_SHARE_DELETE.
+        let held = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1 | 2)
+            .open(&path)
+            .unwrap();
+        write_config_file(&path, b"{\"a\":1}").unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{\"a\":1}");
+        assert_eq!(temps_in(&config), Vec::<String>::new());
+        drop(held);
+        // And one opened the ordinary way does not stop the rename.
+        let held = fs::File::open(&path).unwrap();
+        write_config_file(&path, b"{\"a\":2}").unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{\"a\":2}");
+        assert_eq!(temps_in(&config), Vec::<String>::new());
+        drop(held);
+    }
+
+    #[test]
+    fn stale_temporary_files_are_removed_and_nothing_else() {
+        let dir = sample_vault();
+        let config = dir.path().join(".obsidian");
+        let stale = [
+            config.join(".workspace.json.4242-7.scoria-tmp"),
+            config.join("plugins/x/.data.json.4242-8.scoria-tmp"),
+        ];
+        let kept = [
+            config.join(".hidden.json"),
+            config.join("app.json.scoria-tmp"),
+            config.join("workspace.json.unreadable"),
+            config.join("snippets.scoria-tmp"),
+            dir.path().join(".Note.md.1-1.scoria-tmp"),
+            // Dot files that end the same way and are not of Scoria's
+            // making: no process id and count in digits.
+            config.join("plugins/x/.notes.scoria-tmp"),
+            config.join(".app.json.scoria-tmp"),
+            config.join(".app.json.12-.scoria-tmp"),
+            config.join(".app.json.x-1.scoria-tmp"),
+            config.join("..1-1.scoria-tmp"),
+        ];
+        for file in stale.iter().chain(&kept) {
+            fs::write(file, "x").unwrap();
+        }
+        // A folder under the name is not a file of Scoria's.
+        fs::create_dir(config.join(".dir.1-1.scoria-tmp")).unwrap();
+        let vault = Vault::open(dir.path()).unwrap();
+        // Opening removes nothing: a tool that only reads may open a vault.
+        assert!(stale.iter().all(|file| file.exists()));
+        assert_eq!(vault.remove_stale_config_temps(), 2);
+        assert!(stale.iter().all(|file| !file.exists()));
+        assert!(kept.iter().all(|file| file.exists()));
+        assert!(config.join(".dir.1-1.scoria-tmp").is_dir());
+        assert_eq!(vault.remove_stale_config_temps(), 0);
+        // A temporary file is no file of the vault and no config file.
+        assert!(vault.files().iter().all(|f| !f.path.contains("scoria-tmp")));
+    }
+
+    #[test]
+    fn an_unreadable_layout_never_replaces_an_earlier_different_copy() {
+        let dir = sample_vault();
+        let vault = Vault::open(dir.path()).unwrap();
+        let config = dir.path().join(".obsidian");
+        let path = config.join("workspace.json");
+        let layout = serde_json::json!({"main": {"id": "a"}});
+        let aside = |junk: &str| {
+            fs::write(&path, junk).unwrap();
+            let said = vault.unreadable_layout_name();
+            let name = vault.write_workspace_json(&layout).unwrap().unwrap();
+            // The notice at the start names the file the write then makes.
+            assert_eq!(said, name);
+            assert!(fs::read_to_string(&path).unwrap().contains("\"a\""));
+            name
+        };
+        assert_eq!(aside("{one"), "workspace.json.unreadable");
+        assert_eq!(aside("{two"), "workspace.json.unreadable.2");
+        // The same broken bytes again are the copy already kept.
+        assert_eq!(aside("{one"), "workspace.json.unreadable");
+        assert_eq!(aside("{three"), "workspace.json.unreadable.3");
+        assert_eq!(aside("{four"), "workspace.json.unreadable.4");
+        assert_eq!(aside("{five"), "workspace.json.unreadable.5");
+        // Past the bound the newest goes and the earliest stay.
+        assert_eq!(aside("{six"), "workspace.json.unreadable.5");
+        let held = |name: &str| fs::read_to_string(config.join(name)).unwrap();
+        assert_eq!(held("workspace.json.unreadable"), "{one");
+        assert_eq!(held("workspace.json.unreadable.2"), "{two");
+        assert_eq!(held("workspace.json.unreadable.4"), "{four");
+        assert_eq!(held("workspace.json.unreadable.5"), "{six");
+        assert!(!config.join("workspace.json.unreadable.6").exists());
+        // A name freed by hand is taken again.
+        fs::remove_file(config.join("workspace.json.unreadable.2")).unwrap();
+        assert_eq!(aside("{seven"), "workspace.json.unreadable.2");
+        assert_eq!(temps_in(&config), Vec::<String>::new());
+    }
+
+    /// A folder or a symbolic link under a copy's name is no copy: it is
+    /// neither read nor written, and the layout is saved all the same.
+    #[cfg(unix)]
+    #[test]
+    fn an_unreadable_layout_goes_past_a_name_that_is_no_file() {
+        let dir = sample_vault();
+        let vault = Vault::open(dir.path()).unwrap();
+        let config = dir.path().join(".obsidian");
+        let path = config.join("workspace.json");
+        let outside = dir.path().join("outside.txt");
+        fs::write(&outside, "{one").unwrap();
+        fs::create_dir(config.join("workspace.json.unreadable")).unwrap();
+        std::os::unix::fs::symlink(&outside, config.join("workspace.json.unreadable.2")).unwrap();
+        let layout = serde_json::json!({"main": {"id": "a"}});
+        fs::write(&path, "{one").unwrap();
+        assert_eq!(
+            vault.unreadable_layout_name(),
+            "workspace.json.unreadable.3"
+        );
+        assert_eq!(
+            vault.write_workspace_json(&layout).unwrap().as_deref(),
+            Some("workspace.json.unreadable.3")
+        );
+        assert_eq!(
+            fs::read_to_string(config.join("workspace.json.unreadable.3")).unwrap(),
+            "{one"
+        );
+        assert!(fs::read_to_string(&path).unwrap().contains("\"a\""));
+        assert!(config.join("workspace.json.unreadable").is_dir());
+        assert!(
+            fs::symlink_metadata(config.join("workspace.json.unreadable.2"))
+                .unwrap()
+                .is_symlink()
+        );
+        // All five names taken, the last two by files: the last file goes.
+        fs::write(config.join("workspace.json.unreadable.4"), "{four").unwrap();
+        fs::create_dir(config.join("workspace.json.unreadable.5")).unwrap();
+        fs::write(&path, "{six").unwrap();
+        assert_eq!(
+            vault.write_workspace_json(&layout).unwrap().as_deref(),
+            Some("workspace.json.unreadable.4")
+        );
+        assert_eq!(
+            fs::read_to_string(config.join("workspace.json.unreadable.3")).unwrap(),
+            "{one"
+        );
+        assert_eq!(fs::read_to_string(&outside).unwrap(), "{one");
+    }
+
+    /// Another program writes the file while the temporary file is waited
+    /// for: the rename is not made over it, and the caller is told.
+    #[test]
+    fn a_config_file_changed_during_the_write_is_not_renamed_over() {
+        let dir = sample_vault();
+        let config = dir.path().join(".obsidian");
+        let path = config.join("app.json");
+        let was = fs::read(&path).unwrap();
+        let theirs = b"{\"vimMode\":true,\"theirs\":1}";
+        let outside = |_: &fs::File| fs::write(&path, theirs);
+        let written =
+            write_config_file_with(&path, b"{\"ours\":1}", &outside, Some(Some(&was)), true)
+                .unwrap();
+        assert!(!written);
+        assert_eq!(fs::read(&path).unwrap(), theirs);
+        assert_eq!(temps_in(&config), Vec::<String>::new());
+        // Unchanged, it is written; and so is a file that was not there
+        // and still is not.
+        let quiet = |file: &fs::File| file.sync_data();
+        assert!(write_config_file_with(&path, b"{}", &quiet, Some(Some(theirs)), true).unwrap());
+        assert_eq!(fs::read(&path).unwrap(), b"{}");
+        let new = config.join("new.json");
+        assert!(write_config_file_with(&new, b"{}", &quiet, Some(None), true).unwrap());
+        // One that appeared meanwhile is not written over.
+        let other = config.join("other.json");
+        let appears = |_: &fs::File| fs::write(&other, "{\"theirs\":2}");
+        assert!(!write_config_file_with(&other, b"{}", &appears, Some(None), true).unwrap());
+        assert_eq!(fs::read_to_string(&other).unwrap(), "{\"theirs\":2}");
+        // Through the vault: the change another program made in that
+        // moment is merged around, not lost. (The moment itself cannot be
+        // made here; the file changed just before is the same merge.)
+        let vault = Vault::open(dir.path()).unwrap();
+        fs::write(&path, "{\"vimMode\":true}").unwrap();
+        let mut app = vault.app_config().unwrap();
+        fs::write(&path, "{\"vimMode\":true,\"theirs\":1}").unwrap();
+        app.readable_line_length = Some(false);
+        vault.write_config("app.json", &app).unwrap();
+        let after: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(after["theirs"], 1);
+        assert_eq!(after["readableLineLength"], false);
+    }
+
+    /// The new file has the old one's group and, on Linux, its extended
+    /// attributes; the write in place kept both.
+    #[cfg(unix)]
+    #[test]
+    fn a_renamed_config_file_keeps_its_group_and_extended_attributes() {
+        use std::os::unix::fs::MetadataExt;
+        let dir = sample_vault();
+        let config = dir.path().join(".obsidian");
+        let path = config.join("app.json");
+        let before = fs::metadata(&path).unwrap();
+        // A group of this process other than the one new files get, when
+        // it has one.
+        let mut groups = [0 as libc::gid_t; 64];
+        let n = unsafe { libc::getgroups(64, groups.as_mut_ptr()) };
+        let other = groups[..usize::try_from(n).unwrap_or(0)]
+            .iter()
+            .copied()
+            .find(|gid| *gid != before.gid())
+            .filter(|gid| std::os::unix::fs::chown(&path, None, Some(*gid)).is_ok());
+        #[cfg(target_os = "linux")]
+        let labelled = {
+            let c = std::ffi::CString::new(path.to_str().unwrap()).unwrap();
+            let set = unsafe {
+                libc::setxattr(
+                    c.as_ptr(),
+                    c"user.scoria.test".as_ptr(),
+                    b"kept".as_ptr().cast(),
+                    4,
+                    0,
+                )
+            };
+            (set == 0).then_some(c)
+        };
+        write_config_file(&path, b"{\"a\":1}").unwrap();
+        let after = fs::metadata(&path).unwrap();
+        assert_ne!(after.ino(), before.ino(), "written by rename");
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{\"a\":1}");
+        if let Some(gid) = other {
+            assert_eq!(after.gid(), gid);
+        }
+        #[cfg(target_os = "linux")]
+        if let Some(c) = labelled {
+            let mut value = [0u8; 16];
+            let n = unsafe {
+                libc::getxattr(
+                    c.as_ptr(),
+                    c"user.scoria.test".as_ptr(),
+                    value.as_mut_ptr().cast(),
+                    16,
+                )
+            };
+            assert_eq!(&value[..usize::try_from(n).unwrap()], b"kept");
+        }
+        assert_eq!(temps_in(&config), Vec::<String>::new());
+    }
+
+    /// Every config file's rename is followed by a sync of the folder but
+    /// the layout's, which is written too often to wait for it.
+    #[cfg(unix)]
+    #[test]
+    fn the_folder_is_synced_after_every_config_write_but_the_layouts() {
+        use std::os::unix::fs::MetadataExt;
+        let dir = sample_vault();
+        let vault = Vault::open(dir.path()).unwrap();
+        let config = dir.path().join(".obsidian");
+        let syncs = || FOLDER_SYNCS.with(std::cell::Cell::get);
+        let ino = |name: &str| fs::metadata(config.join(name)).unwrap().ino();
+        let mut app = vault.app_config().unwrap();
+        app.readable_line_length = Some(false);
+        let (before, was) = (syncs(), ino("app.json"));
+        vault.write_config("app.json", &app).unwrap();
+        assert_eq!(syncs(), before + 1);
+        assert_ne!(ino("app.json"), was, "written by rename");
+        vault
+            .replace_config("hotkeys.json", &serde_json::json!({"a": []}))
+            .unwrap();
+        assert_eq!(syncs(), before + 2);
+        // The layout: renamed all the same, the file's own bytes waited for
+        // (a_config_file_is_replaced_by_a_rename…), the folder not.
+        let layout = serde_json::json!({"main": {"id": "a"}});
+        vault.write_workspace_json(&layout).unwrap();
+        let was = ino("workspace.json");
+        let layout = serde_json::json!({"main": {"id": "b"}});
+        vault.write_workspace_json(&layout).unwrap();
+        assert_ne!(ino("workspace.json"), was, "written by rename");
+        assert_eq!(syncs(), before + 2);
+        // The copy of a layout that did not parse is kept for good, and
+        // is synced like any other file.
+        fs::write(config.join("workspace.json"), "{cut").unwrap();
+        vault.write_workspace_json(&layout).unwrap();
+        assert_eq!(syncs(), before + 3);
+        assert_eq!(temps_in(&config), Vec::<String>::new());
+    }
+
+    /// What one config write costs, for the layout's on the main thread:
+    /// `SCORIA_WRITE_COST_DIR=<folder> cargo test -p scoria-vault
+    /// config_write_cost -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "a measurement, not a check"]
+    fn config_write_cost() {
+        let Some(dir) = std::env::var_os("SCORIA_WRITE_COST_DIR") else {
+            return;
+        };
+        let dir = tempfile::tempdir_in(dir).unwrap();
+        let path = dir.path().join("workspace.json");
+        let bytes = vec![b'x'; 6000];
+        let time = |write: &dyn Fn()| {
+            let mut took: Vec<f64> = (0..200)
+                .map(|_| {
+                    let at = std::time::Instant::now();
+                    write();
+                    at.elapsed().as_secs_f64() * 1000.0
+                })
+                .collect();
+            took.sort_by(f64::total_cmp);
+            (took[100], took[190], took[199])
+        };
+        let in_place = time(&|| write_no_follow(&path, &bytes).unwrap());
+        let synced = time(&|| write_no_follow_synced(&path, &bytes).unwrap());
+        let renamed = time(&|| write_config_file(&path, &bytes).unwrap());
+        let unsynced = time(&|| {
+            write_config_file_with(&path, &bytes, &|_| Ok(()), None, true).unwrap();
+        });
+        let layout = time(&|| {
+            write_config_file_with(&path, &bytes, &|file| file.sync_data(), None, false).unwrap();
+        });
+        println!("ms (median, 95th, worst) in {}", dir.path().display());
+        println!("in place, no sync      {in_place:.3?}");
+        println!("in place, fdatasync    {synced:.3?}");
+        println!("rename, both syncs     {renamed:.3?}");
+        println!("rename, folder sync    {unsynced:.3?}");
+        println!("rename, file sync      {layout:.3?}  (workspace.json)");
     }
 }

@@ -3840,9 +3840,8 @@ Left out: the outside pull requests #110, #117 and #130, which 0.8.2's entry had
 0.9.0. A pull that ended in a merge conflict showed a blank error; #239 has it name the files.
 Nobody has tried Restricted mode or the Git question by hand on macOS or Windows.
 
-The release branch changes no app code. The releases page gains a section for 0.9.0; its date,
-28 December, is the planned one and has to match the day of the tag. The site's copy of the
-page (`jig releases`) and the manual's paragraphs on Restricted mode and Git are commits in
+The release branch changes no app code. The releases page gains a section for 0.9.0. `main` was
+tried on a real vault before the tag. The site's copy of the page (`jig releases`) and the manual's paragraphs on Restricted mode and Git are commits in
 scoria-site.
 
 The gate on the branch: `cargo test --workspace --locked` passed 2,947 tests with none failed

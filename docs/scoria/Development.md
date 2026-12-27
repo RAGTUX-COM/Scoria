@@ -99,10 +99,11 @@ this vault...** asks without running anything, and **Git: Stop allowing Git in t
 the answer back. The answer is per machine and folder, never in the vault; the rules are in
 [[Specification#Vault Git (Scoria's own)]].
 
-A folder in the vault that is a Git repository of its own (a clone among the notes, a submodule) is
-left out: Commit all changes and Commit and sync name it in their notice and do not record a new
-commit of it, and Git runs nothing in it. Commit a submodule's new commit from a terminal, or add
-the folder to `.gitignore`.
+A folder in the vault that holds something named `.git` (a clone among the notes, a submodule) is
+left out as a whole: Commit all changes and Commit and sync name it in their notice and record
+neither a new commit of it nor edits to files in it, tracked before or not, and Git runs nothing in
+it. Commit those from a terminal, or add the folder to `.gitignore` to have it no longer named.
+Pull and sync refuse a merge where both sides moved such a repository. Git 2.27 or later is needed.
 
 A new `std::process::Command::new` fails CI's clippy (`clippy.toml`): each known one carries an
 `allow` with its reason. Git is started by `scoria_git` alone, with a `Permit`.

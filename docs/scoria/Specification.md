@@ -18213,8 +18213,10 @@ Not an Obsidian feature. The commands and the auto-sync setting are described in
   characters are shown as numbers, and a long name or path has its middle left out. The keyboard
   starts on Cancel; for the first second, for a second after any key pressed in it, and for a second
   after the keyboard moves onto Allow, only Escape and a click on Cancel are taken. The question is
-  never larger than the window: the text scrolls (wheel, Up, Down, Page Up, Page Down) over buttons
-  that stay, with "Scroll down for the rest" beside them while there is more. The question is in Scoria's own colours and font, whatever the vault's
+  above any notice, and never larger than the window: the text scrolls (wheel, Up, Down, Page Up,
+  Page Down) over buttons that stay, with "Scroll down for the rest" beside them while there is more. Where not even
+  the buttons and a few lines fit, as at the highest zoom in the smallest window, the question
+  scrolls as a whole. The question is in Scoria's own colours and font, whatever the vault's
   theme, snippets and appearance settings say.
 - **Auto-sync** in a vault that is not allowed is off, and each opening says so in a notice that
   names the command to answer with, `scoria-git:allow`.
@@ -18227,15 +18229,23 @@ Not an Obsidian feature. The commands and the auto-sync setting are described in
   in a terminal, and later changes to its Git configuration are covered too. `core.fsmonitor` is the
   one setting that stays off: it only makes Git faster.
 - **A yes is for the vault's own repository.** Git run in the vault also starts Git in repositories
-  inside it, with their configuration, so those are kept out, whether the folder has just arrived,
-  an earlier commit took it in or it is a registered submodule:
-  - Commit and sync look for folders below the root that hold a `.git` of any kind, leave them out of
-    `git add`, and name the first three in the notice. Ones the vault ignores are not named. A
-    submodule's new commit is therefore not recorded either. More of them than fit a command line
-    is an error, and nothing is committed.
+  inside it, with their configuration. No program of theirs is to run, whether the folder has just
+  arrived, an earlier commit took it in or it is a registered submodule. (Git may still read the
+  configuration of a submodule.)
+  - **Any folder that holds something named `.git`** (a folder, a file, a link, whatever is in it)
+    is left out of commit and sync as a whole. That includes later edits to files in it that were
+    tracked before the `.git` was there, and a submodule's new commit. The first three are named in
+    the notice, but not those the vault ignores. There is no limit to their number, except on macOS,
+    where their paths together may take half a megabyte; past that nothing is committed.
+  - Their names are the vault's words, and Git reads a path that starts with `:` as an instruction.
+    Each is given to Git behind `:(exclude,literal)`, and for the question which are ignored, on
+    which only the notice depends, behind `./`.
   - Status and diff look at which commit such a folder is at and not at what changed in it
-    (`--ignore-submodules=dirty`). Pull and push do not go into submodules
+    (`--ignore-submodules=dirty`). Fetch and push do not go into submodules
     (`--no-recurse-submodules`).
+  - Pull and sync fetch first, and refuse the merge where both sides have moved a repository inside
+    the vault to another commit: to merge that, Git searches the inner repository and may start its
+    ssh command. The commit made before it stays; the merge is for a terminal.
   - Accepted limit: a repository that arrives between the look and the `git add` right after it is
     not left out.
 - No link, plugin, command-line flag, vault file or dedicated socket method gives the answer.

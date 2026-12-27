@@ -101,6 +101,8 @@ const PATH: usize = 160;
 /// is left free on the other sides.
 pub(crate) const TOP: f32 = 90.;
 const MARGIN: f32 = 16.;
+/// Both in a window that has no room for them.
+const CLOSE: f32 = 8.;
 
 /// What the question has around its text: border, padding, the title, two
 /// gaps and the buttons.
@@ -108,13 +110,42 @@ const AROUND: f32 = 2. + 32. + LINE + 24. + BUTTON;
 const LINE: f32 = 19.;
 const BUTTON: f32 = 30.;
 
-/// The question's width and the most height of its text in a window whose
-/// content has this size.
-fn room(window: Size<Pixels>) -> (Pixels, Pixels) {
-    (
-        px((f32::from(window.width) - 2. * MARGIN).clamp(0., 480.)),
-        px((f32::from(window.height) - TOP - MARGIN - AROUND).max(0.)),
-    )
+/// The question's place in a window.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Room {
+    top: f32,
+    width: f32,
+    /// The most height of the text, which then scrolls over the buttons, or
+    /// of the question where `whole`.
+    height: f32,
+    /// The window is so small, or so far zoomed in, that a few lines and the
+    /// buttons do not fit it: everything scrolls, the buttons too.
+    whole: bool,
+}
+
+/// The place in a window whose content has this size.
+fn room(window: Size<Pixels>) -> Room {
+    /// The least of the text that is worth a place of its own.
+    const TEXT: f32 = 4. * LINE;
+    /// Narrower, the title or the buttons take a second line.
+    const NARROW: f32 = 340.;
+    let (width, height) = (f32::from(window.width), f32::from(window.height));
+    let spare = height - MARGIN - AROUND - TEXT;
+    if width - 2. * MARGIN < NARROW || spare < CLOSE {
+        return Room {
+            top: CLOSE,
+            width: (width - 2. * CLOSE).clamp(0., 480.),
+            height: (height - 2. * CLOSE).max(0.),
+            whole: true,
+        };
+    }
+    let top = spare.min(TOP);
+    Room {
+        top,
+        width: (width - 2. * MARGIN).min(480.),
+        height: height - top - MARGIN - AROUND,
+        whole: false,
+    }
 }
 
 /// `text`, which [`shown`] wrote, with its middle left out if it is longer
@@ -151,6 +182,8 @@ pub struct GitQuestion {
     scroll: ScrollHandle,
     /// Whether some of the text is below what is in view.
     more: bool,
+    /// [`Room::whole`], as it was last drawn.
+    whole: bool,
 }
 
 impl EventEmitter<GitQuestionEvent> for GitQuestion {}
@@ -171,6 +204,7 @@ impl GitQuestion {
             hold: Hold::default(),
             scroll: ScrollHandle::new(),
             more: false,
+            whole: false,
         }
     }
 
@@ -255,6 +289,10 @@ impl GitQuestion {
     fn step(&mut self, cx: &mut Context<Self>) {
         if self.takes(cx) {
             self.at = self.at.other();
+            if self.whole {
+                // Where the buttons are.
+                self.scroll_by(f32::MAX, cx);
+            }
             // An Enter right behind the Tab is typing, not an answer.
             if self.at == Control::Allow {
                 self.hold = Hold::from(Instant::now());
@@ -318,7 +356,9 @@ impl Render for GitQuestion {
         let t = &theme.tokens;
         let held = self.hold.holding(Instant::now());
         self.look_for_more(window, cx);
-        let (width, height) = room(content_size(window));
+        let room = room(content_size(window));
+        let whole = room.whole;
+        self.whole = whole;
         let button = |id: &'static str, control: Control| {
             let here = self.at == control;
             div()
@@ -350,6 +390,8 @@ impl Render for GitQuestion {
             "{WARNING}\n{FOLDER_LABEL}: {name}\n{folder}\n{}",
             after.join("\n")
         );
+        let more =
+            |shown: bool| (div().text_color(t.text_muted)).opacity(if shown { 1. } else { 0. });
         div()
             .id("git-question")
             .a11y_dialog(Some(TITLE.into()), Some(said.into()))
@@ -375,7 +417,13 @@ impl Render for GitQuestion {
             }))
             .on_action(cx.listener(|this, _: &ScrollUp, _, cx| this.scroll_by(-60., cx)))
             .on_action(cx.listener(|this, _: &ScrollDown, _, cx| this.scroll_by(60., cx)))
-            .w(width)
+            .mt(px(room.top - TOP))
+            .w(px(room.width))
+            .when(whole, |d| {
+                d.max_h(px(room.height))
+                    .overflow_y_scroll()
+                    .track_scroll(&self.scroll)
+            })
             .flex()
             .flex_col()
             .gap(px(12.))
@@ -397,12 +445,16 @@ impl Render for GitQuestion {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(TITLE),
             )
+            .when(whole, |d| d.child(more(self.more).flex_none().child(MORE)))
             .child(
                 div()
                     .id("git-question-text")
-                    .max_h(height)
-                    .overflow_y_scroll()
-                    .track_scroll(&self.scroll)
+                    .flex_none()
+                    .when(!whole, |d| {
+                        d.max_h(px(room.height))
+                            .overflow_y_scroll()
+                            .track_scroll(&self.scroll)
+                    })
                     .flex()
                     .flex_col()
                     .gap(px(12.))
@@ -445,13 +497,9 @@ impl Render for GitQuestion {
                     .flex()
                     .flex_row()
                     .items_center()
+                    .when(whole, |d| d.flex_wrap())
                     .gap(px(8.))
-                    .child(
-                        div()
-                            .flex_1()
-                            .text_color(t.text_muted)
-                            .when(self.more, |d| d.child(MORE)),
-                    )
+                    .when(!whole, |d| d.child(more(self.more).flex_1().child(MORE)))
                     .child(button("git-question-allow", Control::Allow))
                     .child(button("git-question-cancel", Control::Cancel)),
             )
@@ -491,11 +539,30 @@ mod tests {
     #[test]
     fn the_question_stays_in_the_window() {
         let at = |w: f32, h: f32| room(gpui::size(px(w), px(h)));
-        assert_eq!(at(1400., 900.), (px(480.), px(687.)));
-        assert_eq!(at(700., 420.), (px(480.), px(207.)));
+        let fits = |top, height| Room {
+            top,
+            width: 480.,
+            height,
+            whole: false,
+        };
+        assert_eq!(at(1400., 900.), fits(90., 687.));
+        assert_eq!(at(700., 420.), fits(90., 207.));
         // The smallest a vault's window gets.
-        assert_eq!(at(480., 320.), (px(448.), px(107.)));
-        assert_eq!(at(0., 0.), (px(0.), px(0.)));
+        let smallest = at(480., 320.);
+        assert_eq!(smallest.width, 448.);
+        assert!(!smallest.whole);
+        // That one zoomed in, and any other size.
+        assert!(at(160., 107.).whole);
+        for w in 0..60 {
+            for h in 0..60 {
+                let (w, h) = (w as f32 * 20., h as f32 * 20.);
+                let room = at(w, h);
+                assert!(room.width <= w);
+                let around = if room.whole { 0. } else { AROUND };
+                assert!(room.top + around + room.height <= h.max(CLOSE), "{w} {h}");
+                assert!(room.whole || room.height >= 4. * LINE, "{w} {h}");
+            }
+        }
     }
 
     #[test]

@@ -16838,6 +16838,7 @@ impl Workspace {
         // So are the notices that went up while it was the active window;
         // it has no status bar to clear.
         let notices = self.render_notices(Some(id), px(16.), theme, window, cx);
+        let (under, notices) = self.around_the_overlay(notices);
         // And the tooltip under an inline title typed into in this window.
         let title_tooltip = self.render_title_tooltip(Some(id), theme, cx);
         let preview = self.render_hover_preview(Some(id), theme, window, cx);
@@ -16916,6 +16917,7 @@ impl Workspace {
                         .child(body),
                 )
                 .children(controls)
+                .children(under)
                 .children(overlay)
                 .children(file_menu)
                 .children(self.render_link_pick(Some(id), cx))
@@ -21877,6 +21879,17 @@ impl Workspace {
             .any(|w| w.id == id && w.handle.is_some())
     }
 
+    /// `notices` as what is drawn under the modal and what over it. They are
+    /// over every one but the question about Git: a notice may say what the
+    /// vault chose to have said, and in a small window it would be on top of
+    /// the warning or the buttons.
+    fn around_the_overlay<T>(&self, notices: Option<T>) -> (Option<T>, Option<T>) {
+        match self.modal {
+            Modal::GitQuestion => (notices, None),
+            _ => (None, notices),
+        }
+    }
+
     /// The notices window `here` draws, stacked in its bottom-right corner
     /// (`bottom` above the edge: the vault window clears its status bar).
     /// Obsidian reports an outcome with a Notice in the corner rather
@@ -25864,6 +25877,7 @@ impl Render for Workspace {
         let overlay = self.render_modal_overlay(None);
         // The notices that went up while this window was the active one.
         let notices = self.render_notices(None, px(30.), &theme, window, cx);
+        let (under, notices) = self.around_the_overlay(notices);
         // What Enter was refused over is said only while that text stays.
         let typed = self.open_inline_title(cx).map(|(_, _, typed, _)| typed);
         if self
@@ -25952,6 +25966,7 @@ impl Render for Workspace {
             )
             .child(status_bar)
             .children(controls)
+            .children(under)
             .children(overlay)
             .children(self.render_settings_modal(&theme, window))
             // One file menu for every view that raises it -- the Backlinks

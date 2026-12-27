@@ -12,7 +12,7 @@ pub use settings::auto_sync_interval;
 
 use scoria_vault::git_consent::{self, Answer, Asked};
 use std::ffi::{OsStr, OsString};
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::{mpsc, Arc, Mutex, PoisonError};
@@ -105,6 +105,7 @@ fn invoke(
     permit: &Permit,
     args: &[&str],
     more: &[OsString],
+    input: Option<Vec<u8>>,
     limit: Duration,
 ) -> io::Result<Output> {
     permit.ask().map_err(|why| {
@@ -139,19 +140,33 @@ fn invoke(
     .map(OsString::from)
     .chain(more.iter().cloned())
     .collect();
-    spawn(&permit.folder, &args, limit)
+    spawn(&permit.folder, &args, input, limit)
 }
 
 #[allow(clippy::disallowed_methods)] // the one place that starts Git
-fn spawn(root: &Path, args: &[impl AsRef<OsStr>], limit: Duration) -> io::Result<Output> {
+fn spawn(
+    root: &Path,
+    args: &[impl AsRef<OsStr>],
+    input: Option<Vec<u8>>,
+    limit: Duration,
+) -> io::Result<Output> {
     let mut command = Command::new("git");
     command
         .current_dir(root)
         .env_remove("GIT_DIR")
         .env_remove("GIT_WORK_TREE")
         .env_remove("GIT_INDEX_FILE")
+        // These would change what the paths given to it mean.
+        .env_remove("GIT_LITERAL_PATHSPECS")
+        .env_remove("GIT_GLOB_PATHSPECS")
+        .env_remove("GIT_NOGLOB_PATHSPECS")
+        .env_remove("GIT_ICASE_PATHSPECS")
         .env("GIT_TERMINAL_PROMPT", "0")
-        .stdin(Stdio::null())
+        .stdin(if input.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .arg("--no-pager")
@@ -162,7 +177,14 @@ fn spawn(root: &Path, args: &[impl AsRef<OsStr>], limit: Duration) -> io::Result
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x0800_0000);
     }
+    #[cfg(test)]
+    command.env("GIT_TRACE2_EVENT", tests::trace());
     let mut child = command.spawn()?;
+    if let (Some(input), Some(mut pipe)) = (input, child.stdin.take()) {
+        // Beside the readers, since Git may answer before it has read all.
+        // One that stops reading says why itself.
+        thread::spawn(move || drop(pipe.write_all(&input)));
+    }
     let stdout = drain(child.stdout.take());
     let stderr = drain(child.stderr.take());
     let deadline = Instant::now() + limit;
@@ -233,35 +255,37 @@ fn drain(mut pipe: Option<impl Read + Send + 'static>) -> Drain {
 }
 
 fn git(permit: &Permit, args: &[&str]) -> Result<String, String> {
-    git_or(permit, args, &[], None)
+    let output = git_with(permit, args, &[], None, None)?;
+    Ok(String::from_utf8_lossy(&output).into_owned())
 }
 
-/// [`git`] with paths after its arguments, which need not be text, and an
-/// exit code beside 0 that is no failure.
-fn git_or(
+/// What [`git`] answers, byte for byte, with `more` arguments that need not
+/// be text, what it is to read, and an exit code beside 0 that is `fine`.
+fn git_with(
     permit: &Permit,
     args: &[&str],
-    paths: &[OsString],
+    more: &[OsString],
+    input: Option<Vec<u8>>,
     fine: Option<i32>,
-) -> Result<String, String> {
-    let limit = if matches!(args[0], "pull" | "push") {
-        NETWORK
-    } else {
-        LOCAL
+) -> Result<Vec<u8>, String> {
+    // A merge runs filters, which may fetch what they fill in.
+    let limit = match args[0] {
+        "fetch" | "merge" | "push" => NETWORK,
+        _ => LOCAL,
     };
-    let output = invoke(permit, args, paths, limit).map_err(|error| match error.kind() {
+    let output = invoke(permit, args, more, input, limit).map_err(|error| match error.kind() {
         io::ErrorKind::TimedOut => format!("git {} timed out: {error}", args[0]),
         _ => format!("Could not run Git: {error}"),
     })?;
     if fine.is_some() && output.status.code() == fine {
-        return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
+        return Ok(output.stdout);
     }
     answer(args, output)
 }
 
-fn answer(args: &[&str], output: Output) -> Result<String, String> {
+fn answer(args: &[&str], output: Output) -> Result<Vec<u8>, String> {
     if output.status.success() {
-        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+        Ok(output.stdout)
     } else {
         let detail = String::from_utf8_lossy(&output.stderr);
         let detail = detail.trim();
@@ -313,15 +337,7 @@ fn require_ready(permit: &Permit) -> Result<(), String> {
 /// are named.
 fn commit(permit: &Permit) -> Result<(bool, Vec<String>), String> {
     let nested = nested::find(permit)?;
-    git_or(
-        permit,
-        &["add", "--all", "--no-ignore-errors", "--", "."],
-        &nested::excluded(&nested)?,
-        // What it exits with, everything added, over a repository that an
-        // earlier commit took in though the vault ignores the folder it is
-        // in. Every failure to add something is a 128.
-        Some(1),
-    )?;
+    nested::add_all_but(permit, &nested)?;
     // Asked before the commit and not left to it: a commit with nothing to
     // commit reports on the whole tree, and looks into other repositories
     // for that.
@@ -339,26 +355,46 @@ fn commit(permit: &Permit) -> Result<(bool, Vec<String>), String> {
     if made {
         git(permit, &["commit", "-m", "Update vault from Scoria"])?;
     }
-    Ok((made, nested::named(&nested)))
+    Ok((made, nested.named))
 }
 
 /// Only which commit another repository inside this one is at is looked at,
 /// not what is in it, for which Git would run there.
 const UNENTERED: &str = "--ignore-submodules=dirty";
 
+/// Fetches and merges, as `git pull` does, with a look in between at what
+/// is to be merged.
 fn pull(permit: &Permit) -> Result<(), String> {
+    git(permit, &["fetch", "--no-recurse-submodules"])?;
+    let heads = fetched(permit)?;
+    if heads.is_empty() {
+        return Err("This branch has no upstream to pull from".into());
+    }
+    // A branch with no commit yet merges nothing.
+    if git(permit, &["rev-parse", "--quiet", "--verify", "HEAD"]).is_ok() {
+        nested::refuse_merge_within(permit, &heads)?;
+    }
     git(
         permit,
-        &[
-            "pull",
-            "--ff",
-            "--no-rebase",
-            "--no-edit",
-            "--no-autostash",
-            "--no-recurse-submodules",
-        ],
+        &["merge", "--ff", "--no-edit", "--no-autostash", "FETCH_HEAD"],
     )?;
     Ok(())
+}
+
+/// The commits that the last fetch brought for this branch.
+fn fetched(permit: &Permit) -> Result<Vec<String>, String> {
+    let path = git(permit, &["rev-parse", "--git-path", "FETCH_HEAD"])?;
+    let file = permit.folder.join(path.trim_end_matches(['\r', '\n']));
+    let text = scoria_vault::read_at_most(&file, 1 << 24)
+        .map_err(|error| format!("Could not read what Git fetched: {error}"))?;
+    // `<commit>\t<"not-for-merge" or nothing>\t<where from>`
+    Ok((String::from_utf8_lossy(&text).lines())
+        .filter_map(|line| line.split_once('\t'))
+        .filter(|(id, rest)| {
+            !rest.starts_with("not-for-merge") && id.bytes().all(|b| b.is_ascii_hexdigit())
+        })
+        .map(|(id, _)| id.to_string())
+        .collect())
 }
 
 fn push(permit: &Permit) -> Result<(), String> {
@@ -436,8 +472,9 @@ mod tests {
 
     /// Git as a person runs it in a terminal.
     fn run(root: &Path, args: &[&str]) -> String {
-        let output = spawn(root, args, LOCAL).expect("git runs");
-        answer(args, output).unwrap_or_else(|error| panic!("git {args:?}: {error}"))
+        let output = spawn(root, args, None, LOCAL).expect("git runs");
+        let output = answer(args, output).unwrap_or_else(|error| panic!("git {args:?}: {error}"));
+        String::from_utf8_lossy(&output).into_owned()
     }
 
     thread_local! {
@@ -447,6 +484,31 @@ mod tests {
 
     fn config() -> PathBuf {
         CONFIG.with(|dir| dir.path().to_path_buf())
+    }
+
+    /// The folder where every Git this test starts, and every Git that one
+    /// starts, writes what it does.
+    pub(super) fn trace() -> PathBuf {
+        let folder = config().join("trace");
+        std::fs::create_dir_all(&folder).expect("a folder");
+        folder
+    }
+
+    /// The worktrees Git was in since the last call.
+    #[cfg(unix)]
+    fn entered() -> std::collections::BTreeSet<String> {
+        let mut found = std::collections::BTreeSet::new();
+        for file in std::fs::read_dir(trace()).expect("a folder").flatten() {
+            let text = std::fs::read(file.path()).expect("a trace");
+            for line in String::from_utf8_lossy(&text).lines() {
+                if let Some((_, rest)) = line.split_once("\"worktree\":\"") {
+                    // Up to the end of the value; what is quoted in it stays.
+                    found.insert(rest.trim_end_matches("\"}").to_string());
+                }
+            }
+            std::fs::remove_file(file.path()).expect("removed");
+        }
+        found
     }
 
     fn allow(root: &Path) -> Permit {
@@ -517,7 +579,7 @@ mod tests {
     fn a_folder_outside_a_repository_is_refused() {
         let dir = tempfile::tempdir().expect("a temp dir");
         // Nothing to learn on a machine whose temp dir is inside a repository.
-        if spawn(dir.path(), &["rev-parse", "--show-prefix"], LOCAL)
+        if spawn(dir.path(), &["rev-parse", "--show-prefix"], None, LOCAL)
             .is_ok_and(|output| output.status.success())
         {
             return;
@@ -694,6 +756,7 @@ mod tests {
             &allow(dir.path()),
             &["-c", "alias.hang=!sleep 5", "hang"],
             &[],
+            None,
             Duration::from_millis(200),
         )
         .expect_err("the limit passes first");
@@ -793,7 +856,7 @@ mod tests {
         assert!(started.elapsed() < Duration::from_secs(10));
         // What was written up to then is there.
         let args = ["-c", "alias.x=!echo said; sleep 20 &", "x"];
-        let output = spawn(dir.path(), &args, LOCAL).expect("git runs");
+        let output = spawn(dir.path(), &args, None, LOCAL).expect("git runs");
         assert_eq!(output.stdout, b"said\n");
     }
 
@@ -828,6 +891,7 @@ mod tests {
             "post-merge",
             "pre-push",
             "pre-auto-gc",
+            "ssh",
         ] {
             let rest = if name == "clean" { "\nexec cat" } else { "" };
             let text = format!("echo '{name}' >> '{}'{rest}", log.display());
@@ -842,6 +906,9 @@ mod tests {
         ] {
             run(root, &["config", key, value]);
         }
+        // Started from where the Git that needs it is.
+        let ssh = format!("'{}'", root.join(".git/theirs/ssh").display());
+        run(root, &["config", "core.sshCommand", &ssh]);
         // As unpacked from an archive: Git has to read the file again, and
         // through the filter.
         let file = std::fs::File::options()
@@ -972,6 +1039,186 @@ mod tests {
             nobody("the forced one");
         }
         assert!(run(&a, &["ls-tree", "--name-only", "HEAD"]).contains("Beside.md"));
+    }
+
+    /// Names that Git reads as something else than a path when they are given
+    /// to it as they are, and places where it does not take one.
+    #[cfg(unix)]
+    #[test]
+    fn a_name_does_not_get_a_repository_into_a_commit() {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let (remote, a, _) = clones(dir.path());
+        let log = dir.path().join("ran");
+        let ran = || std::fs::read_to_string(&log).unwrap_or_default();
+        // Read with its instruction, each of the first ones is a path that
+        // the vault ignores.
+        #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
+        let mut names: Vec<std::ffi::OsString> = [
+            ":(top)a/r",
+            ":(top).trash",
+            ":/.trash",
+            ":(literal).trash",
+            ":!x",
+            ":(literal)x",
+            ":(exclude)Note.md",
+            ":^x",
+            "**",
+            "?",
+            "[a]",
+            "-rf",
+            "--",
+            "new\nline",
+            " lead",
+            "trail ",
+            "\"q\"",
+            "back\\slash",
+            "!neg",
+            "#hash",
+            "below/:!x",
+            // One accent composed, one not.
+            "\u{fc}",
+            "o\u{308}",
+        ]
+        .map(Into::into)
+        .into();
+        // macOS takes no such name.
+        #[cfg(target_os = "linux")]
+        names.push(std::os::unix::ffi::OsStringExt::from_vec(
+            b"non\xff\xfeutf".to_vec(),
+        ));
+        // A submodule that is not there, but for a repository further down.
+        hostile(&a.join("sub"), &log);
+        run(&a, &["add", "sub"]);
+        run(&a, &["commit", "--quiet", "-m", "sub"]);
+        std::fs::remove_dir_all(a.join("sub")).expect("removed");
+        std::fs::create_dir_all(a.join("a")).expect("a folder");
+        std::fs::write(a.join("a/.gitignore"), "r\n").expect("a file");
+        std::fs::write(a.join(".gitignore"), ".trash\nx\n").expect("a file");
+        std::fs::create_dir(a.join("sub")).expect("a folder");
+        hostile(&a.join("sub/inner"), &log);
+        for name in &names {
+            hostile(&a.join(name), &log);
+        }
+        entered();
+        let _ = std::fs::remove_file(&log);
+
+        for round in ["one", "two"] {
+            std::fs::write(a.join("Note.md"), format!("{round}\n")).expect("a note");
+            for operation in [
+                Operation::Commit,
+                Operation::Sync,
+                Operation::Status,
+                Operation::Diff,
+            ] {
+                match operation.run_at(&a) {
+                    Err(why) => panic!("{operation:?}: {why}"),
+                    Ok(Outcome::Committed { left_out, .. } | Outcome::Synced { left_out }) => {
+                        for name in &names {
+                            let name = name.to_string_lossy().into_owned();
+                            // This one is ignored under its own name.
+                            assert!(
+                                left_out.contains(&name) != (name == ":/.trash"),
+                                "{name}: {left_out:?}"
+                            );
+                        }
+                        assert!(left_out.contains(&"sub".to_string()));
+                    }
+                    Ok(_) => {}
+                }
+                assert_eq!(ran(), "", "after {operation:?}");
+            }
+            let a = std::fs::canonicalize(&a).expect("a folder");
+            let mut entered = entered();
+            // What takes the push has no worktree, or its own folder for one.
+            entered.retain(|path| !path.ends_with("remote.git"));
+            assert_eq!(
+                entered.into_iter().collect::<Vec<_>>(),
+                [a.to_str().expect("a UTF-8 path")]
+            );
+        }
+        assert_eq!(
+            run(&a, &["ls-files"]),
+            ".gitignore\nNote.md\na/.gitignore\nsub\n"
+        );
+        assert_eq!(run(&remote, &["show", "main:Note.md"]), "two\n");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn any_number_of_repositories_is_left_out() {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let root = dir.path();
+        repository(root);
+        for n in 0..1500 {
+            let name = format!("received/a folder with a long name, number {n}/.git");
+            std::fs::create_dir_all(root.join(name)).expect("a folder");
+        }
+        std::fs::write(root.join("Note.md"), "one\n").expect("a note");
+        match Operation::Commit.run_at(root) {
+            Ok(Outcome::Committed { made, left_out }) => assert!(made && left_out.len() == 1500),
+            Ok(_) => panic!("no commit"),
+            Err(why) => panic!("no commit: {why}"),
+        }
+        assert_eq!(run(root, &["ls-files"]), "Note.md\n");
+    }
+
+    /// Where both sides moved a repository inside the vault, Git looks for a
+    /// commit in it that has both, and fetches what is missing there with
+    /// that repository's own ssh command.
+    #[cfg(unix)]
+    #[test]
+    fn a_merge_that_would_run_git_in_a_repository_inside_is_refused() {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let (_, a, b) = clones(dir.path());
+        let log = dir.path().join("ran");
+        let ran = || std::fs::read_to_string(&log).unwrap_or_default();
+        let sub = a.join("sub");
+        hostile(&sub, &log);
+        let quiet = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=none"];
+        let in_sub = |args: &[&str]| run(&sub, &[&quiet[..], args].concat());
+        let commit = |text: &str| {
+            in_sub(&["commit", "--quiet", "--allow-empty", "-m", text]);
+            in_sub(&["rev-parse", "HEAD"]).trim().to_string()
+        };
+        let first = in_sub(&["rev-parse", "HEAD"]).trim().to_string();
+        let theirs = commit("theirs");
+        in_sub(&["reset", "--quiet", "--soft", &first]);
+        let ours = commit("ours");
+        let point = |root: &Path, id: &str| {
+            let entry = format!("160000,{id},sub");
+            run(root, &["update-index", "--add", "--cacheinfo", &entry]);
+            run(root, &["commit", "--quiet", "-m", id]);
+        };
+        point(&a, &first);
+        run(&a, &["push", "--quiet"]);
+        run(&b, &["pull", "--quiet"]);
+        point(&b, &theirs);
+        run(&b, &["push", "--quiet"]);
+        point(&a, &ours);
+        // A partial clone that has not got their commit.
+        let object = format!(".git/objects/{}/{}", &theirs[..2], &theirs[2..]);
+        std::fs::remove_file(sub.join(object)).expect("removed");
+        for (key, value) in [
+            ("remote.origin.url", "ssh://x/y"),
+            ("remote.origin.promisor", "true"),
+            ("extensions.partialClone", "origin"),
+            ("core.repositoryformatversion", "1"),
+        ] {
+            in_sub(&["config", key, value]);
+        }
+        let _ = std::fs::remove_file(&log);
+        for operation in [Operation::Pull, Operation::Sync] {
+            let why = message(operation.run_at(&a));
+            assert!(why.contains("Not merged: \"sub\""), "{why}");
+            assert_eq!(ran(), "");
+        }
+        // Nothing is left half done, and the other commands work.
+        assert!(!a.join(".git/MERGE_HEAD").exists());
+        assert!(Operation::Commit.run_at(&a).is_ok());
+        assert_eq!(ran(), "");
+        // What was kept from happening.
+        let merge = spawn(&a, &["merge", "--no-edit", "FETCH_HEAD"], None, LOCAL);
+        assert!(ran().contains("ssh"), "the attack is no attack: {merge:?}");
     }
 
     #[cfg(unix)]

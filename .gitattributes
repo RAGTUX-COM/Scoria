@@ -22,3 +22,7 @@ crates/scoria-text/tests/real-shapes/** -text
 # The corpus's expected renderings are generated test data; without this Linguist
 # counts their HTML ahead of the Rust and GitHub files the repository as an HTML project.
 crates/scoria-markdown/tests/corpus/expected/** linguist-generated
+
+# The probes that drive a real Obsidian are ours, not third-party code. They are marked
+# vendored only so that Linguist leaves their JavaScript out of the repository's languages.
+tools/obsidian-probe/** linguist-vendored

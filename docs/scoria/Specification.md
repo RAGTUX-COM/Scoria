@@ -18181,6 +18181,46 @@ Not run: a popout window, a file moved or deleted by another program, a file ope
 macOS and Windows. What Scoria tells its plugins of this is in [[#Scoria plugins (experimental)]],
 *Workspace events*.
 
+## Vault Git (Scoria's own)
+
+Not an Obsidian feature. The commands and the auto-sync setting are described in
+[[Development#Vault Git]]; this is when Git may run (2026-12-26).
+
+- **No Git process starts in a vault that is not allowed**, neither for auto-sync nor for a
+  command (`scoria-git:status`, `diff`, `commit`, `pull`, `push`, `sync`). `git status` alone runs
+  programs the vault's `.git/config` names. `scoria.autoSyncMinutes` is read by parsing
+  `.git/config` (or, in a linked worktree, the repository's), as `git config --local` would read it.
+- **The answer** is a file in Scoria's configuration folder, `git-allowed/<vault id>.json`:
+  `{"path": "<folder>", "folder": {"inode": …, "created": "…"}, "opened_as": […], "allowed": true}`.
+  `path` is the vault folder's with every symlink resolved. `folder` is what the file system says
+  it is: its inode and creation time (with the device number where there is no creation time, and
+  always on Windows). Unknown keys are kept.
+  - Only `allowed` being the literal `true`, in a record whose path and identity are this folder's,
+    is a yes. No record, a damaged one and one about another folder are a no; answering again
+    replaces it. A vault moved, copied or renamed asks again, and so does another folder put at a
+    path that was allowed.
+  - On a file system that gives a folder a new inode at each mount (FAT, some network shares) the
+    vault asks again after a mount.
+  - With the configuration folder inside the vault, or reached through a link in it, Git cannot be
+    allowed: whatever writes the vault could give the answer.
+- **Asking.** A Git command in a vault that is not allowed raises "Allow Git to run in this vault?",
+  with the folder's path (hidden characters as numbers), and runs once allowed. The keyboard starts
+  on Cancel; for the first second, and for a second after any key pressed in it, only Escape and a
+  click on Cancel are taken. The question is in Scoria's own colours and font, whatever the vault's
+  theme, snippets and appearance settings say.
+- **Auto-sync** in a vault that is not allowed is off, and each opening says so in a notice that
+  names the command to answer with, `scoria-git:allow`.
+- **Taking it back.** `scoria-git:withdraw` removes the record and stops the timer. The record is
+  read again before each Git process, so another window stops too; a process that is running
+  finishes. "Remove from list" in the vault manager also removes the record, for a folder that is
+  gone as well.
+- **After a yes** the vault's hooks, filters, ssh command, credential helpers and signing work as
+  in a terminal, and later changes to its Git configuration are covered too. `core.fsmonitor` is the
+  one setting that stays off: it only makes Git faster.
+- No link, plugin, command-line flag, vault file or dedicated socket method gives the answer.
+  `state.vault` reports `git_allowed` and `git_auto_sync` (`off`, `waiting`, `on`). The full control
+  socket can still press the question's buttons with synthesized keys.
+
 ## Scoria plugins (experimental)
 
 Not an Obsidian format: these are names of Scoria's own. Decided 2026-12-11: a Scoria plugin

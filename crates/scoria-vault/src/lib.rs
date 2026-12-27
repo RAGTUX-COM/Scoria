@@ -3,6 +3,7 @@
 
 pub mod attachments;
 mod config_merge;
+pub mod git_consent;
 pub mod ops;
 pub mod recovery;
 pub mod registry;

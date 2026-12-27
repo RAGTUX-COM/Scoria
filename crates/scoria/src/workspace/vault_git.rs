@@ -1,11 +1,78 @@
-use scoria_git::{auto_sync_interval, Operation, Outcome};
+//! The vault's Git commands and its auto-sync. Git runs programs that the
+//! vault's own files name, so neither does anything until the person at this
+//! machine has allowed Git in this vault ([`scoria_vault::git_consent`]): a
+//! command asks, at that moment, and the timer is not started. The gate
+//! itself is [`Permit`], without which `scoria_git` starts no process.
 
-impl super::Workspace {
-    pub(super) fn start_git_timer(
-        &mut self,
-        root: std::path::PathBuf,
-        cx: &mut gpui::Context<Self>,
-    ) {
+use super::{Modal, Workspace};
+use crate::git_question::GitQuestionEvent;
+use crate::open_link::{shown, shown_start};
+use gpui::{Context, Window};
+use scoria_git::{auto_sync_interval, Operation, Outcome, Permit, Refusal};
+use scoria_vault::git_consent::{self, Asked};
+use std::path::PathBuf;
+use std::time::Duration;
+
+/// What the vault's auto-sync is doing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum AutoSync {
+    /// The vault asks for none.
+    Off,
+    /// It asks for it, and Git is not allowed here: no timer runs.
+    Waiting,
+    On,
+}
+
+impl AutoSync {
+    pub(super) fn as_str(self) -> &'static str {
+        match self {
+            AutoSync::Off => "off",
+            AutoSync::Waiting => "waiting",
+            AutoSync::On => "on",
+        }
+    }
+}
+
+/// What is said as a vault opens whose auto-sync waits for an answer. Of the
+/// vault it has the number of minutes and nothing else.
+fn waiting_notice(interval: Duration, refusal: &Refusal) -> String {
+    let every = match interval.as_secs() / 60 {
+        1 => "every minute".to_string(),
+        n => format!("every {n} minutes"),
+    };
+    let start = format!("This vault is set to commit and sync with Git {every}. That is off");
+    match refusal {
+        Refusal::NotAllowed => format!(
+            "{start} until you allow Git in this vault on this machine: run \u{201c}Git: Allow Git in this vault...\u{201d} from the command palette."
+        ),
+        Refusal::Impossible(why) => format!("{start}: {}.", shown_start(why, 600)),
+    }
+}
+
+fn impossible(why: &str) -> String {
+    format!(
+        "Git cannot be allowed in this vault: {}",
+        shown_start(why, 600)
+    )
+}
+
+impl Workspace {
+    /// The permit for the vault that is open.
+    fn git_permit(&self) -> Result<Permit, Refusal> {
+        match &self.state {
+            Some(state) if !self.git_refused_here => Permit::of(&state.root),
+            _ => Err(Refusal::NotAllowed),
+        }
+    }
+
+    pub(super) fn git_allowed(&self) -> Option<bool> {
+        self.state.as_ref().map(|_| self.git_permit().is_ok())
+    }
+
+    /// Starts the vault's auto-sync if it asks for one and Git is allowed
+    /// here, and says so if it is not. Nothing of the vault runs to find out.
+    pub(super) fn start_git_timer(&mut self, root: PathBuf, cx: &mut Context<Self>) {
+        self.git_auto_sync = AutoSync::Off;
         self.git_timer = Some(cx.spawn(async move |this, cx| {
             let Some(interval) = cx
                 .background_executor()
@@ -14,25 +81,157 @@ impl super::Workspace {
             else {
                 return;
             };
+            // The permit is asked for before the first wait, for the
+            // notice, and again at every tick: the answer may have been
+            // taken back in another window.
+            let mut first = true;
             loop {
-                cx.background_executor().timer(interval).await;
-                if this
-                    .update(cx, |ws, cx| {
-                        if !ws.git_busy {
-                            ws.run_vault_git(Operation::Sync, cx);
-                        }
-                    })
-                    .is_err()
-                {
-                    break;
+                let on = this.update(cx, |ws, cx| ws.auto_sync_tick(interval, first, cx));
+                if !matches!(on, Ok(true)) {
+                    return;
                 }
+                first = false;
+                cx.background_executor().timer(interval).await;
             }
         }));
     }
 
-    pub(super) fn run_vault_git(&mut self, operation: Operation, cx: &mut gpui::Context<Self>) {
+    /// One turn of the auto-sync timer, the `first` as it starts, which
+    /// syncs nothing yet. False ends the timer.
+    fn auto_sync_tick(&mut self, interval: Duration, first: bool, cx: &mut Context<Self>) -> bool {
+        match self.git_permit() {
+            Ok(permit) => {
+                self.git_auto_sync = AutoSync::On;
+                if !first && !self.git_busy {
+                    self.run_vault_git(Operation::Sync, permit, cx);
+                }
+                true
+            }
+            Err(refusal) => {
+                self.git_auto_sync = AutoSync::Waiting;
+                self.report(waiting_notice(interval, &refusal), cx);
+                false
+            }
+        }
+    }
+
+    /// A Git command the person ran: done if Git is allowed here, asked
+    /// about if it is not, and then done on a yes.
+    pub(super) fn ask_vault_git(
+        &mut self,
+        operation: Operation,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.state.is_none() {
+            self.report("Open a Git vault first", cx);
+            return;
+        }
+        match self.git_permit() {
+            Ok(permit) => self.run_vault_git(operation, permit, cx),
+            Err(Refusal::NotAllowed) => self.raise_git_question(Some(operation), window, cx),
+            Err(Refusal::Impossible(why)) => self.report(impossible(&why), cx),
+        }
+    }
+
+    /// "Git: Allow Git in this vault...".
+    pub(super) fn ask_to_allow_git(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.state.is_none() {
+            self.report("Open a Git vault first", cx);
+            return;
+        }
+        match self.git_permit() {
+            Ok(_) => self.report("Git is already allowed in this vault on this machine", cx),
+            Err(Refusal::NotAllowed) => self.raise_git_question(None, window, cx),
+            Err(Refusal::Impossible(why)) => self.report(impossible(&why), cx),
+        }
+    }
+
+    fn raise_git_question(
+        &mut self,
+        then: Option<Operation>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(root) = self.vault_root() else {
+            return;
+        };
+        let asked = match Asked::about(&root) {
+            Ok(asked) => asked,
+            Err(why) => {
+                self.report(impossible(&why), cx);
+                return;
+            }
+        };
+        self.make_way(Modal::GitQuestion, window, cx);
+        self.close_editor_suggest(cx);
+        self.git_question
+            .update(cx, |q, cx| q.open(asked, then, window, cx));
+        self.modal = Modal::GitQuestion;
+        cx.notify();
+    }
+
+    pub(super) fn on_git_question(
+        &mut self,
+        event: &GitQuestionEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.close_modal(window, cx);
+        let GitQuestionEvent::Allow { asked, then } = event else {
+            return;
+        };
+        let Some(root) = self.vault_root() else {
+            return;
+        };
+        // Refused if the vault that is open now is not the folder shown.
+        if let Err(why) = git_consent::allow(asked, &root) {
+            self.report(impossible(&why), cx);
+            return;
+        }
+        self.git_refused_here = false;
+        self.report(
+            format!(
+                "Git is allowed on this machine in {}",
+                shown(&asked.folder().display().to_string())
+            ),
+            cx,
+        );
+        self.start_git_timer(root, cx);
+        if let Some(operation) = then {
+            self.ask_vault_git(*operation, window, cx);
+        }
+    }
+
+    /// "Git: Stop allowing Git in this vault": no Git process is started
+    /// from here on, by this window or another one on the same vault. One
+    /// that is running is let finish.
+    pub(super) fn withdraw_git(&mut self, cx: &mut Context<Self>) {
         let Some(root) = self.vault_root() else {
             self.report("Open a Git vault first", cx);
+            return;
+        };
+        self.git_timer = None;
+        if self.git_auto_sync == AutoSync::On {
+            self.git_auto_sync = AutoSync::Waiting;
+        }
+        match git_consent::withdraw(&root) {
+            Ok(()) => self.report("Git no longer runs in this vault on this machine", cx),
+            Err(why) => {
+                self.git_refused_here = true;
+                self.report(
+                    format!(
+                        "Git no longer runs in this window, but the answer could not be removed and holds when the vault is opened again: {}",
+                        shown_start(&why, 600)
+                    ),
+                    cx,
+                );
+            }
+        }
+    }
+
+    fn run_vault_git(&mut self, operation: Operation, permit: Permit, cx: &mut Context<Self>) {
+        let Some(root) = self.vault_root() else {
             return;
         };
         if self.git_busy {
@@ -74,10 +273,9 @@ impl super::Workspace {
         }
         self.git_busy = true;
         cx.spawn(async move |this, cx| {
-            let operation_root = root.clone();
             let result = cx
                 .background_executor()
-                .spawn(async move { operation.run(&operation_root) })
+                .spawn(async move { operation.run(&permit) })
                 .await;
             this.update(cx, |ws, cx| {
                 ws.git_busy = false;
@@ -114,5 +312,43 @@ impl super::Workspace {
             .ok();
         })
         .detach();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_notice_of_a_vault_that_waits_says_where_to_answer() {
+        let minutes = |n: u64| Duration::from_secs(n * 60);
+        let text = waiting_notice(minutes(15), &Refusal::NotAllowed);
+        assert!(
+            text.contains("every 15 minutes") && text.contains("Git: Allow Git in this vault...")
+        );
+        assert!(super::super::RUNNABLE.contains(&"scoria-git:allow"));
+        assert!(scoria_commands::COMMAND_NAMES.contains("Git: Allow Git in this vault...\n"));
+        let why = Refusal::Impossible("a\nb".into());
+        assert_eq!(
+            waiting_notice(minutes(1), &why),
+            "This vault is set to commit and sync with Git every minute. That is off: a‹U+000A›b."
+        );
+    }
+
+    /// Every operation goes by the name its command has in the palette,
+    /// which is what the question says will run.
+    #[test]
+    fn an_operation_is_named_as_its_command() {
+        for (id, operation) in [
+            ("status", Operation::Status),
+            ("diff", Operation::Diff),
+            ("commit", Operation::Commit),
+            ("pull", Operation::Pull),
+            ("push", Operation::Push),
+            ("sync", Operation::Sync),
+        ] {
+            let line = format!("scoria-git:{id}\t{}\n", operation.name());
+            assert!(scoria_commands::COMMAND_NAMES.contains(&line), "{line}");
+        }
     }
 }

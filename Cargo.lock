@@ -5811,6 +5811,7 @@ dependencies = [
 name = "scoria-git"
 version = "0.8.2"
 dependencies = [
+ "scoria-vault",
  "tempfile",
 ]
 

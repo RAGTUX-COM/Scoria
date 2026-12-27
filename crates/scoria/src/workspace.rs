@@ -25,6 +25,7 @@ use crate::explorer::{
 use crate::export_modals::{ImageExport, ImageExportEvent, PdfExport, PdfExportEvent};
 use crate::file_menu::{self, CopyAs, Pick};
 use crate::fold;
+use crate::git_question::{GitQuestion, GitQuestionEvent};
 use crate::graph::{GraphEvent, GraphView};
 use crate::help::HelpWindow;
 use crate::inline_field;
@@ -365,6 +366,8 @@ pub const RUNNABLE: &[&str] = &[
     "scoria-git:pull",
     "scoria-git:push",
     "scoria-git:sync",
+    "scoria-git:allow",
+    "scoria-git:withdraw",
     "command-palette:open",
     "theme:switch",
     "editor:save-file",
@@ -2798,6 +2801,8 @@ enum Modal {
     DebugInfo,
     /// The question before a link opens another application (`open_address`).
     LinkQuestion,
+    /// The question before Git runs in the vault (`vault_git`).
+    GitQuestion,
     /// "Frontmatter migration" (`app:migrate-frontmatter`).
     MigrateFrontmatter,
     /// "File recovery" (`file-recovery:open`).
@@ -4669,6 +4674,7 @@ pub struct Workspace {
     /// "Debug info", filled each time it opens.
     debug_info: Entity<DebugInfo>,
     link_question: Entity<LinkQuestion>,
+    git_question: Entity<GitQuestion>,
     /// The presentation `slides:start` put up, while it is up.
     slides: Option<presentation::Presentation>,
     /// "Export to PDF", filled each time it opens.
@@ -4995,6 +5001,10 @@ pub struct Workspace {
     terminated: bool,
     git_busy: bool,
     git_timer: Option<Task<()>>,
+    /// What the vault's auto-sync is doing.
+    git_auto_sync: vault_git::AutoSync,
+    /// Git was refused in this window, but the record could not be removed.
+    git_refused_here: bool,
     /// Whether the startup flags have been applied. A client driving the
     /// control socket needs to know that the window has stopped arranging
     /// itself, not just that the vault finished indexing.
@@ -5310,6 +5320,7 @@ impl Workspace {
         let copy_results = cx.new(CopyResults::new);
         let debug_info = cx.new(DebugInfo::new);
         let link_question = cx.new(LinkQuestion::new);
+        let git_question = cx.new(GitQuestion::new);
         let pdf_export = cx.new(PdfExport::new);
         let image_export = cx.new(ImageExport::new);
         let release_notes = cx.new(ReadingView::new);
@@ -5650,6 +5661,13 @@ impl Workspace {
                 window,
                 |this, _, event: &LinkQuestionEvent, window, cx| {
                     this.on_link_question(event, window, cx)
+                },
+            ),
+            cx.subscribe_in(
+                &git_question,
+                window,
+                |this, _, event: &GitQuestionEvent, window, cx| {
+                    this.on_git_question(event, window, cx)
                 },
             ),
             cx.subscribe_in(
@@ -6012,6 +6030,7 @@ impl Workspace {
             copy_results,
             debug_info,
             link_question,
+            git_question,
             slides: None,
             pdf_export,
             image_export,
@@ -6150,6 +6169,8 @@ impl Workspace {
             terminated: false,
             git_busy: false,
             git_timer: None,
+            git_auto_sync: vault_git::AutoSync::Off,
+            git_refused_here: false,
             started: false,
             _subscriptions: subscriptions,
         };
@@ -6231,6 +6252,8 @@ impl Workspace {
     /// closed and everything read from the vault dropped.
     fn forget_vault(&mut self, cx: &mut Context<Self>) {
         self.git_timer = None;
+        self.git_auto_sync = vault_git::AutoSync::Off;
+        self.git_refused_here = false;
         let ids: Vec<u64> = self.groups.iter().map(|g| g.id).collect();
         for id in ids {
             self.close_group(id, false, cx);
@@ -8876,12 +8899,14 @@ impl Workspace {
             self.recent_commands.truncate(20);
         }
         match id {
-            "scoria-git:status" => self.run_vault_git(scoria_git::Operation::Status, cx),
-            "scoria-git:diff" => self.run_vault_git(scoria_git::Operation::Diff, cx),
-            "scoria-git:commit" => self.run_vault_git(scoria_git::Operation::Commit, cx),
-            "scoria-git:pull" => self.run_vault_git(scoria_git::Operation::Pull, cx),
-            "scoria-git:push" => self.run_vault_git(scoria_git::Operation::Push, cx),
-            "scoria-git:sync" => self.run_vault_git(scoria_git::Operation::Sync, cx),
+            "scoria-git:status" => self.ask_vault_git(scoria_git::Operation::Status, window, cx),
+            "scoria-git:diff" => self.ask_vault_git(scoria_git::Operation::Diff, window, cx),
+            "scoria-git:commit" => self.ask_vault_git(scoria_git::Operation::Commit, window, cx),
+            "scoria-git:pull" => self.ask_vault_git(scoria_git::Operation::Pull, window, cx),
+            "scoria-git:push" => self.ask_vault_git(scoria_git::Operation::Push, window, cx),
+            "scoria-git:sync" => self.ask_vault_git(scoria_git::Operation::Sync, window, cx),
+            "scoria-git:allow" => self.ask_to_allow_git(window, cx),
+            "scoria-git:withdraw" => self.withdraw_git(cx),
             "command-palette:open" => self.open_palette("", window, cx),
             "editor:save-file" => self.flush_save(cx),
             "editor:open-search" => self.open_find("", false, window, cx),
@@ -20163,6 +20188,10 @@ impl Workspace {
         vault.insert("name".into(), json!(self.vault_name.to_string()));
         vault.insert("loaded".into(), json!(self.state.is_some()));
         vault.insert("menu_open".into(), json!(self.vault_menu_open));
+        // Whether Git may run here, null with no vault, and what the
+        // timer does. Reported only: no method of the socket sets it.
+        vault.insert("git_allowed".into(), json!(self.git_allowed()));
+        vault.insert("git_auto_sync".into(), json!(self.git_auto_sync.as_str()));
         vault.insert(
             "loading".into(),
             json!(self.loading.as_ref().map(|l| l.to_string())),
@@ -20610,6 +20639,7 @@ impl Workspace {
                 Modal::Downloads => "download-attachments",
                 Modal::DebugInfo => "debug-info",
                 Modal::LinkQuestion => "link-question",
+                Modal::GitQuestion => "git-question",
                 Modal::MigrateFrontmatter => "migrate-frontmatter",
                 Modal::FileRecovery => "file-recovery",
                 Modal::PdfExport => "export-pdf",
@@ -20642,6 +20672,7 @@ impl Workspace {
             Modal::Downloads => self.describe_downloads(cx),
             Modal::DebugInfo => Some(self.debug_info.read(cx).describe()),
             Modal::LinkQuestion => Some(self.link_question.read(cx).describe()),
+            Modal::GitQuestion => Some(self.git_question.read(cx).describe()),
             Modal::MigrateFrontmatter => self.describe_migrate(cx),
             Modal::FileRecovery => self.describe_recovery(cx),
             Modal::PdfExport => Some(self.pdf_export.read(cx).describe()),
@@ -21958,6 +21989,7 @@ impl Workspace {
             | Modal::CopyResults
             | Modal::DebugInfo
             | Modal::LinkQuestion
+            | Modal::GitQuestion
             | Modal::MigrateFrontmatter
             | Modal::FileRecovery
             | Modal::PdfExport
@@ -21972,6 +22004,7 @@ impl Workspace {
                     Modal::CopyResults => self.copy_results.clone().into_any_element(),
                     Modal::DebugInfo => self.debug_info.clone().into_any_element(),
                     Modal::LinkQuestion => self.link_question.clone().into_any_element(),
+                    Modal::GitQuestion => self.git_question.clone().into_any_element(),
                     Modal::MigrateFrontmatter => self.migrate_element()?,
                     Modal::FileRecovery => self.recovery_element()?,
                     Modal::PdfExport => self.pdf_export.clone().into_any_element(),

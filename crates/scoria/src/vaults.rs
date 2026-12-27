@@ -323,7 +323,7 @@ impl VaultManager {
                 cx.write_to_clipboard(gpui::ClipboardItem::new_string(row.id.to_string()));
             }
             RowItem::Reveal => cx.reveal_path(&row.path),
-            RowItem::Forget => match forget(&row.id) {
+            RowItem::Forget => match forget(&row.id, &row.path) {
                 Ok(()) => self.refresh(cx),
                 Err(err) => self.report(format!("Could not change the list: {err}"), cx),
             },
@@ -802,8 +802,10 @@ fn read_rows() -> Vec<Row> {
     rows.into_iter().map(|(_, row)| row).collect()
 }
 
-/// "Remove from list": the entry goes, the folder stays.
-fn forget(id: &str) -> std::io::Result<()> {
+/// "Remove from list": the entry goes, the folder stays. The answer that
+/// Git may run in it goes first, whether or not the folder is still there.
+fn forget(id: &str, root: &std::path::Path) -> std::io::Result<()> {
+    scoria_vault::git_consent::withdraw(root).map_err(std::io::Error::other)?;
     let Some(mut registry) = VaultRegistry::open()? else {
         return Ok(());
     };

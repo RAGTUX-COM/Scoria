@@ -91,6 +91,14 @@ the branch's upstream, then pushes. Git uses the existing repository configurati
 and credentials. Add files such as local workspace state to `.gitignore` before
 using Commit all changes if they belong only on the current machine.
 
+**Git runs only where it is allowed on this machine.** Git runs programs that a repository's own
+files name (hooks, filters, the ssh command, credential helpers), and a vault received from
+somebody can bring all of that. So the first Git command in a vault asks, and auto-sync does not
+start before the answer: a vault that is set to it opens with a notice instead. **Git: Allow Git in
+this vault...** asks without running anything, and **Git: Stop allowing Git in this vault** takes
+the answer back. The answer is per machine and folder, never in the vault; the rules are in
+[[Specification#Vault Git (Scoria's own)]].
+
 Enable periodic commit and sync in a vault's local repository config and reopen
 the vault to apply the setting:
 
@@ -98,7 +106,8 @@ the vault to apply the setting:
 git config --local scoria.autoSyncMinutes 15
 ```
 
-Set the interval to `0` and reopen the vault to disable it. Pull can merge divergent
+Set the interval to `0` and reopen the vault to disable it. Scoria reads the setting itself, without
+running Git. Pull can merge divergent
 branches. If a merge conflicts, resolve it with Git before running sync again.
 
 ## Releases
@@ -172,8 +181,8 @@ display); `jig launch-check` builds the debug app and runs it.
 The same script then runs `crates/scoria-control/examples/smoke_check.rs` (2026-12-25), which is
 the only automated check of what the app crate does with a key or with another program's write:
 that crate has no gpui test harness, and Ctrl+Q saving nothing shipped in every release until it
-was driven by hand ([[#Unsaved canvas and base edits, 2026-12-24]]). It starts the app eleven more
-times (ten on Windows), each on a throwaway vault with a configuration folder of its own (`SCORIA_CONFIG_DIR`), and
+was driven by hand ([[#Unsaved canvas and base edits, 2026-12-24]]). It starts the app twelve more
+times (eleven on Windows), each on a throwaway vault with a configuration folder of its own (`SCORIA_CONFIG_DIR`), and
 reads the files from the disk itself:
 
 | Check (`--only`) | Driven | Has to hold |
@@ -201,6 +210,10 @@ reads the files from the disk itself:
 | `pane-reload` | `Alpha.md` in the left pane, `Beta.md` in the right, `alwaysUpdateLinks` on; F2, `Delta`, Enter in the right pane | `Alpha.md` holds `[[Delta]]`, and so does the left group's editor (`groups.items[].editor`) before any click |
 | | `editor:focus-left`, Ctrl+End, `type` under the rewritten line (where a stale pane met a conflict and a refused save) | the file is the rewritten link with the typing under it, nothing in `kept`, no notice naming another program or saying "modified externally" |
 | | `editor:focus-right`, a line appended to `Alpha.md` by the check itself | the left group's editor holds the line, clean, and the file is as written |
+| `git-consent` | a vault that arrives with a `.git` folder asking for auto-sync and naming a hook and a file system monitor in the vault | the notice, `state.vault.git_allowed` false and `git_auto_sync` `waiting` |
+| | `scoria-git:commit`, Enter on the question (Cancel) | as before, and no program of the vault's ran |
+| | again with Tab first | the commit made, its hook run, `git_auto_sync` `on` |
+| | `scoria-git:withdraw`, `scoria-git:commit` | `waiting` again, and the question again |
 
 The quit key is sent as `secondary-q`, which gpui resolves to Cmd+Q on macOS and Ctrl+Q elsewhere,
 as the app binds it. Nothing waits a fixed time: each wait asks `state` or reads the file every

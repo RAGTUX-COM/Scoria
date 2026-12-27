@@ -39,6 +39,7 @@ mod explorer;
 mod export_modals;
 mod file_menu;
 mod fold;
+mod git_question;
 mod graph;
 mod gutter;
 mod help;
@@ -391,6 +392,7 @@ pub fn bind_all_keys(cx: &mut App, registry: &CommandRegistry) {
     copy_results::bind_keys(cx);
     debug_info::bind_keys(cx);
     open_link::bind_keys(cx);
+    git_question::bind_keys(cx);
     slides::bind_keys(cx);
     migrate_modal::bind_keys(cx);
     export_modals::bind_keys(cx);

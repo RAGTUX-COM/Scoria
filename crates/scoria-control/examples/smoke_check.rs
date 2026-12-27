@@ -8,7 +8,7 @@
 //!     [--timeout <secs>] [--only <check>]
 //! ```
 //!
-//! Eleven starts of the app (ten on Windows), each on a throwaway vault with a configuration
+//! Twelve starts of the app (eleven on Windows), each on a throwaway vault with a configuration
 //! folder of its own (`SCORIA_CONFIG_DIR`), so nothing of the machine's is
 //! read or written:
 //!
@@ -56,6 +56,13 @@
 //!   the new text without being clicked, and typing into it afterwards is
 //!   saved with the new link and no notice. Then another program appends a
 //!   line to the same file, and the left pane takes that too.
+//! - `git-consent`: a vault that arrives with its `.git` folder, whose
+//!   configuration asks for auto-sync and names programs in the vault for
+//!   Git to run. It opens with a notice, the timer not started and nothing
+//!   run; "Git: Commit all changes" asks, and Cancel, where the keyboard
+//!   starts, leaves it so. Allowed, the commit is made and the vault's hook
+//!   runs, which is what the answer is about; taken back, the next command
+//!   asks again and the timer is off.
 //!
 //! Nothing here sleeps for a fixed time: every wait asks `state` or reads
 //! the file until what is expected is there, and fails with what was there
@@ -100,6 +107,7 @@ const CHECKS: &[(&str, Check)] = &[
     ("rename-kept-canvas", rename_kept_canvas),
     ("save-failed", failed_save_and_quit_twice),
     ("pane-reload", other_pane_reloads),
+    ("git-consent", git_consent),
 ];
 
 /// What every check is given.
@@ -909,6 +917,94 @@ fn other_pane_reloads(run: &Run) -> Result<(), String> {
     )
 }
 
+/// A vault received from somebody, with a repository that names programs.
+fn git_consent(run: &Run) -> Result<(), String> {
+    const PROGRAM: &str = "#!/bin/sh\necho ran >> program-ran\n";
+    const RAN: &str = "program-ran";
+    const COMMIT: &str = "scoria-git:commit";
+    let files = [
+        ("Note.md", "one\n"),
+        ("theirs/pre-commit", PROGRAM),
+        ("theirs/monitor", PROGRAM),
+        (".git/HEAD", "ref: refs/heads/main\n"),
+        (".git/objects/info/none", ""),
+        (".git/refs/heads/none", ""),
+        (
+            ".git/config",
+            "[core]\n\trepositoryformatversion = 0\n\tbare = false\n\thooksPath = theirs\n\
+             \tfsmonitor = theirs/monitor\n[user]\n\tname = Smoke\n\temail = smoke@scoria.invalid\n\
+             [commit]\n\tgpgsign = false\n[scoria]\n\tautoSyncMinutes = 1\n",
+        ),
+    ];
+    let mut app = App::start(run, "git", &files)?;
+    // No ref of that name is one.
+    std::fs::remove_file(app.vault.join(".git/refs/heads/none"))
+        .map_err(|e| format!("cannot remove the placeholder: {e}"))?;
+    #[cfg(unix)]
+    for program in ["theirs/pre-commit", "theirs/monitor"] {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(
+            app.vault.join(program),
+            std::fs::Permissions::from_mode(0o755),
+        )
+        .map_err(|e| format!("cannot make {program} a program: {e}"))?;
+    }
+    let ran = app.vault.join(RAN);
+    let git = |state: &Value| {
+        (
+            state["vault"]["git_allowed"].clone(),
+            state["vault"]["git_auto_sync"].clone(),
+        )
+    };
+
+    // -- As it arrives.
+    app.wait_notice("Git: Allow Git in this vault", "the word that Git waits")?;
+    let state = app.call("state", json!({}))?;
+    if git(&state) != (json!(false), json!("waiting")) {
+        return Err(format!(
+            "auto-sync was to wait: `vault` is {}",
+            state["vault"]
+        ));
+    }
+
+    // -- A command asks. Enter is Cancel, and nothing has run.
+    app.ask_about_git(COMMIT)?;
+    app.call("keys", json!({"keys": ["enter"]}))?;
+    let state = app.wait_state("the question to close", |state| {
+        state["modal"]["kind"] == json!("none")
+    })?;
+    if git(&state) != (json!(false), json!("waiting")) || ran.exists() {
+        return Err(format!(
+            "Cancel was to leave Git refused and nothing run: `vault` is {}, a program of the \
+             vault's ran: {}",
+            state["vault"],
+            ran.exists()
+        ));
+    }
+
+    // -- Allowed, the command that asked is done.
+    app.ask_about_git(COMMIT)?;
+    app.call("keys", json!({"keys": ["tab", "enter"]}))?;
+    app.wait_notice("Vault committed", "the commit that asked")?;
+    app.wait_state("auto-sync to have started", |state| {
+        git(state) == (json!(true), json!("on"))
+    })?;
+    if !ran.exists() {
+        return Err(
+            "the vault's hook was to run once Git was allowed, or this check \
+                    could not tell that it had not before"
+                .into(),
+        );
+    }
+
+    // -- Taken back.
+    app.call("command", json!({"id": "scoria-git:withdraw"}))?;
+    app.wait_state("Git to be refused again", |state| {
+        git(state) == (json!(false), json!("waiting"))
+    })?;
+    app.ask_about_git(COMMIT)
+}
+
 // ---- a running app ----------------------------------------------------------------------------
 
 /// One start of the app on a vault of its own. Dropping it stops the app if
@@ -996,6 +1092,19 @@ impl App {
             ));
         }
         Ok(())
+    }
+
+    /// Runs a Git command where Git is not allowed, and waits for the
+    /// question to take an answer.
+    fn ask_about_git(&mut self, command: &str) -> Result<(), String> {
+        self.call("command", json!({"id": command}))?;
+        self.wait_state("the question before Git runs", |state| {
+            let modal = &state["modal"];
+            modal["kind"] == json!("git-question")
+                && modal["keyboard"] == json!("Cancel")
+                && modal["held"] == json!(false)
+        })
+        .map(|_| ())
     }
 
     /// Types into the note that is open.

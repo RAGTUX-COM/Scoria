@@ -441,29 +441,29 @@ const PLUGIN_TITLE: &str = "Run a plugin from this link?";
 /// click where "Run plugin" landed would otherwise run the plugin before
 /// the question was seen, and an Enter or a Space meant for a note would
 /// press Cancel, where the keyboard starts, and drop the link unseen.
-const HOLD: Duration = Duration::from_millis(1000);
+pub(crate) const HOLD: Duration = Duration::from_millis(1000);
 
 /// The wait before a question that came up unasked takes an answer.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-struct Hold {
+pub(crate) struct Hold {
     until: Option<Instant>,
 }
 
 impl Hold {
-    fn from(now: Instant) -> Hold {
+    pub(crate) fn from(now: Instant) -> Hold {
         Hold {
             until: Some(now + HOLD),
         }
     }
 
-    fn holding(&self, now: Instant) -> bool {
+    pub(crate) fn holding(&self, now: Instant) -> bool {
         self.until.is_some_and(|until| now < until)
     }
 
     /// Whether a key or a click at `now` is taken. One that comes too soon
     /// is not, and the wait starts again from it: keys still arriving are
     /// still somebody's typing, however long they go on.
-    fn takes(&mut self, now: Instant) -> bool {
+    pub(crate) fn takes(&mut self, now: Instant) -> bool {
         if self.holding(now) {
             *self = Hold::from(now);
             return false;
@@ -483,7 +483,7 @@ impl Hold {
 
 /// Whether `key`, coming down while the question waits, starts the wait
 /// again: every key but Escape, which is taken at once.
-fn restarts_hold(key: &str) -> bool {
+pub(crate) fn restarts_hold(key: &str) -> bool {
     key != "escape"
 }
 

@@ -157,6 +157,7 @@ impl Workspace {
             Modal::Downloads => self.downloads.as_ref()?.view.focus_handle(cx),
             Modal::DebugInfo => self.debug_info.focus_handle(cx),
             Modal::LinkQuestion => self.link_question.focus_handle(cx),
+            Modal::GitQuestion => self.git_question.focus_handle(cx),
             Modal::MigrateFrontmatter => self.migrate.as_ref()?.view.focus_handle(cx),
             Modal::FileRecovery => self.recovery.as_ref()?.view.focus_handle(cx),
             Modal::PdfExport => self.pdf_export.focus_handle(cx),
@@ -228,7 +229,7 @@ impl Workspace {
 mod tests {
     use super::*;
 
-    const ALL: [Modal; 15] = [
+    const ALL: [Modal; 16] = [
         Modal::Switcher,
         Modal::Palette,
         Modal::Prompt,
@@ -239,6 +240,7 @@ mod tests {
         Modal::Downloads,
         Modal::DebugInfo,
         Modal::LinkQuestion,
+        Modal::GitQuestion,
         Modal::MigrateFrontmatter,
         Modal::FileRecovery,
         Modal::PdfExport,

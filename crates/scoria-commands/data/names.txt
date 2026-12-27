@@ -237,3 +237,5 @@ scoria-git:commit	Git: Commit all changes
 scoria-git:pull	Git: Pull
 scoria-git:push	Git: Push
 scoria-git:sync	Git: Commit and sync
+scoria-git:allow	Git: Allow Git in this vault...
+scoria-git:withdraw	Git: Stop allowing Git in this vault

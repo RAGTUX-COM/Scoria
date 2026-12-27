@@ -2,6 +2,7 @@
 //! filesystem access, network, subprocesses or native artifact loading.
 use scoria_cache::CachedMetadata;
 use scoria_text::FileText;
+use scoria_vault::restricted::Leave;
 use scoria_vault::{Vault, VaultFile};
 use serde::Deserialize;
 use std::{
@@ -115,6 +116,9 @@ const EPOCH_TICK: Duration = Duration::from_millis(5);
 // Relative epochs, not exact wall-clock deadlines: scheduling can add jitter.
 const CHECK_EPOCHS: u64 = 2;
 const RUN_EPOCHS: u64 = 20;
+/// How many entries of the enabled list are looked at.
+const MAX_ENABLED: usize = 32;
+const MAX_MANIFEST: usize = 64 * 1024;
 const MAX_COMPONENT: usize = 8 * 1024 * 1024;
 const MAX_NOTE: usize = 2 * 1024 * 1024;
 /// The changes one call may ask for, in bytes: each one's new text and, for
@@ -280,16 +284,226 @@ impl Permissions {
         }
         out
     }
+    /// Whether they are ones the host can give, or why not.
+    fn check(&self) -> Result<(), String> {
+        let events = &self.events;
+        for (ix, name) in events.iter().enumerate() {
+            let known = EVENT_NAMES.contains(&name.as_str())
+                || WORKSPACE_EVENT_NAMES.contains(&name.as_str());
+            if !known || events[..ix].contains(name) {
+                return Err(format!("unknown or repeated event {name:?}"));
+            }
+        }
+        if !events.is_empty() && !(self.read_vault || self.read_active_note) {
+            return Err("events need readVault or readActiveNote".into());
+        }
+        let actions = &self.protocol_handlers;
+        if actions.len() > MAX_ACTIONS {
+            return Err(format!(
+                "more than {MAX_ACTIONS} actions under protocolHandlers"
+            ));
+        }
+        for (ix, action) in actions.iter().enumerate() {
+            if !valid_action(action) {
+                return Err(format!(
+                    "protocolHandlers: {} is not an action (lower-case letters, digits, - and _, 64 at most)",
+                    quoted(action)
+                ));
+            }
+            if actions[..ix].contains(action) {
+                return Err(format!("protocolHandlers: {action} is listed twice"));
+            }
+            if RESERVED_ACTIONS.contains(&action.as_str()) {
+                return Err(format!(
+                    "protocolHandlers: obsidian://{action} is Obsidian's own"
+                ));
+            }
+        }
+        Ok(())
+    }
     /// Whether the manifest lists an event among `names`.
     fn lists(&self, names: &[&str]) -> bool {
         (self.events.iter()).any(|event| names.contains(&event.as_str()))
     }
 }
 #[derive(Deserialize)]
-struct Manifest {
+struct ManifestFile {
     id: String,
     name: String,
     scoria: Permissions,
+}
+
+/// A plugin's manifest as the host goes by it. What a person is told of a
+/// plugin -- what it may do, whether it starts at all -- has to come from
+/// here and not from another reading of the file: any file one of the two
+/// readings takes and the other does not is a plugin that runs with nobody
+/// told what it may do.
+#[derive(Clone, Debug)]
+pub struct Manifest {
+    pub id: String,
+    pub name: String,
+    pub permissions: Permissions,
+    /// What the host has no use for, for a person to read: each empty where
+    /// the manifest has none or something that is no text.
+    pub version: String,
+    pub author: String,
+    pub description: String,
+}
+
+impl Manifest {
+    /// The manifest of the plugin `id` from the bytes of its file, or why
+    /// that plugin does not load.
+    fn parse(id: &str, bytes: &[u8]) -> Result<Manifest, String> {
+        let read: ManifestFile = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+        if read.id != id
+            || read.scoria.api_version != 1
+            || read.name.is_empty()
+            || read.name.len() > 128
+        {
+            return Err("invalid manifest id, name, or unsupported Scoria API version".into());
+        }
+        read.scoria.check()?;
+        let all: serde_json::Value = serde_json::from_slice(bytes).unwrap_or_default();
+        let text = |key: &str| all[key].as_str().unwrap_or_default().to_string();
+        Ok(Manifest {
+            id: read.id,
+            name: read.name,
+            permissions: read.scoria,
+            version: text("version"),
+            author: text("author"),
+            description: text("description"),
+        })
+    }
+
+    fn read(vault: &Vault, id: &str) -> Result<(Manifest, Vec<u8>), String> {
+        if !valid_id(id) {
+            return Err("invalid plugin id".into());
+        }
+        let bytes = plugin_file(vault, id, "manifest.json", MAX_MANIFEST)?;
+        Ok((Manifest::parse(id, &bytes)?, bytes))
+    }
+}
+
+/// A file of the plugin `id`, never through a link and never more than
+/// `limit` of it.
+fn plugin_file(vault: &Vault, id: &str, file: &str, limit: usize) -> Result<Vec<u8>, String> {
+    let path = vault
+        .write_path(&format!("{}/plugins/{id}/{file}", vault.config_dir()))
+        .map_err(|e| e.to_string())?;
+    bounded_file(&path, limit)
+}
+
+/// The plugins in the vault that are Scoria's, by the folder each is in:
+/// the manifest the host would load it by, or why it would not load. A
+/// folder with a manifest that asks nothing of Scoria is Obsidian's
+/// business and is left out.
+pub fn installed(vault: &Vault) -> BTreeMap<String, Result<Manifest, String>> {
+    let folder = vault.root().join(vault.config_dir()).join("plugins");
+    let mut found = BTreeMap::new();
+    for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+        let Ok(id) = entry.file_name().into_string() else {
+            continue;
+        };
+        let read = Manifest::read(vault, &id).map(|(manifest, _)| manifest);
+        let scorias = || {
+            (bounded_file(&entry.path().join("manifest.json"), MAX_MANIFEST).ok())
+                .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+                .is_some_and(|all| all.get("scoria").is_some())
+        };
+        if read.is_ok() || scorias() {
+            found.insert(id, read);
+        }
+    }
+    found
+}
+
+/// What the enabled list comes to, read from the vault and not started: the
+/// one reading that a person is asked about and that [`Runtime::load`] then
+/// starts, bytes and all, so that a file changed in between changes nothing.
+#[derive(Default)]
+pub struct Enabled {
+    entries: Vec<(String, Entry)>,
+    /// Entries past the [`MAX_ENABLED`] that are looked at.
+    over: usize,
+}
+
+enum Entry {
+    /// A manifest and a component, and the digest of both.
+    Plugin(Box<Manifest>, Vec<u8>, [u8; 32]),
+    /// A plugin that is there and cannot be read.
+    Unreadable(String),
+    /// An id with no plugin: see [`is_gone`].
+    Missing,
+    /// Not an id: nothing the host could look for.
+    Nothing,
+}
+
+impl Enabled {
+    pub fn read(vault: &Vault, enabled: &[String]) -> Enabled {
+        let mut entries: Vec<(String, Entry)> = Vec::new();
+        for id in enabled.iter().take(MAX_ENABLED) {
+            if entries.iter().any(|(known, _)| known == id) {
+                continue;
+            }
+            let entry = if !valid_id(id) {
+                Entry::Nothing
+            } else if is_gone(vault, id) {
+                Entry::Missing
+            } else {
+                Self::read_one(vault, id).unwrap_or_else(Entry::Unreadable)
+            };
+            entries.push((id.clone(), entry));
+        }
+        Enabled {
+            entries,
+            over: enabled.len().saturating_sub(MAX_ENABLED),
+        }
+    }
+
+    fn read_one(vault: &Vault, id: &str) -> Result<Entry, String> {
+        use sha2::Digest;
+        let (manifest, bytes) = Manifest::read(vault, id)?;
+        let component = plugin_file(vault, id, "scoria.wasm", MAX_COMPONENT)?;
+        let mut sha = sha2::Sha256::new();
+        sha.update((bytes.len() as u64).to_le_bytes());
+        sha.update(&bytes);
+        sha.update(&component);
+        let digest = sha.finalize().into();
+        Ok(Entry::Plugin(Box::new(manifest), component, digest))
+    }
+
+    /// The plugins on the list, in its order: the manifest each loads by,
+    /// or why it cannot be read and does not start.
+    pub fn plugins(&self) -> impl Iterator<Item = (&str, Result<&Manifest, &str>)> {
+        self.entries.iter().filter_map(|(id, entry)| match entry {
+            Entry::Plugin(manifest, ..) => Some((id.as_str(), Ok(&**manifest))),
+            Entry::Unreadable(why) => Some((id.as_str(), Err(why.as_str()))),
+            Entry::Missing | Entry::Nothing => None,
+        })
+    }
+
+    /// How many entries of the list are no plugin in this vault, those past
+    /// the most the host looks at included: nothing of them starts.
+    pub fn others(&self) -> usize {
+        let not = |(_, entry): &&(String, Entry)| matches!(entry, Entry::Missing | Entry::Nothing);
+        self.entries.iter().filter(not).count() + self.over
+    }
+
+    /// Whether `other` would start the same: the same plugins in the same
+    /// order, each the same bytes.
+    pub fn same(&self, other: &Enabled) -> bool {
+        self.over == other.over
+            && self.entries.len() == other.entries.len()
+            && (self.entries.iter().zip(&other.entries)).all(|((a, x), (b, y))| {
+                a == b
+                    && match (x, y) {
+                        (Entry::Plugin(.., x), Entry::Plugin(.., y)) => x == y,
+                        (Entry::Unreadable(x), Entry::Unreadable(y)) => x == y,
+                        (Entry::Missing, Entry::Missing) | (Entry::Nothing, Entry::Nothing) => true,
+                        _ => false,
+                    }
+            })
+    }
 }
 
 fn valid_id(id: &str) -> bool {
@@ -1822,6 +2036,8 @@ pub struct Runtime {
     /// The engine the plugins run on, whose epoch is their clock.
     engine: Option<Engine>,
     _ticker: Option<EpochTicker>,
+    /// What the plugins run by; none for a runtime without any.
+    leave: Option<Leave>,
 }
 
 /// A runtime's epoch, to advance by hand: the clock of a runtime loaded with
@@ -2205,32 +2421,17 @@ pub fn is_gone(vault: &Vault, id: &str) -> bool {
     })
 }
 
+/// Starts one plugin from what was read of it.
 fn load_one(
     engine: &Engine,
     vault: &Vault,
-    id: &str,
+    manifest: &Manifest,
+    component: &[u8],
     cache: Option<&Path>,
 ) -> Result<Loaded, String> {
-    if !valid_id(id) {
-        return Err("invalid plugin id".into());
-    }
+    let id = manifest.id.as_str();
     let folder = format!("{}/plugins/{id}", vault.config_dir());
-    let manifest_path = vault
-        .write_path(&format!("{folder}/manifest.json"))
-        .map_err(|e| e.to_string())?;
-    let manifest: Manifest = serde_json::from_slice(&bounded_file(&manifest_path, 64 * 1024)?)
-        .map_err(|e| e.to_string())?;
-    if manifest.id != id
-        || manifest.scoria.api_version != 1
-        || manifest.name.is_empty()
-        || manifest.name.len() > 128
-    {
-        return Err("invalid manifest id, name, or unsupported Scoria API version".into());
-    }
-    let path = vault
-        .write_path(&format!("{folder}/scoria.wasm"))
-        .map_err(|e| e.to_string())?;
-    let component = compile(engine, &bounded_file(&path, MAX_COMPONENT)?, cache)?;
+    let component = compile(engine, component, cache)?;
     let mut linker = Linker::<Host>::new(engine);
     Plugin::add_to_linker::<Host, HasSelf<Host>>(&mut linker, |host| host)
         .map_err(|e| e.to_string())?;
@@ -2250,39 +2451,6 @@ fn load_one(
     let settings_at = settings_indices(&component, &pre)?;
     let menus_at = menus_indices(&component, &pre)?;
     let suggest_at = suggest_indices(&component, &pre)?;
-    let events = &manifest.scoria.events;
-    for (ix, name) in events.iter().enumerate() {
-        let known =
-            EVENT_NAMES.contains(&name.as_str()) || WORKSPACE_EVENT_NAMES.contains(&name.as_str());
-        if !known || events[..ix].contains(name) {
-            return Err(format!("unknown or repeated event {name:?}"));
-        }
-    }
-    if !events.is_empty() && !(manifest.scoria.read_vault || manifest.scoria.read_active_note) {
-        return Err("events need readVault or readActiveNote".into());
-    }
-    let actions = &manifest.scoria.protocol_handlers;
-    if actions.len() > MAX_ACTIONS {
-        return Err(format!(
-            "more than {MAX_ACTIONS} actions under protocolHandlers"
-        ));
-    }
-    for (ix, action) in actions.iter().enumerate() {
-        if !valid_action(action) {
-            return Err(format!(
-                "protocolHandlers: {} is not an action (lower-case letters, digits, - and _, 64 at most)",
-                quoted(action)
-            ));
-        }
-        if actions[..ix].contains(action) {
-            return Err(format!("protocolHandlers: {action} is listed twice"));
-        }
-        if RESERVED_ACTIONS.contains(&action.as_str()) {
-            return Err(format!(
-                "protocolHandlers: obsidian://{action} is Obsidian's own"
-            ));
-        }
-    }
     let data_path = format!("{folder}/data.json");
     let Started {
         instance,
@@ -2296,7 +2464,7 @@ fn load_one(
     } = instantiate(
         engine,
         &pre,
-        manifest.scoria.clone(),
+        manifest.permissions.clone(),
         &data_path,
         Exports {
             settings: settings_at.as_ref(),
@@ -2346,10 +2514,10 @@ fn load_one(
         }
     }
     Ok(Loaded {
-        name: manifest.name,
+        name: manifest.name.clone(),
         tab: Vec::new(),
         pre,
-        permissions: manifest.scoria,
+        permissions: manifest.permissions.clone(),
         instance,
         store,
         settings_at,
@@ -2765,40 +2933,42 @@ fn current_text(context: &RunContext, path: &str) -> Option<String> {
     Some(FileText::parse(&String::from_utf8(bytes).ok()?).text)
 }
 impl Runtime {
-    /// Loads the enabled plugins, compiling each component afresh.
+    /// Starts the plugins of `enabled`, read from `vault`, by `leave`, which
+    /// has to be leave for that vault. Their compiled code is kept in
+    /// `cache`, a folder of Scoria's own outside the vault: a component
+    /// compiled once loads again in a fraction of the time, until it or
+    /// wasmtime changes. Without one each is compiled afresh.
     pub fn load(
+        leave: &Leave,
         vault: &Vault,
-        enabled: &[String],
-        reserved: impl Fn(&str) -> bool,
-    ) -> (Self, Vec<String>) {
-        Self::load_cached(vault, enabled, reserved, None)
-    }
-
-    /// Loads the enabled plugins, keeping their compiled code in `cache`, a
-    /// folder of Scoria's own outside the vault: a component compiled once
-    /// loads again in a fraction of the time, until it or wasmtime changes.
-    pub fn load_cached(
-        vault: &Vault,
-        enabled: &[String],
+        enabled: &Enabled,
         reserved: impl Fn(&str) -> bool,
         cache: Option<PathBuf>,
     ) -> (Self, Vec<String>) {
-        Self::load_with(vault, enabled, reserved, cache, true)
+        Self::load_with(leave, vault, enabled, reserved, cache, true)
     }
 
-    /// [`Runtime::load_cached`] without the ticker, for tests: the epoch
+    /// [`Runtime::load`] without the ticker, for tests: the epoch
     /// stands still, so nothing runs out of time, until
     /// [`Runtime::epoch_hand`] moves it or [`Runtime::start_ticker`] hands
     /// it to the clock. A guest that never returns is then never stopped
     /// either.
     #[doc(hidden)]
     pub fn load_by_hand(
+        leave: &Leave,
         vault: &Vault,
-        enabled: &[String],
+        enabled: &Enabled,
         reserved: impl Fn(&str) -> bool,
         cache: Option<PathBuf>,
     ) -> (Self, Vec<String>) {
-        Self::load_with(vault, enabled, reserved, cache, false)
+        Self::load_with(leave, vault, enabled, reserved, cache, false)
+    }
+
+    /// Whether its plugins may still run: the leave they were loaded by
+    /// stands ([`Leave::stands`]). To be asked before anything is asked of
+    /// them. A runtime without any has nothing to be stopped.
+    pub fn may_run(&self) -> bool {
+        self.leave.as_ref().is_none_or(Leave::stands)
     }
 
     /// The epoch of this runtime's engine, to advance by hand; `None` for a
@@ -2828,17 +2998,22 @@ impl Runtime {
     }
 
     fn load_with(
+        leave: &Leave,
         vault: &Vault,
-        enabled: &[String],
+        enabled: &Enabled,
         reserved: impl Fn(&str) -> bool,
         cache: Option<PathBuf>,
         ticking: bool,
     ) -> (Self, Vec<String>) {
         let mut runtime = Self::default();
         let mut errors = Vec::new();
-        if enabled.is_empty() {
+        if enabled.entries.is_empty() {
             return (runtime, errors);
         }
+        if !leave.covers(vault.root()) {
+            return (runtime, vec!["plugins may not run in this vault".into()]);
+        }
+        runtime.leave = Some(leave.clone());
         let engine = match engine() {
             Ok(engine) => engine,
             Err(error) => return (runtime, vec![error]),
@@ -2849,18 +3024,24 @@ impl Runtime {
                 return (runtime, vec![error]);
             }
         }
-        if enabled.len() > 32 {
-            errors.push("Only the first 32 enabled plugins will be loaded".into());
+        if enabled.over > 0 {
+            errors.push(format!(
+                "Only the first {MAX_ENABLED} enabled plugins will be loaded"
+            ));
         }
-        for id in enabled.iter().take(32) {
-            if runtime.plugins.contains_key(id) || runtime.missing.contains(id) {
-                continue;
-            }
-            if is_gone(vault, id) {
-                runtime.missing.push(id.clone());
-                continue;
-            }
-            match load_one(&engine, vault, id, cache.as_deref()) {
+        for (id, entry) in &enabled.entries {
+            let loaded = match entry {
+                Entry::Plugin(manifest, component, _) => {
+                    load_one(&engine, vault, manifest, component, cache.as_deref())
+                }
+                Entry::Unreadable(why) => Err(why.clone()),
+                Entry::Nothing => Err("invalid plugin id".into()),
+                Entry::Missing => {
+                    runtime.missing.push(id.clone());
+                    continue;
+                }
+            };
+            match loaded {
                 Ok(plugin) => {
                     let taken = plugin
                         .languages
@@ -3710,7 +3891,7 @@ mod tests {
             active.grants(),
             ["read the active note", "run when the active note changes"]
         );
-        let manifest: Manifest = serde_json::from_str(
+        let manifest: ManifestFile = serde_json::from_str(
             r#"{"id":"p","name":"P","scoria":{"apiVersion":1,"pluginData":true,"readVault":true,"events":["delete"]}}"#,
         )
         .unwrap();
@@ -3750,7 +3931,7 @@ mod tests {
         );
         // Links are said last, with the asking that goes with them, whatever
         // else is granted; they need no other grant.
-        let links: Manifest = serde_json::from_str(
+        let links: ManifestFile = serde_json::from_str(
             r#"{"id":"p","name":"P","scoria":{"apiVersion":1,"writeVault":true,"protocolHandlers":["clip"]}}"#,
         )
         .unwrap();
@@ -3762,7 +3943,7 @@ mod tests {
             ]
         );
         // A tab is not a key of the manifest: the export says it.
-        assert!(serde_json::from_str::<Manifest>(
+        assert!(serde_json::from_str::<ManifestFile>(
             r#"{"id":"p","name":"P","scoria":{"apiVersion":1,"settings":true}}"#
         )
         .is_err());

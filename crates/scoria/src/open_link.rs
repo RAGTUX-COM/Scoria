@@ -732,7 +732,11 @@ impl LinkQuestion {
 
 impl Render for LinkQuestion {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.global::<Theme>().clone();
+        let mut theme = cx.global::<Theme>().clone();
+        // What a plugin of the vault may do is not the vault's to hide.
+        if self.plugin.is_some() {
+            theme = theme.builtin();
+        }
         let t = &theme.tokens;
         let ring = |on: bool, off: gpui::Hsla| {
             if on {
@@ -884,6 +888,9 @@ impl Render for LinkQuestion {
                     this.clicked_outside(cx);
                 }
             }))
+            .when(self.plugin.is_some(), |d| {
+                d.font_family(theme.ui_font.clone())
+            })
             .w(px(480.))
             .flex()
             .flex_col()

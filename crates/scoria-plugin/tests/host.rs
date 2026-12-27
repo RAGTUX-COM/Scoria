@@ -19,8 +19,8 @@
 //! `the_ticker_counts_a_budget_by_the_clock`.
 
 use scoria_plugin::{
-    link_takeovers, remember_link_owners, Access, LinkOwner, LinkTakeover, OpenNote, Outcome,
-    RunContext, Runtime,
+    link_takeovers, remember_link_owners, Access, Enabled, LinkOwner, LinkTakeover, OpenNote,
+    Outcome, RunContext, Runtime,
 };
 use scoria_vault::Vault;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -54,7 +54,23 @@ fn load(
     enabled: &[String],
     reserved: impl Fn(&str) -> bool,
 ) -> (Runtime, Vec<String>) {
-    Runtime::load_by_hand(vault, enabled, reserved, None)
+    let read = Enabled::read(vault, enabled);
+    Runtime::load_by_hand(&leave(vault), vault, &read, reserved, None)
+}
+
+/// Leave to run the plugins of `vault`: a real answer, in a configuration
+/// folder that lasts as long as the test's thread.
+fn leave(vault: &Vault) -> scoria_vault::restricted::Leave {
+    use scoria_vault::restricted::{read_in, write_in};
+    thread_local! {
+        static CONFIG: tempfile::TempDir = tempfile::tempdir().expect("a configuration folder");
+    }
+    CONFIG.with(|config| {
+        let config = Some(config.path());
+        write_in(config, vault.root(), false).expect("an answer");
+        let switch = read_in(config, vault.root());
+        switch.leave().expect("leave").clone()
+    })
 }
 
 /// Runs `call`, which enters a guest that never returns, with the epoch
@@ -92,7 +108,8 @@ fn compiled() -> std::path::PathBuf {
         let cache = tempfile::tempdir().expect("a cache dir");
         let (_dir, vault) = vault_with(ID, &manifest(ID, ALL));
         let kept = Some(cache.path().to_path_buf());
-        let (_, errors) = Runtime::load_by_hand(&vault, &[ID.to_string()], |_| false, kept);
+        let read = Enabled::read(&vault, &[ID.to_string()]);
+        let (_, errors) = Runtime::load_by_hand(&leave(&vault), &vault, &read, |_| false, kept);
         assert_eq!(errors, Vec::<String>::new());
         cache
     });
@@ -101,8 +118,9 @@ fn compiled() -> std::path::PathBuf {
 
 fn loaded(scoria: &str) -> (tempfile::TempDir, Runtime) {
     let (dir, vault) = vault_with(ID, &manifest(ID, scoria));
-    let (runtime, errors) =
-        Runtime::load_by_hand(&vault, &[ID.to_string()], |_| false, Some(compiled()));
+    let read = Enabled::read(&vault, &[ID.to_string()]);
+    let kept = Some(compiled());
+    let (runtime, errors) = Runtime::load_by_hand(&leave(&vault), &vault, &read, |_| false, kept);
     assert_eq!(errors, Vec::<String>::new());
     (dir, runtime)
 }
@@ -639,8 +657,9 @@ fn compiled_code_is_kept_outside_the_vault_and_used_again() {
     let cache = tempfile::tempdir().expect("a cache dir");
     let load = || {
         let (mut runtime, errors) = Runtime::load_by_hand(
+            &leave(&vault),
             &vault,
-            &[ID.to_string()],
+            &Enabled::read(&vault, &[ID.to_string()]),
             |_| false,
             Some(cache.path().to_path_buf()),
         );
@@ -3755,4 +3774,114 @@ fn only_a_well_formed_id_can_be_gone() {
             .count();
         assert_eq!(left, 0);
     }
+}
+
+/// What a person is asked about is what the host loads: the entries that
+/// are plugins, each by the manifest it loads by, the rest counted, and
+/// a plugin that cannot be read named as one that does not start.
+#[test]
+fn the_enabled_list_is_read_as_it_loads() {
+    let scoria = r#""scoria":{"apiVersion":1,"readVault":true,"writeVault":true}"#;
+    // Each of these loads, so each has to say what the plugin may do.
+    for rest in [
+        r#""version":1,"#,
+        r#""author":{"name":"x"},"#,
+        r#""version":"1","version":"2","#,
+        "",
+    ] {
+        let text = format!(r#"{{"id":"{ID}","name":"T",{rest}{scoria}}}"#);
+        let (_dir, vault) = vault_with(ID, &text);
+        let listed = [
+            "calendar, which may post notices only",
+            ID,
+            "../other",
+            ID,
+            "gone",
+        ]
+        .map(String::from);
+        let enabled = Enabled::read(&vault, &listed);
+        let plugins: Vec<_> = enabled.plugins().collect();
+        assert_eq!(plugins.len(), 1, "{text}");
+        let manifest = plugins[0].1.expect("a manifest");
+        assert_eq!(
+            manifest.permissions.grants(),
+            ["read the vault", "edit the vault"]
+        );
+        assert_eq!(enabled.others(), 3);
+        let (runtime, _) = Runtime::load_by_hand(&leave(&vault), &vault, &enabled, |_| false, None);
+        assert_eq!(runtime.names().count(), 1, "{text}");
+        assert!(scoria_plugin::installed(&vault)[ID].is_ok());
+    }
+    // What cannot be read is said to be so, and does not start.
+    for bad in [
+        format!(r#"{{"id":"{ID}","name":"T","scoria":{{"apiVersion":1,"network":true}}}}"#),
+        format!(r#"{{"id":"other","name":"T",{scoria}}}"#),
+        format!(r#"{{"id":"{ID}","name":"T","scoria":{{"apiVersion":1,"events":["modify"]}}}}"#),
+        "{".to_string(),
+    ] {
+        let (_dir, vault) = vault_with(ID, &bad);
+        let enabled = Enabled::read(&vault, &[ID.to_string()]);
+        assert!(enabled
+            .plugins()
+            .all(|(id, read)| id == ID && read.is_err()));
+        assert_eq!(enabled.plugins().count(), 1, "{bad}");
+        let (runtime, errors) =
+            Runtime::load_by_hand(&leave(&vault), &vault, &enabled, |_| false, None);
+        assert_eq!((runtime.names().count(), errors.len()), (0, 1), "{bad}");
+    }
+    // Past the entries the host looks at, nothing loads.
+    let (_dir, vault) = vault_with(ID, &manifest(ID, ALL));
+    let mut many: Vec<String> = (0..32).map(|n| format!("p{n}")).collect();
+    many.push(ID.into());
+    let enabled = Enabled::read(&vault, &many);
+    assert_eq!((enabled.plugins().count(), enabled.others()), (0, 33));
+}
+
+/// A plugin changed after it was asked about is seen to be another, and
+/// what loads is what was read.
+#[test]
+fn what_was_read_is_what_loads() {
+    let (dir, vault) = vault_with(
+        ID,
+        r#"{"id":"test-guest","name":"T","scoria":{"apiVersion":1}}"#,
+    );
+    let read = || Enabled::read(&vault, &[ID.to_string()]);
+    let asked = read();
+    assert!(asked.same(&read()));
+    let folder = dir.path().join(".obsidian/plugins").join(ID);
+    let component = std::fs::read(folder.join("scoria.wasm")).unwrap();
+    std::fs::write(folder.join("scoria.wasm"), b"another").unwrap();
+    assert!(!asked.same(&read()));
+    std::fs::write(folder.join("scoria.wasm"), component).unwrap();
+    assert!(asked.same(&read()));
+    std::fs::write(folder.join("manifest.json"), manifest(ID, ALL)).unwrap();
+    assert!(!asked.same(&read()));
+    assert!(!asked.same(&Enabled::read(&vault, &[])));
+    let (runtime, errors) = Runtime::load_by_hand(&leave(&vault), &vault, &asked, |_| false, None);
+    assert_eq!(errors, Vec::<String>::new());
+    assert!(!runtime.wants_events());
+}
+
+/// Leave for one vault loads nothing of another, and a runtime whose leave
+/// was taken back says so.
+#[test]
+fn a_runtime_runs_by_the_leave_for_its_vault() {
+    let (_dir, vault) = vault_with(ID, &manifest(ID, ALL));
+    let (_other, other) = vault_with(ID, &manifest(ID, ALL));
+    let enabled = Enabled::read(&vault, &[ID.to_string()]);
+    let (runtime, errors) =
+        Runtime::load_by_hand(&leave(&other), &vault, &enabled, |_| false, None);
+    assert_eq!((runtime.commands().count(), errors.len()), (0, 1));
+    let config = tempfile::tempdir().unwrap();
+    let write = |restricted| {
+        scoria_vault::restricted::write_in(Some(config.path()), vault.root(), restricted).unwrap()
+    };
+    write(false);
+    let switch = scoria_vault::restricted::read_in(Some(config.path()), vault.root());
+    let leave = switch.leave().unwrap();
+    let (runtime, _) = Runtime::load_by_hand(leave, &vault, &enabled, |_| false, None);
+    assert!(runtime.commands().count() > 0 && runtime.may_run());
+    write(true);
+    assert!(!runtime.may_run());
+    assert!(Runtime::default().may_run());
 }

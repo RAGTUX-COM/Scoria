@@ -5,29 +5,46 @@
 //! it.
 //!
 //! Every plugin that runs came out of [`load`], which is the only place in
-//! the app that makes a runtime with plugins in it and which looks at the
-//! switch first. Everything else a plugin does (its commands and their
+//! the app that makes a runtime with plugins in it. It needs the leave
+//! ([`scoria_vault::restricted::Leave`]) that only an answer on record
+//! gives, which the runtime keeps and looks at again before each use
+//! ([`SharedPlugins::lock`]), so that the answer changed by another Scoria
+//! holds here too. Everything else a plugin does (its commands and their
 //! hotkeys, its settings tab, its code blocks, menu rows, events and links)
 //! is asked of that runtime, in every window, so with the switch on there
 //! is nothing to ask.
 
 use super::*;
-use scoria_plugin::Runtime;
+use scoria_plugin::{Enabled, Runtime};
 use scoria_vault::restricted::{self, Switch};
 
-/// The enabled plugins of `vault`, compiled and started, or a runtime with
-/// none, nothing read of any, unless `switch` allows them.
+/// The vault's Scoria plugins by folder: the manifest the host loads each
+/// by, or why it does not load.
+pub type Installed = std::collections::BTreeMap<String, Result<scoria_plugin::Manifest, String>>;
+
+/// The enabled plugins of the vault, compiled and started -- those that
+/// were `agreed` to as they were read then, where somebody was just asked
+/// -- or a runtime with none, nothing read of any, unless `switch` has leave
+/// to run them.
 pub(super) fn load(
     switch: &Switch,
-    vault: &Vault,
-    enabled: &[String],
+    state: &VaultState,
+    agreed: Option<&Enabled>,
     reserved: impl Fn(&str) -> bool,
     cache: Option<PathBuf>,
 ) -> (Runtime, Vec<String>) {
-    if !switch.allows_plugins() {
+    let Some(leave) = switch.leave() else {
         return (Runtime::default(), Vec::new());
-    }
-    Runtime::load_cached(vault, enabled, reserved, cache)
+    };
+    let read;
+    let enabled = match agreed {
+        Some(agreed) => agreed,
+        None => {
+            read = state.read_enabled();
+            &read
+        }
+    };
+    Runtime::load(leave, &state.vault(), enabled, reserved, cache)
 }
 
 /// What is said as a vault opens with `enabled` plugins on its list that do
@@ -35,7 +52,7 @@ pub(super) fn load(
 /// not ask about such a vault again either. No name of a plugin's: those
 /// are the vault's words.
 fn notice(switch: &Switch, enabled: usize) -> Option<String> {
-    if enabled == 0 || matches!(switch, Switch::Off | Switch::On) {
+    if enabled == 0 || matches!(switch, Switch::Off(_) | Switch::On) {
         return None;
     }
     let plugins = match enabled {
@@ -59,8 +76,34 @@ impl VaultState {
         *self.restricted.write().unwrap_or_else(|e| e.into_inner()) = switch;
     }
 
+    /// What the enabled list comes to in the vault now.
+    pub fn read_enabled(&self) -> Enabled {
+        Enabled::read(&self.vault(), &self.native_plugins())
+    }
+
+    /// The vault's Scoria plugins, as last looked for.
+    pub fn installed(&self) -> Arc<Installed> {
+        self.installed
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    /// Looks for them again: as plugins load and as Settings opens.
+    pub fn refresh_installed(&self) {
+        let found = Arc::new(scoria_plugin::installed(&self.vault()));
+        *self.installed.write().unwrap_or_else(|e| e.into_inner()) = found;
+    }
+
+    /// How many plugins that are in the vault its list enables.
+    pub fn enabled_here(&self) -> usize {
+        let (installed, enabled) = (self.installed(), self.native_plugins());
+        (installed.keys()).filter(|id| enabled.contains(id)).count()
+    }
+
     /// The switch as plugins are about to load: one that was off is read
-    /// again, since another Scoria may have turned it on. One that was on
+    /// again, since another Scoria may have turned it on, and so that the
+    /// leave to run them is a fresh one. One that was on
     /// stays on until it is turned off in this window or the vault is
     /// opened again.
     pub(super) fn restricted_mode_now(&self) -> Switch {
@@ -74,7 +117,7 @@ impl VaultState {
 impl Workspace {
     /// Says, as a vault opens, that its enabled plugins do not run.
     pub(super) fn say_restricted(&mut self, state: &VaultState, cx: &mut Context<Self>) {
-        let enabled = state.native_plugins().len();
+        let enabled = state.enabled_here();
         if let Some(text) = notice(&state.restricted_mode(), enabled) {
             self.report(text, cx);
         }
@@ -106,13 +149,13 @@ impl Workspace {
     }
 
     /// Settings turned Restricted mode on or off for the vault at `root`,
-    /// the one it showed when it asked. Off starts the enabled plugins; on
-    /// takes the running ones down at once, whether or not the answer could
-    /// be written.
+    /// the one it showed when it asked. Off, with what was `agreed` to,
+    /// starts those plugins; on takes the running ones down at once,
+    /// whether or not the answer could be written.
     pub(super) fn set_restricted_mode(
         &mut self,
         root: &Path,
-        restricted: bool,
+        agreed: Option<&Enabled>,
         cx: &mut Context<Self>,
     ) {
         // The answer was about that vault: not about another one opened in
@@ -120,43 +163,107 @@ impl Workspace {
         let Some(state) = self.state.clone().filter(|state| state.root == root) else {
             return;
         };
-        let written = restricted::write(&state.root, restricted);
-        match (&written, restricted) {
-            (Ok(()), false) => state.set_restricted_mode(Switch::Off),
-            (Err(why), false) => {
+        let written = restricted::write(&state.root, agreed.is_none());
+        if agreed.is_none() {
+            state.set_restricted_mode(Switch::On);
+            if let Err(why) = written {
+                self.report(
+                    format!(
+                        "Restricted mode is on in this window until the vault is opened again; it could not be kept: {why}"
+                    ),
+                    cx,
+                );
+            }
+        } else {
+            let refused = match (written, restricted::read(&state.root)) {
+                (Ok(()), switch) if switch.allows_plugins() => {
+                    state.set_restricted_mode(switch);
+                    None
+                }
+                (Ok(()), Switch::Unknown(why)) | (Err(why), _) => Some(why),
+                (Ok(()), _) => Some("the answer is not there after it was written".into()),
+            };
+            if let Some(why) = refused {
                 self.report(
                     format!("Restricted mode could not be turned off: {why}"),
                     cx,
                 );
                 return;
             }
-            (_, true) => state.set_restricted_mode(Switch::On),
         }
-        if let (Err(why), true) = (&written, restricted) {
-            self.report(
-                format!(
-                    "Restricted mode is on until this vault is opened again; it could not be kept: {why}"
-                ),
-                cx,
-            );
-        }
-        self.load_native_plugins(&state, cx);
-        self.rebuild_commands(&state, None, cx);
-        self.apply_app_config(&state, cx);
+        self.restricted_mode_set(&state, agreed, cx);
+    }
+
+    /// Takes up what the switch says now: the plugins, and everything on
+    /// screen that was theirs.
+    fn restricted_mode_set(
+        &mut self,
+        state: &Arc<VaultState>,
+        agreed: Option<&Enabled>,
+        cx: &mut Context<Self>,
+    ) {
+        self.load_native_plugins(state, agreed, cx);
+        self.rebuild_commands(state, None, cx);
+        self.apply_app_config(state, cx);
         self.refresh_vault_views(cx);
         self.redraw_code_blocks(cx);
         self.settings
             .update(cx, |s, cx| s.restricted_mode_changed(cx));
         cx.notify();
     }
+
+    /// Another Scoria with this vault open turned Restricted mode on: the
+    /// plugins were stopped by that ([`SharedPlugins::lock`]), and here what
+    /// they had put up goes and it is said. Asked as the window is used:
+    /// when it comes to the front, is drawn, runs a command or was told
+    /// that a file changed.
+    pub(super) fn follow_restricted_mode(&mut self, cx: &mut Context<Self>) {
+        if !self.native_plugins.stopped() {
+            return;
+        }
+        let Some(state) = self.state.clone() else {
+            return;
+        };
+        self.restricted_mode_set(&state, None, cx);
+        if !state.restricted_mode().allows_plugins() {
+            self.report(
+                "Restricted mode was turned on for this vault in another Scoria window, so its community plugins stopped.",
+                cx,
+            );
+        }
+    }
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
+    use scoria_vault::restricted::{read_in, write_in, Leave};
+
+    thread_local! {
+        /// A configuration folder that lasts as long as the test's thread.
+        static CONFIG: tempfile::TempDir = tempfile::tempdir().unwrap();
+    }
+
+    fn answer(vault: &Vault, restricted: bool) -> Switch {
+        CONFIG.with(|config| {
+            let config = Some(config.path());
+            write_in(config, vault.root(), restricted).unwrap();
+            read_in(config, vault.root())
+        })
+    }
+
+    /// Leave to run the plugins of `vault`, by a real answer.
+    fn leave(vault: &Vault) -> Leave {
+        answer(vault, false).leave().unwrap().clone()
+    }
+
+    pub fn load_by_hand(vault: &Vault, enabled: &[String]) -> (Runtime, Vec<String>) {
+        let read = Enabled::read(vault, enabled);
+        Runtime::load_by_hand(&leave(vault), vault, &read, |_| false, None)
+    }
 
     /// A vault that enables the test guest, as one received from somebody.
-    fn received() -> (tempfile::TempDir, Vault, Vec<String>) {
+    fn received() -> (tempfile::TempDir, VaultState) {
         let dir = tempfile::tempdir().unwrap();
         let folder = dir.path().join(".obsidian/plugins/test-guest");
         std::fs::create_dir_all(&folder).unwrap();
@@ -170,81 +277,79 @@ mod tests {
             include_bytes!("../../../scoria-plugin/tests/guest.wasm"),
         )
         .unwrap();
-        let vault = Vault::open(dir.path()).unwrap();
-        (dir, vault, vec!["test-guest".to_string()])
+        std::fs::write(
+            dir.path().join(".obsidian/scoria-community-plugins.json"),
+            r#"["test-guest"]"#,
+        )
+        .unwrap();
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+        (dir, state)
     }
 
     #[test]
     fn nothing_of_an_enabled_plugin_is_loaded_unless_the_switch_is_off() {
-        let (_dir, vault, enabled) = received();
+        let (_dir, state) = received();
+        assert_eq!(state.enabled_here(), 1);
         let cache = tempfile::tempdir().unwrap();
         let cached = || std::fs::read_dir(cache.path()).unwrap().count();
+        let agreed = state.read_enabled();
         for switch in [
             Switch::Unset,
             Switch::On,
             Switch::Unknown("unreadable".into()),
         ] {
-            let kept = Some(cache.path().to_path_buf());
-            let (mut runtime, errors) = load(&switch, &vault, &enabled, |_| false, kept);
-            assert_eq!(errors, Vec::<String>::new());
-            assert_eq!(runtime.commands().count(), 0, "{switch:?}");
-            assert_eq!(runtime.names().count(), 0);
-            assert_eq!(runtime.languages().count(), 0);
-            assert!(!runtime.wants_events() && !runtime.wants_menus());
-            assert!(runtime.setting_tabs(None).is_empty());
-            // No engine: nothing was compiled, and no code was kept.
-            assert!(runtime.epoch_hand().is_none());
-            assert_eq!(cached(), 0);
+            for agreed in [None, Some(&agreed)] {
+                let kept = Some(cache.path().to_path_buf());
+                let (mut runtime, errors) = load(&switch, &state, agreed, |_| false, kept);
+                assert_eq!(errors, Vec::<String>::new());
+                assert_eq!(runtime.commands().count(), 0, "{switch:?}");
+                assert_eq!(runtime.names().count(), 0);
+                assert_eq!(runtime.languages().count(), 0);
+                assert!(!runtime.wants_events() && !runtime.wants_menus());
+                assert!(runtime.setting_tabs(None).is_empty());
+                // No engine: nothing was compiled, and no code was kept.
+                assert!(runtime.epoch_hand().is_none());
+                assert_eq!(cached(), 0);
+            }
         }
         let kept = Some(cache.path().to_path_buf());
-        let (runtime, _) = load(&Switch::Off, &vault, &enabled, |_| false, kept);
+        let switch = answer(&state.vault(), false);
+        let (runtime, _) = load(&switch, &state, None, |_| false, kept);
         assert!(runtime.epoch_hand().is_some());
         assert_eq!(cached(), 1);
     }
 
-    /// The app makes a runtime with plugins in it in one place, [`load`].
+    /// The answer changed by another Scoria stops the plugins here at the
+    /// next use of any of them, a round of events begun before included.
     #[test]
-    fn plugins_are_loaded_in_one_place() {
-        fn sources(folder: &Path, out: &mut Vec<PathBuf>) {
-            for entry in std::fs::read_dir(folder).unwrap() {
-                let path = entry.unwrap().path();
-                if path.is_dir() {
-                    sources(&path, out);
-                } else if path.extension().is_some_and(|e| e == "rs") {
-                    out.push(path);
-                }
-            }
-        }
-        let mut files = Vec::new();
-        sources(
-            &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
-            &mut files,
-        );
-        let mut found = Vec::new();
-        for file in files {
-            let text = std::fs::read_to_string(&file).unwrap();
-            // What is not a test: each file's tests come last.
-            let code = text.split("\nmod tests {").next().unwrap();
-            for call in [
-                "Runtime::load",
-                "Runtime::load_cached",
-                "Runtime::load_by_hand",
-            ] {
-                for _ in code.matches(&format!("{call}(")) {
-                    found.push((file.file_name().unwrap().to_owned(), call));
-                }
-            }
-        }
-        assert_eq!(
-            found,
-            [("restricted_mode.rs".into(), "Runtime::load_cached")]
-        );
+    fn plugins_stop_when_another_scoria_turns_restricted_mode_on() {
+        let (_dir, state) = received();
+        let switch = answer(&state.vault(), false);
+        let (runtime, _) = load(&switch, &state, None, |_| false, None);
+        let plugins = SharedPlugins::default();
+        plugins.replace(runtime);
+        let loaded = plugins.generation();
+        assert!(plugins.lock().commands().count() > 0 && !plugins.stopped());
+        answer(&state.vault(), true);
+        let context = scoria_plugin::RunContext {
+            active: None,
+            open: Vec::new(),
+            access: None,
+        };
+        let told = vec![scoria_plugin::Event::Modify("Note.md".into())];
+        assert!(plugins.deliver(loaded, told, &context).is_none());
+        assert_eq!(plugins.lock().commands().count(), 0);
+        assert_eq!(plugins.can_run("test-guest:append-line", None), None);
+        assert!(plugins.stopped() && plugins.generation() != loaded);
+        plugins.replace(Runtime::default());
+        assert!(!plugins.stopped());
     }
 
     #[test]
     fn a_vault_whose_plugins_do_not_run_says_so_unless_that_was_chosen() {
         assert_eq!(notice(&Switch::Unset, 0), None);
-        assert_eq!(notice(&Switch::Off, 2), None);
+        let (_dir, state) = received();
+        assert_eq!(notice(&answer(&state.vault(), false), 2), None);
         assert_eq!(notice(&Switch::On, 2), None);
         assert_eq!(
             notice(&Switch::Unset, 1).unwrap(),

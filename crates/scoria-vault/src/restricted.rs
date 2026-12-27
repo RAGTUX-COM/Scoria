@@ -6,8 +6,9 @@
 //! that they run, so the answer is kept outside it, in Scoria's own
 //! configuration folder, a file for each vault:
 //! `restricted-mode/<id>.json`, holding
-//! `{"path": "<the vault's folder>", "restricted": false}` once the person
-//! at this machine has turned Restricted mode off there. **No file is
+//! `{"path": "<the vault's folder>", "folder": "<which folder that is>",
+//! "restricted": false}` once the person at this machine has turned
+//! Restricted mode off there. **No file is
 //! restricted**, and so is everything that is not exactly that answer for
 //! exactly this folder ([`Switch`]). Obsidian's own switch, which lives in
 //! its profile, is not read ([[Plugin SDK#Security model]]).
@@ -16,8 +17,9 @@
 //! resolved, and by nothing in it: one vault opened by two paths has one
 //! answer, a link pointed at another folder does not take the answer along,
 //! and a vault that is moved, renamed or copied has none where it now is.
-//! As in Obsidian, whose registry knows a vault by its path too, another
-//! folder put at a path that was answered for has that answer.
+//! `folder` is the file system's own word for the folder at that path
+//! ([`identity`]), so that another folder put in its place later has no
+//! answer either.
 //!
 //! A file each, written whole through a temporary file and a rename
 //! ([`crate::write_config_file`]): two Scorias answering for two vaults
@@ -30,13 +32,15 @@ use std::path::{Path, PathBuf};
 pub const FOLDER: &str = "restricted-mode";
 
 const PATH: &str = "path";
+const FOLDER_ID: &str = "folder";
 const RESTRICTED: &str = "restricted";
 
 /// Whether Restricted mode is on for a vault.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Switch {
-    /// Turned off here, for this folder: its enabled plugins run.
-    Off,
+    /// Turned off here, for this folder: its enabled plugins run, by
+    /// this leave.
+    Off(Leave),
     /// On because nobody has said otherwise.
     Unset,
     /// Turned back on here.
@@ -49,7 +53,57 @@ impl Switch {
     /// Whether plugins may run. The one question asked before any of a
     /// plugin is compiled, and only one answer is yes.
     pub fn allows_plugins(&self) -> bool {
-        *self == Switch::Off
+        self.leave().is_some()
+    }
+
+    /// The leave to run the vault's plugins, where there is one.
+    pub fn leave(&self) -> Option<&Leave> {
+        match self {
+            Switch::Off(leave) => Some(leave),
+            Switch::Unset | Switch::On | Switch::Unknown(_) => None,
+        }
+    }
+}
+
+/// Leave to run the plugins of one vault. It can only be had by reading the
+/// answer that gives it ([`read`]), and what loads a plugin asks for one,
+/// so there is no way to a running plugin past the record.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Leave {
+    config: PathBuf,
+    /// The vault's folder, canonical.
+    root: PathBuf,
+    record: PathBuf,
+    stamp: Option<Stamp>,
+}
+
+impl Leave {
+    /// Whether it is leave for the vault at `root`.
+    pub fn covers(&self, root: &Path) -> bool {
+        std::fs::canonicalize(root).is_ok_and(|root| root == self.root)
+    }
+
+    /// Whether the record still gives it: another Scoria may have turned
+    /// Restricted mode on since. One look at the file while it is as it
+    /// was, so it can be asked before every call into a plugin.
+    pub fn stands(&self) -> bool {
+        (self.stamp.is_some() && Stamp::of(&self.record) == self.stamp)
+            || read_in(Some(&self.config), &self.root).allows_plugins()
+    }
+}
+
+/// What changes when a file is written again.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Stamp(std::time::SystemTime, u64, u64);
+
+impl Stamp {
+    fn of(file: &Path) -> Option<Stamp> {
+        let meta = std::fs::metadata(file).ok()?;
+        #[cfg(unix)]
+        let number = std::os::unix::fs::MetadataExt::ino(&meta);
+        #[cfg(not(unix))]
+        let number = 0;
+        Some(Stamp(meta.modified().ok()?, meta.len(), number))
     }
 }
 
@@ -66,6 +120,12 @@ pub fn write(root: &Path, restricted: bool) -> Result<(), String> {
 /// Forgets the answer for the vault at `root`, which is restricted again.
 pub fn forget(root: &Path) -> Result<(), String> {
     forget_in(crate::registry::config_dir().as_deref(), root)
+}
+
+/// The folder an answer for the vault at `root` is about, as the record
+/// writes it: links resolved.
+pub fn recorded_path(root: &Path) -> Result<String, String> {
+    Place::of(crate::registry::config_dir().as_deref(), root).map(|place| place.root)
 }
 
 /// [`read`], under the configuration folder `config`.
@@ -87,11 +147,12 @@ pub fn write_in(config: Option<&Path>, root: &Path, restricted: bool) -> Result<
                 "{why} (with that file removed, it can be answered again)"
             ))
         }
-        (Switch::Off, _) if !restricted => return Ok(()),
+        (Switch::Off(_), _) if !restricted => return Ok(()),
         (Switch::On, _) if restricted => return Ok(()),
         (_, map) => map,
     };
     map.insert(PATH.into(), place.root.clone().into());
+    map.insert(FOLDER_ID.into(), place.identity.clone().into());
     map.insert(RESTRICTED.into(), restricted.into());
     let failed = |e: std::io::Error| format!("{}: {e}", place.file.display());
     if let Some(folder) = place.file.parent() {
@@ -100,34 +161,52 @@ pub fn write_in(config: Option<&Path>, root: &Path, restricted: bool) -> Result<
     crate::write_config_file(&place.file, Value::Object(map).to_string().as_bytes()).map_err(failed)
 }
 
-/// [`forget`], under the configuration folder `config`. Where no answer
-/// could be kept there is none to forget.
+/// [`forget`], under the configuration folder `config`. The folder may be
+/// gone: then it is the answer for the path it had. Where no answer could
+/// be kept there is none to forget.
 pub fn forget_in(config: Option<&Path>, root: &Path) -> Result<(), String> {
-    let Ok(place) = Place::of(config, root) else {
+    let Some(config) = config else {
         return Ok(());
     };
-    match std::fs::remove_file(&place.file) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-            Err(format!("{}: {e}", place.file.display()))
+    let root = std::path::absolute(root).map_err(|e| format!("{}: {e}", root.display()))?;
+    let resolved = resolved(&root).map_err(|e| format!("{}: {e}", root.display()))?;
+    for path in [&resolved, &root] {
+        let file = record_of(config, path);
+        match std::fs::remove_file(&file) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                return Err(format!("{}: {e}", file.display()))
+            }
+            _ => {}
         }
-        _ => Ok(()),
     }
+    Ok(())
+}
+
+/// The file the answer for the vault at `vault` is in.
+fn record_of(config: &Path, vault: &Path) -> PathBuf {
+    config
+        .join(FOLDER)
+        .join(format!("{}.json", crate::recovery::vault_id(vault)))
 }
 
 /// Where a vault's answer is kept.
 struct Place {
+    config: PathBuf,
     file: PathBuf,
+    vault: PathBuf,
     /// The vault's canonical path as the file has it. A name that is not
     /// Unicode loses what cannot be written; the file's own name, made from
     /// the path itself, still tells two such apart.
     root: String,
+    /// Which folder is at that path now.
+    identity: String,
 }
 
 impl Place {
     fn of(config: Option<&Path>, root: &Path) -> Result<Place, String> {
         let config = config.ok_or("there is no configuration folder to keep it in")?;
         let vault = std::fs::canonicalize(root).map_err(|e| format!("{}: {e}", root.display()))?;
-        if is_inside(config, &vault)? {
+        if is_inside(config, &vault).map_err(|e| format!("{}: {e}", config.display()))? {
             // A vault made of somebody's whole home, or a configuration
             // folder named by a relative path: whatever can write the
             // vault, a sync or a plugin, could write the answer.
@@ -136,10 +215,13 @@ impl Place {
                 config.display()
             ));
         }
-        let name = format!("{}.json", crate::recovery::vault_id(&vault));
+        let identity = identity(&vault).map_err(|e| format!("{}: {e}", vault.display()))?;
         Ok(Place {
-            file: config.join(FOLDER).join(name),
+            config: config.to_path_buf(),
+            file: record_of(config, &vault),
             root: vault.to_string_lossy().into_owned(),
+            vault,
+            identity,
         })
     }
 
@@ -149,6 +231,8 @@ impl Place {
             let why = format!("{} {why}", self.file.display());
             (Switch::Unknown(why), Map::new())
         };
+        // Before the bytes: a write in between is then seen by the next look.
+        let stamp = Stamp::of(&self.file);
         let bytes = match std::fs::read(&self.file) {
             Ok(bytes) => bytes,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -156,39 +240,139 @@ impl Place {
             }
             Err(e) => return unknown(format!("cannot be read: {e}")),
         };
-        let Ok(map) = serde_json::from_slice::<Map<String, Value>>(&bytes) else {
+        let Ok(Keys(map)) = serde_json::from_slice::<Keys>(&bytes) else {
             return unknown("cannot be understood".into());
         };
         if map.get(PATH).and_then(Value::as_str) != Some(self.root.as_str()) {
             return unknown("is about another folder".into());
         }
-        match map.get(RESTRICTED) {
-            Some(Value::Bool(false)) => (Switch::Off, map),
-            Some(Value::Bool(true)) => (Switch::On, map),
-            _ => unknown("cannot be understood".into()),
+        let Some(Value::Bool(restricted)) = map.get(RESTRICTED) else {
+            return unknown("cannot be understood".into());
+        };
+        // An answer about the folder that was here before this one: nobody
+        // has answered for this one, and a new answer takes its place.
+        if map.get(FOLDER_ID).and_then(Value::as_str) != Some(self.identity.as_str()) {
+            return (Switch::Unset, map);
+        }
+        match restricted {
+            true => (Switch::On, map),
+            false => {
+                let leave = Leave {
+                    config: self.config.clone(),
+                    root: self.vault.clone(),
+                    record: self.file.clone(),
+                    stamp,
+                };
+                (Switch::Off(leave), map)
+            }
         }
     }
 }
 
-/// Whether Scoria's folder under `config` is in `vault` (canonical), links
-/// resolved in the part of it that exists. A `..` after that part cannot be
-/// resolved and is an error.
-fn is_inside(config: &Path, vault: &Path) -> Result<bool, String> {
-    let failed = |e: std::io::Error| format!("{}: {e}", config.display());
-    let config = std::path::absolute(config.join(FOLDER)).map_err(failed)?;
-    let mut there = config.as_path();
+/// The keys of a record, none of them written twice: of two answers in one
+/// file neither is one.
+struct Keys(Map<String, Value>);
+
+impl<'de> serde::Deserialize<'de> for Keys {
+    fn deserialize<D: serde::Deserializer<'de>>(from: D) -> Result<Keys, D::Error> {
+        struct Once;
+        impl<'de> serde::de::Visitor<'de> for Once {
+            type Value = Keys;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("an object")
+            }
+            fn visit_map<A: serde::de::MapAccess<'de>>(self, mut of: A) -> Result<Keys, A::Error> {
+                let mut map = Map::new();
+                while let Some((key, value)) = of.next_entry::<String, Value>()? {
+                    if map.insert(key, value).is_some() {
+                        return Err(serde::de::Error::custom("a key is there twice"));
+                    }
+                }
+                Ok(Keys(map))
+            }
+        }
+        from.deserialize_map(Once)
+    }
+}
+
+/// Which folder is at `path`, told apart from another one put there later:
+/// its number on its file system and when it was made. The number alone is
+/// given to the next folder once this one is deleted, on some file systems
+/// at once. The device is left out: Linux numbers those anew at a boot or a
+/// mount. A file system that numbers its folders anew as well (some FUSE
+/// ones) makes a new folder of the vault each time, which is restricted.
+fn identity(path: &Path) -> std::io::Result<String> {
+    let meta = std::fs::metadata(path)?;
+    #[cfg(unix)]
+    let number = std::os::unix::fs::MetadataExt::ino(&meta);
+    #[cfg(windows)]
+    let number = numbers(path)?.1;
+    #[cfg(not(any(unix, windows)))]
+    let number = 0;
+    let made = (meta.created().ok())
+        .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or("-".to_string(), |at| at.as_nanos().to_string());
+    Ok(format!("{number}:{made}"))
+}
+
+/// The device a folder is on and its number there, links followed: two
+/// paths with the same are one folder, now.
+#[cfg(unix)]
+fn numbers(path: &Path) -> std::io::Result<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    let meta = std::fs::metadata(path)?;
+    Ok((meta.dev(), meta.ino()))
+}
+#[cfg(windows)]
+fn numbers(path: &Path) -> std::io::Result<(u64, u64)> {
+    let handle = winapi_util::Handle::from_path_any(path)?;
+    let about = winapi_util::file::information(&handle)?;
+    Ok((about.volume_serial_number(), about.file_index()))
+}
+#[cfg(not(any(unix, windows)))]
+fn numbers(_: &Path) -> std::io::Result<(u64, u64)> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}
+
+/// `path` with the links resolved in the part of it that exists. A `..`
+/// after that part cannot be resolved and is an error.
+fn resolved(path: &Path) -> std::io::Result<PathBuf> {
+    let mut there = path;
     loop {
         match std::fs::canonicalize(there) {
-            Ok(real) => return Ok(real.starts_with(vault)),
+            Ok(real) => {
+                let rest = path.strip_prefix(there).unwrap_or(Path::new(""));
+                return Ok(match rest.as_os_str().is_empty() {
+                    true => real,
+                    false => real.join(rest),
+                });
+            }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 there = match (there.parent(), there.file_name()) {
                     (Some(parent), Some(_)) => parent,
-                    _ => return Err(failed(e)),
+                    _ => return Err(e),
                 }
             }
-            Err(e) => return Err(failed(e)),
+            Err(e) => return Err(e),
         }
     }
+}
+
+/// Whether what can write `vault` (canonical) could write the answers under
+/// `config`, or put others in their place: the configuration folder or the
+/// one of the answers is in the vault, as it is spelled or where its links
+/// lead. A folder on the way is the vault by its path or by being the same
+/// folder, which another name for it (a bind mount, a share of this
+/// machine, another case) does not hide.
+fn is_inside(config: &Path, vault: &Path) -> std::io::Result<bool> {
+    let config = std::path::absolute(config)?;
+    let answers = config.join(FOLDER);
+    let vault_is = numbers(vault).ok();
+    let is_vault =
+        |folder: &Path| folder == vault || vault_is.is_some() && numbers(folder).ok() == vault_is;
+    Ok([resolved(&config)?, resolved(&answers)?, answers]
+        .iter()
+        .any(|path| path.ancestors().any(is_vault)))
 }
 
 #[cfg(test)]
@@ -212,6 +396,10 @@ mod tests {
         }
         fn read(&self, vault: &str) -> Switch {
             read_in(Some(&self.at("config")), &self.at(vault))
+        }
+        /// Whether plugins run, by an answer that says so.
+        fn off(&self, vault: &str) -> bool {
+            self.read(vault).allows_plugins()
         }
         fn write(&self, vault: &str, restricted: bool) -> Result<(), String> {
             write_in(Some(&self.at("config")), &self.at(vault), restricted)
@@ -241,8 +429,7 @@ mod tests {
     fn turning_it_off_is_for_one_vault_and_turning_it_on_again_is_kept() {
         let m = Machine::new();
         m.write("A", false).unwrap();
-        assert_eq!(m.read("A"), Switch::Off);
-        assert!(m.read("A").allows_plugins());
+        assert!(m.off("A"));
         assert_eq!(m.read("B"), Switch::Unset);
         m.write("A", true).unwrap();
         assert_eq!(m.read("A"), Switch::On);
@@ -283,13 +470,13 @@ mod tests {
         let m = Machine::new();
         symlink(m.at("A"), m.at("link")).unwrap();
         m.write("link", false).unwrap();
-        assert_eq!(m.read("A"), Switch::Off);
-        assert_eq!(m.read("link"), Switch::Off);
+        assert!(m.off("A"));
+        assert!(m.off("link"));
         // The link pointed at another vault does not take the answer along.
         std::fs::remove_file(m.at("link")).unwrap();
         symlink(m.at("B"), m.at("link")).unwrap();
         assert_eq!(m.read("link"), Switch::Unset);
-        assert_eq!(m.read("A"), Switch::Off);
+        assert!(m.off("A"));
         // Nor does a folder's own place, replaced by a link.
         std::fs::rename(m.at("A"), m.at("old")).unwrap();
         symlink(m.at("B"), m.at("A")).unwrap();
@@ -307,8 +494,9 @@ mod tests {
         let missing = good.replace("restricted", "restrict");
         let nowhere = good.replace("path", "paths");
         let cut = &good[..good.len() - 1];
+        let twice = good.replace('{', "{\"restricted\":true,");
         for bad in [
-            "", "[]", "true", "null", cut, &other, &zero, &missing, &nowhere,
+            &twice, "", "[]", "true", "null", cut, &other, &zero, &missing, &nowhere,
         ] {
             std::fs::write(&record, bad).unwrap();
             let Switch::Unknown(why) = m.read("A") else {
@@ -354,7 +542,7 @@ mod tests {
         // For a vault beside it, or one that is inside it, it is as good
         // as any other.
         write_in(Some(&inside), &m.at("B"), false).unwrap();
-        assert_eq!(read_in(Some(&inside), &m.at("B")), Switch::Off);
+        assert!(read_in(Some(&inside), &m.at("B")).allows_plugins());
         std::fs::create_dir(inside.join("sandbox")).unwrap();
         assert_eq!(
             read_in(Some(&inside), &inside.join("sandbox")),
@@ -362,5 +550,86 @@ mod tests {
         );
         // The answer that is there now is still none for the vault around.
         assert!(!read_in(Some(&inside), &m.at("A")).allows_plugins());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_out_of_a_configuration_folder_in_the_vault_hides_nothing() {
+        use std::os::unix::fs::symlink;
+        let m = Machine::new();
+        let inside = m.at("A/.config/scoria");
+        std::fs::create_dir_all(&inside).unwrap();
+        std::fs::create_dir(m.at("elsewhere")).unwrap();
+        // The answers' folder leads out of the vault, but the link to it is
+        // in the vault, which can point it anywhere.
+        symlink(m.at("elsewhere"), inside.join(FOLDER)).unwrap();
+        assert!(write_in(Some(&inside), &m.at("A"), false).is_err());
+        assert!(!read_in(Some(&inside), &m.at("A")).allows_plugins());
+        // So is the configuration folder's own, by another name of the vault.
+        symlink(m.at("A"), m.at("name")).unwrap();
+        symlink(m.at("elsewhere"), m.at("A/out")).unwrap();
+        for config in ["A/out", "name/out", "name/.config/scoria"] {
+            assert!(
+                write_in(Some(&m.at(config)), &m.at("A"), false).is_err(),
+                "{config}"
+            );
+        }
+        // And a link outside the vault that leads into it.
+        symlink(&inside, m.at("config")).unwrap();
+        assert!(m.write("A", false).is_err());
+    }
+
+    #[test]
+    fn another_folder_at_the_same_path_has_no_answer() {
+        let m = Machine::new();
+        m.write("A", false).unwrap();
+        // Beside the old one, so that it cannot be given its number.
+        std::fs::rename(m.at("A"), m.at("old")).unwrap();
+        std::fs::create_dir(m.at("A")).unwrap();
+        assert_eq!(m.read("A"), Switch::Unset);
+        // Answered for, it takes the old answer's place.
+        m.write("A", false).unwrap();
+        assert!(m.off("A"));
+        // Moved away and back, it is the folder it was.
+        std::fs::rename(m.at("A"), m.at("away")).unwrap();
+        std::fs::rename(m.at("away"), m.at("A")).unwrap();
+        assert!(m.off("A"));
+        // A record that does not say which folder it is about is none.
+        let text = std::fs::read_to_string(m.record()).unwrap();
+        std::fs::write(m.record(), text.replace("\"folder\"", "\"was\"")).unwrap();
+        assert_eq!(m.read("A"), Switch::Unset);
+    }
+
+    #[test]
+    fn a_vault_that_is_gone_can_be_forgotten() {
+        let m = Machine::new();
+        m.write("A", false).unwrap();
+        std::fs::remove_dir(m.at("A")).unwrap();
+        forget_in(Some(&m.at("config")), &m.at("A")).unwrap();
+        let left = std::fs::read_dir(m.at("config").join(FOLDER)).unwrap();
+        assert_eq!(left.count(), 0);
+        std::fs::create_dir(m.at("A")).unwrap();
+        assert_eq!(m.read("A"), Switch::Unset);
+    }
+
+    #[test]
+    fn a_leave_is_for_one_vault_and_ends_with_the_answer() {
+        let m = Machine::new();
+        m.write("A", false).unwrap();
+        let switch = m.read("A");
+        let leave = switch.leave().unwrap();
+        assert!(leave.covers(&m.at("A")) && !leave.covers(&m.at("B")));
+        assert!(leave.stands());
+        // Written again and still a yes.
+        let text = std::fs::read_to_string(m.record()).unwrap();
+        std::fs::write(m.record(), text.replace('{', "{\"later\":1,")).unwrap();
+        assert!(leave.stands());
+        // As another Scoria turns Restricted mode on.
+        m.write("A", true).unwrap();
+        assert!(!leave.stands());
+        m.write("A", false).unwrap();
+        assert!(leave.stands());
+        std::fs::remove_file(m.record()).unwrap();
+        assert!(!leave.stands());
     }
 }

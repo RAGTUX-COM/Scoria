@@ -35,6 +35,8 @@ objc2-foundation.workspace = true
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = ["Win32_System_Com", "Win32_UI_Shell"] }
 windows-core.workspace = true
+# Which folder a path is (`src/restricted.rs`); in Cargo.lock through walkdir.
+winapi-util = "0.1"
 
 [dev-dependencies]
 tempfile.workspace = true

@@ -178,7 +178,10 @@ pub fn forget_in(config: Option<&Path>, root: &Path) -> Result<(), String> {
         }
     };
     let as_spelled = remove(&root)?;
-    match resolved(&root) {
+    // A link whose folder is away for now still says which folder that is.
+    let leads_to =
+        passed(&root).and_then(|on_the_way| resolved(on_the_way.last().unwrap_or(&root)));
+    match leads_to {
         Ok(resolved) => remove(&resolved).map(|_| ()),
         // Where the path leads cannot be told, and there was an answer for
         // the path itself: that was the one.
@@ -392,7 +395,14 @@ fn passed(path: &Path) -> std::io::Result<Vec<PathBuf>> {
                 let next = here.join(&part);
                 let link = match std::fs::symlink_metadata(&next) {
                     Ok(meta) => meta.is_symlink(),
-                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+                    Err(e)
+                        if matches!(
+                            e.kind(),
+                            std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+                        ) =>
+                    {
+                        false
+                    }
                     Err(e) => return Err(e),
                 };
                 if link {
@@ -692,6 +702,23 @@ mod tests {
         assert_eq!(std::fs::read_dir(config.join(FOLDER)).unwrap().count(), 0);
         std::os::unix::fs::symlink(m.at("loop"), m.at("loop")).unwrap();
         assert!(forget_in(Some(&config), &m.at("loop")).is_err());
+    }
+
+    /// A vault on a drive that is unplugged, opened by a link to it: the
+    /// answer is found by where the link leads, so it is not there when the
+    /// drive is back.
+    #[cfg(unix)]
+    #[test]
+    fn a_vault_behind_a_link_to_nothing_for_now_is_forgotten() {
+        let m = Machine::new();
+        std::fs::create_dir_all(m.at("drive/v")).unwrap();
+        std::os::unix::fs::symlink("drive/v", m.at("link")).unwrap();
+        m.write("link", false).unwrap();
+        assert!(m.off("drive/v"));
+        std::fs::rename(m.at("drive"), m.at("unplugged")).unwrap();
+        forget_in(Some(&m.at("config")), &m.at("link")).unwrap();
+        std::fs::rename(m.at("unplugged"), m.at("drive")).unwrap();
+        assert_eq!(m.read("link"), Switch::Unset);
     }
 
     /// `~/.config` a link into the vault, to a link there that leads out:

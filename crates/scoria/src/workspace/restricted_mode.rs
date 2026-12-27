@@ -47,6 +47,16 @@ pub(super) fn load(
     Runtime::load(leave, &state.vault(), enabled, reserved, cache)
 }
 
+/// What is said when an answer that could not be read turns out not to let
+/// the plugins run. Nothing if they start.
+fn found_notice(switch: &Switch) -> Option<&'static str> {
+    match switch {
+        Switch::Off(_) | Switch::Unknown(_) => None,
+        Switch::On => Some("Restricted mode is on for this vault, so its community plugins stay off. They can be turned on in Settings > Community plugins."),
+        Switch::Unset => Some("There is no answer on this machine any more that lets this vault's community plugins run, so they stay off. They can be turned on in Settings > Community plugins."),
+    }
+}
+
 /// How old a look at the record may be. One keystroke asks several times
 /// whether plugins may run, and the command palette asks for each command.
 const LOOK_EVERY: Duration = Duration::from_millis(250);
@@ -90,7 +100,7 @@ fn stopped_notice(switch: &Switch) -> Option<String> {
         Switch::On => "Restricted mode was turned on for this vault in another Scoria window, so its community plugins stopped.".into(),
         Switch::Unset => "The answer that let this vault's community plugins run is no longer on this machine, so they stopped. They can be turned on again in Settings > Community plugins.".into(),
         Switch::Unknown(why) => format!(
-            "The community plugins of this vault stopped, because it cannot be read whether they may run: {}. Come back to this window once it can be read, and they start again.",
+            "The community plugins of this vault stopped, because it cannot be read whether they may run: {}. It is looked at again when you come back to this window: they start then if it can be read and still lets them.",
             crate::open_link::shown_start(why, 600)
         ),
     })
@@ -154,6 +164,7 @@ impl VaultState {
     /// How many plugins that are in the vault its list enables.
     pub fn enabled_here(&self) -> usize {
         let (installed, enabled) = (self.installed(), self.native_plugins());
+        let enabled: HashSet<&String> = enabled.iter().collect();
         (installed.keys()).filter(|id| enabled.contains(id)).count()
     }
 
@@ -308,6 +319,11 @@ impl Workspace {
         };
         if state.look_again(restricted::read) {
             self.restricted_mode_set(&state, None, cx);
+            if state.enabled_here() > 0 {
+                if let Some(text) = found_notice(&state.restricted_mode()) {
+                    self.report(text, cx);
+                }
+            }
         }
     }
 }
@@ -472,6 +488,9 @@ pub(super) mod tests {
         state.set_restricted_mode(Switch::On);
         assert!(!state.look_again(|_| off.clone()));
         assert_eq!(state.restricted_mode(), Switch::On);
+        assert_eq!(found_notice(&off), None);
+        assert!(found_notice(&Switch::On).unwrap().contains("is on"));
+        assert!(found_notice(&Switch::Unset).unwrap().contains("no answer"));
         assert_eq!(stopped_notice(&off), None);
         assert!(stopped_notice(&Switch::On)
             .unwrap()

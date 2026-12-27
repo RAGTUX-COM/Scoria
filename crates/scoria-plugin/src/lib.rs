@@ -375,42 +375,46 @@ impl Manifest {
         })
     }
 
-    fn read(vault: &Vault, id: &str) -> Result<(Manifest, Vec<u8>), String> {
+    fn read(vault: &Vault, folders: &Folders, id: &str) -> Result<(Manifest, Vec<u8>), String> {
         if !valid_id(id) {
             return Err("invalid plugin id".into());
         }
-        let folder = (vault.root().join(vault.config_dir())).join("plugins");
-        let names = std::fs::read_dir(folder).into_iter().flatten().flatten();
-        spelled(
-            id,
-            names.filter_map(|entry| entry.file_name().into_string().ok()),
-        )?;
+        folders.has(id)?;
         let bytes = plugin_file(vault, id, "manifest.json", MAX_MANIFEST)?;
         Ok((Manifest::parse(id, &bytes)?, bytes))
     }
 }
 
-/// Refuses the plugin `id` if its folder, among `folders`, has the name in
-/// other capitals, which a file system that ignores them opens all the
-/// same: one plugin would have two names, the list's and the folder's, and
-/// what is said of the one would not be said of the other.
-fn spelled(id: &str, mut folders: impl Iterator<Item = String>) -> Result<(), String> {
-    let mut other = None;
-    if folders.any(|name| {
-        let same = name == id;
-        if !same && name.eq_ignore_ascii_case(id) {
-            other = Some(name);
-        }
-        same
-    }) {
-        return Ok(());
+/// The names in the vault's `plugins` folder, listed once for all the
+/// plugins that are looked for: there can be thousands.
+struct Folders(std::collections::HashSet<String>);
+
+impl Folders {
+    fn of(vault: &Vault) -> Folders {
+        #[cfg(test)]
+        tests::LISTED.set(tests::LISTED.get() + 1);
+        let folder = vault.root().join(vault.config_dir()).join("plugins");
+        let names = std::fs::read_dir(folder).into_iter().flatten().flatten();
+        Folders(
+            names
+                .filter_map(|e| e.file_name().into_string().ok())
+                .collect(),
+        )
     }
-    match other {
-        Some(name) => Err(format!(
-            "its folder is named {name}, which is not its id to the letter"
-        )),
-        // None there: what reads the files says so.
-        None => Ok(()),
+
+    /// Refuses the plugin `id` unless a folder has exactly that name. A
+    /// file system that ignores case opens others by it all the same: one
+    /// plugin would have two names, the list's and the folder's, and what is
+    /// said of the one would not be said of the other.
+    fn has(&self, id: &str) -> Result<(), String> {
+        if self.0.contains(id) {
+            return Ok(());
+        }
+        let other = (self.0.iter()).find(|name| name.to_lowercase() == id.to_lowercase());
+        Err(match other {
+            Some(name) => format!("its folder is named {name}, which is not its id to the letter"),
+            None => "no folder has its id for a name".into(),
+        })
     }
 }
 
@@ -429,26 +433,24 @@ fn plugin_file(vault: &Vault, id: &str, file: &str, limit: usize) -> Result<Vec<
 /// business and is left out, unless Scoria's list has it `enabled`: then
 /// it is there with the reason it does not start.
 pub fn installed(vault: &Vault, enabled: &[String]) -> BTreeMap<String, Result<Manifest, String>> {
-    let folder = vault.root().join(vault.config_dir()).join("plugins");
+    let folders = Folders::of(vault);
+    let read = |id: &str| Manifest::read(vault, &folders, id).map(|(manifest, _)| manifest);
     let mut found = BTreeMap::new();
-    for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
-        let Ok(id) = entry.file_name().into_string() else {
-            continue;
-        };
-        let read = Manifest::read(vault, &id).map(|(manifest, _)| manifest);
+    for id in &folders.0 {
         let scorias = || {
-            (bounded_file(&entry.path().join("manifest.json"), MAX_MANIFEST).ok())
+            let folder = vault.root().join(vault.config_dir()).join("plugins");
+            (bounded_file(&folder.join(id).join("manifest.json"), MAX_MANIFEST).ok())
                 .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
                 .is_some_and(|all| all.get("scoria").is_some())
         };
+        let read = read(id);
         if read.is_ok() || scorias() {
-            found.insert(id, read);
+            found.insert(id.clone(), read);
         }
     }
     for id in enabled {
         if valid_id(id) && !found.contains_key(id) && !is_gone(vault, id) {
-            let read = Manifest::read(vault, id).map(|(manifest, _)| manifest);
-            found.insert(id.clone(), read);
+            found.insert(id.clone(), read(id));
         }
     }
     found
@@ -477,6 +479,7 @@ enum Entry {
 
 impl Enabled {
     pub fn read(vault: &Vault, enabled: &[String]) -> Enabled {
+        let folders = Folders::of(vault);
         let mut entries: Vec<(String, Entry)> = Vec::new();
         for id in enabled.iter().take(MAX_ENABLED) {
             if entries.iter().any(|(known, _)| known == id) {
@@ -487,7 +490,7 @@ impl Enabled {
             } else if is_gone(vault, id) {
                 Entry::Missing
             } else {
-                Self::read_one(vault, id).unwrap_or_else(Entry::Unreadable)
+                Self::read_one(vault, &folders, id).unwrap_or_else(Entry::Unreadable)
             };
             entries.push((id.clone(), entry));
         }
@@ -497,9 +500,9 @@ impl Enabled {
         }
     }
 
-    fn read_one(vault: &Vault, id: &str) -> Result<Entry, String> {
+    fn read_one(vault: &Vault, folders: &Folders, id: &str) -> Result<Entry, String> {
         use sha2::Digest;
-        let (manifest, bytes) = Manifest::read(vault, id)?;
+        let (manifest, bytes) = Manifest::read(vault, folders, id)?;
         let component = plugin_file(vault, id, "scoria.wasm", MAX_COMPONENT)?;
         let mut sha = sha2::Sha256::new();
         sha.update((bytes.len() as u64).to_le_bytes());
@@ -3867,17 +3870,48 @@ impl Runtime {
 mod tests {
     use super::*;
 
+    thread_local! {
+        /// How often this thread listed a `plugins` folder.
+        pub(super) static LISTED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
     #[test]
     fn a_folder_is_the_plugins_only_by_its_id_to_the_letter() {
-        let among = |names: &[&str]| {
-            let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
-            spelled("test-guest", names.into_iter())
+        let among = |names: &[&str], id: &str| {
+            Folders(names.iter().map(|n| n.to_string()).collect()).has(id)
         };
-        assert!(among(&["other", "test-guest"]).is_ok());
-        assert!(among(&["TEST-guest", "test-guest"]).is_ok());
-        assert!(among(&[]).is_ok());
-        assert!(among(&["TEST-guest"]).unwrap_err().contains("TEST-guest"));
+        assert!(among(&["other", "test-guest"], "test-guest").is_ok());
+        assert!(among(&["TEST-guest", "test-guest"], "test-guest").is_ok());
+        assert!(among(&["TEST-guest"], "test-guest")
+            .unwrap_err()
+            .contains("TEST-guest"));
+        // A Kelvin sign is a k to a disk that ignores case, not to ASCII.
+        assert!(among(&["tes\u{212a}"], "tesk").is_err());
+        assert!(among(&[], "test-guest").is_err());
     }
+
+    /// The folder is a received vault's, with as many plugins in it as
+    /// somebody liked: it is listed once, not for each.
+    #[test]
+    fn however_many_plugins_there_are_their_folder_is_listed_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut ids = Vec::new();
+        for n in 0..200 {
+            let id = format!("p{n}");
+            let folder = dir.path().join(".obsidian/plugins").join(&id);
+            std::fs::create_dir_all(&folder).unwrap();
+            let manifest = format!(r#"{{"id":"{id}","name":"n","scoria":{{"apiVersion":1}}}}"#);
+            std::fs::write(folder.join("manifest.json"), manifest).unwrap();
+            ids.push(id);
+        }
+        let vault = Vault::open(dir.path()).unwrap();
+        LISTED.set(0);
+        assert_eq!(installed(&vault, &ids).len(), 200);
+        assert_eq!(LISTED.get(), 1);
+        assert_eq!(Enabled::read(&vault, &ids).plugins().count(), MAX_ENABLED);
+        assert_eq!(LISTED.get(), 2);
+    }
+
     use scoria::plugin::vault::Host as _;
 
     fn permissions(read_active: bool, write_active: bool, vault: bool) -> Permissions {

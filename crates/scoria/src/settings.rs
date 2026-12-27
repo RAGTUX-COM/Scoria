@@ -6400,7 +6400,8 @@ impl SettingsView {
     /// what the host reads.
     #[cfg(feature = "plugins")]
     fn scoria_plugin_rows(state: &VaultState) -> std::collections::BTreeMap<String, Item> {
-        let enabled = state.native_plugins().clone();
+        let enabled: std::collections::HashSet<String> =
+            state.native_plugins().iter().cloned().collect();
         (state.installed().iter())
             .map(|(id, read)| {
                 let (title, description) = match read {
@@ -10414,23 +10415,34 @@ impl Render for SettingsView {
                     ),
             )
             .children(modal_close)
-            // A question over the panel (File recovery's "Clear history"):
-            // the panel dimmed behind it and out of the pointer's reach.
+            // A question (File recovery's "Clear history", the one before
+            // community plugins start): over the whole window and dimming
+            // it, not within the panel, which in the vault window is less
+            // than the window and cuts off what reaches out of it.
             .when(self.confirming, |d| {
+                let area = crate::workspace::client_area(window);
                 d.child(
-                    div()
-                        .id("settings-confirm")
-                        .occlude()
-                        .absolute()
-                        .inset_0()
-                        .flex()
-                        .flex_row()
-                        .justify_center()
-                        .items_start()
-                        .pt(px(120.))
-                        .bg(theme.tokens.background_modifier_cover)
-                        .on_click(|_, _, cx| cx.stop_propagation())
-                        .child(self.confirm.clone()),
+                    gpui::deferred(
+                        gpui::anchored().position(area.origin).child(
+                            div()
+                                .id("settings-confirm")
+                                .occlude()
+                                .w(area.size.width)
+                                .h(area.size.height)
+                                .flex()
+                                .flex_row()
+                                .justify_center()
+                                .items_start()
+                                .px(px(8.))
+                                .pt((area.size.height * 0.12).min(px(120.)))
+                                .pb(px(8.))
+                                .map(|d| WindowCorners::of(window).apply(d))
+                                .bg(theme.tokens.background_modifier_cover)
+                                .on_click(|_, _, cx| cx.stop_propagation())
+                                .child(self.confirm.clone()),
+                        ),
+                    )
+                    .with_priority(3),
                 )
             })
             // "Add a command...": Obsidian's prompt, raised over the window

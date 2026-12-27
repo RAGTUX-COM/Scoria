@@ -199,6 +199,10 @@ pub struct Prompt {
 
 impl EventEmitter<PromptEvent> for Prompt {}
 
+/// Under lines whose end has not been on screen, and why the button that
+/// says yes does nothing until then.
+const MORE_BELOW: &str = "More below. Scroll to the end to continue.";
+
 /// How long a question that took another's place answers to nothing: longer
 /// than the two presses of a double click are apart.
 const SETTLE: Duration = Duration::from_millis(500);
@@ -243,6 +247,12 @@ impl Scrolled {
     /// Whether the end is in it. Not before it was laid out.
     fn at_end(self) -> bool {
         self.height > px(0.) && self.above + px(1.) >= self.beyond
+    }
+
+    /// How far a page goes: two lines less than what shows, so that a line
+    /// cut off at one edge is whole after it.
+    fn page(self) -> gpui::Pixels {
+        (self.height - px(44.)).max(self.height / 2.)
     }
 
     /// The bar beside it: from where, and how tall.
@@ -517,7 +527,7 @@ impl Prompt {
             Some(ButtonKey::Press) => self.press(buttons[at].action, cx),
             Some(ButtonKey::Lines(by)) => self.scroll_detail(px(40.) * f32::from(by)),
             Some(ButtonKey::Pages(by)) => {
-                let page = self.detail_scroll.bounds().size.height - px(20.);
+                let page = Scrolled::of(&self.detail_scroll).page();
                 self.scroll_detail(page * f32::from(by))
             }
             None => return,
@@ -773,8 +783,6 @@ impl Render for Prompt {
         if self.spec.builtin_theme {
             theme = theme.builtin();
         }
-        // The buttons stay in the window however many lines there are.
-        let room = (window.viewport_size().height - px(260.)).clamp(px(120.), px(420.));
         if self.settling == Some(Settling::Unseen) {
             self.settling = Some(Settling::Since(Instant::now()));
         }
@@ -875,6 +883,11 @@ impl Render for Prompt {
                 d.font_family(theme.ui_font.clone())
             })
             .w(px(if settings { 560. } else { 480. }))
+            // Never more than whoever shows the question has for it: the
+            // lines give way ([`PromptSpec::keyboard`]), not the buttons.
+            .when(self.spec.keyboard.is_some(), |d| {
+                d.max_w_full().max_h_full()
+            })
             .flex()
             .flex_col()
             .when(!settings, |d| d.gap_2())
@@ -914,6 +927,7 @@ impl Render for Prompt {
             })
             .child(
                 div()
+                    .flex_shrink_0()
                     .text_size(px(15.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(theme.tokens.text_normal)
@@ -925,7 +939,7 @@ impl Render for Prompt {
                 let lines = div()
                     .id("prompt-detail")
                     .when(self.spec.keyboard.is_some(), |d| {
-                        d.max_h(room)
+                        d.min_h_0()
                             .overflow_y_scroll()
                             .track_scroll(&self.detail_scroll)
                     })
@@ -946,6 +960,9 @@ impl Render for Prompt {
                 d.child(
                     div()
                         .relative()
+                        .when(self.spec.keyboard.is_some(), |d| {
+                            d.flex().flex_col().min_h_0().max_h(px(420.))
+                        })
                         .child(lines)
                         .when(scrolled.overflows(), |d| {
                             d.child(
@@ -967,6 +984,7 @@ impl Render for Prompt {
                     let more = !scrolled.at_end();
                     d.child(
                         div()
+                            .flex_shrink_0()
                             .pt(px(6.))
                             .border_t_1()
                             .border_color(theme.tokens.background_modifier_border)
@@ -974,9 +992,7 @@ impl Render for Prompt {
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(theme.tokens.text_normal)
                             .child(match (more, unread) {
-                                (true, true) => {
-                                    "More below. Scroll to the end before you turn them on."
-                                }
+                                (true, true) => MORE_BELOW,
                                 (true, false) => "More below.",
                                 (false, _) => "This is the end of the list.",
                             }),
@@ -1001,8 +1017,10 @@ impl Render for Prompt {
             }))
             .child(
                 div()
+                    .flex_shrink_0()
                     .flex()
                     .flex_row()
+                    .when(self.spec.keyboard.is_some(), |d| d.flex_wrap())
                     .justify_end()
                     .gap_2()
                     .when(settings, |d| d.mt(px(22.)))
@@ -1030,7 +1048,10 @@ impl Render for Prompt {
                             els.push(
                                 button(ix, label, cta, danger, destructive, &theme)
                                     .when(unread && action == PromptAction::Submit, |d| {
-                                        d.opacity(0.4).cursor_default()
+                                        d.opacity(0.4)
+                                            .cursor_default()
+                                            .a11y_disabled(true)
+                                            .aria_description(MORE_BELOW)
                                     })
                                     .map(|d| {
                                         crate::settings::ring_of(
@@ -1074,6 +1095,8 @@ mod tests {
         // One line too many counts, however few plugins there are.
         assert!(at(420., 21., 0.).overflows() && !at(420., 21., 0.).at_end());
         assert!(!at(420., 21., 15.).at_end() && at(420., 21., 20.5).at_end());
+        assert_eq!(at(420., 900., 0.).page(), px(376.));
+        assert!(at(30., 900., 0.).page() < px(30.) && at(30., 900., 0.).page() > px(0.));
         let (from, tall) = at(400., 400., 400.).thumb();
         assert_eq!((from, tall), (px(200.), px(200.)));
     }

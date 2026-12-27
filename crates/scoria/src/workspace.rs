@@ -4208,6 +4208,27 @@ pub(crate) fn traffic_light_strip(window: &Window) -> Option<gpui::Stateful<gpui
     })
 }
 
+/// Where the window's content is within its [`client_frame`]: all of it but
+/// the margin that holds the shadow.
+pub(crate) fn client_area(window: &Window) -> gpui::Bounds<Pixels> {
+    let margin = |tiled: bool| match window.window_decorations() {
+        Decorations::Client { .. } if !tiled => FRAME_SHADOW,
+        _ => px(0.),
+    };
+    let tiling = match window.window_decorations() {
+        Decorations::Client { tiling } => tiling,
+        Decorations::Server => Tiling::default(),
+    };
+    let size = window.viewport_size();
+    gpui::Bounds::from_corners(
+        point(margin(tiling.left), margin(tiling.top)),
+        point(
+            size.width - margin(tiling.right),
+            size.height - margin(tiling.bottom),
+        ),
+    )
+}
+
 /// Scoria's own window frame, for a window the desktop was asked to leave
 /// bare: a margin of [`FRAME_SHADOW`] around the content holds a soft
 /// shadow and the resize handles, and the content gets a one pixel border.

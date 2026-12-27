@@ -18225,7 +18225,7 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
     restricted and is not written over: turning plugins on fails with a notice naming the file.
     One that became unreadable while plugins ran stops them, with a notice that gives the reason;
     when the window next comes to the front it is looked at again, and if it can be read then and
-    still says so, the plugins start.
+    still says so, the plugins start; if it says otherwise or is gone, a notice says that.
   - With the configuration folder inside the vault (a home folder opened as a vault), as it is
     spelled, where its links lead or at any link on the way, the vault is always restricted, since whatever writes the
     vault could write the answer.
@@ -18244,7 +18244,8 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
     are counted and not quoted. It starts with the keyboard on Cancel. When its lines are more than fit
     it scrolls (Up, Down, Page Up, Page Down too), has a bar beside them and a line under them
     that says so, and "Turn on community plugins" does nothing until the end was reached. It is
-    drawn in Scoria's own colours and font whatever the vault's theme and
+    over the whole window, also where Settings is a panel in the vault window, and no higher than
+    it: the lines give way, not the buttons. It is drawn in Scoria's own colours and font whatever the vault's theme and
     snippets say, as the question about a link that runs a plugin is. If the list, a manifest or a
     component changed while it was up, it is asked again, and for the first half second the new
     question takes no press, which could have been meant for the old one. What starts is what was

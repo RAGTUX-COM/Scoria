@@ -352,7 +352,12 @@ fn resolved(path: &Path) -> std::io::Result<PathBuf> {
                     false => real.join(rest),
                 });
             }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+                ) =>
+            {
                 there = match (there.parent(), there.file_name()) {
                     (Some(parent), Some(_)) => parent,
                     _ => return Err(e),
@@ -673,12 +678,16 @@ mod tests {
     #[test]
     fn a_vault_whose_path_leads_nowhere_can_be_forgotten() {
         let m = Machine::new();
-        let vault = m.at("p/v");
+        // By a link further up, as macOS has its temporary folders: the
+        // answer is for the path with that link resolved.
+        std::fs::create_dir(m.at("real")).unwrap();
+        std::os::unix::fs::symlink(m.at("real"), m.at("up")).unwrap();
+        let vault = m.at("up/p/v");
         std::fs::create_dir_all(&vault).unwrap();
         let config = m.at("config");
         write_in(Some(&config), &vault, false).unwrap();
-        std::fs::remove_dir_all(m.at("p")).unwrap();
-        std::fs::write(m.at("p"), "").unwrap();
+        std::fs::remove_dir_all(m.at("up/p")).unwrap();
+        std::fs::write(m.at("up/p"), "").unwrap();
         forget_in(Some(&config), &vault).unwrap();
         assert_eq!(std::fs::read_dir(config.join(FOLDER)).unwrap().count(), 0);
         std::os::unix::fs::symlink(m.at("loop"), m.at("loop")).unwrap();

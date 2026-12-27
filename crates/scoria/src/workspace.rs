@@ -129,6 +129,8 @@ mod open_address;
 mod plugin_link;
 mod plugin_text;
 mod release_notes;
+#[cfg(feature = "plugins")]
+mod restricted_mode;
 mod sudden_exit;
 #[cfg(unix)]
 pub use sudden_exit::copy_noted_unsaved;
@@ -738,6 +740,14 @@ pub struct VaultState {
     /// own, handed over when it loads the vault's plugins.
     #[cfg(feature = "plugins")]
     plugins: std::sync::OnceLock<SharedPlugins>,
+    /// Whether this vault's plugins may run on this machine, kept outside
+    /// the vault ([`restricted_mode`]).
+    #[cfg(feature = "plugins")]
+    restricted: RwLock<scoria_vault::restricted::Switch>,
+    /// The vault's Scoria plugins by folder, as the host reads their
+    /// manifests ([`VaultState::installed`]).
+    #[cfg(feature = "plugins")]
+    installed: RwLock<Arc<restricted_mode::Installed>>,
 }
 
 /// The plugin runtime, shared between the workspace that runs commands and
@@ -754,12 +764,30 @@ pub struct SharedPlugins(Arc<LoadedPlugins>);
 struct LoadedPlugins {
     runtime: std::sync::Mutex<scoria_plugin::Runtime>,
     generation: std::sync::atomic::AtomicU64,
+    /// The leave of the runtime that is loaded, beside it: a handler may
+    /// hold the runtime for as long as it is allowed to run, and whether
+    /// the plugins may run is asked as the window is drawn.
+    watch: std::sync::Mutex<restricted_mode::Watch>,
 }
 
 #[cfg(feature = "plugins")]
 impl SharedPlugins {
+    /// The runtime. Its leave is looked at first: another Scoria with the
+    /// vault open may have turned Restricted mode on, and from then on this
+    /// is a runtime with no plugins, whoever asks and for whatever.
     fn lock(&self) -> std::sync::MutexGuard<'_, scoria_plugin::Runtime> {
-        self.0.runtime.lock().unwrap_or_else(|e| e.into_inner())
+        let mut runtime = self.0.runtime.lock().unwrap_or_else(|e| e.into_inner());
+        if self.stopped() && runtime.leave().is_some() {
+            *runtime = scoria_plugin::Runtime::default();
+            (self.0.generation).fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+        runtime
+    }
+    /// Whether the plugins that were last loaded have lost their leave, now
+    /// or before. It never waits for a plugin.
+    fn stopped(&self) -> bool {
+        let mut watch = self.0.watch.lock().unwrap_or_else(|e| e.into_inner());
+        watch.stopped(std::time::Instant::now())
     }
     /// Which runtime is loaded: another number after each [`Self::replace`].
     fn generation(&self) -> u64 {
@@ -770,10 +798,10 @@ impl SharedPlugins {
     /// under way.
     fn replace(&self, runtime: scoria_plugin::Runtime) {
         let mut loaded = self.lock();
+        let watch = restricted_mode::Watch::over(runtime.leave());
+        *self.0.watch.lock().unwrap_or_else(|e| e.into_inner()) = watch;
         *loaded = runtime;
-        self.0
-            .generation
-            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        (self.0.generation).fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     }
     /// One round of events for the runtime that was loaded as `generation`:
     /// `waiting` is queued, each plugin with events has its handler called
@@ -1128,6 +1156,8 @@ impl VaultState {
         );
         let native_plugins = native_plugins.unwrap_or_default().unwrap_or_default();
         let plugin_manifests = vault.plugin_manifests();
+        #[cfg(feature = "plugins")]
+        let installed = Arc::new(scoria_plugin::installed(&vault, &native_plugins));
         let palette = vault.command_palette_config();
         note("command-palette.json", palette.as_ref().err());
         let palette = palette.unwrap_or_default();
@@ -1227,6 +1257,10 @@ impl VaultState {
             index_ms: started.elapsed().as_secs_f64() * 1000.0,
             #[cfg(feature = "plugins")]
             plugins: std::sync::OnceLock::new(),
+            #[cfg(feature = "plugins")]
+            restricted: RwLock::new(scoria_vault::restricted::read(root)),
+            #[cfg(feature = "plugins")]
+            installed: RwLock::new(installed),
         })
     }
 
@@ -4179,16 +4213,25 @@ pub(crate) fn traffic_light_strip(window: &Window) -> Option<gpui::Stateful<gpui
     })
 }
 
-/// The size of what [`client_frame`] frames: the window's without the margin
-/// its shadow is in.
-pub(crate) fn content_size(window: &Window) -> gpui::Size<Pixels> {
-    let mut size = crate::zoom::window_size(window);
-    if let Decorations::Client { tiling } = window.window_decorations() {
-        let margins = |a: bool, b: bool| FRAME_SHADOW * f32::from(u8::from(!a) + u8::from(!b));
-        size.width -= margins(tiling.left, tiling.right);
-        size.height -= margins(tiling.top, tiling.bottom);
-    }
-    size
+/// Where the window's content is within its [`client_frame`]: all of it but
+/// the margin that holds the shadow.
+pub(crate) fn client_area(window: &Window) -> gpui::Bounds<Pixels> {
+    let margin = |tiled: bool| match window.window_decorations() {
+        Decorations::Client { .. } if !tiled => FRAME_SHADOW,
+        _ => px(0.),
+    };
+    let tiling = match window.window_decorations() {
+        Decorations::Client { tiling } => tiling,
+        Decorations::Server => Tiling::default(),
+    };
+    let size = window.viewport_size();
+    gpui::Bounds::from_corners(
+        point(margin(tiling.left), margin(tiling.top)),
+        point(
+            size.width - margin(tiling.right),
+            size.height - margin(tiling.bottom),
+        ),
+    )
 }
 
 /// Scoria's own window frame, for a window the desktop was asked to leave
@@ -5857,6 +5900,10 @@ impl Workspace {
                     SettingsEvent::RibbonMove { plugin, before } => {
                         this.move_ribbon_button(plugin, *before, cx)
                     }
+                    #[cfg(feature = "plugins")]
+                    SettingsEvent::RestrictedMode { root, agreed } => {
+                        this.set_restricted_mode(root, agreed.as_deref(), cx)
+                    }
                     SettingsEvent::PluginSetting { plugin, id, value } => {
                         this.change_plugin_setting(plugin, id, value.clone(), cx)
                     }
@@ -6439,7 +6486,12 @@ impl Workspace {
     /// commands of a core plugin that is off are not in it, and
     /// `hotkeys.json` is applied over what is left.
     #[cfg(feature = "plugins")]
-    fn load_native_plugins(&mut self, state: &VaultState, cx: &mut Context<Self>) {
+    fn load_native_plugins(
+        &mut self,
+        state: &VaultState,
+        agreed: Option<&scoria_plugin::Enabled>,
+        cx: &mut Context<Self>,
+    ) {
         // The reading model asks the same runtime for the fences plugins
         // render, wherever it is built.
         let _ = state.plugins.set(self.native_plugins.clone());
@@ -6447,9 +6499,14 @@ impl Workspace {
         // Compiled plugins are kept beside Scoria's other files outside
         // the vault, never in it.
         let cache = scoria_vault::registry::config_dir().map(|dir| dir.join("plugin-cache"));
-        let (runtime, errors) = scoria_plugin::Runtime::load_cached(
-            &state.vault(),
-            &state.native_plugins(),
+        // In Restricted mode the runtime is an empty one, and what follows
+        // takes down whatever the last one had put up.
+        let switch = state.restricted_mode_now();
+        state.refresh_installed();
+        let (runtime, errors) = restricted_mode::load(
+            &switch,
+            state,
+            agreed,
             |id| RUNNABLE.contains(&id) || builtins.reserves_command(id),
             cache,
         );
@@ -6499,7 +6556,10 @@ impl Workspace {
             self.report(plugin_link::takeover_notice(takeover), cx);
         }
         // An enabled plugin whose folder is gone is no error: said once.
-        self.say_missing_plugins(&state.root, &missing, cx);
+        // In Restricted mode none was looked for.
+        if switch.allows_plugins() {
+            self.say_missing_plugins(&state.root, &missing, cx);
+        }
         // Settings, if it is up, lists the tabs of the plugins as loaded
         // now; closed, it asks when it next opens.
         if self.settings_window.is_some() || self.modal == Modal::Settings {
@@ -6697,6 +6757,7 @@ impl Workspace {
             // round ran: it stopped there, and what is loaded now starts
             // its own.
             let Some((deliveries, more)) = round else {
+                this.update(cx, |ws, cx| ws.follow_restricted_mode(cx)).ok();
                 return;
             };
             // An edit to an open note is made in its editor, which takes the
@@ -6731,6 +6792,8 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Nor is anything made of what they did once they were stopped.
+        self.follow_restricted_mode(cx);
         if generation != self.native_plugins.generation() {
             return;
         }
@@ -7165,8 +7228,10 @@ impl Workspace {
             SettingChange::CorePlugins(_) => self.rebuild_commands(&state, None, cx),
             SettingChange::NativePlugins(_) => {
                 #[cfg(feature = "plugins")]
-                self.load_native_plugins(&state, cx);
+                self.load_native_plugins(&state, None, cx);
                 self.rebuild_commands(&state, None, cx);
+                #[cfg(feature = "plugins")]
+                self.redraw_code_blocks(cx);
             }
             // The base theme, the accent, the CSS theme and the snippets
             // all live here: the registry is rebuilt at once rather than
@@ -7206,8 +7271,9 @@ impl Workspace {
         self.state = Some(state.clone());
         #[cfg(feature = "plugins")]
         {
-            self.load_native_plugins(&state, cx);
+            self.load_native_plugins(&state, None, cx);
             self.rebuild_commands(&state, None, cx);
+            self.say_restricted(&state, cx);
         }
         self.embed_views.set_state(Some(state.clone()));
         self.report_left_copies(cx);
@@ -8884,6 +8950,8 @@ impl Workspace {
     /// Runs a command by its Obsidian id; unknown or not-yet-implemented
     /// ids are reported in the status bar.
     pub fn run_command(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        #[cfg(feature = "plugins")]
+        self.follow_restricted_mode(cx);
         #[cfg(feature = "plugins")]
         if self.native_plugins.lock().contains_command(id) {
             self.run_native_plugin(id, window, cx);
@@ -16691,6 +16759,11 @@ impl Workspace {
     /// forward from the desktop would reach the group of another — and at
     /// launch, which window is in front is the compositor's choice.
     pub(crate) fn window_activated(&mut self, win: Option<u64>, cx: &mut Context<Self>) {
+        #[cfg(feature = "plugins")]
+        {
+            self.follow_restricted_mode(cx);
+            self.look_at_restricted_mode_again(cx);
+        }
         if self.window_of_group(self.active_group_id()) == win {
             return;
         }
@@ -20205,6 +20278,13 @@ impl Workspace {
         );
         vault.insert("name".into(), json!(self.vault_name.to_string()));
         vault.insert("loaded".into(), json!(self.state.is_some()));
+        // Whether community plugins are kept from running here; null with
+        // no vault, and in a build without them.
+        #[cfg(feature = "plugins")]
+        let restricted = (self.state.as_ref()).map(|s| !s.restricted_mode().allows_plugins());
+        #[cfg(not(feature = "plugins"))]
+        let restricted = None::<bool>;
+        vault.insert("restricted_mode".into(), json!(restricted));
         vault.insert("menu_open".into(), json!(self.vault_menu_open));
         // Whether Git may run here, null with no vault, and what the
         // timer does. Reported only: no method of the socket sets it.
@@ -25592,6 +25672,10 @@ impl Render for Workspace {
         self.arm_unasked_writes(cx);
         #[cfg(feature = "plugins")]
         self.watch_active_leaf(cx);
+        #[cfg(feature = "plugins")]
+        if self.native_plugins.stopped() {
+            cx.defer_in(window, |this, _, cx| this.follow_restricted_mode(cx));
+        }
         for (rename, host) in std::mem::take(&mut self.pending_title_renames) {
             cx.defer_in(window, move |this, window, cx| {
                 this.rename_from_inline_title(rename, host, window, cx)
@@ -29509,8 +29593,7 @@ mod tests {
             // No ticker, as in the host's own tests: nothing here is meant
             // to run out of time, and on a busy machine the clock's ticks
             // would see to it that something did.
-            let (runtime, errors) =
-                scoria_plugin::Runtime::load_by_hand(&vault, &enabled, |_| false, None);
+            let (runtime, errors) = restricted_mode::tests::load_by_hand(&vault, &enabled);
             assert_eq!(errors, Vec::<String>::new());
             runtime
         };
@@ -29587,8 +29670,7 @@ mod tests {
         .unwrap();
         let vault = Vault::open(dir.path()).unwrap();
         let enabled = ["test-guest".to_string()];
-        let (runtime, errors) =
-            scoria_plugin::Runtime::load_by_hand(&vault, &enabled, |_| false, None);
+        let (runtime, errors) = restricted_mode::tests::load_by_hand(&vault, &enabled);
         assert_eq!(errors, Vec::<String>::new());
         let plugins = SharedPlugins::default();
         plugins.replace(runtime);
@@ -29636,8 +29718,7 @@ mod tests {
         let load = || {
             let vault = Vault::open(dir.path()).unwrap();
             let enabled = ["test-guest".to_string()];
-            let (runtime, errors) =
-                scoria_plugin::Runtime::load_by_hand(&vault, &enabled, |_| false, None);
+            let (runtime, errors) = restricted_mode::tests::load_by_hand(&vault, &enabled);
             assert_eq!(errors, Vec::<String>::new());
             runtime
         };

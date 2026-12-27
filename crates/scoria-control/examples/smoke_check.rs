@@ -8,7 +8,7 @@
 //!     [--timeout <secs>] [--only <check>]
 //! ```
 //!
-//! Twelve starts of the app (eleven on Windows), each on a throwaway vault with a configuration
+//! Fifteen starts of the app (fourteen on Windows), each on a throwaway vault with a configuration
 //! folder of its own (`SCORIA_CONFIG_DIR`), so nothing of the machine's is
 //! read or written:
 //!
@@ -56,6 +56,14 @@
 //!   the new text without being clicked, and typing into it afterwards is
 //!   saved with the new link and no notice. Then another program appends a
 //!   line to the same file, and the left pane takes that too.
+//! - `restricted-mode`: a vault that arrives with a plugin in it and that
+//!   plugin on its enabled list, started three times. It opens in Restricted
+//!   mode: a notice says so and the plugin's command is not there. The
+//!   button in Settings, pressed from the keyboard, asks, and Cancel, where
+//!   the keyboard starts, changes nothing; answered, the command is there.
+//!   The next start keeps the answer, "Turn on" takes the command away at
+//!   once, and a copy of the vault under another path starts restricted
+//!   though the vault itself is not.
 //! - `git-consent`: a vault that arrives with its `.git` folder, whose
 //!   configuration asks for auto-sync and names programs in the vault for
 //!   Git to run. It opens with a notice, the timer not started and nothing
@@ -107,6 +115,7 @@ const CHECKS: &[(&str, Check)] = &[
     ("rename-kept-canvas", rename_kept_canvas),
     ("save-failed", failed_save_and_quit_twice),
     ("pane-reload", other_pane_reloads),
+    ("restricted-mode", restricted_mode),
     ("git-consent", git_consent),
 ];
 
@@ -918,6 +927,94 @@ fn other_pane_reloads(run: &Run) -> Result<(), String> {
     )
 }
 
+/// A vault received from somebody, with a plugin it says is enabled.
+fn restricted_mode(run: &Run) -> Result<(), String> {
+    const LIST: &str = ".obsidian/scoria-community-plugins.json";
+    const ENABLED: &str = "[\"test-guest\"]";
+    const COMMAND: &str = "test-guest:append-line";
+    const COMPONENT: &[u8] = include_bytes!("../../scoria-plugin/tests/guest-plain.wasm");
+    let files = [
+        ("Note.md", "one\n"),
+        // Settings as a modal, so that there is one window to draw.
+        (".obsidian/app.json", "{\"settingsPopoutWindow\": false}"),
+        (LIST, ENABLED),
+        (
+            ".obsidian/plugins/test-guest/manifest.json",
+            r#"{"id":"test-guest","name":"Test Guest","version":"0.0.0","scoria":{"apiVersion":1}}"#,
+        ),
+    ];
+    let home = App::new_home("restricted", &files)?;
+    let component = home.join("vault/.obsidian/plugins/test-guest/scoria.wasm");
+    std::fs::write(&component, COMPONENT)
+        .map_err(|e| format!("cannot write {}: {e}", component.display()))?;
+
+    // -- As it arrives: restricted, and said.
+    let mut app = App::launch(run, home)?;
+    app.wait_notice(
+        "Restricted mode is on",
+        "the word that the plugin does not run",
+    )?;
+    app.expect_plugin(COMMAND, false, "a vault never answered for")?;
+
+    // -- The button asks. Cancel has the keyboard, and Enter there is no yes.
+    app.press_on_plugins_page("Allow community plugins")?;
+    let asked = app.wait_state("the question of Exit Restricted mode", |state| {
+        state["modal"]["confirm"]["keyboard"] == json!("Cancel")
+    })?;
+    if !asked["modal"]["confirm"]["detail"]
+        .to_string()
+        .contains("test-guest")
+    {
+        return Err(format!(
+            "the question was to name the plugin that starts: {}",
+            asked["modal"]["confirm"]
+        ));
+    }
+    app.press("enter")?;
+    app.wait_state("the question to close", |state| {
+        state["modal"]["confirm"].is_null()
+    })?;
+    app.expect_plugin(COMMAND, false, "Cancel")?;
+
+    // -- Answered.
+    app.press("enter")?;
+    app.press("tab")?;
+    app.press("enter")?;
+    app.wait_state("Restricted mode to be off", |state| {
+        state["vault"]["restricted_mode"] == json!(false)
+    })?;
+    app.expect_plugin(COMMAND, true, "the question answered")?;
+    app.expect_file(LIST, ENABLED, "the vault's list is nobody's answer")?;
+    app.call("quit", json!({}))?;
+    app.wait_exit()?;
+
+    // -- The next start keeps it; the page's first row takes it back.
+    let vault = app.vault.clone();
+    app.start_again(run, vault)?;
+    app.expect_plugin(COMMAND, true, "a start after the answer")?;
+    app.press_on_plugins_page("Restricted mode")?;
+    app.wait_state("Restricted mode to be on again", |state| {
+        state["vault"]["restricted_mode"] == json!(true)
+    })?;
+    app.expect_plugin(COMMAND, false, "Turn on")?;
+    // Off once more, the keyboard being on the button that does it.
+    app.press("enter")?;
+    app.press("tab")?;
+    app.press("enter")?;
+    app.wait_state("Restricted mode to be off once more", |state| {
+        state["vault"]["restricted_mode"] == json!(false)
+    })?;
+    app.call("quit", json!({}))?;
+    app.wait_exit()?;
+
+    // -- The vault copied, whatever is in it included: another vault.
+    let copy = app.home.join("copy");
+    copy_tree(&app.vault, &copy).map_err(|e| format!("cannot copy the vault: {e}"))?;
+    app.start_again(run, copy)?;
+    app.wait_notice("Restricted mode is on", "the word in the copy")?;
+    app.expect_plugin(COMMAND, false, "a copy of a vault that was answered for")
+}
+
 /// A vault received from somebody, with a repository that names programs.
 fn git_consent(run: &Run) -> Result<(), String> {
     const PROGRAM: &str = "#!/bin/sh\necho ran >> program-ran\n";
@@ -1039,11 +1136,16 @@ impl App {
     /// Starts the app on a new vault holding `files`, and waits for the
     /// vault to be loaded.
     fn start(run: &Run, name: &str, files: &[(&str, &str)]) -> Result<App, String> {
+        App::launch(run, App::new_home(name, files)?)
+    }
+
+    /// The folder of one check, its `vault` holding `files`.
+    fn new_home(name: &str, files: &[(&str, &str)]) -> Result<PathBuf, String> {
         // Short names: a Unix socket's path has to fit in about a hundred
         // bytes, and macOS's temporary folder is already half of that.
         let home = std::env::temp_dir().join(format!("scoria-smoke-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&home);
-        let (vault, socket) = (home.join("vault"), home.join("s.sock"));
+        let vault = home.join("vault");
         for (path, text) in files {
             let file = vault.join(path);
             let folder = file.parent().unwrap_or(&vault);
@@ -1051,22 +1153,16 @@ impl App {
                 .and_then(|()| std::fs::write(&file, text))
                 .map_err(|e| format!("cannot write {}: {e}", file.display()))?;
         }
-        #[allow(clippy::disallowed_methods)] // the app that is checked
-        let mut child = Command::new(&run.binary)
-            .arg(&vault)
-            .arg("--control")
-            .arg(&socket)
-            // The list of vaults, the fold records and the copies written at
-            // a quit go here, not into the configuration of whoever runs this.
-            .env("SCORIA_CONFIG_DIR", home.join("config"))
-            .spawn()
-            .map_err(|e| format!("cannot start {}: {e}", run.binary.display()))?;
+        Ok(home)
+    }
+
+    /// Starts the app on `home`'s vault.
+    fn launch(run: &Run, home: PathBuf) -> Result<App, String> {
+        let vault = home.join("vault");
         let deadline = Instant::now() + run.timeout;
-        let client = match connect(&mut child, &socket, deadline) {
-            Ok(client) => client,
+        let (child, client) = match App::spawn(run, &home, &vault, deadline) {
+            Ok(started) => started,
             Err(e) => {
-                let _ = child.kill();
-                let _ = child.wait();
                 let _ = std::fs::remove_dir_all(&home);
                 return Err(e);
             }
@@ -1078,11 +1174,117 @@ impl App {
             vault,
             deadline,
         };
-        let loaded = app.call("wait_loaded", json!({"timeout_ms": 60_000}))?;
+        app.wait_loaded()?;
+        Ok(app)
+    }
+
+    /// After the app has exited: starts it again, on `vault`, with the same
+    /// configuration folder and the whole time over again.
+    fn start_again(&mut self, run: &Run, vault: PathBuf) -> Result<(), String> {
+        self.deadline = Instant::now() + run.timeout;
+        self.vault = vault;
+        (self.child, self.client) = App::spawn(run, &self.home, &self.vault, self.deadline)?;
+        self.wait_loaded()
+    }
+
+    fn spawn(
+        run: &Run,
+        home: &Path,
+        vault: &Path,
+        deadline: Instant,
+    ) -> Result<(Child, Client), String> {
+        let socket = home.join("s.sock");
+        let _ = std::fs::remove_file(&socket);
+        #[allow(clippy::disallowed_methods)] // the app that is checked
+        let mut child = Command::new(&run.binary)
+            .arg(vault)
+            .arg("--control")
+            .arg(&socket)
+            // The list of vaults, the fold records and the copies written at
+            // a quit go here, not into the configuration of whoever runs this.
+            .env("SCORIA_CONFIG_DIR", home.join("config"))
+            .spawn()
+            .map_err(|e| format!("cannot start {}: {e}", run.binary.display()))?;
+        match connect(&mut child, &socket, deadline) {
+            Ok(client) => Ok((child, client)),
+            Err(e) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                Err(e)
+            }
+        }
+    }
+
+    fn wait_loaded(&mut self) -> Result<(), String> {
+        let loaded = self.call("wait_loaded", json!({"timeout_ms": 60_000}))?;
         if loaded["loaded"] != json!(true) {
             return Err(format!("the vault never finished loading: {loaded}"));
         }
-        Ok(app)
+        Ok(())
+    }
+
+    /// Fails unless the plugin's `command` is there as `running` says, and
+    /// `state` says the same of Restricted mode.
+    fn expect_plugin(&mut self, command: &str, running: bool, when: &str) -> Result<(), String> {
+        let state = self.call("state", json!({"rows": 0}))?;
+        let commands = self.call("list_commands", json!({}))?;
+        let there = commands
+            .as_array()
+            .is_some_and(|all| all.iter().any(|c| c["id"] == json!(command)));
+        let restricted = &state["vault"]["restricted_mode"];
+        if there != running || *restricted != json!(!running) {
+            return Err(format!(
+                "after {when} the command {command} was {}to be there: it is {}, and \
+                 `vault.restricted_mode` is {restricted}; `notices` is {}",
+                if running { "" } else { "not " },
+                if there { "there" } else { "not there" },
+                state["notices"]
+            ));
+        }
+        Ok(())
+    }
+
+    /// One key, which something has to take.
+    fn press(&mut self, key: &str) -> Result<(), String> {
+        // The frame that shows what the last key did, which a key is
+        // handed on through.
+        self.call("wait_idle", json!({"frames": 2, "timeout_ms": 30_000}))?;
+        let reply = self.call("keys", json!({"keys": [key]}))?;
+        if reply["handled"] != json!([true]) {
+            return Err(format!("nothing took {key}: {reply}"));
+        }
+        Ok(())
+    }
+
+    /// Opens Settings and presses the button of the row `row` of Community
+    /// plugins, from the keyboard alone.
+    fn press_on_plugins_page(&mut self, row: &str) -> Result<(), String> {
+        self.call("command", json!({"id": "app:open-settings"}))?;
+        self.wait_state("Settings to open", |state| {
+            state["modal"]["kind"] == json!("settings")
+        })?;
+        // To the section list, and down it to the page.
+        self.press("tab")?;
+        let mut at = Value::Null;
+        for _ in 0..40 {
+            at = self.call("state", json!({"rows": 0}))?["modal"]["tab"].take();
+            if at == json!("community-plugins") {
+                break;
+            }
+            self.press("down")?;
+        }
+        if at != json!("community-plugins") {
+            return Err(format!("Down never came to Community plugins, but to {at}"));
+        }
+        self.press("tab")?;
+        let state = self.call("state", json!({"rows": 5}))?;
+        if state["modal"]["keyboard"]["name"] != json!(row) {
+            return Err(format!(
+                "Tab was to come to the button of {row:?}: `modal` is {}",
+                state["modal"]
+            ));
+        }
+        self.press("enter")
     }
 
     fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
@@ -1430,6 +1632,21 @@ impl Drop for App {
         let _ = self.child.wait();
         let _ = std::fs::remove_dir_all(&self.home);
     }
+}
+
+/// `from` and everything in it, copied to `to`.
+fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_tree(&entry.path(), &target)?;
+        } else {
+            std::fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
 }
 
 /// Connects once the app has bound its socket, noticing an app that exited

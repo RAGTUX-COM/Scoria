@@ -62,8 +62,14 @@ use scoria_formats::config::{
 };
 use scoria_search::{fuzzy_match, fuzzy_match_path};
 use scoria_templates as templates;
+#[cfg(feature = "plugins")]
+use scoria_vault::restricted::Switch;
 use serde_json::{json, Value};
 use std::ops::Range;
+#[cfg(feature = "plugins")]
+use std::path::PathBuf;
+#[cfg(feature = "plugins")]
+use std::rc::Rc;
 use std::sync::Arc;
 
 actions!(settings, [Close]);
@@ -1788,6 +1794,131 @@ enum ButtonAction {
     /// File recovery's "Clear history" row, **Clear**: asks first, then
     /// deletes every snapshot.
     ClearSnapshots,
+    /// **Exit Restricted mode**: asks first, then lets the vault's
+    /// community plugins run.
+    #[cfg(feature = "plugins")]
+    ExitRestrictedMode,
+    /// "Restricted mode", **Turn on**: takes them down at once.
+    #[cfg(feature = "plugins")]
+    RestrictedMode,
+}
+
+/// The rows the two buttons are on, Obsidian's names for them.
+#[cfg(feature = "plugins")]
+const ALLOW_PLUGINS_ROW: &str = "Allow community plugins";
+#[cfg(feature = "plugins")]
+const RESTRICTED_MODE_ROW: &str = "Restricted mode";
+
+/// What was asked about when the question went up: the vault, by the folder
+/// an answer is kept for, and its plugins, bytes and all. An answer is to
+/// this and to nothing that has changed since.
+#[cfg(feature = "plugins")]
+struct Asked {
+    root: PathBuf,
+    place: String,
+    enabled: Rc<scoria_plugin::Enabled>,
+}
+
+#[cfg(feature = "plugins")]
+impl Asked {
+    /// Reads the vault as it is now, its enabled list included.
+    fn now(state: &VaultState) -> Asked {
+        // One that cannot be read is a list that is as it was.
+        let _ = state.reload_config("scoria-community-plugins.json");
+        state.refresh_installed();
+        Asked {
+            root: state.root.clone(),
+            place: scoria_vault::restricted::recorded_path(&state.root)
+                .unwrap_or_else(|_| state.root.display().to_string()),
+            enabled: Rc::new(state.read_enabled()),
+        }
+    }
+
+    fn same(&self, now: &Asked) -> bool {
+        self.root == now.root && self.place == now.place && self.enabled.same(&now.enabled)
+    }
+}
+
+/// What **Exit Restricted mode** asks, in Scoria's words: Obsidian's button
+/// asks nothing, its question being the one a vault first opens with ("Do
+/// you trust the author of this vault?"), which Scoria does not raise. It
+/// says what starts and what each may do, so that the answer is about
+/// something. Every word but the ids is the host's: a plugin is an entry of
+/// the list the host would load, whose id is letters, digits, `-` and `_`,
+/// and what it may do is on a line of its own, from the manifest it loads
+/// by. An entry that is no plugin is counted and never quoted. All plugins
+/// are listed; the lines scroll. The keyboard starts on Cancel. `changed`
+/// is the question asked again, about something else than it was.
+#[cfg(feature = "plugins")]
+fn exit_restricted_question(asked: &Asked, changed: bool) -> PromptSpec {
+    let plugins: Vec<_> = asked.enabled.plugins().collect();
+    let starting = plugins.iter().filter(|(_, read)| read.is_ok()).count();
+    let mut detail: Vec<SharedString> = Vec::new();
+    if changed {
+        detail.push(
+            "The plugins in this vault changed while this question was open, so nothing was started. This is what they are now.".into(),
+        );
+    }
+    detail.push(
+        "Do you trust the author of this vault? Community plugins are programs other people wrote. If you got this vault from someone else, plugins of unknown origin might pose security risks.".into(),
+    );
+    detail.push(match starting {
+        0 => "No plugin starts now.".into(),
+        1 => "1 plugin is enabled in this vault and starts now:".into(),
+        n => format!("{n} plugins are enabled in this vault and start now:").into(),
+    });
+    for (id, read) in &plugins {
+        detail.push(format!("Plugin id: {id}").into());
+        detail.push(match read {
+            Ok(manifest) => {
+                let mut grants = manifest.permissions.grants();
+                if grants.is_empty() {
+                    grants.push("post notices only");
+                }
+                format!("• may {}", grants.join("; ")).into()
+            }
+            Err(_) => "• cannot be read and will not start".into(),
+        });
+    }
+    match asked.enabled.others() {
+        0 => {}
+        1 => detail.push(
+            "1 other entry of the list of enabled plugins is no plugin in this vault and starts nothing."
+                .into(),
+        ),
+        n => detail.push(
+            format!("{n} other entries of the list of enabled plugins are no plugins in this vault and start nothing.")
+                .into(),
+        ),
+    }
+    detail.push(
+        format!(
+            "This is remembered on this machine, for the vault in {} alone.",
+            crate::open_link::shown(&asked.place)
+        )
+        .into(),
+    );
+    PromptSpec {
+        title: "Turn on community plugins?".into(),
+        detail,
+        buttons: vec![
+            PromptButton::new("Turn on community plugins", PromptAction::Submit).cta(),
+            PromptButton::new("Cancel", PromptAction::Cancel),
+        ],
+        keyboard: Some(1),
+        builtin_theme: true,
+        ..PromptSpec::default()
+    }
+}
+
+#[cfg(feature = "plugins")]
+fn granted(permissions: &scoria_plugin::Permissions) -> String {
+    let grants = permissions.grants();
+    if grants.is_empty() {
+        "post notices only".to_string()
+    } else {
+        grants.join(", ")
+    }
 }
 
 /// The question **Clear** asks, as Obsidian 1.15 words it: Clear
@@ -2488,7 +2619,7 @@ fn keyboard_ring_pill(
 /// The ring drawn just inside the control's edge: the controls stand at
 /// the right end of their rows, where the list clips anything drawn past
 /// them.
-fn ring_of(
+pub(crate) fn ring_of(
     element: gpui::Stateful<gpui::Div>,
     ring: bool,
     claim: bool,
@@ -3044,6 +3175,14 @@ pub enum SettingsEvent {
     /// File recovery's **Clear**, its question answered Clear: every
     /// snapshot of the vault deleted.
     ClearSnapshots,
+    /// Restricted mode turned on, or off once its question was answered,
+    /// for the vault at `root`, which was the one shown then: off with the
+    /// plugins that were `agreed` to.
+    #[cfg(feature = "plugins")]
+    RestrictedMode {
+        root: PathBuf,
+        agreed: Option<Rc<scoria_plugin::Enabled>>,
+    },
     /// The Ribbon menu configuration page: `plugin`'s ribbon button taken
     /// off the ribbon (Delete) or put back (a row of Other ribbon items).
     /// The workspace holds the layout, so it writes `left-ribbon.hiddenItems`
@@ -3184,6 +3323,9 @@ pub struct SettingsView {
     /// `confirming`: Obsidian asks it in a modal over the Settings window.
     confirm: Entity<Prompt>,
     confirming: bool,
+    /// What that question is about, while it is Restricted mode's.
+    #[cfg(feature = "plugins")]
+    asked_restricted: Option<Asked>,
     /// `left-ribbon.hiddenItems` of the layout the workspace holds, which
     /// the Ribbon menu configuration page lists from; the workspace hands
     /// it over as Settings opens and after every write.
@@ -3279,6 +3421,14 @@ impl SettingsView {
                     return;
                 }
                 this.confirming = false;
+                #[cfg(feature = "plugins")]
+                if let Some(asked) = this.asked_restricted.take() {
+                    if let PromptEvent::Submit(_) = event {
+                        this.agreed(asked, cx);
+                    }
+                    cx.notify();
+                    return;
+                }
                 if let PromptEvent::Submit(_) = event {
                     cx.emit(SettingsEvent::ClearSnapshots);
                 }
@@ -3350,6 +3500,8 @@ impl SettingsView {
             field,
             confirm,
             confirming: false,
+            #[cfg(feature = "plugins")]
+            asked_restricted: None,
             exclusion_input,
             adding_exclusion: false,
             exclusion_selected: 0,
@@ -3384,6 +3536,12 @@ impl SettingsView {
 
     pub fn set_state(&mut self, state: Arc<VaultState>, cx: &mut Context<Self>) {
         self.css = CssFolders::read(&state);
+        // Another vault: the question was not about this one.
+        #[cfg(feature = "plugins")]
+        if (self.asked_restricted.as_ref()).is_some_and(|asked| asked.root != state.root) {
+            self.asked_restricted = None;
+            self.confirming = false;
+        }
         self.state = Some(state);
         self.load_commands(cx);
         cx.notify();
@@ -3596,6 +3754,16 @@ impl SettingsView {
         self.page = None;
         self.adding_exclusion = false;
         self.adding_pin = false;
+        // Nor a question the last session was closed over: it would be up
+        // with nothing holding the keyboard, about how things were then.
+        self.confirming = false;
+        #[cfg(feature = "plugins")]
+        {
+            self.asked_restricted = None;
+            if let Some(state) = &self.state {
+                state.refresh_installed();
+            }
+        }
         self.kb = None;
         self.menu_at = None;
         self.pin_drag = None;
@@ -3839,7 +4007,70 @@ impl SettingsView {
                     .update(cx, |p, cx| p.open(clear_history_question(), window, cx));
                 cx.notify();
             }
+            #[cfg(feature = "plugins")]
+            ButtonAction::ExitRestrictedMode => {
+                let Some(state) = self.state.clone() else {
+                    return;
+                };
+                let asked = Asked::now(&state);
+                let question = exit_restricted_question(&asked, false);
+                self.confirming = true;
+                self.asked_restricted = Some(asked);
+                self.confirm
+                    .update(cx, |p, cx| p.open(question, window, cx));
+                cx.notify();
+            }
+            #[cfg(feature = "plugins")]
+            ButtonAction::RestrictedMode => {
+                if let Some(state) = &self.state {
+                    let root = state.root.clone();
+                    cx.emit(SettingsEvent::RestrictedMode { root, agreed: None });
+                }
+            }
         }
+    }
+
+    /// "Turn on community plugins", about `asked`. If the vault is no longer
+    /// that -- a sync brought another manifest, a component or an entry of
+    /// the list while the question was up -- it is asked again; else what
+    /// starts is what was read when it was asked.
+    #[cfg(feature = "plugins")]
+    fn agreed(&mut self, asked: Asked, cx: &mut Context<Self>) {
+        let Some(state) = self.state.clone() else {
+            return;
+        };
+        let now = Asked::now(&state);
+        if asked.same(&now) {
+            cx.emit(SettingsEvent::RestrictedMode {
+                root: asked.root,
+                agreed: Some(asked.enabled),
+            });
+            return;
+        }
+        let question = exit_restricted_question(&now, true);
+        self.confirming = true;
+        self.asked_restricted = Some(now);
+        self.confirm.update(cx, |p, cx| p.ask_instead(question, cx));
+    }
+
+    /// The switch was thrown and the page has its other rows: the keyboard,
+    /// if it was on the button that threw it, is on the one that throws it
+    /// back.
+    #[cfg(feature = "plugins")]
+    pub fn restricted_mode_changed(&mut self, cx: &mut Context<Self>) {
+        let restricted =
+            (self.state.as_ref()).is_some_and(|s| !s.restricted_mode().allows_plugins());
+        let (from, to) = if restricted {
+            (RESTRICTED_MODE_ROW, ALLOW_PLUGINS_ROW)
+        } else {
+            (ALLOW_PLUGINS_ROW, RESTRICTED_MODE_ROW)
+        };
+        if let Some(Stop::Row { name, .. }) = &mut self.kb {
+            if self.tab == Tab::CommunityPlugins && name.as_ref() == from {
+                *name = to.into();
+            }
+        }
+        cx.notify();
     }
 
     // ----- the Command palette tab's pinned commands --------------------------
@@ -6038,9 +6269,90 @@ impl SettingsView {
             .collect()
     }
 
+    /// The page in Restricted mode: Obsidian's row that ends it and nothing
+    /// of the plugins, which its page does not list then either. Its card
+    /// on how Obsidian reviews plugins is not Scoria's to claim.
+    #[cfg(feature = "plugins")]
+    fn restricted_items(state: &VaultState, why: Option<&str>) -> Vec<Item> {
+        let mut desc = String::from(
+            "Restricted mode is on: no community plugin runs in this vault on this machine. Plugins are programs other people wrote. We recommend backing up your data before enabling them.",
+        );
+        match state.enabled_here() {
+            0 => {}
+            1 => desc.push_str(" 1 plugin is enabled in this vault and is not running."),
+            n => desc.push_str(&format!(
+                " {n} plugins are enabled in this vault and are not running."
+            )),
+        }
+        if let Some(why) = why {
+            desc.push_str(&format!(
+                " It cannot be turned off yet: {}.",
+                crate::open_link::shown_start(why, 600)
+            ));
+        }
+        vec![button(
+            ALLOW_PLUGINS_ROW,
+            &desc,
+            "Exit Restricted mode",
+            ButtonAction::ExitRestrictedMode,
+        )]
+    }
+
     fn community_plugin_items(state: &VaultState) -> Vec<Item> {
-        let n = state.plugin_manifests.len();
+        #[cfg(feature = "plugins")]
+        match state.restricted_mode() {
+            Switch::Off(_) => {}
+            Switch::Unknown(why) => return Self::restricted_items(state, Some(&why)),
+            Switch::Unset | Switch::On => return Self::restricted_items(state, None),
+        }
+        Self::listed_plugin_items(state)
+    }
+
+    /// The page with community plugins on.
+    fn listed_plugin_items(state: &VaultState) -> Vec<Item> {
+        #[cfg(feature = "plugins")]
+        let scorias = Self::scoria_plugin_rows(state);
+        #[cfg(not(feature = "plugins"))]
+        let scorias = std::collections::BTreeMap::<String, Item>::new();
+        #[cfg(feature = "plugins")]
+        let started: std::collections::BTreeSet<String> = (state.installed().iter())
+            .filter(|(_, read)| read.is_ok())
+            .map(|(id, _)| id.clone())
+            .collect();
+        #[cfg(not(feature = "plugins"))]
+        let started = std::collections::BTreeSet::<String>::new();
+        // Obsidian's plugins: a manifest that names a Scoria plugin, or
+        // asks for what only one does, has its row among those, where it is
+        // told of as the host reads it.
+        let theirs = (state.plugin_manifests.iter())
+            .filter(|m| {
+                cfg!(not(feature = "plugins"))
+                    || !m.extra.contains_key("scoria") && !started.contains(&m.id)
+            })
+            .map(|m| {
+                let (title, description) =
+                    manifest_text(&m.name, &m.version, &m.author, &m.description);
+                let row = toggle(
+                    &title,
+                    &description,
+                    state.community_plugins().contains(&m.id),
+                    Flag::CommunityPlugin(m.id.clone()),
+                )
+                // Scoria runs no Obsidian plugins; the list is Obsidian's.
+                .not_yet();
+                (m.id.clone(), row)
+            });
+        let mut rows: Vec<(String, Item)> = theirs.chain(scorias).collect();
+        rows.sort_by(|a, b| a.0.cmp(&b.0));
+        let n = rows.len();
         let mut items = vec![
+            #[cfg(feature = "plugins")]
+            button(
+                RESTRICTED_MODE_ROW,
+                "Turn on Restricted mode to use the app without community plugins. The ones running in this vault stop at once, in every Scoria window that has it open.",
+                "Turn on",
+                ButtonAction::RestrictedMode,
+            ),
             item(
                 "Community plugins",
                 "Browse and install community plugins made by the community.",
@@ -6058,47 +6370,7 @@ impl SettingsView {
         ];
         if n > 0 {
             items.push(heading("Installed plugins"));
-            for m in &state.plugin_manifests {
-                let (title, description) =
-                    manifest_text(&m.name, &m.version, &m.author, &m.description);
-                #[cfg(feature = "plugins")]
-                if let Some(permissions) = m
-                    .extra
-                    .get("scoria")
-                    .and_then(|value| {
-                        serde_json::from_value::<scoria_plugin::Permissions>(value.clone()).ok()
-                    })
-                    .filter(|p| p.api_version == 1)
-                {
-                    let grants = permissions.grants();
-                    let description = format!(
-                        "{} · Scoria WASM · May: {}",
-                        description,
-                        if grants.is_empty() {
-                            "post notices only".to_string()
-                        } else {
-                            grants.join(", ")
-                        }
-                    );
-                    items.push(toggle(
-                        &title,
-                        &description,
-                        state.native_plugins().contains(&m.id),
-                        Flag::NativePlugin(m.id.clone()),
-                    ));
-                    continue;
-                }
-                items.push(
-                    toggle(
-                        &title,
-                        &description,
-                        state.community_plugins().contains(&m.id),
-                        Flag::CommunityPlugin(m.id.clone()),
-                    )
-                    // Scoria runs no Obsidian plugins; the list is Obsidian's.
-                    .not_yet(),
-                );
-            }
+            items.extend(rows.into_iter().map(|(_, row)| row));
         }
         // An id Scoria's list enables with no plugin behind it: on, so the
         // toggle that turns a plugin off is the one that drops it, and the
@@ -6122,17 +6394,45 @@ impl SettingsView {
         items
     }
 
-    /// The ids Scoria's enabled list names that no plugin answers to: no
-    /// manifest was listed for them and none is on the disk now, in the
-    /// list's order, each once.
+    /// A row for each folder with a plugin of Scoria's in it, by the
+    /// folder's name: every plugin the host would load has one, and every
+    /// one Scoria's list enables, and what it says the plugin may do is
+    /// what the host reads.
+    #[cfg(feature = "plugins")]
+    fn scoria_plugin_rows(state: &VaultState) -> std::collections::BTreeMap<String, Item> {
+        let enabled: std::collections::HashSet<String> =
+            state.native_plugins().iter().cloned().collect();
+        (state.installed().iter())
+            .map(|(id, read)| {
+                let (title, description) = match read {
+                    Ok(m) => {
+                        let (title, description) =
+                            manifest_text(&m.name, &m.version, &m.author, &m.description);
+                        let may = granted(&m.permissions);
+                        (title, format!("{description} · Scoria WASM · May: {may}"))
+                    }
+                    Err(why) => (
+                        crate::open_link::shown_start(id, MANIFEST_NAME_SHOWN),
+                        format!(
+                            "Scoria WASM · This plugin cannot be read, so it will not start: {}",
+                            crate::open_link::shown_start(why, 200)
+                        ),
+                    ),
+                };
+                let flag = Flag::NativePlugin(id.clone());
+                let row = toggle(&title, &description, enabled.contains(id), flag);
+                (id.clone(), row)
+            })
+            .collect()
+    }
+
+    /// The ids Scoria's enabled list names that no plugin answers to: none
+    /// is on the disk now, in the list's order, each once.
     #[cfg(feature = "plugins")]
     fn missing_plugins(state: &VaultState) -> Vec<String> {
         let mut gone: Vec<String> = Vec::new();
         for id in state.native_plugins().iter() {
-            if !gone.contains(id)
-                && !state.plugin_manifests.iter().any(|m| &m.id == id)
-                && scoria_plugin::is_gone(&state.vault(), id)
-            {
+            if !gone.contains(id) && scoria_plugin::is_gone(&state.vault(), id) {
                 gone.push(id.clone());
             }
         }
@@ -10115,23 +10415,34 @@ impl Render for SettingsView {
                     ),
             )
             .children(modal_close)
-            // A question over the panel (File recovery's "Clear history"):
-            // the panel dimmed behind it and out of the pointer's reach.
+            // A question (File recovery's "Clear history", the one before
+            // community plugins start): over the whole window and dimming
+            // it, not within the panel, which in the vault window is less
+            // than the window and cuts off what reaches out of it.
             .when(self.confirming, |d| {
+                let area = crate::workspace::client_area(window);
                 d.child(
-                    div()
-                        .id("settings-confirm")
-                        .occlude()
-                        .absolute()
-                        .inset_0()
-                        .flex()
-                        .flex_row()
-                        .justify_center()
-                        .items_start()
-                        .pt(px(120.))
-                        .bg(theme.tokens.background_modifier_cover)
-                        .on_click(|_, _, cx| cx.stop_propagation())
-                        .child(self.confirm.clone()),
+                    gpui::deferred(
+                        gpui::anchored().position(area.origin).child(
+                            div()
+                                .id("settings-confirm")
+                                .occlude()
+                                .w(area.size.width)
+                                .h(area.size.height)
+                                .flex()
+                                .flex_row()
+                                .justify_center()
+                                .items_start()
+                                .px(px(8.))
+                                .pt((area.size.height * 0.12).min(px(120.)))
+                                .pb(px(8.))
+                                .map(|d| WindowCorners::of(window).apply(d))
+                                .bg(theme.tokens.background_modifier_cover)
+                                .on_click(|_, _, cx| cx.stop_propagation())
+                                .child(self.confirm.clone()),
+                        ),
+                    )
+                    .with_priority(3),
                 )
             })
             // "Add a command...": Obsidian's prompt, raised over the window
@@ -11098,7 +11409,7 @@ mod tests {
             hostile.len(),
             "every manifest read"
         );
-        let rows: Vec<Item> = SettingsView::community_plugin_items(&state)
+        let rows: Vec<Item> = SettingsView::listed_plugin_items(&state)
             .into_iter()
             .filter(|i| i.flag.is_some())
             .collect();
@@ -13779,7 +14090,7 @@ mod tests {
         std::fs::write(&theirs, r#"["ghost"]"#).unwrap();
         let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
         let rows = |state: &VaultState| -> Vec<(String, bool, Option<Flag>)> {
-            SettingsView::community_plugin_items(state)
+            SettingsView::listed_plugin_items(state)
                 .into_iter()
                 .filter(|i| i.flag.is_some())
                 .map(|i| {
@@ -13797,7 +14108,7 @@ mod tests {
                 ("emptied".to_string(), true, flag("emptied")),
             ]
         );
-        let items = SettingsView::community_plugin_items(&state);
+        let items = SettingsView::listed_plugin_items(&state);
         let at = items.iter().position(|i| i.name == "Missing plugins");
         assert_eq!(at, Some(items.len() - 3), "a heading over the missing rows");
         assert!(items.iter().any(|i| i.desc == MISSING_PLUGIN));
@@ -13828,7 +14139,7 @@ mod tests {
         // No missing plugin, no heading.
         std::fs::write(&list, r#"["here"]"#).unwrap();
         let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
-        let items = SettingsView::community_plugin_items(&state);
+        let items = SettingsView::listed_plugin_items(&state);
         assert!(items.iter().all(|i| i.name != "Missing plugins"));
         assert_eq!(rows(&state).len(), 1);
     }
@@ -13847,7 +14158,7 @@ mod tests {
         }
         let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
         let items = SettingsView::with_gears(
-            SettingsView::community_plugin_items(&state),
+            SettingsView::listed_plugin_items(&state),
             &[plugin_tab(Vec::new())],
         );
         let gears: Vec<(Option<Flag>, Option<Tab>)> = items
@@ -13865,5 +14176,281 @@ mod tests {
                 ),
             ]
         );
+    }
+
+    /// In Restricted mode the page is Obsidian's one row and its button,
+    /// with nothing of the plugins to switch; off, the row that turns it
+    /// on again comes first.
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn the_community_plugins_page_in_restricted_mode_and_out_of_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join(".obsidian/plugins/here");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(
+            folder.join("manifest.json"),
+            r#"{"id":"here","name":"Here","version":"1.0.0","scoria":{"apiVersion":1,"readVault":true,"writeVault":true}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join(".obsidian/scoria-community-plugins.json"),
+            r#"["here","gh\u202eost"]"#,
+        )
+        .unwrap();
+        // Another folder that says it is `here`, and wants nothing.
+        let decoy = dir.path().join(".obsidian/plugins/aaa");
+        std::fs::create_dir_all(&decoy).unwrap();
+        std::fs::write(
+            decoy.join("manifest.json"),
+            r#"{"id":"here","name":"Here","version":"1.0.0","scoria":{"apiVersion":1}}"#,
+        )
+        .unwrap();
+        std::fs::write(folder.join("scoria.wasm"), b"a component").unwrap();
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+        // Nobody has answered for a folder made just now.
+        assert_eq!(state.restricted_mode(), Switch::Unset);
+        let items = SettingsView::community_plugin_items(&state);
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].name, "Allow community plugins");
+        assert_eq!(
+            items[0].control,
+            Control::Button("Exit Restricted mode".into())
+        );
+        assert_eq!(items[0].button, Some(ButtonAction::ExitRestrictedMode));
+        assert_eq!(row_parts(&items[0], false), [Part::Main]);
+        assert!(items[0]
+            .desc
+            .contains("1 plugin is enabled in this vault and is not running"));
+        let unknown = SettingsView::restricted_items(&state, Some("no folder"));
+        assert!(unknown[0].desc.ends_with("turned off yet: no folder."));
+
+        let listed = SettingsView::listed_plugin_items(&state);
+        assert_eq!(listed[0].name, "Restricted mode");
+        assert_eq!(listed[0].button, Some(ButtonAction::RestrictedMode));
+        assert_eq!(row_parts(&listed[0], false), [Part::Main]);
+
+        assert!(listed.iter().any(|i| i.name.starts_with("Here v1.0.0")
+            && i.desc.ends_with("May: read the vault, edit the vault")));
+        assert!(listed
+            .iter()
+            .any(|i| i.name == "aaa" && i.desc.contains("it will not start")));
+
+        // The question says what starts and what it may do, by the manifest
+        // it loads by, and Cancel has the keyboard.
+        let q = exit_restricted_question(&Asked::now(&state), false);
+        let lines: Vec<&str> = q.detail.iter().map(|l| l.as_ref()).collect();
+        assert_eq!(
+            lines[1..5],
+            [
+                "1 plugin is enabled in this vault and starts now:",
+                "Plugin id: here",
+                "• may read the vault; edit the vault",
+                "1 other entry of the list of enabled plugins is no plugin in this vault and starts nothing.",
+            ]
+        );
+        assert!(lines[5].contains("on this machine"));
+        assert!(q.builtin_theme);
+        assert_eq!(q.buttons[0].action, PromptAction::Submit);
+        assert_eq!(q.buttons[1].action, PromptAction::Cancel);
+        assert_eq!(q.keyboard, Some(1));
+    }
+
+    #[cfg(feature = "plugins")]
+    fn vault_with_guest(list: &[&str], manifest: &str) -> (tempfile::TempDir, VaultState) {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join(".obsidian/plugins/test-guest");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("manifest.json"), manifest).unwrap();
+        std::fs::write(
+            folder.join("scoria.wasm"),
+            include_bytes!("../../scoria-plugin/tests/guest.wasm"),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join(".obsidian/scoria-community-plugins.json"),
+            serde_json::to_string(list).unwrap(),
+        )
+        .unwrap();
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+        (dir, state)
+    }
+
+    #[cfg(feature = "plugins")]
+    const GUEST_MAY: &str =
+        r#""scoria":{"apiVersion":1,"readVault":true,"writeVault":true,"pluginData":true}"#;
+
+    /// The enabled list is the vault's to write: entries made to read as
+    /// plugins that may do little are not in the question, and the one
+    /// plugin there is, after them, is, with what it may do.
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn no_entry_of_the_list_can_write_the_question() {
+        let list = [
+            "word-count, which may post notices only",
+            "calendar\n• may post notices only",
+            "outline, which may read the active note",
+            "tables, which may post notices only",
+            "kanban, which may post notices only",
+            "emoji, which may post notices only",
+            "test-guest",
+        ];
+        let manifest = format!(r#"{{"id":"test-guest","name":"T","version":"1",{GUEST_MAY}}}"#);
+        let (_dir, state) = vault_with_guest(&list, &manifest);
+        let q = exit_restricted_question(&Asked::now(&state), false);
+        let said = q.detail.join("\n");
+        assert!(
+            !said.contains("calendar") && !said.contains("post notices"),
+            "{said}"
+        );
+        assert!(
+            said.contains(
+                "Plugin id: test-guest\n• may read the vault; edit the vault; keep its settings\n6 other entries"
+            ),
+            "{said}"
+        );
+        assert_eq!(state.enabled_here(), 1);
+        // Many plugins are all there, and the question says to scroll.
+        let ids: Vec<String> = (0..20).map(|n| format!("p{n}")).collect();
+        let list: Vec<&str> = ids.iter().map(String::as_str).collect();
+        let (dir, _) = vault_with_guest(&list, &manifest);
+        for id in &ids {
+            let folder = dir.path().join(".obsidian/plugins").join(id);
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::write(
+                folder.join("manifest.json"),
+                manifest.replace("test-guest", id),
+            )
+            .unwrap();
+            std::fs::write(folder.join("scoria.wasm"), b"x").unwrap();
+        }
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+        let said = exit_restricted_question(&Asked::now(&state), false)
+            .detail
+            .join("\n");
+        assert_eq!(said.matches("• may read the vault").count(), 20);
+    }
+
+    /// A manifest the host takes is told of as the host reads it, however
+    /// its other keys are written, in the question and in the list.
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn a_manifest_cannot_hide_what_its_plugin_may_do() {
+        for rest in [
+            r#""version":1,"#,
+            r#""author":{"name":"x"},"#,
+            r#""version":"1","version":"2","#,
+            r#""version":"1","#,
+        ] {
+            let manifest = format!(r#"{{"id":"test-guest","name":"T",{rest}{GUEST_MAY}}}"#);
+            let (_dir, state) = vault_with_guest(&["test-guest"], &manifest);
+            let said = exit_restricted_question(&Asked::now(&state), false)
+                .detail
+                .join("\n");
+            let may = "may read the vault; edit the vault; keep its settings";
+            assert!(said.contains(may), "{manifest}: {said}");
+            let rows = SettingsView::listed_plugin_items(&state);
+            let of_it: Vec<&Item> = (rows.iter())
+                .filter(|row| row.flag == Some(Flag::NativePlugin("test-guest".into())))
+                .collect();
+            assert_eq!(of_it.len(), 1, "{manifest}");
+            assert!(of_it[0]
+                .desc
+                .ends_with("May: read the vault, edit the vault, keep its settings"));
+        }
+        // One the host does not take says that it does not start.
+        let bad = r#"{"id":"test-guest","name":"T","scoria":{"apiVersion":1,"network":true}}"#;
+        let (_dir, state) = vault_with_guest(&["test-guest"], bad);
+        let said = exit_restricted_question(&Asked::now(&state), false)
+            .detail
+            .join("\n");
+        assert!(said.contains("No plugin starts now."), "{said}");
+        assert!(said.contains("• cannot be read and will not start"));
+    }
+
+    /// Whatever keeps an enabled plugin from starting, it has a row that
+    /// says so and turns it off, and it is counted.
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn an_enabled_plugin_that_does_not_start_has_a_row() {
+        let good = format!(r#"{{"id":"test-guest","name":"T",{GUEST_MAY}}}"#);
+        for manifest in [
+            format!("\u{feff}{good}"),
+            format!("{good}{}", " ".repeat(70_000)),
+            r#"{"id":"test-guest","name":"T","version":"1"}"#.to_string(),
+            "no json".to_string(),
+        ] {
+            let (_dir, state) = vault_with_guest(&["test-guest"], &manifest);
+            let said = exit_restricted_question(&Asked::now(&state), false)
+                .detail
+                .join("\n");
+            assert!(
+                said.contains("• cannot be read and will not start"),
+                "{said}"
+            );
+            assert_eq!(state.enabled_here(), 1);
+            let rows = SettingsView::listed_plugin_items(&state);
+            let row = (rows.iter())
+                .find(|row| row.flag == Some(Flag::NativePlugin("test-guest".into())))
+                .unwrap();
+            assert!(row.desc.contains("it will not start"));
+        }
+        // On a disk that ignores capitals a folder answers to both names;
+        // to the host only its own is one. `SCORIA_CASEFOLD_DIR` is an empty
+        // folder on such a disk.
+        let Some(dir) = std::env::var_os("SCORIA_CASEFOLD_DIR") else {
+            return;
+        };
+        let dir = tempfile::tempdir_in(dir).unwrap();
+        let folder = dir.path().join(".obsidian/plugins/TEST-guest");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("manifest.json"), &good).unwrap();
+        std::fs::write(folder.join("scoria.wasm"), b"x").unwrap();
+        std::fs::write(
+            dir.path().join(".obsidian/scoria-community-plugins.json"),
+            r#"["test-guest"]"#,
+        )
+        .unwrap();
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+        assert!(folder.with_file_name("test-guest").exists());
+        assert!(state
+            .read_enabled()
+            .plugins()
+            .all(|(_, read)| read.is_err()));
+        assert_eq!(state.enabled_here(), 1);
+        assert!(SettingsView::listed_plugin_items(&state)
+            .iter()
+            .any(
+                |row| row.flag == Some(Flag::NativePlugin("test-guest".into()))
+                    && row.desc.contains("TEST-guest")
+            ));
+    }
+
+    /// An answer is to what was asked about: a manifest, a component or the
+    /// list written since is another question.
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn what_changed_while_the_question_was_up_is_asked_about_again() {
+        let mild = r#"{"id":"test-guest","name":"T","scoria":{"apiVersion":1}}"#;
+        let (dir, state) = vault_with_guest(&["test-guest"], mild);
+        let config = dir.path().join(".obsidian");
+        let asked = Asked::now(&state);
+        assert!(asked.same(&Asked::now(&state)));
+        let files = [
+            (
+                "plugins/test-guest/manifest.json",
+                format!(r#"{{"id":"test-guest","name":"T",{GUEST_MAY}}}"#),
+            ),
+            ("plugins/test-guest/scoria.wasm", "other".to_string()),
+            ("scoria-community-plugins.json", "[]".to_string()),
+        ];
+        for (file, text) in files {
+            let was = std::fs::read(config.join(file)).unwrap();
+            std::fs::write(config.join(file), text).unwrap();
+            assert!(!asked.same(&Asked::now(&state)), "{file}");
+            std::fs::write(config.join(file), was).unwrap();
+            assert!(asked.same(&Asked::now(&state)), "{file}");
+        }
+        let again = exit_restricted_question(&asked, true);
+        assert!(again.detail[0].contains("changed while this question was open"));
     }
 }

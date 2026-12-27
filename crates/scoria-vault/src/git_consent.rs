@@ -25,10 +25,8 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use std::collections::VecDeque;
-use std::ffi::OsString;
 use std::io;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 /// The folder under the configuration folder.
 pub const FOLDER: &str = "git-allowed";
@@ -277,7 +275,7 @@ fn record_file(config: Option<&Path>, asked: &Asked) -> Result<PathBuf, String> 
     let config = config.ok_or("there is no configuration folder to keep the answer in")?;
     let failed = |e: io::Error| format!("{}: {e}", config.display());
     let folder = std::path::absolute(config).map_err(failed)?.join(FOLDER);
-    if leads_through(&folder, &asked.folder).map_err(failed)? {
+    if crate::restricted::is_inside(&folder, &asked.folder).map_err(failed)? {
         // A vault made of somebody's whole home: whatever can write the
         // vault, a sync or an archive unpacked over it, could write the
         // answer.
@@ -295,66 +293,6 @@ fn read_record(file: &Path) -> Option<Record> {
         return None;
     }
     serde_json::from_slice(&crate::read_at_most(file, MOST).ok()?).ok()
-}
-
-/// Whether anything in `vault` (canonical) has a say in where `path` leads:
-/// the folder itself, one it is in, or one that holds a link on the way
-/// there. A link in the vault that leads out of it counts, since the vault
-/// could point it back.
-fn leads_through(path: &Path, vault: &Path) -> io::Result<bool> {
-    const LINKS: usize = 40;
-    let parts = |path: &Path| -> Vec<OsString> {
-        path.components()
-            .map(|c| c.as_os_str().to_owned())
-            .collect()
-    };
-    let mut left: VecDeque<OsString> = parts(path).into();
-    let mut at = PathBuf::new();
-    let mut folders = Vec::new();
-    let mut links = 0;
-    while let Some(part) = left.pop_front() {
-        match Path::new(&part).components().next() {
-            Some(Component::ParentDir) => {
-                at.pop();
-                continue;
-            }
-            Some(Component::Normal(_)) => {}
-            _ => {
-                at.push(&part);
-                continue;
-            }
-        }
-        folders.push(at.clone());
-        let next = at.join(&part);
-        match std::fs::symlink_metadata(&next) {
-            Ok(meta) if meta.is_symlink() => {
-                links += 1;
-                if links > LINKS {
-                    return Err(io::Error::other("too many links"));
-                }
-                let target = std::fs::read_link(&next)?;
-                if target.has_root() {
-                    at = PathBuf::new();
-                }
-                for part in parts(&target).into_iter().rev() {
-                    left.push_front(part);
-                }
-            }
-            Ok(_) => at = next,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => at = next,
-            Err(e) => return Err(e),
-        }
-    }
-    folders.push(at);
-    for folder in folders {
-        match std::fs::canonicalize(&folder) {
-            Ok(real) if real.starts_with(vault) => return Ok(true),
-            // Not there yet: the one it will be made in was looked at.
-            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
-            _ => {}
-        }
-    }
-    Ok(false)
 }
 
 /// A canonical path as people and Git write it: without the `\\?\` that

@@ -21,12 +21,13 @@ use crate::text_input::{InputEvent, TextInput};
 use crate::theme::Theme;
 use gpui::{
     actions, anchored, deferred, div, prelude::*, px, uniform_list, App, Context, Entity,
-    EventEmitter, FocusHandle, Focusable, FontWeight, HighlightStyle, KeyBinding, ScrollStrategy,
-    SharedString, StyledText, Subscription, UniformListScrollHandle, Window,
+    EventEmitter, FocusHandle, Focusable, FontWeight, HighlightStyle, KeyBinding, KeyDownEvent,
+    ScrollStrategy, SharedString, StyledText, Subscription, UniformListScrollHandle, Window,
 };
 use scoria_search::fuzzy_match;
 use serde_json::{json, Value};
 use std::ops::Range;
+use std::time::{Duration, Instant};
 
 actions!(prompt, [Confirm, Dismiss]);
 
@@ -160,6 +161,18 @@ pub struct PromptSpec {
     /// (2026-11-15), and nor was the canvas's "File name" with its field
     /// focused (2026-10-25). A click on a button is the only answer then.
     pub no_enter: bool,
+    /// The button the keyboard starts on, for a question that is answered
+    /// from the keyboard button by button: Tab and the arrows go round the
+    /// buttons, Enter and Space press the one ringed, and a key held down
+    /// since before the question came up presses nothing. The lines of the
+    /// detail then scroll when they are many, by Up, Down, Page Up and
+    /// Page Down too, and what submits does nothing until they have been
+    /// scrolled to their end.
+    pub keyboard: Option<usize>,
+    /// Drawn in Scoria's own colours and font ([`Theme::builtin`]): a
+    /// question about whether to trust the vault, which the vault's
+    /// snippets and theme must not be able to blank out.
+    pub builtin_theme: bool,
 }
 
 pub struct Prompt {
@@ -173,10 +186,107 @@ pub struct Prompt {
     /// The dropdown row's choice, and whether its list is open.
     choice: Option<usize>,
     choice_open: bool,
+    /// The button the keyboard is on ([`PromptSpec::keyboard`]).
+    at: Option<usize>,
+    detail_scroll: gpui::ScrollHandle,
+    /// The end of the detail has been on screen.
+    read: bool,
+    /// The question took another one's place: until [`SETTLE`] after it was
+    /// first drawn, a press was meant for that one.
+    settling: Option<Settling>,
     _subscriptions: Vec<Subscription>,
 }
 
 impl EventEmitter<PromptEvent> for Prompt {}
+
+/// Under lines whose end has not been on screen, and why the button that
+/// says yes does nothing until then.
+const MORE_BELOW: &str = "More below. Scroll to the end to continue.";
+
+/// How long a question that took another's place answers to nothing: longer
+/// than the two presses of a double click are apart.
+const SETTLE: Duration = Duration::from_millis(500);
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Settling {
+    /// Not drawn yet.
+    Unseen,
+    /// Drawn at that time.
+    Since(Instant),
+}
+
+impl Settling {
+    fn over(self, now: Instant) -> bool {
+        matches!(self, Settling::Since(at) if now.saturating_duration_since(at) >= SETTLE)
+    }
+}
+
+/// Where a scrolling box is: how tall it is, how far its content reaches
+/// beyond it, and how much of that is above.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Scrolled {
+    height: gpui::Pixels,
+    beyond: gpui::Pixels,
+    above: gpui::Pixels,
+}
+
+impl Scrolled {
+    fn of(handle: &gpui::ScrollHandle) -> Scrolled {
+        Scrolled {
+            height: handle.bounds().size.height,
+            beyond: handle.max_offset().y,
+            above: -handle.offset().y,
+        }
+    }
+
+    /// Whether it was laid out and there is more than it shows at once.
+    fn overflows(self) -> bool {
+        self.height > px(0.) && self.beyond > px(1.)
+    }
+
+    /// Whether the end is in it. Not before it was laid out.
+    fn at_end(self) -> bool {
+        self.height > px(0.) && self.above + px(1.) >= self.beyond
+    }
+
+    /// How far a page goes: two lines less than what shows, so that a line
+    /// cut off at one edge is whole after it.
+    fn page(self) -> gpui::Pixels {
+        (self.height - px(44.)).max(self.height / 2.)
+    }
+
+    /// The bar beside it: from where, and how tall.
+    fn thumb(self) -> (gpui::Pixels, gpui::Pixels) {
+        let all = self.height + self.beyond;
+        let tall = (self.height * (self.height / all)).max(px(24.));
+        ((self.height - tall) * (self.above / self.beyond), tall)
+    }
+}
+
+/// What a key does where the buttons have the keyboard.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ButtonKey {
+    Move(usize),
+    Press,
+    /// Scrolls the detail: by lines, or by pages.
+    Lines(i8),
+    Pages(i8),
+}
+
+/// What `key` does with the keyboard on button `at` of `count`.
+fn button_key(at: usize, count: usize, key: &str, shift: bool) -> Option<ButtonKey> {
+    let round = |by: usize| Some(ButtonKey::Move((at + by) % count.max(1)));
+    match (key, shift) {
+        ("tab" | "right", false) => round(1),
+        ("tab", true) | ("left", false) => round(count.max(1) - 1),
+        ("up", false) => Some(ButtonKey::Lines(-1)),
+        ("down", false) => Some(ButtonKey::Lines(1)),
+        ("pageup", false) => Some(ButtonKey::Pages(-1)),
+        ("pagedown", false) => Some(ButtonKey::Pages(1)),
+        ("enter" | "space", false) if at < count => Some(ButtonKey::Press),
+        _ => None,
+    }
+}
 
 impl Focusable for Prompt {
     fn focus_handle(&self, cx: &App) -> FocusHandle {
@@ -214,6 +324,10 @@ impl Prompt {
             scroll: UniformListScrollHandle::new(),
             choice: None,
             choice_open: false,
+            at: None,
+            detail_scroll: gpui::ScrollHandle::new(),
+            read: false,
+            settling: None,
             _subscriptions: subscriptions,
         }
     }
@@ -226,6 +340,10 @@ impl Prompt {
             _ => None,
         });
         self.choice_open = false;
+        self.at = spec.keyboard;
+        self.detail_scroll = gpui::ScrollHandle::new();
+        self.read = false;
+        self.settling = None;
         self.spec = spec;
         self.input.update(cx, |i, cx| {
             i.set_placeholder(self.spec.placeholder.clone());
@@ -239,6 +357,42 @@ impl Prompt {
         });
         window.focus(&self.focus_handle(cx), cx);
         self.refresh(cx);
+    }
+
+    /// Asks `spec` in place of the question that is up and has the
+    /// keyboard: another one, so the keyboard starts where it says.
+    #[cfg(feature = "plugins")]
+    pub fn ask_instead(&mut self, spec: PromptSpec, cx: &mut Context<Self>) {
+        self.at = spec.keyboard;
+        self.detail_scroll = gpui::ScrollHandle::new();
+        self.read = false;
+        self.settling = Some(Settling::Unseen);
+        self.spec = spec;
+        cx.notify();
+    }
+
+    /// Whether some of the detail has not been on screen yet.
+    fn unread(&mut self) -> bool {
+        self.read |= self.spec.keyboard.is_none()
+            || self.spec.detail.is_empty()
+            || Scrolled::of(&self.detail_scroll).at_end();
+        !self.read
+    }
+
+    /// Whether a press now was meant for the question before this one.
+    fn settling(&mut self) -> bool {
+        if self.settling.is_some_and(|s| s.over(Instant::now())) {
+            self.settling = None;
+        }
+        self.settling.is_some()
+    }
+
+    /// Scrolls the detail by `by` pixels, down for more than none, within
+    /// its ends.
+    fn scroll_detail(&self, by: gpui::Pixels) {
+        let mut at = self.detail_scroll.offset();
+        at.y = (at.y - by).clamp(-self.detail_scroll.max_offset().y, px(0.));
+        self.detail_scroll.set_offset(at);
     }
 
     /// What the dropdown row holds now, as an index into its options.
@@ -273,9 +427,14 @@ impl Prompt {
             "rows": shown,
             "rows_total": if total > shown.len() { Some(total) } else { None },
             "error": self.error,
+            "title": self.spec.title,
+            "detail": self.spec.detail,
             "buttons": buttons,
+            "keyboard": self.at.and_then(|at| buttons.get(at)),
             "fields": self.spec.rows.iter().map(|r| r.name().to_string()).collect::<Vec<_>>(),
             "choice": self.choice,
+            "more_below": self.spec.keyboard.is_some()
+                && !Scrolled::of(&self.detail_scroll).at_end(),
         })
     }
 
@@ -335,8 +494,53 @@ impl Prompt {
         cx.emit(PromptEvent::Submit(value));
     }
 
+    fn press(&mut self, action: PromptAction, cx: &mut Context<Self>) {
+        if self.settling() || action == PromptAction::Submit && self.unread() {
+            return;
+        }
+        match action {
+            PromptAction::Submit => self.submit(cx),
+            PromptAction::Secondary => cx.emit(PromptEvent::Secondary),
+            PromptAction::Tertiary => cx.emit(PromptEvent::Tertiary),
+            PromptAction::Cancel => cx.emit(PromptEvent::Cancel),
+        }
+    }
+
+    /// A key while the buttons have the keyboard.
+    fn key_down(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let Some(at) = self.at else {
+            return;
+        };
+        let m = &event.keystroke.modifiers;
+        if m.control || m.alt || m.platform || m.function {
+            return;
+        }
+        if self.settling() {
+            cx.stop_propagation();
+            return;
+        }
+        let buttons = self.buttons();
+        match button_key(at, buttons.len(), &event.keystroke.key, m.shift) {
+            Some(ButtonKey::Move(to)) => self.at = Some(to),
+            // The Enter that opened the question, still down, is no answer.
+            Some(ButtonKey::Press) if event.is_held => {}
+            Some(ButtonKey::Press) => self.press(buttons[at].action, cx),
+            Some(ButtonKey::Lines(by)) => self.scroll_detail(px(40.) * f32::from(by)),
+            Some(ButtonKey::Pages(by)) => {
+                let page = Scrolled::of(&self.detail_scroll).page();
+                self.scroll_detail(page * f32::from(by))
+            }
+            None => return,
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
     fn confirm(&mut self, _: &Confirm, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.spec.no_enter {
+        // The key itself says whether it is held; the action does not.
+        if self.at.is_some() {
+            cx.propagate();
+        } else if !self.spec.no_enter {
             self.submit(cx);
         }
     }
@@ -574,8 +778,27 @@ impl Prompt {
 }
 
 impl Render for Prompt {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.global::<Theme>().clone();
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let mut theme = cx.global::<Theme>().clone();
+        if self.spec.builtin_theme {
+            theme = theme.builtin();
+        }
+        if self.settling == Some(Settling::Unseen) {
+            self.settling = Some(Settling::Since(Instant::now()));
+        }
+        let unread = self.unread();
+        let scrolled = Scrolled::of(&self.detail_scroll);
+        if self.spec.keyboard.is_some() {
+            // How far the lines reach is known once they are laid out.
+            let this = cx.entity();
+            window.on_next_frame(move |_, cx| {
+                this.update(cx, |this, cx| {
+                    if Scrolled::of(&this.detail_scroll) != scrolled {
+                        cx.notify();
+                    }
+                });
+            });
+        }
         let count = self.filtered.len();
         let rows = (count.min(10) as f32) * 30.;
         // The id and the click listener belong on the painted button rather
@@ -654,8 +877,17 @@ impl Render for Prompt {
             .track_focus(&self.focus_handle(cx))
             .on_action(cx.listener(Self::confirm))
             .on_action(cx.listener(Self::dismiss))
+            .on_key_down(cx.listener(Self::key_down))
             .relative()
+            .when(self.spec.builtin_theme, |d| {
+                d.font_family(theme.ui_font.clone())
+            })
             .w(px(if settings { 560. } else { 480. }))
+            // Never more than whoever shows the question has for it: the
+            // lines give way ([`PromptSpec::keyboard`]), not the buttons.
+            .when(self.spec.keyboard.is_some(), |d| {
+                d.max_w_full().max_h_full()
+            })
             .flex()
             .flex_col()
             .when(!settings, |d| d.gap_2())
@@ -695,6 +927,7 @@ impl Render for Prompt {
             })
             .child(
                 div()
+                    .flex_shrink_0()
                     .text_size(px(15.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(theme.tokens.text_normal)
@@ -703,15 +936,68 @@ impl Render for Prompt {
             )
             .when(settings, |d| d.child(self.render_setting_rows(&theme, cx)))
             .when(!settings && !self.spec.detail.is_empty(), |d| {
+                let lines = div()
+                    .id("prompt-detail")
+                    .when(self.spec.keyboard.is_some(), |d| {
+                        d.min_h_0()
+                            .overflow_y_scroll()
+                            .track_scroll(&self.detail_scroll)
+                    })
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .text_size(px(13.))
+                            .text_color(match self.spec.builtin_theme {
+                                true => theme.tokens.text_normal,
+                                false => theme.tokens.text_muted,
+                            })
+                            .when(scrolled.overflows(), |d| d.pr(px(14.)))
+                            .children(self.spec.detail.clone()),
+                    );
+                let (from, tall) = scrolled.thumb();
                 d.child(
                     div()
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .text_size(px(13.))
-                        .text_color(theme.tokens.text_muted)
-                        .children(self.spec.detail.clone()),
+                        .relative()
+                        .when(self.spec.keyboard.is_some(), |d| {
+                            d.flex().flex_col().min_h_0().max_h(px(420.))
+                        })
+                        .child(lines)
+                        .when(scrolled.overflows(), |d| {
+                            d.child(
+                                div()
+                                    .absolute()
+                                    .right(px(0.))
+                                    .top(from)
+                                    .w(px(6.))
+                                    .h(tall)
+                                    .rounded(px(3.))
+                                    .bg(theme.tokens.text_faint),
+                            )
+                        }),
                 )
+                // Outside what scrolls, so that no length of the lines can
+                // push it away; there at the end too, so that the buttons
+                // stay where they are.
+                .when(scrolled.overflows(), |d| {
+                    let more = !scrolled.at_end();
+                    d.child(
+                        div()
+                            .flex_shrink_0()
+                            .pt(px(6.))
+                            .border_t_1()
+                            .border_color(theme.tokens.background_modifier_border)
+                            .text_size(px(13.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(theme.tokens.text_normal)
+                            .child(match (more, unread) {
+                                (true, true) => MORE_BELOW,
+                                (true, false) => "More below.",
+                                (false, _) => "This is the end of the list.",
+                            }),
+                    )
+                })
             })
             .when(!settings && self.spec.input.is_some(), |d| {
                 d.child(self.input.clone())
@@ -731,8 +1017,10 @@ impl Render for Prompt {
             }))
             .child(
                 div()
+                    .flex_shrink_0()
                     .flex()
                     .flex_row()
+                    .when(self.spec.keyboard.is_some(), |d| d.flex_wrap())
                     .justify_end()
                     .gap_2()
                     .when(settings, |d| d.mt(px(22.)))
@@ -759,12 +1047,24 @@ impl Render for Prompt {
                             }
                             els.push(
                                 button(ix, label, cta, danger, destructive, &theme)
-                                    .on_click(cx.listener(move |this, _, _, cx| match action {
-                                        PromptAction::Submit => this.submit(cx),
-                                        PromptAction::Secondary => cx.emit(PromptEvent::Secondary),
-                                        PromptAction::Tertiary => cx.emit(PromptEvent::Tertiary),
-                                        PromptAction::Cancel => cx.emit(PromptEvent::Cancel),
-                                    }))
+                                    .when(unread && action == PromptAction::Submit, |d| {
+                                        d.opacity(0.4)
+                                            .cursor_default()
+                                            .a11y_disabled(true)
+                                            .aria_description(MORE_BELOW)
+                                    })
+                                    .map(|d| {
+                                        crate::settings::ring_of(
+                                            d,
+                                            self.at == Some(ix),
+                                            true,
+                                            px(6.),
+                                            &theme,
+                                        )
+                                    })
+                                    .on_click(
+                                        cx.listener(move |this, _, _, cx| this.press(action, cx)),
+                                    )
                                     .into_any_element(),
                             );
                         }
@@ -775,5 +1075,53 @@ impl Render for Prompt {
             Some(dialog) => dialog.child(prompt).into_any_element(),
             None => prompt.into_any_element(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_end_of_a_long_question_is_where_its_last_line_shows() {
+        let at = |height: f32, beyond: f32, above: f32| Scrolled {
+            height: px(height),
+            beyond: px(beyond),
+            above: px(above),
+        };
+        // Not laid out: nobody has seen any of it.
+        assert!(!at(0., 0., 0.).at_end() && !at(0., 0., 0.).overflows());
+        assert!(at(200., 0., 0.).at_end() && !at(200., 0., 0.).overflows());
+        // One line too many counts, however few plugins there are.
+        assert!(at(420., 21., 0.).overflows() && !at(420., 21., 0.).at_end());
+        assert!(!at(420., 21., 15.).at_end() && at(420., 21., 20.5).at_end());
+        assert_eq!(at(420., 900., 0.).page(), px(376.));
+        assert!(at(30., 900., 0.).page() < px(30.) && at(30., 900., 0.).page() > px(0.));
+        let (from, tall) = at(400., 400., 400.).thumb();
+        assert_eq!((from, tall), (px(200.), px(200.)));
+    }
+
+    #[test]
+    fn a_question_in_anothers_place_waits_for_the_hand_to_stop() {
+        let now = Instant::now();
+        assert!(!Settling::Unseen.over(now + SETTLE * 9));
+        assert!(!Settling::Since(now).over(now + SETTLE / 2));
+        assert!(Settling::Since(now).over(now + SETTLE));
+    }
+
+    #[test]
+    fn the_keys_of_a_question_go_round_its_buttons_and_press_one() {
+        let key = |at, key: &str, shift| button_key(at, 2, key, shift);
+        assert_eq!(key(1, "tab", false), Some(ButtonKey::Move(0)));
+        assert_eq!(key(0, "tab", false), Some(ButtonKey::Move(1)));
+        assert_eq!(key(0, "tab", true), Some(ButtonKey::Move(1)));
+        assert_eq!(key(1, "left", false), Some(ButtonKey::Move(0)));
+        assert_eq!(key(1, "enter", false), Some(ButtonKey::Press));
+        assert_eq!(key(0, "space", false), Some(ButtonKey::Press));
+        assert_eq!(key(0, "down", false), Some(ButtonKey::Lines(1)));
+        assert_eq!(key(0, "pageup", false), Some(ButtonKey::Pages(-1)));
+        assert_eq!(key(0, "enter", true), None);
+        assert_eq!(key(0, "y", false), None);
+        assert_eq!(button_key(0, 0, "enter", false), None);
     }
 }

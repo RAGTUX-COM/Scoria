@@ -14,7 +14,7 @@
 use crate::a11y::Accessible;
 use crate::open_link::{restarts_hold, shown, Hold, HOLD};
 use crate::theme::{Theme, FONT_UI_SMALL};
-use crate::workspace::content_size;
+use crate::workspace::client_area;
 use gpui::{
     actions, div, prelude::*, px, App, ClickEvent, Context, EventEmitter, FocusHandle, Focusable,
     FontWeight, KeyBinding, Pixels, ScrollHandle, SharedString, Size, Window,
@@ -342,21 +342,13 @@ impl GitQuestion {
     }
 }
 
-/// Scoria's own theme, in the light or the dark the window is in.
-fn own_theme(dark: bool) -> Theme {
-    match dark {
-        true => Theme::dark(),
-        false => Theme::light(),
-    }
-}
-
 impl Render for GitQuestion {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = own_theme(cx.global::<Theme>().dark);
+        let theme = cx.global::<Theme>().builtin();
         let t = &theme.tokens;
         let held = self.hold.holding(Instant::now());
         self.look_for_more(window, cx);
-        let room = room(content_size(window));
+        let room = room(client_area(window).size);
         let whole = room.whole;
         self.whole = whole;
         let button = |id: &'static str, control: Control| {
@@ -521,7 +513,7 @@ mod tests {
         let theirs = Theme::from_sources(&config, true, &[sheet.to_string()]);
         assert_eq!(theirs.tokens.text_normal, theirs.tokens.prompt_background);
         for dark in [true, false] {
-            let own = own_theme(dark);
+            let own = Theme::from_sources(&config, dark, &[sheet.to_string()]).builtin();
             let t = &own.tokens;
             let apart = |a: gpui::Hsla, b: gpui::Hsla| (a.l - b.l).abs() > 0.5;
             assert!(apart(t.text_normal, t.prompt_background));

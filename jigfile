@@ -85,8 +85,9 @@ gate-status:
 # job runs it: the window comes up and paints, and the edits of
 # `smoke_check` (Ctrl+Q after typing, another program's write, a refused
 # quit, a rename, move or delete after typing, a failed save, a link rewrite
-# in the pane that is not active) are on disk, and a vault that arrives with a
-# .git folder runs no Git until that is allowed. On
+# in the pane that is not active) are on disk, a vault that arrives with
+# plugins runs none until it is told to, and one that arrives with a .git
+# folder runs no Git until that is allowed (fifteen starts, fourteen on Windows). On
 # Linux it wants Xvfb, openbox, xwd and imagemagick on the path;
 # SCORIA_LAUNCH_DISPLAY=native uses the display you have, where the windows
 # come up on your screen.

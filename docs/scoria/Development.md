@@ -190,8 +190,8 @@ display); `jig launch-check` builds the debug app and runs it.
 The same script then runs `crates/scoria-control/examples/smoke_check.rs` (2026-12-25), which is
 the only automated check of what the app crate does with a key or with another program's write:
 that crate has no gpui test harness, and Ctrl+Q saving nothing shipped in every release until it
-was driven by hand ([[#Unsaved canvas and base edits, 2026-12-24]]). It starts the app twelve more
-times (eleven on Windows), each on a throwaway vault with a configuration folder of its own (`SCORIA_CONFIG_DIR`), and
+was driven by hand ([[#Unsaved canvas and base edits, 2026-12-24]]). It starts the app fifteen more
+times (fourteen on Windows), each on a throwaway vault with a configuration folder of its own (`SCORIA_CONFIG_DIR`), and
 reads the files from the disk itself:
 
 | Check (`--only`) | Driven | Has to hold |
@@ -219,6 +219,10 @@ reads the files from the disk itself:
 | `pane-reload` | `Alpha.md` in the left pane, `Beta.md` in the right, `alwaysUpdateLinks` on; F2, `Delta`, Enter in the right pane | `Alpha.md` holds `[[Delta]]`, and so does the left group's editor (`groups.items[].editor`) before any click |
 | | `editor:focus-left`, Ctrl+End, `type` under the rewritten line (where a stale pane met a conflict and a refused save) | the file is the rewritten link with the typing under it, nothing in `kept`, no notice naming another program or saying "modified externally" |
 | | `editor:focus-right`, a line appended to `Alpha.md` by the check itself | the left group's editor holds the line, clean, and the file is as written |
+| `restricted-mode` | a vault that arrives with the test guest in it and enabled | the Restricted mode notice, no command of the plugin's, `state.vault.restricted_mode` true |
+| | Settings from the keyboard: "Exit Restricted mode", Enter on the question (Cancel), then again with Tab first | nothing changed by Cancel; then the command is there and the enabled list is the bytes it was |
+| | started again; "Turn on", then off once more | the command is there from the start, gone at once with "Turn on" |
+| | the vault copied beside itself and the copy opened | the notice again and no command, though the first vault is allowed |
 | `git-consent` | a vault that arrives with a `.git` folder asking for auto-sync and naming a hook and a file system monitor in the vault | the notice, `state.vault.git_allowed` false and `git_auto_sync` `waiting` |
 | | `scoria-git:commit`, Enter on the question (Cancel) | as before, and no program of the vault's ran |
 | | again with Tab and Enter in one `keys` | the question still open, the keyboard on Allow, nothing run |

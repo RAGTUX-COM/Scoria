@@ -4235,6 +4235,14 @@ impl CanvasView {
         cx.notify();
     }
 
+    /// Every card is built again as it is next drawn: what draws a code
+    /// block has changed.
+    #[cfg(feature = "plugins")]
+    pub fn redraw_cards(&mut self, cx: &mut Context<Self>) {
+        self.cards.clear();
+        cx.notify();
+    }
+
     /// The leaf's `viewState` for `workspace.json`: Obsidian's three keys.
     pub fn view_state_json(&self) -> Value {
         json!({

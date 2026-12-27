@@ -18275,6 +18275,62 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   Obsidian's `community-plugins.json` on purpose: an id listed there tells Obsidian to load a
   `main.js` the folder may not have, and Obsidian's own list is not taken as leave to run a
   component.
+- **Restricted mode** (2026-12-26). The enabled list is the vault's and arrives with it, so it
+  is not leave to run anything. That is an answer of the person at this machine, per vault, and
+  a vault nobody has answered for is restricted: no component is read, compiled or started, and
+  no command, hotkey, settings tab, menu row, code block, event or link of a plugin exists. The
+  enabled list is neither changed nor taken as an answer. Kept in Scoria's configuration folder
+  as `restricted-mode/<vault id>.json`, `{"path": "<folder>", "folder": "<number>:<made>",
+  "restricted": false}`: the vault folder's path with every symlink resolved, and which folder
+  that is, by its number on its file system (the inode; the file index on Windows) and the time it
+  was made. Unknown keys are kept.
+  - Only a record whose `path` and `folder` are this folder's and whose `restricted` is the
+    literal `false` lets plugins run. A vault moved, renamed or copied starts restricted, and so
+    does another folder put at a path that was answered for; one opened through a symlink is the
+    folder the link leads to. A file system that numbers its folders anew at each mount (some
+    FUSE ones) asks again after each. "Remove from list" in the vault manager forgets the
+    answer; one that cannot be removed is reported, and the vault is off the list all the same. A
+    vault whose folder is gone has no row there, so its record stays, and says nothing about
+    another folder put at that path.
+  - A record that cannot be read or parsed, has a key twice, or names another path, counts as
+    restricted and is not written over: turning plugins on fails with a notice naming the file.
+    One that became unreadable while plugins ran stops them, with a notice that gives the reason;
+    when the window next comes to the front it is looked at again, and if it can be read then and
+    still says so, the plugins start; if it says otherwise or is gone, a notice says that.
+  - With the configuration folder inside the vault (a home folder opened as a vault), as it is
+    spelled, where its links lead or at any link on the way, the vault is always restricted, since whatever writes the
+    vault could write the answer.
+  - Opening a vault that was never answered for and enables plugins it has raises one notice,
+    "Restricted mode is on, so the 1 community plugin that is enabled in this vault does not run.
+    If you trust the vault, turn community plugins on in Settings > Community plugins." After
+    Restricted mode was turned on by hand there is none, as Obsidian does not ask again then
+    either.
+  - Settings > Community plugins has Obsidian's rows. Restricted, it is one row, "Allow community
+    plugins", with "Exit Restricted mode". Otherwise the first row is "Restricted mode" with
+    "Turn on" (Obsidian: "Turn on and reload"; Scoria stops the plugins at once and reloads
+    nothing).
+  - The question behind "Exit Restricted mode" is Scoria's own. It lists every plugin that would
+    start, by its id, with what it may do on a line of its own, from the manifest as the host
+    reads it; one that cannot be read is said not to start, and list entries that are no plugin
+    are counted and not quoted. It starts with the keyboard on Cancel. When its lines are more than fit
+    it scrolls (Up, Down, Page Up, Page Down too), has a bar beside them and a line under them
+    that says so, and "Turn on community plugins" does nothing until the end was reached. It is
+    over the whole window, also where Settings is a panel in the vault window, and no higher than
+    it: the lines give way, not the buttons. It is drawn in Scoria's own colours and font whatever the vault's theme and
+    snippets say, as the question about a link that runs a plugin is. If the list, a manifest or a
+    component changed while it was up, it is asked again, and for the first half second the new
+    question takes no press, which could have been meant for the old one. What starts is what was
+    read for it.
+  - Turned on in one Scoria, it holds in every other one with the vault open: a plugin
+    is used only by a look at the record that is at most 250 ms old, and a window that finds it
+    changed takes down what the plugins had put up and says so in a notice.
+  - No command, link, command-line flag, plugin call or control-socket method turns it.
+    `state.vault.restricted_mode` on the control socket reports it.
+- **What Settings lists.** Every folder of `plugins/` whose `manifest.json` asks something of
+  Scoria has a row there, told of by the manifest the host loads it by; one the host does not take
+  says that it will not start, and why. So has every id Scoria's list enables whose folder is
+  there. A plugin's folder is named by its id to the letter: `TEST-guest` is not `test-guest`,
+  also on a disk that would open the one by the other's name.
 - **An enabled plugin that is gone** (2026-12-25). An id in the enabled list that is shaped
   like an id and has no `plugins/<id>/manifest.json` (no folder, or a folder without one) is
   missing, not a failure to load: Obsidian's Uninstall deletes the folder and leaves Scoria's
@@ -18758,7 +18814,8 @@ Observed beside Obsidian 1.15.1 on 2026-12-23 (`tools/obsidian-probe/shared-plug
   `enable-plugin-<vault id>`, the id being the vault's key in the data directory's
   `obsidian.json`: `true` with community plugins on, `false` once Restricted mode is turned back
   on, absent in a vault whose switch was never touched, which Obsidian treats as restricted.
-  Nothing under `.obsidian` changes with it. Scoria does not read it yet.
+  Nothing under `.obsidian` changes with it. Scoria does not read it: it has a switch of its own
+  ([[#Scoria plugins (experimental)]], **Restricted mode**).
 
 ## Observed when workspace.json is written, Obsidian 1.15.1
 

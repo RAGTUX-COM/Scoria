@@ -3,7 +3,7 @@
 //! point every entry at one string.
 
 use scoria_plugin::menus::{FileTarget, Target};
-use scoria_plugin::{Access, Event, RunContext, Runtime};
+use scoria_plugin::{Access, Enabled, Event, RunContext, Runtime};
 use scoria_vault::Vault;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
@@ -67,8 +67,24 @@ fn load(mode: u8) -> (tempfile::TempDir, Runtime, Vec<String>) {
     guest[at + 5] = mode;
     std::fs::write(plugin.join("scoria.wasm"), guest).expect("the component");
     let vault = Vault::open(dir.path()).expect("a vault");
-    let (runtime, errors) = Runtime::load_by_hand(&vault, &[ID.to_string()], |_| false, None);
+    let read = Enabled::read(&vault, &[ID.to_string()]);
+    let (runtime, errors) = Runtime::load_by_hand(&leave(&vault), &vault, &read, |_| false, None);
     (dir, runtime, errors)
+}
+
+/// Leave to run the plugins of `vault`: a real answer, in a configuration
+/// folder that lasts as long as the test's thread.
+fn leave(vault: &Vault) -> scoria_vault::restricted::Leave {
+    use scoria_vault::restricted::{read_in, write_in};
+    thread_local! {
+        static CONFIG: tempfile::TempDir = tempfile::tempdir().expect("a configuration folder");
+    }
+    CONFIG.with(|config| {
+        let config = Some(config.path());
+        write_in(config, vault.root(), false).expect("an answer");
+        let switch = read_in(config, vault.root());
+        switch.leave().expect("leave").clone()
+    })
 }
 
 fn context(dir: &tempfile::TempDir) -> RunContext {

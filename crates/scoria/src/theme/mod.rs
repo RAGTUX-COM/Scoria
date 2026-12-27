@@ -354,6 +354,18 @@ impl Theme {
         Theme::from_tokens(false, base_tokens(false).clone())
     }
 
+    /// Scoria's own colours and font, light or dark as this theme is, with
+    /// nothing of the vault's theme, snippets, accent or fonts: for what
+    /// has to be readable whoever wrote the vault. A snippet that made the
+    /// text the colour of its ground would otherwise take words out of a
+    /// question about trusting that vault.
+    pub fn builtin(&self) -> Theme {
+        match self.dark {
+            true => Theme::dark(),
+            false => Theme::light(),
+        }
+    }
+
     /// A theme over a token set.
     pub fn from_tokens(dark: bool, tokens: Tokens) -> Theme {
         Theme {

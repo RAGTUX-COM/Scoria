@@ -761,31 +761,30 @@ pub struct SharedPlugins(Arc<LoadedPlugins>);
 struct LoadedPlugins {
     runtime: std::sync::Mutex<scoria_plugin::Runtime>,
     generation: std::sync::atomic::AtomicU64,
-    /// Set when the plugins were stopped at the lock ([`SharedPlugins::lock`])
-    /// and the window has not taken down what they had put up.
-    stopped: std::sync::atomic::AtomicBool,
+    /// The leave of the runtime that is loaded, beside it: a handler may
+    /// hold the runtime for as long as it is allowed to run, and whether
+    /// the plugins may run is asked as the window is drawn.
+    watch: std::sync::Mutex<restricted_mode::Watch>,
 }
 
 #[cfg(feature = "plugins")]
 impl SharedPlugins {
-    /// The runtime. Its leave is looked at each time: another Scoria with
-    /// the vault open may have turned Restricted mode on, and from then on
-    /// this is a runtime with no plugins, whoever asks and for whatever.
+    /// The runtime. Its leave is looked at first: another Scoria with the
+    /// vault open may have turned Restricted mode on, and from then on this
+    /// is a runtime with no plugins, whoever asks and for whatever.
     fn lock(&self) -> std::sync::MutexGuard<'_, scoria_plugin::Runtime> {
         let mut runtime = self.0.runtime.lock().unwrap_or_else(|e| e.into_inner());
-        if !runtime.may_run() {
+        if self.stopped() && runtime.leave().is_some() {
             *runtime = scoria_plugin::Runtime::default();
-            let order = std::sync::atomic::Ordering::SeqCst;
-            self.0.generation.fetch_add(1, order);
-            self.0.stopped.store(true, order);
+            (self.0.generation).fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         }
         runtime
     }
-    /// Whether the plugins were stopped at the lock, now or before, since
-    /// they were last loaded.
+    /// Whether the plugins that were last loaded have lost their leave, now
+    /// or before. It never waits for a plugin.
     fn stopped(&self) -> bool {
-        drop(self.lock());
-        self.0.stopped.load(std::sync::atomic::Ordering::SeqCst)
+        let mut watch = self.0.watch.lock().unwrap_or_else(|e| e.into_inner());
+        watch.stopped(std::time::Instant::now())
     }
     /// Which runtime is loaded: another number after each [`Self::replace`].
     fn generation(&self) -> u64 {
@@ -795,11 +794,11 @@ impl SharedPlugins {
     /// plugins loaded again, or none -- once no call into the old one is
     /// under way.
     fn replace(&self, runtime: scoria_plugin::Runtime) {
-        let order = std::sync::atomic::Ordering::SeqCst;
         let mut loaded = self.lock();
+        let watch = restricted_mode::Watch::over(runtime.leave());
+        *self.0.watch.lock().unwrap_or_else(|e| e.into_inner()) = watch;
         *loaded = runtime;
-        self.0.generation.fetch_add(1, order);
-        self.0.stopped.store(false, order);
+        (self.0.generation).fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     }
     /// One round of events for the runtime that was loaded as `generation`:
     /// `waiting` is queued, each plugin with events has its handler called
@@ -1155,7 +1154,7 @@ impl VaultState {
         let native_plugins = native_plugins.unwrap_or_default().unwrap_or_default();
         let plugin_manifests = vault.plugin_manifests();
         #[cfg(feature = "plugins")]
-        let installed = Arc::new(scoria_plugin::installed(&vault));
+        let installed = Arc::new(scoria_plugin::installed(&vault, &native_plugins));
         let palette = vault.command_palette_config();
         note("command-palette.json", palette.as_ref().err());
         let palette = palette.unwrap_or_default();
@@ -16711,7 +16710,10 @@ impl Workspace {
     /// launch, which window is in front is the compositor's choice.
     pub(crate) fn window_activated(&mut self, win: Option<u64>, cx: &mut Context<Self>) {
         #[cfg(feature = "plugins")]
-        self.follow_restricted_mode(cx);
+        {
+            self.follow_restricted_mode(cx);
+            self.look_at_restricted_mode_again(cx);
+        }
         if self.window_of_group(self.active_group_id()) == win {
             return;
         }

@@ -324,7 +324,15 @@ impl VaultManager {
             }
             RowItem::Reveal => cx.reveal_path(&row.path),
             RowItem::Forget => match forget(&row.id, &row.path) {
-                Ok(()) => self.refresh(cx),
+                Ok(left) => {
+                    self.refresh(cx);
+                    if let Some(why) = left {
+                        self.report(
+                            format!("The vault is off the list, but its Restricted mode answer may still be kept: {why}"),
+                            cx,
+                        );
+                    }
+                }
                 Err(err) => self.report(format!("Could not change the list: {err}"), cx),
             },
         }
@@ -806,16 +814,15 @@ fn read_rows() -> Vec<Row> {
 ///
 /// The answer about Restricted mode goes with it, as Obsidian's does, whose
 /// switch hangs on the id its list gave the vault: a folder opened there
-/// later, this one or another, starts restricted.
-fn forget(id: &str, root: &std::path::Path) -> std::io::Result<()> {
-    scoria_vault::restricted::forget(root).map_err(std::io::Error::other)?;
-    let Some(mut registry) = VaultRegistry::open()? else {
-        return Ok(());
-    };
-    if registry.forget(id) {
-        registry.save()?;
+/// later, this one or another, starts restricted. An answer that cannot be
+/// removed does not keep the entry: the reason is what comes back.
+fn forget(id: &str, root: &std::path::Path) -> std::io::Result<Option<String>> {
+    if let Some(mut registry) = VaultRegistry::open()? {
+        if registry.forget(id) {
+            registry.save()?;
+        }
     }
-    Ok(())
+    Ok(scoria_vault::restricted::forget(root).err())
 }
 
 /// A path as the list shows it, free to wrap after any separator. Line

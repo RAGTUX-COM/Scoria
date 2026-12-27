@@ -7,8 +7,8 @@
 //! Every plugin that runs came out of [`load`], which is the only place in
 //! the app that makes a runtime with plugins in it. It needs the leave
 //! ([`scoria_vault::restricted::Leave`]) that only an answer on record
-//! gives, which the runtime keeps and looks at again before each use
-//! ([`SharedPlugins::lock`]), so that the answer changed by another Scoria
+//! gives, which is looked at again as the plugins are used
+//! ([`SharedPlugins::lock`], [`Watch`]), so that the answer changed by another Scoria
 //! holds here too. Everything else a plugin does (its commands and their
 //! hotkeys, its settings tab, its code blocks, menu rows, events and links)
 //! is asked of that runtime, in every window, so with the switch on there
@@ -16,7 +16,7 @@
 
 use super::*;
 use scoria_plugin::{Enabled, Runtime};
-use scoria_vault::restricted::{self, Switch};
+use scoria_vault::restricted::{self, Leave, Switch};
 
 /// The vault's Scoria plugins by folder: the manifest the host loads each
 /// by, or why it does not load.
@@ -47,6 +47,55 @@ pub(super) fn load(
     Runtime::load(leave, &state.vault(), enabled, reserved, cache)
 }
 
+/// How old a look at the record may be. One keystroke asks several times
+/// whether plugins may run, and the command palette asks for each command.
+const LOOK_EVERY: Duration = Duration::from_millis(250);
+
+/// The leave of the plugins that are loaded, and the last look at it.
+#[derive(Default)]
+pub(super) struct Watch {
+    leave: Option<Leave>,
+    looked: Option<Instant>,
+    /// It was gone at a look. What was stopped stays so until plugins are
+    /// loaded again, whatever the record says next.
+    stopped: bool,
+}
+
+impl Watch {
+    pub(super) fn over(leave: Option<&Leave>) -> Watch {
+        Watch {
+            leave: leave.cloned(),
+            ..Watch::default()
+        }
+    }
+
+    /// Whether the leave is gone, by a look no older than [`LOOK_EVERY`].
+    pub(super) fn stopped(&mut self, now: Instant) -> bool {
+        let Some(leave) = self.leave.as_ref().filter(|_| !self.stopped) else {
+            return self.stopped;
+        };
+        if !(self.looked).is_some_and(|at| now.saturating_duration_since(at) < LOOK_EVERY) {
+            self.stopped = !leave.stands();
+            self.looked = Some(now);
+        }
+        self.stopped
+    }
+}
+
+/// What is said when plugins that ran were stopped by the record, which now
+/// says `switch`. Nothing if they run again.
+fn stopped_notice(switch: &Switch) -> Option<String> {
+    Some(match switch {
+        Switch::Off(_) => return None,
+        Switch::On => "Restricted mode was turned on for this vault in another Scoria window, so its community plugins stopped.".into(),
+        Switch::Unset => "The answer that let this vault's community plugins run is no longer on this machine, so they stopped. They can be turned on again in Settings > Community plugins.".into(),
+        Switch::Unknown(why) => format!(
+            "The community plugins of this vault stopped, because it cannot be read whether they may run: {}. Come back to this window once it can be read, and they start again.",
+            crate::open_link::shown_start(why, 600)
+        ),
+    })
+}
+
 /// What is said as a vault opens with `enabled` plugins on its list that do
 /// not run. Nothing once Restricted mode was turned on here: Obsidian does
 /// not ask about such a vault again either. No name of a plugin's: those
@@ -59,6 +108,12 @@ fn notice(switch: &Switch, enabled: usize) -> Option<String> {
         1 => "1 community plugin that is enabled in this vault does".to_string(),
         n => format!("{n} community plugins that are enabled in this vault do"),
     };
+    if let Switch::Unknown(why) = switch {
+        return Some(format!(
+            "Restricted mode is on, so the {plugins} not run: whether they may cannot be read. {}.",
+            crate::open_link::shown_start(why, 600)
+        ));
+    }
     Some(format!(
         "Restricted mode is on, so the {plugins} not run. If you trust the vault, turn community plugins on in Settings > Community plugins."
     ))
@@ -91,7 +146,8 @@ impl VaultState {
 
     /// Looks for them again: as plugins load and as Settings opens.
     pub fn refresh_installed(&self) {
-        let found = Arc::new(scoria_plugin::installed(&self.vault()));
+        let found = scoria_plugin::installed(&self.vault(), &self.native_plugins());
+        let found = Arc::new(found);
         *self.installed.write().unwrap_or_else(|e| e.into_inner()) = found;
     }
 
@@ -101,11 +157,23 @@ impl VaultState {
         (installed.keys()).filter(|id| enabled.contains(id)).count()
     }
 
+    /// Looks again, by `read`, at an answer that could not be read, and
+    /// says whether it can be now.
+    fn look_again(&self, read: impl Fn(&Path) -> Switch) -> bool {
+        if !matches!(self.restricted_mode(), Switch::Unknown(_)) {
+            return false;
+        }
+        let now = read(&self.root);
+        let known = !matches!(now, Switch::Unknown(_));
+        self.set_restricted_mode(now);
+        known
+    }
+
     /// The switch as plugins are about to load: one that was off is read
     /// again, since another Scoria may have turned it on, and so that the
     /// leave to run them is a fresh one. One that was on
     /// stays on until it is turned off in this window or the vault is
-    /// opened again.
+    /// opened again, or could not be read and can ([`Self::look_again`]).
     pub(super) fn restricted_mode_now(&self) -> Switch {
         if self.restricted_mode().allows_plugins() {
             self.set_restricted_mode(restricted::read(&self.root));
@@ -212,11 +280,12 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Another Scoria with this vault open turned Restricted mode on: the
-    /// plugins were stopped by that ([`SharedPlugins::lock`]), and here what
-    /// they had put up goes and it is said. Asked as the window is used:
-    /// when it comes to the front, is drawn, runs a command or was told
-    /// that a file changed.
+    /// The record no longer lets the plugins run, by another Scoria with
+    /// this vault open or by something happening to it: they were stopped
+    /// by that ([`SharedPlugins::lock`]), and here what they had put up
+    /// goes and it is said why. Asked as the window is used: when it comes
+    /// to the front, is drawn, runs a command or was told that a file
+    /// changed.
     pub(super) fn follow_restricted_mode(&mut self, cx: &mut Context<Self>) {
         if !self.native_plugins.stopped() {
             return;
@@ -225,11 +294,20 @@ impl Workspace {
             return;
         };
         self.restricted_mode_set(&state, None, cx);
-        if !state.restricted_mode().allows_plugins() {
-            self.report(
-                "Restricted mode was turned on for this vault in another Scoria window, so its community plugins stopped.",
-                cx,
-            );
+        if let Some(text) = stopped_notice(&state.restricted_mode()) {
+            self.report(text, cx);
+        }
+    }
+
+    /// An answer that could not be read is looked at again when the window
+    /// comes to the front. One that can be now holds: the plugins start if
+    /// it is still that they may.
+    pub(super) fn look_at_restricted_mode_again(&mut self, cx: &mut Context<Self>) {
+        let Some(state) = self.state.clone() else {
+            return;
+        };
+        if state.look_again(restricted::read) {
+            self.restricted_mode_set(&state, None, cx);
         }
     }
 }
@@ -237,7 +315,7 @@ impl Workspace {
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
-    use scoria_vault::restricted::{read_in, write_in, Leave};
+    use scoria_vault::restricted::{read_in, write_in};
 
     thread_local! {
         /// A configuration folder that lasts as long as the test's thread.
@@ -331,6 +409,7 @@ pub(super) mod tests {
         let loaded = plugins.generation();
         assert!(plugins.lock().commands().count() > 0 && !plugins.stopped());
         answer(&state.vault(), true);
+        std::thread::sleep(LOOK_EVERY);
         let context = scoria_plugin::RunContext {
             active: None,
             open: Vec::new(),
@@ -343,6 +422,61 @@ pub(super) mod tests {
         assert!(plugins.stopped() && plugins.generation() != loaded);
         plugins.replace(Runtime::default());
         assert!(!plugins.stopped());
+    }
+
+    /// Drawing the window asks whether the plugins were stopped, while a
+    /// handler on another thread has the runtime.
+    #[test]
+    fn whether_plugins_were_stopped_does_not_wait_for_one() {
+        let (_dir, state) = received();
+        let switch = answer(&state.vault(), false);
+        let plugins = SharedPlugins::default();
+        plugins.replace(load(&switch, &state, None, |_| false, None).0);
+        let handler = plugins.0.runtime.lock().unwrap();
+        let (asked, answered) = (plugins.clone(), std::sync::mpsc::channel());
+        std::thread::spawn(move || answered.0.send(asked.stopped()));
+        let said = answered.1.recv_timeout(Duration::from_secs(20));
+        assert_eq!(said, Ok(false));
+        drop(handler);
+    }
+
+    #[test]
+    fn a_look_at_the_record_is_good_for_a_moment_and_no_longer() {
+        let (_dir, state) = received();
+        let mut watch = Watch::over(Some(&leave(&state.vault())));
+        let start = Instant::now();
+        assert!(!watch.stopped(start));
+        answer(&state.vault(), true);
+        assert!(!watch.stopped(start + LOOK_EVERY / 2));
+        assert!(watch.stopped(start + LOOK_EVERY));
+        // Stopped is stopped, though the record changes back.
+        answer(&state.vault(), false);
+        assert!(watch.stopped(start + LOOK_EVERY * 9));
+        assert!(!Watch::default().stopped(start));
+    }
+
+    /// The record out of reach for a moment stops the plugins, says why, and
+    /// is looked at again.
+    #[test]
+    fn an_answer_out_of_reach_for_a_moment_is_not_lost() {
+        let (_dir, state) = received();
+        let off = answer(&state.vault(), false);
+        state.set_restricted_mode(Switch::Unknown("record.json: denied".into()));
+        let said = stopped_notice(&state.restricted_mode()).unwrap();
+        assert!(said.contains("record.json: denied") && !said.contains("another"));
+        assert!(!state.look_again(|_| Switch::Unknown("still".into())));
+        assert!(!state.restricted_mode().allows_plugins());
+        assert!(state.look_again(|_| off.clone()));
+        assert!(state.restricted_mode().allows_plugins());
+        // Only what could not be read is looked at again.
+        state.set_restricted_mode(Switch::On);
+        assert!(!state.look_again(|_| off.clone()));
+        assert_eq!(state.restricted_mode(), Switch::On);
+        assert_eq!(stopped_notice(&off), None);
+        assert!(stopped_notice(&Switch::On)
+            .unwrap()
+            .contains("another Scoria"));
+        assert!(!stopped_notice(&Switch::Unset).unwrap().contains("another"));
     }
 
     #[test]
@@ -361,5 +495,6 @@ pub(super) mod tests {
         assert!(notice(&unknown, 2)
             .unwrap()
             .contains("the 2 community plugins"));
+        assert!(notice(&unknown, 2).unwrap().contains("a reason"));
     }
 }

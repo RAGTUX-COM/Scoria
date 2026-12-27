@@ -1809,11 +1809,6 @@ const ALLOW_PLUGINS_ROW: &str = "Allow community plugins";
 #[cfg(feature = "plugins")]
 const RESTRICTED_MODE_ROW: &str = "Restricted mode";
 
-/// How many plugins the question names before it says that there are more
-/// below.
-#[cfg(feature = "plugins")]
-const PLUGINS_IN_SIGHT: usize = 3;
-
 /// What was asked about when the question went up: the vault, by the folder
 /// an answer is kept for, and its plugins, bytes and all. An answer is to
 /// this and to nothing that has changed since.
@@ -1870,10 +1865,6 @@ fn exit_restricted_question(asked: &Asked, changed: bool) -> PromptSpec {
     detail.push(match starting {
         0 => "No plugin starts now.".into(),
         1 => "1 plugin is enabled in this vault and starts now:".into(),
-        n if n > PLUGINS_IN_SIGHT => format!(
-            "{n} plugins are enabled in this vault and start now. Scroll down to see them all:"
-        )
-        .into(),
         n => format!("{n} plugins are enabled in this vault and start now:").into(),
     });
     for (id, read) in &plugins {
@@ -6323,13 +6314,20 @@ impl SettingsView {
         let scorias = Self::scoria_plugin_rows(state);
         #[cfg(not(feature = "plugins"))]
         let scorias = std::collections::BTreeMap::<String, Item>::new();
+        #[cfg(feature = "plugins")]
+        let started: std::collections::BTreeSet<String> = (state.installed().iter())
+            .filter(|(_, read)| read.is_ok())
+            .map(|(id, _)| id.clone())
+            .collect();
+        #[cfg(not(feature = "plugins"))]
+        let started = std::collections::BTreeSet::<String>::new();
         // Obsidian's plugins: a manifest that names a Scoria plugin, or
         // asks for what only one does, has its row among those, where it is
         // told of as the host reads it.
         let theirs = (state.plugin_manifests.iter())
             .filter(|m| {
                 cfg!(not(feature = "plugins"))
-                    || !scorias.contains_key(&m.id) && !m.extra.contains_key("scoria")
+                    || !m.extra.contains_key("scoria") && !started.contains(&m.id)
             })
             .map(|m| {
                 let (title, description) =
@@ -6344,7 +6342,7 @@ impl SettingsView {
                 .not_yet();
                 (m.id.clone(), row)
             });
-        let mut rows: Vec<(String, Item)> = theirs.chain(scorias.clone()).collect();
+        let mut rows: Vec<(String, Item)> = theirs.chain(scorias).collect();
         rows.sort_by(|a, b| a.0.cmp(&b.0));
         let n = rows.len();
         let mut items = vec![
@@ -6397,8 +6395,9 @@ impl SettingsView {
     }
 
     /// A row for each folder with a plugin of Scoria's in it, by the
-    /// folder's name: every plugin the host would load has one, and what it
-    /// says the plugin may do is what the host reads.
+    /// folder's name: every plugin the host would load has one, and every
+    /// one Scoria's list enables, and what it says the plugin may do is
+    /// what the host reads.
     #[cfg(feature = "plugins")]
     fn scoria_plugin_rows(state: &VaultState) -> std::collections::BTreeMap<String, Item> {
         let enabled = state.native_plugins().clone();
@@ -6414,7 +6413,7 @@ impl SettingsView {
                     Err(why) => (
                         crate::open_link::shown_start(id, MANIFEST_NAME_SHOWN),
                         format!(
-                            "Scoria WASM · This plugin's manifest.json cannot be read, so it will not start: {}",
+                            "Scoria WASM · This plugin cannot be read, so it will not start: {}",
                             crate::open_link::shown_start(why, 200)
                         ),
                     ),
@@ -14316,7 +14315,6 @@ mod tests {
             .detail
             .join("\n");
         assert_eq!(said.matches("• may read the vault").count(), 20);
-        assert!(said.contains("Scroll down to see them all"));
     }
 
     /// A manifest the host takes is told of as the host reads it, however
@@ -14354,6 +14352,64 @@ mod tests {
             .join("\n");
         assert!(said.contains("No plugin starts now."), "{said}");
         assert!(said.contains("• cannot be read and will not start"));
+    }
+
+    /// Whatever keeps an enabled plugin from starting, it has a row that
+    /// says so and turns it off, and it is counted.
+    #[cfg(feature = "plugins")]
+    #[test]
+    fn an_enabled_plugin_that_does_not_start_has_a_row() {
+        let good = format!(r#"{{"id":"test-guest","name":"T",{GUEST_MAY}}}"#);
+        for manifest in [
+            format!("\u{feff}{good}"),
+            format!("{good}{}", " ".repeat(70_000)),
+            r#"{"id":"test-guest","name":"T","version":"1"}"#.to_string(),
+            "no json".to_string(),
+        ] {
+            let (_dir, state) = vault_with_guest(&["test-guest"], &manifest);
+            let said = exit_restricted_question(&Asked::now(&state), false)
+                .detail
+                .join("\n");
+            assert!(
+                said.contains("• cannot be read and will not start"),
+                "{said}"
+            );
+            assert_eq!(state.enabled_here(), 1);
+            let rows = SettingsView::listed_plugin_items(&state);
+            let row = (rows.iter())
+                .find(|row| row.flag == Some(Flag::NativePlugin("test-guest".into())))
+                .unwrap();
+            assert!(row.desc.contains("it will not start"));
+        }
+        // On a disk that ignores capitals a folder answers to both names;
+        // to the host only its own is one. `SCORIA_CASEFOLD_DIR` is an empty
+        // folder on such a disk.
+        let Some(dir) = std::env::var_os("SCORIA_CASEFOLD_DIR") else {
+            return;
+        };
+        let dir = tempfile::tempdir_in(dir).unwrap();
+        let folder = dir.path().join(".obsidian/plugins/TEST-guest");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("manifest.json"), &good).unwrap();
+        std::fs::write(folder.join("scoria.wasm"), b"x").unwrap();
+        std::fs::write(
+            dir.path().join(".obsidian/scoria-community-plugins.json"),
+            r#"["test-guest"]"#,
+        )
+        .unwrap();
+        let state = VaultState::load(&dir.path().to_path_buf()).unwrap();
+        assert!(folder.with_file_name("test-guest").exists());
+        assert!(state
+            .read_enabled()
+            .plugins()
+            .all(|(_, read)| read.is_err()));
+        assert_eq!(state.enabled_here(), 1);
+        assert!(SettingsView::listed_plugin_items(&state)
+            .iter()
+            .any(
+                |row| row.flag == Some(Flag::NativePlugin("test-guest".into()))
+                    && row.desc.contains("TEST-guest")
+            ));
     }
 
     /// An answer is to what was asked about: a manifest, a component or the

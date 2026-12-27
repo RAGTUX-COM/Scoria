@@ -163,23 +163,28 @@ pub fn write_in(config: Option<&Path>, root: &Path, restricted: bool) -> Result<
 
 /// [`forget`], under the configuration folder `config`. The folder may be
 /// gone: then it is the answer for the path it had. Where no answer could
-/// be kept there is none to forget.
+/// be kept there is none to forget. An error says what may be left.
 pub fn forget_in(config: Option<&Path>, root: &Path) -> Result<(), String> {
     let Some(config) = config else {
         return Ok(());
     };
     let root = std::path::absolute(root).map_err(|e| format!("{}: {e}", root.display()))?;
-    let resolved = resolved(&root).map_err(|e| format!("{}: {e}", root.display()))?;
-    for path in [&resolved, &root] {
+    let remove = |path: &Path| {
         let file = record_of(config, path);
         match std::fs::remove_file(&file) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-                return Err(format!("{}: {e}", file.display()))
-            }
-            _ => {}
+            Ok(()) => Ok(true),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+            Err(e) => Err(format!("{}: {e}", file.display())),
         }
+    };
+    let as_spelled = remove(&root)?;
+    match resolved(&root) {
+        Ok(resolved) => remove(&resolved).map(|_| ()),
+        // Where the path leads cannot be told, and there was an answer for
+        // the path itself: that was the one.
+        Err(_) if as_spelled => Ok(()),
+        Err(e) => Err(format!("{}: {e}", root.display())),
     }
-    Ok(())
 }
 
 /// The file the answer for the vault at `vault` is in.
@@ -358,21 +363,71 @@ fn resolved(path: &Path) -> std::io::Result<PathBuf> {
     }
 }
 
+/// Every folder that is passed through on the way to `path`, one link
+/// followed at a time: a link that leads to another link has the folder the
+/// second one is in among them, which `canonicalize` does not tell of.
+/// What does not exist yet is taken as it is spelled.
+fn passed(path: &Path) -> std::io::Result<Vec<PathBuf>> {
+    use std::path::Component;
+    let parts = |path: &Path| -> Vec<std::ffi::OsString> {
+        (path.components().rev())
+            .map(|part| part.as_os_str().to_owned())
+            .collect()
+    };
+    let mut ahead = parts(path);
+    let mut here = PathBuf::new();
+    let mut found = Vec::new();
+    let mut links = 0;
+    while let Some(part) = ahead.pop() {
+        match Path::new(&part).components().next() {
+            Some(Component::ParentDir) => {
+                here.pop();
+            }
+            Some(Component::Normal(_)) => {
+                let next = here.join(&part);
+                let link = match std::fs::symlink_metadata(&next) {
+                    Ok(meta) => meta.is_symlink(),
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+                    Err(e) => return Err(e),
+                };
+                if link {
+                    links += 1;
+                    if links > 40 {
+                        return Err(std::io::Error::other("too many links"));
+                    }
+                    ahead.extend(parts(&std::fs::read_link(&next)?));
+                    continue;
+                }
+                here = next;
+            }
+            Some(Component::CurDir) | None => continue,
+            // A prefix or a root: `push` starts over from it.
+            Some(Component::Prefix(_)) => {
+                here.push(&part);
+                continue;
+            }
+            Some(Component::RootDir) => here.push(&part),
+        }
+        found.push(here.clone());
+    }
+    Ok(found)
+}
+
 /// Whether what can write `vault` (canonical) could write the answers under
 /// `config`, or put others in their place: the configuration folder or the
-/// one of the answers is in the vault, as it is spelled or where its links
-/// lead. A folder on the way is the vault by its path or by being the same
-/// folder, which another name for it (a bind mount, a share of this
-/// machine, another case) does not hide.
+/// one of the answers is in the vault, as it is spelled, where its links
+/// lead, or at any link on the way there. A folder on the way is the vault
+/// by its path or by being the same folder, which another name for it (a
+/// bind mount, a share of this machine, another case) does not hide.
 fn is_inside(config: &Path, vault: &Path) -> std::io::Result<bool> {
-    let config = std::path::absolute(config)?;
-    let answers = config.join(FOLDER);
+    let answers = std::path::absolute(config)?.join(FOLDER);
     let vault_is = numbers(vault).ok();
     let is_vault =
         |folder: &Path| folder == vault || vault_is.is_some() && numbers(folder).ok() == vault_is;
-    Ok([resolved(&config)?, resolved(&answers)?, answers]
-        .iter()
-        .any(|path| path.ancestors().any(is_vault)))
+    Ok(passed(&answers)?.iter().any(|folder| is_vault(folder))
+        || [resolved(&answers)?, answers]
+            .iter()
+            .any(|path| path.ancestors().any(is_vault)))
 }
 
 #[cfg(test)]
@@ -610,6 +665,51 @@ mod tests {
         assert_eq!(left.count(), 0);
         std::fs::create_dir(m.at("A")).unwrap();
         assert_eq!(m.read("A"), Switch::Unset);
+    }
+
+    /// Where the path of a vault cannot be followed any more, its answer is
+    /// still the one for that path; where there is none, that is an error.
+    #[cfg(unix)]
+    #[test]
+    fn a_vault_whose_path_leads_nowhere_can_be_forgotten() {
+        let m = Machine::new();
+        let vault = m.at("p/v");
+        std::fs::create_dir_all(&vault).unwrap();
+        let config = m.at("config");
+        write_in(Some(&config), &vault, false).unwrap();
+        std::fs::remove_dir_all(m.at("p")).unwrap();
+        std::fs::write(m.at("p"), "").unwrap();
+        forget_in(Some(&config), &vault).unwrap();
+        assert_eq!(std::fs::read_dir(config.join(FOLDER)).unwrap().count(), 0);
+        std::os::unix::fs::symlink(m.at("loop"), m.at("loop")).unwrap();
+        assert!(forget_in(Some(&config), &m.at("loop")).is_err());
+    }
+
+    /// `~/.config` a link into the vault, to a link there that leads out:
+    /// neither end is in the vault, and the vault can turn it elsewhere.
+    #[cfg(unix)]
+    #[test]
+    fn a_link_in_the_vault_halfway_to_the_answers_hides_nothing() {
+        use std::os::unix::fs::symlink;
+        let m = Machine::new();
+        std::fs::create_dir(m.at("A/dot")).unwrap();
+        std::fs::create_dir_all(m.at("out/scoria")).unwrap();
+        symlink("../../out", m.at("A/dot/config")).unwrap();
+        symlink(m.at("A/dot/config"), m.at("cfg")).unwrap();
+        let config = m.at("cfg/scoria");
+        assert!(write_in(Some(&config), &m.at("A"), false).is_err());
+        assert!(matches!(
+            read_in(Some(&config), &m.at("A")),
+            Switch::Unknown(_)
+        ));
+        // The links are nothing to a vault they do not pass through.
+        write_in(Some(&config), &m.at("B"), false).unwrap();
+        assert!(read_in(Some(&config), &m.at("B")).allows_plugins());
+        symlink(m.at("round"), m.at("round")).unwrap();
+        assert!(matches!(
+            read_in(Some(&m.at("round")), &m.at("A")),
+            Switch::Unknown(_)
+        ));
     }
 
     #[test]

@@ -3810,7 +3810,7 @@ fn the_enabled_list_is_read_as_it_loads() {
         assert_eq!(enabled.others(), 3);
         let (runtime, _) = Runtime::load_by_hand(&leave(&vault), &vault, &enabled, |_| false, None);
         assert_eq!(runtime.names().count(), 1, "{text}");
-        assert!(scoria_plugin::installed(&vault)[ID].is_ok());
+        assert!(scoria_plugin::installed(&vault, &[])[ID].is_ok());
     }
     // What cannot be read is said to be so, and does not start.
     for bad in [
@@ -3880,8 +3880,8 @@ fn a_runtime_runs_by_the_leave_for_its_vault() {
     let switch = scoria_vault::restricted::read_in(Some(config.path()), vault.root());
     let leave = switch.leave().unwrap();
     let (runtime, _) = Runtime::load_by_hand(leave, &vault, &enabled, |_| false, None);
-    assert!(runtime.commands().count() > 0 && runtime.may_run());
+    assert!(runtime.commands().count() > 0 && runtime.leave().unwrap().stands());
     write(true);
-    assert!(!runtime.may_run());
-    assert!(Runtime::default().may_run());
+    assert!(!runtime.leave().unwrap().stands());
+    assert!(Runtime::default().leave().is_none());
 }

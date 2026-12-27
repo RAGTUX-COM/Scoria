@@ -379,8 +379,38 @@ impl Manifest {
         if !valid_id(id) {
             return Err("invalid plugin id".into());
         }
+        let folder = (vault.root().join(vault.config_dir())).join("plugins");
+        let names = std::fs::read_dir(folder).into_iter().flatten().flatten();
+        spelled(
+            id,
+            names.filter_map(|entry| entry.file_name().into_string().ok()),
+        )?;
         let bytes = plugin_file(vault, id, "manifest.json", MAX_MANIFEST)?;
         Ok((Manifest::parse(id, &bytes)?, bytes))
+    }
+}
+
+/// Refuses the plugin `id` if its folder, among `folders`, has the name in
+/// other capitals, which a file system that ignores them opens all the
+/// same: one plugin would have two names, the list's and the folder's, and
+/// what is said of the one would not be said of the other.
+fn spelled(id: &str, mut folders: impl Iterator<Item = String>) -> Result<(), String> {
+    let mut other = None;
+    if folders.any(|name| {
+        let same = name == id;
+        if !same && name.eq_ignore_ascii_case(id) {
+            other = Some(name);
+        }
+        same
+    }) {
+        return Ok(());
+    }
+    match other {
+        Some(name) => Err(format!(
+            "its folder is named {name}, which is not its id to the letter"
+        )),
+        // None there: what reads the files says so.
+        None => Ok(()),
     }
 }
 
@@ -396,8 +426,9 @@ fn plugin_file(vault: &Vault, id: &str, file: &str, limit: usize) -> Result<Vec<
 /// The plugins in the vault that are Scoria's, by the folder each is in:
 /// the manifest the host would load it by, or why it would not load. A
 /// folder with a manifest that asks nothing of Scoria is Obsidian's
-/// business and is left out.
-pub fn installed(vault: &Vault) -> BTreeMap<String, Result<Manifest, String>> {
+/// business and is left out, unless Scoria's list has it `enabled`: then
+/// it is there with the reason it does not start.
+pub fn installed(vault: &Vault, enabled: &[String]) -> BTreeMap<String, Result<Manifest, String>> {
     let folder = vault.root().join(vault.config_dir()).join("plugins");
     let mut found = BTreeMap::new();
     for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
@@ -412,6 +443,12 @@ pub fn installed(vault: &Vault) -> BTreeMap<String, Result<Manifest, String>> {
         };
         if read.is_ok() || scorias() {
             found.insert(id, read);
+        }
+    }
+    for id in enabled {
+        if valid_id(id) && !found.contains_key(id) && !is_gone(vault, id) {
+            let read = Manifest::read(vault, id).map(|(manifest, _)| manifest);
+            found.insert(id.clone(), read);
         }
     }
     found
@@ -2964,11 +3001,11 @@ impl Runtime {
         Self::load_with(leave, vault, enabled, reserved, cache, false)
     }
 
-    /// Whether its plugins may still run: the leave they were loaded by
-    /// stands ([`Leave::stands`]). To be asked before anything is asked of
-    /// them. A runtime without any has nothing to be stopped.
-    pub fn may_run(&self) -> bool {
-        self.leave.as_ref().is_none_or(Leave::stands)
+    /// The leave its plugins were loaded by, to be looked at
+    /// ([`Leave::stands`]) before anything is asked of them. A runtime
+    /// without any plugin has none and nothing to be stopped.
+    pub fn leave(&self) -> Option<&Leave> {
+        self.leave.as_ref()
     }
 
     /// The epoch of this runtime's engine, to advance by hand; `None` for a
@@ -3829,6 +3866,18 @@ impl Runtime {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_folder_is_the_plugins_only_by_its_id_to_the_letter() {
+        let among = |names: &[&str]| {
+            let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
+            spelled("test-guest", names.into_iter())
+        };
+        assert!(among(&["other", "test-guest"]).is_ok());
+        assert!(among(&["TEST-guest", "test-guest"]).is_ok());
+        assert!(among(&[]).is_ok());
+        assert!(among(&["TEST-guest"]).unwrap_err().contains("TEST-guest"));
+    }
     use scoria::plugin::vault::Host as _;
 
     fn permissions(read_active: bool, write_active: bool, vault: bool) -> Permissions {

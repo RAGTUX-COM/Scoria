@@ -2084,6 +2084,13 @@ impl Editor {
         }
     }
 
+    /// Builds the widgets again from the text as it is: what draws a code
+    /// block has changed.
+    #[cfg(feature = "plugins")]
+    pub fn redraw(&mut self, cx: &mut Context<Self>) {
+        self.request_parse(cx);
+    }
+
     /// The vault's `types.json`, for the properties widget's type glyphs.
     pub fn set_property_types(&mut self, types: PropertyTypes) {
         self.property_types = types;

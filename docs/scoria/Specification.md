@@ -18204,6 +18204,33 @@ shares Obsidian's plugin folder, and the enabled list is a file of Scoria's own.
   Obsidian's `community-plugins.json` on purpose: an id listed there tells Obsidian to load a
   `main.js` the folder may not have, and Obsidian's own list is not taken as leave to run a
   component.
+- **Restricted mode** (2026-12-26). The enabled list is the vault's and arrives with it, so it
+  is not leave to run anything. That is an answer of the person at this machine, per vault, and
+  a vault nobody has answered for is restricted: no component is read, compiled or started, and
+  no command, hotkey, settings tab, menu row, code block, event or link of a plugin exists. The
+  enabled list is neither changed nor taken as an answer. Kept in Scoria's configuration folder
+  as `restricted-mode/<vault id>.json`, `{"path": "<folder>", "restricted": false}`, the path
+  being the vault folder's with every symlink resolved; unknown keys are kept.
+  - Only a record whose `path` is this folder and whose `restricted` is the literal `false` lets
+    plugins run. A vault moved, renamed or copied is another folder and starts restricted; one
+    opened through a symlink is the folder the link leads to. A different folder put at a path
+    already answered for inherits the answer, as it would in Obsidian; "Remove from list" in the
+    vault manager forgets it.
+  - A record that cannot be read or parsed, or names another folder, counts as restricted and is
+    not written over: turning plugins on fails with a notice naming the file.
+  - With the configuration folder inside the vault (a home folder opened as a vault) the vault
+    is always restricted, since whatever writes the vault could write the answer.
+  - Opening a vault that was never answered for and enables plugins raises one notice, "Restricted
+    mode is on, so the 1 community plugin that is enabled in this vault does not run. If you
+    trust the vault, turn community plugins on in Settings > Community plugins." After Restricted
+    mode was turned on by hand there is none, as Obsidian does not ask again then either.
+  - Settings > Community plugins has Obsidian's rows. Restricted, it is one row, "Allow community
+    plugins", with "Exit Restricted mode"; the question that follows is Scoria's own, names the
+    enabled plugins and what each may do, and starts with the keyboard on Cancel. Otherwise the
+    first row is "Restricted mode" with "Turn on" (Obsidian: "Turn on and reload"; Scoria stops
+    the plugins at once and reloads nothing).
+  - No command, link, command-line flag, plugin call or control-socket method turns it.
+    `state.vault.restricted_mode` on the control socket reports it.
 - **An enabled plugin that is gone** (2026-12-25). An id in the enabled list that is shaped
   like an id and has no `plugins/<id>/manifest.json` (no folder, or a folder without one) is
   missing, not a failure to load: Obsidian's Uninstall deletes the folder and leaves Scoria's
@@ -18687,7 +18714,8 @@ Observed beside Obsidian 1.15.1 on 2026-12-23 (`tools/obsidian-probe/shared-plug
   `enable-plugin-<vault id>`, the id being the vault's key in the data directory's
   `obsidian.json`: `true` with community plugins on, `false` once Restricted mode is turned back
   on, absent in a vault whose switch was never touched, which Obsidian treats as restricted.
-  Nothing under `.obsidian` changes with it. Scoria does not read it yet.
+  Nothing under `.obsidian` changes with it. Scoria does not read it: it has a switch of its own
+  ([[#Scoria plugins (experimental)]], **Restricted mode**).
 
 ## Observed when workspace.json is written, Obsidian 1.15.1
 

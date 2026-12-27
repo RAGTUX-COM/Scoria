@@ -21,8 +21,8 @@ use crate::text_input::{InputEvent, TextInput};
 use crate::theme::Theme;
 use gpui::{
     actions, anchored, deferred, div, prelude::*, px, uniform_list, App, Context, Entity,
-    EventEmitter, FocusHandle, Focusable, FontWeight, HighlightStyle, KeyBinding, ScrollStrategy,
-    SharedString, StyledText, Subscription, UniformListScrollHandle, Window,
+    EventEmitter, FocusHandle, Focusable, FontWeight, HighlightStyle, KeyBinding, KeyDownEvent,
+    ScrollStrategy, SharedString, StyledText, Subscription, UniformListScrollHandle, Window,
 };
 use scoria_search::fuzzy_match;
 use serde_json::{json, Value};
@@ -160,6 +160,11 @@ pub struct PromptSpec {
     /// (2026-11-15), and nor was the canvas's "File name" with its field
     /// focused (2026-10-25). A click on a button is the only answer then.
     pub no_enter: bool,
+    /// The button the keyboard starts on, for a question that is answered
+    /// from the keyboard button by button: Tab and the arrows go round the
+    /// buttons, Enter and Space press the one ringed, and a key held down
+    /// since before the question came up presses nothing.
+    pub keyboard: Option<usize>,
 }
 
 pub struct Prompt {
@@ -173,10 +178,30 @@ pub struct Prompt {
     /// The dropdown row's choice, and whether its list is open.
     choice: Option<usize>,
     choice_open: bool,
+    /// The button the keyboard is on ([`PromptSpec::keyboard`]).
+    at: Option<usize>,
     _subscriptions: Vec<Subscription>,
 }
 
 impl EventEmitter<PromptEvent> for Prompt {}
+
+/// What a key does where the buttons have the keyboard.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ButtonKey {
+    Move(usize),
+    Press,
+}
+
+/// What `key` does with the keyboard on button `at` of `count`.
+fn button_key(at: usize, count: usize, key: &str, shift: bool) -> Option<ButtonKey> {
+    let round = |by: usize| Some(ButtonKey::Move((at + by) % count.max(1)));
+    match (key, shift) {
+        ("tab", false) | ("right" | "down", false) => round(1),
+        ("tab", true) | ("left" | "up", false) => round(count.max(1) - 1),
+        ("enter" | "space", false) if at < count => Some(ButtonKey::Press),
+        _ => None,
+    }
+}
 
 impl Focusable for Prompt {
     fn focus_handle(&self, cx: &App) -> FocusHandle {
@@ -214,6 +239,7 @@ impl Prompt {
             scroll: UniformListScrollHandle::new(),
             choice: None,
             choice_open: false,
+            at: None,
             _subscriptions: subscriptions,
         }
     }
@@ -226,6 +252,7 @@ impl Prompt {
             _ => None,
         });
         self.choice_open = false;
+        self.at = spec.keyboard;
         self.spec = spec;
         self.input.update(cx, |i, cx| {
             i.set_placeholder(self.spec.placeholder.clone());
@@ -273,7 +300,10 @@ impl Prompt {
             "rows": shown,
             "rows_total": if total > shown.len() { Some(total) } else { None },
             "error": self.error,
+            "title": self.spec.title,
+            "detail": self.spec.detail,
             "buttons": buttons,
+            "keyboard": self.at.and_then(|at| buttons.get(at)),
             "fields": self.spec.rows.iter().map(|r| r.name().to_string()).collect::<Vec<_>>(),
             "choice": self.choice,
         })
@@ -335,8 +365,41 @@ impl Prompt {
         cx.emit(PromptEvent::Submit(value));
     }
 
+    fn press(&mut self, action: PromptAction, cx: &mut Context<Self>) {
+        match action {
+            PromptAction::Submit => self.submit(cx),
+            PromptAction::Secondary => cx.emit(PromptEvent::Secondary),
+            PromptAction::Tertiary => cx.emit(PromptEvent::Tertiary),
+            PromptAction::Cancel => cx.emit(PromptEvent::Cancel),
+        }
+    }
+
+    /// A key while the buttons have the keyboard.
+    fn key_down(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let Some(at) = self.at else {
+            return;
+        };
+        let m = &event.keystroke.modifiers;
+        if m.control || m.alt || m.platform || m.function {
+            return;
+        }
+        let buttons = self.buttons();
+        match button_key(at, buttons.len(), &event.keystroke.key, m.shift) {
+            Some(ButtonKey::Move(to)) => self.at = Some(to),
+            // The Enter that opened the question, still down, is no answer.
+            Some(ButtonKey::Press) if event.is_held => {}
+            Some(ButtonKey::Press) => self.press(buttons[at].action, cx),
+            None => return,
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
     fn confirm(&mut self, _: &Confirm, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.spec.no_enter {
+        // The key itself says whether it is held; the action does not.
+        if self.at.is_some() {
+            cx.propagate();
+        } else if !self.spec.no_enter {
             self.submit(cx);
         }
     }
@@ -654,6 +717,7 @@ impl Render for Prompt {
             .track_focus(&self.focus_handle(cx))
             .on_action(cx.listener(Self::confirm))
             .on_action(cx.listener(Self::dismiss))
+            .on_key_down(cx.listener(Self::key_down))
             .relative()
             .w(px(if settings { 560. } else { 480. }))
             .flex()
@@ -759,12 +823,18 @@ impl Render for Prompt {
                             }
                             els.push(
                                 button(ix, label, cta, danger, destructive, &theme)
-                                    .on_click(cx.listener(move |this, _, _, cx| match action {
-                                        PromptAction::Submit => this.submit(cx),
-                                        PromptAction::Secondary => cx.emit(PromptEvent::Secondary),
-                                        PromptAction::Tertiary => cx.emit(PromptEvent::Tertiary),
-                                        PromptAction::Cancel => cx.emit(PromptEvent::Cancel),
-                                    }))
+                                    .map(|d| {
+                                        crate::settings::ring_of(
+                                            d,
+                                            self.at == Some(ix),
+                                            true,
+                                            px(6.),
+                                            &theme,
+                                        )
+                                    })
+                                    .on_click(
+                                        cx.listener(move |this, _, _, cx| this.press(action, cx)),
+                                    )
                                     .into_any_element(),
                             );
                         }
@@ -775,5 +845,24 @@ impl Render for Prompt {
             Some(dialog) => dialog.child(prompt).into_any_element(),
             None => prompt.into_any_element(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_keys_of_a_question_go_round_its_buttons_and_press_one() {
+        let key = |at, key: &str, shift| button_key(at, 2, key, shift);
+        assert_eq!(key(1, "tab", false), Some(ButtonKey::Move(0)));
+        assert_eq!(key(0, "tab", false), Some(ButtonKey::Move(1)));
+        assert_eq!(key(0, "tab", true), Some(ButtonKey::Move(1)));
+        assert_eq!(key(1, "left", false), Some(ButtonKey::Move(0)));
+        assert_eq!(key(1, "enter", false), Some(ButtonKey::Press));
+        assert_eq!(key(0, "space", false), Some(ButtonKey::Press));
+        assert_eq!(key(0, "enter", true), None);
+        assert_eq!(key(0, "y", false), None);
+        assert_eq!(button_key(0, 0, "enter", false), None);
     }
 }

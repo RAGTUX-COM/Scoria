@@ -323,7 +323,7 @@ impl VaultManager {
                 cx.write_to_clipboard(gpui::ClipboardItem::new_string(row.id.to_string()));
             }
             RowItem::Reveal => cx.reveal_path(&row.path),
-            RowItem::Forget => match forget(&row.id) {
+            RowItem::Forget => match forget(&row.id, &row.path) {
                 Ok(()) => self.refresh(cx),
                 Err(err) => self.report(format!("Could not change the list: {err}"), cx),
             },
@@ -803,7 +803,12 @@ fn read_rows() -> Vec<Row> {
 }
 
 /// "Remove from list": the entry goes, the folder stays.
-fn forget(id: &str) -> std::io::Result<()> {
+///
+/// The answer about Restricted mode goes with it, as Obsidian's does, whose
+/// switch hangs on the id its list gave the vault: a folder opened there
+/// later, this one or another, starts restricted.
+fn forget(id: &str, root: &std::path::Path) -> std::io::Result<()> {
+    scoria_vault::restricted::forget(root).map_err(std::io::Error::other)?;
     let Some(mut registry) = VaultRegistry::open()? else {
         return Ok(());
     };

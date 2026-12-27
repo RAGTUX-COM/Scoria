@@ -128,6 +128,8 @@ mod open_address;
 mod plugin_link;
 mod plugin_text;
 mod release_notes;
+#[cfg(feature = "plugins")]
+mod restricted_mode;
 mod sudden_exit;
 #[cfg(unix)]
 pub use sudden_exit::copy_noted_unsaved;
@@ -735,6 +737,10 @@ pub struct VaultState {
     /// own, handed over when it loads the vault's plugins.
     #[cfg(feature = "plugins")]
     plugins: std::sync::OnceLock<SharedPlugins>,
+    /// Whether this vault's plugins may run on this machine, kept outside
+    /// the vault ([`restricted_mode`]).
+    #[cfg(feature = "plugins")]
+    restricted: RwLock<scoria_vault::restricted::Switch>,
 }
 
 /// The plugin runtime, shared between the workspace that runs commands and
@@ -1224,6 +1230,8 @@ impl VaultState {
             index_ms: started.elapsed().as_secs_f64() * 1000.0,
             #[cfg(feature = "plugins")]
             plugins: std::sync::OnceLock::new(),
+            #[cfg(feature = "plugins")]
+            restricted: RwLock::new(scoria_vault::restricted::read(root)),
         })
     }
 
@@ -5825,6 +5833,10 @@ impl Workspace {
                     SettingsEvent::RibbonMove { plugin, before } => {
                         this.move_ribbon_button(plugin, *before, cx)
                     }
+                    #[cfg(feature = "plugins")]
+                    SettingsEvent::RestrictedMode { root, on } => {
+                        this.set_restricted_mode(root, *on, cx)
+                    }
                     SettingsEvent::PluginSetting { plugin, id, value } => {
                         this.change_plugin_setting(plugin, id, value.clone(), cx)
                     }
@@ -6409,7 +6421,11 @@ impl Workspace {
         // Compiled plugins are kept beside Scoria's other files outside
         // the vault, never in it.
         let cache = scoria_vault::registry::config_dir().map(|dir| dir.join("plugin-cache"));
-        let (runtime, errors) = scoria_plugin::Runtime::load_cached(
+        // In Restricted mode the runtime is an empty one, and what follows
+        // takes down whatever the last one had put up.
+        let switch = state.restricted_mode_now();
+        let (runtime, errors) = restricted_mode::load(
+            &switch,
             &state.vault(),
             &state.native_plugins(),
             |id| RUNNABLE.contains(&id) || builtins.reserves_command(id),
@@ -6461,7 +6477,10 @@ impl Workspace {
             self.report(plugin_link::takeover_notice(takeover), cx);
         }
         // An enabled plugin whose folder is gone is no error: said once.
-        self.say_missing_plugins(&state.root, &missing, cx);
+        // In Restricted mode none was looked for.
+        if switch.allows_plugins() {
+            self.say_missing_plugins(&state.root, &missing, cx);
+        }
         // Settings, if it is up, lists the tabs of the plugins as loaded
         // now; closed, it asks when it next opens.
         if self.settings_window.is_some() || self.modal == Modal::Settings {
@@ -7129,6 +7148,8 @@ impl Workspace {
                 #[cfg(feature = "plugins")]
                 self.load_native_plugins(&state, cx);
                 self.rebuild_commands(&state, None, cx);
+                #[cfg(feature = "plugins")]
+                self.redraw_code_blocks(cx);
             }
             // The base theme, the accent, the CSS theme and the snippets
             // all live here: the registry is rebuilt at once rather than
@@ -7170,6 +7191,7 @@ impl Workspace {
         {
             self.load_native_plugins(&state, cx);
             self.rebuild_commands(&state, None, cx);
+            self.say_restricted(&state, cx);
         }
         self.embed_views.set_state(Some(state.clone()));
         self.report_left_copies(cx);
@@ -20162,6 +20184,13 @@ impl Workspace {
         );
         vault.insert("name".into(), json!(self.vault_name.to_string()));
         vault.insert("loaded".into(), json!(self.state.is_some()));
+        // Whether community plugins are kept from running here; null with
+        // no vault, and in a build without them.
+        #[cfg(feature = "plugins")]
+        let restricted = (self.state.as_ref()).map(|s| !s.restricted_mode().allows_plugins());
+        #[cfg(not(feature = "plugins"))]
+        let restricted = None::<bool>;
+        vault.insert("restricted_mode".into(), json!(restricted));
         vault.insert("menu_open".into(), json!(self.vault_menu_open));
         vault.insert(
             "loading".into(),

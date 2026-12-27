@@ -50,8 +50,9 @@ wasm-tools component new target/wasm32-unknown-unknown/release/scoria_example_pl
 On NixOS, `nix-shell -p lld wasm-tools` supplies the linker and wasm-tools.
 
 Copy `manifest.json` and `scoria.wasm` to `.obsidian/plugins/example-plugin/` in your vault,
-open Settings > Community plugins and enable Example Plugin. Its commands are in the command
-palette under "Example Plugin".
+open Settings > Community plugins and enable Example Plugin. The first time in a vault, the page
+has only "Exit Restricted mode": press it and answer "Turn on community plugins", and the
+installed plugins are listed. Its commands are in the command palette under "Example Plugin".
 
 ## Make your own
 
@@ -148,7 +149,9 @@ either handler or both, and Scoria calls them in the order things happened.
 
 Scoria keeps its enabled ids in the configuration folder's `scoria-community-plugins.json`. It
 does not run Obsidian's JS plugins or take Obsidian's enabled list as leave to run a component.
-The list is part of the vault and can sync, so enable only components you trust. After
+The list is part of the vault and can sync, so it does not start anything by itself: each vault
+is in Restricted mode until you turn that off on this machine, and a vault you moved, copied or
+opened on another machine asks again. Turn it off only for vaults whose plugins you trust. After
 replacing a component, disable and re-enable the plugin or reopen the vault.
 
 ## The settings tab

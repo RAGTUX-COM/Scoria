@@ -6,6 +6,7 @@ mod config_merge;
 pub mod ops;
 pub mod recovery;
 pub mod registry;
+pub mod restricted;
 #[cfg(any(target_os = "macos", windows))]
 mod system_trash;
 pub mod unique;

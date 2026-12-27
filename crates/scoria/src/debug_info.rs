@@ -8,7 +8,7 @@
 //! line, a blank line before `RECOMMENDATIONS:`, a final newline — and
 //! the values are Scoria's own. A line that would name something Scoria
 //! does not have (an installer apart from the app, an account, an insider
-//! channel, community plugins it runs) is left out rather than filled
+//! channel) is left out rather than filled
 //! with Obsidian's words; the first line names Scoria and its version, so
 //! a report pasted from it can never be mistaken for one from Obsidian.
 
@@ -47,6 +47,9 @@ pub struct SystemInfo {
     pub community_theme: Option<String>,
     /// How many names `enabledCssSnippets` lists.
     pub snippets: usize,
+    /// Whether the vault's community plugins are kept from running; always,
+    /// in a build that has no plugin host.
+    pub restricted: bool,
 }
 
 /// `Base theme:`'s value. `moonstone` reads "light" and a missing key or
@@ -78,9 +81,10 @@ pub fn debug_text(info: &SystemInfo) -> String {
         ),
         format!("\tCommunity theme: {}", theme.unwrap_or("none")),
         format!("\tSnippets enabled: {}", info.snippets),
-        // Scoria runs no community plugin, whatever the vault enables:
-        // it is always what Obsidian calls restricted mode.
-        "\tRestricted mode: on".to_string(),
+        format!(
+            "\tRestricted mode: {}",
+            if info.restricted { "on" } else { "off" }
+        ),
         String::new(),
         "RECOMMENDATIONS:".to_string(),
     ];
@@ -263,6 +267,7 @@ mod tests {
             base_theme: None,
             community_theme: None,
             snippets: 0,
+            restricted: true,
         }
     }
 
@@ -323,6 +328,11 @@ mod tests {
         };
         assert!(debug_text(&empty).contains("\tCommunity theme: none\n"));
         assert!(debug_text(&empty).ends_with("\tnone\n"));
+        let allowed = SystemInfo {
+            restricted: false,
+            ..fresh()
+        };
+        assert!(debug_text(&allowed).contains("\tRestricted mode: off\n"));
     }
 
     #[test]

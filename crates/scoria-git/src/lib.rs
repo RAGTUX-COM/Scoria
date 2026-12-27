@@ -29,6 +29,7 @@ pub enum Operation {
     Sync,
 }
 
+#[derive(Debug)]
 pub enum Outcome {
     Status(String),
     Diff {
@@ -43,6 +44,12 @@ pub enum Outcome {
         left_out: Vec<String>,
     },
     Pulled,
+    /// A pull, or the one in a sync, stopped at a merge conflict. Nothing
+    /// was pushed, and the merge is there to be finished or undone.
+    Conflicted {
+        /// The files in conflict, as paths in the vault. Never empty.
+        files: Vec<String>,
+    },
     Pushed,
     Synced {
         left_out: Vec<String>,
@@ -287,8 +294,16 @@ fn answer(args: &[&str], output: Output) -> Result<Vec<u8>, String> {
     if output.status.success() {
         Ok(output.stdout)
     } else {
-        let detail = String::from_utf8_lossy(&output.stderr);
-        let detail = detail.trim();
+        // Some failures, a merge's conflicts among them, are told on the
+        // standard output alone.
+        let (told, said) = (
+            String::from_utf8_lossy(&output.stderr),
+            String::from_utf8_lossy(&output.stdout),
+        );
+        let detail = match told.trim() {
+            "" => said.trim(),
+            told => told,
+        };
         Err(format!(
             "git {} failed ({}): {detail}",
             args[0], output.status
@@ -363,8 +378,9 @@ fn commit(permit: &Permit) -> Result<(bool, Vec<String>), String> {
 const UNENTERED: &str = "--ignore-submodules=dirty";
 
 /// Fetches and merges, as `git pull` does, with a look in between at what
-/// is to be merged.
-fn pull(permit: &Permit) -> Result<(), String> {
+/// is to be merged. Answers the files the merge stopped at, which is then
+/// left for the person to finish; none when it went through.
+fn pull(permit: &Permit) -> Result<Vec<String>, String> {
     git(permit, &["fetch", "--no-recurse-submodules"])?;
     let heads = fetched(permit)?;
     if heads.is_empty() {
@@ -374,11 +390,31 @@ fn pull(permit: &Permit) -> Result<(), String> {
     if git(permit, &["rev-parse", "--quiet", "--verify", "HEAD"]).is_ok() {
         nested::refuse_merge_within(permit, &heads)?;
     }
-    git(
+    let merged = git(
         permit,
         &["merge", "--ff", "--no-edit", "--no-autostash", "FETCH_HEAD"],
-    )?;
-    Ok(())
+    );
+    match merged {
+        Ok(_) => Ok(Vec::new()),
+        // One that failed for another reason has no unmerged files, since
+        // nothing is pulled over those there were.
+        Err(why) => match unmerged(permit) {
+            Ok(files) if !files.is_empty() => Ok(files),
+            _ => Err(why),
+        },
+    }
+}
+
+/// The files in conflict, each once.
+fn unmerged(permit: &Permit) -> Result<Vec<String>, String> {
+    // `<mode> <object> <stage>\t<path>`, a line for each side that has it.
+    let listed = git(permit, &["ls-files", "--unmerged", "-z"])?;
+    let mut files: Vec<String> = (listed.split('\0'))
+        .filter_map(|line| line.split_once('\t'))
+        .map(|(_, path)| path.to_string())
+        .collect();
+    files.dedup();
+    Ok(files)
 }
 
 /// The commits that the last fetch brought for this branch.
@@ -447,7 +483,10 @@ impl Operation {
                 Outcome::Committed { made, left_out }
             }
             Self::Pull => {
-                pull(permit)?;
+                let files = pull(permit)?;
+                if !files.is_empty() {
+                    return Ok(Outcome::Conflicted { files });
+                }
                 Outcome::Pulled
             }
             Self::Push => {
@@ -457,7 +496,10 @@ impl Operation {
             Self::Sync => {
                 git(permit, &["rev-parse", "--verify", "@{upstream}"])?;
                 let (_, left_out) = commit(permit)?;
-                pull(permit)?;
+                let files = pull(permit)?;
+                if !files.is_empty() {
+                    return Ok(Outcome::Conflicted { files });
+                }
                 push(permit)?;
                 Outcome::Synced { left_out }
             }
@@ -705,7 +747,10 @@ mod tests {
             Operation::Sync.run_at(&a),
             Ok(Outcome::Synced { .. })
         ));
-        assert!(Operation::Sync.run_at(&b).is_err());
+        match Operation::Sync.run_at(&b) {
+            Ok(Outcome::Conflicted { files }) => assert_eq!(files, ["Note.md"]),
+            other => panic!("not a conflict: {other:?}"),
+        }
         assert_eq!(
             run(&remote, &["rev-parse", "main"]),
             run(&a, &["rev-parse", "HEAD"])
@@ -715,6 +760,59 @@ mod tests {
             assert!(message(operation.run_at(&b)).contains("already in progress"));
         }
         assert!(Operation::Status.run_at(&b).is_ok());
+    }
+
+    #[test]
+    fn a_pull_names_each_file_in_conflict_once() {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let (_, a, b) = clones(dir.path());
+        for name in ["Été 1.md", "Gone.md"] {
+            std::fs::write(a.join(name), "one\n").expect("a note");
+        }
+        assert!(Operation::Sync.run_at(&a).is_ok());
+        assert!(matches!(Operation::Pull.run_at(&b), Ok(Outcome::Pulled)));
+        for (clone, text) in [(&a, "from a\n"), (&b, "from b\n")] {
+            for name in ["Note.md", "Été 1.md"] {
+                std::fs::write(clone.join(name), text).expect("a note");
+            }
+        }
+        // Changed on one side and deleted on the other, and a file that merges.
+        std::fs::write(a.join("Gone.md"), "from a\n").expect("a note");
+        std::fs::remove_file(b.join("Gone.md")).expect("a note to delete");
+        std::fs::write(a.join("Fine.md"), "from a\n").expect("a note");
+        assert!(Operation::Sync.run_at(&a).is_ok());
+        assert!(Operation::Commit.run_at(&b).is_ok());
+        match Operation::Pull.run_at(&b) {
+            Ok(Outcome::Conflicted { files }) => {
+                assert_eq!(files, ["Gone.md", "Note.md", "Été 1.md"]);
+            }
+            other => panic!("not a conflict: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_merge_that_fails_without_a_conflict_says_why() {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let (_, a, b) = clones(dir.path());
+        std::fs::write(a.join("New.md"), "from a\n").expect("a note");
+        assert!(Operation::Sync.run_at(&a).is_ok());
+        // Not committed, so the merge will not write over it.
+        std::fs::write(b.join("New.md"), "from b\n").expect("a note");
+        let why = message(Operation::Pull.run_at(&b));
+        assert!(why.contains("New.md"), "{why}");
+    }
+
+    #[test]
+    fn a_failure_told_on_the_standard_output_is_not_blank() {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let (_, a, b) = clones(dir.path());
+        std::fs::write(a.join("Note.md"), "from a\n").expect("a note");
+        assert!(Operation::Sync.run_at(&a).is_ok());
+        std::fs::write(b.join("Note.md"), "from b\n").expect("a note");
+        assert!(Operation::Commit.run_at(&b).is_ok());
+        run(&b, &["fetch", "--quiet"]);
+        let why = git(&allow(&b), &["merge", "FETCH_HEAD"]).expect_err("a conflict");
+        assert!(why.contains("CONFLICT") && why.contains("Note.md"), "{why}");
     }
 
     #[test]

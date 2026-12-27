@@ -117,7 +117,11 @@ git config --local scoria.autoSyncMinutes 15
 
 Set the interval to `0` and reopen the vault to disable it. Scoria reads the setting itself, without
 running Git. Pull can merge divergent
-branches. If a merge conflicts, resolve it with Git before running sync again.
+branches. If a merge conflicts, nothing is pushed and the notice names the first three files in
+conflict. Resolve them and commit in a terminal, or undo the merge there with `git merge --abort`,
+before running sync again. (Until 2026-12-27 the notice gave no reason: Git tells of conflicts on
+its standard output, and only the standard error was shown. Any other failure that Git tells of
+there alone is now shown from there.)
 
 ## Releases
 

@@ -56,24 +56,38 @@ fn impossible(why: &str) -> String {
     )
 }
 
-/// `done`, and the folders a commit left out: three by name, each cut short,
-/// since the vault chose the names.
-fn with_left_out(done: &str, left_out: &[String]) -> String {
+/// Three of `paths` by name, each cut short, since the vault chose the names,
+/// and how many more there are.
+fn named(paths: &[String]) -> String {
     const NAMED: usize = 3;
-    if left_out.is_empty() {
-        return done.to_string();
-    }
-    let mut names: Vec<String> = (left_out.iter().take(NAMED))
+    let mut names: Vec<String> = (paths.iter().take(NAMED))
         .map(|name| format!("\u{201c}{}\u{201d}", shown_start(name, 80)))
         .collect();
-    if left_out.len() > NAMED {
-        names.push(format!("{} more", left_out.len() - NAMED));
+    if paths.len() > NAMED {
+        names.push(format!("{} more", paths.len() - NAMED));
+    }
+    names.join(", ")
+}
+
+/// What is said of a merge that stopped at a conflict. Scoria commits nothing
+/// while a merge is open, so both ways out are a terminal's.
+fn conflict_notice(files: &[String]) -> String {
+    format!(
+        "Git could not merge the changes it pulled. In conflict: {}. Resolve this and commit in a terminal, or undo the merge there with git merge --abort.",
+        named(files)
+    )
+}
+
+/// `done`, and the folders a commit left out.
+fn with_left_out(done: &str, left_out: &[String]) -> String {
+    if left_out.is_empty() {
+        return done.to_string();
     }
     let why = match left_out.len() {
         1 => "a Git repository of its own",
         _ => "Git repositories of their own",
     };
-    format!("{done}. Left out, as {why}: {}", names.join(", "))
+    format!("{done}. Left out, as {why}: {}", named(left_out))
 }
 
 impl Workspace {
@@ -334,6 +348,7 @@ impl Workspace {
                         ws.report(with_left_out(done, &left_out), cx);
                     }
                     Ok(Outcome::Pulled) => ws.report("Git pull complete", cx),
+                    Ok(Outcome::Conflicted { files }) => ws.report(conflict_notice(&files), cx),
                     Ok(Outcome::Pushed) => ws.report("Git push complete", cx),
                     Ok(Outcome::Synced { left_out }) => {
                         ws.report(with_left_out("Vault synchronized", &left_out), cx);
@@ -377,6 +392,20 @@ mod tests {
         );
         let many = with_left_out("Done", &names(&["a", &"x".repeat(500), "c", "d", "e"]));
         assert!(many.ends_with("\u{201c}c\u{201d}, 2 more") && many.chars().count() < 200);
+    }
+
+    #[test]
+    fn a_conflict_is_told_with_its_files_and_the_ways_out() {
+        let files = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+        let text = conflict_notice(&files(&["Daily/a\nb.md"]));
+        assert!(text.contains("In conflict: \u{201c}Daily/a‹U+000A›b.md\u{201d}. "));
+        assert!(text.contains("commit in a terminal") && text.contains("git merge --abort"));
+        let long = "x".repeat(500);
+        let text = conflict_notice(&files(&[&long, &long, &long, "d", "e"]));
+        assert!(
+            text.contains(", 2 more. ") && text.chars().count() < 450,
+            "{text}"
+        );
     }
 
     /// Every operation goes by the name its command has in the palette,

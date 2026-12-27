@@ -99,6 +99,14 @@ this vault...** asks without running anything, and **Git: Stop allowing Git in t
 the answer back. The answer is per machine and folder, never in the vault; the rules are in
 [[Specification#Vault Git (Scoria's own)]].
 
+A folder in the vault that is a Git repository of its own (a clone among the notes, a submodule) is
+left out: Commit all changes and Commit and sync name it in their notice and do not record a new
+commit of it, and Git runs nothing in it. Commit a submodule's new commit from a terminal, or add
+the folder to `.gitignore`.
+
+A new `std::process::Command::new` fails CI's clippy (`clippy.toml`): each known one carries an
+`allow` with its reason. Git is started by `scoria_git` alone, with a `Permit`.
+
 Enable periodic commit and sync in a vault's local repository config and reopen
 the vault to apply the setting:
 
@@ -212,7 +220,8 @@ reads the files from the disk itself:
 | | `editor:focus-right`, a line appended to `Alpha.md` by the check itself | the left group's editor holds the line, clean, and the file is as written |
 | `git-consent` | a vault that arrives with a `.git` folder asking for auto-sync and naming a hook and a file system monitor in the vault | the notice, `state.vault.git_allowed` false and `git_auto_sync` `waiting` |
 | | `scoria-git:commit`, Enter on the question (Cancel) | as before, and no program of the vault's ran |
-| | again with Tab first | the commit made, its hook run, `git_auto_sync` `on` |
+| | again with Tab and Enter in one `keys` | the question still open, the keyboard on Allow, nothing run |
+| | Enter once it takes an answer | the commit made, its hook run, `git_auto_sync` `on`, the notice gone |
 | | `scoria-git:withdraw`, `scoria-git:commit` | `waiting` again, and the question again |
 
 The quit key is sent as `secondary-q`, which gpui resolves to Cmd+Q on macOS and Ctrl+Q elsewhere,

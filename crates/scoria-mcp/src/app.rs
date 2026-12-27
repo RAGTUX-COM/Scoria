@@ -471,6 +471,7 @@ impl App {
             };
             shell_command(&exec(&line))
         } else {
+            #[allow(clippy::disallowed_methods)] // Scoria, as this server was configured
             let mut command = Command::new(&self.config.bin);
             command.args(argv);
             command
@@ -567,6 +568,7 @@ impl Drop for App {
 
 /// The platform's shell, given one command line: `sh -c` where there is one,
 /// Windows PowerShell on Windows.
+#[allow(clippy::disallowed_methods)] // the line this server was configured with
 fn shell_command(line: &str) -> Command {
     #[cfg(unix)]
     {

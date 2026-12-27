@@ -43,14 +43,10 @@ fn follow(base: &Path, written: &str) -> Option<PathBuf> {
     (!elsewhere(&path) || elsewhere(base)).then_some(path)
 }
 
-/// A file's text; nothing for one that is no plain file (a pipe would be
-/// waited on) or is not text.
+/// A file's text; nothing for one that is no plain file, is too long or is
+/// not text.
 fn read(file: &Path) -> Option<String> {
-    let meta = std::fs::metadata(file).ok()?;
-    if !meta.is_file() || meta.len() > MOST {
-        return None;
-    }
-    String::from_utf8(std::fs::read(file).ok()?).ok()
+    String::from_utf8(scoria_vault::read_at_most(file, MOST).ok()?).ok()
 }
 
 /// The last value of `section.key` (both in lower case) in a configuration
@@ -189,5 +185,26 @@ mod tests {
         assert_eq!(auto_sync_interval(dir.path()), None);
         std::fs::write(dir.path().join(".git"), "gitdir: nowhere\n").expect("a file");
         assert_eq!(auto_sync_interval(dir.path()), None);
+    }
+
+    /// A received vault can lead each file read here to one that says it is
+    /// empty and never ends. Opening the vault read it until memory ran out.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_file_without_an_end_is_not_read() {
+        let endless = "/proc/self/pagemap";
+        let link = |at: PathBuf| std::os::unix::fs::symlink(endless, at).expect("a link");
+        let dir = tempfile::tempdir().expect("a temp dir");
+        for name in ["config", "file", "common", "linked"] {
+            std::fs::create_dir(dir.path().join(name)).expect("a folder");
+        }
+        std::fs::create_dir(dir.path().join("config/.git")).expect("a folder");
+        link(dir.path().join("config/.git/config"));
+        link(dir.path().join("file/.git"));
+        std::fs::write(dir.path().join("common/.git"), "gitdir: ../linked\n").expect("a file");
+        link(dir.path().join("linked/commondir"));
+        for vault in ["config", "file", "common"] {
+            assert_eq!(auto_sync_interval(&dir.path().join(vault)), None, "{vault}");
+        }
     }
 }

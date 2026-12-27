@@ -33,6 +33,9 @@ use std::path::{Component, Path, PathBuf};
 /// The folder under the configuration folder.
 pub const FOLDER: &str = "git-allowed";
 
+/// A record longer than this is none.
+const MOST: u64 = 1 << 20;
+
 /// Whether Git may run in a vault.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Answer {
@@ -291,7 +294,7 @@ fn read_record(file: &Path) -> Option<Record> {
     if !std::fs::symlink_metadata(file).ok()?.is_file() {
         return None;
     }
-    serde_json::from_slice(&std::fs::read(file).ok()?).ok()
+    serde_json::from_slice(&crate::read_at_most(file, MOST).ok()?).ok()
 }
 
 /// Whether anything in `vault` (canonical) has a say in where `path` leads:

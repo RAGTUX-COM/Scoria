@@ -2821,6 +2821,7 @@ pub fn show_in_system_explorer(absolute: &Path) -> Result<(), String> {
     let last = commands.len().saturating_sub(1);
     let mut err = String::new();
     for (ix, reveal) in commands.into_iter().enumerate() {
+        #[allow(clippy::disallowed_methods)] // the desktop's file manager, by a name of Scoria's
         let mut command = Command::new(reveal.program);
         command
             .args(&reveal.args)
@@ -2858,7 +2859,9 @@ pub fn open_folder(dir: &Path) -> Result<(), String> {
     } else {
         "xdg-open"
     };
-    Command::new(program)
+    #[allow(clippy::disallowed_methods)] // the desktop's file manager, by a name of Scoria's
+    let mut command = Command::new(program);
+    command
         .arg(dir)
         .stdin(Stdio::null())
         .stdout(Stdio::null())

@@ -5,17 +5,19 @@
 //! programs, so the vault has no part in how it looks: it is drawn in
 //! Scoria's own light or dark colours and font, which no CSS theme, snippet,
 //! accent or font setting of the vault changes. The one thing it shows that
-//! the vault chose is its folder's path, made plain, and that is the folder
-//! the answer is for. The keyboard starts on Cancel, and for a moment no key
+//! the vault chose is its folder's name and path, made plain and short, and
+//! that is the folder the answer is for. The buttons are in the window
+//! whatever its size and however long the text. The keyboard starts on Cancel, and for a moment no key
 //! is taken but Escape: a vault can bind the command that raises this to any
 //! key, and an Enter held down or typed for a note is no answer.
 
 use crate::a11y::Accessible;
 use crate::open_link::{restarts_hold, shown, Hold, HOLD};
 use crate::theme::{Theme, FONT_UI_SMALL};
+use crate::workspace::content_size;
 use gpui::{
     actions, div, prelude::*, px, App, ClickEvent, Context, EventEmitter, FocusHandle, Focusable,
-    FontWeight, KeyBinding, SharedString, Window,
+    FontWeight, KeyBinding, Pixels, ScrollHandle, SharedString, Size, Window,
 };
 use scoria_git::Operation;
 use scoria_vault::git_consent::Asked;
@@ -24,7 +26,14 @@ use std::time::{Duration, Instant};
 
 actions!(
     git_question,
-    [Dismiss, Activate, NextControl, PreviousControl]
+    [
+        Dismiss,
+        Activate,
+        NextControl,
+        PreviousControl,
+        ScrollUp,
+        ScrollDown
+    ]
 );
 
 pub fn bind_keys(cx: &mut App) {
@@ -37,6 +46,10 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("right", NextControl, ctx),
         KeyBinding::new("shift-tab", PreviousControl, ctx),
         KeyBinding::new("left", PreviousControl, ctx),
+        KeyBinding::new("up", ScrollUp, ctx),
+        KeyBinding::new("pageup", ScrollUp, ctx),
+        KeyBinding::new("down", ScrollDown, ctx),
+        KeyBinding::new("pagedown", ScrollDown, ctx),
     ]);
 }
 
@@ -76,7 +89,57 @@ const TITLE: &str = "Allow Git to run in this vault?";
 const WARNING: &str = "Git runs programs that a vault's own files can name, such as hooks and filters. If someone else gave you this vault, allowing Git lets them run any program on this computer.";
 const ADVICE: &str = "Allow it only if you set up Git here yourself, or trust whoever did.";
 const FOLDER_LABEL: &str = "Vault folder";
-const SCOPE: &str = "Scoria remembers this for this folder on this computer, whatever its Git configuration says later. It covers the Git commands and, if the vault is set to sync by itself, auto-sync, which then starts. To take it back, run \u{201c}Git: Stop allowing Git in this vault\u{201d}.";
+const SCOPE: &str = "Scoria remembers this for this folder on this computer, whatever its Git configuration says later. It covers the Git commands and, if the vault is set to sync by itself, auto-sync, which then starts. It does not cover other Git repositories in folders inside the vault: Git does not run in those, and leaves them out of a commit. To take it back, run \u{201c}Git: Stop allowing Git in this vault\u{201d}.";
+
+const MORE: &str = "Scroll down for the rest";
+
+/// The most characters of the folder's name and of its path that are drawn.
+const NAME: usize = 120;
+const PATH: usize = 160;
+
+/// Where the workspace puts a modal below the window's top edge, and what
+/// is left free on the other sides.
+pub(crate) const TOP: f32 = 90.;
+const MARGIN: f32 = 16.;
+
+/// What the question has around its text: border, padding, the title, two
+/// gaps and the buttons.
+const AROUND: f32 = 2. + 32. + LINE + 24. + BUTTON;
+const LINE: f32 = 19.;
+const BUTTON: f32 = 30.;
+
+/// The question's width and the most height of its text in a window whose
+/// content has this size.
+fn room(window: Size<Pixels>) -> (Pixels, Pixels) {
+    (
+        px((f32::from(window.width) - 2. * MARGIN).clamp(0., 480.)),
+        px((f32::from(window.height) - TOP - MARGIN - AROUND).max(0.)),
+    )
+}
+
+/// `text`, which [`shown`] wrote, with its middle left out if it is longer
+/// than `most` characters. A character written as its number is whole or
+/// left out.
+fn elided(text: &str, most: usize) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    if chars.len() <= most {
+        return text.to_string();
+    }
+    let mut start = most / 2;
+    let mut end = chars.len() - most / 2;
+    if let Some(open) = chars[..start].iter().rposition(|c| *c == '‹') {
+        if !chars[open..start].contains(&'›') {
+            start = open;
+        }
+    }
+    if let Some(close) = chars[end..].iter().position(|c| *c == '›') {
+        if !chars[end..end + close].contains(&'‹') {
+            end += close + 1;
+        }
+    }
+    let part = |chars: &[char]| chars.iter().collect::<String>();
+    format!("{} … {}", part(&chars[..start]), part(&chars[end..]))
+}
 
 pub struct GitQuestion {
     focus_handle: FocusHandle,
@@ -85,6 +148,9 @@ pub struct GitQuestion {
     /// What Enter and Space press.
     at: Control,
     hold: Hold,
+    scroll: ScrollHandle,
+    /// Whether some of the text is below what is in view.
+    more: bool,
 }
 
 impl EventEmitter<GitQuestionEvent> for GitQuestion {}
@@ -103,6 +169,8 @@ impl GitQuestion {
             then: None,
             at: Control::Cancel,
             hold: Hold::default(),
+            scroll: ScrollHandle::new(),
+            more: false,
         }
     }
 
@@ -116,6 +184,8 @@ impl GitQuestion {
         self.asked = Some(asked);
         self.then = then;
         self.at = Control::Cancel;
+        self.scroll = ScrollHandle::new();
+        self.more = false;
         self.hold = Hold::from(Instant::now());
         self.redraw_after_hold(cx);
         window.focus(&self.focus_handle, cx);
@@ -148,6 +218,14 @@ impl GitQuestion {
             .unwrap_or_default()
     }
 
+    /// The folder's own name, which a long path must not push out of sight.
+    fn name(&self) -> String {
+        let name = (self.asked.as_ref())
+            .and_then(|asked| Some(asked.folder().file_name()?.to_string_lossy().into_owned()))
+            .unwrap_or_default();
+        elided(&shown(&name), NAME)
+    }
+
     /// The paragraphs under the folder.
     fn after(&self) -> Vec<String> {
         let mut after = vec![ADVICE.to_string(), SCOPE.to_string()];
@@ -164,7 +242,9 @@ impl GitQuestion {
         json!({
             "title": TITLE,
             "text": WARNING,
+            "name": self.name(),
             "folder": self.folder(),
+            "more": self.more,
             "detail": self.after(),
             "held": self.hold.holding(Instant::now()),
             "buttons": [Control::Allow.label(), Control::Cancel.label()],
@@ -175,8 +255,34 @@ impl GitQuestion {
     fn step(&mut self, cx: &mut Context<Self>) {
         if self.takes(cx) {
             self.at = self.at.other();
+            // An Enter right behind the Tab is typing, not an answer.
+            if self.at == Control::Allow {
+                self.hold = Hold::from(Instant::now());
+                self.redraw_after_hold(cx);
+            }
             cx.notify();
         }
+    }
+
+    fn scroll_by(&mut self, down: f32, cx: &mut Context<Self>) {
+        let mut offset = self.scroll.offset();
+        offset.y = (offset.y - px(down)).clamp(-self.scroll.max_offset().y, px(0.));
+        self.scroll.set_offset(offset);
+        cx.notify();
+    }
+
+    /// Looks, once this frame is laid out, whether there is more text below.
+    fn look_for_more(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let this = cx.entity();
+        window.on_next_frame(move |_, cx| {
+            this.update(cx, |this, cx| {
+                let more = -this.scroll.offset().y + px(1.) < this.scroll.max_offset().y;
+                if this.more != more {
+                    this.more = more;
+                    cx.notify();
+                }
+            });
+        });
     }
 
     fn press(&mut self, control: Control, cx: &mut Context<Self>) {
@@ -207,10 +313,12 @@ fn own_theme(dark: bool) -> Theme {
 }
 
 impl Render for GitQuestion {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = own_theme(cx.global::<Theme>().dark);
         let t = &theme.tokens;
         let held = self.hold.holding(Instant::now());
+        self.look_for_more(window, cx);
+        let (width, height) = room(content_size(window));
         let button = |id: &'static str, control: Control| {
             let here = self.at == control;
             div()
@@ -218,7 +326,7 @@ impl Render for GitQuestion {
                 .when(held && control == Control::Allow, |d| d.opacity(0.4))
                 .a11y_button(control.label())
                 .a11y_keyboard(here)
-                .h(px(30.))
+                .h(px(BUTTON))
                 .px(px(14.))
                 .flex()
                 .items_center()
@@ -235,9 +343,13 @@ impl Render for GitQuestion {
                 .child(control.label())
                 .on_click(cx.listener(move |this, event, _, cx| this.clicked(control, event, cx)))
         };
-        let folder = self.folder();
+        let name = self.name();
+        let folder = elided(&self.folder(), PATH);
         let after = self.after();
-        let said = format!("{WARNING}\n{FOLDER_LABEL}: {folder}\n{}", after.join("\n"));
+        let said = format!(
+            "{WARNING}\n{FOLDER_LABEL}: {name}\n{folder}\n{}",
+            after.join("\n")
+        );
         div()
             .id("git-question")
             .a11y_dialog(Some(TITLE.into()), Some(said.into()))
@@ -261,7 +373,9 @@ impl Render for GitQuestion {
                     cx.emit(GitQuestionEvent::Cancel);
                 }
             }))
-            .w(px(480.))
+            .on_action(cx.listener(|this, _: &ScrollUp, _, cx| this.scroll_by(-60., cx)))
+            .on_action(cx.listener(|this, _: &ScrollDown, _, cx| this.scroll_by(60., cx)))
+            .w(width)
             .flex()
             .flex_col()
             .gap(px(12.))
@@ -274,42 +388,70 @@ impl Render for GitQuestion {
             .font_family(theme.ui_font.clone())
             .font_weight(FontWeight::NORMAL)
             .text_size(px(FONT_UI_SMALL))
-            .line_height(px(19.))
+            .line_height(px(LINE))
             .text_color(t.text_normal)
             .child(
                 div()
+                    .flex_none()
                     .text_size(px(15.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(TITLE),
             )
-            .child(WARNING)
             .child(
                 div()
+                    .id("git-question-text")
+                    .max_h(height)
+                    .overflow_y_scroll()
+                    .track_scroll(&self.scroll)
                     .flex()
                     .flex_col()
-                    .gap(px(4.))
-                    .child(div().text_color(t.text_muted).child(FOLDER_LABEL))
+                    .gap(px(12.))
+                    .child(div().flex_none().child(WARNING))
                     .child(
                         div()
-                            .id("git-question-folder")
-                            .max_h(px(120.))
-                            .overflow_y_scroll()
-                            .px(px(10.))
-                            .py(px(6.))
-                            .rounded(px(5.))
-                            .border_1()
-                            .border_color(t.background_modifier_border)
-                            .whitespace_normal()
-                            .child(SharedString::from(folder)),
+                            .flex_none()
+                            .flex()
+                            .flex_col()
+                            .gap(px(4.))
+                            .child(div().text_color(t.text_muted).child(FOLDER_LABEL))
+                            .child(
+                                div()
+                                    .px(px(10.))
+                                    .py(px(6.))
+                                    .rounded(px(5.))
+                                    .border_1()
+                                    .border_color(t.background_modifier_border)
+                                    .whitespace_normal()
+                                    .child(
+                                        div()
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .child(SharedString::from(name)),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_color(t.text_muted)
+                                            .child(SharedString::from(folder)),
+                                    ),
+                            ),
+                    )
+                    .children(
+                        (after.into_iter())
+                            .map(|line| div().flex_none().child(SharedString::from(line))),
                     ),
             )
-            .children((after.into_iter()).map(|line| div().child(SharedString::from(line))))
             .child(
                 div()
+                    .flex_none()
                     .flex()
                     .flex_row()
-                    .justify_end()
+                    .items_center()
                     .gap(px(8.))
+                    .child(
+                        div()
+                            .flex_1()
+                            .text_color(t.text_muted)
+                            .when(self.more, |d| d.child(MORE)),
+                    )
                     .child(button("git-question-allow", Control::Allow))
                     .child(button("git-question-cancel", Control::Cancel)),
             )
@@ -344,5 +486,31 @@ mod tests {
     fn the_keyboard_goes_between_the_two_buttons() {
         assert_eq!(Control::Cancel.other(), Control::Allow);
         assert_eq!(Control::Allow.other(), Control::Cancel);
+    }
+
+    #[test]
+    fn the_question_stays_in_the_window() {
+        let at = |w: f32, h: f32| room(gpui::size(px(w), px(h)));
+        assert_eq!(at(1400., 900.), (px(480.), px(687.)));
+        assert_eq!(at(700., 420.), (px(480.), px(207.)));
+        // The smallest a vault's window gets.
+        assert_eq!(at(480., 320.), (px(448.), px(107.)));
+        assert_eq!(at(0., 0.), (px(0.), px(0.)));
+    }
+
+    #[test]
+    fn a_long_path_keeps_both_ends() {
+        assert_eq!(elided("/a/b", 4), "/a/b");
+        let long = format!("/home/{}/vault", "x".repeat(500));
+        let short = elided(&long, 40);
+        assert!(short.starts_with("/home/x") && short.ends_with("x/vault"));
+        assert!(short.chars().count() <= 43);
+        // No number is cut in two, wherever the cut falls.
+        let hidden = shown(&"a\u{202e}".repeat(40));
+        for most in 2..80 {
+            let short = elided(&hidden, most);
+            let rest = short.replace("‹U+202E›", "").replace(['a', '…', ' '], "");
+            assert_eq!(rest, "", "{most}: {short}");
+        }
     }
 }

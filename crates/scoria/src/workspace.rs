@@ -4179,6 +4179,18 @@ pub(crate) fn traffic_light_strip(window: &Window) -> Option<gpui::Stateful<gpui
     })
 }
 
+/// The size of what [`client_frame`] frames: the window's without the margin
+/// its shadow is in.
+pub(crate) fn content_size(window: &Window) -> gpui::Size<Pixels> {
+    let mut size = crate::zoom::window_size(window);
+    if let Decorations::Client { tiling } = window.window_decorations() {
+        let margins = |a: bool, b: bool| FRAME_SHADOW * f32::from(u8::from(!a) + u8::from(!b));
+        size.width -= margins(tiling.left, tiling.right);
+        size.height -= margins(tiling.top, tiling.bottom);
+    }
+    size
+}
+
 /// Scoria's own window frame, for a window the desktop was asked to leave
 /// bare: a margin of [`FRAME_SHADOW`] around the content holds a soft
 /// shadow and the resize handles, and the content gets a one pixel border.
@@ -5003,6 +5015,8 @@ pub struct Workspace {
     git_timer: Option<Task<()>>,
     /// What the vault's auto-sync is doing.
     git_auto_sync: vault_git::AutoSync,
+    /// The notice that says auto-sync waits, to take down once it does not.
+    git_waits: Option<String>,
     /// Git was refused in this window, but the record could not be removed.
     git_refused_here: bool,
     /// Whether the startup flags have been applied. A client driving the
@@ -6170,6 +6184,7 @@ impl Workspace {
             git_busy: false,
             git_timer: None,
             git_auto_sync: vault_git::AutoSync::Off,
+            git_waits: None,
             git_refused_here: false,
             started: false,
             _subscriptions: subscriptions,
@@ -12618,6 +12633,7 @@ impl Workspace {
             return;
         };
         let absolute = state.vault().absolute(path);
+        #[allow(clippy::disallowed_methods)] // the desktop's opener, on a file the person chose
         let mut command = if cfg!(target_os = "macos") {
             std::process::Command::new("open")
         } else if cfg!(target_os = "windows") {
@@ -22022,7 +22038,7 @@ impl Workspace {
                         .flex_row()
                         .justify_center()
                         .items_start()
-                        .pt(px(90.))
+                        .pt(px(crate::git_question::TOP))
                         .child(child)
                         .into_any_element(),
                 )

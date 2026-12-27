@@ -76,6 +76,7 @@ fn main() -> ExitCode {
         binary.display(),
         vault.display()
     );
+    #[allow(clippy::disallowed_methods)] // the app that is checked
     let child = Command::new(&binary)
         .arg(&vault)
         .arg("--control")
@@ -159,6 +160,7 @@ fn drive(
     // Whatever else the caller wants checked while the window is up: on
     // Linux, CI looks at the X server's pixels.
     if let Some(program) = before_quit {
+        #[allow(clippy::disallowed_methods)] // what CI named on the command line
         let status = Command::new(program)
             .status()
             .map_err(|e| format!("cannot run {}: {e}", program.display()))?;

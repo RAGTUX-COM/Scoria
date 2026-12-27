@@ -1937,6 +1937,32 @@ fn same_config_value(old: &serde_json::Value, new: &serde_json::Value) -> bool {
     }
 }
 
+/// The bytes of a plain file, at most `most` of them: for a file nobody has
+/// vouched for. What it is is asked of the file that was opened, and its
+/// length is counted as it is read, since what the system says of it need
+/// not be so: a link into `/proc` leads to files that report no length and
+/// have no end. A pipe is not waited on.
+pub fn read_at_most(file: &Path, most: u64) -> std::io::Result<Vec<u8>> {
+    use std::io::Read;
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NONBLOCK | libc::O_NOCTTY);
+    }
+    let open = options.open(file)?;
+    if !open.metadata()?.is_file() {
+        return Err(std::io::Error::other("not a file"));
+    }
+    let mut bytes = Vec::new();
+    open.take(most + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > most {
+        return Err(std::io::Error::other("too long"));
+    }
+    Ok(bytes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1990,6 +2016,7 @@ mod tests {
         let Ok(dir) = std::env::var("SCORIA_TEST_FULL_DISK") else {
             let dir = tempfile::tempdir().unwrap();
             std::fs::write(dir.path().join("Note.md"), "old\n".repeat(1000)).unwrap();
+            #[allow(clippy::disallowed_methods)] // this test, once more
             let run = std::process::Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", NAME])
                 .env("SCORIA_TEST_FULL_DISK", dir.path())
@@ -3747,5 +3774,29 @@ mod tests {
         assert!(layouts_equal(&a, &a.clone()));
         let bare = serde_json::json!({ "main": {} });
         assert!(layouts_equal(&bare, &bare.clone()));
+    }
+
+    #[test]
+    fn a_file_is_read_up_to_a_length_and_no_further() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("a");
+        std::fs::write(&file, "12345").unwrap();
+        assert_eq!(read_at_most(&file, 5).unwrap(), b"12345");
+        assert!(read_at_most(&file, 4).is_err());
+        assert!(read_at_most(dir.path(), 5).is_err());
+        #[cfg(unix)]
+        {
+            let pipe = dir.path().join("pipe");
+            let c = std::ffi::CString::new(pipe.to_str().unwrap()).unwrap();
+            assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
+            assert!(read_at_most(&pipe, 5).is_err());
+        }
+        // Says it is empty, and never ends.
+        #[cfg(target_os = "linux")]
+        {
+            let endless = Path::new("/proc/self/pagemap");
+            assert_eq!(std::fs::metadata(endless).unwrap().len(), 0);
+            assert!(read_at_most(endless, 1 << 16).is_err());
+        }
     }
 }

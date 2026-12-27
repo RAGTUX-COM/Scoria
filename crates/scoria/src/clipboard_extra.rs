@@ -103,6 +103,7 @@ mod linux {
     /// Runs `program` and returns its stdout, or `None` when it is missing,
     /// fails or overruns the deadline.
     fn run(program: &str, args: &[&str]) -> Option<Vec<u8>> {
+        #[allow(clippy::disallowed_methods)] // the clipboard's own reader, no program of a vault's
         let mut child = Command::new(program)
             .args(args)
             .stdin(Stdio::null())
@@ -199,6 +200,7 @@ mod linux {
         // wl-copy reads its input, forks a child to serve the selection and
         // exits, so the wait is short; the child outlives it, as the copy
         // must.
+        #[allow(clippy::disallowed_methods)] // the clipboard's own writer
         let child = Command::new("wl-copy")
             .args(["--type", "image/png"])
             .stdin(Stdio::piped())

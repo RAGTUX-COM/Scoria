@@ -10330,6 +10330,7 @@ impl Render for SettingsWindow {
 /// not hand itself back to the one that started it.
 pub(crate) fn start_scoria_on(root: &std::path::Path) -> std::io::Result<()> {
     let exe = std::env::current_exe()?;
+    #[allow(clippy::disallowed_methods)] // Scoria itself
     let mut new = std::process::Command::new(exe);
     new.arg(root).arg("--new-window").spawn().map(|_| ())
 }

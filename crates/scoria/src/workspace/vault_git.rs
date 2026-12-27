@@ -56,6 +56,26 @@ fn impossible(why: &str) -> String {
     )
 }
 
+/// `done`, and the folders a commit left out: three by name, each cut short,
+/// since the vault chose the names.
+fn with_left_out(done: &str, left_out: &[String]) -> String {
+    const NAMED: usize = 3;
+    if left_out.is_empty() {
+        return done.to_string();
+    }
+    let mut names: Vec<String> = (left_out.iter().take(NAMED))
+        .map(|name| format!("\u{201c}{}\u{201d}", shown_start(name, 80)))
+        .collect();
+    if left_out.len() > NAMED {
+        names.push(format!("{} more", left_out.len() - NAMED));
+    }
+    let why = match left_out.len() {
+        1 => "a Git repository of its own",
+        _ => "Git repositories of their own",
+    };
+    format!("{done}. Left out, as {why}: {}", names.join(", "))
+}
+
 impl Workspace {
     /// The permit for the vault that is open.
     fn git_permit(&self) -> Result<Permit, Refusal> {
@@ -73,6 +93,9 @@ impl Workspace {
     /// here, and says so if it is not. Nothing of the vault runs to find out.
     pub(super) fn start_git_timer(&mut self, root: PathBuf, cx: &mut Context<Self>) {
         self.git_auto_sync = AutoSync::Off;
+        if let Some(text) = self.git_waits.take() {
+            self.notices.expire_text(&text);
+        }
         self.git_timer = Some(cx.spawn(async move |this, cx| {
             let Some(interval) = cx
                 .background_executor()
@@ -109,7 +132,9 @@ impl Workspace {
             }
             Err(refusal) => {
                 self.git_auto_sync = AutoSync::Waiting;
-                self.report(waiting_notice(interval, &refusal), cx);
+                let text = waiting_notice(interval, &refusal);
+                self.git_waits = Some(text.clone());
+                self.report(text, cx);
                 false
             }
         }
@@ -301,11 +326,18 @@ impl Workspace {
                             ws.report("Git diff copied", cx);
                         }
                     }
-                    Ok(Outcome::Committed(true)) => ws.report("Vault committed", cx),
-                    Ok(Outcome::Committed(false)) => ws.report("No Git changes to commit", cx),
+                    Ok(Outcome::Committed { made, left_out }) => {
+                        let done = match made {
+                            true => "Vault committed",
+                            false => "No Git changes to commit",
+                        };
+                        ws.report(with_left_out(done, &left_out), cx);
+                    }
                     Ok(Outcome::Pulled) => ws.report("Git pull complete", cx),
                     Ok(Outcome::Pushed) => ws.report("Git push complete", cx),
-                    Ok(Outcome::Synced) => ws.report("Vault synchronized", cx),
+                    Ok(Outcome::Synced { left_out }) => {
+                        ws.report(with_left_out("Vault synchronized", &left_out), cx);
+                    }
                     Err(message) => ws.report(message, cx),
                 }
             })
@@ -333,6 +365,18 @@ mod tests {
             waiting_notice(minutes(1), &why),
             "This vault is set to commit and sync with Git every minute. That is off: a‹U+000A›b."
         );
+    }
+
+    #[test]
+    fn folders_left_out_of_a_commit_are_named_plainly() {
+        let names = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+        assert_eq!(with_left_out("Done", &[]), "Done");
+        assert_eq!(
+            with_left_out("Done", &names(&["a\nb"])),
+            "Done. Left out, as a Git repository of its own: \u{201c}a‹U+000A›b\u{201d}"
+        );
+        let many = with_left_out("Done", &names(&["a", &"x".repeat(500), "c", "d", "e"]));
+        assert!(many.ends_with("\u{201c}c\u{201d}, 2 more") && many.chars().count() < 200);
     }
 
     /// Every operation goes by the name its command has in the palette,

@@ -5,14 +5,17 @@
 //! allowed it in ([`scoria_vault::git_consent`]). A [`Permit`] is that
 //! answer, every operation needs one, and every process asks it again.
 
+mod nested;
 mod settings;
 
 pub use settings::auto_sync_interval;
 
 use scoria_vault::git_consent::{self, Answer, Asked};
+use std::ffi::{OsStr, OsString};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
+use std::sync::{mpsc, Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -28,11 +31,22 @@ pub enum Operation {
 
 pub enum Outcome {
     Status(String),
-    Diff { staged: String, unstaged: String },
-    Committed(bool),
+    Diff {
+        staged: String,
+        unstaged: String,
+    },
+    Committed {
+        /// Whether there was anything to commit.
+        made: bool,
+        /// The folders that were left out, since each is a repository of its
+        /// own, as paths in the vault. Their names are the vault's words.
+        left_out: Vec<String>,
+    },
     Pulled,
     Pushed,
-    Synced,
+    Synced {
+        left_out: Vec<String>,
+    },
 }
 
 /// Why there is no [`Permit`].
@@ -80,10 +94,19 @@ const LOCAL: Duration = Duration::from_secs(60);
 /// How long one that talks to a remote may: a push held up by a prompt
 /// nobody can answer must not keep the vault's Git commands busy for good.
 const NETWORK: Duration = Duration::from_secs(300);
+/// How long what Git wrote is waited for once Git has exited. It is all in
+/// the pipe by then; what still holds the pipe open is a program that a
+/// hook left running.
+const GRACE: Duration = Duration::from_secs(1);
 
 /// Starts Git in a vault: the only place that does, and `permit` is asked
 /// again first.
-fn invoke(permit: &Permit, args: &[&str], limit: Duration) -> io::Result<Output> {
+fn invoke(
+    permit: &Permit,
+    args: &[&str],
+    more: &[OsString],
+    limit: Duration,
+) -> io::Result<Output> {
     permit.ask().map_err(|why| {
         let why = match why {
             Refusal::NotAllowed => "it is not allowed in this vault on this machine".to_string(),
@@ -95,14 +118,32 @@ fn invoke(permit: &Permit, args: &[&str], limit: Duration) -> io::Result<Output>
     // started. What else its configuration names (hooks, filters, the ssh
     // command, credential helpers, signing) does what somebody set it up
     // for, and is what a yes allows.
-    let args: Vec<&str> = ["-c", "core.fsmonitor=false"]
-        .into_iter()
-        .chain(args.iter().copied())
-        .collect();
+    //
+    // A repository inside this one was not asked about. What Git would do
+    // in it is turned off here where a setting does that, and by each
+    // command's own arguments where the vault's settings would win.
+    let args: Vec<OsString> = [
+        "-c",
+        "core.fsmonitor=false",
+        "-c",
+        "submodule.recurse=false",
+        "-c",
+        "diff.ignoreSubmodules=dirty",
+        "-c",
+        "diff.submodule=short",
+        "-c",
+        "status.submoduleSummary=false",
+    ]
+    .into_iter()
+    .chain(args.iter().copied())
+    .map(OsString::from)
+    .chain(more.iter().cloned())
+    .collect();
     spawn(&permit.folder, &args, limit)
 }
 
-fn spawn(root: &Path, args: &[&str], limit: Duration) -> io::Result<Output> {
+#[allow(clippy::disallowed_methods)] // the one place that starts Git
+fn spawn(root: &Path, args: &[impl AsRef<OsStr>], limit: Duration) -> io::Result<Output> {
     let mut command = Command::new("git");
     command
         .current_dir(root)
@@ -131,8 +172,8 @@ fn spawn(root: &Path, args: &[&str], limit: Duration) -> io::Result<Output> {
             break status;
         }
         if Instant::now() >= deadline {
-            // The readers are left behind on purpose: a helper Git started
-            // may outlive it holding the pipes, and joining would wait on it.
+            // The pipes are not waited on: a helper Git started may outlive
+            // it holding them.
             let _ = child.kill();
             let _ = child.wait();
             return Err(io::Error::new(
@@ -145,33 +186,76 @@ fn spawn(root: &Path, args: &[&str], limit: Duration) -> io::Result<Output> {
     };
     Ok(Output {
         status,
-        stdout: stdout.join().unwrap_or_default(),
-        stderr: stderr.join().unwrap_or_default(),
+        stdout: stdout.finish(GRACE),
+        stderr: stderr.finish(GRACE),
     })
 }
 
-/// Reads a pipe to its end on a thread of its own, so a child that fills
-/// one never blocks while the other is being read.
-fn drain(pipe: Option<impl Read + Send + 'static>) -> thread::JoinHandle<Vec<u8>> {
+/// A pipe being read on a thread of its own, so a child that fills one never
+/// blocks while the other is being read.
+struct Drain {
+    bytes: Arc<Mutex<Vec<u8>>>,
+    /// Hangs up when the pipe has ended.
+    ended: mpsc::Receiver<()>,
+}
+
+impl Drain {
+    /// What was read, once the pipe has ended or `grace` has passed. The
+    /// thread then keeps nothing more, and goes at the next thing it reads.
+    fn finish(self, grace: Duration) -> Vec<u8> {
+        let _ = self.ended.recv_timeout(grace);
+        std::mem::take(&mut *self.bytes.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+}
+
+fn drain(mut pipe: Option<impl Read + Send + 'static>) -> Drain {
+    let bytes = Arc::new(Mutex::new(Vec::new()));
+    let (open, ended) = mpsc::channel();
+    // Gone with the `Drain`, which is how the thread knows nobody listens.
+    let kept = Arc::downgrade(&bytes);
     thread::spawn(move || {
-        let mut bytes = Vec::new();
-        if let Some(mut pipe) = pipe {
-            let _ = pipe.read_to_end(&mut bytes);
+        let _open = open;
+        let mut some = [0; 8192];
+        while let Some(pipe) = &mut pipe {
+            match pipe.read(&mut some) {
+                Ok(0) => break,
+                Ok(n) => match kept.upgrade() {
+                    Some(bytes) => (bytes.lock().unwrap_or_else(PoisonError::into_inner))
+                        .extend_from_slice(&some[..n]),
+                    None => break,
+                },
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+                Err(_) => break,
+            }
         }
-        bytes
-    })
+    });
+    Drain { bytes, ended }
 }
 
 fn git(permit: &Permit, args: &[&str]) -> Result<String, String> {
+    git_or(permit, args, &[], None)
+}
+
+/// [`git`] with paths after its arguments, which need not be text, and an
+/// exit code beside 0 that is no failure.
+fn git_or(
+    permit: &Permit,
+    args: &[&str],
+    paths: &[OsString],
+    fine: Option<i32>,
+) -> Result<String, String> {
     let limit = if matches!(args[0], "pull" | "push") {
         NETWORK
     } else {
         LOCAL
     };
-    let output = invoke(permit, args, limit).map_err(|error| match error.kind() {
+    let output = invoke(permit, args, paths, limit).map_err(|error| match error.kind() {
         io::ErrorKind::TimedOut => format!("git {} timed out: {error}", args[0]),
         _ => format!("Could not run Git: {error}"),
     })?;
+    if fine.is_some() && output.status.code() == fine {
+        return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
+    }
     answer(args, output)
 }
 
@@ -225,30 +309,63 @@ fn require_ready(permit: &Permit) -> Result<(), String> {
     Ok(())
 }
 
-fn commit(permit: &Permit) -> Result<bool, String> {
-    if git(
+/// Commits every change but those in repositories inside this one, which
+/// are named.
+fn commit(permit: &Permit) -> Result<(bool, Vec<String>), String> {
+    let nested = nested::find(permit)?;
+    git_or(
         permit,
-        &["status", "--porcelain=v1", "--untracked-files=normal"],
-    )?
-    .is_empty()
-    {
-        return Ok(false);
+        &["add", "--all", "--no-ignore-errors", "--", "."],
+        &nested::excluded(&nested)?,
+        // What it exits with, everything added, over a repository that an
+        // earlier commit took in though the vault ignores the folder it is
+        // in. Every failure to add something is a 128.
+        Some(1),
+    )?;
+    // Asked before the commit and not left to it: a commit with nothing to
+    // commit reports on the whole tree, and looks into other repositories
+    // for that.
+    let staged = git(
+        permit,
+        &[
+            "diff",
+            "--cached",
+            "--name-only",
+            "--no-ext-diff",
+            UNENTERED,
+        ],
+    )?;
+    let made = !staged.is_empty();
+    if made {
+        git(permit, &["commit", "-m", "Update vault from Scoria"])?;
     }
-    git(permit, &["add", "--all", "--", "."])?;
-    git(permit, &["commit", "-m", "Update vault from Scoria"])?;
-    Ok(true)
+    Ok((made, nested::named(&nested)))
 }
+
+/// Only which commit another repository inside this one is at is looked at,
+/// not what is in it, for which Git would run there.
+const UNENTERED: &str = "--ignore-submodules=dirty";
 
 fn pull(permit: &Permit) -> Result<(), String> {
     git(
         permit,
-        &["pull", "--ff", "--no-rebase", "--no-edit", "--no-autostash"],
+        &[
+            "pull",
+            "--ff",
+            "--no-rebase",
+            "--no-edit",
+            "--no-autostash",
+            "--no-recurse-submodules",
+        ],
     )?;
     Ok(())
 }
 
 fn push(permit: &Permit) -> Result<(), String> {
-    git(permit, &["push", "--no-follow-tags"])?;
+    git(
+        permit,
+        &["push", "--no-follow-tags", "--no-recurse-submodules"],
+    )?;
     Ok(())
 }
 
@@ -273,15 +390,26 @@ impl Operation {
             require_ready(permit)?;
         }
         let outcome = match self {
-            Self::Status => Outcome::Status(git(permit, &["status", "--short", "--branch"])?),
-            Self::Diff => Outcome::Diff {
-                staged: git(
-                    permit,
-                    &["diff", "--no-ext-diff", "--no-textconv", "--cached"],
-                )?,
-                unstaged: git(permit, &["diff", "--no-ext-diff", "--no-textconv"])?,
-            },
-            Self::Commit => Outcome::Committed(commit(permit)?),
+            Self::Status => {
+                Outcome::Status(git(permit, &["status", "--short", "--branch", UNENTERED])?)
+            }
+            Self::Diff => {
+                let diff = [
+                    "diff",
+                    "--no-ext-diff",
+                    "--no-textconv",
+                    UNENTERED,
+                    "--submodule=short",
+                ];
+                Outcome::Diff {
+                    staged: git(permit, &[&diff[..], &["--cached"]].concat())?,
+                    unstaged: git(permit, &diff)?,
+                }
+            }
+            Self::Commit => {
+                let (made, left_out) = commit(permit)?;
+                Outcome::Committed { made, left_out }
+            }
             Self::Pull => {
                 pull(permit)?;
                 Outcome::Pulled
@@ -292,10 +420,10 @@ impl Operation {
             }
             Self::Sync => {
                 git(permit, &["rev-parse", "--verify", "@{upstream}"])?;
-                commit(permit)?;
+                let (_, left_out) = commit(permit)?;
                 pull(permit)?;
                 push(permit)?;
-                Outcome::Synced
+                Outcome::Synced { left_out }
             }
         };
         Ok(outcome)
@@ -368,7 +496,7 @@ mod tests {
         std::fs::write(a.join("Note.md"), "one\n").expect("a note");
         assert!(matches!(
             Operation::Commit.run_at(&a),
-            Ok(Outcome::Committed(true))
+            Ok(Outcome::Committed { made: true, .. })
         ));
         let url = remote.to_str().expect("a UTF-8 path");
         run(&a, &["remote", "add", "origin", url]);
@@ -415,17 +543,17 @@ mod tests {
         std::fs::write(dir.path().join("Note.md"), "one\n").expect("a note");
         assert!(matches!(
             Operation::Commit.run_at(dir.path()),
-            Ok(Outcome::Committed(true))
+            Ok(Outcome::Committed { made: true, .. })
         ));
         assert!(matches!(
             Operation::Commit.run_at(dir.path()),
-            Ok(Outcome::Committed(false))
+            Ok(Outcome::Committed { made: false, .. })
         ));
         std::fs::write(dir.path().join("Note.md"), "two\n").expect("a note");
         std::fs::write(dir.path().join("New.md"), "new\n").expect("a note");
         assert!(matches!(
             Operation::Commit.run_at(dir.path()),
-            Ok(Outcome::Committed(true))
+            Ok(Outcome::Committed { made: true, .. })
         ));
         assert_eq!(run(dir.path(), &["status", "--porcelain=v1"]), "");
         assert_eq!(
@@ -482,10 +610,19 @@ mod tests {
         let (_, a, b) = clones(dir.path());
         std::fs::write(a.join("FromA.md"), "a\n").expect("a note");
         std::fs::write(b.join("FromB.md"), "b\n").expect("a note");
-        assert!(matches!(Operation::Sync.run_at(&a), Ok(Outcome::Synced)));
+        assert!(matches!(
+            Operation::Sync.run_at(&a),
+            Ok(Outcome::Synced { .. })
+        ));
         // The histories have diverged: this one merges, then pushes.
-        assert!(matches!(Operation::Sync.run_at(&b), Ok(Outcome::Synced)));
-        assert!(matches!(Operation::Sync.run_at(&a), Ok(Outcome::Synced)));
+        assert!(matches!(
+            Operation::Sync.run_at(&b),
+            Ok(Outcome::Synced { .. })
+        ));
+        assert!(matches!(
+            Operation::Sync.run_at(&a),
+            Ok(Outcome::Synced { .. })
+        ));
         for clone in [&a, &b] {
             assert!(clone.join("FromA.md").is_file());
             assert!(clone.join("FromB.md").is_file());
@@ -502,7 +639,10 @@ mod tests {
         let (remote, a, b) = clones(dir.path());
         std::fs::write(a.join("Note.md"), "from a\n").expect("a note");
         std::fs::write(b.join("Note.md"), "from b\n").expect("a note");
-        assert!(matches!(Operation::Sync.run_at(&a), Ok(Outcome::Synced)));
+        assert!(matches!(
+            Operation::Sync.run_at(&a),
+            Ok(Outcome::Synced { .. })
+        ));
         assert!(Operation::Sync.run_at(&b).is_err());
         assert_eq!(
             run(&remote, &["rev-parse", "main"]),
@@ -553,6 +693,7 @@ mod tests {
         let error = invoke(
             &allow(dir.path()),
             &["-c", "alias.hang=!sleep 5", "hang"],
+            &[],
             Duration::from_millis(200),
         )
         .expect_err("the limit passes first");
@@ -616,7 +757,7 @@ mod tests {
         Operation::Status.run(&permit).expect("a status");
         assert!(matches!(
             Operation::Commit.run(&permit),
-            Ok(Outcome::Committed(true))
+            Ok(Outcome::Committed { made: true, .. })
         ));
         assert!(hook.exists() && !monitor.exists());
 
@@ -631,7 +772,221 @@ mod tests {
         assert!(!hook.exists() && !monitor.exists());
     }
 
+    /// A hook that leaves a program running, which holds Git's output open:
+    /// Git is done when Git is, not when that is.
+    #[cfg(unix)]
+    #[test]
+    fn a_program_a_hook_leaves_behind_is_not_waited_for() {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        repository(dir.path());
+        std::fs::create_dir(dir.path().join("hooks")).expect("a folder");
+        program(
+            &dir.path().join("hooks/post-commit"),
+            "echo said\nsleep 20 &",
+        );
+        run(dir.path(), &["config", "core.hooksPath", "hooks"]);
+        let started = Instant::now();
+        assert!(matches!(
+            Operation::Commit.run_at(dir.path()),
+            Ok(Outcome::Committed { made: true, .. })
+        ));
+        assert!(started.elapsed() < Duration::from_secs(10));
+        // What was written up to then is there.
+        let args = ["-c", "alias.x=!echo said; sleep 20 &", "x"];
+        let output = spawn(dir.path(), &args, LOCAL).expect("git runs");
+        assert_eq!(output.stdout, b"said\n");
+    }
+
+    #[cfg(unix)]
+    fn program(file: &Path, text: &str) {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::write(file, format!("#!/bin/sh\n{text}\n")).expect("a script");
+        std::fs::set_permissions(file, std::fs::Permissions::from_mode(0o755)).expect("a program");
+    }
+
+    /// A repository at `root` that names a program of its own wherever Git
+    /// takes one, each noting itself in `log`.
+    #[cfg(unix)]
+    fn hostile(root: &Path, log: &Path) {
+        repository(root);
+        std::fs::write(root.join("b.md"), "b\n").expect("a note");
+        run(root, &["add", "."]);
+        run(root, &["commit", "--quiet", "-m", "theirs"]);
+        std::fs::create_dir_all(root.join(".git/theirs")).expect("a folder");
+        std::fs::write(root.join(".git/info/attributes"), "* filter=x diff=x\n")
+            .expect("the attributes");
+        for name in [
+            "clean",
+            "monitor",
+            "diff",
+            "pre-commit",
+            "commit-msg",
+            "post-commit",
+            "post-index-change",
+            "reference-transaction",
+            "post-checkout",
+            "post-merge",
+            "pre-push",
+            "pre-auto-gc",
+        ] {
+            let rest = if name == "clean" { "\nexec cat" } else { "" };
+            let text = format!("echo '{name}' >> '{}'{rest}", log.display());
+            program(&root.join(".git/theirs").join(name), &text);
+        }
+        for (key, value) in [
+            ("filter.x.clean", ".git/theirs/clean"),
+            ("diff.x.textconv", ".git/theirs/diff"),
+            ("diff.external", ".git/theirs/diff"),
+            ("core.fsmonitor", ".git/theirs/monitor"),
+            ("core.hooksPath", ".git/theirs"),
+        ] {
+            run(root, &["config", key, value]);
+        }
+        // As unpacked from an archive: Git has to read the file again, and
+        // through the filter.
+        let file = std::fs::File::options()
+            .write(true)
+            .open(root.join("b.md"))
+            .expect("the note");
+        file.set_modified(std::time::UNIX_EPOCH + Duration::from_secs(1_600_000_000))
+            .expect("a date");
+    }
+
+    /// A yes is for the vault's repository. One inside it, be it a folder
+    /// that arrived, one an earlier commit took in, or a registered
+    /// submodule that the vault's configuration has Git look into, is not
+    /// entered by any operation.
+    #[cfg(unix)]
+    #[test]
+    fn no_program_of_a_repository_inside_the_vault_runs() {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let (_, a, b) = clones(dir.path());
+        let log = dir.path().join("ran");
+        let ran = || std::fs::read_to_string(&log).unwrap_or_default();
+        for name in ["taken in", "sub"] {
+            hostile(&a.join(name), &log);
+        }
+        std::fs::write(
+            a.join(".gitmodules"),
+            "[submodule \"sub\"]\n\tpath = sub\n\turl = ../sub\n\tignore = none\n",
+        )
+        .expect("the submodules");
+        run(&a, &["add", "--", ".gitmodules", "taken in", "sub"]);
+        run(&a, &["commit", "--quiet", "-m", "an earlier one"]);
+        run(&a, &["push", "--quiet"]);
+        for (key, value) in [
+            ("submodule.sub.ignore", "none"),
+            ("submodule.sub.active", "true"),
+            ("diff.ignoreSubmodules", "none"),
+            ("diff.submodule", "diff"),
+            ("status.submoduleSummary", "true"),
+            ("submodule.recurse", "true"),
+            ("fetch.recurseSubmodules", "true"),
+            ("push.recurseSubmodules", "on-demand"),
+        ] {
+            run(&a, &["config", key, value]);
+        }
+        std::fs::create_dir_all(a.join("Deep/er")).expect("a folder");
+        hostile(&a.join("Deep/er/[got] *"), &log);
+        // Git as it is run in a terminal does enter them.
+        run(&a, &["status", "--short"]);
+        assert!(
+            ran().contains("clean"),
+            "the attack is no attack: {}",
+            ran()
+        );
+        let _ = std::fs::remove_file(&log);
+        for name in ["taken in", "sub"] {
+            hostile_again(&a.join(name));
+        }
+
+        // The other clone has moved on, the registered submodule too.
+        run(&b, &["pull", "--quiet"]);
+        std::fs::write(b.join("FromB.md"), "b\n").expect("a note");
+        run(&b, &["rm", "--quiet", "--cached", "--", "taken in"]);
+        run(&b, &["add", "FromB.md"]);
+        run(&b, &["commit", "--quiet", "-m", "from b"]);
+        run(&b, &["push", "--quiet"]);
+
+        let nobody = |what: &str| assert_eq!(ran(), "", "after {what}");
+        for round in ["one", "two", "three"] {
+            std::fs::write(a.join("Note.md"), format!("{round}\n")).expect("a note");
+            for (what, operation) in [
+                ("status", Operation::Status),
+                ("diff", Operation::Diff),
+                ("commit", Operation::Commit),
+                ("commit with nothing to commit", Operation::Commit),
+                ("sync", Operation::Sync),
+                ("pull", Operation::Pull),
+                ("push", Operation::Push),
+            ] {
+                if let Err(why) = operation.run_at(&a) {
+                    panic!("{what}: {why}");
+                }
+                nobody(what);
+            }
+        }
+        // What is left out is said, and the rest arrived.
+        match Operation::Commit.run_at(&a) {
+            Ok(Outcome::Committed { made, left_out }) => {
+                assert!(!made);
+                assert_eq!(left_out, ["Deep/er/[got] *", "sub", "taken in"]);
+            }
+            Ok(_) => panic!("no commit"),
+            Err(why) => panic!("no commit: {why}"),
+        }
+        run(&b, &["pull", "--quiet"]);
+        assert_eq!(
+            std::fs::read_to_string(b.join("Note.md")).expect("the note"),
+            "three\n"
+        );
+        assert!(!run(&a, &["ls-files"]).contains("Deep"));
+
+        // An ignored one is left out and not named.
+        std::fs::write(a.join(".gitignore"), "Deep\n").expect("a file");
+        match Operation::Commit.run_at(&a) {
+            Ok(Outcome::Committed { made, left_out }) => {
+                assert!(made);
+                assert_eq!(left_out, ["sub", "taken in"]);
+            }
+            Ok(_) => panic!("no commit"),
+            Err(why) => panic!("no commit: {why}"),
+        }
+        nobody("the last commit");
+
+        // Ignored, but taken in all the same.
+        run(&a, &["add", "--force", "Deep/er/[got] *"]);
+        run(&a, &["commit", "--quiet", "-m", "by force"]);
+        let _ = std::fs::remove_file(&log);
+        hostile_again(&a.join("Deep/er/[got] *"));
+        std::fs::write(a.join("Beside.md"), "new\n").expect("a note");
+        for operation in [
+            Operation::Status,
+            Operation::Diff,
+            Operation::Commit,
+            Operation::Sync,
+        ] {
+            if let Err(why) = operation.run_at(&a) {
+                panic!("{operation:?}: {why}");
+            }
+            nobody("the forced one");
+        }
+        assert!(run(&a, &["ls-tree", "--name-only", "HEAD"]).contains("Beside.md"));
+    }
+
+    #[cfg(unix)]
+    fn hostile_again(root: &Path) {
+        let file = std::fs::File::options()
+            .write(true)
+            .open(root.join("b.md"))
+            .expect("the note");
+        file.set_modified(std::time::UNIX_EPOCH + Duration::from_secs(1_500_000_000))
+            .expect("a date");
+    }
+
     /// The whole workspace starts Git in one place, [`invoke`]'s.
+    /// `clippy.toml` refuses a new place that starts anything; this is about
+    /// the callers of the one that is allowed.
     #[test]
     fn git_is_started_in_one_place() {
         fn sources(folder: &Path, out: &mut Vec<PathBuf>) {

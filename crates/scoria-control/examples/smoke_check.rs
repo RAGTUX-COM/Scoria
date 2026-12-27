@@ -222,6 +222,7 @@ fn sigterm_saves_a_note(run: &Run) -> Result<(), String> {
     app.call("command", json!({"id": "workspace:new-tab"}))?;
     app.open("Term.md")?;
     app.type_text(TYPED)?;
+    #[allow(clippy::disallowed_methods)] // a check, and no part of the app
     let sent = Command::new("kill")
         .args(["-TERM", &app.child.id().to_string()])
         .status();
@@ -984,11 +985,26 @@ fn git_consent(run: &Run) -> Result<(), String> {
 
     // -- Allowed, the command that asked is done.
     app.ask_about_git(COMMIT)?;
+    // -- not by an Enter right behind the Tab, though.
     app.call("keys", json!({"keys": ["tab", "enter"]}))?;
+    let state = app.wait_state("Allow to take an answer", |state| {
+        state["modal"]["keyboard"] == json!("Allow Git") && state["modal"]["held"] == json!(false)
+    })?;
+    if git(&state) != (json!(false), json!("waiting")) || ran.exists() {
+        return Err("an Enter right behind the Tab was to be no answer".into());
+    }
+    app.call("keys", json!({"keys": ["enter"]}))?;
     app.wait_notice("Vault committed", "the commit that asked")?;
     app.wait_state("auto-sync to have started", |state| {
         git(state) == (json!(true), json!("on"))
     })?;
+    let state = app.call("state", json!({}))?;
+    if state["notices"].to_string().contains("until you allow Git") {
+        return Err(format!(
+            "the word that Git waits was to go: `notices` is {}",
+            state["notices"]
+        ));
+    }
     if !ran.exists() {
         return Err(
             "the vault's hook was to run once Git was allowed, or this check \
@@ -1035,6 +1051,7 @@ impl App {
                 .and_then(|()| std::fs::write(&file, text))
                 .map_err(|e| format!("cannot write {}: {e}", file.display()))?;
         }
+        #[allow(clippy::disallowed_methods)] // the app that is checked
         let mut child = Command::new(&run.binary)
             .arg(&vault)
             .arg("--control")
@@ -1564,6 +1581,7 @@ fn set_read_only(folder: &Path, on: bool) {
 /// taken out again. Files already in the folder stay writable, as on Unix.
 #[cfg(windows)]
 fn set_read_only(folder: &Path, on: bool) {
+    #[allow(clippy::disallowed_methods)] // a check, and no part of the app
     let mut icacls = Command::new("icacls");
     icacls.arg(folder);
     if on {

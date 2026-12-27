@@ -3822,19 +3822,18 @@ agent a scratch folder named after itself from the start.
 
 ### 0.9.0, 2026-12-27
 
-The release branch was cut from `main` at `cfa32604`, 104 commits after the `v0.8.2` tag. The
-minor number is for how much is in it and for one change of behaviour: community plugins
-(#236) and Git (#237) are off in every vault, those that used them before included, until they
-are allowed for that vault on this machine. The release notes open with it.
+The release branch was cut from `main` at `cfa32604`, 104 commits after the `v0.8.2` tag, and
+#239 was merged into it after. The minor number is for how much is in it and for one change of
+behaviour: community plugins (#236) and Git (#237) are off in every vault, those that used them
+before included, until they are allowed for that vault on this machine. The release notes open
+with it.
 
-`v0.8.2` was tagged on 2026-12-23 but its release was not published: GitHub never gave the
-macOS build a runner, and the publish job needs all three builds. The failed job was run again
-on 2026-12-27 and was still queued when this was written. If 0.8.2 is never published, the
-commit list the workflow writes for 0.9.0 starts at its tag and leaves its commits out.
+`v0.8.2` was tagged on 2026-12-23 but its release was published only on 2026-12-27: GitHub gave
+the macOS build no runner, and the publish job needs all three builds. Running the failed job
+again (`gh run rerun <run> --failed`) got one at the second try.
 
 Left out: the outside pull requests #110, #117 and #130, which 0.8.2's entry had meant for
-0.9.0. Known and in the notes: a pull that ends in a merge conflict shows a blank error, since
-`scoria-git` passes on Git's standard error and Git names conflicts on its standard output.
+0.9.0. A pull that ended in a merge conflict showed a blank error; #239 has it name the files.
 Nobody has tried Restricted mode or the Git question by hand on macOS or Windows.
 
 The release branch changes no app code. The releases page gains a section for 0.9.0; its date,
@@ -3842,7 +3841,7 @@ The release branch changes no app code. The releases page gains a section for 0.
 page (`jig releases`) and the manual's paragraphs on Restricted mode and Git are commits in
 scoria-site.
 
-The gate on the branch: `cargo test --workspace --locked` passed 2,943 tests with none failed
+The gate on the branch: `cargo test --workspace --locked` passed 2,947 tests with none failed
 and 6 ignored, and `cargo fmt --check` was clean. `jig clippy-ci` and the launch check on the
 three runners were left to CI on the pull request.
 

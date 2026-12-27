@@ -18246,6 +18246,8 @@ Not an Obsidian feature. The commands and the auto-sync setting are described in
   - Pull and sync fetch first, and refuse the merge where both sides have moved a repository inside
     the vault to another commit: to merge that, Git searches the inner repository and may start its
     ssh command. The commit made before it stays; the merge is for a terminal.
+  - A merge that stops at a conflict is left open for a terminal, and sync does not push. The notice
+    names the first three files in conflict.
   - Accepted limit: a repository that arrives between the look and the `git add` right after it is
     not left out.
 - No link, plugin, command-line flag, vault file or dedicated socket method gives the answer.

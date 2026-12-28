@@ -165,7 +165,7 @@ futures = "0.3"
 # Windows, each the version gpui's own platform crates use.
 raw-window-handle = "0.6"
 smallvec = "1"
-x11rb = { version = "0.13", default-features = false }
+x11rb = { version = "0.14", default-features = false }
 objc2 = "0.6"
 # The system trash on macOS and Windows (`crates/scoria-vault/src/system_trash.rs`):
 # NSFileManager's trashItemAtURL, and the `implement` macro for the sink that

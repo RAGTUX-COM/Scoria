@@ -1380,6 +1380,11 @@ impl TextBuffer {
         !self.history.undo.is_empty()
     }
 
+    /// Whether anything is on the redo stack.
+    pub fn can_redo(&self) -> bool {
+        !self.history.redo.is_empty()
+    }
+
     fn finish_history_step(&mut self) {
         self.marked = None;
         self.goal = None;
